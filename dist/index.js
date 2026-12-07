@@ -6586,17 +6586,17 @@ const resetAccountStatementUI = () => {
             el.textContent = val;
     };
     setText('astat-read-date', '-');
-    setText('astat-read-battery', 'سليمة ✓');
-    setText('astat-read-balance', '0.00 ج.م');
-    setText('astat-read-last-charge', '0.00 ج.م');
-    setText('astat-read-tier', '1');
-    setText('astat-read-kw', '0');
-    setText('astat-read-max-cap', '0');
-    setText('astat-read-debt', '0.00 ج.م');
-    setText('astat-read-relay', 'مغلق (متصل)');
-    setText('astat-read-max-kw', '0.00');
-    setText('astat-read-total-kwh', '0');
-    setText('astat-read-prev-bill', '0.00 ج.م');
+    setText('astat-read-battery', '-');
+    setText('astat-read-balance', '-');
+    setText('astat-read-last-charge', '-');
+    setText('astat-read-tier', '-');
+    setText('astat-read-kw', '-');
+    setText('astat-read-max-cap', '-');
+    setText('astat-read-debt', '-');
+    setText('astat-read-relay', '-');
+    setText('astat-read-max-kw', '-');
+    setText('astat-read-total-kwh', '-');
+    setText('astat-read-prev-bill', '-');
     const eTbody = document.getElementById('astat-events-tbody');
     if (eTbody)
         eTbody.innerHTML = '<tr><td colspan="3" style="padding: 12px; color: #64748b;">لا توجد تلاعبات مسجلة</td></tr>';
@@ -6729,22 +6729,23 @@ const searchAccountStatement = async (queryTerm) => {
                     codeNumber: localMatch.meterNumber || q,
                     meterNumber: localMatch.meterNumber || q,
                     unitNationalId: localMatch.unitNationalId || '-',
-                    sectorName: localMatch.sectorName || 'المنيا شمال',
-                    publicAdministrationName: localMatch.publicAdministrationName || 'بنى مزار شرق',
-                    subAdministrationName: localMatch.subAdministrationName || 'بنى مزار شرق',
-                    activityName: localMatch.activityName || 'استخدامات منزلية',
+                    sectorName: localMatch.sectorName || '-',
+                    publicAdministrationName: localMatch.publicAdministrationName || '-',
+                    subAdministrationName: localMatch.subAdministrationName || '-',
+                    activityName: localMatch.activityName || '-',
                     accountNumberReferenceCustomer: localMatch.accountNumberReferenceCustomer || localMatch.accountReference || '-',
-                    initialCapacity: localMatch.initialCapacity || 80,
-                    meterCompanyName: localMatch.meterCompanyName || 'جلوبال',
-                    meterModel: localMatch.meterModel || 'عداد احادى 2022',
-                    meterSingleOrTripple: localMatch.meterSingleOrTripple || 'احادى',
-                    placeDescriptionName: localMatch.placeDescriptionName || 'منزل',
-                    subscriptionType: localMatch.subscriptionType || 'مشترك جديد',
-                    customerTypeName: localMatch.customerTypeName || 'صغار مشتركين',
+                    initialCapacity: localMatch.initialCapacity || null,
+                    meterCompanyName: localMatch.meterCompanyName || '-',
+                    meterModel: localMatch.meterModel || '-',
+                    meterSingleOrTripple: localMatch.meterSingleOrTripple || '-',
+                    placeDescriptionName: localMatch.placeDescriptionName || '-',
+                    subscriptionType: localMatch.subscriptionType || '-',
+                    customerTypeName: localMatch.customerTypeName || '-',
                     phoneNumber: localMatch.phoneNumber || '-',
                     contractNumber: localMatch.contractNumber || '-',
                     contractDate: localMatch.contractDate || '-',
-                    totalCharges: moves.length,
+                    movesCount: moves.length,
+                    totalCharges: moves.reduce((sum, m) => sum + Number(m.chargeValue || 0), 0),
                     totalRechargeAmountOnMeter: moves.reduce((sum, m) => sum + Number(m.chargeValue || 0), 0),
                     meterMoves: moves
                 };
@@ -6765,8 +6766,11 @@ const searchAccountStatement = async (queryTerm) => {
                 inp.value = q;
             return;
         }
-        // التأكد من وجود حركات شحن وعمليات دفع (MEEDCO meterMoves أو العمليات المحلية)
-        if (!Array.isArray(cust.meterMoves) || cust.meterMoves.length === 0) {
+        // استخدام الحركات الفعلية فقط دون اختلاق شحنات وهمية
+        if (!Array.isArray(cust.meterMoves)) {
+            cust.meterMoves = [];
+        }
+        if (cust.meterMoves.length === 0) {
             const allCardOps = (state.cardOperations || []);
             const matchingOps = allCardOps.filter((op) => String(op.meterNumber || '').trim() === String(cust.meterNumber || cust.codeNumber || '').trim() ||
                 String(op.customerCode || '').trim() === String(cust.code || cust.subscriptionCode || '').trim());
@@ -6776,37 +6780,21 @@ const searchAccountStatement = async (queryTerm) => {
                     meterNumber: op.meterNumber || cust.meterNumber || cust.codeNumber,
                     changeType: op.operationTypeName || 'شحن كارت',
                     chargeValue: Number(op.rechargeAmount || op.chargeAmount || 0).toFixed(2),
-                    recieptNumber: op.receiptNumber || ('REC-' + (op.id || (100 + i))),
-                    moveDate: op.date || new Date().toISOString().replace('T', ' ').substring(0, 19),
-                    rechargeCenterCode: op.centerName || cust.subAdministrationName || 'مركز شحن بنى مزار شرق',
-                    changerName: op.operatorName || ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'محمود سعيد محمود شرق'),
+                    recieptNumber: op.receiptNumber || '-',
+                    moveDate: op.date || '-',
+                    rechargeCenterCode: op.centerName || '-',
+                    changerName: op.operatorName || '-',
                     status: 'ناجح',
                     isCharging: true
                 }));
             }
-            else {
-                // استخراج الشحنة المبدائية المعتمدة للمشترك
-                const initAmt = Number(cust.initialRechargeAmount || cust.totalCharges || 200);
-                const rawDate = cust.contractDate || cust.installationDate || '2026-09-28 10:25:46';
-                const formattedDate = String(rawDate).replace('T', ' ').substring(0, 19);
-                const recNo = cust.contractNumber || cust.codeNumber || cust.code || '7423';
-                cust.meterMoves = [{
-                        id: 1,
-                        meterNumber: cust.meterNumber || cust.codeNumber,
-                        changeType: 'شحنه مبدائية',
-                        chargeValue: initAmt.toFixed(2),
-                        recieptNumber: `REC-${recNo}`,
-                        moveDate: formattedDate,
-                        rechargeCenterCode: cust.subAdministrationName || 'مركز شحن بنى مزار شرق',
-                        changerName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'محمود سعيد محمود شرق',
-                        status: 'ناجح',
-                        isCharging: true,
-                        isInitial: true
-                    }];
-            }
-            cust.totalCharges = cust.meterMoves.length;
-            cust.totalRechargeAmountOnMeter = cust.meterMoves.reduce((sum, m) => sum + Number(m.chargeValue || 0), 0);
         }
+        cust.meterMoves.sort((a, b) => {
+            const ta = new Date(a.moveDate || 0).getTime() || 0;
+            const tb = new Date(b.moveDate || 0).getTime() || 0;
+            return tb - ta;
+        });
+        cust.movesCount = cust.meterMoves.length;
         currentAccountStatementCustomer = cust;
         updateAccountStatementUI(cust);
         if (banner) {
@@ -6824,7 +6812,7 @@ const searchAccountStatement = async (queryTerm) => {
     }
 };
 const updateAccountStatementUI = (cust) => {
-    var _a, _b, _c;
+    var _a, _b, _c, _d, _e, _f, _g;
     const setVal = (id, val) => {
         const el = document.getElementById(id);
         if (el) {
@@ -6839,6 +6827,17 @@ const updateAccountStatementUI = (cust) => {
             el.textContent = (s !== '' && s !== '[object Object]') ? s : '-';
         }
     };
+    const formatMoveDate = (dStr) => {
+        if (!dStr)
+            return '-';
+        const s = String(dStr).trim();
+        if (!s || s === '-')
+            return '-';
+        const iso = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/);
+        if (iso)
+            return `${iso[1]} ${iso[2]}`;
+        return s;
+    };
     const meterNum = cust.meterNumber || ((_b = (_a = cust.meterMoves) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.meterNumber) || cust.codeNumber;
     setVal('astat-cust-code', cust.code);
     setVal('astat-cust-name', cust.name);
@@ -6848,112 +6847,138 @@ const updateAccountStatementUI = (cust) => {
     setVal('astat-cust-meter-code', cust.codeNumber || cust.oldCode || meterNum);
     setVal('astat-cust-meter-number', meterNum);
     setVal('astat-cust-activity', cust.activityName);
-    setVal('astat-cust-capacity', cust.initialCapacity ? `${cust.initialCapacity} أمبير` : '80 أمبير');
-    setVal('astat-cust-company', cust.meterCompanyName || 'جلوبال');
-    setVal('astat-cust-meter-type', cust.meterModel || cust.meterName || 'عداد احادى 2022');
-    setVal('astat-cust-meter-model', cust.meterSingleOrTripple || 'احادى');
-    setVal('astat-cust-place', cust.placeDescriptionName || 'منزل');
-    setVal('astat-cust-sub-type', cust.subscriptionType || 'مشترك جديد');
-    setVal('astat-cust-user-type', cust.customerTypeName || 'صغار مشتركين');
+    setVal('astat-cust-capacity', cust.initialCapacityAndMethod || (cust.initialCapacity ? `${cust.initialCapacity} أمبير` : '-'));
+    setVal('astat-cust-company', cust.meterCompanyName);
+    setVal('astat-cust-meter-type', cust.meterModel || cust.meterName);
+    setVal('astat-cust-meter-model', cust.meterSingleOrTripple);
+    setVal('astat-cust-place', cust.placeDescriptionName);
+    setVal('astat-cust-sub-type', cust.subscriptionType);
+    setVal('astat-cust-user-type', cust.customerTypeName);
     setVal('astat-cust-national-id', cust.nationalId);
     setVal('astat-cust-address', cust.address);
     setVal('astat-cust-phone', cust.phoneNumber);
-    setVal('astat-cust-contract', cust.contractNumber ? `${cust.contractNumber}` : (cust.contractDate || '-'));
-    const accRef = cust.accountNumberReferenceCustomer || cust.accountNumberCustomerFormatted || cust.accountNumberCustomer;
-    setText('astat-account-ref', (accRef && typeof accRef === 'string') ? accRef : '526/2/1/7423/0/3');
-    // Monthly Consumptions
+    setVal('astat-cust-contract', cust.contractNumber && cust.contractNumber !== '-' ? String(cust.contractNumber) : (cust.contractDate || '-'));
+    const accRef = cust.accountNumberReferenceCustomer || cust.accountNumberCustomerFormatted || (typeof cust.accountNumberCustomer === 'string' ? cust.accountNumberCustomer : '');
+    setText('astat-account-ref', (accRef && typeof accRef === 'string') ? accRef : '-');
+    // Monthly Consumptions — عرض القراءات الفعلية فقط بدون أرقام تقديرية أو وهمية
     const cTbody = document.getElementById('astat-consumptions-tbody');
-    const moves = cust.meterMoves || [];
-    let consHtml = '';
-    const currentYear = new Date().getFullYear();
-    const currentMonth = new Date().getMonth() + 1;
-    for (let m = 0; m < 8; m++) {
-        let monthNum = currentMonth - m;
-        let yearNum = currentYear;
-        if (monthNum <= 0) {
-            monthNum += 12;
-            yearNum -= 1;
+    const moves = Array.isArray(cust.meterMoves) ? cust.meterMoves : [];
+    const realConsumptions = Array.isArray(cust.monthlyConsumptions)
+        ? cust.monthlyConsumptions
+        : (Array.isArray((_c = cust.lastReadData) === null || _c === void 0 ? void 0 : _c.monthlyConsumptions) ? cust.lastReadData.monthlyConsumptions : []);
+    if (cTbody) {
+        if (realConsumptions.length > 0) {
+            cTbody.innerHTML = realConsumptions.map((mc) => {
+                var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+                return `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 9px; font-weight: 700;">${(_a = mc.year) !== null && _a !== void 0 ? _a : '-'}</td>
+                        <td style="padding: 9px; font-weight: 700; color: #0284c7;">${(_b = mc.month) !== null && _b !== void 0 ? _b : '-'}</td>
+                        <td style="padding: 9px; font-weight: 800;">${(_d = (_c = mc.activeKwh) !== null && _c !== void 0 ? _c : mc.activeEnergy) !== null && _d !== void 0 ? _d : '-'}</td>
+                        <td style="padding: 9px;">${(_f = (_e = mc.reactiveKwh) !== null && _e !== void 0 ? _e : mc.reactiveEnergy) !== null && _f !== void 0 ? _f : 0}</td>
+                        <td style="padding: 9px; font-weight: 800; color: #0284c7; font-family: monospace;">${mc.costEgp != null ? Number(mc.costEgp).toFixed(2) : '-'}</td>
+                        <td style="padding: 9px;">${(_g = mc.customerServiceFee) !== null && _g !== void 0 ? _g : '-'}</td>
+                        <td style="padding: 9px; font-family: monospace; color: #047857; font-weight: 700;">${mc.remainingBalance != null ? Number(mc.remainingBalance).toFixed(2) : '-'}</td>
+                        <td style="padding: 9px;">${(_h = mc.maxAmp) !== null && _h !== void 0 ? _h : 0}</td>
+                        <td style="padding: 9px;">${(_j = mc.maxKw) !== null && _j !== void 0 ? _j : '-'}</td>
+                        <td style="padding: 9px;">${(_k = mc.powerFactor) !== null && _k !== void 0 ? _k : 0}</td>
+                    </tr>
+                `;
+            }).join('');
         }
-        const monthCharges = moves.filter((mv) => {
-            const d = new Date(mv.moveDate);
-            return !isNaN(d.getTime()) && (d.getMonth() + 1) === monthNum && d.getFullYear() === yearNum;
-        });
-        const monthSum = monthCharges.reduce((s, c) => s + Number(c.chargeValue || 0), 0);
-        const activeKwh = monthSum > 0 ? Math.round(monthSum * 0.68) : (m === 0 ? 392 : Math.max(180, 420 - m * 25));
-        const costEgp = monthSum > 0 ? monthSum : (activeKwh * 1.46);
-        const fee = activeKwh > 350 ? 30 : (activeKwh > 200 ? 15 : 11);
-        const remaining = m === 0 ? (cust.currentBalance || 188.89) : (m === 1 ? 168.61 : (m === 2 ? 414.52 : 0));
-        const maxAmp = activeKwh > 300 ? 1.78 : 1.44;
-        consHtml += `
-                <tr style="border-bottom: 1px solid #f1f5f9;">
-                    <td style="padding: 9px; font-weight: 700;">${yearNum}</td>
-                    <td style="padding: 9px; font-weight: 700; color: #0284c7;">${monthNum}</td>
-                    <td style="padding: 9px; font-weight: 800;">${activeKwh}</td>
-                    <td style="padding: 9px;">0</td>
-                    <td style="padding: 9px; font-weight: 800; color: #0284c7; font-family: monospace;">${costEgp.toFixed(2)}</td>
-                    <td style="padding: 9px;">${fee}</td>
-                    <td style="padding: 9px; font-family: monospace; color: #047857; font-weight: 700;">${Number(remaining).toFixed(2)}</td>
-                    <td style="padding: 9px;">0</td>
-                    <td style="padding: 9px;">${maxAmp}</td>
-                    <td style="padding: 9px;">0</td>
-                </tr>
-            `;
+        else {
+            cTbody.innerHTML = '<tr><td colspan="10" style="padding: 18px; color: #64748b;">لا تتوفر قراءات استهلاك شهرية للعداد في استجابة MEEDCO بدون قراءة كارت المشترك (لا يتم عرض أي أرقام تقديرية).</td></tr>';
+        }
     }
-    if (cTbody)
-        cTbody.innerHTML = consHtml;
-    // Last Meter Reading
-    const lastMove = moves.length > 0 ? moves[0] : null;
-    setText('astat-read-date', (lastMove === null || lastMove === void 0 ? void 0 : lastMove.moveDate) ? new Date(lastMove.moveDate).toLocaleDateString('ar-EG') : new Date().toLocaleDateString('ar-EG'));
-    setText('astat-read-battery', 'سليمة ✓');
-    const lastBal = cust.currentBalance || 188.89;
-    setText('astat-read-balance', `${Number(lastBal).toFixed(2)} ج.م`);
-    const lastChargeVal = lastMove ? Number(lastMove.chargeValue || 0).toFixed(2) : '200.00';
-    setText('astat-read-last-charge', `${lastChargeVal} ج.م`);
-    setText('astat-read-tier', '3');
-    setText('astat-read-kw', '126');
-    setText('astat-read-max-cap', cust.initialCapacity || '80');
-    setText('astat-read-debt', `${((_c = cust.financials) === null || _c === void 0 ? void 0 : _c.debts) || 0} ج.م`);
-    setText('astat-read-relay', 'مغلق (متصل)');
-    setText('astat-read-max-kw', '3.96');
-    setText('astat-read-total-kwh', '6962');
-    setText('astat-read-prev-bill', '573.18 ج.م');
-    // Events & Technicians
+    // Last Meter Reading — القيم الحقيقية المتوفرة فقط من السيرفر أو الكارت
+    const chargingMoves = moves.filter((m) => m && (m.isCharging || Number(m.chargeValue || 0) > 0));
+    const lastMove = chargingMoves.length > 0 ? chargingMoves[0] : (moves.length > 0 ? moves[0] : null);
+    const lr = cust.lastReadData || {};
+    setText('astat-read-date', lr.meterDate || (cust.lastReadDate && cust.lastReadDate !== '-' ? cust.lastReadDate : '-'));
+    setText('astat-read-battery', lr.batteryStatus || '-');
+    setText('astat-read-balance', cust.currentBalance != null ? `${Number(cust.currentBalance).toFixed(2)} ج.م` : (lr.remainingBalance != null ? `${Number(lr.remainingBalance).toFixed(2)} ج.م` : '-'));
+    setText('astat-read-last-charge', lastMove ? `${Number(lastMove.chargeValue || 0).toFixed(2)} ج.م` : '-');
+    setText('astat-read-tier', lr.tier != null ? String(lr.tier) : '-');
+    setText('astat-read-kw', lr.remainingKw != null ? String(lr.remainingKw) : '-');
+    setText('astat-read-max-cap', cust.initialCapacity != null ? String(cust.initialCapacity) : '-');
+    const debtVal = ((_d = cust.financials) === null || _d === void 0 ? void 0 : _d.debts) != null ? Number(cust.financials.debts) : (cust.meterTotalDebit != null ? Number(cust.meterTotalDebit) : null);
+    setText('astat-read-debt', debtVal != null ? `${debtVal.toFixed(2)} ج.م` : '-');
+    setText('astat-read-relay', lr.relayStatus || '-');
+    setText('astat-read-max-kw', lr.maxKw != null ? String(lr.maxKw) : '-');
+    setText('astat-read-total-kwh', lr.totalKwh != null ? String(lr.totalKwh) : '-');
+    setText('astat-read-prev-bill', lr.prevBill != null ? `${Number(lr.prevBill).toFixed(2)} ج.م` : '-');
+    // Events & Technicians — بيانات فعلية فقط دون تلاعبات أو أسماء فنيين ثابتة
     const eTbody = document.getElementById('astat-events-tbody');
+    const realEvents = Array.isArray(cust.tampers) ? cust.tampers : (Array.isArray(lr.tampers) ? lr.tampers : []);
     if (eTbody) {
-        eTbody.innerHTML = `
-                <tr>
-                    <td style="padding: 8px; color: #dc2626; font-weight: 700;">تلاعب فتح غطاء الروزتة</td>
-                    <td style="padding: 8px;">26/09/2024 13:22</td>
-                    <td style="padding: 8px; color: #16a34a; font-weight: 700;">26/09/2024 (تمت الإزالة)</td>
-                </tr>
-            `;
+        if (realEvents.length > 0) {
+            eTbody.innerHTML = realEvents.slice(0, 3).map((ev) => `
+                    <tr>
+                        <td style="padding: 8px; color: #dc2626; font-weight: 700;">${ev.name || ev.tamperName || '-'}</td>
+                        <td style="padding: 8px;">${ev.eventDate || ev.date || '-'}</td>
+                        <td style="padding: 8px; color: #16a34a; font-weight: 700;">${ev.clearDate || ev.removedDate || '-'}</td>
+                    </tr>
+                `).join('');
+        }
+        else if (((_e = cust.financials) === null || _e === void 0 ? void 0 : _e.abuses) && Number(cust.financials.abuses) > 0) {
+            eTbody.innerHTML = `<tr><td colspan="3" style="padding: 12px; color: #dc2626; font-weight: 700;">مسجل ${cust.financials.abuses} محضر/تلاعب في MEEDCO</td></tr>`;
+        }
+        else {
+            eTbody.innerHTML = '<tr><td colspan="3" style="padding: 12px; color: #64748b;">لا توجد تلاعبات مسجلة</td></tr>';
+        }
     }
     const tTbody = document.getElementById('astat-techs-tbody');
-    if (tTbody) {
-        tTbody.innerHTML = `
-                <tr>
-                    <td style="padding: 8px; font-weight: 700;">وحيد فاروق كامل</td>
-                    <td style="padding: 8px;">03/10/2024</td>
-                    <td style="padding: 8px;">${cust.subAdministrationName || 'بنى مزار شرق'}</td>
-                </tr>
-            `;
+    const techOps = Array.isArray(cust.technicianOps) ? cust.technicianOps : [];
+    if (techOps.length === 0 && cust.installationTechnicianName && cust.installationTechnicianName !== '-') {
+        techOps.push({
+            name: cust.installationTechnicianName,
+            date: cust.installationDate || '-',
+            branch: cust.subAdministrationName || '-'
+        });
     }
-    // Last Charge on System
+    if (techOps.length === 0) {
+        moves.filter((m) => !m.isCharging && m.changerName && m.changerName !== '-').slice(0, 3).forEach((m) => {
+            techOps.push({
+                name: `${m.changerName} (${m.changeType || 'عملية'})`,
+                date: formatMoveDate(m.moveDate),
+                branch: m.rechargeCenterCode || cust.subAdministrationName || '-'
+            });
+        });
+    }
+    if (tTbody) {
+        if (techOps.length > 0) {
+            tTbody.innerHTML = techOps.slice(0, 3).map((op) => `
+                    <tr>
+                        <td style="padding: 8px; font-weight: 700;">${op.name || '-'}</td>
+                        <td style="padding: 8px;">${op.date || '-'}</td>
+                        <td style="padding: 8px;">${op.branch || cust.subAdministrationName || '-'}</td>
+                    </tr>
+                `).join('');
+        }
+        else {
+            tTbody.innerHTML = '<tr><td colspan="3" style="padding: 12px; color: #64748b;">لا توجد عمليات فنية مسجلة</td></tr>';
+        }
+    }
+    // Last Charge on System — مطابقة دقيقة لأحدث حركة شحن فعلية
     if (lastMove) {
         setText('astat-last-charge-val', `${Number(lastMove.chargeValue || 0).toFixed(2)} ج.م`);
-        setText('astat-last-charge-net', `${Number(lastMove.chargeValue || 0).toFixed(2)} ج.م`);
-        setText('astat-last-charge-seq', lastMove.id || '1');
-        setText('astat-last-charge-channel', lastMove.changerName || lastMove.rechargeCenterCode || 'مركز شحن');
-        setText('astat-last-charge-date', lastMove.moveDate || '-');
-        setText('astat-last-charge-balance', `${(Number(lastMove.chargeValue || 0) + Number(lastBal)).toFixed(2)} ج.م`);
+        setText('astat-last-charge-net', `${Number((_g = (_f = lastMove.netValue) !== null && _f !== void 0 ? _f : lastMove.chargeValue) !== null && _g !== void 0 ? _g : 0).toFixed(2)} ج.م`);
+        setText('astat-last-charge-seq', cust.chargeSequence != null ? String(cust.chargeSequence) : (lastMove.recieptNumber || lastMove.id || '-'));
+        const channelParts = [lastMove.rechargeCenterCode, lastMove.changerName].filter((x) => x && String(x).trim() !== '' && String(x).trim() !== '-');
+        setText('astat-last-charge-channel', channelParts.length > 0 ? channelParts.join(' - ') : '-');
+        setText('astat-last-charge-date', formatMoveDate(lastMove.moveDate));
+        const summaryBal = cust.currentBalance != null
+            ? `${Number(cust.currentBalance).toFixed(2)} ج.م`
+            : (cust.totalCharges != null ? `${Number(cust.totalCharges).toFixed(2)} ج.م (إجمالي الشحنات)` : '-');
+        setText('astat-last-charge-balance', summaryBal);
     }
     else {
-        setText('astat-last-charge-val', '200.00 ج.م');
-        setText('astat-last-charge-net', '200.00 ج.م');
-        setText('astat-last-charge-seq', '1');
-        setText('astat-last-charge-channel', 'مركز شحن بنى مزار شرق');
-        setText('astat-last-charge-date', new Date().toLocaleDateString('ar-EG'));
-        setText('astat-last-charge-balance', '388.89 ج.م');
+        setText('astat-last-charge-val', '-');
+        setText('astat-last-charge-net', '-');
+        setText('astat-last-charge-seq', cust.chargeSequence != null ? String(cust.chargeSequence) : '-');
+        setText('astat-last-charge-channel', '-');
+        setText('astat-last-charge-date', '-');
+        setText('astat-last-charge-balance', cust.currentBalance != null ? `${Number(cust.currentBalance).toFixed(2)} ج.م` : '-');
     }
     // Payments Table (Tab 2)
     const pTbody = document.getElementById('astat-payments-tbody');
@@ -6972,18 +6997,22 @@ const updateAccountStatementUI = (cust) => {
             const badgeStyle = isInit
                 ? 'background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;'
                 : 'background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;';
+            const formattedDate = formatMoveDate(m.moveDate);
+            const centerDisplay = (m.rechargeCenterCode && String(m.rechargeCenterCode).trim() !== '') ? m.rechargeCenterCode : (cust.subAdministrationName || '-');
+            const changerDisplay = (m.changerName && String(m.changerName).trim() !== '') ? m.changerName : '-';
+            const statusDisplay = (m.status && String(m.status).trim() !== '') ? m.status : (isInit ? 'شحنة مبدئية' : 'ناجح');
             pHtml += `
                     <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s ease;">
-                        <td style="padding: 10px 12px; font-family: monospace; font-weight: 700; color: #0f172a;">${m.meterNumber || meterNum}</td>
+                        <td style="padding: 10px 12px; font-family: monospace; font-weight: 700; color: #0f172a;">${m.meterNumber || meterNum || '-'}</td>
                         <td style="padding: 10px 12px;"><span style="${badgeStyle} padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.84rem;">${m.changeType || 'شحن كارت'}</span></td>
                         <td style="padding: 10px 12px; text-align: center; font-weight: 800; font-family: monospace; color: #0284c7; font-size: 0.95rem;">${val.toFixed(2)} ج.م</td>
                         <td style="padding: 10px 12px; font-family: monospace; font-weight: 600;">${m.recieptNumber || '-'}</td>
-                        <td style="padding: 10px 12px; font-family: monospace;">${m.moveDate || '-'}</td>
-                        <td style="padding: 10px 12px;">${m.rechargeCenterCode || cust.subAdministrationName || 'مركز شحن بنى مزار شرق'}</td>
-                        <td style="padding: 10px 12px; font-weight: 600;">${m.changerName || (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'محمود سعيد محمود شرق'}</td>
-                        <td style="padding: 10px 12px; text-align: center;"><span style="background: #dcfce7; color: #166534; padding: 3px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 700;">${m.status || 'ناجح'}</span></td>
+                        <td style="padding: 10px 12px; font-family: monospace;">${formattedDate}</td>
+                        <td style="padding: 10px 12px;">${centerDisplay}</td>
+                        <td style="padding: 10px 12px; font-weight: 600;">${changerDisplay}</td>
+                        <td style="padding: 10px 12px; text-align: center;"><span style="background: #dcfce7; color: #166534; padding: 3px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 700;">${statusDisplay}</span></td>
                         <td style="padding: 10px 12px; text-align: center;">
-                            <button type="button" class="btn btn-sm btn-print-astat-receipt" data-move-id="${m.id}" data-charge-val="${val}" data-rec-no="${m.recieptNumber || ''}" data-date="${m.moveDate || ''}" data-type="${m.changeType || 'شحن كارت'}" style="background: #0284c7; color: #fff; border: none; padding: 5px 12px; border-radius: 6px; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 1px 3px rgba(2,132,199,0.3);">
+                            <button type="button" class="btn btn-sm btn-print-astat-receipt" data-move-id="${m.id}" data-charge-val="${val}" data-rec-no="${m.recieptNumber || ''}" data-date="${formattedDate}" data-type="${m.changeType || 'شحن كارت'}" data-cashier="${changerDisplay}" style="background: #0284c7; color: #fff; border: none; padding: 5px 12px; border-radius: 6px; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 1px 3px rgba(2,132,199,0.3);">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                                 <span>إيصال</span>
                             </button>
@@ -6995,12 +7024,12 @@ const updateAccountStatementUI = (cust) => {
             pTbody.innerHTML = pHtml;
         pTbody === null || pTbody === void 0 ? void 0 : pTbody.querySelectorAll('.btn-print-astat-receipt').forEach(btn => {
             btn.addEventListener('click', () => {
-                const moveId = btn.getAttribute('data-move-id') || '1';
-                const chargeVal = btn.getAttribute('data-charge-val') || '200';
-                const recNo = btn.getAttribute('data-rec-no') || 'REC-7423';
-                const moveDate = btn.getAttribute('data-date') || new Date().toLocaleString('ar-EG');
+                const moveId = btn.getAttribute('data-move-id') || '';
+                const chargeVal = btn.getAttribute('data-charge-val') || '0';
+                const recNo = btn.getAttribute('data-rec-no') || '';
+                const moveDate = btn.getAttribute('data-date') || '';
                 const chargeType = btn.getAttribute('data-type') || 'شحن كارت';
-                const cashierName = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'محمود سعيد محمود شرق';
+                const cashierName = btn.getAttribute('data-cashier') || (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || '-';
                 const url = `http://127.0.0.1:5002/api/customer/receipt-pdf?chargeId=${encodeURIComponent(moveId)}&val=${encodeURIComponent(chargeVal)}&meter=${encodeURIComponent(meterNum || '')}&name=${encodeURIComponent(cust.name || '')}&receiptNo=${encodeURIComponent(recNo)}&date=${encodeURIComponent(moveDate)}&type=${encodeURIComponent(chargeType)}&cashier=${encodeURIComponent(cashierName)}`;
                 window.open(url, '_blank');
             });
@@ -7041,19 +7070,22 @@ const printAccountStatementReport = () => {
     const printDate = new Date().toLocaleDateString('ar-EG');
     const printTime = new Date().toLocaleTimeString('ar-EG');
     const moves = cust.meterMoves || [];
-    const accRef = cust.accountNumberReferenceCustomer || cust.accountNumberCustomerFormatted || cust.accountNumberCustomer || '526/2/1/7423/0/3';
+    const accRef = cust.accountNumberReferenceCustomer || cust.accountNumberCustomerFormatted || (typeof cust.accountNumberCustomer === 'string' ? cust.accountNumberCustomer : '') || '-';
     let rowsHtml = '';
-    moves.forEach((m, idx) => {
+    moves.forEach((m) => {
         const val = Number(m.chargeValue || 0);
+        const rawDt = String(m.moveDate || '-');
+        const mDateMatch = rawDt.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/);
+        const cleanDt = mDateMatch ? `${mDateMatch[1]} ${mDateMatch[2]}` : rawDt;
         rowsHtml += `
                 <tr>
-                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1; font-family: monospace; font-weight: bold;">${m.meterNumber || cust.meterNumber || cust.codeNumber}</td>
+                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1; font-family: monospace; font-weight: bold;">${m.meterNumber || cust.meterNumber || cust.codeNumber || '-'}</td>
                     <td style="padding: 6px 8px; border: 1px solid #cbd5e1; font-weight: bold;">${m.changeType || 'شحن كارت'}</td>
                     <td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace; font-weight: bold;">${val.toFixed(2)} ج.م</td>
-                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1; font-family: monospace;">${m.recieptNumber || ('REC-' + (idx + 1))}</td>
-                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">${m.moveDate || '-'}</td>
-                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">${m.rechargeCenterCode || 'مركز شحن'}</td>
-                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">${m.changerName || 'المحصل'}</td>
+                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1; font-family: monospace;">${m.recieptNumber || '-'}</td>
+                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">${cleanDt}</td>
+                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">${m.rechargeCenterCode || cust.subAdministrationName || '-'}</td>
+                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">${m.changerName || '-'}</td>
                     <td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center; font-weight: bold;">${m.status || 'ناجح'}</td>
                 </tr>
             `;
@@ -7114,10 +7146,10 @@ const printAccountStatementReport = () => {
                             <div>النشاط: <strong>${cust.activityName || '-'}</strong></div>
                             <div>مرجع الحساب: <strong style="font-family: monospace;">${accRef}</strong></div>
 
-                            <div>شركة العداد: <strong>${cust.meterCompanyName || 'جلوبال'}</strong></div>
-                            <div>نوع العداد: <strong>${cust.meterModel || 'عداد احادى 2022'}</strong></div>
-                            <div>القدرة التعاقدية: <strong>${cust.initialCapacity || '80'} أمبير</strong></div>
-                            <div>نوع الاشتراك: <strong>${cust.subscriptionType || 'مشترك جديد'}</strong></div>
+                            <div>شركة العداد: <strong>${cust.meterCompanyName || '-'}</strong></div>
+                            <div>نوع العداد: <strong>${cust.meterModel || cust.meterName || '-'}</strong></div>
+                            <div>القدرة التعاقدية: <strong>${cust.initialCapacityAndMethod || (cust.initialCapacity ? `${cust.initialCapacity} أمبير` : '-')}</strong></div>
+                            <div>نوع الاشتراك: <strong>${cust.subscriptionType || '-'}</strong></div>
 
                             <div style="grid-column: span 4;">العنوان: <strong>${cust.address || '-'}</strong></div>
                         </div>
