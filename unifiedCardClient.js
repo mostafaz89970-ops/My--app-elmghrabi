@@ -107,7 +107,10 @@ function parseJwtClaims(token) {
 function getMeedcoConfig() {
     try {
         if (fs.existsSync(meedcoConfigPath)) {
-            return JSON.parse(fs.readFileSync(meedcoConfigPath, 'utf8'));
+            const parsed = JSON.parse(fs.readFileSync(meedcoConfigPath, 'utf8'));
+            if (parsed && typeof parsed === 'object') {
+                return parsed;
+            }
         }
     } catch (e) {}
     return {
