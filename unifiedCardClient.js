@@ -46,7 +46,18 @@ function markAuthTokenInvalid(token, reason = null) {
             cachedAuthToken = null;
             cachedUcsToken = null;
             lastUcsTokenTime = 0;
+            if (activeTokenSource === 'app') {
+                activeTokenSource = null;
+            }
         }
+        try {
+            if (fs.existsSync(appSessionPath)) {
+                const saved = JSON.parse(fs.readFileSync(appSessionPath, 'utf8'));
+                if (saved && saved.token === token) {
+                    fs.unlinkSync(appSessionPath);
+                }
+            }
+        } catch (_) {}
     }
     if (reason) {
         lastAuthError = reason;
@@ -101,7 +112,7 @@ function getMeedcoConfig() {
     } catch (e) {}
     return {
         saved: true,
-        username: "سناء عبدالستار عبدالعزيز",
+        username: "امين عمر محمد",
         password: "",
         sectorId: "4dc7b305-c91d-41a0-81e4-9ace5c160c1d",
         sectorName: "4  -->  المنيا شمال",
@@ -111,7 +122,8 @@ function getMeedcoConfig() {
         subAdminName: "526  -->  بنى مزار شرق",
         rechargeCenterId: "3c2d391a-a917-42d7-834a-02a68b8648e2",
         rechargeCenterName: "مركز شحن بنى مزار شرق",
-        lastLogin: null
+        lastLogin: null,
+        standaloneOnly: true
     };
 }
 
@@ -141,7 +153,7 @@ async function loginMeedcoLive(credentials = {}) {
     }
 
     const cfg = getMeedcoConfig();
-    const username = (credentials.username !== undefined ? credentials.username : cfg.username) || "سناء عبدالستار عبدالعزيز";
+    const username = (credentials.username !== undefined ? credentials.username : cfg.username) || "امين عمر محمد";
     const password = (credentials.password !== undefined ? credentials.password : cfg.password) || "";
     const sectorId = credentials.sectorId || cfg.sectorId || "4dc7b305-c91d-41a0-81e4-9ace5c160c1d";
     const publicAdministrationId = credentials.publicAdminId || credentials.publicAdministrationId || cfg.publicAdminId || "22d29793-5055-4068-8fcd-6eb0f74f78c6";
@@ -1685,12 +1697,31 @@ async function apiMeedcoRequest(apiPath, method = 'GET', body = null, isRetry = 
 
                     const isControlWriteEndpoint = /WriteRenewControl|WriteControl/i.test(apiPath);
                     if (isControlWriteEndpoint && jwtInfo && jwtInfo.unexpired) {
-                        const cfg = getMeedcoConfig();
-                        return resolve({
-                            status: 401,
-                            roleUnauthorized: true,
-                            message: `حساب MEEDCO النشط حالياً ("${jwtInfo.name || 'غير معروف'}" - صلاحية "${jwtInfo.role || 'غير محددة'}") لا يملك صلاحية تجديد كروت التحكم (401). يلزم تسجيل الدخول بحساب يملك صلاحية كروت التحكم (مثل "${cfg.username}").`
+                        // التحقق سريعاً مما إذا كانت الجلسة نفسها مرفوضة أم أن الدور لا يملك صلاحية الكتابة فقط
+                        const sessionStillAlive = await new Promise((checkRes) => {
+                            const chkReq = https.request({
+                                hostname: MEEDCO_API_HOST,
+                                port: 443,
+                                path: '/CustomerMeterTransaction/UCSToken/false',
+                                method: 'GET',
+                                rejectUnauthorized: false,
+                                headers: { 'Authorization': 'Bearer ' + authToken, 'Origin': MEEDCO_APP_ORIGIN }
+                            }, (r) => {
+                                r.resume();
+                                checkRes(r.statusCode === 200);
+                            });
+                            chkReq.setTimeout(3000, () => { chkReq.destroy(); checkRes(false); });
+                            chkReq.on('error', () => checkRes(false));
+                            chkReq.end();
                         });
+
+                        if (sessionStillAlive) {
+                            return resolve({
+                                status: 401,
+                                roleUnauthorized: true,
+                                message: `حساب MEEDCO النشط حالياً ("${jwtInfo.name || 'غير معروف'}" - صلاحية "${jwtInfo.role || 'غير محددة'}") لا يملك صلاحية تنفيذ هذه العملية على خادم MEEDCO (401).`
+                            });
+                        }
                     }
 
                     console.log('[MEEDCO API] Received 401, checking Chrome session token...');
