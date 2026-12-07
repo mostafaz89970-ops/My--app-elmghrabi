@@ -705,6 +705,15 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            if (pathname === '/api/meedco/standalone' && req.method === 'POST') {
+                const body = await getBody();
+                const unifiedClient = require('./unifiedCardClient');
+                const result = unifiedClient.setStandaloneMode(body?.enabled !== false);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
             if (pathname === '/api/meedco/report-login' && req.method === 'POST') {
                 // تم فك الربط بناءً على طلب المستخدم لمنع تداخل جلسات التقارير مع البرامج الأخرى
                 res.writeHead(200);

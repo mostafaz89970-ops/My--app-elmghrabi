@@ -69,6 +69,29 @@ function clearReportSession() {
 
 // --- Direct MEEDCO Live Authentication & Auto-Renewal ---
 const meedcoConfigPath = path.join(__dirname, 'meedco_config.json');
+const appSessionPath = path.join(__dirname, '.app_session.json');
+let activeTokenSource = null; // 'app' | 'chrome' | null
+
+function isJwtUnexpired(token) {
+    try {
+        const parts = (token || '').split('.');
+        if (parts.length !== 3) return false;
+        const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'));
+        return Boolean(!payload.exp || (payload.exp * 1000 > Date.now() + 30000));
+    } catch (_) {
+        return false;
+    }
+}
+
+function parseJwtClaims(token) {
+    try {
+        const parts = (token || '').split('.');
+        if (parts.length !== 3) return null;
+        return JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'));
+    } catch (_) {
+        return null;
+    }
+}
 
 function getMeedcoConfig() {
     try {
@@ -178,9 +201,19 @@ async function loginMeedcoLive(credentials = {}) {
                                 transient: true
                             };
                         } else {
-                            fs.writeFileSync(path.join(__dirname, '.session_token'), cachedAuthToken, 'utf8');
+                            activeTokenSource = 'app';
+                            try {
+                                fs.writeFileSync(appSessionPath, JSON.stringify({
+                                    token: cachedAuthToken,
+                                    source: 'app',
+                                    username: parsed.data.userName || username,
+                                    savedAt: new Date().toISOString()
+                                }, null, 2), 'utf8');
+                            } catch (_) {}
+                            try { fs.writeFileSync(path.join(__dirname, '.session_token'), cachedAuthToken, 'utf8'); } catch (_) {}
 
                             cfg.saved = credentials.remember !== false;
+                            cfg.standaloneOnly = credentials.standaloneOnly !== false;
                             cfg.username = username;
                             if (credentials.remember !== false) {
                                 cfg.password = password;
@@ -355,29 +388,44 @@ async function ensureValidSession(force = false) {
 
 
 
+function setStandaloneMode(enabled = true) {
+    const cfg = getMeedcoConfig();
+    cfg.standaloneOnly = Boolean(enabled);
+    saveMeedcoConfig(cfg);
+    if (cfg.standaloneOnly && activeTokenSource === 'chrome') {
+        cachedAuthToken = null;
+        cachedUcsToken = null;
+        lastUcsTokenTime = 0;
+        activeTokenSource = null;
+    }
+    return { success: true, standaloneOnly: cfg.standaloneOnly };
+}
+
 async function getMeedcoStatus() {
     const cfg = getMeedcoConfig();
     const token = getActiveAuthToken();
     let isLiveValid = false;
     let userInfo = cfg.username || 'غير محدد';
+    let roleInfo = '';
     let validTo = cfg.lastLogin || null;
 
     if (token) {
-        try {
-            const parts = token.split('.');
-            if (parts.length === 3) {
-                const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
-                userInfo = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || cfg.username;
-                const exp = payload.exp ? new Date(payload.exp * 1000) : null;
-                isLiveValid = exp ? (Date.now() < exp.getTime()) : true;
-                validTo = exp ? exp.toISOString() : null;
-            }
-        } catch (e) {}
+        const payload = parseJwtClaims(token);
+        if (payload) {
+            userInfo = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || cfg.username;
+            roleInfo = payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || '';
+            const exp = payload.exp ? new Date(payload.exp * 1000) : null;
+            isLiveValid = exp ? (Date.now() < exp.getTime()) : true;
+            validTo = exp ? exp.toISOString() : null;
+        }
     }
 
     return {
         connected: Boolean(token && isLiveValid),
         user: userInfo,
+        role: roleInfo,
+        sessionSource: (token && isLiveValid) ? (activeTokenSource || 'app') : 'none',
+        standaloneOnly: Boolean(cfg.standaloneOnly),
         sectorName: cfg.sectorName || 'المنيا شمال',
         subAdminName: cfg.subAdminName || 'بنى مزار شرق',
         rechargeCenterName: cfg.rechargeCenterName || 'مركز شحن بنى مزار شرق',
@@ -389,7 +437,8 @@ async function getMeedcoStatus() {
             sectorId: cfg.sectorId,
             publicAdminId: cfg.publicAdminId,
             subAdminId: cfg.subAdminId,
-            rechargeCenterId: cfg.rechargeCenterId
+            rechargeCenterId: cfg.rechargeCenterId,
+            standaloneOnly: Boolean(cfg.standaloneOnly)
         }
     };
 }
@@ -460,21 +509,40 @@ function setLastKnownControlCard(card) {
  * Extract active auth token from Chrome LevelDB local storage
  */
 function getActiveAuthToken() {
-    // Helper: get token expiry time from JWT payload
-    function getTokenExp(token) {
-        try {
-            const parts = (token || '').split('.');
-            if (parts.length === 3) {
-                const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
-                return payload.exp ? payload.exp * 1000 : 0;
-            }
-        } catch (_) {}
-        return 0;
-    }
-
     if (reportSessionManaged) return cachedAuthToken;
 
-    // 1. Try to read latest token directly from Chrome LevelDB (most fresh)
+    // 1. جلسة التطبيق المستقلة في الذاكرة (.app_session.json / loginMeedcoLive) لها الأولوية المطلقة
+    if (cachedAuthToken && activeTokenSource === 'app' && isJwtUnexpired(cachedAuthToken) && !invalidatedAuthTokens.has(cachedAuthToken)) {
+        return cachedAuthToken;
+    }
+
+    // 2. قراءة جلسة التطبيق المستقلة المحفوظة على القرص (.app_session.json) دون المساس بالمتصفح
+    if (fs.existsSync(appSessionPath)) {
+        try {
+            const saved = JSON.parse(fs.readFileSync(appSessionPath, 'utf8'));
+            if (saved && saved.token && saved.token.length > 50 && isJwtUnexpired(saved.token) && !invalidatedAuthTokens.has(saved.token)) {
+                cachedAuthToken = saved.token;
+                activeTokenSource = 'app';
+                return saved.token;
+            }
+        } catch (_) {}
+    }
+
+    // 3. في وضع الاستقلال الكامل عن المتصفح، لا يتم قراءة أو استيراد أي حساب من Chrome إطلاقاً
+    const cfg = getMeedcoConfig();
+    if (cfg && cfg.standaloneOnly === true) {
+        if (cachedAuthToken && activeTokenSource === 'chrome') {
+            cachedAuthToken = null;
+            activeTokenSource = null;
+        }
+        return null;
+    }
+
+    if (cachedAuthToken && isJwtUnexpired(cachedAuthToken) && !invalidatedAuthTokens.has(cachedAuthToken)) {
+        return cachedAuthToken;
+    }
+
+    // 4. احتياطياً فقط (عند عدم تفعيل الاستقلال الكامل): قراءة التوكن من Chrome LevelDB دون استبدال ملف جلسة التطبيق
     let chromeToken = null;
     try {
         const dbPath = path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'User Data', 'Default', 'Local Storage', 'leveldb');
@@ -508,42 +576,13 @@ function getActiveAuthToken() {
         console.error('Error reading Chrome leveldb:', err.message);
     }
 
-    // إذا عندنا cachedAuthToken من تسجيل دخول حديث، احتفظ بالأحدث منهما
-    // (لا تستبدل توكن جديد بتوكن قديم من Chrome)
-    if (chromeToken && !invalidatedAuthTokens.has(chromeToken) && cachedAuthToken && !invalidatedAuthTokens.has(cachedAuthToken)) {
-        const chromeExp = getTokenExp(chromeToken);
-        const cachedExp = getTokenExp(cachedAuthToken);
-        // استخدم الأحدث تسجيلاً (الأعلى iat/exp) ما لم يكن Chrome أحدث فعلاً
-        if (chromeExp > cachedExp) {
-            cachedAuthToken = chromeToken;
-            try { fs.writeFileSync(path.join(__dirname, '.session_token'), chromeToken, 'utf8'); } catch (_) {}
-            return chromeToken;
-        }
-        // cachedAuthToken أحدث أو مساوٍ — الإبقاء عليه
-        return cachedAuthToken;
-    }
-
-    if (chromeToken && !invalidatedAuthTokens.has(chromeToken)) {
+    if (chromeToken && isJwtUnexpired(chromeToken) && !invalidatedAuthTokens.has(chromeToken)) {
         cachedAuthToken = chromeToken;
-        try { fs.writeFileSync(path.join(__dirname, '.session_token'), chromeToken, 'utf8'); } catch (_) {}
+        activeTokenSource = 'chrome';
         return chromeToken;
     }
 
-    if (cachedAuthToken && !invalidatedAuthTokens.has(cachedAuthToken)) return cachedAuthToken;
-
-    // 2. Check workspace .session_token file
-    const localTokenPath = path.join(__dirname, '.session_token');
-    if (fs.existsSync(localTokenPath)) {
-        try {
-            const token = fs.readFileSync(localTokenPath, 'utf8').trim();
-            if (token && token.length > 50 && !invalidatedAuthTokens.has(token)) {
-                cachedAuthToken = token;
-                return token;
-            }
-        } catch (e) {}
-    }
-
-    return (cachedAuthToken && !invalidatedAuthTokens.has(cachedAuthToken)) ? cachedAuthToken : null;
+    return null;
 }
 
 
@@ -3348,6 +3387,7 @@ module.exports = {
     markAuthTokenInvalid,
     clearReportSession,
     getMeedcoStatus,
+    setStandaloneMode,
     getMeedcoHierarchyLive,
     ensureValidSession,
     getMeedcoConfig,

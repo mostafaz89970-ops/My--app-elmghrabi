@@ -9981,6 +9981,10 @@
       </div>
       
       <form id="form-meedco-gateway" style="padding: 24px; display: flex; flex-direction: column; gap: 14px;">
+        <div id="meedco-gw-current-info" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; font-size: 0.82rem; color: #334155;">
+          جارٍ فحص حالة الاتصال الحالية...
+        </div>
+
         <div id="meedco-gateway-alert" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: bold;"></div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
@@ -10023,19 +10027,26 @@
           <input type="password" id="meedco-gw-password" class="form-control" required style="width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 0.9rem;" placeholder="كلمة مرور حساب الشركة">
         </div>
 
-        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px;">
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;">
           <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: #1e293b; font-weight: 500;">
             <input type="checkbox" id="meedco-gw-remember" checked style="width: 16px; height: 16px; cursor: pointer;">
             <span>حفظ بيانات الاتصال وتجديد الجلسة تلقائياً في الخلفية (تشغيل مستقل 100%)</span>
           </label>
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.83rem; color: #0f172a; font-weight: 600;">
+            <input type="checkbox" id="meedco-gw-standalone" checked style="width: 16px; height: 16px; cursor: pointer;">
+            <span>الاستقلال التام عن المتصفح (عدم الاستناد على أي حساب في Chrome والعمل بحساب التطبيق فقط)</span>
+          </label>
         </div>
 
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
-          <button type="button" id="btn-cancel-meedco-gateway" class="btn btn-secondary" style="padding: 8px 16px; border-radius: 6px; background: #e2e8f0; color: #334155; border: none; cursor: pointer;">إلغاء</button>
-          <button type="submit" id="btn-submit-meedco-gateway" class="btn btn-primary" style="padding: 8px 24px; border-radius: 6px; display: flex; align-items: center; gap: 6px; background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: bold;">
-            <span id="meedco-gw-submit-spinner" style="display: none;">⏳</span>
-            <span>تسجيل الدخول والربط الحي ⚡</span>
-          </button>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap;">
+          <button type="button" id="btn-meedco-disconnect-browser" class="btn btn-secondary" style="display: none; padding: 8px 14px; border-radius: 6px; background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; cursor: pointer; font-weight: 700; font-size: 0.82rem;">فصل حساب المتصفح</button>
+          <div style="display: flex; gap: 10px; margin-right: auto;">
+            <button type="button" id="btn-cancel-meedco-gateway" class="btn btn-secondary" style="padding: 8px 16px; border-radius: 6px; background: #e2e8f0; color: #334155; border: none; cursor: pointer;">إلغاء</button>
+            <button type="submit" id="btn-submit-meedco-gateway" class="btn btn-primary" style="padding: 8px 24px; border-radius: 6px; display: flex; align-items: center; gap: 6px; background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: bold;">
+              <span id="meedco-gw-submit-spinner" style="display: none;">⏳</span>
+              <span>تسجيل الدخول والربط الحي ⚡</span>
+            </button>
+          </div>
         </div>
       </form>
     </div>

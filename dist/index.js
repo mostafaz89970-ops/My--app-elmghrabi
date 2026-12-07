@@ -44499,12 +44499,35 @@ function initMeedcoGateway() {
     const usernameInput = document.getElementById('meedco-gw-username');
     const passwordInput = document.getElementById('meedco-gw-password');
     const rememberCheckbox = document.getElementById('meedco-gw-remember');
+    const standaloneCheckbox = document.getElementById('meedco-gw-standalone');
+    const currentInfoBox = document.getElementById('meedco-gw-current-info');
+    const disconnectBrowserBtn = document.getElementById('btn-meedco-disconnect-browser');
     const updateStatusUI = (st) => {
+        if (standaloneCheckbox && (st === null || st === void 0 ? void 0 : st.config) && typeof st.config.standaloneOnly === 'boolean') {
+            standaloneCheckbox.checked = st.config.standaloneOnly;
+        }
+        if (disconnectBrowserBtn) {
+            disconnectBrowserBtn.style.display = (st && st.sessionSource === 'chrome') ? 'inline-block' : 'none';
+        }
+        if (currentInfoBox) {
+            if (st && st.connected) {
+                const srcLabel = st.sessionSource === 'app' ? 'جلسة التطبيق المستقلة' : 'منقولة من متصفح Chrome';
+                const roleLabel = st.role ? ` — الصلاحية: ${st.role}` : '';
+                currentInfoBox.innerHTML = `<strong>الحساب النشط حالياً:</strong> ${st.user || 'غير محدد'}${roleLabel}<br><span style="color:${st.sessionSource === 'app' ? '#047857' : '#b45309'}; font-weight:700;">المصدر: ${srcLabel}</span>`;
+            }
+            else {
+                currentInfoBox.innerHTML = (st === null || st === void 0 ? void 0 : st.standaloneOnly)
+                    ? '<strong>وضع الاستقلال الكامل مفعل:</strong> أدخل بيانات حساب الشركة هنا للاتصال المباشر دون المتصفح.'
+                    : '<strong>غير متصل بالمنظومة المركزية:</strong> سجّل الدخول هنا للعمل بشكل مستقل دون فتح المتصفح.';
+            }
+        }
         if (st && st.connected) {
             if (dot)
                 dot.style.background = '#10b981';
-            if (statusText)
-                statusText.textContent = `المنظومة المركزية: متصل (${st.user || 'نشط'})`;
+            if (statusText) {
+                const roleSuffix = st.role ? ` [${st.role}]` : '';
+                statusText.textContent = `المنظومة المركزية: متصل (${st.user || 'نشط'}${roleSuffix})`;
+            }
             if (btn) {
                 btn.style.borderColor = '#10b981';
                 btn.style.background = '#ecfdf5';
@@ -44667,6 +44690,22 @@ function initMeedcoGateway() {
     btn === null || btn === void 0 ? void 0 : btn.addEventListener('click', openModal);
     closeBtn === null || closeBtn === void 0 ? void 0 : closeBtn.addEventListener('click', closeModal);
     cancelBtn === null || cancelBtn === void 0 ? void 0 : cancelBtn.addEventListener('click', closeModal);
+    disconnectBrowserBtn === null || disconnectBrowserBtn === void 0 ? void 0 : disconnectBrowserBtn.addEventListener('click', async () => {
+        try {
+            await fetch('http://127.0.0.1:5002/api/meedco/standalone', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled: true })
+            });
+            if (standaloneCheckbox)
+                standaloneCheckbox.checked = true;
+            await fetchStatus();
+            showToast('تم فصل حساب المتصفح. يمكنك الآن تسجيل الدخول بحساب التطبيق المستقل مباشرة.', 'info');
+        }
+        catch (err) {
+            showToast('تعذر تحديث وضع الاستقلال: ' + ((err === null || err === void 0 ? void 0 : err.message) || err), 'error');
+        }
+    });
     form === null || form === void 0 ? void 0 : form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const username = (usernameInput === null || usernameInput === void 0 ? void 0 : usernameInput.value.trim()) || '';
@@ -44676,6 +44715,7 @@ function initMeedcoGateway() {
         const subAdminId = (subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value) || '';
         const rechargeCenterId = (rechargeCenterSelect === null || rechargeCenterSelect === void 0 ? void 0 : rechargeCenterSelect.value) || '';
         const remember = rememberCheckbox ? rememberCheckbox.checked : true;
+        const standaloneOnly = standaloneCheckbox ? standaloneCheckbox.checked : true;
         if (!username || !password) {
             if (alertBox) {
                 alertBox.style.display = 'block';
@@ -44704,7 +44744,8 @@ function initMeedcoGateway() {
                     publicAdminId,
                     subAdminId,
                     rechargeCenterId,
-                    remember
+                    remember,
+                    standaloneOnly
                 })
             }).then(r => r.json()).catch(err => ({ success: false, message: err.message }));
             if (res && res.success) {
