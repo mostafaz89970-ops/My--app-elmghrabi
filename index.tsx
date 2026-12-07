@@ -73461,7 +73461,10 @@ function initMeedcoGateway() {
     const passwordInput = document.getElementById('meedco-gw-password') as HTMLInputElement | null;
 
     const rememberCheckbox = document.getElementById('meedco-gw-remember') as HTMLInputElement | null;
+    const preserveSessionCheckbox = document.getElementById('meedco-gw-preserve-session') as HTMLInputElement | null;
     const standaloneCheckbox = document.getElementById('meedco-gw-standalone') as HTMLInputElement | null;
+    const tokenPasteInput = document.getElementById('meedco-gw-token-input') as HTMLInputElement | null;
+    const connectTokenBtn = document.getElementById('btn-meedco-connect-token') as HTMLButtonElement | null;
     const currentInfoBox = document.getElementById('meedco-gw-current-info');
     const disconnectBrowserBtn = document.getElementById('btn-meedco-disconnect-browser') as HTMLButtonElement | null;
 
@@ -73811,6 +73814,40 @@ function initMeedcoGateway() {
         }
     });
 
+    connectTokenBtn?.addEventListener('click', async () => {
+        const rawTok = tokenPasteInput?.value.trim() || '';
+        if (!rawTok) {
+            showToast('الصق توكن الجلسة النشطة أولاً.', 'warning');
+            return;
+        }
+        try {
+            const res = await fetch('http://127.0.0.1:5002/api/meedco/import-token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    token: rawTok,
+                    standaloneOnly: Boolean(standaloneCheckbox?.checked)
+                })
+            }).then(r => r.json());
+            if (res && res.success) {
+                if (alertBox) {
+                    alertBox.style.display = 'block';
+                    alertBox.style.background = '#ecfdf5';
+                    alertBox.style.color = '#065f46';
+                    alertBox.textContent = '✓ ' + res.message;
+                }
+                showToast(res.message, 'success');
+                if (tokenPasteInput) tokenPasteInput.value = '';
+                await fetchStatus();
+                setTimeout(closeModal, 900);
+            } else {
+                showToast(res?.message || 'تعذر الربط بالتوكن', 'error');
+            }
+        } catch (err: any) {
+            showToast('خطأ في ربط التوكن: ' + (err?.message || err), 'error');
+        }
+    });
+
 
 
     form?.addEventListener('submit', async (e) => {
@@ -73830,7 +73867,8 @@ function initMeedcoGateway() {
         const rechargeCenterId = rechargeCenterSelect?.value || '';
 
         const remember = rememberCheckbox ? rememberCheckbox.checked : true;
-        const standaloneOnly = standaloneCheckbox ? standaloneCheckbox.checked : true;
+        const preserveOtherSessions = preserveSessionCheckbox ? preserveSessionCheckbox.checked : true;
+        const standaloneOnly = standaloneCheckbox ? standaloneCheckbox.checked : false;
 
 
 
@@ -73893,6 +73931,8 @@ function initMeedcoGateway() {
                     rechargeCenterId,
 
                     remember,
+
+                    preserveOtherSessions,
 
                     standaloneOnly
 

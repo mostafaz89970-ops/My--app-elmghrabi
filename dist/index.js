@@ -44499,7 +44499,10 @@ function initMeedcoGateway() {
     const usernameInput = document.getElementById('meedco-gw-username');
     const passwordInput = document.getElementById('meedco-gw-password');
     const rememberCheckbox = document.getElementById('meedco-gw-remember');
+    const preserveSessionCheckbox = document.getElementById('meedco-gw-preserve-session');
     const standaloneCheckbox = document.getElementById('meedco-gw-standalone');
+    const tokenPasteInput = document.getElementById('meedco-gw-token-input');
+    const connectTokenBtn = document.getElementById('btn-meedco-connect-token');
     const currentInfoBox = document.getElementById('meedco-gw-current-info');
     const disconnectBrowserBtn = document.getElementById('btn-meedco-disconnect-browser');
     const updateStatusUI = (st) => {
@@ -44716,6 +44719,42 @@ function initMeedcoGateway() {
             showToast('تعذر تحديث وضع الاستقلال: ' + ((err === null || err === void 0 ? void 0 : err.message) || err), 'error');
         }
     });
+    connectTokenBtn === null || connectTokenBtn === void 0 ? void 0 : connectTokenBtn.addEventListener('click', async () => {
+        const rawTok = (tokenPasteInput === null || tokenPasteInput === void 0 ? void 0 : tokenPasteInput.value.trim()) || '';
+        if (!rawTok) {
+            showToast('الصق توكن الجلسة النشطة أولاً.', 'warning');
+            return;
+        }
+        try {
+            const res = await fetch('http://127.0.0.1:5002/api/meedco/import-token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    token: rawTok,
+                    standaloneOnly: Boolean(standaloneCheckbox === null || standaloneCheckbox === void 0 ? void 0 : standaloneCheckbox.checked)
+                })
+            }).then(r => r.json());
+            if (res && res.success) {
+                if (alertBox) {
+                    alertBox.style.display = 'block';
+                    alertBox.style.background = '#ecfdf5';
+                    alertBox.style.color = '#065f46';
+                    alertBox.textContent = '✓ ' + res.message;
+                }
+                showToast(res.message, 'success');
+                if (tokenPasteInput)
+                    tokenPasteInput.value = '';
+                await fetchStatus();
+                setTimeout(closeModal, 900);
+            }
+            else {
+                showToast((res === null || res === void 0 ? void 0 : res.message) || 'تعذر الربط بالتوكن', 'error');
+            }
+        }
+        catch (err) {
+            showToast('خطأ في ربط التوكن: ' + ((err === null || err === void 0 ? void 0 : err.message) || err), 'error');
+        }
+    });
     form === null || form === void 0 ? void 0 : form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const username = (usernameInput === null || usernameInput === void 0 ? void 0 : usernameInput.value.trim()) || '';
@@ -44725,7 +44764,8 @@ function initMeedcoGateway() {
         const subAdminId = (subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value) || '';
         const rechargeCenterId = (rechargeCenterSelect === null || rechargeCenterSelect === void 0 ? void 0 : rechargeCenterSelect.value) || '';
         const remember = rememberCheckbox ? rememberCheckbox.checked : true;
-        const standaloneOnly = standaloneCheckbox ? standaloneCheckbox.checked : true;
+        const preserveOtherSessions = preserveSessionCheckbox ? preserveSessionCheckbox.checked : true;
+        const standaloneOnly = standaloneCheckbox ? standaloneCheckbox.checked : false;
         if (!username || !password) {
             if (alertBox) {
                 alertBox.style.display = 'block';
@@ -44755,6 +44795,7 @@ function initMeedcoGateway() {
                     subAdminId,
                     rechargeCenterId,
                     remember,
+                    preserveOtherSessions,
                     standaloneOnly
                 })
             }).then(r => r.json()).catch(err => ({ success: false, message: err.message }));

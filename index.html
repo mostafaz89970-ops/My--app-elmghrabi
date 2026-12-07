@@ -10035,13 +10035,26 @@
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;">
           <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: #1e293b; font-weight: 500;">
             <input type="checkbox" id="meedco-gw-remember" checked style="width: 16px; height: 16px; cursor: pointer;">
-            <span>حفظ بيانات الاتصال وتجديد الجلسة تلقائياً في الخلفية (تشغيل مستقل 100%)</span>
+            <span>حفظ بيانات الاتصال وتجديد الجلسة عند اللزوم</span>
           </label>
-          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.83rem; color: #0f172a; font-weight: 600;">
-            <input type="checkbox" id="meedco-gw-standalone" checked style="width: 16px; height: 16px; cursor: pointer;">
-            <span>الاستقلال التام عن المتصفح (عدم الاستناد على أي حساب في Chrome والعمل بحساب التطبيق فقط)</span>
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.83rem; color: #047857; font-weight: 700;">
+            <input type="checkbox" id="meedco-gw-preserve-session" checked style="width: 16px; height: 16px; cursor: pointer;">
+            <span>جلسة واحدة مشتركة (عدم تسجيل الخروج من المتصفح واستخدام الجلسة المفتوحة تلقائياً)</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.82rem; color: #334155; font-weight: 600;">
+            <input type="checkbox" id="meedco-gw-standalone" style="width: 16px; height: 16px; cursor: pointer;">
+            <span>منع سحب الجلسة من Chrome تماماً (تسجيل دخول منفصل لهذا التطبيق فقط)</span>
           </label>
         </div>
+
+        <details style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px 12px; font-size: 0.8rem; color: #1e3a8a;">
+          <summary style="cursor: pointer; font-weight: 700;">🔗 ربط بنفس جلسة جهاز آخر (لصق التوكن دون تسجيل خروج هناك)</summary>
+          <div style="margin-top: 8px; display: flex; gap: 6px;">
+            <input type="text" id="meedco-gw-token-input" class="form-control" style="flex: 1; padding: 6px 10px; border-radius: 6px; border: 1px solid #93c5fd; font-size: 0.78rem; font-family: monospace;" placeholder="الصق Bearer Token للجلسة المفتوحة...">
+            <button type="button" id="btn-meedco-connect-token" class="btn btn-secondary" style="padding: 6px 12px; border-radius: 6px; background: #1d4ed8; color: #fff; border: none; cursor: pointer; font-weight: 700; white-space: nowrap;">ربط بالتوكن</button>
+          </div>
+          <p style="margin: 6px 0 0; font-size: 0.74rem; color: #475569; line-height: 1.4;">نظام MEEDCO الأساسي يغلق الجلسة السابقة عند إرسال تسجيل دخول جديد بكلمة المرور؛ لذا مشاركة التوكن أو جلسة Chrome تبقي الجلستين كجلسة واحدة.</p>
+        </details>
 
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap;">
           <button type="button" id="btn-meedco-disconnect-browser" class="btn btn-secondary" style="display: none; padding: 8px 14px; border-radius: 6px; background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; cursor: pointer; font-weight: 700; font-size: 0.82rem;">فصل حساب المتصفح</button>
