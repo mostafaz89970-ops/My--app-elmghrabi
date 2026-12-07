@@ -44679,17 +44679,27 @@ function initMeedcoGateway() {
     const openModal = () => {
         if (alertBox)
             alertBox.style.display = 'none';
-        modal === null || modal === void 0 ? void 0 : modal.classList.remove('hidden');
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
         if (sectorSelect && sectorSelect.children.length <= 1) {
             loadHierarchy();
         }
     };
     const closeModal = () => {
-        modal === null || modal === void 0 ? void 0 : modal.classList.add('hidden');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
     };
     btn === null || btn === void 0 ? void 0 : btn.addEventListener('click', openModal);
     closeBtn === null || closeBtn === void 0 ? void 0 : closeBtn.addEventListener('click', closeModal);
     cancelBtn === null || cancelBtn === void 0 ? void 0 : cancelBtn.addEventListener('click', closeModal);
+    modal === null || modal === void 0 ? void 0 : modal.addEventListener('click', (e) => {
+        if (e.target === modal)
+            closeModal();
+    });
     disconnectBrowserBtn === null || disconnectBrowserBtn === void 0 ? void 0 : disconnectBrowserBtn.addEventListener('click', async () => {
         try {
             await fetch('http://127.0.0.1:5002/api/meedco/standalone', {

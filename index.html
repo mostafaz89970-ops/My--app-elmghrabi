@@ -1546,6 +1546,11 @@
 
         <div class="header-actions" style="margin-right: auto; padding-left: 0.5rem; display: flex; align-items: center; gap: 6px;">
 
+            <button type="button" id="btn-meedco-gateway" class="btn" style="display: flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; background: #fef2f2; color: #991b1b; border: 1px solid #ef4444; cursor: pointer; transition: all 0.25s ease;" title="اضغط لفتح بوابة الربط الحي بالمنظومة المركزية MEEDCO">
+                <span id="meedco-status-dot" style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ef4444; flex-shrink: 0;"></span>
+                <span id="meedco-status-text">بوابة الربط الحي MEEDCO</span>
+            </button>
+
             <div id="cloud-sync-badge" class="cloud-sync-badge" style="display: flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: bold; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; cursor: pointer; transition: all 0.3s ease;" title="المزامنة السحابية الفورية المباشرة">
                 <span id="cloud-sync-icon" style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e;"></span>
                 <span id="cloud-sync-text">مزامنة سحابية لحظية</span>
@@ -9967,7 +9972,7 @@
 
 
   <!-- نافذة بوابة الاتصال المباشر بالمنظومة المركزية MEEDCO -->
-  <div id="modal-meedco-gateway" class="modal-overlay hidden" style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.7); z-index: 99999; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+  <div id="modal-meedco-gateway" class="modal-overlay hidden" style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.7); z-index: 99999; display: none; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
     <div class="modal-content" style="background: #ffffff; border-radius: 14px; width: 540px; max-width: 95vw; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1); overflow: hidden; border: 1px solid #e2e8f0; text-align: right; direction: rtl;">
       <div style="background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center;">
         <div style="display: flex; align-items: center; gap: 10px;">

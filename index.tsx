@@ -73760,7 +73760,10 @@ function initMeedcoGateway() {
 
         if (alertBox) alertBox.style.display = 'none';
 
-        modal?.classList.remove('hidden');
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
 
         if (sectorSelect && sectorSelect.children.length <= 1) {
 
@@ -73774,7 +73777,10 @@ function initMeedcoGateway() {
 
     const closeModal = () => {
 
-        modal?.classList.add('hidden');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
 
     };
 
@@ -73785,6 +73791,10 @@ function initMeedcoGateway() {
     closeBtn?.addEventListener('click', closeModal);
 
     cancelBtn?.addEventListener('click', closeModal);
+
+    modal?.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
 
     disconnectBrowserBtn?.addEventListener('click', async () => {
         try {
