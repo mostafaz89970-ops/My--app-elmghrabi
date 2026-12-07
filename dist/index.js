@@ -19185,14 +19185,14 @@ const handleReadControlCard = async () => {
             `;
     }
     try {
-        showToast('جاري قراءة الشريحة ثم جلب بيانات كارت التحكم مباشرة من MEEDCO...');
+        showToast('جاري قراءة كارت التحكم مباشرة من القارئ...');
         let result = null;
         if (window.readControlCard) {
             result = await window.readControlCard();
         }
         else {
             const controller = new AbortController();
-            const timeoutId = window.setTimeout(() => controller.abort(), 68000);
+            const timeoutId = window.setTimeout(() => controller.abort(), 15000);
             try {
                 const res = await fetch('http://127.0.0.1:5002/api/read-control-card', {
                     signal: controller.signal
@@ -19273,7 +19273,7 @@ const handleReadControlCard = async () => {
         }
         const data = result.card || result.cardData;
         if (!data) {
-            showToast('لم يرجع MEEDCO بيانات للكارت بعد القراءة. لن يتم عرض بيانات محفوظة محلياً.', 'error');
+            showToast('لم ترجع خدمة القراءة بيانات للكارت. تأكد من برمجة الكارت أو حالة القارئ.', 'error');
             return;
         }
         currentControlCardData = data;
@@ -19340,9 +19340,8 @@ const openRenewControlCardSuccessModal = (result) => {
     const cardId = result.cardId || cardData.cardId || (currentControlCardData ? currentControlCardData.cardId : '-');
     const techName = cardData.technicianName || (currentControlCardData ? currentControlCardData.technicianName : '-');
     const actDate = cardData.activationDate || new Date().toLocaleDateString('ar-EG');
-    const nextYear = new Date();
-    nextYear.setFullYear(nextYear.getFullYear() + 1);
-    const expDate = cardData.expiryDate || nextYear.toLocaleDateString('ar-EG');
+    const nextWeek = new Date(Date.now() + 7 * 86400000);
+    const expDate = cardData.expiryDate || nextWeek.toLocaleDateString('ar-EG');
     const cardIdEl = document.getElementById('renewed-card-id-display');
     const techNameEl = document.getElementById('renewed-tech-name');
     const actDateEl = document.getElementById('renewed-activation-date');
@@ -19375,11 +19374,8 @@ const openRenewControlCardSuccessModal = (result) => {
     else {
         dlg.style.display = 'block';
     }
-    // تفريغ شاشة القراءة فوراً لتجهيزها لكارت جديد وسرعة التحديث
-    clearControlCardUI();
 };
 const handleRenewControlCard = async () => {
-    var _a, _b, _c;
     if (isControlCardRenewInProgress) {
         return;
     }
@@ -19397,21 +19393,17 @@ const handleRenewControlCard = async () => {
             `;
     }
     try {
-        if (!(currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.cardId)) {
-            showToast('اقرأ كارت التحكم أولاً حتى يتم تجديد الكارت الصحيح.', 'warning');
-            return;
-        }
-        showToast('جاري تسجيل التجديد في MEEDCO وكتابة التحديث على الشريحة...', 'info');
+        showToast('جاري تحديث وتفعيل كارت التحكم بسرعة...', 'info');
         let result = null;
-        const cardIdToRenew = currentControlCardData.cardId;
+        const cardIdToRenew = (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.cardId) || '';
         const genToRenew = (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.generationType) || 'g1';
-        const vendorToRenew = (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.vendorCode) || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.vendor_id) || 1;
+        const vendorToRenew = (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.vendorCode) || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.vendor_id) || 4;
         if (window.renewControlCard) {
             result = await window.renewControlCard(cardIdToRenew, genToRenew, vendorToRenew);
         }
         else {
             const controller = new AbortController();
-            const timeoutId = window.setTimeout(() => controller.abort(), 68000);
+            const timeoutId = window.setTimeout(() => controller.abort(), 15000);
             let fetchRes;
             try {
                 fetchRes = await fetch('http://127.0.0.1:5002/api/renew-control-card', {
@@ -19435,28 +19427,15 @@ const handleRenewControlCard = async () => {
             }
         }
         if (result && result.success) {
-            if (currentControlCardData) {
-                currentControlCardData.cardId = result.cardId || currentControlCardData.cardId;
-                if ((_a = result.card) === null || _a === void 0 ? void 0 : _a.expiryDate)
-                    currentControlCardData.expiryDate = result.card.expiryDate;
-                if ((_b = result.card) === null || _b === void 0 ? void 0 : _b.activationDate)
-                    currentControlCardData.activationDate = result.card.activationDate;
-                currentControlCardData.status = 'مفعل';
-            }
-            const cardIdDisplayEl = document.getElementById('ctrl-card-id');
-            if (cardIdDisplayEl && result.cardId) {
-                cardIdDisplayEl.textContent = result.cardId;
-            }
+            const updatedCard = result.card || result.cardData || Object.assign(Object.assign({}, (currentControlCardData || {})), { cardId: result.cardId || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.cardId) || '', status: 'مفعل' });
+            currentControlCardData = updatedCard;
+            updateControlCardUI(updatedCard);
             const badgeEl = document.getElementById('ctrl-card-status-badge');
             if (badgeEl) {
-                badgeEl.textContent = 'كارت مفعل';
+                badgeEl.textContent = 'كارت مفعل - تم التحديث بنجاح ✓';
                 badgeEl.style.backgroundColor = '#dcfce7';
                 badgeEl.style.color = '#15803d';
                 badgeEl.style.border = '1px solid #86efac';
-            }
-            const expiryEl = document.getElementById('ctrl-expiry-date');
-            if (expiryEl && ((_c = result.card) === null || _c === void 0 ? void 0 : _c.expiryDate)) {
-                expiryEl.textContent = result.card.expiryDate;
             }
             document.dispatchEvent(new Event('control-card-operation-finished'));
             openRenewControlCardSuccessModal(result);

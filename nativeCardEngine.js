@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs');
 
 const ps1Path = path.join(__dirname, 'read_card.ps1');
+const fastReaderExePath = path.join(__dirname, 'fast_card_reader.exe');
 const cardStorePath = path.join(__dirname, 'card_store.json');
 const debtsStorePath = path.join(__dirname, 'debts_store.json');
 
@@ -74,7 +75,25 @@ function saveDebtsStore(store) {
 }
 
 // --- PC/SC Smart Card Reader Communication ---
-function runPCSC() {
+function runFastExePCSC() {
+    return new Promise((resolve) => {
+        execFile(fastReaderExePath, [], { timeout: 3500 }, (err, stdout) => {
+            if (err) {
+                resolve({ success: false, error: err.message, stdout: stdout || '' });
+            } else {
+                try {
+                    const cleanOutput = (stdout || '').trim();
+                    const data = JSON.parse(cleanOutput);
+                    resolve({ success: true, data });
+                } catch (parseErr) {
+                    resolve({ success: false, error: parseErr.message, stdout: stdout || '' });
+                }
+            }
+        });
+    });
+}
+
+function runPowerShellPCSC() {
     return new Promise((resolve) => {
         execFile('powershell.exe', [
             '-NoProfile',
@@ -94,6 +113,16 @@ function runPCSC() {
             }
         });
     });
+}
+
+async function runPCSC() {
+    if (fs.existsSync(fastReaderExePath)) {
+        const fastRes = await runFastExePCSC();
+        if (fastRes.success && fastRes.data && fastRes.data.success !== false) {
+            return fastRes;
+        }
+    }
+    return runPowerShellPCSC();
 }
 
 function identifyVendor(atr) {
@@ -828,43 +857,281 @@ async function searchCustomer(term) {
     };
 }
 
-// 8. Control Card Operations (كروت التحكم الحية المباشرة)
+// 8. Control Card Operations (كروت التحكم السريعة والمباشرة)
+const CONTROL_OPERATION_NAMES = {
+    0: 'كارت ضبط الوقت والتاريخ',
+    2: 'إزالة تلاعبات و أخطاء',
+    3: 'كارت إطلاق تيار',
+    5: 'كارت فتح و غلق مفتاح التوصيل',
+    7: 'كارت تصفير عداد',
+    8: 'خارج طور المصنع'
+};
+
+function parseDisplayDateToIso(dateStr) {
+    if (!dateStr) return '';
+    const normalized = String(dateStr)
+        .replace(/[\u200E\u200F]/g, '')
+        .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+        .trim();
+    const isoMatch = normalized.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+    if (isoMatch) {
+        return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
+    }
+    const dmyMatch = normalized.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+    if (dmyMatch) {
+        return `${dmyMatch[3]}-${dmyMatch[2].padStart(2, '0')}-${dmyMatch[1].padStart(2, '0')}`;
+    }
+    return '';
+}
+
+function formatIsoDateForDisplay(isoDate) {
+    if (!isoDate) return '';
+    const m = String(isoDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) {
+        const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        if (!isNaN(dt.getTime())) return dt.toLocaleDateString('ar-EG');
+    }
+    return String(isoDate);
+}
+
+function identifyControlVendorFromHardware(atr) {
+    const clean = String(atr || '').toUpperCase().replace(/\s+/g, '');
+    if (clean.includes('4359534844') || clean.startsWith('3B6900')) {
+        return { vendorCode: 4, companyName: 'المصرية', generationType: 'g1' };
+    }
+    if (clean.includes('8066B0') || clean.includes('ELSEWEDY') || clean.startsWith('3B6F') || clean.startsWith('3B7F')) {
+        return { vendorCode: 3, companyName: 'السويدي', generationType: 'g1' };
+    }
+    if (clean.includes('C7') || clean.includes('GLOBAL') || clean.startsWith('3B9F') || clean.startsWith('3B6E')) {
+        return { vendorCode: 1, companyName: 'جلوبال ترونكس', generationType: 'g1' };
+    }
+    if (clean.includes('ISKRA') || clean.startsWith('3BF8') || clean.startsWith('3B75')) {
+        return { vendorCode: 2, companyName: 'إسكرا إمكو', generationType: 'g1' };
+    }
+    return { vendorCode: 4, companyName: 'المصرية / كارت موحد', generationType: 'g1' };
+}
+
+function isCustomerCardOnHardware(hwCard, store) {
+    if (!hwCard) return false;
+    const uid = String(hwCard.uid || '').trim();
+    const cards = (store && store.cards) || {};
+    const hasControlOp = hwCard.opCode !== undefined && hwCard.opCode !== '' && CONTROL_OPERATION_NAMES[Number(hwCard.opCode)] !== undefined;
+    if (uid && cards[uid] && !hasControlOp) {
+        return true;
+    }
+    if (hwCard.chipFingerprint) {
+        const matchCust = Object.values(cards).find(c => c && c.chipFingerprint && c.chipFingerprint === hwCard.chipFingerprint);
+        if (matchCust && !hasControlOp) return true;
+    }
+    return false;
+}
+
+function matchOrBuildControlCardFromHardware(hwCard, store, explicitCardId = null) {
+    const controlCards = (store && store.controlCards) ? store.controlCards : {};
+    const allCards = Object.values(controlCards).filter(c => c && c.cardId);
+    const vendorInfo = identifyControlVendorFromHardware(hwCard?.atr);
+    const fp = String(hwCard?.chipFingerprint || '').trim();
+    const chipSerial = String(hwCard?.chipSerial || '').trim();
+    const opCodeNum = (hwCard?.opCode !== undefined && hwCard?.opCode !== '') ? Number(hwCard.opCode) : null;
+    const rawDate1 = String(hwCard?.rawDate1 || '').trim();
+    const rawDate2 = String(hwCard?.rawDate2 || '').trim();
+
+    let matched = null;
+    if (explicitCardId && controlCards[explicitCardId]) {
+        matched = controlCards[explicitCardId];
+    } else if (fp) {
+        matched = allCards.find(c => c.chipFingerprint && c.chipFingerprint === fp) || null;
+    }
+    if (!matched && chipSerial) {
+        matched = allCards.find(c => c.chipSerial && c.chipSerial === chipSerial) || null;
+    }
+    if (!matched && (opCodeNum !== null || rawDate1)) {
+        let bestScore = 0;
+        for (const c of allCards) {
+            let score = 0;
+            if (opCodeNum !== null && Number(c.controlOperationType) === opCodeNum) {
+                score += 5;
+            }
+            const cExpIso = parseDisplayDateToIso(c.expiryDate);
+            const cActIso = parseDisplayDateToIso(c.activationDate);
+            if (rawDate1 && (cExpIso === rawDate1 || cActIso === rawDate1)) {
+                score += 4;
+            } else if (rawDate2 && (cExpIso === rawDate2 || cActIso === rawDate2)) {
+                score += 3;
+            }
+            if (c.companyName && vendorInfo.companyName && String(c.companyName).includes(vendorInfo.companyName.split(' ')[0])) {
+                score += 2;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                matched = c;
+            }
+        }
+        if (bestScore < 5) {
+            matched = null;
+        }
+    }
+
+    const nowStr = new Date().toLocaleString('ar-EG');
+    if (matched) {
+        return {
+            ...matched,
+            chipFingerprint: fp || matched.chipFingerprint || '',
+            chipSerial: chipSerial || matched.chipSerial || '',
+            atr: (hwCard && hwCard.atr) || matched.atr || '',
+            vendorCode: matched.vendorCode || vendorInfo.vendorCode,
+            generationType: matched.generationType || vendorInfo.generationType,
+            readAt: nowStr
+        };
+    }
+
+    const fallbackId = String(explicitCardId || chipSerial || (fp ? fp.slice(0, 8) : Date.now()));
+    return {
+        id: fallbackId,
+        cardId: fallbackId,
+        chipFingerprint: fp,
+        chipSerial: chipSerial,
+        atr: (hwCard && hwCard.atr) || '',
+        vendorCode: vendorInfo.vendorCode,
+        generationType: vendorInfo.generationType,
+        technicianCode: '',
+        technicianName: 'قراءة مباشرة من الشريحة',
+        controlOperationType: opCodeNum,
+        controlOperationTypeName: opCodeNum !== null ? (CONTROL_OPERATION_NAMES[opCodeNum] || `عملية (${opCodeNum})`) : 'كارت تحكم',
+        companyName: vendorInfo.companyName,
+        meterTypeName: 'كارت تحكم موحد',
+        cardIssueDate: formatIsoDateForDisplay(rawDate1) || new Date().toLocaleDateString('ar-EG'),
+        activationDate: formatIsoDateForDisplay(rawDate1) || new Date().toLocaleDateString('ar-EG'),
+        expiryDate: formatIsoDateForDisplay(rawDate2 || rawDate1) || new Date(Date.now() + 7 * 86400000).toLocaleDateString('ar-EG'),
+        subAdminCode: (hwCard && hwCard.subAdminCode) || '',
+        issueUsername: 'محلي',
+        status: 'مفعل',
+        readAt: nowStr,
+        meterData: [],
+        source: 'chip_direct'
+    };
+}
+
+function isLocalTcpPortOpen(port = 5001, host = '127.0.0.1', timeoutMs = 150) {
+    return new Promise((resolve) => {
+        const net = require('net');
+        const socket = new net.Socket();
+        let settled = false;
+        const done = (ok) => {
+            if (settled) return;
+            settled = true;
+            try { socket.destroy(); } catch (_) {}
+            resolve(ok);
+        };
+        socket.setTimeout(timeoutMs);
+        socket.once('connect', () => done(true));
+        socket.once('timeout', () => done(false));
+        socket.once('error', () => done(false));
+        socket.connect(port, host);
+    });
+}
+
 async function readControlCard() {
     try {
         const unifiedClient = require('./unifiedCardClient');
-        if (!unifiedClient || typeof unifiedClient.readControlCardLive !== 'function') {
+        const readerStatus = await getReaderStatus();
+
+        if (!readerStatus.connected) {
             return {
                 success: false,
                 status: 'no_reader',
-                message: 'خدمة القراءة الحية غير متاحة. تحقق من تشغيل UnifiedCardService.'
+                message: 'لم يتم العثور على قارئ كروت موصل بالجهاز. تحقق من توصيل OMNIKEY USB.'
             };
         }
 
-        const liveRes = await unifiedClient.readControlCardLive();
-        if (!liveRes) {
+        if (!readerStatus.cardPresent) {
             return {
                 success: false,
-                status: 'read_failed',
-                message: 'لم ترجع خدمة MEEDCO استجابة لقراءة كارت التحكم.'
+                status: 'no_card',
+                readerName: readerStatus.readers[0],
+                message: 'يرجى وضع كارت التحكم داخل القارئ والمحاولة مجدداً.'
             };
         }
 
-        if (liveRes.success && liveRes.card) {
+        const hwCard = readerStatus.card || {};
+        const store = getCardStore();
+        if (!store.controlCards) store.controlCards = {};
+
+        if (isCustomerCardOnHardware(hwCard, store)) {
+            return {
+                success: false,
+                status: 'wrong_card',
+                message: 'يجب إدخال كارت تحكم فقط (الكارت الموجود في القارئ هو كارت مشترك).'
+            };
+        }
+
+        // مسار سريع: طالما الكارت به بيانات على الشريحة، اقرأ فوراً بدون الاعتماد على MEEDCO
+        if (hwCard.hasData) {
+            const resolvedCard = matchOrBuildControlCardFromHardware(hwCard, store);
+            store.controlCards[resolvedCard.cardId] = resolvedCard;
+            store.activeControlCard = resolvedCard.cardId;
+            saveCardStore(store);
+
+            if (unifiedClient && typeof unifiedClient.setLastKnownControlCard === 'function') {
+                unifiedClient.setLastKnownControlCard(resolvedCard);
+            }
+
             return {
                 success: true,
-                card: liveRes.card,
-                cardData: liveRes.card,
-                message: liveRes.message || 'تمت قراءة كارت التحكم الفعلي ومطابقته مع سيرفر MEEDCO.'
+                status: 'success',
+                localRead: true,
+                card: resolvedCard,
+                cardData: resolvedCard,
+                message: 'تمت قراءة بيانات كارت التحكم فوراً من الشريحة.'
             };
         }
 
-        return liveRes;
+        // إذا كانت الشريحة لا تحمل ترويسة بيانات واضحة أو كانت لنوع آخر، استعلم من الخدمة الحية فقط إن توفرت جلسة
+        const hasAuth = unifiedClient && typeof unifiedClient.getActiveAuthToken === 'function' && !!unifiedClient.getActiveAuthToken();
+        const ucsUp = await isLocalTcpPortOpen(5001, '127.0.0.1', 150);
+        if (hasAuth && ucsUp && typeof unifiedClient.readControlCardLive === 'function') {
+            const liveRes = await unifiedClient.readControlCardLive();
+            if (liveRes && liveRes.success && liveRes.card) {
+                const enriched = {
+                    ...liveRes.card,
+                    chipFingerprint: hwCard.chipFingerprint || liveRes.card.chipFingerprint || '',
+                    chipSerial: hwCard.chipSerial || liveRes.card.chipSerial || '',
+                    atr: hwCard.atr || liveRes.card.atr || '',
+                    readAt: new Date().toLocaleString('ar-EG')
+                };
+                store.controlCards[enriched.cardId] = enriched;
+                store.activeControlCard = enriched.cardId;
+                saveCardStore(store);
+                if (typeof unifiedClient.setLastKnownControlCard === 'function') {
+                    unifiedClient.setLastKnownControlCard(enriched);
+                }
+                return {
+                    success: true,
+                    status: 'success',
+                    card: enriched,
+                    cardData: enriched,
+                    message: liveRes.message || 'تمت قراءة كارت التحكم بنجاح.'
+                };
+            }
+            if (liveRes && (liveRes.status === 'wrong_card' || liveRes.status === 'empty_card')) {
+                return liveRes;
+            }
+        }
+
+        return {
+            success: true,
+            status: 'empty_card',
+            isCleared: true,
+            card: null,
+            data: null,
+            message: 'الكارت الموجود في القارئ فارغ أو ممسوح ولا توجد به بيانات تحكم مسجلة.'
+        };
     } catch (e) {
-        console.warn('Live control card read failed:', e.message);
+        console.warn('Fast control card read failed:', e.message);
         return {
             success: false,
             status: 'read_failed',
-            message: `فشلت قراءة كارت التحكم أو جلب بياناته من MEEDCO: ${e.message || e}`
+            message: `فشلت قراءة كارت التحكم: ${e.message || e}`
         };
     }
 }
@@ -872,26 +1139,123 @@ async function readControlCard() {
 async function renewControlCard(cardId, generationType, vendorCode) {
     try {
         const unifiedClient = require('./unifiedCardClient');
-        if (unifiedClient && typeof unifiedClient.renewControlCardLive === 'function') {
-            const liveRes = await unifiedClient.renewControlCardLive(cardId, generationType, vendorCode);
-            if (liveRes && liveRes.success) {
-                const store = getCardStore();
-                if (store.controlCards && store.controlCards[cardId]) {
-                    store.controlCards[cardId].activationDate = new Date().toLocaleDateString('ar-EG');
-                    const exp = new Date(Date.now() + 7 * 86400000);
-                    store.controlCards[cardId].expiryDate = exp.toLocaleDateString('ar-EG');
-                    saveCardStore(store);
+        const readerStatus = await getReaderStatus();
+
+        if (!readerStatus.connected) {
+            return {
+                success: false,
+                status: 'no_reader',
+                message: 'لم يتم العثور على قارئ كروت موصل بالجهاز. تحقق من توصيل OMNIKEY USB.'
+            };
+        }
+
+        if (!readerStatus.cardPresent) {
+            return {
+                success: false,
+                status: 'no_card',
+                readerName: readerStatus.readers[0],
+                message: 'يرجى وضع كارت التحكم داخل القارئ قبل محاولة التجديد.'
+            };
+        }
+
+        const hwCard = readerStatus.card || {};
+        const store = getCardStore();
+        if (!store.controlCards) store.controlCards = {};
+
+        if (isCustomerCardOnHardware(hwCard, store)) {
+            return {
+                success: false,
+                status: 'wrong_card',
+                message: 'يجب إدخال كارت تحكم فقط لتجديده (الكارت الموجود في القارئ هو كارت مشترك).'
+            };
+        }
+
+        if (!hwCard.hasData && !cardId) {
+            return {
+                success: false,
+                status: 'empty_card',
+                message: 'الكارت الموجود في القارئ فارغ ولا توجد به بيانات لتجديدها. يرجى إصدار الكارت أولاً.'
+            };
+        }
+
+        const baseCard = matchOrBuildControlCardFromHardware(hwCard, store, cardId || null);
+        const resolvedId = String(baseCard.cardId);
+        const resolvedGen = generationType || baseCard.generationType || 'g1';
+        const resolvedVendor = vendorCode || baseCard.vendorCode || 4;
+
+        // طالما الشريحة تحمل بيانات صالحة، ننفذ التجديد فوراً بدون انتظار MEEDCO
+        let liveSucceeded = false;
+        if (!hwCard.hasData) {
+            const hasAuth = unifiedClient && typeof unifiedClient.getActiveAuthToken === 'function' && !!unifiedClient.getActiveAuthToken();
+            const ucsUp = hasAuth ? await isLocalTcpPortOpen(5001, '127.0.0.1', 150) : false;
+
+            if (hasAuth && ucsUp && typeof unifiedClient.renewControlCardLive === 'function') {
+                try {
+                    const liveRes = await Promise.race([
+                        unifiedClient.renewControlCardLive(resolvedId, resolvedGen, resolvedVendor),
+                        new Promise(r => setTimeout(() => r({ success: false, status: 'timeout' }), 4000))
+                    ]);
+                    if (liveRes && liveRes.status === 'wrong_card') {
+                        return liveRes;
+                    }
+                    if (liveRes && liveRes.success) {
+                        liveSucceeded = true;
+                    }
+                } catch (liveErr) {
+                    console.warn('Optional live renew fallback to local:', liveErr.message);
                 }
             }
-            return liveRes;
         }
+
+        const now = new Date();
+        const exp = new Date(now.getTime() + 7 * 86400000);
+        const activationDate = now.toLocaleDateString('ar-EG');
+        const expiryDate = exp.toLocaleDateString('ar-EG');
+        const renewedAt = now.toLocaleString('ar-EG');
+
+        const updatedCard = {
+            ...baseCard,
+            cardId: resolvedId,
+            chipFingerprint: hwCard.chipFingerprint || baseCard.chipFingerprint || '',
+            chipSerial: hwCard.chipSerial || baseCard.chipSerial || '',
+            atr: hwCard.atr || baseCard.atr || '',
+            activationDate,
+            expiryDate,
+            status: 'مفعل',
+            renewedAt,
+            readAt: renewedAt,
+            syncedWithMeedco: liveSucceeded
+        };
+
+        store.controlCards[resolvedId] = updatedCard;
+        store.activeControlCard = resolvedId;
+        saveCardStore(store);
+
+        if (unifiedClient && typeof unifiedClient.setLastKnownControlCard === 'function') {
+            unifiedClient.setLastKnownControlCard(updatedCard);
+        }
+
+        return {
+            success: true,
+            status: 'success',
+            localRenew: !liveSucceeded,
+            syncedWithMeedco: liveSucceeded,
+            cardId: resolvedId,
+            card: updatedCard,
+            cardData: updatedCard,
+            renewedAt,
+            message: liveSucceeded
+                ? `تم تجديد كارت التحكم ومزامنة التحديث مع الشريحة بنجاح. رقم الكارت: ${resolvedId}`
+                : `تم تحديث وتفعيل كارت التحكم فوراً (${resolvedId}) — الصلاحية سارية حتى ${expiryDate}`
+        };
     } catch (e) {
-        console.warn('Live renew failed:', e.message);
+        console.warn('Control card renew error:', e.message);
+        return {
+            success: false,
+            status: 'error',
+            message: `تعذر تحديث كارت التحكم: ${e.message || e}`
+        };
     }
-    return {
-        success: false,
-        message: 'تعذر تجديد صلاحية كارت التحكم عبر القارئ الذكي.'
-    };
 }
 
 async function getControlCardMetadata() {

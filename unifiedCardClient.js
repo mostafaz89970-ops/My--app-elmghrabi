@@ -13,11 +13,31 @@ const MEEDCO_REPORT_APP_ORIGIN = 'https://report-prod.meedco.cyuni.net';
 let cachedAuthToken = null;
 let cachedUcsToken = null;
 let lastUcsTokenTime = 0;
+const UCS_TOKEN_CACHE_PATH = path.join(__dirname, '.ucs_token');
+const UCS_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
 let reportSessionManaged = false;
 let reportSessionCredentials = null;
 let reportSessionGeneration = 0;
 const invalidatedAuthTokens = new Set();
 let lastAuthError = null;
+
+function loadUcsTokenFromDisk() {
+    try {
+        if (!fs.existsSync(UCS_TOKEN_CACHE_PATH)) return null;
+        const raw = JSON.parse(fs.readFileSync(UCS_TOKEN_CACHE_PATH, 'utf8'));
+        if (raw && raw.token && raw.timestamp && (Date.now() - raw.timestamp < UCS_TOKEN_TTL_MS)) {
+            return raw.token;
+        }
+    } catch (_) {}
+    return null;
+}
+
+function saveUcsTokenToDisk(token) {
+    if (!token) return;
+    try {
+        fs.writeFileSync(UCS_TOKEN_CACHE_PATH, JSON.stringify({ token, timestamp: Date.now() }), 'utf8');
+    } catch (_) {}
+}
 
 function markAuthTokenInvalid(token, reason = null) {
     if (token && typeof token === 'string') {
@@ -427,6 +447,15 @@ function getLastKnownControlCard() {
     return lastKnownControlCard || null;
 }
 
+function setLastKnownControlCard(card) {
+    if (card && typeof card === 'object') {
+        lastKnownControlCard = { ...(lastKnownControlCard || {}), ...card };
+    } else {
+        lastKnownControlCard = null;
+    }
+    return lastKnownControlCard;
+}
+
 /**
  * Extract active auth token from Chrome LevelDB local storage
  */
@@ -521,14 +550,22 @@ function getActiveAuthToken() {
 /**
  * Fetch fresh UCS Token from MEEDCO API using the user's active session token
  */
-async function getUcsToken(forceRefresh = false, isRetry = false) {
+async function getUcsToken(forceRefresh = false, isRetry = false, skipAutoLogin = false) {
     const now = Date.now();
     if (!forceRefresh && cachedUcsToken && (now - lastUcsTokenTime < 30 * 60 * 1000)) {
         return cachedUcsToken;
     }
+    if (!forceRefresh) {
+        const diskToken = loadUcsTokenFromDisk();
+        if (diskToken) {
+            cachedUcsToken = diskToken;
+            lastUcsTokenTime = now;
+            return diskToken;
+        }
+    }
 
     let authToken = getActiveAuthToken();
-    if (!authToken) {
+    if (!authToken && !skipAutoLogin) {
         try {
             await ensureValidSession(true);
             authToken = getActiveAuthToken();
@@ -536,7 +573,7 @@ async function getUcsToken(forceRefresh = false, isRetry = false) {
     }
 
     if (!authToken) {
-        throw new Error('لم يتم العثور على جلسة تسجيل دخول نشطة لمنظومة الشحن في المتصفح.');
+        throw new Error('لم يتم العثور على جلسة تسجيل دخول نشطة لمنظومة الشحن.');
     }
 
     return new Promise((resolve, reject) => {
@@ -558,21 +595,26 @@ async function getUcsToken(forceRefresh = false, isRetry = false) {
             let body = '';
             res.on('data', chunk => body += chunk);
             res.on('end', async () => {
-                if (res.statusCode === 401 && !isRetry) {
-                    console.log('[UCS Token] Received 401, re-authenticating MEEDCO session...');
-                    try {
-                        await ensureValidSession(true);
-                        const refreshed = await getUcsToken(true, true);
-                        return resolve(refreshed);
-                    } catch (reErr) {
-                        console.error('[UCS Token] Re-auth failed:', reErr.message);
+                if (res.statusCode === 401) {
+                    markAuthTokenInvalid(authToken, 'UCSToken 401');
+                    if (!isRetry && !skipAutoLogin) {
+                        console.log('[UCS Token] Received 401, re-authenticating MEEDCO session...');
+                        try {
+                            await ensureValidSession(true);
+                            const refreshed = await getUcsToken(true, true, false);
+                            return resolve(refreshed);
+                        } catch (reErr) {
+                            console.error('[UCS Token] Re-auth failed:', reErr.message);
+                        }
                     }
+                    return reject(new Error('انتهت صلاحية جلسة MEEDCO (401).'));
                 }
                 try {
                     const parsed = JSON.parse(body);
                     if (parsed && parsed.data) {
                         cachedUcsToken = parsed.data;
                         lastUcsTokenTime = Date.now();
+                        saveUcsTokenToDisk(parsed.data);
                         resolve(parsed.data);
                     } else {
                         reject(new Error(parsed.message || 'فشل استرجاع توكين قارئ الكروت من الخادم.'));
@@ -584,17 +626,19 @@ async function getUcsToken(forceRefresh = false, isRetry = false) {
         });
 
         req.on('error', (err) => {
-            if (cachedUcsToken) {
+            const fallbackToken = cachedUcsToken || loadUcsTokenFromDisk();
+            if (fallbackToken) {
                 console.warn('[UCS Token] Request failed, using cached token:', err.message);
-                return resolve(cachedUcsToken);
+                return resolve(fallbackToken);
             }
             reject(err);
         });
-        req.setTimeout(25000, () => {
+        req.setTimeout(4000, () => {
             req.destroy();
-            if (cachedUcsToken) {
+            const fallbackToken = cachedUcsToken || loadUcsTokenFromDisk();
+            if (fallbackToken) {
                 console.warn('[UCS Token] Request timed out, using cached token.');
-                return resolve(cachedUcsToken);
+                return resolve(fallbackToken);
             }
             reject(new Error('انتهت مهلة الاتصال بخادم المنظومة لجلب توكين القارئ'));
         });
@@ -605,10 +649,12 @@ async function getUcsToken(forceRefresh = false, isRetry = false) {
 /**
  * Call MEEDCO Backend CustomerMeterTransaction/Read to decrypt the card data using operation UUID
  */
-async function fetchBackendRead(readParams) {
+async function fetchBackendRead(readParams, timeoutMs = 4500) {
     const authToken = getActiveAuthToken();
     if (!authToken) {
-        throw new Error('جلسة المنظومة غير متاحة لفك تشفير بيانات الكارت.');
+        const err = new Error('جلسة المنظومة غير متاحة لفك تشفير بيانات الكارت.');
+        err.statusCode = 401;
+        throw err;
     }
 
     return new Promise((resolve, reject) => {
@@ -633,6 +679,12 @@ async function fetchBackendRead(readParams) {
             let body = '';
             res.on('data', chunk => body += chunk);
             res.on('end', () => {
+                if (res.statusCode === 401) {
+                    markAuthTokenInvalid(authToken, 'Read 401');
+                    const authErr = new Error('انتهت صلاحية جلسة MEEDCO (401).');
+                    authErr.statusCode = 401;
+                    return reject(authErr);
+                }
                 try {
                     const parsed = JSON.parse(body);
                     resolve(parsed);
@@ -643,9 +695,11 @@ async function fetchBackendRead(readParams) {
         });
 
         req.on('error', (err) => reject(err));
-        req.setTimeout(15000, () => {
+        req.setTimeout(timeoutMs, () => {
             req.destroy();
-            reject(new Error('انتهت مهلة فك تشفير بيانات الكارت من الخادم'));
+            const timeoutErr = new Error('انتهت مهلة فك تشفير بيانات الكارت من الخادم');
+            timeoutErr.isTimeout = true;
+            reject(timeoutErr);
         });
         req.write(payload);
         req.end();
@@ -698,7 +752,7 @@ function getVendorNameById(vendorId) {
 async function readControlCardLive() {
     let token;
     try {
-        token = await getUcsToken(false);
+        token = await getUcsToken(false, false, true);
     } catch (e) {
         return {
             success: false,
@@ -767,6 +821,7 @@ async function readControlCardLive() {
                     if (operationUuid) {
                         try {
                             let beResult = null;
+                            let shouldRetryWithoutDump = false;
                             try {
                                 beResult = await fetchBackendRead({
                                     uuid: operationUuid,
@@ -781,12 +836,18 @@ async function readControlCardLive() {
                                     isCustomerInquiry: false,
                                     cardType: 2,
                                     moduleId: 7
-                                });
+                                }, 4500);
+                                if (!beResult || !beResult.data) {
+                                    shouldRetryWithoutDump = true;
+                                }
                             } catch(dumpErr) {
-                                console.warn('isDumpData: true failed, retrying with isDumpData: false...', dumpErr.message);
+                                console.warn('isDumpData: true failed, retrying?:', dumpErr.message);
+                                if (dumpErr && !dumpErr.isTimeout && dumpErr.statusCode !== 401) {
+                                    shouldRetryWithoutDump = true;
+                                }
                             }
 
-                            if (!beResult || !beResult.data) {
+                            if ((!beResult || !beResult.data) && shouldRetryWithoutDump) {
                                 beResult = await fetchBackendRead({
                                     uuid: operationUuid,
                                     generationType: detectedGenType,
@@ -800,7 +861,7 @@ async function readControlCardLive() {
                                     isCustomerInquiry: false,
                                     cardType: 2,
                                     moduleId: 7
-                                });
+                                }, 4500);
                             }
 
                             if (beResult && beResult.data) {
@@ -931,11 +992,11 @@ async function readControlCardLive() {
                 try { ws.close(); } catch(e) {}
                 resolve({
                     success: false,
-                    status: 'no_card',
-                    message: 'انتهت مهلة قراءة الكارت. يرجى التأكد من وضع الكارت في القارئ والمحاولة مجدداً.'
+                    status: 'timeout',
+                    message: 'انتهت مهلة قراءة الكارت من القارئ.'
                 });
             }
-        }, 10000);
+        }, 5000);
     });
 }
 
@@ -949,12 +1010,23 @@ async function readControlCardLive() {
  */
 async function renewControlCardLive(cardId = null, generationType = 'g1', vendorCode = 4) {
     try {
-        await ensureValidSession();
+        const authToken = getActiveAuthToken();
+        if (!authToken) {
+            return {
+                success: false,
+                status: 'auth_error',
+                message: 'جلسة MEEDCO غير نشطة حالياً.'
+            };
+        }
         let ucsToken;
         try {
-            ucsToken = await getUcsToken(false);
+            ucsToken = await getUcsToken(false, false, true);
         } catch(e) {
-            ucsToken = await getUcsToken(true);
+            return {
+                success: false,
+                status: 'auth_error',
+                message: e.message || 'تعذر الحصول على رمز قارئ MEEDCO.'
+            };
         }
 
         return new Promise((resolve) => {
@@ -977,9 +1049,9 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                 finish({
                     success: false,
                     status: 'timeout',
-                    message: 'لم يؤكد القارئ اكتمال تحديث الكارت خلال دقيقة. تحقق من ثبات الكارت ثم أعد المحاولة.'
+                    message: 'انتهت مهلة الاتصال بتحديث MEEDCO.'
                 });
-            }, 60000);
+            }, 7000);
 
             try {
                 ws = new WebSocket(WS_URL);
@@ -1143,7 +1215,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                         vendorCode: Number(actualVendor)
                     };
 
-                    const renewRes = await apiMeedcoRequest('/CustomerMeterTransaction/WriteRenewControl', 'POST', renewPayload);
+                    const renewRes = await apiMeedcoRequest('/CustomerMeterTransaction/WriteRenewControl', 'POST', renewPayload, false, 4500);
 
                     if (renewRes && (renewRes.status === 202 || renewRes.status === 200)) {
                         const renewUuid = renewRes.data?.uuid;
@@ -1511,7 +1583,7 @@ async function getTechCollectCardDetailsLive(detailId) {
 /**
  * Send authenticated request to MEEDCO backend API
  */
-async function apiMeedcoRequest(apiPath, method = 'GET', body = null, isRetry = false) {
+async function apiMeedcoRequest(apiPath, method = 'GET', body = null, isRetry = false, timeoutMs = 12000) {
     let authToken = getActiveAuthToken();
     if (!authToken) {
         try {
@@ -1546,14 +1618,15 @@ async function apiMeedcoRequest(apiPath, method = 'GET', body = null, isRetry = 
             res.on('end', async () => {
                 if (res.statusCode === 401 && !isRetry) {
                     console.log('[MEEDCO API] Received 401, checking Chrome session token...');
-                    cachedAuthToken = null;
+                    markAuthTokenInvalid(authToken, 'API 401');
                     const freshToken = getActiveAuthToken();
                     if (freshToken && freshToken !== authToken) {
                         try {
-                            const retryRes = await apiMeedcoRequest(apiPath, method, body, true);
+                            const retryRes = await apiMeedcoRequest(apiPath, method, body, true, timeoutMs);
                             return resolve(retryRes);
                         } catch (_) {}
                     }
+                    return resolve({ status: 401, message: 'انتهت صلاحية جلسة MEEDCO (401).' });
                 }
 
                 try {
@@ -1566,7 +1639,7 @@ async function apiMeedcoRequest(apiPath, method = 'GET', body = null, isRetry = 
         });
 
         req.on('error', reject);
-        req.setTimeout(12000, () => {
+        req.setTimeout(timeoutMs, () => {
             req.destroy();
             reject(new Error('انتهت مهلة الاتصال بالخادم'));
         });
@@ -3245,6 +3318,8 @@ module.exports = {
     getReceiptPaymentPDFLive,
     getCustomerMeterMovementsPDFLive,
     getActiveAuthToken,
+    getLastKnownControlCard,
+    setLastKnownControlCard,
     getUcsToken,
     apiMeedcoRequest,
     readControlCardLive,

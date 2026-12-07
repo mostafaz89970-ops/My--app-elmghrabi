@@ -559,8 +559,8 @@
             reading = false;
             show(activeOperation === 'renew'
               ? 'لم يكتمل تجديد الكارت خلال المهلة. تحقق من ثبات الكارت في القارئ قبل إعادة المحاولة.'
-              : 'انتهت مهلة قراءة كارت التحكم. تأكد من ثبات الكارت في القارئ ومن اتصال خدمة MEEDCO ثم أعد المحاولة.', 'error');
-          }, 70000);
+              : 'انتهت مهلة قراءة كارت التحكم. تأكد من ثبات الكارت في القارئ ثم أعد المحاولة.', 'error');
+          }, 16000);
         } else {
           reading = false;
           window.clearTimeout(readTimeout);
@@ -574,8 +574,8 @@
         if (target instanceof Element && target.closest(operationButtonSelector)) {
           activeOperation = target.closest('#btn-renew-control-card') ? 'renew' : 'read';
           show(activeOperation === 'renew'
-            ? 'جاري تسجيل التجديد في MEEDCO ثم كتابة التحديث على الشريحة. لن تظهر رسالة النجاح إلا بعد تأكيد القارئ.'
-            : 'جاري قراءة الشريحة ثم جلب بيانات كارت التحكم من MEEDCO...', 'info', true);
+            ? 'جاري تحديث وتفعيل كارت التحكم بسرعة...'
+            : 'جاري قراءة كارت التحكم مباشرة من القارئ...', 'info', true);
         }
       }, true);
 

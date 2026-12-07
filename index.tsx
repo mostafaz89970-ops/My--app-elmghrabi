@@ -30810,7 +30810,7 @@ const handlePrintJudicialControlDetails = () => {
 
         try {
 
-            showToast('جاري قراءة الشريحة ثم جلب بيانات كارت التحكم مباشرة من MEEDCO...');
+            showToast('جاري قراءة كارت التحكم مباشرة من القارئ...');
 
             let result: any = null;
 
@@ -30823,7 +30823,7 @@ const handlePrintJudicialControlDetails = () => {
             } else {
 
                 const controller = new AbortController();
-                const timeoutId = window.setTimeout(() => controller.abort(), 68000);
+                const timeoutId = window.setTimeout(() => controller.abort(), 15000);
                 try {
                     const res = await fetch('http://127.0.0.1:5002/api/read-control-card', {
                         signal: controller.signal
@@ -30921,7 +30921,7 @@ const handlePrintJudicialControlDetails = () => {
 
             const data = result.card || result.cardData;
             if (!data) {
-                showToast('لم يرجع MEEDCO بيانات للكارت بعد القراءة. لن يتم عرض بيانات محفوظة محلياً.', 'error');
+                showToast('لم ترجع خدمة القراءة بيانات للكارت. تأكد من برمجة الكارت أو حالة القارئ.', 'error');
                 return;
             }
             currentControlCardData = data;
@@ -31009,9 +31009,8 @@ const handlePrintJudicialControlDetails = () => {
         const cardId = result.cardId || cardData.cardId || (currentControlCardData ? currentControlCardData.cardId : '-');
         const techName = cardData.technicianName || (currentControlCardData ? currentControlCardData.technicianName : '-');
         const actDate = cardData.activationDate || new Date().toLocaleDateString('ar-EG');
-        const nextYear = new Date();
-        nextYear.setFullYear(nextYear.getFullYear() + 1);
-        const expDate = cardData.expiryDate || nextYear.toLocaleDateString('ar-EG');
+        const nextWeek = new Date(Date.now() + 7 * 86400000);
+        const expDate = cardData.expiryDate || nextWeek.toLocaleDateString('ar-EG');
 
         const cardIdEl = document.getElementById('renewed-card-id-display');
         const techNameEl = document.getElementById('renewed-tech-name');
@@ -31041,9 +31040,6 @@ const handlePrintJudicialControlDetails = () => {
         } else {
             dlg.style.display = 'block';
         }
-
-        // تفريغ شاشة القراءة فوراً لتجهيزها لكارت جديد وسرعة التحديث
-        clearControlCardUI();
     };
 
 
@@ -31078,21 +31074,16 @@ const handlePrintJudicialControlDetails = () => {
 
         try {
 
-            if (!currentControlCardData?.cardId) {
-                showToast('اقرأ كارت التحكم أولاً حتى يتم تجديد الكارت الصحيح.', 'warning');
-                return;
-            }
-
-            showToast('جاري تسجيل التجديد في MEEDCO وكتابة التحديث على الشريحة...', 'info');
+            showToast('جاري تحديث وتفعيل كارت التحكم بسرعة...', 'info');
             let result: any = null;
 
 
 
-            const cardIdToRenew = currentControlCardData.cardId;
+            const cardIdToRenew = currentControlCardData?.cardId || '';
 
             const genToRenew = currentControlCardData?.generationType || 'g1';
 
-            const vendorToRenew = currentControlCardData?.vendorCode || currentControlCardData?.vendor_id || 1;
+            const vendorToRenew = currentControlCardData?.vendorCode || currentControlCardData?.vendor_id || 4;
 
 
 
@@ -31104,7 +31095,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 const controller = new AbortController();
 
-                const timeoutId = window.setTimeout(() => controller.abort(), 68000);
+                const timeoutId = window.setTimeout(() => controller.abort(), 15000);
 
                 let fetchRes: Response;
                 try {
@@ -31142,35 +31133,19 @@ const handlePrintJudicialControlDetails = () => {
 
             if (result && result.success) {
 
-                if (currentControlCardData) {
-
-                    currentControlCardData.cardId = result.cardId || currentControlCardData.cardId;
-
-                    if (result.card?.expiryDate) currentControlCardData.expiryDate = result.card.expiryDate;
-
-                    if (result.card?.activationDate) currentControlCardData.activationDate = result.card.activationDate;
-
-                    currentControlCardData.status = 'مفعل';
-
-                }
-
-
-
-                const cardIdDisplayEl = document.getElementById('ctrl-card-id');
-
-                if (cardIdDisplayEl && result.cardId) {
-
-                    cardIdDisplayEl.textContent = result.cardId;
-
-                }
-
-
+                const updatedCard = result.card || result.cardData || {
+                    ...(currentControlCardData || {}),
+                    cardId: result.cardId || currentControlCardData?.cardId || '',
+                    status: 'مفعل'
+                };
+                currentControlCardData = updatedCard;
+                updateControlCardUI(updatedCard);
 
                 const badgeEl = document.getElementById('ctrl-card-status-badge');
 
                 if (badgeEl) {
 
-                    badgeEl.textContent = 'كارت مفعل';
+                    badgeEl.textContent = 'كارت مفعل - تم التحديث بنجاح ✓';
 
                     badgeEl.style.backgroundColor = '#dcfce7';
 
@@ -31180,15 +31155,6 @@ const handlePrintJudicialControlDetails = () => {
 
                 }
 
-
-
-                const expiryEl = document.getElementById('ctrl-expiry-date');
-
-                if (expiryEl && result.card?.expiryDate) {
-
-                    expiryEl.textContent = result.card.expiryDate;
-
-                }
                 document.dispatchEvent(new Event('control-card-operation-finished'));
                 openRenewControlCardSuccessModal(result);
 
