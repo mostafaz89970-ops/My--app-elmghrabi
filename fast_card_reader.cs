@@ -151,7 +151,7 @@ public class FastCardReader {
                     }
                 }
 
-                byte[] headerBytes = ReadBinaryBytes(hCard, pci, 128);
+                byte[] headerBytes = ReadBinaryBytes(hCard, pci, 256);
                 bool hasData = false;
                 for (int i = 0; i < headerBytes.Length; i++) {
                     if (headerBytes[i] != 0x00 && headerBytes[i] != 0xFF) {
@@ -161,10 +161,8 @@ public class FastCardReader {
                 }
 
                 string headerHex = BitConverter.ToString(headerBytes).Replace("-", "");
-                string staticSlice = headerHex.Length >= 160 ? headerHex.Substring(0, 160) : headerHex;
-                string fingerprint = ComputeSha256(atrHex + "|" + uidHex + "|" + staticSlice);
+                string fingerprint = ComputeSha256(atrHex + "|" + uidHex + "|" + headerHex);
                 string chipSerial = ExtractAscii(headerBytes, 22, 14);
-                string opCodeStr = ExtractAscii(headerBytes, 38, 1);
                 string subAdminCode = ExtractAscii(headerBytes, 42, 4);
                 string rawDate1 = DecodeBcdOrByteDate(headerBytes, 0x62);
                 string rawDate2 = DecodeBcdOrByteDate(headerBytes, 0x65);
@@ -180,7 +178,6 @@ public class FastCardReader {
                     "\"hasData\":" + (hasData ? "true" : "false") + "," +
                     "\"chipFingerprint\":\"" + fingerprint + "\"," +
                     "\"chipSerial\":\"" + Esc(chipSerial) + "\"," +
-                    "\"opCode\":\"" + Esc(opCodeStr) + "\"," +
                     "\"subAdminCode\":\"" + Esc(subAdminCode) + "\"," +
                     "\"rawDate1\":\"" + Esc(rawDate1) + "\"," +
                     "\"rawDate2\":\"" + Esc(rawDate2) + "\"" +

@@ -821,33 +821,8 @@ async function readControlCardLive() {
                     if (operationUuid) {
                         try {
                             let beResult = null;
-                            let shouldRetryWithoutDump = false;
+                            let shouldTryDumpFallback = false;
                             try {
-                                beResult = await fetchBackendRead({
-                                    uuid: operationUuid,
-                                    generationType: detectedGenType,
-                                    vendorCode: detectedVendorId,
-                                    isRead: true,
-                                    isReadCollection: true,
-                                    isDumpData: true,
-                                    readWriteXml: false,
-                                    isReturncharge: false,
-                                    isEditcharge: false,
-                                    isCustomerInquiry: false,
-                                    cardType: 2,
-                                    moduleId: 7
-                                }, 4500);
-                                if (!beResult || !beResult.data) {
-                                    shouldRetryWithoutDump = true;
-                                }
-                            } catch(dumpErr) {
-                                console.warn('isDumpData: true failed, retrying?:', dumpErr.message);
-                                if (dumpErr && !dumpErr.isTimeout && dumpErr.statusCode !== 401) {
-                                    shouldRetryWithoutDump = true;
-                                }
-                            }
-
-                            if ((!beResult || !beResult.data) && shouldRetryWithoutDump) {
                                 beResult = await fetchBackendRead({
                                     uuid: operationUuid,
                                     generationType: detectedGenType,
@@ -861,7 +836,32 @@ async function readControlCardLive() {
                                     isCustomerInquiry: false,
                                     cardType: 2,
                                     moduleId: 7
-                                }, 4500);
+                                }, 6500);
+                                if (!beResult || !beResult.data) {
+                                    shouldTryDumpFallback = true;
+                                }
+                            } catch(readErr) {
+                                console.warn('isDumpData: false failed, trying fallback?:', readErr.message);
+                                if (readErr && !readErr.isTimeout && readErr.statusCode !== 401) {
+                                    shouldTryDumpFallback = true;
+                                }
+                            }
+
+                            if ((!beResult || !beResult.data) && shouldTryDumpFallback) {
+                                beResult = await fetchBackendRead({
+                                    uuid: operationUuid,
+                                    generationType: detectedGenType,
+                                    vendorCode: detectedVendorId,
+                                    isRead: true,
+                                    isReadCollection: true,
+                                    isDumpData: true,
+                                    readWriteXml: false,
+                                    isReturncharge: false,
+                                    isEditcharge: false,
+                                    isCustomerInquiry: false,
+                                    cardType: 2,
+                                    moduleId: 7
+                                }, 6500);
                             }
 
                             if (beResult && beResult.data) {
@@ -869,6 +869,8 @@ async function readControlCardLive() {
                                 const realCard = {
                                     id: data.id,
                                     cardId: data.cardId,
+                                    vendorCode: detectedVendorId,
+                                    generationType: detectedGenType,
                                     technicianCode: data.techniciancode,
                                     technicianName: data.technicianName || '',
                                     controlOperationTypeName: data.controlOperationTypeName || '',
@@ -881,7 +883,8 @@ async function readControlCardLive() {
                                     issueUsername: data.issueUsername || '',
                                     status: 'مفعل',
                                     readAt: new Date().toLocaleString('ar-EG'),
-                                    meterData: data.meterData || []
+                                    meterData: data.meterData || [],
+                                    decodedFromHardware: true
                                 };
                                 lastKnownControlCard = realCard;
 
@@ -996,7 +999,7 @@ async function readControlCardLive() {
                     message: 'انتهت مهلة قراءة الكارت من القارئ.'
                 });
             }
-        }, 5000);
+        }, 10000);
     });
 }
 

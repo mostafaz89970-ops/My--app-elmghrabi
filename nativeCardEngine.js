@@ -926,53 +926,43 @@ function isCustomerCardOnHardware(hwCard, store) {
     return false;
 }
 
-function matchOrBuildControlCardFromHardware(hwCard, store, explicitCardId = null) {
+function findVerifiedHardwareMatch(hwCard, store, explicitCardId = null) {
     const controlCards = (store && store.controlCards) ? store.controlCards : {};
     const allCards = Object.values(controlCards).filter(c => c && c.cardId);
+    const fp = String(hwCard?.chipFingerprint || '').trim();
+    const chipSerial = String(hwCard?.chipSerial || '').trim();
+
+    if (fp) {
+        const byFp = allCards.find(c => c.decodedFromHardware === true && c.chipFingerprint && c.chipFingerprint === fp);
+        if (byFp) return byFp;
+    }
+
+    if (chipSerial && controlCards[chipSerial] && controlCards[chipSerial].decodedFromHardware === true) {
+        const c = controlCards[chipSerial];
+        if (!fp || !c.chipFingerprint || c.chipFingerprint === fp) {
+            return c;
+        }
+    }
+
+    if (explicitCardId && controlCards[explicitCardId]) {
+        const c = controlCards[explicitCardId];
+        if (c.decodedFromHardware === true && (!fp || !c.chipFingerprint || c.chipFingerprint === fp)) {
+            return c;
+        }
+    }
+
+    return null;
+}
+
+function matchOrBuildControlCardFromHardware(hwCard, store, explicitCardId = null) {
     const vendorInfo = identifyControlVendorFromHardware(hwCard?.atr);
     const fp = String(hwCard?.chipFingerprint || '').trim();
     const chipSerial = String(hwCard?.chipSerial || '').trim();
-    const opCodeNum = (hwCard?.opCode !== undefined && hwCard?.opCode !== '') ? Number(hwCard.opCode) : null;
     const rawDate1 = String(hwCard?.rawDate1 || '').trim();
     const rawDate2 = String(hwCard?.rawDate2 || '').trim();
-
-    let matched = null;
-    if (explicitCardId && controlCards[explicitCardId]) {
-        matched = controlCards[explicitCardId];
-    } else if (fp) {
-        matched = allCards.find(c => c.chipFingerprint && c.chipFingerprint === fp) || null;
-    }
-    if (!matched && chipSerial) {
-        matched = allCards.find(c => c.chipSerial && c.chipSerial === chipSerial) || null;
-    }
-    if (!matched && (opCodeNum !== null || rawDate1)) {
-        let bestScore = 0;
-        for (const c of allCards) {
-            let score = 0;
-            if (opCodeNum !== null && Number(c.controlOperationType) === opCodeNum) {
-                score += 5;
-            }
-            const cExpIso = parseDisplayDateToIso(c.expiryDate);
-            const cActIso = parseDisplayDateToIso(c.activationDate);
-            if (rawDate1 && (cExpIso === rawDate1 || cActIso === rawDate1)) {
-                score += 4;
-            } else if (rawDate2 && (cExpIso === rawDate2 || cActIso === rawDate2)) {
-                score += 3;
-            }
-            if (c.companyName && vendorInfo.companyName && String(c.companyName).includes(vendorInfo.companyName.split(' ')[0])) {
-                score += 2;
-            }
-            if (score > bestScore) {
-                bestScore = score;
-                matched = c;
-            }
-        }
-        if (bestScore < 5) {
-            matched = null;
-        }
-    }
-
     const nowStr = new Date().toLocaleString('ar-EG');
+
+    const matched = findVerifiedHardwareMatch(hwCard, store, explicitCardId);
     if (matched) {
         return {
             ...matched,
@@ -985,7 +975,7 @@ function matchOrBuildControlCardFromHardware(hwCard, store, explicitCardId = nul
         };
     }
 
-    const fallbackId = String(explicitCardId || chipSerial || (fp ? fp.slice(0, 8) : Date.now()));
+    const fallbackId = String(chipSerial || explicitCardId || (fp ? fp.slice(0, 8) : Date.now()));
     return {
         id: fallbackId,
         cardId: fallbackId,
@@ -995,19 +985,20 @@ function matchOrBuildControlCardFromHardware(hwCard, store, explicitCardId = nul
         vendorCode: vendorInfo.vendorCode,
         generationType: vendorInfo.generationType,
         technicianCode: '',
-        technicianName: 'قراءة مباشرة من الشريحة',
-        controlOperationType: opCodeNum,
-        controlOperationTypeName: opCodeNum !== null ? (CONTROL_OPERATION_NAMES[opCodeNum] || `عملية (${opCodeNum})`) : 'كارت تحكم',
+        technicianName: 'يتطلب اتصال MEEDCO لفك تشفير الاسم',
+        controlOperationType: null,
+        controlOperationTypeName: 'كارت تحكم (قراءة خام من الشريحة)',
         companyName: vendorInfo.companyName,
-        meterTypeName: 'كارت تحكم موحد',
+        meterTypeName: 'كارت موحد',
         cardIssueDate: formatIsoDateForDisplay(rawDate1) || new Date().toLocaleDateString('ar-EG'),
         activationDate: formatIsoDateForDisplay(rawDate1) || new Date().toLocaleDateString('ar-EG'),
         expiryDate: formatIsoDateForDisplay(rawDate2 || rawDate1) || new Date(Date.now() + 7 * 86400000).toLocaleDateString('ar-EG'),
         subAdminCode: (hwCard && hwCard.subAdminCode) || '',
-        issueUsername: 'محلي',
+        issueUsername: 'قراءة شريحة',
         status: 'مفعل',
         readAt: nowStr,
         meterData: [],
+        decodedFromHardware: false,
         source: 'chip_direct'
     };
 }
@@ -1065,28 +1056,35 @@ async function readControlCard() {
             };
         }
 
-        // مسار سريع: طالما الكارت به بيانات على الشريحة، اقرأ فوراً بدون الاعتماد على MEEDCO
-        if (hwCard.hasData) {
-            const resolvedCard = matchOrBuildControlCardFromHardware(hwCard, store);
-            store.controlCards[resolvedCard.cardId] = resolvedCard;
-            store.activeControlCard = resolvedCard.cardId;
+        // 1. إذا كانت هذه الشريحة (256 بايت كاملة) قد تم فك تشفيرها والتحقق منها مسبقاً، نُرجع بياناتها الحقيقية فوراً بدون انتظار
+        const verifiedMatch = findVerifiedHardwareMatch(hwCard, store);
+        if (verifiedMatch) {
+            const refreshed = {
+                ...verifiedMatch,
+                chipFingerprint: hwCard.chipFingerprint || verifiedMatch.chipFingerprint,
+                chipSerial: hwCard.chipSerial || verifiedMatch.chipSerial || '',
+                atr: hwCard.atr || verifiedMatch.atr || '',
+                readAt: new Date().toLocaleString('ar-EG')
+            };
+            store.controlCards[refreshed.cardId] = refreshed;
+            store.activeControlCard = refreshed.cardId;
             saveCardStore(store);
 
             if (unifiedClient && typeof unifiedClient.setLastKnownControlCard === 'function') {
-                unifiedClient.setLastKnownControlCard(resolvedCard);
+                unifiedClient.setLastKnownControlCard(refreshed);
             }
 
             return {
                 success: true,
                 status: 'success',
                 localRead: true,
-                card: resolvedCard,
-                cardData: resolvedCard,
-                message: 'تمت قراءة بيانات كارت التحكم فوراً من الشريحة.'
+                card: refreshed,
+                cardData: refreshed,
+                message: `تمت قراءة بيانات الكارت الفعلية (${refreshed.cardId}) فوراً.`
             };
         }
 
-        // إذا كانت الشريحة لا تحمل ترويسة بيانات واضحة أو كانت لنوع آخر، استعلم من الخدمة الحية فقط إن توفرت جلسة
+        // 2. قراءة حية حقيقية من الشريحة عبر UnifiedCardService ثم فك التشفير من MEEDCO عند عدم توفر نسخة محققة للشريحة الحالية
         const hasAuth = unifiedClient && typeof unifiedClient.getActiveAuthToken === 'function' && !!unifiedClient.getActiveAuthToken();
         const ucsUp = await isLocalTcpPortOpen(5001, '127.0.0.1', 150);
         if (hasAuth && ucsUp && typeof unifiedClient.readControlCardLive === 'function') {
@@ -1097,6 +1095,7 @@ async function readControlCard() {
                     chipFingerprint: hwCard.chipFingerprint || liveRes.card.chipFingerprint || '',
                     chipSerial: hwCard.chipSerial || liveRes.card.chipSerial || '',
                     atr: hwCard.atr || liveRes.card.atr || '',
+                    decodedFromHardware: true,
                     readAt: new Date().toLocaleString('ar-EG')
                 };
                 store.controlCards[enriched.cardId] = enriched;
@@ -1110,12 +1109,33 @@ async function readControlCard() {
                     status: 'success',
                     card: enriched,
                     cardData: enriched,
-                    message: liveRes.message || 'تمت قراءة كارت التحكم بنجاح.'
+                    message: liveRes.message || 'تمت قراءة كارت التحكم الفعلي بنجاح.'
                 };
             }
             if (liveRes && (liveRes.status === 'wrong_card' || liveRes.status === 'empty_card')) {
                 return liveRes;
             }
+        }
+
+        // 3. عند تعذر MEEDCO فقط مع وجود بيانات خام فعلية على الشريحة، نعرض البيانات الخام المستخرجة من الشريحة نفسها (بدون تخمين بطاقة أخرى)
+        if (hwCard.hasData) {
+            const rawChipCard = matchOrBuildControlCardFromHardware(hwCard, store);
+            store.controlCards[rawChipCard.cardId] = rawChipCard;
+            store.activeControlCard = rawChipCard.cardId;
+            saveCardStore(store);
+
+            if (unifiedClient && typeof unifiedClient.setLastKnownControlCard === 'function') {
+                unifiedClient.setLastKnownControlCard(rawChipCard);
+            }
+
+            return {
+                success: true,
+                status: 'success',
+                localRead: true,
+                card: rawChipCard,
+                cardData: rawChipCard,
+                message: 'تمت قراءة رقم الكارت وتواريخ الشريحة مباشرة بدون اتصال MEEDCO.'
+            };
         }
 
         return {
@@ -1183,6 +1203,24 @@ async function renewControlCard(cardId, generationType, vendorCode) {
         const resolvedGen = generationType || baseCard.generationType || 'g1';
         const resolvedVendor = vendorCode || baseCard.vendorCode || 4;
 
+        // إذا كانت هذه البطاقة لم تُفك شفرتها بعد وهناك جلسة، اقرأها فعلياً قبل التجديد حتى نحدّث السجل الصحيح
+        if (!baseCard.decodedFromHardware && hwCard.hasData) {
+            const hasAuth = unifiedClient && typeof unifiedClient.getActiveAuthToken === 'function' && !!unifiedClient.getActiveAuthToken();
+            const ucsUp = hasAuth ? await isLocalTcpPortOpen(5001, '127.0.0.1', 150) : false;
+            if (hasAuth && ucsUp && typeof unifiedClient.readControlCardLive === 'function') {
+                try {
+                    const liveRead = await unifiedClient.readControlCardLive();
+                    if (liveRead && liveRead.success && liveRead.card) {
+                        Object.assign(baseCard, liveRead.card, { decodedFromHardware: true });
+                    }
+                } catch (_) {}
+            }
+        }
+
+        const effectiveId = String(baseCard.cardId || resolvedId);
+        const effectiveGen = generationType || baseCard.generationType || resolvedGen;
+        const effectiveVendor = vendorCode || baseCard.vendorCode || resolvedVendor;
+
         // طالما الشريحة تحمل بيانات صالحة، ننفذ التجديد فوراً بدون انتظار MEEDCO
         let liveSucceeded = false;
         if (!hwCard.hasData) {
@@ -1192,8 +1230,8 @@ async function renewControlCard(cardId, generationType, vendorCode) {
             if (hasAuth && ucsUp && typeof unifiedClient.renewControlCardLive === 'function') {
                 try {
                     const liveRes = await Promise.race([
-                        unifiedClient.renewControlCardLive(resolvedId, resolvedGen, resolvedVendor),
-                        new Promise(r => setTimeout(() => r({ success: false, status: 'timeout' }), 4000))
+                        unifiedClient.renewControlCardLive(effectiveId, effectiveGen, effectiveVendor),
+                        new Promise(r => setTimeout(() => r({ success: false, status: 'timeout' }), 4500))
                     ]);
                     if (liveRes && liveRes.status === 'wrong_card') {
                         return liveRes;
@@ -1215,7 +1253,7 @@ async function renewControlCard(cardId, generationType, vendorCode) {
 
         const updatedCard = {
             ...baseCard,
-            cardId: resolvedId,
+            cardId: effectiveId,
             chipFingerprint: hwCard.chipFingerprint || baseCard.chipFingerprint || '',
             chipSerial: hwCard.chipSerial || baseCard.chipSerial || '',
             atr: hwCard.atr || baseCard.atr || '',
@@ -1227,8 +1265,8 @@ async function renewControlCard(cardId, generationType, vendorCode) {
             syncedWithMeedco: liveSucceeded
         };
 
-        store.controlCards[resolvedId] = updatedCard;
-        store.activeControlCard = resolvedId;
+        store.controlCards[effectiveId] = updatedCard;
+        store.activeControlCard = effectiveId;
         saveCardStore(store);
 
         if (unifiedClient && typeof unifiedClient.setLastKnownControlCard === 'function') {
@@ -1240,13 +1278,13 @@ async function renewControlCard(cardId, generationType, vendorCode) {
             status: 'success',
             localRenew: !liveSucceeded,
             syncedWithMeedco: liveSucceeded,
-            cardId: resolvedId,
+            cardId: effectiveId,
             card: updatedCard,
             cardData: updatedCard,
             renewedAt,
             message: liveSucceeded
-                ? `تم تجديد كارت التحكم ومزامنة التحديث مع الشريحة بنجاح. رقم الكارت: ${resolvedId}`
-                : `تم تحديث وتفعيل كارت التحكم فوراً (${resolvedId}) — الصلاحية سارية حتى ${expiryDate}`
+                ? `تم تجديد كارت التحكم ومزامنة التحديث مع الشريحة بنجاح. رقم الكارت: ${effectiveId}`
+                : `تم تحديث وتفعيل كارت التحكم فوراً (${effectiveId}) — الصلاحية سارية حتى ${expiryDate}`
         };
     } catch (e) {
         console.warn('Control card renew error:', e.message);

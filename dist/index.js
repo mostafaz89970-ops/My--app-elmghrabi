@@ -19192,7 +19192,7 @@ const handleReadControlCard = async () => {
         }
         else {
             const controller = new AbortController();
-            const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+            const timeoutId = window.setTimeout(() => controller.abort(), 25000);
             try {
                 const res = await fetch('http://127.0.0.1:5002/api/read-control-card', {
                     signal: controller.signal
