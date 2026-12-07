@@ -1203,88 +1203,107 @@ async function renewControlCard(cardId, generationType, vendorCode) {
         const resolvedGen = generationType || baseCard.generationType || 'g1';
         const resolvedVendor = vendorCode || baseCard.vendorCode || 4;
 
-        // إذا كانت هذه البطاقة لم تُفك شفرتها بعد وهناك جلسة، اقرأها فعلياً قبل التجديد حتى نحدّث السجل الصحيح
-        if (!baseCard.decodedFromHardware && hwCard.hasData) {
-            const hasAuth = unifiedClient && typeof unifiedClient.getActiveAuthToken === 'function' && !!unifiedClient.getActiveAuthToken();
-            const ucsUp = hasAuth ? await isLocalTcpPortOpen(5001, '127.0.0.1', 150) : false;
-            if (hasAuth && ucsUp && typeof unifiedClient.readControlCardLive === 'function') {
-                try {
-                    const liveRead = await unifiedClient.readControlCardLive();
-                    if (liveRead && liveRead.success && liveRead.card) {
-                        Object.assign(baseCard, liveRead.card, { decodedFromHardware: true });
-                    }
-                } catch (_) {}
-            }
+        // إذا كانت هذه البطاقة لم تُفك شفرتها بعد وهناك جلسة، اقرأها فعلياً قبل التجديد حتى نمرر البيانات الصحيحة
+        const hasAuth = unifiedClient && typeof unifiedClient.getActiveAuthToken === 'function' && !!unifiedClient.getActiveAuthToken();
+        const ucsUp = await isLocalTcpPortOpen(5001, '127.0.0.1', 200);
+
+        if (!ucsUp) {
+            return {
+                success: false,
+                status: 'no_reader',
+                message: 'خدمة قارئ الكروت (UnifiedCardService - منفذ 5001) غير متاحة؛ تعذر كتابة التحديث فعلياً على الشريحة.'
+            };
         }
 
-        const effectiveId = String(baseCard.cardId || resolvedId);
+        if (!hasAuth) {
+            return {
+                success: false,
+                status: 'auth_error',
+                message: 'لا توجد جلسة MEEDCO نشطة لتوليد وتوقيع بيانات التحديث وإرسالها فعلياً للشريحة. يرجى تسجيل الدخول أولاً.'
+            };
+        }
+
+        if (!baseCard.decodedFromHardware && hwCard.hasData && typeof unifiedClient.readControlCardLive === 'function') {
+            try {
+                const liveRead = await unifiedClient.readControlCardLive();
+                if (liveRead && liveRead.success && liveRead.card) {
+                    Object.assign(baseCard, liveRead.card, { decodedFromHardware: true });
+                } else if (liveRead && liveRead.status === 'wrong_card') {
+                    return liveRead;
+                }
+            } catch (_) {}
+        }
+
+        const effectiveId = String((hwCard.chipSerial && baseCard.decodedFromHardware) ? (baseCard.cardId || hwCard.chipSerial) : (baseCard.cardId || resolvedId));
         const effectiveGen = generationType || baseCard.generationType || resolvedGen;
         const effectiveVendor = vendorCode || baseCard.vendorCode || resolvedVendor;
 
-        // طالما الشريحة تحمل بيانات صالحة، ننفذ التجديد فوراً بدون انتظار MEEDCO
-        let liveSucceeded = false;
-        if (!hwCard.hasData) {
-            const hasAuth = unifiedClient && typeof unifiedClient.getActiveAuthToken === 'function' && !!unifiedClient.getActiveAuthToken();
-            const ucsUp = hasAuth ? await isLocalTcpPortOpen(5001, '127.0.0.1', 150) : false;
-
-            if (hasAuth && ucsUp && typeof unifiedClient.renewControlCardLive === 'function') {
-                try {
-                    const liveRes = await Promise.race([
-                        unifiedClient.renewControlCardLive(effectiveId, effectiveGen, effectiveVendor),
-                        new Promise(r => setTimeout(() => r({ success: false, status: 'timeout' }), 4500))
-                    ]);
-                    if (liveRes && liveRes.status === 'wrong_card') {
-                        return liveRes;
-                    }
-                    if (liveRes && liveRes.success) {
-                        liveSucceeded = true;
-                    }
-                } catch (liveErr) {
-                    console.warn('Optional live renew fallback to local:', liveErr.message);
-                }
-            }
+        if (!unifiedClient || typeof unifiedClient.renewControlCardLive !== 'function') {
+            return {
+                success: false,
+                status: 'error',
+                message: 'وحدة التحديث الفعلي للشريحة غير متاحة.'
+            };
         }
 
-        const now = new Date();
-        const exp = new Date(now.getTime() + 7 * 86400000);
-        const activationDate = now.toLocaleDateString('ar-EG');
-        const expiryDate = exp.toLocaleDateString('ar-EG');
-        const renewedAt = now.toLocaleString('ar-EG');
+        // إرسال طلب التجديد الفعلي إلى MEEDCO ثم كتابة الكريبتوجرام مباشرة على الشريحة عبر القارئ
+        const liveRes = await unifiedClient.renewControlCardLive(effectiveId, effectiveGen, effectiveVendor);
+        if (!liveRes || !liveRes.success) {
+            return liveRes || {
+                success: false,
+                status: 'write_failed',
+                message: 'لم يتم تأكيد كتابة التحديث فعلياً على الشريحة.'
+            };
+        }
+
+        // إعادة فحص الشريحة مباشرة بعد الكتابة الفعلية لالتقاط التواريخ وبصمة الشريحة الجديدة (256 بايت)
+        let afterHw = hwCard;
+        try {
+            const afterStatus = await getReaderStatus();
+            if (afterStatus && afterStatus.cardPresent && afterStatus.card) {
+                afterHw = afterStatus.card;
+            }
+        } catch (_) {}
+
+        const finalId = String(liveRes.cardId || liveRes.card?.cardId || effectiveId);
+        const nowStr = new Date().toLocaleString('ar-EG');
+        const chipActDate = afterHw?.rawDate1 ? formatIsoDateForDisplay(afterHw.rawDate1) : '';
+        const chipExpDate = afterHw?.rawDate2 ? formatIsoDateForDisplay(afterHw.rawDate2) : '';
 
         const updatedCard = {
             ...baseCard,
-            cardId: effectiveId,
-            chipFingerprint: hwCard.chipFingerprint || baseCard.chipFingerprint || '',
-            chipSerial: hwCard.chipSerial || baseCard.chipSerial || '',
-            atr: hwCard.atr || baseCard.atr || '',
-            activationDate,
-            expiryDate,
+            ...(liveRes.card || {}),
+            cardId: finalId,
+            chipFingerprint: afterHw?.chipFingerprint || baseCard.chipFingerprint || '',
+            chipSerial: afterHw?.chipSerial || baseCard.chipSerial || '',
+            atr: afterHw?.atr || baseCard.atr || '',
+            activationDate: chipActDate || liveRes.card?.activationDate || baseCard.activationDate || new Date().toLocaleDateString('ar-EG'),
+            expiryDate: chipExpDate || liveRes.card?.expiryDate || baseCard.expiryDate || new Date(Date.now() + 7 * 86400000).toLocaleDateString('ar-EG'),
             status: 'مفعل',
-            renewedAt,
-            readAt: renewedAt,
-            syncedWithMeedco: liveSucceeded
+            decodedFromHardware: true,
+            renewedAt: liveRes.renewedAt || nowStr,
+            readAt: nowStr,
+            syncedWithMeedco: true
         };
 
-        store.controlCards[effectiveId] = updatedCard;
-        store.activeControlCard = effectiveId;
+        store.controlCards[finalId] = updatedCard;
+        store.activeControlCard = finalId;
         saveCardStore(store);
 
-        if (unifiedClient && typeof unifiedClient.setLastKnownControlCard === 'function') {
+        if (typeof unifiedClient.setLastKnownControlCard === 'function') {
             unifiedClient.setLastKnownControlCard(updatedCard);
         }
 
         return {
             success: true,
             status: 'success',
-            localRenew: !liveSucceeded,
-            syncedWithMeedco: liveSucceeded,
-            cardId: effectiveId,
+            localRenew: false,
+            syncedWithMeedco: true,
+            cardId: finalId,
             card: updatedCard,
             cardData: updatedCard,
-            renewedAt,
-            message: liveSucceeded
-                ? `تم تجديد كارت التحكم ومزامنة التحديث مع الشريحة بنجاح. رقم الكارت: ${effectiveId}`
-                : `تم تحديث وتفعيل كارت التحكم فوراً (${effectiveId}) — الصلاحية سارية حتى ${expiryDate}`
+            renewedAt: updatedCard.renewedAt,
+            message: liveRes.message || `تم تجديد كارت التحكم وكتابة التحديث فعلياً على الشريحة بنجاح. رقم الكارت: ${finalId}`
         };
     } catch (e) {
         console.warn('Control card renew error:', e.message);

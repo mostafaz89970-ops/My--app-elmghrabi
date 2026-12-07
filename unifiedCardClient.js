@@ -1052,9 +1052,9 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                 finish({
                     success: false,
                     status: 'timeout',
-                    message: 'انتهت مهلة الاتصال بتحديث MEEDCO.'
+                    message: 'انتهت مهلة تحديث الكارت الفعلي عبر القارئ وMEEDCO.'
                 });
-            }, 7000);
+            }, 25000);
 
             try {
                 ws = new WebSocket(WS_URL);
@@ -1218,7 +1218,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                         vendorCode: Number(actualVendor)
                     };
 
-                    const renewRes = await apiMeedcoRequest('/CustomerMeterTransaction/WriteRenewControl', 'POST', renewPayload, false, 4500);
+                    const renewRes = await apiMeedcoRequest('/CustomerMeterTransaction/WriteRenewControl', 'POST', renewPayload, false, 12000);
 
                     if (renewRes && (renewRes.status === 202 || renewRes.status === 200)) {
                         const renewUuid = renewRes.data?.uuid;
@@ -1244,11 +1244,20 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                             };
                         }
                         lastKnownControlCard.cardId = newCardId;
-                        const nextYear = new Date();
-                        nextYear.setFullYear(nextYear.getFullYear() + 1);
-                        lastKnownControlCard.expiryDate = nextYear.toLocaleDateString('ar-EG');
-                        lastKnownControlCard.activationDate = new Date().toLocaleDateString('ar-EG');
+                        if (renewRes.data?.controlCardActivationDate || renewRes.data?.activationDate) {
+                            lastKnownControlCard.activationDate = renewRes.data.controlCardActivationDate || renewRes.data.activationDate;
+                        } else {
+                            lastKnownControlCard.activationDate = new Date().toLocaleDateString('ar-EG');
+                        }
+                        if (renewRes.data?.controlCardExpiryDate || renewRes.data?.expireDate || renewRes.data?.expiryDate) {
+                            lastKnownControlCard.expiryDate = renewRes.data.controlCardExpiryDate || renewRes.data.expireDate || renewRes.data.expiryDate;
+                        } else {
+                            const nextWeek = new Date(Date.now() + 7 * 86400000);
+                            lastKnownControlCard.expiryDate = nextWeek.toLocaleDateString('ar-EG');
+                        }
                         lastKnownControlCard.status = 'مفعل';
+                        lastKnownControlCard.vendorCode = actualVendor;
+                        lastKnownControlCard.generationType = actualGen;
 
                         step = 'ws_write_renew';
                         ws.send(JSON.stringify({
@@ -1262,8 +1271,10 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
 
                     finish({
                         success: false,
-                        status: 'renew_failed',
-                        message: renewRes?.message || 'لم تؤكد MEEDCO تسجيل طلب تجديد الكارت، ولم تُكتب أي تحديثات على الشريحة.'
+                        status: renewRes?.status === 401 ? 'permission_denied' : 'renew_failed',
+                        message: renewRes?.status === 401
+                            ? (renewRes.message || 'حساب MEEDCO النشط لا يملك صلاحية تجديد كروت التحكم (401).')
+                            : (renewRes?.message || 'لم تؤكد MEEDCO تسجيل طلب تجديد الكارت، ولم تُكتب أي تحديثات على الشريحة.')
                     });
                 } catch(apiErr) {
                     console.error('[RenewControlCard] API call error:', apiErr.message);
@@ -1620,6 +1631,29 @@ async function apiMeedcoRequest(apiPath, method = 'GET', body = null, isRetry = 
             res.on('data', chunk => respBody += chunk);
             res.on('end', async () => {
                 if (res.statusCode === 401 && !isRetry) {
+                    let jwtInfo = null;
+                    try {
+                        const parts = (authToken || '').split('.');
+                        if (parts.length === 3) {
+                            const p = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'));
+                            jwtInfo = {
+                                name: p['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || '',
+                                role: p['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || '',
+                                unexpired: Boolean(p.exp && (p.exp * 1000 > Date.now() + 60000))
+                            };
+                        }
+                    } catch (_) {}
+
+                    const isControlWriteEndpoint = /WriteRenewControl|WriteControl/i.test(apiPath);
+                    if (isControlWriteEndpoint && jwtInfo && jwtInfo.unexpired) {
+                        const cfg = getMeedcoConfig();
+                        return resolve({
+                            status: 401,
+                            roleUnauthorized: true,
+                            message: `حساب MEEDCO النشط حالياً ("${jwtInfo.name || 'غير معروف'}" - صلاحية "${jwtInfo.role || 'غير محددة'}") لا يملك صلاحية تجديد كروت التحكم (401). يلزم تسجيل الدخول بحساب يملك صلاحية كروت التحكم (مثل "${cfg.username}").`
+                        });
+                    }
+
                     console.log('[MEEDCO API] Received 401, checking Chrome session token...');
                     markAuthTokenInvalid(authToken, 'API 401');
                     const freshToken = getActiveAuthToken();

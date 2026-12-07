@@ -30544,6 +30544,9 @@ const handlePrintJudicialControlDetails = () => {
         if (status === 'wrong_card') {
             return 'تعذرت قراءة كارت التحكم: الكارت الموجود في القارئ ليس كارت تحكم. استبدله ثم أعد المحاولة.';
         }
+        if (status === 'permission_denied' && detail) {
+            return detail;
+        }
         if (status === 'auth_error' || /accessToken|جلسة.*MEEDCO|رمز.*MEEDCO|401/i.test(detail)) {
             return `تعذر التحقق من جلسة MEEDCO لإتمام ${operationName}. سجّل الدخول إلى MEEDCO مجددًا ثم أعد المحاولة.`;
         }
