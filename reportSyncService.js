@@ -9,6 +9,30 @@ if (!fs.existsSync(CACHE_DIR)) {
     fs.mkdirSync(CACHE_DIR, { recursive: true });
 }
 
+const roundToTwo = (num) => Math.round((Number(num) || 0) * 100) / 100;
+
+function matchesPaymentDate(paymentTimeStr, targetYmd) {
+    if (!paymentTimeStr || !targetYmd) return false;
+    const cleanTarget = String(targetYmd).trim().slice(0, 10);
+    const parts = cleanTarget.split('-');
+    if (parts.length !== 3) return String(paymentTimeStr).includes(cleanTarget);
+    const [yyyy, mm, dd] = parts;
+    const mNum = String(parseInt(mm, 10));
+    const dNum = String(parseInt(dd, 10));
+
+    // إزالة علامات الاتجاه الخفية (RTL/LTR marks) وتحويل الأرقام العربية إن وجدت
+    const cleanTime = String(paymentTimeStr)
+        .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+        .replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))
+        .trim();
+
+    const dayPat = `(?:0?${dNum})`;
+    const monthPat = `(?:0?${mNum})`;
+    const dmyRegex = new RegExp(`(^|\\D)${dayPat}[/\\-]${monthPat}[/\\-]${yyyy}(\\D|$)`);
+    const ymdRegex = new RegExp(`(^|\\D)${yyyy}[/\\-]${monthPat}[/\\-]${dayPat}(\\D|$)`);
+    return dmyRegex.test(cleanTime) || ymdRegex.test(cleanTime);
+}
+
 /**
  * جلب تقرير مبيعات وشحنات المنظومة الموحدة (MEEDCO) لليوم المحدد
  */
@@ -90,6 +114,10 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
                 res.on('end', () => resolve(Buffer.concat(chunks)));
             });
             req.on('error', reject);
+            req.setTimeout(25000, () => {
+                req.destroy();
+                reject(new Error('انتهت مهلة الاتصال بسيرفر تقارير MEEDCO'));
+            });
             req.write(customPayload);
             req.end();
         });
@@ -100,6 +128,9 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
         } catch (err) {
             if (err.statusCode !== 401) throw err;
             console.warn(`[ReportSync] MEEDCO rejected the session for ${cacheKey}; refreshing once.`);
+            if (typeof unifiedClient.markAuthTokenInvalid === 'function') {
+                unifiedClient.markAuthTokenInvalid(token, 'انتهت جلسة المنظومة المركزية MEEDCO أو تم إغلاقها، يرجى إعادة تسجيل الدخول');
+            }
             token = await unifiedClient.refreshMeedcoSession();
             excelBuffer = await fetchReport(token);
         }
@@ -146,10 +177,7 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
                 if (widerParsed && widerParsed.success && Array.isArray(widerParsed.users) && widerParsed.users.length > 0) {
                     // عزل شحنات اليوم فقط وحساب إجماليات اليوم فقط
                     const todayUsers = widerParsed.users.map(u => {
-                        const targetItems = (u.items || []).filter(it => {
-                            const pTime = String(it.paymentTime || '');
-                            return pTime.includes(startStr) || pTime.includes(startStr.split('-').reverse().join('/')) || pTime.includes(startStr.replace(/-/g, '/'));
-                        });
+                        const targetItems = (u.items || []).filter(it => matchesPaymentDate(it.paymentTime || it.paymentDate, startStr));
                         if (targetItems.length > 0) {
                             const sumAmount = roundToTwo(targetItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0));
                             return {
@@ -186,12 +214,16 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
     } catch (err) {
         console.warn(`[ReportSync] MEEDCO live fetch failed for ${cacheKey}:`, err.message);
         // Fallback to cache if exists
-        if (fs.existsSync(cacheFile)) {
-            try {
-                const cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
-                cached.isCached = true;
-                return cached;
-            } catch (e) {}
+        const endDayCache = path.join(CACHE_DIR, `meedco_${endStr}.json`);
+        const fallbackFiles = startStr === endStr ? [cacheFile] : [cacheFile, endDayCache];
+        for (const f of fallbackFiles) {
+            if (fs.existsSync(f)) {
+                try {
+                    const cached = JSON.parse(fs.readFileSync(f, 'utf8'));
+                    cached.isCached = true;
+                    return cached;
+                } catch (e) {}
+            }
         }
         return { success: false, error: err.message, users: [] };
     }
@@ -565,6 +597,9 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
     const cleanTarget = targetUserName.replace(/\s+/g, ' ').trim();
     const cleanDate = (dateStr || new Date().toISOString().slice(0, 10)).trim();
     const cleanToDate = toDateStr ? toDateStr.trim() : cleanDate;
+    const targetDay = (todayOnly && cleanDate !== cleanToDate)
+        ? (cleanToDate > cleanDate ? cleanToDate : cleanDate)
+        : cleanDate;
 
     // 1. MEEDCO
     let meedcoAmount = 0;
@@ -582,11 +617,7 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
             
             if (todayOnly && cleanDate !== cleanToDate) {
                 // فلترة وعرض شحنات اليوم فقط (اليوم الأحدث في النطاق)
-                const targetDay = (cleanToDate > cleanDate) ? cleanToDate : cleanDate;
-                const todayItems = (found.items || []).filter(it => {
-                    const pTime = String(it.paymentTime || it.paymentDate || '');
-                    return pTime.includes(targetDay) || pTime.includes(targetDay.split('-').reverse().join('/')) || pTime.includes(targetDay.replace(/-/g, '/'));
-                });
+                const todayItems = (found.items || []).filter(it => matchesPaymentDate(it.paymentTime || it.paymentDate, targetDay));
                 meedcoAmount = roundToTwo(todayItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0));
                 meedcoCount = todayItems.length;
                 meedcoItems = todayItems;
@@ -603,7 +634,7 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
     let maasaraCount = 0;
     let maasaraItems = [];
     let maasaraDailyBreakdown = [];
-    const maasaraData = await fetchMaasaraDailySales(dateStr);
+    const maasaraData = await fetchMaasaraDailySales(targetDay);
     if (maasaraData && Array.isArray(maasaraData.users)) {
         const found = maasaraData.users.find(u => isArabicMatch(u.userName, cleanTarget));
         if (found) {
@@ -619,14 +650,14 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
             const liveFiles = fs.readdirSync(CACHE_DIR).filter(f => f.startsWith('maasara_live_') && f.endsWith('.json'));
             for (const lf of liveFiles) {
                 const datePart = lf.replace('maasara_live_', '').replace('.json', '');
-                if (datePart !== dateStr) continue;
+                if (datePart !== targetDay) continue;
                 const liveObj = JSON.parse(fs.readFileSync(path.join(CACHE_DIR, lf), 'utf8'));
                 if (liveObj && Array.isArray(liveObj.users)) {
                     const found = liveObj.users.find(u => isArabicMatch(u.userName || u.name || '', cleanTarget));
                     if (found) {
                         maasaraAmount = Number(found.totalAmount || found.amount || 0);
                         maasaraCount = Number(found.rechargesCount || found.count || 0);
-                        maasaraItems = (found.items || []).map(it => ({ ...it, paymentDate: it.paymentDate || dateStr, amount: Number(it.amount || 0) }));
+                        maasaraItems = (found.items || []).map(it => ({ ...it, paymentDate: it.paymentDate || targetDay, amount: Number(it.amount || 0) }));
                         break;
                     }
                 }
@@ -638,7 +669,7 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
     let iskraAmount = 0;
     let iskraCount = 0;
     let iskraItems = [];
-    const iskraData = await fetchIskraDailySales(dateStr);
+    const iskraData = await fetchIskraDailySales(targetDay);
     if (iskraData && Array.isArray(iskraData.users)) {
         const found = iskraData.users.find(u => isArabicMatch(u.userName, cleanTarget));
         if (found) {
@@ -654,15 +685,15 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
         { source: 'إسكرا', data: iskraData }
     ].flatMap(({ source, data }) => {
         if (!data || data.success === false || data.connected === false) {
-            return [{ source, date: dateStr, message: data?.error || 'تعذر الاتصال المباشر بالمنظومة' }];
+            return [{ source, date: targetDay, message: data?.error || 'تعذر الاتصال المباشر بالمنظومة' }];
         }
         return data.isCached
-            ? [{ source, date: dateStr, message: 'تم استخدام بيانات محفوظة؛ لم يكتمل التحديث المباشر' }]
+            ? [{ source, date: targetDay, message: 'تم استخدام بيانات محفوظة؛ لم يكتمل التحديث المباشر' }]
             : [];
     });
 
     return {
-        date: dateStr,
+        date: targetDay,
         userName: targetUserName,
         unified: { amount: meedcoAmount, count: meedcoCount, itemsCount: meedcoItems.length, items: meedcoItems },
         maasara: { amount: maasaraAmount, count: maasaraCount, items: maasaraItems, dailyBreakdown: maasaraDailyBreakdown },

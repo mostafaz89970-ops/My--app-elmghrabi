@@ -16,6 +16,22 @@ let lastUcsTokenTime = 0;
 let reportSessionManaged = false;
 let reportSessionCredentials = null;
 let reportSessionGeneration = 0;
+const invalidatedAuthTokens = new Set();
+let lastAuthError = null;
+
+function markAuthTokenInvalid(token, reason = null) {
+    if (token && typeof token === 'string') {
+        invalidatedAuthTokens.add(token);
+        if (cachedAuthToken === token) {
+            cachedAuthToken = null;
+            cachedUcsToken = null;
+            lastUcsTokenTime = 0;
+        }
+    }
+    if (reason) {
+        lastAuthError = reason;
+    }
+}
 
 function clearReportSession() {
     reportSessionGeneration += 1;
@@ -125,6 +141,8 @@ async function loginMeedcoLive(credentials = {}) {
                 try {
                     const parsed = JSON.parse(body);
                     if (parsed && parsed.data && parsed.data.token) {
+                        invalidatedAuthTokens.clear();
+                        lastAuthError = null;
                         cachedAuthToken = parsed.data.token;
                         cachedUcsToken = null; // force fresh UCS token
 
@@ -172,9 +190,11 @@ async function loginMeedcoLive(credentials = {}) {
                             }
                         });
                     } else {
+                        const failMsg = parsed.message || 'فشل تسجيل الدخول للمنظومة المركزية. تأكد من صحة البيانات.';
+                        lastAuthError = failMsg;
                         resolve({
                             success: false,
-                            message: parsed.message || 'فشل تسجيل الدخول للمنظومة المركزية. تأكد من صحة البيانات.'
+                            message: failMsg
                         });
                     }
                 } catch (e) {
@@ -342,6 +362,7 @@ async function getMeedcoStatus() {
         subAdminName: cfg.subAdminName || 'بنى مزار شرق',
         rechargeCenterName: cfg.rechargeCenterName || 'مركز شحن بنى مزار شرق',
         hasSavedCredentials: Boolean(cfg.password),
+        sessionError: (!token || !isLiveValid) ? (lastAuthError || null) : null,
         validTo: validTo,
         config: {
             username: cfg.username,
@@ -460,7 +481,7 @@ function getActiveAuthToken() {
 
     // إذا عندنا cachedAuthToken من تسجيل دخول حديث، احتفظ بالأحدث منهما
     // (لا تستبدل توكن جديد بتوكن قديم من Chrome)
-    if (chromeToken && cachedAuthToken) {
+    if (chromeToken && !invalidatedAuthTokens.has(chromeToken) && cachedAuthToken && !invalidatedAuthTokens.has(cachedAuthToken)) {
         const chromeExp = getTokenExp(chromeToken);
         const cachedExp = getTokenExp(cachedAuthToken);
         // استخدم الأحدث تسجيلاً (الأعلى iat/exp) ما لم يكن Chrome أحدث فعلاً
@@ -473,27 +494,27 @@ function getActiveAuthToken() {
         return cachedAuthToken;
     }
 
-    if (chromeToken) {
+    if (chromeToken && !invalidatedAuthTokens.has(chromeToken)) {
         cachedAuthToken = chromeToken;
         try { fs.writeFileSync(path.join(__dirname, '.session_token'), chromeToken, 'utf8'); } catch (_) {}
         return chromeToken;
     }
 
-    if (cachedAuthToken) return cachedAuthToken;
+    if (cachedAuthToken && !invalidatedAuthTokens.has(cachedAuthToken)) return cachedAuthToken;
 
     // 2. Check workspace .session_token file
     const localTokenPath = path.join(__dirname, '.session_token');
     if (fs.existsSync(localTokenPath)) {
         try {
             const token = fs.readFileSync(localTokenPath, 'utf8').trim();
-            if (token && token.length > 50) {
+            if (token && token.length > 50 && !invalidatedAuthTokens.has(token)) {
                 cachedAuthToken = token;
                 return token;
             }
         } catch (e) {}
     }
 
-    return cachedAuthToken;
+    return (cachedAuthToken && !invalidatedAuthTokens.has(cachedAuthToken)) ? cachedAuthToken : null;
 }
 
 
@@ -3214,6 +3235,7 @@ module.exports = {
     calculateConsumptionPoundsLive,
     loginMeedcoLive,
     refreshMeedcoSession,
+    markAuthTokenInvalid,
     clearReportSession,
     getMeedcoStatus,
     getMeedcoHierarchyLive,

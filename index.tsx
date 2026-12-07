@@ -12029,11 +12029,13 @@ const handlePrintJudicialControlDetails = () => {
             let html = '<option value="" disabled>-- اختر اسم المستخدم / المحصل من البرامج --</option>';
 
             const defaultUser = 'سناء عبدالستار عبدالعزيز';
-            const currentUser = (userInput?.value || select.value || defaultUser).trim();
-            const firstAvailableUser = meedcoUsers[0]?.name || otherUsers[0]?.name || defaultUser;
-            const resolvedUser = currentUser && Array.from((users || []) as any[]).some(u => (u.name || '') === currentUser)
+            const meedcoActiveUser = users.find(u => u.source && u.source.includes('المستخدم الحالي'))?.name;
+            const currentUser = (userInput?.value || select.value || '').trim();
+            const firstAvailableUser = meedcoActiveUser || defaultUser || meedcoUsers[0]?.name || otherUsers[0]?.name;
+            const isExplicitUserValid = currentUser && Array.from((users || []) as any[]).some(u => (u.name || '') === currentUser);
+            const resolvedUser = isExplicitUserValid
                 ? currentUser
-                : firstAvailableUser;
+                : (Array.from((users || []) as any[]).some(u => (u.name || '') === defaultUser) ? defaultUser : firstAvailableUser);
 
             const esc = (s: string) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             if (meedcoUsers.length > 0) {
@@ -12271,12 +12273,13 @@ const handlePrintJudicialControlDetails = () => {
         const userSelect = document.getElementById('sp-portfolio-user-select') as HTMLSelectElement | null;
         if (userSelect && userSelect.options.length > 1) {
             const targetName = 'سناء عبدالستار عبدالعزيز';
-            const opt = Array.from(userSelect.options).find(o => o.value === targetName || (loggedInUser?.fullName && o.value === loggedInUser.fullName));
+            const opt = Array.from(userSelect.options).find(o => o.value === targetName)
+                || Array.from(userSelect.options).find(o => loggedInUser?.fullName && o.value === loggedInUser.fullName);
             if (opt) userSelect.value = opt.value;
             else userSelect.selectedIndex = 1;
             if (userInput) userInput.value = userSelect.value;
         } else if (userInput) {
-            userInput.value = loggedInUser?.fullName || 'سناء عبدالستار عبدالعزيز';
+            userInput.value = '';
         }
         if (userInput && userSelect) {
             userInput.style.display = 'none';
@@ -12287,6 +12290,16 @@ const handlePrintJudicialControlDetails = () => {
             const inp = document.getElementById(id) as HTMLInputElement | null;
             if (inp) inp.value = '0';
         });
+
+        ['sp-count-unified-badge', 'sp-count-maasara-badge', 'sp-count-iskra-badge', 'sp-total-recharges-badge'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = '0 شحنة';
+        });
+
+        const maasaraHint = document.getElementById('sp-maasara-daily-hint');
+        if (maasaraHint) maasaraHint.style.display = 'none';
+        const statusAlert = document.getElementById('sp-programs-status-alert');
+        if (statusAlert) statusAlert.style.display = 'none';
 
         calculateSupplyPortfolioLive();
     };
@@ -13378,6 +13391,23 @@ const handlePrintJudicialControlDetails = () => {
             btnText.textContent = 'جارِ الجلب والمطابقة... ⏳';
         }
 
+        const statusAlert = document.getElementById('sp-programs-status-alert');
+        const renderSpStatusAlert = (type: 'success' | 'warning' | 'error' | 'info', html: string) => {
+            if (!statusAlert) return;
+            const palette: Record<string, { bg: string; border: string; color: string }> = {
+                success: { bg: '#ecfdf5', border: '#a7f3d0', color: '#065f46' },
+                warning: { bg: '#fffbeb', border: '#fde68a', color: '#92400e' },
+                error: { bg: '#fef2f2', border: '#fecaca', color: '#991b1b' },
+                info: { bg: '#eff6ff', border: '#bfdbfe', color: '#1e40af' }
+            };
+            const p = palette[type] || palette.info;
+            statusAlert.style.background = p.bg;
+            statusAlert.style.borderColor = p.border;
+            statusAlert.style.color = p.color;
+            statusAlert.innerHTML = html;
+            statusAlert.style.display = 'flex';
+        };
+
         try {
             // فحص خطة التاريخ المحددة للموحد
             const activePlanBtn = document.querySelector('#sp-unified-plan-group .sp-unified-plan-btn.active') as HTMLElement | null;
@@ -13421,6 +13451,29 @@ const handlePrintJudicialControlDetails = () => {
                 setVal('sp-system-unified', d.unified?.amount || 0);
                 setText('sp-count-unified-badge', `${d.unified?.count || 0} شحنة`);
 
+                const warningsList: any[] = Array.isArray(d.sourceWarnings) ? d.sourceWarnings : [];
+                const relevantWarnings = unifiedOnly
+                    ? warningsList.filter((w: any) => w.source === 'MEEDCO')
+                    : warningsList;
+
+                if (relevantWarnings.length > 0) {
+                    const esc = (s: any) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const detailsText = relevantWarnings.map((item: any) => `${esc(item.source)}: ${esc(item.message)}`).join(' | ');
+                    const needsMeedcoLogin = relevantWarnings.some((w: any) => w.source === 'MEEDCO' && /كلمة المرور|جلسة|تسجيل الدخول|401/.test(String(w.message || '')));
+                    renderSpStatusAlert(
+                        'warning',
+                        `<span>⚠️ <strong>تنبيه جلب البيانات:</strong> ${detailsText}</span>` +
+                        (needsMeedcoLogin
+                            ? `<button type="button" id="btn-sp-open-meedco-login" style="background:#0284c7;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:800;font-size:0.78rem;cursor:pointer;">🔐 تسجيل الدخول للمنظومة (MEEDCO)</button>`
+                            : '')
+                    );
+                    document.getElementById('btn-sp-open-meedco-login')?.addEventListener('click', () => {
+                        document.getElementById('btn-meedco-gateway')?.click();
+                    });
+                } else if (statusAlert) {
+                    statusAlert.style.display = 'none';
+                }
+
                 if (unifiedOnly) {
                     calculateSupplyPortfolioLive();
                     if (showToastNotice) {
@@ -13444,7 +13497,7 @@ const handlePrintJudicialControlDetails = () => {
                         maasaraHint.style.background = '#f0fdf4';
                         maasaraHint.style.borderColor = '#bbf7d0';
                         maasaraHint.style.color = '#15803d';
-                        maasaraHint.innerHTML = `✓ تم اعتماد إيراد المعصرة الفعلي لتاريخ <strong>${date}</strong>: عدد ${d.maasara.count} شحنة بمبلغ ${Number(d.maasara.amount || 0).toLocaleString()} ج.م`;
+                        maasaraHint.innerHTML = `✓ تم اعتماد إيراد المعصرة الفعلي لتاريخ <strong>${d.date || date}</strong>: عدد ${d.maasara.count} شحنة بمبلغ ${Number(d.maasara.amount || 0).toLocaleString()} ج.م`;
                     } else if (d.maasara && Array.isArray(d.maasara.dailyBreakdown) && d.maasara.dailyBreakdown.length > 0) {
                         maasaraHint.style.display = 'block';
                         maasaraHint.style.background = '#fffbeb';
@@ -13453,7 +13506,7 @@ const handlePrintJudicialControlDetails = () => {
                         const daysLinks = d.maasara.dailyBreakdown.map((b: any) =>
                             `<a href="#" class="sp-maasara-date-link" data-date="${b.date}" style="color: #7c3aed; text-decoration: underline; margin: 0 4px; font-weight: 800;">${b.date} (${b.rechargesCount} شحنة - ${Number(b.totalAmount || 0).toLocaleString()} ج.م)</a>`
                         ).join(' | ');
-                        maasaraHint.innerHTML = `ℹ️ لا توجد عمليات معصرة لتاريخ <strong>${date}</strong>. متوفر في الملف أيام أخرى: ${daysLinks}`;
+                        maasaraHint.innerHTML = `ℹ️ لا توجد عمليات معصرة لتاريخ <strong>${d.date || date}</strong>. متوفر في الملف أيام أخرى: ${daysLinks}`;
                         maasaraHint.querySelectorAll('.sp-maasara-date-link').forEach(link => {
                             link.addEventListener('click', (e) => {
                                 e.preventDefault();
@@ -13472,18 +13525,21 @@ const handlePrintJudicialControlDetails = () => {
                 calculateSupplyPortfolioLive();
 
                 if (showToastNotice) {
-                    if (Array.isArray(d.sourceWarnings) && d.sourceWarnings.length > 0) {
-                        const warning = d.sourceWarnings.map((item: any) => `${item.source}: ${item.message}`).join(' | ');
+                    if (warningsList.length > 0) {
+                        const warning = warningsList.map((item: any) => `${item.source}: ${item.message}`).join(' | ');
                         showToast(`تم تحميل البيانات جزئياً لـ (${userName}) بإجمالي ${(d.totalAmount || 0).toLocaleString()} ج.م. ${warning}`, 'warning');
                     } else {
                         showToast(`تم استيراد مبيعات (${userName}): ${d.totalCount} شحنة بإجمالي ${(d.totalAmount || 0).toLocaleString()} ج.م ✓`, 'success');
                     }
                 }
             } else {
-                if (showToastNotice) showToast('لم يتم العثور على مبيعات مسجلة لهذا المحصل في التاريخ المحدد', 'info');
+                const errDetail = (res && res.message) ? res.message : 'تعذر الاتصال بخادم الجلب المحلي أو لم يتم العثور على مبيعات لهذا المحصل';
+                renderSpStatusAlert('error', `<span>⚠️ <strong>تعذر جلب بيانات حافظة التوريد:</strong> ${errDetail}</span>`);
+                if (showToastNotice) showToast(errDetail, res && res.message ? 'error' : 'info');
             }
         } catch (e: any) {
             console.error('Error fetching user programs revenue:', e);
+            renderSpStatusAlert('error', `<span>⚠️ <strong>خطأ أثناء جلب بيانات البرامج:</strong> ${e.message}</span>`);
             if (showToastNotice) showToast('تعذر استيراد مبالغ البرامج: ' + e.message, 'error');
         } finally {
             if (btnText) btnText.textContent = 'جلب ومطابقة مبالغ البرامج آلياً';
@@ -13500,22 +13556,6 @@ const handlePrintJudicialControlDetails = () => {
         const branchSelect = document.getElementById('sp-detail-branch-filter') as HTMLSelectElement | null;
         const legacyDateInput = document.getElementById('sp-detail-date') as HTMLInputElement | null;
 
-        // تصفير البيانات القديمة في بداية كل جلب جديد
-        currentComprehensiveReportData = null;
-        // استرجاع الكاش المحلي فوراً لمنع الشاشة الفارغة
-        try {
-            const localReport = localStorage.getItem('cachedComprehensiveReportData');
-            if (localReport) {
-                const parsed = JSON.parse(localReport);
-                if (parsed && Array.isArray(parsed.users) && parsed.users.length > 0) {
-                    currentComprehensiveReportData = parsed;
-                    renderComprehensiveSourceWarnings(parsed.sourceWarnings || []);
-                    updateComprehensiveReportKPIs(parsed.summary);
-                    filterAndRenderComprehensiveTable();
-                }
-            }
-        } catch (_) {}
-
         const today = new Date();
         const todayStr = today.toISOString().slice(0, 10);
         if (fromInput && !fromInput.value) {
@@ -13531,6 +13571,28 @@ const handlePrintJudicialControlDetails = () => {
         const fromDate = (fromInput?.value || legacyDateInput?.value || todayStr).trim();
         const toDate = (toInput?.value || fromDate).trim();
         const branch = (branchSelect?.value || 'all').trim();
+
+        // تصفير البيانات القديمة في بداية كل جلب جديد واسترجاع الكاش المحلي المطابق فقط
+        currentComprehensiveReportData = null;
+        try {
+            const localReport = localStorage.getItem('cachedComprehensiveReportData');
+            if (localReport) {
+                const parsed = JSON.parse(localReport);
+                if (
+                    parsed &&
+                    Array.isArray(parsed.users) &&
+                    parsed.users.length > 0 &&
+                    parsed.fromDate === fromDate &&
+                    parsed.toDate === toDate &&
+                    (parsed.branch || 'all') === branch
+                ) {
+                    currentComprehensiveReportData = parsed;
+                    renderComprehensiveSourceWarnings(parsed.sourceWarnings || []);
+                    updateComprehensiveReportKPIs(parsed.summary);
+                    filterAndRenderComprehensiveTable();
+                }
+            }
+        } catch (_) {}
 
         const btnRefreshText = document.getElementById('btn-sp-detail-refresh-text');
         const tbody = document.getElementById('sp-detail-table-tbody');
@@ -14291,10 +14353,10 @@ const handlePrintJudicialControlDetails = () => {
             initSupplyPortfoliosListeners();
             supplyPortfoliosInitialized = true;
         }
-        void loadSupplyPortfolioUsers(false);
         if (!currentEditingSupplyPortfolio) {
             resetSupplyPortfolioForm();
         }
+        void loadSupplyPortfolioUsers(false);
     };
 
     const renderSupplyPortfolioArchiveSection = () => {
@@ -73457,7 +73519,9 @@ function initMeedcoGateway() {
 
             if (dot) dot.style.background = '#ef4444';
 
-            if (statusText) statusText.textContent = 'المنظومة المركزية: غير متصل (اضغط للربط)';
+            if (statusText) statusText.textContent = (st && st.sessionError)
+                ? 'المنظومة المركزية: يلزم إعادة الدخول (اضغط للربط)'
+                : 'المنظومة المركزية: غير متصل (اضغط للربط)';
 
             if (btn) {
 
@@ -73467,7 +73531,9 @@ function initMeedcoGateway() {
 
                 btn.style.color = '#991b1b';
 
-                btn.title = 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية MEEDCO';
+                btn.title = (st && st.sessionError)
+                    ? st.sessionError
+                    : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية MEEDCO';
 
             }
 

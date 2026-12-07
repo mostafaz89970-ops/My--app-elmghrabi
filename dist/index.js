@@ -7202,7 +7202,7 @@ let supplyPortfoliosInitialized = false;
 let currentEditingSupplyPortfolio = null;
 let supplyPortfolioUsersList = [];
 const loadSupplyPortfolioUsers = async (forceSync = false) => {
-    var _a, _b;
+    var _a, _b, _c;
     const select = document.getElementById('sp-portfolio-user-select');
     const userInput = document.getElementById('sp-portfolio-user');
     if (!select)
@@ -7236,11 +7236,13 @@ const loadSupplyPortfolioUsers = async (forceSync = false) => {
         const otherUsers = users.filter(u => !u.source || !u.source.includes('MEEDCO'));
         let html = '<option value="" disabled>-- اختر اسم المستخدم / المحصل من البرامج --</option>';
         const defaultUser = 'سناء عبدالستار عبدالعزيز';
-        const currentUser = ((userInput === null || userInput === void 0 ? void 0 : userInput.value) || select.value || defaultUser).trim();
-        const firstAvailableUser = ((_a = meedcoUsers[0]) === null || _a === void 0 ? void 0 : _a.name) || ((_b = otherUsers[0]) === null || _b === void 0 ? void 0 : _b.name) || defaultUser;
-        const resolvedUser = currentUser && Array.from((users || [])).some(u => (u.name || '') === currentUser)
+        const meedcoActiveUser = (_a = users.find(u => u.source && u.source.includes('المستخدم الحالي'))) === null || _a === void 0 ? void 0 : _a.name;
+        const currentUser = ((userInput === null || userInput === void 0 ? void 0 : userInput.value) || select.value || '').trim();
+        const firstAvailableUser = meedcoActiveUser || defaultUser || ((_b = meedcoUsers[0]) === null || _b === void 0 ? void 0 : _b.name) || ((_c = otherUsers[0]) === null || _c === void 0 ? void 0 : _c.name);
+        const isExplicitUserValid = currentUser && Array.from((users || [])).some(u => (u.name || '') === currentUser);
+        const resolvedUser = isExplicitUserValid
             ? currentUser
-            : firstAvailableUser;
+            : (Array.from((users || [])).some(u => (u.name || '') === defaultUser) ? defaultUser : firstAvailableUser);
         const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         if (meedcoUsers.length > 0) {
             html += `<optgroup label="🏢 مستخدمو ومحصلو المنظومة الموحدة والبرامج (${meedcoUsers.length} مستخدم)">`;
@@ -7469,7 +7471,8 @@ const resetSupplyPortfolioForm = () => {
     const userSelect = document.getElementById('sp-portfolio-user-select');
     if (userSelect && userSelect.options.length > 1) {
         const targetName = 'سناء عبدالستار عبدالعزيز';
-        const opt = Array.from(userSelect.options).find(o => o.value === targetName || ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) && o.value === loggedInUser.fullName));
+        const opt = Array.from(userSelect.options).find(o => o.value === targetName)
+            || Array.from(userSelect.options).find(o => (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) && o.value === loggedInUser.fullName);
         if (opt)
             userSelect.value = opt.value;
         else
@@ -7478,7 +7481,7 @@ const resetSupplyPortfolioForm = () => {
             userInput.value = userSelect.value;
     }
     else if (userInput) {
-        userInput.value = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'سناء عبدالستار عبدالعزيز';
+        userInput.value = '';
     }
     if (userInput && userSelect) {
         userInput.style.display = 'none';
@@ -7489,6 +7492,17 @@ const resetSupplyPortfolioForm = () => {
         if (inp)
             inp.value = '0';
     });
+    ['sp-count-unified-badge', 'sp-count-maasara-badge', 'sp-count-iskra-badge', 'sp-total-recharges-badge'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el)
+            el.textContent = '0 شحنة';
+    });
+    const maasaraHint = document.getElementById('sp-maasara-daily-hint');
+    if (maasaraHint)
+        maasaraHint.style.display = 'none';
+    const statusAlert = document.getElementById('sp-programs-status-alert');
+    if (statusAlert)
+        statusAlert.style.display = 'none';
     calculateSupplyPortfolioLive();
 };
 const saveSupplyPortfolio = async (andPrint = false) => {
@@ -8529,7 +8543,7 @@ const renderComprehensiveSourceWarnings = (warnings = []) => {
     notice.style.display = 'block';
 };
 const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly = false) => {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j;
     const dateInput = document.getElementById('sp-portfolio-date');
     const userInput = document.getElementById('sp-portfolio-user');
     const userSelect = document.getElementById('sp-portfolio-user-select');
@@ -8549,6 +8563,23 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
     else if (btnText) {
         btnText.textContent = 'جارِ الجلب والمطابقة... ⏳';
     }
+    const statusAlert = document.getElementById('sp-programs-status-alert');
+    const renderSpStatusAlert = (type, html) => {
+        if (!statusAlert)
+            return;
+        const palette = {
+            success: { bg: '#ecfdf5', border: '#a7f3d0', color: '#065f46' },
+            warning: { bg: '#fffbeb', border: '#fde68a', color: '#92400e' },
+            error: { bg: '#fef2f2', border: '#fecaca', color: '#991b1b' },
+            info: { bg: '#eff6ff', border: '#bfdbfe', color: '#1e40af' }
+        };
+        const p = palette[type] || palette.info;
+        statusAlert.style.background = p.bg;
+        statusAlert.style.borderColor = p.border;
+        statusAlert.style.color = p.color;
+        statusAlert.innerHTML = html;
+        statusAlert.style.display = 'flex';
+    };
     try {
         // فحص خطة التاريخ المحددة للموحد
         const activePlanBtn = document.querySelector('#sp-unified-plan-group .sp-unified-plan-btn.active');
@@ -8589,18 +8620,38 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
             };
             setVal('sp-system-unified', ((_a = d.unified) === null || _a === void 0 ? void 0 : _a.amount) || 0);
             setText('sp-count-unified-badge', `${((_b = d.unified) === null || _b === void 0 ? void 0 : _b.count) || 0} شحنة`);
+            const warningsList = Array.isArray(d.sourceWarnings) ? d.sourceWarnings : [];
+            const relevantWarnings = unifiedOnly
+                ? warningsList.filter((w) => w.source === 'MEEDCO')
+                : warningsList;
+            if (relevantWarnings.length > 0) {
+                const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const detailsText = relevantWarnings.map((item) => `${esc(item.source)}: ${esc(item.message)}`).join(' | ');
+                const needsMeedcoLogin = relevantWarnings.some((w) => w.source === 'MEEDCO' && /كلمة المرور|جلسة|تسجيل الدخول|401/.test(String(w.message || '')));
+                renderSpStatusAlert('warning', `<span>⚠️ <strong>تنبيه جلب البيانات:</strong> ${detailsText}</span>` +
+                    (needsMeedcoLogin
+                        ? `<button type="button" id="btn-sp-open-meedco-login" style="background:#0284c7;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:800;font-size:0.78rem;cursor:pointer;">🔐 تسجيل الدخول للمنظومة (MEEDCO)</button>`
+                        : ''));
+                (_c = document.getElementById('btn-sp-open-meedco-login')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
+                    var _a;
+                    (_a = document.getElementById('btn-meedco-gateway')) === null || _a === void 0 ? void 0 : _a.click();
+                });
+            }
+            else if (statusAlert) {
+                statusAlert.style.display = 'none';
+            }
             if (unifiedOnly) {
                 calculateSupplyPortfolioLive();
                 if (showToastNotice) {
                     const planLabel = currentPlan === 'yesterday_today' ? ' (خطة أمس واليوم - عزل اليوم)' : (currentPlan === 'yesterday_only' ? ' (أمس فقط)' : ' (اليوم فقط)');
-                    showToast(`تم جلب تقرير الموحد لـ (${userName}): ${((_c = d.unified) === null || _c === void 0 ? void 0 : _c.count) || 0} شحنة بإجمالي ${(((_d = d.unified) === null || _d === void 0 ? void 0 : _d.amount) || 0).toLocaleString()} ج.م${planLabel} ✓`, 'success');
+                    showToast(`تم جلب تقرير الموحد لـ (${userName}): ${((_d = d.unified) === null || _d === void 0 ? void 0 : _d.count) || 0} شحنة بإجمالي ${(((_e = d.unified) === null || _e === void 0 ? void 0 : _e.amount) || 0).toLocaleString()} ج.م${planLabel} ✓`, 'success');
                 }
                 return;
             }
-            setVal('sp-system-maasara', ((_e = d.maasara) === null || _e === void 0 ? void 0 : _e.amount) || 0);
-            setVal('sp-system-iskra', ((_f = d.iskra) === null || _f === void 0 ? void 0 : _f.amount) || 0);
-            setText('sp-count-maasara-badge', `${((_g = d.maasara) === null || _g === void 0 ? void 0 : _g.count) || 0} شحنة`);
-            setText('sp-count-iskra-badge', `${((_h = d.iskra) === null || _h === void 0 ? void 0 : _h.count) || 0} شحنة`);
+            setVal('sp-system-maasara', ((_f = d.maasara) === null || _f === void 0 ? void 0 : _f.amount) || 0);
+            setVal('sp-system-iskra', ((_g = d.iskra) === null || _g === void 0 ? void 0 : _g.amount) || 0);
+            setText('sp-count-maasara-badge', `${((_h = d.maasara) === null || _h === void 0 ? void 0 : _h.count) || 0} شحنة`);
+            setText('sp-count-iskra-badge', `${((_j = d.iskra) === null || _j === void 0 ? void 0 : _j.count) || 0} شحنة`);
             setText('sp-total-recharges-badge', `${d.totalCount || 0} شحنة`);
             const maasaraHint = document.getElementById('sp-maasara-daily-hint');
             if (maasaraHint) {
@@ -8609,7 +8660,7 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
                     maasaraHint.style.background = '#f0fdf4';
                     maasaraHint.style.borderColor = '#bbf7d0';
                     maasaraHint.style.color = '#15803d';
-                    maasaraHint.innerHTML = `✓ تم اعتماد إيراد المعصرة الفعلي لتاريخ <strong>${date}</strong>: عدد ${d.maasara.count} شحنة بمبلغ ${Number(d.maasara.amount || 0).toLocaleString()} ج.م`;
+                    maasaraHint.innerHTML = `✓ تم اعتماد إيراد المعصرة الفعلي لتاريخ <strong>${d.date || date}</strong>: عدد ${d.maasara.count} شحنة بمبلغ ${Number(d.maasara.amount || 0).toLocaleString()} ج.م`;
                 }
                 else if (d.maasara && Array.isArray(d.maasara.dailyBreakdown) && d.maasara.dailyBreakdown.length > 0) {
                     maasaraHint.style.display = 'block';
@@ -8617,7 +8668,7 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
                     maasaraHint.style.borderColor = '#fde68a';
                     maasaraHint.style.color = '#b45309';
                     const daysLinks = d.maasara.dailyBreakdown.map((b) => `<a href="#" class="sp-maasara-date-link" data-date="${b.date}" style="color: #7c3aed; text-decoration: underline; margin: 0 4px; font-weight: 800;">${b.date} (${b.rechargesCount} شحنة - ${Number(b.totalAmount || 0).toLocaleString()} ج.م)</a>`).join(' | ');
-                    maasaraHint.innerHTML = `ℹ️ لا توجد عمليات معصرة لتاريخ <strong>${date}</strong>. متوفر في الملف أيام أخرى: ${daysLinks}`;
+                    maasaraHint.innerHTML = `ℹ️ لا توجد عمليات معصرة لتاريخ <strong>${d.date || date}</strong>. متوفر في الملف أيام أخرى: ${daysLinks}`;
                     maasaraHint.querySelectorAll('.sp-maasara-date-link').forEach(link => {
                         link.addEventListener('click', (e) => {
                             e.preventDefault();
@@ -8635,8 +8686,8 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
             }
             calculateSupplyPortfolioLive();
             if (showToastNotice) {
-                if (Array.isArray(d.sourceWarnings) && d.sourceWarnings.length > 0) {
-                    const warning = d.sourceWarnings.map((item) => `${item.source}: ${item.message}`).join(' | ');
+                if (warningsList.length > 0) {
+                    const warning = warningsList.map((item) => `${item.source}: ${item.message}`).join(' | ');
                     showToast(`تم تحميل البيانات جزئياً لـ (${userName}) بإجمالي ${(d.totalAmount || 0).toLocaleString()} ج.م. ${warning}`, 'warning');
                 }
                 else {
@@ -8645,12 +8696,15 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
             }
         }
         else {
+            const errDetail = (res && res.message) ? res.message : 'تعذر الاتصال بخادم الجلب المحلي أو لم يتم العثور على مبيعات لهذا المحصل';
+            renderSpStatusAlert('error', `<span>⚠️ <strong>تعذر جلب بيانات حافظة التوريد:</strong> ${errDetail}</span>`);
             if (showToastNotice)
-                showToast('لم يتم العثور على مبيعات مسجلة لهذا المحصل في التاريخ المحدد', 'info');
+                showToast(errDetail, res && res.message ? 'error' : 'info');
         }
     }
     catch (e) {
         console.error('Error fetching user programs revenue:', e);
+        renderSpStatusAlert('error', `<span>⚠️ <strong>خطأ أثناء جلب بيانات البرامج:</strong> ${e.message}</span>`);
         if (showToastNotice)
             showToast('تعذر استيراد مبالغ البرامج: ' + e.message, 'error');
     }
@@ -8669,22 +8723,6 @@ const loadComprehensiveDailyReport = async (forceSync = false) => {
     const toInput = document.getElementById('sp-detail-to-date');
     const branchSelect = document.getElementById('sp-detail-branch-filter');
     const legacyDateInput = document.getElementById('sp-detail-date');
-    // تصفير البيانات القديمة في بداية كل جلب جديد
-    currentComprehensiveReportData = null;
-    // استرجاع الكاش المحلي فوراً لمنع الشاشة الفارغة
-    try {
-        const localReport = localStorage.getItem('cachedComprehensiveReportData');
-        if (localReport) {
-            const parsed = JSON.parse(localReport);
-            if (parsed && Array.isArray(parsed.users) && parsed.users.length > 0) {
-                currentComprehensiveReportData = parsed;
-                renderComprehensiveSourceWarnings(parsed.sourceWarnings || []);
-                updateComprehensiveReportKPIs(parsed.summary);
-                filterAndRenderComprehensiveTable();
-            }
-        }
-    }
-    catch (_) { }
     const today = new Date();
     const todayStr = today.toISOString().slice(0, 10);
     if (fromInput && !fromInput.value) {
@@ -8699,6 +8737,26 @@ const loadComprehensiveDailyReport = async (forceSync = false) => {
     const fromDate = ((fromInput === null || fromInput === void 0 ? void 0 : fromInput.value) || (legacyDateInput === null || legacyDateInput === void 0 ? void 0 : legacyDateInput.value) || todayStr).trim();
     const toDate = ((toInput === null || toInput === void 0 ? void 0 : toInput.value) || fromDate).trim();
     const branch = ((branchSelect === null || branchSelect === void 0 ? void 0 : branchSelect.value) || 'all').trim();
+    // تصفير البيانات القديمة في بداية كل جلب جديد واسترجاع الكاش المحلي المطابق فقط
+    currentComprehensiveReportData = null;
+    try {
+        const localReport = localStorage.getItem('cachedComprehensiveReportData');
+        if (localReport) {
+            const parsed = JSON.parse(localReport);
+            if (parsed &&
+                Array.isArray(parsed.users) &&
+                parsed.users.length > 0 &&
+                parsed.fromDate === fromDate &&
+                parsed.toDate === toDate &&
+                (parsed.branch || 'all') === branch) {
+                currentComprehensiveReportData = parsed;
+                renderComprehensiveSourceWarnings(parsed.sourceWarnings || []);
+                updateComprehensiveReportKPIs(parsed.summary);
+                filterAndRenderComprehensiveTable();
+            }
+        }
+    }
+    catch (_) { }
     const btnRefreshText = document.getElementById('btn-sp-detail-refresh-text');
     const tbody = document.getElementById('sp-detail-table-tbody');
     // ── الخطوة 1: عرض الـ cache فوراً إن وجد ──
@@ -9447,10 +9505,10 @@ const renderSupplyPortfolioNewSection = () => {
         initSupplyPortfoliosListeners();
         supplyPortfoliosInitialized = true;
     }
-    void loadSupplyPortfolioUsers(false);
     if (!currentEditingSupplyPortfolio) {
         resetSupplyPortfolioForm();
     }
+    void loadSupplyPortfolioUsers(false);
 };
 const renderSupplyPortfolioArchiveSection = () => {
     if (!supplyPortfoliosInitialized) {
@@ -44476,12 +44534,16 @@ function initMeedcoGateway() {
             if (dot)
                 dot.style.background = '#ef4444';
             if (statusText)
-                statusText.textContent = 'المنظومة المركزية: غير متصل (اضغط للربط)';
+                statusText.textContent = (st && st.sessionError)
+                    ? 'المنظومة المركزية: يلزم إعادة الدخول (اضغط للربط)'
+                    : 'المنظومة المركزية: غير متصل (اضغط للربط)';
             if (btn) {
                 btn.style.borderColor = '#ef4444';
                 btn.style.background = '#fef2f2';
                 btn.style.color = '#991b1b';
-                btn.title = 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية MEEDCO';
+                btn.title = (st && st.sessionError)
+                    ? st.sessionError
+                    : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية MEEDCO';
             }
         }
     };

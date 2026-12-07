@@ -1418,6 +1418,7 @@ body.dark-mode table tbody tr:hover {
   padding: 1rem 1.5rem;
   max-width: min(420px, calc(100vw - 40px));
   border-radius: var(--border-radius-md);
+  background-color: #0f172a;
   color: #fff;
   font-weight: 500;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
@@ -1446,6 +1447,14 @@ body.dark-mode table tbody tr:hover {
 
 .toast.error {
   background-color: var(--error-color);
+}
+
+.toast.warning {
+  background-color: #d97706;
+}
+
+.toast.info {
+  background-color: #0284c7;
 }
 
 .app-notification-dialog {

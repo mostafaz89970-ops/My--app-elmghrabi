@@ -503,6 +503,7 @@
       const confirmButton = document.getElementById('app-notification-confirm');
       const toastContainer = document.getElementById('toast-container');
       const operationButtonSelector = '#btn-read-control-card, #btn-renew-control-card';
+      const controlSectionSelector = '#read-control-card.active, #issue-control-card.active, #control-card-details.active, #advanced-control-card.active';
       if (!dialog || !panel || !title || !message || !icon || !spinner || !closeButton || !confirmButton || !toastContainer) {
         console.error('Control card read dialog could not initialize: required elements are missing.');
         return;
@@ -526,8 +527,9 @@
         window.clearTimeout(closeTimer);
         if (dialog.hidden) previousFocus = document.activeElement;
         panel.dataset.state = state;
-        const isControlCardRead = /قراءة كارت التحكم|قراءة الكارت|تمت قراءة/.test(text);
-        const isControlCardRenew = /تجديد|تحديث وتفعيل|تحديث الكارت/.test(text);
+        const mentionsControlCard = /كارت التحكم|كروت التحكم/.test(text);
+        const isControlCardRead = mentionsControlCard && /قراءة|تمت قراءة|تعذرت قراءة/.test(text);
+        const isControlCardRenew = mentionsControlCard && /تجديد|تحديث/.test(text);
         title.textContent = loading
           ? activeOperation === 'renew' ? 'جاري تجديد كارت التحكم' : 'جاري قراءة كارت التحكم'
           : state === 'success' && isControlCardRead
@@ -537,7 +539,7 @@
               : state === 'success'
                 ? 'تمت العملية بنجاح'
                 : state === 'warning'
-                  ? 'تنبيه بخصوص كارت التحكم'
+                  ? (mentionsControlCard ? 'تنبيه بخصوص كارت التحكم' : 'تنبيه')
                   : state === 'error' && isControlCardRead
                     ? 'تعذرت قراءة كارت التحكم'
                     : state === 'error' && isControlCardRenew
@@ -604,6 +606,12 @@
               if (!text) return;
               if (/مزامنة|المزامنة|sync|synchroniz/i.test(text)) {
                 toast.classList.add('toast-sync-compact');
+                return;
+              }
+              const inControlSection = Boolean(document.querySelector(controlSectionSelector));
+              const isExplicitControlCardToast = /كارت التحكم|كروت التحكم/.test(text);
+              // لا تُحوِّل تنبيهات الصفحات العادية إلى نافذة كروت التحكم إلا عند وجود عملية قراءة/تجديد فعّالة أو داخل قسم كروت التحكم لرسائل التحكم فقط
+              if (!reading && !(inControlSection && isExplicitControlCardToast)) {
                 return;
               }
               toast.remove();
@@ -6310,6 +6318,8 @@
                                     </button>
                                 </div>
                             </div>
+
+                            <div id="sp-programs-status-alert" style="display: none; margin-bottom: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid #fde68a; background: #fffbeb; color: #92400e; font-size: 0.84rem; font-weight: 700; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;"></div>
 
                             <div style="display: flex; flex-direction: column; gap: 12px;">
                                 <!-- البرنامج الموحد MEEDCO -->
