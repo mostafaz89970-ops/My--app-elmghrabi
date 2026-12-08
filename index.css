@@ -705,6 +705,44 @@ body.sidebar-collapsed .user-profile-dropdown.active {
     margin: 0;
     white-space: nowrap;
 }
+.header-quick-link {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(54, 153, 255, 0.28);
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-sizing: border-box;
+    line-height: 1;
+    transition: all 0.2s ease;
+}
+.header-quick-link:hover,
+.header-quick-link.active {
+    background: #3699ff;
+    color: #ffffff;
+    border-color: #3699ff;
+    box-shadow: 0 2px 8px rgba(54, 153, 255, 0.28);
+}
+body.dark-mode .header-quick-link {
+    background: rgba(54, 153, 255, 0.16);
+    color: #93c5fd;
+    border-color: rgba(54, 153, 255, 0.35);
+}
+body.dark-mode .header-quick-link:hover,
+body.dark-mode .header-quick-link.active {
+    background: #3699ff;
+    color: #ffffff;
+    border-color: #3699ff;
+}
 .main-header p {
     color: var(--text-color-muted);
     font-size: 0.88rem;

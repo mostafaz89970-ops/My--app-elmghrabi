@@ -4385,14 +4385,12 @@ const updateUI = () => {
         if (loggedInUser.role === 'معاينات') {
 
             document.querySelectorAll('.sidebar-nav .nav-link').forEach(el => {
-
                 const target = (el as HTMLElement).dataset.target || '';
-
                 const isMukayasatLink = target.startsWith('mukayasat') || target === 'dashboard' || target === 'pending-requests-section';
-
                 (el as HTMLElement).style.display = isMukayasatLink ? '' : 'none';
-
             });
+            const quickChgBtn = document.getElementById('header-quick-charging-btn');
+            if (quickChgBtn) quickChgBtn.style.display = 'none';
 
             // Hide nav-category groups that do not contain mukayasat links
 
@@ -37926,53 +37924,66 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
+        const fmtCompactMoney = (val: number) => {
+            const n = Number(val || 0);
+            if (!Number.isFinite(n)) return '0';
+            return Number.isInteger(n) ? String(n) : n.toFixed(2);
+        };
+
+        const fmtChgDate = (val: any): string => {
+            if (!val) return '-';
+            const s = String(val).trim();
+            if (!s || s.startsWith('0001-01-01') || s === '-') return '-';
+            const d = new Date(s);
+            if (!isNaN(d.getTime())) {
+                const pad = (x: number) => String(x).padStart(2, '0');
+                return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            }
+            return s;
+        };
+
         // 4 Stat cards
-
-        setVal('stat-card-debts', debts.toFixed(0));
-
-        setVal('stat-card-fees', fees.toFixed(0));
-
-        setVal('stat-card-fines', fines.toFixed(0));
-
-        setVal('stat-card-payments', payments.toFixed(0));
-
-
+        setVal('stat-card-debts', fmtCompactMoney(debts));
+        setVal('stat-card-fees', fmtCompactMoney(fees));
+        setVal('stat-card-fines', fmtCompactMoney(fines));
+        setVal('stat-card-payments', fmtCompactMoney(payments));
 
         // Row 1
-
         setVal('field-subscriber-number', cust?.code || cust?.id || '-');
-
         setVal('field-subscriber-name', cust?.name || cust?.codySecondName || '-');
-
-        setVal('field-old-subscriber-code', cust?.oldCode || cust?.code || '-');
-
-        setVal('field-meter-type', cust?.meterCompanyName || cust?.meterType || 'السويدي');
-
-
+        setVal('field-old-subscriber-code', cust?.oldCode || '-');
+        setVal('field-meter-type', cust?.meterCompanyName || card?.meterCompanyName || cust?.meterModel || cust?.meterType || '-');
 
         // Row 2
-
-        setVal('field-meter-code', card?.meterCode || cust?.meterCode || cust?.meterNumber || '-');
-
+        setVal('field-meter-code', card?.meterCode || cust?.codeNumber || cust?.meterCode || cust?.meterNumber || '-');
         setVal('field-meter-number', card?.meterNumber || cust?.meterNumber || card?.chassis || '-');
-
-        setVal('field-activity', cust?.activityName || cust?.activityType || 'منزلي كودي');
-
+        setVal('field-activity', cust?.activityName || cust?.activityType || '-');
         setVal('field-account-ref', cust?.accountNumberReferenceCustomer || cust?.accountRefM || cust?.accountRefH || '-');
 
-
-
-        // Row 3
-        const lastChg = card?.lastChargeAmount != null ? Number(card.lastChargeAmount) : (card?.lastCharge || 0);
-        const meterChg = card?.meterChargeAmount != null ? Number(card.meterChargeAmount) : (card?.remainingBalance != null ? Number(card.remainingBalance) : 0);
-        setVal('field-last-charge', lastChg.toFixed(0));
-        setVal('field-meter-charge', meterChg.toFixed(0));
-
+        // Row 3:
+        // - Dual sequence box: [اخر شحنة = chargeSequence (نظام)] / [شحنة العداد = chargeSequenceOnMeter / card.sequenceOnMeter (عداد)]
+        // - Totals: [إجمالي شحنات النظام = totalRechargeAmount] / [إجمالي شحنات العداد = totalMeterRechargeAmount]
         const actualMeterSeq = card?.sequenceOnMeter != null ? Number(card.sequenceOnMeter) : (cust?.chargeSequenceOnMeter != null ? Number(cust.chargeSequenceOnMeter) : (cust?.meterChargeSequence != null ? Number(cust.meterChargeSequence) : (cust?.sequenceOnMeter != null ? Number(cust.sequenceOnMeter) : (Number(cust?.chargeSequence) || 0))));
         const sysSeq = cust?.chargeSequence != null ? Number(cust.chargeSequence) : (card?.totalSystemCharges != null ? Number(card.totalSystemCharges) : actualMeterSeq);
 
-        setVal('field-total-system-charges', sysSeq > 0 ? String(sysSeq) : '0');
-        setVal('field-total-meter-charges', actualMeterSeq > 0 ? String(actualMeterSeq) : '0');
+        setVal('field-last-charge', sysSeq > 0 ? String(sysSeq) : '0');
+        setVal('field-meter-charge', actualMeterSeq > 0 ? String(actualMeterSeq) : '0');
+
+        const totalSystemAmount = cust?.totalRechargeAmount != null
+            ? Number(cust.totalRechargeAmount)
+            : (card?.totalRechargeAmount != null ? Number(card.totalRechargeAmount) : 0);
+        const totalMeterAmount = card?.totalMeterRechargeAmount != null
+            ? Number(card.totalMeterRechargeAmount)
+            : (card?.totalRechargeAmountOnMeter != null
+                ? Number(card.totalRechargeAmountOnMeter)
+                : (card?.meterTotalCharge != null
+                    ? Number(card.meterTotalCharge)
+                    : (cust?.totalMeterRechargeAmount != null
+                        ? Number(cust.totalMeterRechargeAmount)
+                        : (cust?.totalRechargeAmountOnMeter != null ? Number(cust.totalRechargeAmountOnMeter) : 0))));
+
+        setVal('field-total-system-charges', totalSystemAmount.toFixed(2));
+        setVal('field-total-meter-charges', totalMeterAmount.toFixed(2));
 
         // Dynamic Sequence Comparison Badge on Charging Card
         let seqBadge = document.getElementById('chg-seq-comparison-badge');
@@ -38006,28 +38017,19 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        const lastDate = card?.lastChargeDate || (cust?.lastChargeDate ? new Date(cust.lastChargeDate).toLocaleDateString('ar-EG') : 'اليوم');
-
-        setVal('field-card-in-meter-date', card?.cardInMeterDate || lastDate);
-
-
+        const lastDateStr = fmtChgDate(card?.lastChargeDate || cust?.lastChargeDate);
+        const cardInMeterDateStr = fmtChgDate(card?.cardInMeterDate || card?.lastReadDate || card?.meterDate || cust?.lastReadDate || cust?.initializationDate);
+        setVal('field-card-in-meter-date', cardInMeterDateStr);
 
         // Row 4
-
-        setVal('field-last-charge-date', lastDate);
-
-        const remainingBalance = card?.remainingBalance != null ? Number(card.remainingBalance) : (cust?.balance != null ? Number(cust.balance) : 0);
-
+        setVal('field-last-charge-date', lastDateStr);
+        const remainingBalance = card?.remainingBalance != null ? Number(card.remainingBalance) : (cust?.currentBalance != null ? Number(cust.currentBalance) : (cust?.balance != null ? Number(cust.balance) : 0));
         setVal('field-current-balance', remainingBalance.toFixed(2) + ' ج.م');
-
         setVal('field-address', cust?.address || '-');
 
-
-
         // Row 5
-
-        const slice = card?.slice ? ('الشريحة ' + card.slice) : (cust?.slice ? ('الشريحة ' + cust.slice) : 'الشريحة 1');
-
+        const rawSlice = card?.slice ?? cust?.consumptionSlice ?? cust?.slice;
+        const slice = rawSlice ? (String(rawSlice).includes('الشريحة') ? String(rawSlice) : 'الشريحة ' + rawSlice) : 'الشريحة 1';
         setVal('field-current-slice', slice);
 
 
@@ -38226,18 +38228,24 @@ const handlePrintJudicialControlDetails = () => {
                     const sysSeq = Number(local.chargeSequence != null ? local.chargeSequence : 1);
                     const meterSeq = Number(local.chargeSequenceOnMeter != null ? local.chargeSequenceOnMeter : (local.meterChargeSequence != null ? local.meterChargeSequence : (local.sequenceOnMeter != null ? local.sequenceOnMeter : sysSeq)));
                     cust = {
+                        ...local,
                         id: local.id,
                         name: local.name || local.subscriberName || 'مشترك مسجل بالمنظومة',
                         code: local.code || local.subscriptionCode || '-',
+                        oldCode: (local as any).oldCode || '-',
+                        codeNumber: (local as any).codeNumber || local.code || '-',
                         meterNumber: local.meterNumber || local.meterChassisNumber || '-',
                         meterCompanyName: local.meterCompanyName || local.meterType || 'المصرية',
                         chargeSequence: sysSeq,
                         chargeSequenceOnMeter: meterSeq,
                         meterChargeSequence: meterSeq,
                         sequenceOnMeter: meterSeq,
-                        totalSystemCharges: sysSeq,
-                        totalMeterCharges: meterSeq,
+                        totalRechargeAmount: Number((local as any).totalRechargeAmount || 0),
+                        totalMeterRechargeAmount: Number((local as any).totalMeterRechargeAmount || 0),
+                        totalSystemCharges: Number((local as any).totalRechargeAmount || 0),
+                        totalMeterCharges: Number((local as any).totalMeterRechargeAmount || 0),
                         lastChargeDate: local.lastChargeDate || null,
+                        lastReadDate: (local as any).lastReadDate || null,
                         isChargeStop: !!local.isChargeStop,
                         accountNumberReferenceCustomer: (local as any).accountNumberReferenceCustomer || (local as any).accountRefM || (local as any).accountRefH || '-',
                         nationalId: local.nationalId || '-',
@@ -39251,26 +39259,33 @@ const handlePrintJudicialControlDetails = () => {
 
 
             const meterNumber = card.meterNumber || cust.meterNumber || '';
-            const remainingBalance = card.remainingBalance != null ? Number(card.remainingBalance) : 0;
+            const remainingBalance = card.remainingBalance != null ? Number(card.remainingBalance) : (cust.currentBalance != null ? Number(cust.currentBalance) : (cust.balance != null ? Number(cust.balance) : 0));
             const seqOnMeter = card.sequenceOnMeter != null ? Number(card.sequenceOnMeter) : (cust.chargeSequenceOnMeter != null ? Number(cust.chargeSequenceOnMeter) : (cust.meterChargeSequence != null ? Number(cust.meterChargeSequence) : (cust.sequenceOnMeter != null ? Number(cust.sequenceOnMeter) : (Number(cust.chargeSequence) || 1))));
             const sysSeq = cust.chargeSequence != null ? Number(cust.chargeSequence) : (card.totalSystemCharges != null ? Number(card.totalSystemCharges) : seqOnMeter);
             const slice = card.slice ? ('الشريحة ' + card.slice) : (cust.consumptionSlice ? ('الشريحة ' + cust.consumptionSlice) : 'الشريحة 1');
-            const lastDate = card.lastChargeDate || cust.lastChargeDate || 'اليوم';
+            const lastDate = card.lastChargeDate || cust.lastChargeDate || null;
 
             currentChargingCustomer = {
+                ...cust,
                 id: cust.id || card.id || 'cust-id',
                 name: cust.name || cust.codySecondName || 'مشترك',
                 code: cust.code || cust.codeNumber || card.meterCode || '-',
+                oldCode: cust.oldCode || '-',
+                codeNumber: cust.codeNumber || card.meterCode || cust.code || '-',
                 meterNumber: meterNumber,
                 meterCompanyName: cust.meterCompanyName || card.meterCompanyName || 'المصرية',
                 chargeSequence: sysSeq,
+                chargeSequenceOnMeter: seqOnMeter,
                 meterChargeSequence: seqOnMeter,
                 sequenceOnMeter: seqOnMeter,
+                totalRechargeAmount: Number(cust.totalRechargeAmount ?? card.totalRechargeAmount ?? 0),
+                totalMeterRechargeAmount: Number(card.totalMeterRechargeAmount ?? card.totalRechargeAmountOnMeter ?? cust.totalMeterRechargeAmount ?? 0),
                 lastChargeDate: lastDate,
+                lastReadDate: card.lastReadDate || card.cardInMeterDate || cust.lastReadDate || cust.initializationDate || null,
                 isChargeStop: Boolean(cust.isChargeStop),
                 accountNumberReferenceCustomer: cust.accountNumberReferenceCustomer || '-',
                 nationalId: cust.nationalId || '-',
-                activityName: cust.activityName || 'منزلي كودي',
+                activityName: cust.activityName || 'استخدامات منزلية',
                 customerTypeName: cust.customerTypeName || 'أهالي',
                 address: cust.address || '-',
                 consumptionSlice: slice,
@@ -39519,10 +39534,14 @@ const handlePrintJudicialControlDetails = () => {
                 balanceEl.value = (curBal + rechargeAmount).toFixed(2) + ' ج.م';
             }
 
-            // Update customer sequence and balance
+            // Update customer sequence, totals, and balance
             currentChargingCustomer.chargeSequence = nextSeq;
+            currentChargingCustomer.chargeSequenceOnMeter = nextSeq;
             currentChargingCustomer.meterChargeSequence = nextSeq;
             currentChargingCustomer.sequenceOnMeter = nextSeq;
+            currentChargingCustomer.totalRechargeAmount = Number((Number(currentChargingCustomer.totalRechargeAmount || 0) + rechargeAmount).toFixed(2));
+            currentChargingCustomer.totalMeterRechargeAmount = Number((Number(currentChargingCustomer.totalMeterRechargeAmount || 0) + rechargeAmount).toFixed(2));
+            currentChargingCustomer.lastChargeDate = new Date().toISOString();
             currentChargingCustomer.balance = curBal + rechargeAmount;
             updateChargingCardFields(currentChargingCustomer, null, currentChargingFinancials);
 
@@ -66678,6 +66697,11 @@ const setupOrgHierarchyEvents = () => {
 
         sidebarLink?.classList.add('active');
 
+        const quickChgBtn = document.getElementById('header-quick-charging-btn');
+        if (quickChgBtn) {
+            quickChgBtn.classList.toggle('active', targetId === 'charging-card');
+        }
+
 
 
         // Show active section
@@ -70184,6 +70208,20 @@ const initMobileAdaptation = () => {
     });
 
 
+
+    // Header quick button for "شحن كارت"
+    document.getElementById('header-quick-charging-btn')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        const chgLink = document.querySelector('.sidebar-nav .nav-link[data-target="charging-card"]') as HTMLElement | null;
+        if (chgLink) {
+            chgLink.click();
+        } else {
+            document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
+            const sec = document.getElementById('charging-card');
+            if (sec) sec.classList.add('active');
+            renderChargingCardSection();
+        }
+    });
 
     // Nav-link click on mobile closes sidebar
 

@@ -2499,48 +2499,21 @@ async function getCustomerChargingDetailsLive(customerId) {
         }
         const cust = custRes.data;
 
-        let debts = 0;
-        let debtsDetails = [];
-        try {
-            const dRes = await apiMeedcoRequest('/CustomerDebt/getDebtTotalById/' + encodeURIComponent(customerId), 'GET');
-            if (dRes && dRes.data) {
-                debts = Number(dRes.data.total || 0);
-                debtsDetails = dRes.data.xmin || [];
-            }
-        } catch(e) {}
-
-        let fees = 0;
-        try {
-            const fRes = await apiMeedcoRequest('/Customer/getFeesTotalById/' + encodeURIComponent(customerId), 'GET');
-            if (fRes && fRes.data != null) {
-                fees = Number(fRes.data || 0);
-            }
-        } catch(e) {}
-
-        let credits = 0;
-        try {
-            const cRes = await apiMeedcoRequest('/CustomerCredit/getCreditsTotalWithXmin/' + encodeURIComponent(customerId), 'GET');
-            if (cRes && cRes.data) {
-                credits = Number(cRes.data.total || 0);
-            }
-        } catch(e) {}
-
-        let abuses = 0;
-        try {
-            const aRes = await apiMeedcoRequest('/CustomerAbuse/getAbusesTotalByCustomerId/' + encodeURIComponent(customerId), 'GET');
-            if (aRes && aRes.data) {
-                abuses = Number(aRes.data.totalAbuses || 0);
-            }
-        } catch(e) {}
-
-        let minCharge = 10;
         const actId = cust?.activityId || 1;
-        try {
-            const mRes = await apiMeedcoRequest('/Activies/minCharge/' + encodeURIComponent(actId), 'GET');
-            if (mRes && mRes.data != null) {
-                minCharge = Number(mRes.data);
-            }
-        } catch(e) {}
+        const [dRes, fRes, cRes, aRes, mRes] = await Promise.all([
+            apiMeedcoRequest('/CustomerDebt/getDebtTotalById/' + encodeURIComponent(customerId), 'GET').catch(() => null),
+            apiMeedcoRequest('/Customer/getFeesTotalById/' + encodeURIComponent(customerId), 'GET').catch(() => null),
+            apiMeedcoRequest('/CustomerCredit/getCreditsTotalWithXmin/' + encodeURIComponent(customerId), 'GET').catch(() => null),
+            apiMeedcoRequest('/CustomerAbuse/getAbusesTotalByCustomerId/' + encodeURIComponent(customerId), 'GET').catch(() => null),
+            apiMeedcoRequest('/Activies/minCharge/' + encodeURIComponent(actId), 'GET').catch(() => null)
+        ]);
+
+        const debts = (dRes && dRes.data) ? Number(dRes.data.total || 0) : 0;
+        const debtsDetails = (dRes && dRes.data && dRes.data.xmin) ? dRes.data.xmin : [];
+        const fees = (fRes && fRes.data != null) ? Number(fRes.data || 0) : 0;
+        const credits = (cRes && cRes.data) ? Number(cRes.data.total || 0) : 0;
+        const abuses = (aRes && aRes.data) ? Number(aRes.data.totalAbuses || 0) : 0;
+        const minCharge = (mRes && mRes.data != null) ? Number(mRes.data) : 10;
 
         return {
             success: true,

@@ -771,8 +771,8 @@ async function searchCustomer(term) {
                 liveRes.customer.chargeSequenceOnMeter = meterSeq;
                 liveRes.customer.meterChargeSequence = meterSeq;
                 liveRes.customer.sequenceOnMeter = meterSeq;
-                liveRes.customer.totalSystemCharges = sysSeq;
-                liveRes.customer.totalMeterCharges = meterSeq;
+                liveRes.customer.totalSystemCharges = Number(liveCust.totalRechargeAmount || 0);
+                liveRes.customer.totalMeterCharges = Number(liveCust.totalMeterRechargeAmount || 0);
                 return liveRes;
             }
         }
@@ -1545,8 +1545,8 @@ async function getCustomerChargingDetails(customerId) {
                         chargeSequenceOnMeter: meterSeq,
                         meterChargeSequence: meterSeq,
                         sequenceOnMeter: meterSeq,
-                        totalSystemCharges: sysSeq,
-                        totalMeterCharges: meterSeq,
+                        totalSystemCharges: Number(liveCust.totalRechargeAmount || 0),
+                        totalMeterCharges: Number(liveCust.totalMeterRechargeAmount || 0),
                         totalRechargeAmount: Number(liveCust.totalRechargeAmount || 0),
                         totalMeterRechargeAmount: Number(liveCust.totalMeterRechargeAmount || 0)
                     },
@@ -1597,6 +1597,8 @@ async function getCustomerChargingDetails(customerId) {
                     customer: {
                         id: c.id || c.code || c.meterNumber,
                         code: c.code || c.codeNumber,
+                        oldCode: c.oldCode || '-',
+                        codeNumber: c.codeNumber || c.code,
                         name: c.name || c.customerName || c.subscriberName,
                         nationalId: c.nationalId || '-',
                         address: c.address || '-',
@@ -1604,16 +1606,19 @@ async function getCustomerChargingDetails(customerId) {
                         customerTypeName: c.customerTypeName || 'أهالي (صغار مشتركين)',
                         meterNumber: c.meterNumber,
                         meterCompanyName: c.meterCompanyName || 'المصرية',
+                        meterModel: c.meterModel || '',
                         chargeSequence: sysSeq,
                         chargeSequenceOnMeter: meterSeq,
                         meterChargeSequence: meterSeq,
                         sequenceOnMeter: meterSeq,
-                        totalSystemCharges: sysSeq,
-                        totalMeterCharges: meterSeq,
+                        totalSystemCharges: Number(c.totalRechargeAmount || 0),
+                        totalMeterCharges: Number(c.totalMeterRechargeAmount || 0),
                         totalRechargeAmount: Number(c.totalRechargeAmount || 0),
                         totalMeterRechargeAmount: Number(c.totalMeterRechargeAmount || 0),
                         balance: Number(c.balance || c.currentBalance || 0),
-                        lastChargeDate: c.lastChargeDate || 'اليوم',
+                        lastChargeDate: c.lastChargeDate || null,
+                        lastReadDate: c.lastReadDate || null,
+                        initializationDate: c.initializationDate || null,
                         isChargeStop: !!c.isChargeStop,
                         accountNumberReferenceCustomer: c.accountNumberReferenceCustomer || c.accountRefrence || '-'
                     },
