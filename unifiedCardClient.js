@@ -2534,31 +2534,164 @@ async function getCustomerChargingDetailsLive(customerId) {
     }
 }
 
+const MEEDCO_VENDOR_NAMES = {
+    1: 'جلوبالترونكس',
+    2: 'اسكراميكو',
+    3: 'السويدي',
+    4: 'المصرية',
+    5: 'المعصرة',
+    6: 'جي باور',
+    7: 'الهيئة',
+    20: 'السويدي الموحد'
+};
+
+function getVendorNameByCode(code) {
+    return MEEDCO_VENDOR_NAMES[Number(code)] || (Number(code) ? `شركة (${code})` : '');
+}
+
+function mapUcsErrorMessage(errObj) {
+    if (!errObj) return 'خطأ أثناء التعامل مع الكارت.';
+    if (typeof errObj === 'string') return errObj;
+    const code = Number(errObj.code);
+    const apiCode = Number(errObj.api_code);
+    if (code === 5022) return 'قم بإدخال الكارت بشكل صحيح وأعد المحاولة مرة أخرى.';
+    if (code === 5104 && apiCode === 4088) return 'سوف يتم تحديث الكارت.';
+    if (code === 5104 && apiCode === 4041) return 'الكارت مستخدم من قبل، قم بمسح الكارت أولاً وأعد المحاولة.';
+    if (code === 5104 && apiCode === 4081) return 'استخدام الكارت غير صحيح.. أعد المحاولة مرة أخرى.';
+    if (code === 5104 && apiCode === 4016) return 'كود CMS غير صحيح.. أعد المحاولة مرة أخرى.';
+    if (code === 5104 && apiCode === 4087) return 'الكارت يحتاج إلى ترقية لإصدار أعلى.. أعد المحاولة مرة أخرى.';
+    if (code === 5104 && apiCode === 4099) return 'نوع الكارت مختلف عن المسجل في المنظومة الأمنية.';
+    if (code === 5019 && apiCode === 4096) return 'النظام غير قادر على كتابة العملية على الكارت.';
+    if (code === 5104 && apiCode === 4052) return 'حدث خطأ أثناء القراءة، برجاء الرجوع لمدير النظام.';
+    if (code === 5104 && apiCode === 4022) return 'الكارت جديد/غير مفعل أو لا يحتاج لعملية المسح.';
+    if (code === 5010) return 'قم بتوصيل جهاز القارئ بشكل صحيح وأعد المحاولة مرة أخرى.';
+    return errObj.message || JSON.stringify(errObj);
+}
+
 /**
- * Write Charge / Initialize Customer Card live on physical card & MEEDCO backend
+ * Fetch MEEDCO Setting by Key (e.g. 'NewCardPrice')
  */
-async function executeUcsCardWrite(operationUuid, generationType = 'g1') {
+async function getSettingByKeyLive(key) {
+    try {
+        const res = await apiMeedcoRequest('/Setting/GetByKey/' + encodeURIComponent(key), 'GET');
+        if (res && res.data != null) {
+            return { success: true, key, value: Number(res.data.value ?? res.data) || 0, data: res.data };
+        }
+        return { success: false, key, value: 0, message: res?.message || 'تعذر جلب الإعداد من المنظومة.' };
+    } catch (err) {
+        return { success: false, key, value: 0, message: err.message };
+    }
+}
+
+/**
+ * Fast UCS detect-only check (card_type, generation_type, vendor_id) matching MEEDCO detectCard()
+ */
+async function detectCardOnlyLive() {
+    let token = '';
+    try { token = await getUcsToken(false); } catch (_) {}
+    return new Promise((resolve) => {
+        let ws;
+        let settled = false;
+        const finish = (obj) => {
+            if (settled) return;
+            settled = true;
+            try { ws && ws.close(); } catch (_) {}
+            resolve(obj);
+        };
+        try {
+            ws = new WebSocket(WS_URL);
+        } catch (_) {
+            return resolve({ success: false, status: 'no_reader', message: 'خدمة قارئ الكروت غير متاحة على المنفذ 5001.' });
+        }
+        const timer = setTimeout(() => {
+            finish({ success: false, status: 'timeout', message: 'انتهت مهلة فحص الكارت على القارئ.' });
+        }, 10000);
+        ws.onopen = () => {
+            ws.send(JSON.stringify({ token: token || '', service: 'cards', event: 'detect' }));
+        };
+        ws.onmessage = (evt) => {
+            try {
+                const msg = JSON.parse(evt.data);
+                if (msg.event === 'detect') {
+                    clearTimeout(timer);
+                    if (msg.status === 'ok' || msg.detect) {
+                        const d = msg.detect || msg;
+                        const cardType = d.card_type || 'unknown';
+                        const generationType = d.generation_type || 'g1';
+                        const vendorId = d.vendor_id || 0;
+                        return finish({
+                            success: true,
+                            cardType,
+                            generationType,
+                            vendorId,
+                            vendorName: getVendorNameByCode(vendorId)
+                        });
+                    }
+                    if (msg.status === 'no_card' || (msg.error && msg.error.code === 5104)) {
+                        return finish({ success: false, status: 'no_card', message: 'يرجى وضع الكارت على قارئ البطاقات أولاً.' });
+                    }
+                    return finish({ success: false, status: 'error', message: mapUcsErrorMessage(msg.error || msg.message) });
+                }
+                if (msg.event === 'error' || msg.status === 'error') {
+                    clearTimeout(timer);
+                    return finish({ success: false, status: 'error', message: mapUcsErrorMessage(msg.error || msg.message) });
+                }
+            } catch (_) {}
+        };
+        ws.onerror = () => {
+            clearTimeout(timer);
+            finish({ success: false, status: 'error', message: 'تعذر الاتصال بخدمة قارئ الكروت الذكية (UCS 5001).' });
+        };
+    });
+}
+
+/**
+ * Rollback transaction in MEEDCO if physical card perso or write fails after backend lock
+ */
+async function rollbackTransactionLive(params, operationUuid, chargeId) {
+    try {
+        await apiMeedcoRequest('/CustomerMeterTransaction/RolleBackTrans', 'POST', {
+            operationUUID: String(operationUuid || ''),
+            chargeId: String(chargeId || ''),
+            id: params?.id || null,
+            cardType: 1,
+            isInitalize: Number(params?.isInitalize) || 0,
+            paymentTypeId: params?.paymentTypeId || null,
+            rechargeAmount: params?.rechargeAmount || null,
+            paymentTypeChequeIds: []
+        });
+    } catch (_) {}
+}
+
+/**
+ * Write Charge / Initialize Customer Card live on physical card & MEEDCO backend.
+ * Matches MEEDCO flow: perso(opUuids[0]) -> write(opUuids[0]) -> write(opUuids[1], skipPerso=true)
+ */
+async function executeUcsCardWrite(operationUuid, generationType = 'g1', { skipPerso = false } = {}) {
     let ucsToken;
     try { ucsToken = await getUcsToken(false); } catch(e) {}
     return new Promise((resolve) => {
         let ws;
         let isDone = false;
+        const needsPerso = !skipPerso && (generationType === 'g1' || generationType === 'generic' || generationType === 'g0');
+        let currentStage = needsPerso ? 'perso' : 'write';
+
         try {
             ws = new WebSocket(WS_URL);
         } catch (e) {
-            return resolve({ success: false, error: 'تعذر الاتصال بخدمة قارئ الكروت 5001' });
+            return resolve({ success: false, stage: currentStage, error: 'تعذر الاتصال بخدمة قارئ الكروت 5001' });
         }
 
         const timeout = setTimeout(() => {
             if (!isDone) {
                 isDone = true;
                 try { ws.close(); } catch(e) {}
-                resolve({ success: false, error: 'انتهت مهلة كتابة البيانات على الشريحة الذكية.' });
+                resolve({ success: false, stage: currentStage, error: 'انتهت مهلة تخصيص أو كتابة البيانات على الشريحة الذكية.' });
             }
         }, 15000);
 
         ws.onopen = () => {
-            if (generationType === 'g1' || generationType === 'generic' || generationType === 'g0') {
+            if (needsPerso) {
                 ws.send(JSON.stringify({
                     service: 'cards',
                     event: 'perso',
@@ -2578,7 +2711,13 @@ async function executeUcsCardWrite(operationUuid, generationType = 'g1') {
         ws.onmessage = (event) => {
             try {
                 const msg = JSON.parse(event.data);
-                if (msg.event === 'perso') {
+                if (msg.event === 'error' || msg.status === 'error' || msg.error) {
+                    isDone = true;
+                    clearTimeout(timeout);
+                    try { ws.close(); } catch(e) {}
+                    resolve({ success: false, stage: currentStage, error: mapUcsErrorMessage(msg.error || msg.message) });
+                } else if (msg.event === 'perso') {
+                    currentStage = 'write';
                     ws.send(JSON.stringify({
                         service: 'cards',
                         event: 'write',
@@ -2590,26 +2729,46 @@ async function executeUcsCardWrite(operationUuid, generationType = 'g1') {
                     clearTimeout(timeout);
                     try { ws.close(); } catch(e) {}
                     resolve({ success: true, data: msg });
-                } else if (msg.event === 'error' || msg.status === 'error') {
-                    isDone = true;
-                    clearTimeout(timeout);
-                    try { ws.close(); } catch(e) {}
-                    const errTxt = typeof msg.error === 'string'
-                        ? msg.error
-                        : (msg.error?.message || msg.message || (msg.error ? JSON.stringify(msg.error) : 'خطأ أثناء كتابة الشريحة'));
-                    resolve({ success: false, error: errTxt });
                 }
             } catch(e) {}
         };
 
-        ws.onerror = (err) => {
+        ws.onerror = () => {
             if (!isDone) {
                 isDone = true;
                 clearTimeout(timeout);
-                resolve({ success: false, error: 'خطأ اتصال بالقارئ أثناء الكتابة' });
+                resolve({ success: false, stage: currentStage, error: 'خطأ اتصال بالقارئ أثناء الكتابة' });
             }
         };
     });
+}
+
+/**
+ * Execute 1 or 2 operation UUIDs returned by MEEDCO (perso on first when g1/g0/generic + write on all),
+ * rolling back MEEDCO transaction automatically if physical write fails.
+ */
+async function executeReplacementUuidSequence({ opUuids, genType, params, chargeId, rollbackOnFail = true }) {
+    if (!opUuids || opUuids.length === 0) return { success: true, physicalWrite: null };
+    const firstRes = await executeUcsCardWrite(opUuids[0], genType, { skipPerso: false });
+    if (!firstRes || !firstRes.success) {
+        if (rollbackOnFail) await rollbackTransactionLive(params, opUuids[0], chargeId);
+        return {
+            success: false,
+            error: firstRes?.error || 'تعذر تخصيص/كتابة الكارت البديل عبر القارئ.'
+        };
+    }
+    if (opUuids.length > 1) {
+        // MEEDCO ReWrite second UUID directly without repeating perso
+        const secondRes = await executeUcsCardWrite(opUuids[1], genType, { skipPerso: true });
+        if (!secondRes || !secondRes.success) {
+            if (rollbackOnFail) await rollbackTransactionLive(params, opUuids[0], chargeId);
+            return {
+                success: false,
+                error: secondRes?.error || 'تعذر استكمال كتابة المرحلة الثانية للكارت البديل عبر القارئ.'
+            };
+        }
+    }
+    return { success: true, physicalWrite: firstRes };
 }
 
 async function writeCustomerCardLive(params) {
@@ -2864,7 +3023,11 @@ function extractMeedcoErrorMessage(res, fallback) {
 }
 
 /**
- * Shared setup for replacement card operations (session check, physical card detect, CustomerMeterXmin).
+ * Shared setup for replacement card operations:
+ * 1. Verify active MEEDCO session.
+ * 2. Fetch customer's meter metadata & xminCustomerMeter if missing.
+ * 3. Detect card on UCS (client/unknown, generation_type, vendor_id).
+ * 4. For native ElSewedy meters only, read card UUID via method 27 (matching MEEDCO).
  */
 async function prepareReplacementOperation(params) {
     let authToken = getActiveAuthToken();
@@ -2874,39 +3037,51 @@ async function prepareReplacementOperation(params) {
     if (!authToken) {
         return { ok: false, live: false, message: 'لا توجد جلسة نشطة بالمنظومة المركزية' };
     }
-    const onSameCardFlag = Boolean(params.onSameCard);
-    const cardProbe = await detectAndOptionalReadForWrite({ readCard: onSameCardFlag });
-    if (!cardProbe || !cardProbe.ok) {
-        return { ok: false, live: true, message: cardProbe?.message || 'يرجى وضع الكارت على القارئ.' };
-    }
 
     let rawXmin = params.customerMeterXmin ?? params.xminCustomerMeter ?? params.CustomerMeterXmin;
-    if ((rawXmin === undefined || rawXmin === null || rawXmin === '') && params.id) {
+    let meterCompanyCode = params.meterCompanyCode || null;
+    let meterTypeName = params.meterTypeName || params.meterModel || '';
+    if ((rawXmin === undefined || rawXmin === null || rawXmin === '' || !meterCompanyCode) && params.id) {
         try {
             const custDetails = await getCustomerDetailsLive(params.id);
             if (custDetails && custDetails.success && custDetails.data) {
-                rawXmin = custDetails.data.xminCustomerMeter ?? custDetails.data.xmin ?? 0;
+                if (rawXmin === undefined || rawXmin === null || rawXmin === '') {
+                    rawXmin = custDetails.data.xminCustomerMeter ?? custDetails.data.xmin ?? 0;
+                }
+                meterCompanyCode = meterCompanyCode || custDetails.data.meterCompanyCode;
+                meterTypeName = meterTypeName || custDetails.data.meterTypeName || custDetails.data.meterModel || '';
             }
         } catch (_) {}
     }
     const numXmin = Number(rawXmin);
     const safeXmin = Number.isFinite(numXmin) && numXmin >= 0 ? Math.trunc(numXmin) : 0;
 
+    const onSameCardFlag = Boolean(params.onSameCard);
+    const cardProbe = await detectAndOptionalReadForWrite({ meterCompanyCode });
+    if (!cardProbe || !cardProbe.ok) {
+        return { ok: false, live: true, message: cardProbe?.message || 'يرجى وضع الكارت على القارئ.' };
+    }
+
     return {
         ok: true,
         onSameCardFlag,
+        cardType: cardProbe.cardType || 'client',
         genType: cardProbe.generationType || params.generationType || 'g1',
         vendorId: cardProbe.vendorId || 3,
+        vendorName: getVendorNameByCode(cardProbe.vendorId || 3),
+        meterCompanyCode: Number(meterCompanyCode) || null,
+        meterTypeName,
         probeUuid: cardProbe.uuid || null,
         customerMeterXmin: safeXmin
     };
 }
 
 /**
- * Detect card on UCS Reader before replacement API calls so we get real generation_type/vendor_id
- * and fail fast before creating any transaction on MEEDCO if no card is present.
+ * Detect card on UCS Reader before replacement API calls matching MEEDCO:
+ * - Accepts only card_type 'client' or 'unknown'
+ * - Performs ElsewedyUniqeId read (method 27) ONLY when generation_type === 'native' and meter is ElSewedy (3)
  */
-async function detectAndOptionalReadForWrite({ readCard = false } = {}) {
+async function detectAndOptionalReadForWrite({ meterCompanyCode = null } = {}) {
     let token = '';
     try { token = await getUcsToken(false); } catch (_) {}
 
@@ -2932,6 +3107,7 @@ async function detectAndOptionalReadForWrite({ readCard = false } = {}) {
 
         let detectedGenType = 'g1';
         let detectedVendorId = 3;
+        let detectedCardType = 'client';
 
         ws.onopen = () => {
             ws.send(JSON.stringify({ token: token || '', service: 'cards', event: 'detect' }));
@@ -2945,46 +3121,53 @@ async function detectAndOptionalReadForWrite({ readCard = false } = {}) {
                         const detectData = msg.detect || msg;
                         detectedVendorId = detectData.vendor_id || 3;
                         detectedGenType = detectData.generation_type || 'g1';
-                        if (detectData.card_type === 'control') {
+                        detectedCardType = detectData.card_type || 'unknown';
+                        if (detectedCardType !== 'client' && detectedCardType !== 'unknown') {
                             clearTimeout(timer);
-                            return finish({ ok: false, message: 'الكارت الموضوع على القارئ هو كارت تحكم وليس كارت مشترك.' });
+                            return finish({ ok: false, message: 'يجب إدخال كارت من نوع مشترك فقط.' });
                         }
-                        if (readCard) {
-                            let driverPayload = 'eyJtZXRob2QiOjI2fQ==';
-                            if (detectedVendorId === 1) driverPayload = 'A'.repeat(304);
-                            else if (detectedVendorId === 3) driverPayload = 'eyJtZXRob2QiOjF9';
+                        if (detectedGenType === 'native' && Number(meterCompanyCode) === 3) {
                             ws.send(JSON.stringify({
                                 token: token || '',
                                 service: 'cards',
                                 event: 'read',
-                                read: { driver_payload: driverPayload }
+                                read: { driver_payload: 'eyJtZXRob2QiOjI3fQ==' }
                             }));
                         } else {
                             clearTimeout(timer);
-                            return finish({ ok: true, generationType: detectedGenType, vendorId: detectedVendorId, uuid: null });
+                            return finish({
+                                ok: true,
+                                cardType: detectedCardType,
+                                generationType: detectedGenType,
+                                vendorId: detectedVendorId,
+                                uuid: null
+                            });
                         }
                     } else if (msg.status === 'no_card' || (msg.error && msg.error.code === 5104)) {
                         clearTimeout(timer);
                         return finish({ ok: false, message: 'يرجى وضع الكارت على قارئ البطاقات أولاً قبل الحفظ والإصدار.' });
                     } else if (msg.status === 'error' || msg.error) {
                         clearTimeout(timer);
-                        const errTxt = typeof msg.error === 'string'
-                            ? msg.error
-                            : (msg.error?.message || msg.message || 'تعذر قراءة الكارت من القارئ.');
-                        return finish({ ok: false, message: errTxt });
+                        return finish({ ok: false, message: mapUcsErrorMessage(msg.error || msg.message) });
                     }
                 } else if (msg.event === 'read') {
                     clearTimeout(timer);
+                    if (msg.event === 'error' || msg.status === 'error' || msg.error) {
+                        return finish({ ok: false, message: mapUcsErrorMessage(msg.error || msg.message) });
+                    }
                     const opUuid = (msg.status === 'ok' || msg.read?.operation_uuid)
                         ? (msg.read ? msg.read.operation_uuid : msg.operation_uuid)
                         : null;
-                    return finish({ ok: true, generationType: detectedGenType, vendorId: detectedVendorId, uuid: opUuid });
+                    return finish({
+                        ok: true,
+                        cardType: detectedCardType,
+                        generationType: detectedGenType,
+                        vendorId: detectedVendorId,
+                        uuid: opUuid
+                    });
                 } else if (msg.event === 'error' || msg.status === 'error') {
                     clearTimeout(timer);
-                    const errTxt = typeof msg.error === 'string'
-                        ? msg.error
-                        : (msg.error?.message || msg.message || 'خطأ في قارئ البطاقات.');
-                    return finish({ ok: false, message: errTxt });
+                    return finish({ ok: false, message: mapUcsErrorMessage(msg.error || msg.message) });
                 }
             } catch (_) {}
         };
@@ -3027,28 +3210,34 @@ async function issueReplacementWithoutChargeLive(params) {
             const cardId = res.data?.cardId || chargeId || ('REP-' + Date.now().toString().slice(-6));
             const opUuids = String(rawUuid).split(',').map(s => s.trim()).filter(Boolean);
 
-            let physicalWriteRes = null;
-            if (opUuids.length > 0) {
-                physicalWriteRes = await executeUcsCardWrite(opUuids[0], prep.genType);
-                if (physicalWriteRes && !physicalWriteRes.success) {
-                    return {
-                        success: false,
-                        live: true,
-                        message: 'تعذر كتابة الكارت البديل عبر القارئ: ' + (physicalWriteRes.error || 'يرجى التأكد من وضع الكارت الصحيح على القارئ')
-                    };
-                }
-                if (opUuids.length > 1) {
-                    await executeUcsCardWrite(opUuids[1], prep.genType);
-                }
+            const writeSeq = await executeReplacementUuidSequence({
+                opUuids,
+                genType: prep.genType,
+                params: { ...params, isInitalize: 4 },
+                chargeId: chargeId || ''
+            });
+            if (!writeSeq.success) {
+                return {
+                    success: false,
+                    live: true,
+                    message: 'تعذر تخصيص وكتابة الكارت البديل عبر القارئ: ' + writeSeq.error
+                };
             }
 
             return {
                 success: true,
                 live: true,
-                message: 'تم إصدار وكتابة الكارت البديل بدون شحن بنجاح على الشريحة الذكية.',
+                message: 'تم قراءة نوع الكارت وتخصيصه على نوع العداد وكتابة الكارت البديل بدون شحن بنجاح.',
                 cardId: cardId,
                 chargeId: chargeId,
-                physicalWrite: physicalWriteRes,
+                detectedCard: {
+                    cardType: prep.cardType,
+                    generationType: prep.genType,
+                    vendorId: prep.vendorId,
+                    vendorName: prep.vendorName,
+                    meterTypeName: prep.meterTypeName
+                },
+                physicalWrite: writeSeq.physicalWrite,
                 data: res.data || res
             };
         }
@@ -3104,19 +3293,18 @@ async function issueReplacementWithChargeLive(params) {
             const chargeId = res.data?.chargeId || res.data?.id || ('REP-CHG-' + Date.now().toString().slice(-6));
             const opUuids = String(rawUuid).split(',').map(s => s.trim()).filter(Boolean);
 
-            let physicalWriteRes = null;
-            if (opUuids.length > 0) {
-                physicalWriteRes = await executeUcsCardWrite(opUuids[0], prep.genType);
-                if (physicalWriteRes && !physicalWriteRes.success) {
-                    return {
-                        success: false,
-                        live: true,
-                        message: 'تعذر كتابة الكارت البديل بشحن عبر القارئ: ' + (physicalWriteRes.error || 'يرجى التأكد من وضع الكارت على القارئ')
-                    };
-                }
-                if (opUuids.length > 1) {
-                    await executeUcsCardWrite(opUuids[1], prep.genType);
-                }
+            const writeSeq = await executeReplacementUuidSequence({
+                opUuids,
+                genType: prep.genType,
+                params: { ...params, isInitalize: 3, paymentTypeId: pTypeId },
+                chargeId
+            });
+            if (!writeSeq.success) {
+                return {
+                    success: false,
+                    live: true,
+                    message: 'تعذر تخصيص وكتابة الكارت البديل بشحن عبر القارئ: ' + writeSeq.error
+                };
             }
 
             // Record receipt in MEEDCO
@@ -3130,9 +3318,16 @@ async function issueReplacementWithChargeLive(params) {
             return {
                 success: true,
                 live: true,
-                message: 'تم إصدار الكارت البديل بشحن بنجاح وكتابة بيانات الرصيد والمفاتيح على الشريحة الذكية.',
+                message: 'تم قراءة نوع الكارت وتخصيصه على نوع العداد وكتابة الشحنة بنجاح.',
                 chargeId: chargeId,
-                physicalWrite: physicalWriteRes,
+                detectedCard: {
+                    cardType: prep.cardType,
+                    generationType: prep.genType,
+                    vendorId: prep.vendorId,
+                    vendorName: prep.vendorName,
+                    meterTypeName: prep.meterTypeName
+                },
+                physicalWrite: writeSeq.physicalWrite,
                 data: res.data || res
             };
         }
@@ -4040,6 +4235,9 @@ module.exports = {
     clearSmartCardLive,
     issueReplacementWithoutChargeLive,
     issueReplacementWithChargeLive,
+    detectCardOnlyLive,
+    getSettingByKeyLive,
+    rollbackTransactionLive,
     searchCustomerLive,
     getSectorsDropdownLive,
     getPublicAdminsDropdownLive,

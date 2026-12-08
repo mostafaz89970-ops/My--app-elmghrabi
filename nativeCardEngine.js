@@ -2635,6 +2635,38 @@ async function refundCustomerCharge(params = {}) {
     };
 }
 
+// Fast UCS Card Detect (نوع الكارت + الجيل + الشركة المصنعة للشريحة)
+async function detectSmartCard() {
+    try {
+        const unifiedClient = require('./unifiedCardClient');
+        if (unifiedClient && typeof unifiedClient.detectCardOnlyLive === 'function') {
+            return await unifiedClient.detectCardOnlyLive();
+        }
+    } catch (_) {}
+    const status = await getReaderStatus();
+    if (!status?.connected && !status?.card) {
+        return { success: false, status: 'no_card', message: 'يرجى وضع الكارت على قارئ البطاقات أولاً.' };
+    }
+    return {
+        success: true,
+        cardType: 'client',
+        generationType: 'g1',
+        vendorId: 4,
+        vendorName: 'المصرية'
+    };
+}
+
+// Fetch setting from MEEDCO by key (e.g. NewCardPrice)
+async function getSettingByKey(key) {
+    try {
+        const unifiedClient = require('./unifiedCardClient');
+        if (unifiedClient && typeof unifiedClient.getSettingByKeyLive === 'function') {
+            return await unifiedClient.getSettingByKeyLive(key);
+        }
+    } catch (_) {}
+    return { success: true, key, value: 0 };
+}
+
 module.exports = {
     getLiveDebtTypes,
     getCustomerDebts,
@@ -2652,6 +2684,8 @@ module.exports = {
     clearSmartCard,
     issueReplacementWithoutCharge,
     issueReplacementWithCharge,
+    detectSmartCard,
+    getSettingByKey,
     searchCustomer,
     readControlCard,
     renewControlCard,

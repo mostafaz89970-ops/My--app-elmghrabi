@@ -107,6 +107,22 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            // 6.1 Fast UCS Card Detect (قراءة نوع الكارت والجيل والشركة من القارئ)
+            if (pathname === '/api/ucs/detect-card' || pathname === '/api/customer-card/detect') {
+                const result = await nativeEngine.detectSmartCard();
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            // 6.2 MEEDCO Setting (e.g. NewCardPrice)
+            if (pathname === '/api/settings/new-card-price') {
+                const result = await nativeEngine.getSettingByKey('NewCardPrice');
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
             // 7. Customer Charging Details
             if (pathname.startsWith('/api/customer-charging/details/') || pathname.startsWith('/api/customer-charging-details')) {
                 const custId = decodeURIComponent(pathname.split('/').pop().split('?')[0]);

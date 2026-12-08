@@ -41375,6 +41375,78 @@ const handlePrintJudicialControlDetails = () => {
         setElText(`${prefix}-current-slice`, sliceStr);
         setElText(`${prefix}-place-desc`, cust?.placeDescriptionName || '-');
         setElText(`${prefix}-cust-type`, cust?.customerTypeName || '-');
+        setElText(`${prefix}-target-meter-type`, formatMeterPersonalizeLabel(cust));
+    };
+
+    const getReplacementOnSameCard = (prefix: 'nc' | 'ncc'): boolean => {
+        const checked = document.querySelector(`input[name="${prefix}-card-mode"]:checked`) as HTMLInputElement | null;
+        return checked ? checked.value !== '0' : true;
+    };
+
+    const setReplacementOnSameCard = (prefix: 'nc' | 'ncc', onSameCard: boolean) => {
+        const sameEl = document.getElementById(`${prefix}-mode-same-card`) as HTMLInputElement | null;
+        const newEl = document.getElementById(`${prefix}-mode-new-card`) as HTMLInputElement | null;
+        if (sameEl) sameEl.checked = onSameCard;
+        if (newEl) newEl.checked = !onSameCard;
+    };
+
+    const formatMeterPersonalizeLabel = (cust: any): string => {
+        if (!cust) return '-';
+        const mType = cust.meterTypeName || cust.meterModel || cust.meterName || cust.meterSingleOrTripple || '';
+        const comp = cust.meterCompanyName || '';
+        if (mType && comp && !String(mType).includes(comp)) return `${mType} - ${comp}`;
+        return mType || comp || '-';
+    };
+
+    const fetchMeedcoNewCardPrice = async (): Promise<number> => {
+        try {
+            const res = await fetch('http://127.0.0.1:5002/api/settings/new-card-price').then(r => r.json()).catch(() => null);
+            if (res && res.success && res.value != null) {
+                return Number(res.value) || 0;
+            }
+        } catch (_) {}
+        return 0;
+    };
+
+    const updateDetectedCardBadge = (mode: 'nc' | 'ncc', info: { cardType?: string; generationType?: string; vendorName?: string } | null, errText?: string) => {
+        const el = document.getElementById(`${mode}-detected-card-type`);
+        if (!el) return;
+        if (!info) {
+            el.style.color = '#64748b';
+            el.textContent = errText || 'اضغط «فحص نوع الكارت» أو يُقرأ تلقائياً عند الإصدار';
+            return;
+        }
+        const ct = info.cardType === 'client'
+            ? 'كارت مشترك'
+            : (info.cardType === 'unknown' ? 'كارت جديد غير مخصص' : (info.cardType === 'control' ? 'كارت تحكم (غير صالح للشحن)' : (info.cardType || 'غير معروف')));
+        const gen = info.generationType ? String(info.generationType).toUpperCase() : '';
+        const ven = info.vendorName || '';
+        const details = [gen, ven].filter(Boolean).join(' - ');
+        el.style.color = info.cardType === 'control' ? '#dc2626' : '#0369a1';
+        el.textContent = details ? `${ct} (${details})` : ct;
+    };
+
+    const detectReplacementCardType = async (mode: 'nc' | 'ncc', silent = false) => {
+        try {
+            const res = await fetch('http://127.0.0.1:5002/api/ucs/detect-card').then(r => r.json()).catch(() => null);
+            if (res && res.success) {
+                updateDetectedCardBadge(mode, res);
+                if (res.cardType !== 'client' && res.cardType !== 'unknown') {
+                    if (!silent) showToast('يجب إدخال كارت من نوع مشترك فقط.', 'error');
+                } else if (!silent) {
+                    const label = res.cardType === 'unknown' ? 'كارت جديد غير مخصص' : 'كارت مشترك';
+                    showToast(`تم فحص الكارت: ${label} (${String(res.generationType || 'g1').toUpperCase()} - ${res.vendorName || '-'})`, 'success');
+                }
+                return res;
+            }
+            const msg = res?.message || 'يرجى وضع الكارت على قارئ البطاقات.';
+            updateDetectedCardBadge(mode, null, msg);
+            if (!silent) showToast(msg, 'warning');
+            return null;
+        } catch (err: any) {
+            if (!silent) showToast('تعذر الاتصال بقارئ الكروت: ' + (err?.message || err), 'error');
+            return null;
+        }
     };
 
     const resetReplacementGrid = (prefix: 'nc' | 'ncc') => {
@@ -41391,6 +41463,8 @@ const handlePrintJudicialControlDetails = () => {
         setElText(`${prefix}-total-system-charges`, '0.00');
         setElText(`${prefix}-total-meter-charges`, '0.00');
         setElText(`${prefix}-current-balance`, '0.00 ج.م');
+        setElText(`${prefix}-target-meter-type`, '-');
+        updateDetectedCardBadge(prefix, null);
     };
 
     const fetchCustomerForReplacement = async (q: string): Promise<{ cust: any; fin: any; errorMessage?: string }> => {
@@ -41549,32 +41623,31 @@ const handlePrintJudicialControlDetails = () => {
         currentNewCardCustomer = null;
         currentNewCardFinancials = { fees: 0 };
         resetReplacementGrid('nc');
-        setElText('nc-card-fee-val', 'حسب المنظومة');
+        setElText('nc-card-fee-val', '0.00 ج.م');
         const banner = document.getElementById('nc-status-banner');
         const searchInp = document.getElementById('nc-search-input') as HTMLInputElement | null;
-        const sameCardCb = document.getElementById('nc-opt-same-card') as HTMLInputElement | null;
         const rcptInp = document.getElementById('nc-receipt-number') as HTMLInputElement | null;
         if (banner) banner.style.display = 'none';
         if (searchInp) searchInp.value = '';
-        if (sameCardCb) sameCardCb.checked = false;
+        setReplacementOnSameCard('nc', true);
         if (rcptInp) rcptInp.value = String(Date.now()).slice(-6);
     };
 
     const applyNewCardNoChargeData = (cust: any, card: any = {}, fin: any = {}, searchHint?: string) => {
         const merged = { ...cust, balance: card?.remainingBalance ?? cust?.currentBalance ?? cust?.balance ?? 0 };
         currentNewCardCustomer = merged;
-        currentNewCardFinancials = fin || {};
+        currentNewCardFinancials = { ...(fin || {}), cardPrice: 0 };
         populateReplacementGrid('nc', merged, card);
-        const feeVal = Number(fin?.fees || 0);
-        setElText('nc-card-fee-val', feeVal > 0 ? `${feeVal.toFixed(2)} ج.م` : 'حسب المنظومة');
+        setElText('nc-card-fee-val', '0.00 ج.م');
         const searchInp = document.getElementById('nc-search-input') as HTMLInputElement | null;
         if (searchInp) searchInp.value = merged.meterNumber || merged.code || searchHint || '';
         showStatusBanner('nc-status-banner', '#f0fdf4', '#166534', '1px solid #bbf7d0', `
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-                <span>تم جلب بيانات المشترك الفعلية بنجاح (${merged.name} - عداد: ${merged.meterNumber}).</span>
-                <span style="font-weight:bold; background:rgba(22,101,52,0.1); padding:2px 8px; border-radius:4px;">ضع الكارت البديل على القارئ واضغط "إصدار وكتابة الكارت البديل"</span>
+                <span>تم جلب بيانات المشترك الفعلية بنجاح (${merged.name} - عداد: ${merged.meterNumber} | نوع العداد: ${formatMeterPersonalizeLabel(merged)}).</span>
+                <span style="font-weight:bold; background:rgba(22,101,52,0.1); padding:2px 8px; border-radius:4px;">ضع الكارت على القارئ واضغط "إصدار وكتابة الكارت البديل" ليتم التخصيص تلقائياً</span>
             </div>
         `);
+        detectReplacementCardType('nc', true);
     };
 
     const searchCustomerForNewCardNoCharge = async (term?: string) => {
@@ -41620,10 +41693,20 @@ const handlePrintJudicialControlDetails = () => {
             showToast('جاري قراءة الكارت من القارئ...');
             const readRes = await readPhysicalCardForReplacement();
             if (!readRes || readRes.message) {
-                showToast(readRes?.message || 'لم يتم العثور على كارت في القارئ.', 'error');
+                detectReplacementCardType(mode, true);
+                showToast(readRes?.message || 'لم يتم العثور على كارت مفعل في القارئ. إذا كان كارتاً جديداً اضغط «فحص نوع الكارت».', 'error');
                 return;
             }
             const { card, cust, fin } = readRes;
+            if (card && (card.vendorId || card.generationType)) {
+                updateDetectedCardBadge(mode, {
+                    cardType: 'client',
+                    generationType: card.generationType,
+                    vendorName: card.meterCompanyName || cust?.meterCompanyName || ''
+                });
+            } else {
+                detectReplacementCardType(mode, true);
+            }
             const searchKey = card?.meterNumber || cust?.meterNumber || cust?.code || cust?.codeNumber || '';
             let resolvedCust = cust;
             let resolvedFin = fin;
@@ -41660,24 +41743,23 @@ const handlePrintJudicialControlDetails = () => {
             return;
         }
 
-        const sameCardCb = document.getElementById('nc-opt-same-card') as HTMLInputElement | null;
         const rcptInp = document.getElementById('nc-receipt-number') as HTMLInputElement | null;
-        const onSameCard = Boolean(sameCardCb?.checked);
+        const onSameCard = getReplacementOnSameCard('nc');
         const receiptNumber = (rcptInp?.value || '').replace(/\D+/g, '').trim() || String(Date.now()).slice(-6);
-        const feeAmount = Number(currentNewCardFinancials?.fees || 0);
+        const feeAmount = 0;
 
-        const confirmMsg = `تأكيد إصدار كارت بديل بدون شحن:\nالمشترك: ${currentNewCardCustomer.name}\nرقم العداد (الشاسيه): ${currentNewCardCustomer.meterNumber}\nالرسوم المقررة: ${feeAmount > 0 ? feeAmount.toFixed(2) + ' ج.م' : 'حسب المنظومة'}\nرقم الإيصال: ${receiptNumber}\nإصدار على نفس الكارت: ${onSameCard ? 'نعم (On Same Card)' : 'لا (بطاقة جديدة)'}\n\nهل تريد المتابعة وبرمجة الكارت الآن عبر القارئ؟`;
+        const confirmMsg = `تأكيد إصدار كارت بديل بدون شحن:\nالمشترك: ${currentNewCardCustomer.name}\nرقم العداد (الشاسيه): ${currentNewCardCustomer.meterNumber}\nنوع العداد المخصص: ${formatMeterPersonalizeLabel(currentNewCardCustomer)}\nثمن الكارت: 0.00 ج.م\nرقم الإيصال: ${receiptNumber}\nوضع الكارت: ${onSameCard ? 'على نفس الكارت' : 'كارت جديد'}\n\nسيقوم التطبيق بقراءة نوع الكارت من القارئ وتخصيصه على نوع العداد. هل تريد المتابعة؟`;
         if (!confirm(confirmMsg)) return;
 
         const btn = document.getElementById('btn-nc-execute') as HTMLButtonElement | null;
         const origHtml = btn ? btn.innerHTML : '';
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = `<span style="display:inline-block; width:18px; height:18px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:8px;"></span><span>جاري برمجة وكتابة الكارت البديل على القارئ...</span>`;
+            btn.innerHTML = `<span style="display:inline-block; width:18px; height:18px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:8px;"></span><span>جاري قراءة نوع الكارت وتخصيصه على العداد...</span>`;
         }
 
         try {
-            showToast('جاري الاتصال بخدمة الكروت وبرمجة الشريحة الذكية...');
+            showToast('جاري قراءة نوع الكارت وتخصيصه على نوع العداد وبرمجة الشريحة الذكية...');
             const payload = {
                 cardType: 1,
                 id: currentNewCardCustomer.id,
@@ -41685,6 +41767,8 @@ const handlePrintJudicialControlDetails = () => {
                 onSameCard: onSameCard,
                 recieptNumber: receiptNumber,
                 customerMeterXmin: currentNewCardCustomer.xminCustomerMeter || currentNewCardCustomer.xmin || null,
+                meterCompanyCode: currentNewCardCustomer.meterCompanyCode || null,
+                meterTypeName: formatMeterPersonalizeLabel(currentNewCardCustomer),
                 customerName: currentNewCardCustomer.name,
                 meterNumber: currentNewCardCustomer.meterNumber,
                 code: currentNewCardCustomer.code,
@@ -41709,14 +41793,15 @@ const handlePrintJudicialControlDetails = () => {
             }
 
             if (res && res.success) {
-                showToast('تم إصدار وبرمجة الكارت البديل بنجاح على الشريحة الذكية!', 'success');
-                logActivity('كارت بديل بدون شحن', `تم إصدار كارت بديل بدون شحن للعداد ${currentNewCardCustomer.meterNumber} للمشترك ${currentNewCardCustomer.name} برقم إيصال ${receiptNumber}`);
+                if (res.detectedCard) updateDetectedCardBadge('nc', res.detectedCard);
+                showToast('تم قراءة نوع الكارت وتخصيصه على نوع العداد وبرمجة الكارت البديل بنجاح!', 'success');
+                logActivity('كارت بديل بدون شحن', `تم إصدار كارت بديل بدون شحن للعداد ${currentNewCardCustomer.meterNumber} للمشترك ${currentNewCardCustomer.name} (${onSameCard ? 'على نفس الكارت' : 'كارت جديد'}) برقم إيصال ${receiptNumber}`);
 
                 currentNewCardCustomer.lastReadDate = new Date().toISOString();
                 populateReplacementGrid('nc', currentNewCardCustomer, {});
 
                 showStatusBanner('nc-status-banner', '#f0fdf4', '#166534', '1px solid #bbf7d0',
-                    `<strong>تمت العملية بنجاح!</strong> تم تخصيص وبرمجة الكارت البديل للمشترك ${currentNewCardCustomer.name} (عداد: ${currentNewCardCustomer.meterNumber}) بنجاح على الشريحة.`
+                    `<strong>تمت العملية بنجاح!</strong> تم قراءة نوع الكارت وتخصيصه وبرمجته على نوع العداد (${formatMeterPersonalizeLabel(currentNewCardCustomer)}) للمشترك ${currentNewCardCustomer.name}.`
                 );
 
                 const finalReceiptId = res?.chargeId || res?.cardId || receiptNumber;
@@ -41733,11 +41818,11 @@ const handlePrintJudicialControlDetails = () => {
                     address: currentNewCardCustomer.address || '-',
                     activityName: currentNewCardCustomer.activityName || 'استخدامات منزلية',
                     rechargeAmount: 0,
-                    cardPrice: feeAmount,
-                    fees: feeAmount,
+                    cardPrice: 0,
+                    fees: 0,
                     cleaningFee: 0,
                     debtsDeducted: 0,
-                    netCollected: feeAmount,
+                    netCollected: 0,
                     paymentMethod: 'نقدي',
                     onSameCard: onSameCard,
                     receiptNumber: receiptNumber,
@@ -41748,11 +41833,11 @@ const handlePrintJudicialControlDetails = () => {
                     receiptId: receiptNumber,
                     chargeId: res?.chargeId || res?.data?.chargeId,
                     rechargeAmount: 0,
-                    fees: feeAmount,
+                    fees: 0,
                     debtsDeducted: 0,
-                    deductionsText: feeAmount.toFixed(2),
+                    deductionsText: '0.00',
                     netCredited: 0,
-                    netCollected: feeAmount,
+                    netCollected: 0,
                     paymentMethod: 'نقدي',
                     replacementType: 'كارت بديل بدون شحن',
                     sequence: 'بديل بدون شحن'
@@ -41778,6 +41863,7 @@ const handlePrintJudicialControlDetails = () => {
         document.getElementById('nc-search-input')?.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') { e.preventDefault(); searchCustomerForNewCardNoCharge(); }
         });
+        document.getElementById('btn-nc-detect-card')?.addEventListener('click', () => detectReplacementCardType('nc', false));
         document.getElementById('btn-nc-read-card')?.addEventListener('click', () => readNewCardSmartCard());
         document.getElementById('btn-nc-execute')?.addEventListener('click', () => executeNewCardNoChargeProcess());
         document.getElementById('btn-nc-cancel')?.addEventListener('click', () => resetNewCardNoChargeUI());
@@ -41797,7 +41883,7 @@ const handlePrintJudicialControlDetails = () => {
 
     const resetNewCardWithChargeUI = () => {
         currentNewChargeCustomer = null;
-        currentNewChargeFinancials = { debts: 0, fees: 0, abuses: 0, credits: 0, cardPrice: 50, minCharge: 10 };
+        currentNewChargeFinancials = { debts: 0, fees: 0, abuses: 0, credits: 0, cardPrice: 0, minCharge: 10 };
         currentNewChargeDebtsXmin = [];
         currentNewChargeCreditsXmin = [];
         resetReplacementGrid('ncc');
@@ -41806,6 +41892,7 @@ const handlePrintJudicialControlDetails = () => {
         setElText('ncc-fees-val', '0');
         setElText('ncc-fines-val', '0');
         setElText('ncc-credits-val', '0');
+        setElText('ncc-card-price-val', '0.00 ج.م');
         setElText('ncc-min-val', '10.00 ج.م');
         setElText('ncc-net-amount-display', '0.00 ج.م');
 
@@ -41814,7 +41901,6 @@ const handlePrintJudicialControlDetails = () => {
         const searchInp = document.getElementById('ncc-search-input') as HTMLInputElement | null;
         const notesInp = document.getElementById('ncc-notes') as HTMLTextAreaElement | null;
         const banner = document.getElementById('ncc-status-banner');
-        const sameCardCb = document.getElementById('ncc-opt-same-card') as HTMLInputElement | null;
         const delayDebtsCb = document.getElementById('ncc-opt-delay-debts') as HTMLInputElement | null;
         const fireChargeCb = document.getElementById('ncc-opt-fire-charge') as HTMLInputElement | null;
         const timeAdaptCb = document.getElementById('ncc-opt-time-adapt') as HTMLInputElement | null;
@@ -41824,7 +41910,7 @@ const handlePrintJudicialControlDetails = () => {
         if (searchInp) searchInp.value = '';
         if (notesInp) notesInp.value = '';
         if (banner) banner.style.display = 'none';
-        if (sameCardCb) sameCardCb.checked = false;
+        setReplacementOnSameCard('ncc', true);
         if (delayDebtsCb) delayDebtsCb.checked = false;
         if (fireChargeCb) fireChargeCb.checked = false;
         if (timeAdaptCb) timeAdaptCb.checked = false;
@@ -41856,7 +41942,7 @@ const handlePrintJudicialControlDetails = () => {
             fees: Number(fin?.fees || 0),
             abuses: Number(fin?.abuses || card?.meterTotalDebit || 0),
             credits: Number(fin?.credits || 0),
-            cardPrice: 50,
+            cardPrice: 0,
             minCharge: Math.max(10, Number(fin?.minCharge || 10))
         };
         currentNewChargeDebtsXmin = Array.isArray(fin?.debtsDetails) ? fin.debtsDetails : [];
@@ -41871,12 +41957,22 @@ const handlePrintJudicialControlDetails = () => {
         setElText('ncc-fees-val', formatCompactMoney(currentNewChargeFinancials.fees));
         setElText('ncc-fines-val', formatCompactMoney(currentNewChargeFinancials.abuses));
         setElText('ncc-credits-val', formatCompactMoney(currentNewChargeFinancials.credits));
+        setElText('ncc-card-price-val', '0.00 ج.م');
         setElText('ncc-min-val', currentNewChargeFinancials.minCharge.toFixed(2) + ' ج.م');
 
         const searchInp = document.getElementById('ncc-search-input') as HTMLInputElement | null;
         if (searchInp) searchInp.value = merged.meterNumber || merged.code || searchHint || '';
 
         calculateNewChargeCardNet();
+
+        fetchMeedcoNewCardPrice().then((price) => {
+            if (currentNewChargeCustomer?.id === merged.id) {
+                currentNewChargeFinancials.cardPrice = price;
+                setElText('ncc-card-price-val', price.toFixed(2) + ' ج.م');
+                calculateNewChargeCardNet();
+            }
+        });
+        detectReplacementCardType('ncc', true);
 
         if (merged?.isChargeStop) {
             showStatusBanner('ncc-status-banner', '#fef2f2', '#991b1b', '2px solid #ef4444',
@@ -41885,8 +41981,8 @@ const handlePrintJudicialControlDetails = () => {
         } else {
             showStatusBanner('ncc-status-banner', '#f0fdf4', '#166534', '1px solid #bbf7d0', `
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-                    <span>تم جلب ملف المشترك بنجاح (${merged.name} - عداد: ${merged.meterNumber}).</span>
-                    <span style="font-weight:bold; background:rgba(22,101,52,0.1); padding:2px 8px; border-radius:4px;">حدد قيمة الشحن وضع الكارت البديل على القارئ</span>
+                    <span>تم جلب ملف المشترك بنجاح (${merged.name} - عداد: ${merged.meterNumber} | نوع العداد: ${formatMeterPersonalizeLabel(merged)}).</span>
+                    <span style="font-weight:bold; background:rgba(22,101,52,0.1); padding:2px 8px; border-radius:4px;">حدد قيمة الشحن وضع الكارت على القارئ للتخصيص التلقائي</span>
                 </div>
             `);
         }
@@ -41932,9 +42028,11 @@ const handlePrintJudicialControlDetails = () => {
 
         const recharge = Number(rechargeAmtInp?.value) || 0;
         const isDelay = Boolean(delayDebtsCb?.checked);
+        const onSameCard = getReplacementOnSameCard('ncc');
         let debts = isDelay ? 0 : currentNewChargeFinancials.debts;
         const abuses = isDelay ? 0 : currentNewChargeFinancials.abuses;
         const fees = currentNewChargeFinancials.fees;
+        const cardFee = onSameCard ? 0 : Number(currentNewChargeFinancials.cardPrice || 0);
         const credits = currentNewChargeFinancials.credits;
 
         if (!isDelay && currentNewChargeCustomer && (customerDebtsSchedule as any)._custId === currentNewChargeCustomer.id && customerDebtsSchedule.length > 0) {
@@ -41943,7 +42041,7 @@ const handlePrintJudicialControlDetails = () => {
             }, 0);
         }
 
-        const totalDeductions = Math.max(0, debts + fees + abuses - credits);
+        const totalDeductions = Math.max(0, debts + fees + abuses + cardFee - credits);
         const netCredited = Math.max(0, recharge - totalDeductions);
 
         if (deductionsInp) deductionsInp.value = totalDeductions.toFixed(2);
@@ -41966,7 +42064,6 @@ const handlePrintJudicialControlDetails = () => {
 
         const rechargeAmtInp = document.getElementById('ncc-recharge-amount') as HTMLInputElement | null;
         const paymentTypeSelect = document.getElementById('ncc-payment-type') as HTMLSelectElement | null;
-        const sameCardCb = document.getElementById('ncc-opt-same-card') as HTMLInputElement | null;
         const delayDebtsCb = document.getElementById('ncc-opt-delay-debts') as HTMLInputElement | null;
         const fireChargeCb = document.getElementById('ncc-opt-fire-charge') as HTMLInputElement | null;
         const timeAdaptCb = document.getElementById('ncc-opt-time-adapt') as HTMLInputElement | null;
@@ -41983,24 +42080,24 @@ const handlePrintJudicialControlDetails = () => {
         }
 
         const { totalDeductions, netCredited } = calculateNewChargeCardNet();
-        const onSameCard = Boolean(sameCardCb?.checked);
+        const onSameCard = getReplacementOnSameCard('ncc');
         const isFireCharge = Boolean(fireChargeCb?.checked);
         const isTimeAdapt = Boolean(timeAdaptCb?.checked);
         const isDebitsDelay = Boolean(delayDebtsCb?.checked);
         const notesText = notesInp?.value.trim() || '';
 
-        const confirmMsg = `تأكيد إصدار كارت بديل مع شحن:\nالمشترك: ${currentNewChargeCustomer.name}\nعداد: ${currentNewChargeCustomer.meterNumber}\nقيمة الشحن (المبلغ): ${rechargeAmount.toFixed(2)} ج.م\nاجمالي الخصومات: ${totalDeductions.toFixed(2)} ج.م\nصافي القيمة للعداد: ${netCredited.toFixed(2)} ج.م\nإصدار على نفس الكارت: ${onSameCard ? 'نعم (On Same Card)' : 'لا (كارت جديد)'}\n\nهل تريد المتابعة والكتابة المباشرة على الكارت الآن عبر القارئ؟`;
+        const confirmMsg = `تأكيد إصدار كارت بديل مع شحن:\nالمشترك: ${currentNewChargeCustomer.name}\nعداد: ${currentNewChargeCustomer.meterNumber}\nنوع العداد المخصص: ${formatMeterPersonalizeLabel(currentNewChargeCustomer)}\nقيمة الشحن (المبلغ): ${rechargeAmount.toFixed(2)} ج.م\nاجمالي الخصومات: ${totalDeductions.toFixed(2)} ج.م\nصافي القيمة للعداد: ${netCredited.toFixed(2)} ج.م\nوضع الكارت: ${onSameCard ? 'على نفس الكارت' : 'كارت جديد'}\n\nسيقوم التطبيق بقراءة نوع الكارت من القارئ وتخصيصه على نوع العداد. هل تريد المتابعة؟`;
         if (!confirm(confirmMsg)) return;
 
         const btn = document.getElementById('btn-ncc-execute') as HTMLButtonElement | null;
         const origHtml = btn ? btn.innerHTML : '';
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = `<span style="display:inline-block; width:18px; height:18px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:8px;"></span><span>جاري كتابة الشحنة والكارت البديل على القارئ...</span>`;
+            btn.innerHTML = `<span style="display:inline-block; width:18px; height:18px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:8px;"></span><span>جاري قراءة نوع الكارت وتخصيصه وكتابة الشحنة...</span>`;
         }
 
         try {
-            showToast('جاري الاتصال بخدمة الكروت وبرمجة الكارت البديل مع الشحنة...');
+            showToast('جاري قراءة نوع الكارت وتخصيصه على نوع العداد وكتابة الشحنة...');
             const nextSeq = Number(currentNewChargeCustomer.chargeSequence || 0) + 1;
             const payload = {
                 cardType: 1,
@@ -42017,6 +42114,8 @@ const handlePrintJudicialControlDetails = () => {
                 DebtsXmin: isDebitsDelay ? [] : currentNewChargeDebtsXmin,
                 CreditsXmin: currentNewChargeCreditsXmin,
                 customerMeterXmin: currentNewChargeCustomer.xminCustomerMeter || currentNewChargeCustomer.xmin || null,
+                meterCompanyCode: currentNewChargeCustomer.meterCompanyCode || null,
+                meterTypeName: formatMeterPersonalizeLabel(currentNewChargeCustomer),
                 notes: notesText,
                 customerName: currentNewChargeCustomer.name,
                 meterNumber: currentNewChargeCustomer.meterNumber,
@@ -42042,8 +42141,9 @@ const handlePrintJudicialControlDetails = () => {
             }
 
             if (res && res.success) {
-                showToast('تمت برمجة وكتابة الكارت البديل مع الشحنة بنجاح على الشريحة الذكية!', 'success');
-                logActivity('كارت بديل بشحن', `تم إصدار كارت بديل بشحن بمبلغ ${rechargeAmount.toFixed(2)} ج.م للعداد ${currentNewChargeCustomer.meterNumber} للمشترك ${currentNewChargeCustomer.name}`);
+                if (res.detectedCard) updateDetectedCardBadge('ncc', res.detectedCard);
+                showToast('تم قراءة نوع الكارت وتخصيصه على نوع العداد وكتابة الشحنة بنجاح!', 'success');
+                logActivity('كارت بديل بشحن', `تم إصدار كارت بديل بشحن بمبلغ ${rechargeAmount.toFixed(2)} ج.م (${onSameCard ? 'على نفس الكارت' : 'كارت جديد'}) للعداد ${currentNewChargeCustomer.meterNumber}`);
 
                 currentNewChargeCustomer.chargeSequence = nextSeq;
                 currentNewChargeCustomer.chargeSequenceOnMeter = nextSeq;
@@ -42057,11 +42157,12 @@ const handlePrintJudicialControlDetails = () => {
                 populateReplacementGrid('ncc', currentNewChargeCustomer, {});
 
                 showStatusBanner('ncc-status-banner', '#f0fdf4', '#166534', '1px solid #bbf7d0',
-                    `<strong>تمت العملية بنجاح!</strong> تم إصدار الكارت البديل وشحن صافي ${netCredited.toFixed(2)} ج.م (إجمالي مدفوع ${rechargeAmount.toFixed(2)} ج.م) بنجاح على الشريحة الذكية.`
+                    `<strong>تمت العملية بنجاح!</strong> تم تخصيص الكارت على نوع العداد (${formatMeterPersonalizeLabel(currentNewChargeCustomer)}) وشحن صافي ${netCredited.toFixed(2)} ج.م (إجمالي مدفوع ${rechargeAmount.toFixed(2)} ج.م).`
                 );
 
                 const nccReceiptId = res?.chargeId || String(Date.now()).slice(-6);
                 const paymentLabel = paymentTypeSelect?.options[paymentTypeSelect.selectedIndex]?.text || 'نقدي';
+                const effectiveCardPrice = onSameCard ? 0 : Number(currentNewChargeFinancials.cardPrice || 0);
                 saveCardOperationRecord({
                     id: nccReceiptId,
                     operationType: 'replacement_with_charge',
@@ -42075,7 +42176,7 @@ const handlePrintJudicialControlDetails = () => {
                     address: currentNewChargeCustomer.address || '-',
                     activityName: currentNewChargeCustomer.activityName || 'استخدامات منزلية',
                     rechargeAmount: rechargeAmount,
-                    cardPrice: currentNewChargeFinancials.cardPrice || 50,
+                    cardPrice: effectiveCardPrice,
                     fees: currentNewChargeFinancials.fees || 0,
                     cleaningFee: 0,
                     debtsDeducted: isDebitsDelay ? 0 : currentNewChargeFinancials.debts,
@@ -42120,12 +42221,15 @@ const handlePrintJudicialControlDetails = () => {
         document.getElementById('ncc-search-input')?.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') { e.preventDefault(); searchCustomerForNewCardWithCharge(); }
         });
+        document.getElementById('btn-ncc-detect-card')?.addEventListener('click', () => detectReplacementCardType('ncc', false));
         document.getElementById('btn-ncc-read-card')?.addEventListener('click', () => readNewChargeCardSmartCard());
         document.getElementById('btn-ncc-execute')?.addEventListener('click', () => executeNewCardWithChargeProcess());
         document.getElementById('btn-ncc-cancel')?.addEventListener('click', () => resetNewCardWithChargeUI());
         ['input', 'keyup', 'change'].forEach(evt => {
             document.getElementById('ncc-recharge-amount')?.addEventListener(evt, () => calculateNewChargeCardNet());
         });
+        document.getElementById('ncc-mode-same-card')?.addEventListener('change', () => calculateNewChargeCardNet());
+        document.getElementById('ncc-mode-new-card')?.addEventListener('change', () => calculateNewChargeCardNet());
         document.getElementById('ncc-opt-delay-debts')?.addEventListener('change', () => calculateNewChargeCardNet());
         document.getElementById('ncc-opt-fire-charge')?.addEventListener('change', () => calculateNewChargeCardNet());
 
