@@ -1212,9 +1212,33 @@ async function readControlCardLive() {
  * 4. Write new renewal cryptogram to physical card via WebSocket (cards:write)
  * 5. Report success only after UnifiedCardService confirms the physical write
  */
+/**
+ * Rollback a failed control card transaction on MEEDCO backend (matches processControlRollback).
+ */
+async function rollbackControlTransactionLive(dbCardId) {
+    if (!dbCardId) return;
+    try {
+        await apiMeedcoRequest('/CustomerMeterTransaction/RolleBackControlTrans', 'POST', {
+            dbCardId: String(dbCardId),
+            cardType: 2
+        });
+    } catch (_) {}
+}
+
+/**
+ * Renew / update control card - Direct authentic MEEDCO pipeline:
+ * 1. Detect physical card in reader
+ * 2. Read cardId if unknown (ignoring inactive 5104/4022)
+ * 3. For control + g1 cards: run MEEDCO clearCard(false) -> POST /Clear -> UCS cards:clear FIRST
+ * 4. Register renewal in MEEDCO backend (POST /CustomerMeterTransaction/WriteRenewControl)
+ * 5. Write new renewal cryptogram via WebSocket (cards:write), rolling back on write failure
+ */
 async function renewControlCardLive(cardId = null, generationType = 'g1', vendorCode = 4) {
     try {
-        const authToken = getActiveAuthToken();
+        let authToken = getActiveAuthToken();
+        if (!authToken) {
+            try { await ensureValidSession(true); authToken = getActiveAuthToken(); } catch (_) {}
+        }
         if (!authToken) {
             return {
                 success: false,
@@ -1236,9 +1260,11 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
         return new Promise((resolve) => {
             let finished = false;
             let step = 'detect';
-            let actualVendor = vendorCode || 4;
+            let actualVendor = Number(vendorCode) || 4;
             let actualGen = generationType || 'g1';
-            let targetCardId = cardId || lastKnownControlCard?.cardId || "";
+            let detectedCardType = 'control';
+            let targetCardId = cardId || lastKnownControlCard?.cardId || '';
+            let renewChargeId = '';
             let ws = null;
 
             const finish = (result) => {
@@ -1255,7 +1281,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                     status: 'timeout',
                     message: 'انتهت مهلة تحديث الكارت الفعلي عبر القارئ وMEEDCO.'
                 });
-            }, 25000);
+            }, 35000);
 
             try {
                 ws = new WebSocket(WS_URL);
@@ -1266,6 +1292,16 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                     message: 'خدمة قارئ الكروت غير متاحة على المنفذ 5001.'
                 });
             }
+
+            const sendCardRead = () => {
+                const cardPayload = getDriverPayloadForVendor(actualVendor, 'control');
+                ws.send(JSON.stringify({
+                    token: ucsToken || '',
+                    service: 'cards',
+                    event: 'read',
+                    read: { driver_payload: cardPayload }
+                }));
+            };
 
             ws.onopen = () => {
                 ws.send(JSON.stringify({
@@ -1278,25 +1314,29 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
             ws.onmessage = async (e) => {
                 try {
                     const res = JSON.parse(e.data);
+                    const isWsError = res.event === 'error' || res.status === 'error' || Boolean(res.error);
 
-                    if (res.event === 'error') {
+                    if (isWsError) {
                         const err = res.error || {};
-                        if (err.code === 5002 || err.code === 5004 || err.code === 5005) {
+                        const errCode = Number(err.code);
+                        const apiCode = Number(err.api_code);
+
+                        if (errCode === 5002 || errCode === 5004 || errCode === 5005 || res.status === 'no_card') {
                             return finish({
                                 success: false,
                                 status: 'no_card',
                                 message: 'يرجى وضع كارت التحكم داخل القارئ قبل محاولة التجديد.'
                             });
                         }
-                        if (step === 'ws_write_renew') {
-                            return finish({
-                                success: false,
-                                status: 'write_failed',
-                                message: `سجلت MEEDCO طلب التجديد، لكن القارئ لم يؤكد كتابة التحديث على الكارت: ${err.message || `رمز الخطأ ${err.code || 'غير معروف'}`}. ثبّت الكارت وحاول مرة أخرى.`
-                            });
+
+                        if ((step === 'read_then_clear' || step === 'ws_clear') && errCode === 5104 && apiCode === 4022) {
+                            // 4022 during clearCard(..., false) means already cleared/inactive -> proceed to WriteRenewControl
+                            step = 'renew_be';
+                            await executeBeRenew();
+                            return;
                         }
-                        if (step === 'read_for_id' && (err.code === 5104 || err.api_code === 4022)) {
-                            console.log('[RenewControlCard] Card is inactive, proceeding to backend renewal...');
+
+                        if (step === 'read_for_id' && (errCode === 5104 || apiCode === 4022)) {
                             if (!targetCardId) {
                                 const fallback = getLastKnownControlCard();
                                 if (fallback?.cardId) targetCardId = fallback.cardId;
@@ -1305,44 +1345,139 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                             await executeBeRenew();
                             return;
                         }
-                    }
 
-                    if (step === 'detect' && res.event === 'detect') {
-                        if (res.detect?.card_type === 'client') {
+                        if (step === 'ws_write_renew') {
+                            await rollbackControlTransactionLive(renewChargeId);
                             return finish({
                                 success: false,
-                                status: 'wrong_card',
-                                message: 'يجب إدخال كارت تحكم فقط لتجديده (الكارت الموجود في القارئ هو كارت مشترك).'
+                                status: 'write_failed',
+                                message: mapUcsErrorMessage(err) || 'تعذر كتابة تحديث كارت التحكم على الشريحة.'
                             });
                         }
 
-                        actualVendor = res.detect?.vendor_id || actualVendor;
-                        actualGen = res.detect?.generation_type || actualGen;
+                        return finish({
+                            success: false,
+                            status: 'write_failed',
+                            message: mapUcsErrorMessage(err) || res.message || 'خطأ من قارئ الكروت أثناء التحديث.'
+                        });
+                    }
+
+                    if (step === 'detect' && res.event === 'detect') {
+                        const detectData = res.detect || {};
+                        detectedCardType = detectData.card_type || 'control';
+                        if (detectedCardType !== 'control' && detectedCardType !== 'unknown') {
+                            return finish({
+                                success: false,
+                                status: 'wrong_card',
+                                message: 'يجب إدخال كارت تحكم فقط لتجديده (الكارت الموجود في القارئ ليس كارت تحكم).'
+                            });
+                        }
+
+                        actualVendor = detectData.vendor_id || actualVendor;
+                        actualGen = detectData.generation_type || actualGen;
 
                         if (!targetCardId) {
                             const fallback = getLastKnownControlCard();
                             if (fallback?.cardId) targetCardId = fallback.cardId;
                         }
 
-                        // If targetCardId is still unknown, read card first to extract its cardId
+                        // MEEDCO: control + g1 MUST run clearCard(false) before WriteRenewControl
+                        if (detectedCardType === 'control' && actualGen === 'g1') {
+                            step = 'read_then_clear';
+                            sendCardRead();
+                            return;
+                        }
+
                         if (!targetCardId) {
                             step = 'read_for_id';
-                            const cardPayload = getDriverPayloadForVendor(actualVendor, 'control');
+                            sendCardRead();
+                            return;
+                        }
+
+                        step = 'renew_be';
+                        await executeBeRenew();
+
+                    } else if (step === 'read_then_clear' && res.event === 'read') {
+                        const readUuid = res.read?.operation_uuid || res.operation_uuid;
+                        if (!readUuid) {
+                            step = 'renew_be';
+                            await executeBeRenew();
+                            return;
+                        }
+
+                        // Ensure targetCardId is known before clearing chip
+                        if (!targetCardId) {
+                            try {
+                                const readRes = await fetchBackendRead({
+                                    uuid: readUuid,
+                                    generationType: actualGen,
+                                    vendorCode: actualVendor,
+                                    cardType: 2,
+                                    moduleId: 7,
+                                    isRead: true,
+                                    isReadCollection: true,
+                                    isDumpData: false
+                                }, 6500);
+                                if (readRes && readRes.data) {
+                                    targetCardId = readRes.data.cardId || readRes.data.id || '';
+                                    lastKnownControlCard = { ...readRes.data, vendorCode: actualVendor, generationType: actualGen };
+                                }
+                            } catch (_) {}
+                        }
+
+                        // Step 2 of MEEDCO clearCard: POST /CustomerMeterTransaction/Clear
+                        let clearUuid = '';
+                        try {
+                            const clearBeRes = await apiMeedcoRequest('/CustomerMeterTransaction/Clear', 'POST', {
+                                cmsToken: '',
+                                isDumpData: false,
+                                readWriteXml: false,
+                                isReturncharge: false,
+                                isEditcharge: false,
+                                uuid: readUuid,
+                                isRead: false,
+                                generationType: actualGen,
+                                vendorCode: actualVendor,
+                                isReadCollection: false,
+                                cardType: 2,
+                                moduleId: 7,
+                                isCustomerInquiry: false
+                            }, false, 10000);
+                            if (clearBeRes?.status === 204) {
+                                return finish({
+                                    success: false,
+                                    status: 'error',
+                                    message: extractMeedcoErrorMessage(clearBeRes, 'تعذر تهيئة مسح كارت التحكم قبل التجديد.')
+                                });
+                            }
+                            clearUuid = clearBeRes?.data?.uuid || '';
+                        } catch (clrErr) {
+                            console.warn('[RenewControlCard] Clear BE notice:', clrErr.message);
+                        }
+
+                        if (clearUuid) {
+                            step = 'ws_clear';
                             ws.send(JSON.stringify({
                                 token: ucsToken || '',
                                 service: 'cards',
-                                event: 'read',
-                                read: { driver_payload: cardPayload }
+                                event: 'clear',
+                                clear: {
+                                    driver_payload: getDriverPayloadForVendor(actualVendor, 'control'),
+                                    operation_uuid: clearUuid
+                                }
                             }));
                             return;
                         }
 
-                        // We already have targetCardId, proceed directly to backend renewal
+                        step = 'renew_be';
+                        await executeBeRenew();
+
+                    } else if (step === 'ws_clear' && res.event === 'clear') {
                         step = 'renew_be';
                         await executeBeRenew();
 
                     } else if (step === 'read_for_id' && res.event === 'read') {
-                        const readUuid = res.read?.operation_uuid;
+                        const readUuid = res.read?.operation_uuid || res.operation_uuid;
                         if (readUuid) {
                             try {
                                 const readRes = await fetchBackendRead({
@@ -1352,11 +1487,11 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                                     cardType: 2,
                                     moduleId: 7,
                                     isRead: true,
-                                    isReadCollection: false,
+                                    isReadCollection: true,
                                     isDumpData: false
-                                });
+                                }, 6500);
                                 if (readRes && readRes.data) {
-                                    targetCardId = readRes.data.cardId || readRes.data.id || "";
+                                    targetCardId = readRes.data.cardId || readRes.data.id || '';
                                     lastKnownControlCard = readRes.data;
                                 }
                             } catch (rErr) {
@@ -1370,13 +1505,13 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                     } else if (step === 'ws_write_renew' && res.event === 'write') {
                         const writeResult = res.write || {};
                         if (writeResult.success === false || writeResult.error) {
+                            await rollbackControlTransactionLive(renewChargeId);
                             return finish({
                                 success: false,
                                 status: 'write_failed',
                                 message: `رفض القارئ كتابة تحديث الكارت: ${writeResult.error?.message || writeResult.error || 'تعذر تأكيد الكتابة'}. ثبّت الكارت وحاول مرة أخرى.`
                             });
                         }
-                        console.log('[RenewControlCard] Physical write success:', writeResult);
                         return finish({
                             success: true,
                             status: 'success',
@@ -1398,6 +1533,13 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
 
             async function executeBeRenew() {
                 try {
+                    if (!targetCardId) {
+                        return finish({
+                            success: false,
+                            status: 'error',
+                            message: 'يرجى قراءة كارت التحكم أولاً لتحديد رقم الكارت قبل التحديث.'
+                        });
+                    }
                     const renewPayload = {
                         cardType: 2,
                         id: null,
@@ -1412,24 +1554,25 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                         isManualDate: null,
                         meterManualDate: null,
                         controlTypeMeter: null,
-                        meterNumber: "",
+                        meterNumber: '',
                         meterNumbers: null,
                         numberOfMeters: null,
-                        cardId: String(targetCardId || ""),
+                        cardId: String(targetCardId),
                         vendorCode: Number(actualVendor)
                     };
 
-                    const renewRes = await apiMeedcoRequest('/CustomerMeterTransaction/WriteRenewControl', 'POST', renewPayload, false, 12000);
+                    const renewRes = await apiMeedcoRequest('/CustomerMeterTransaction/WriteRenewControl', 'POST', renewPayload, false, 15000);
 
                     if (renewRes && (renewRes.status === 202 || renewRes.status === 200)) {
                         const renewUuid = renewRes.data?.uuid;
                         const newCardId = renewRes.data?.cardId || targetCardId;
+                        renewChargeId = renewRes.data?.chargeId || '';
 
                         if (!renewUuid) {
                             return finish({
                                 success: false,
                                 status: 'write_failed',
-                                message: 'استلمت MEEDCO طلب التجديد دون رمز عملية الكتابة؛ لم يتم تأكيد تحديث الشريحة، لذلك لم يُعلن نجاح التجديد.'
+                                message: 'استلمت MEEDCO طلب التجديد دون رمز عملية الكتابة؛ لم يتم تأكيد تحديث الشريحة.'
                             });
                         }
 
@@ -1445,17 +1588,13 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                             };
                         }
                         lastKnownControlCard.cardId = newCardId;
-                        if (renewRes.data?.controlCardActivationDate || renewRes.data?.activationDate) {
-                            lastKnownControlCard.activationDate = renewRes.data.controlCardActivationDate || renewRes.data.activationDate;
-                        } else {
-                            lastKnownControlCard.activationDate = new Date().toLocaleDateString('ar-EG');
-                        }
-                        if (renewRes.data?.controlCardExpiryDate || renewRes.data?.expireDate || renewRes.data?.expiryDate) {
-                            lastKnownControlCard.expiryDate = renewRes.data.controlCardExpiryDate || renewRes.data.expireDate || renewRes.data.expiryDate;
-                        } else {
-                            const nextWeek = new Date(Date.now() + 7 * 86400000);
-                            lastKnownControlCard.expiryDate = nextWeek.toLocaleDateString('ar-EG');
-                        }
+                        lastKnownControlCard.activationDate = renewRes.data?.controlCardActivationDate
+                            || renewRes.data?.activationDate
+                            || new Date().toLocaleDateString('ar-EG');
+                        lastKnownControlCard.expiryDate = renewRes.data?.controlCardExpiryDate
+                            || renewRes.data?.expireDate
+                            || renewRes.data?.expiryDate
+                            || new Date(Date.now() + 7 * 86400000).toLocaleDateString('ar-EG');
                         lastKnownControlCard.status = 'مفعل';
                         lastKnownControlCard.vendorCode = actualVendor;
                         lastKnownControlCard.generationType = actualGen;
@@ -1475,7 +1614,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                         status: renewRes?.status === 401 ? 'permission_denied' : 'renew_failed',
                         message: renewRes?.status === 401
                             ? (renewRes.message || 'حساب MEEDCO النشط لا يملك صلاحية تجديد كروت التحكم (401).')
-                            : (renewRes?.message || 'لم تؤكد MEEDCO تسجيل طلب تجديد الكارت، ولم تُكتب أي تحديثات على الشريحة.')
+                            : extractMeedcoErrorMessage(renewRes, 'لم تؤكد MEEDCO تسجيل طلب تجديد الكارت، ولم تُكتب أي تحديثات على الشريحة.')
                     });
                 } catch(apiErr) {
                     console.error('[RenewControlCard] API call error:', apiErr.message);
@@ -1487,7 +1626,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                 }
             }
 
-            ws.onerror = (e) => {
+            ws.onerror = () => {
                 finish({
                     success: false,
                     status: 'error',
@@ -1495,9 +1634,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                 });
             };
 
-            ws.onclose = (e) => {
-                // If WS closes before we finish (e.g. service restarted or timeout on service side)
-                // Resolve with error so the UI never hangs
+            ws.onclose = () => {
                 if (!finished) {
                     finish({
                         success: false,

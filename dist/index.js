@@ -19916,7 +19916,7 @@ const handleRenewControlCard = async () => {
         }
         else {
             const controller = new AbortController();
-            const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+            const timeoutId = window.setTimeout(() => controller.abort(), 45000);
             let fetchRes;
             try {
                 fetchRes = await fetch('http://127.0.0.1:5002/api/renew-control-card', {

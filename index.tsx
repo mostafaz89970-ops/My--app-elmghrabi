@@ -31432,7 +31432,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 const controller = new AbortController();
 
-                const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+                const timeoutId = window.setTimeout(() => controller.abort(), 45000);
 
                 let fetchRes: Response;
                 try {

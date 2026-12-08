@@ -1066,9 +1066,9 @@ async function readControlCard() {
             };
         }
 
-        // 1. إذا كانت هذه الشريحة (256 بايت كاملة) قد تم فك تشفيرها والتحقق منها مسبقاً، نُرجع بياناتها الحقيقية فوراً بدون انتظار
+        // 1. استعادة المطابقة المحلية فقط إذا كانت مزامنة مسبقاً مع MEEDCO (وليس نسخة خام قديمة غير متزامنة)
         const verifiedMatch = findVerifiedHardwareMatch(hwCard, store);
-        if (verifiedMatch) {
+        if (verifiedMatch && verifiedMatch.syncedWithMeedco === true) {
             const refreshed = {
                 ...verifiedMatch,
                 chipFingerprint: hwCard.chipFingerprint || verifiedMatch.chipFingerprint,
@@ -1094,9 +1094,12 @@ async function readControlCard() {
             };
         }
 
-        // 2. قراءة حية حقيقية من الشريحة عبر UnifiedCardService ثم فك التشفير من MEEDCO عند عدم توفر نسخة محققة للشريحة الحالية
+        // 2. قراءة حية حقيقية من الشريحة عبر UnifiedCardService ثم فك التشفير من MEEDCO
+        const ucsUp = await isLocalTcpPortOpen(5001, '127.0.0.1', 200);
+        if (ucsUp && unifiedClient && typeof unifiedClient.ensureValidSession === 'function') {
+            try { await unifiedClient.ensureValidSession(true); } catch (_) {}
+        }
         const hasAuth = unifiedClient && typeof unifiedClient.getActiveAuthToken === 'function' && !!unifiedClient.getActiveAuthToken();
-        const ucsUp = await isLocalTcpPortOpen(5001, '127.0.0.1', 150);
         if (hasAuth && ucsUp && typeof unifiedClient.readControlCardLive === 'function') {
             const liveRes = await unifiedClient.readControlCardLive();
             if (liveRes && liveRes.success && liveRes.card) {
@@ -1106,6 +1109,7 @@ async function readControlCard() {
                     chipSerial: hwCard.chipSerial || liveRes.card.chipSerial || '',
                     atr: hwCard.atr || liveRes.card.atr || '',
                     decodedFromHardware: true,
+                    syncedWithMeedco: true,
                     readAt: new Date().toLocaleString('ar-EG')
                 };
                 store.controlCards[enriched.cardId] = enriched;
@@ -1209,14 +1213,12 @@ async function renewControlCard(cardId, generationType, vendorCode) {
         }
 
         const baseCard = matchOrBuildControlCardFromHardware(hwCard, store, cardId || null);
-        const resolvedId = String(baseCard.cardId);
+        const resolvedId = String(cardId || baseCard.cardId || '');
         const resolvedGen = generationType || baseCard.generationType || 'g1';
         const resolvedVendor = vendorCode || baseCard.vendorCode || 4;
 
-        // إذا كانت هذه البطاقة لم تُفك شفرتها بعد وهناك جلسة، اقرأها فعلياً قبل التجديد حتى نمرر البيانات الصحيحة
-        const hasAuth = unifiedClient && typeof unifiedClient.getActiveAuthToken === 'function' && !!unifiedClient.getActiveAuthToken();
-        const ucsUp = await isLocalTcpPortOpen(5001, '127.0.0.1', 200);
-
+        // ضمان وجود جلسة MEEDCO نشطة واتصال UCS قبل التحديث
+        const ucsUp = await isLocalTcpPortOpen(5001, '127.0.0.1', 250);
         if (!ucsUp) {
             return {
                 success: false,
@@ -1224,6 +1226,11 @@ async function renewControlCard(cardId, generationType, vendorCode) {
                 message: 'خدمة قارئ الكروت (UnifiedCardService - منفذ 5001) غير متاحة؛ تعذر كتابة التحديث فعلياً على الشريحة.'
             };
         }
+
+        if (unifiedClient && typeof unifiedClient.ensureValidSession === 'function') {
+            try { await unifiedClient.ensureValidSession(true); } catch (_) {}
+        }
+        const hasAuth = unifiedClient && typeof unifiedClient.getActiveAuthToken === 'function' && !!unifiedClient.getActiveAuthToken();
 
         if (!hasAuth) {
             return {
@@ -1233,18 +1240,18 @@ async function renewControlCard(cardId, generationType, vendorCode) {
             };
         }
 
-        if (!baseCard.decodedFromHardware && hwCard.hasData && typeof unifiedClient.readControlCardLive === 'function') {
+        if ((!baseCard.decodedFromHardware || baseCard.syncedWithMeedco === false) && hwCard.hasData && typeof unifiedClient.readControlCardLive === 'function') {
             try {
                 const liveRead = await unifiedClient.readControlCardLive();
                 if (liveRead && liveRead.success && liveRead.card) {
-                    Object.assign(baseCard, liveRead.card, { decodedFromHardware: true });
+                    Object.assign(baseCard, liveRead.card, { decodedFromHardware: true, syncedWithMeedco: true });
                 } else if (liveRead && liveRead.status === 'wrong_card') {
                     return liveRead;
                 }
             } catch (_) {}
         }
 
-        const effectiveId = String((hwCard.chipSerial && baseCard.decodedFromHardware) ? (baseCard.cardId || hwCard.chipSerial) : (baseCard.cardId || resolvedId));
+        const effectiveId = String(baseCard.cardId || resolvedId || '');
         const effectiveGen = generationType || baseCard.generationType || resolvedGen;
         const effectiveVendor = vendorCode || baseCard.vendorCode || resolvedVendor;
 
