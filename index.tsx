@@ -37934,10 +37934,30 @@ const handlePrintJudicialControlDetails = () => {
             if (!val) return '-';
             const s = String(val).trim();
             if (!s || s.startsWith('0001-01-01') || s === '-') return '-';
+            const pad = (x: string | number) => String(x).padStart(2, '0');
+
+            // 1. ISO or YYYY-MM-DD / YYYY/MM/DD (must NOT fall back to locale-ambiguous Date)
+            const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::\d{1,2}(?:\.\d+)?)?)?/);
+            if (isoMatch) {
+                const datePart = `${pad(isoMatch[3])}/${pad(isoMatch[2])}/${isoMatch[1]}`;
+                return isoMatch[4] != null ? `${datePart} ${pad(isoMatch[4])}:${pad(isoMatch[5])}` : datePart;
+            }
+
+            // 2. DD-MM-YYYY or DD/MM/YYYY (never pass to JS new Date() which assumes MM/DD/YYYY!)
+            const dmyMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::\d{1,2}(?:\.\d+)?)?)?/);
+            if (dmyMatch) {
+                let day = Number(dmyMatch[1]);
+                let month = Number(dmyMatch[2]);
+                if (month > 12 && day <= 12) {
+                    const tmp = day; day = month; month = tmp;
+                }
+                const datePart = `${pad(day)}/${pad(month)}/${dmyMatch[3]}`;
+                return dmyMatch[4] != null ? `${datePart} ${pad(dmyMatch[4])}:${pad(dmyMatch[5])}` : datePart;
+            }
+
             const d = new Date(s);
             if (!isNaN(d.getTime())) {
-                const pad = (x: number) => String(x).padStart(2, '0');
-                return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
             }
             return s;
         };
@@ -38017,8 +38037,8 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        const lastDateStr = fmtChgDate(card?.lastChargeDate || cust?.lastChargeDate);
-        const cardInMeterDateStr = fmtChgDate(card?.cardInMeterDate || card?.lastReadDate || card?.meterDate || cust?.lastReadDate || cust?.initializationDate);
+        const lastDateStr = fmtChgDate(cust?.lastChargeDate || card?.lastChargeDate);
+        const cardInMeterDateStr = fmtChgDate(card?.cardInMeterDate || card?.lastReadDate || cust?.lastReadDate || card?.meterDate || card?.lastChargeDate || cust?.initializationDate);
         setVal('field-card-in-meter-date', cardInMeterDateStr);
 
         // Row 4
