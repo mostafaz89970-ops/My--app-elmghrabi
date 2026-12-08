@@ -6152,13 +6152,20 @@ const updateMeterMovementsUI = (cust) => {
                 catch (_o) { }
                 showMeedcoSpinner('جاري التحميل...');
                 try {
-                    const pdfUrl = `http://127.0.0.1:5002/api/customer/initial-charge-pdf?id=${encodeURIComponent(targetInitId)}`;
+                    const pdfUrl = `http://127.0.0.1:5002/api/customer/initial-charge-pdf?id=${encodeURIComponent(targetInitId)}&format=json`;
                     const resp = await fetch(pdfUrl).catch(() => null);
-                    if (resp && resp.ok && (resp.headers.get('content-type') || '').includes('application/pdf')) {
-                        const blob = await resp.blob();
-                        hideMeedcoSpinner();
-                        await openPdfBlobSafely(blob, 'إيصال الشحنة المبدئية MEEDCO', preWin, false);
-                        return;
+                    if (resp && resp.ok && (resp.headers.get('content-type') || '').includes('application/json')) {
+                        const j = await resp.json().catch(() => null);
+                        if (j && j.success && j.base64) {
+                            const raw = atob(j.base64);
+                            const arr = new Uint8Array(raw.length);
+                            for (let i = 0; i < raw.length; i++)
+                                arr[i] = raw.charCodeAt(i);
+                            const blob = new Blob([arr], { type: 'application/pdf' });
+                            hideMeedcoSpinner();
+                            await openPdfBlobSafely(blob, 'إيصال الشحنة المبدئية MEEDCO', preWin, false);
+                            return;
+                        }
                     }
                     if (preWin && !preWin.closed)
                         preWin.close();
@@ -6310,13 +6317,20 @@ const printMeterMovementsReport = async () => {
                     console.warn('IPC getCustomerMeterMovementsPDF notice:', ipcErr);
                 }
             }
-            const pdfUrl = `http://127.0.0.1:5002/api/customer/movements-pdf?customerId=${encodeURIComponent(cust.id)}`;
+            const pdfUrl = `http://127.0.0.1:5002/api/customer/movements-pdf?customerId=${encodeURIComponent(cust.id)}&format=json`;
             const resp = await fetch(pdfUrl).catch(() => null);
-            if (resp && resp.ok && (resp.headers.get('content-type') || '').includes('application/pdf')) {
-                const blob = await resp.blob();
-                hideMeedcoSpinner();
-                await openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO', preWin, false);
-                return;
+            if (resp && resp.ok && (resp.headers.get('content-type') || '').includes('application/json')) {
+                const j = await resp.json().catch(() => null);
+                if (j && j.success && j.base64) {
+                    const raw = atob(j.base64);
+                    const arr = new Uint8Array(raw.length);
+                    for (let i = 0; i < raw.length; i++)
+                        arr[i] = raw.charCodeAt(i);
+                    const blob = new Blob([arr], { type: 'application/pdf' });
+                    hideMeedcoSpinner();
+                    await openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO', preWin, false);
+                    return;
+                }
             }
             if (preWin && !preWin.closed)
                 preWin.close();
@@ -25793,13 +25807,27 @@ const openOfficialMeedcoReceiptPDF = async (data, isThermal, preOpenedWin) => {
             chargeId: String(data.chargeId || ''),
             customerId: String(data.customerId || ''),
             receiptNo: String(data.id || ''),
-            isThermal: String(Boolean(isThermal))
+            isThermal: String(Boolean(isThermal)),
+            format: 'json'
         });
         const pdfUrl = `http://127.0.0.1:5002/api/customer/receipt-pdf?${qs.toString()}`;
         const resp = await fetch(pdfUrl).catch(() => null);
         if (resp && resp.ok) {
             const ct = resp.headers.get('content-type') || '';
-            if (ct.includes('application/pdf')) {
+            if (ct.includes('application/json')) {
+                const j = await resp.json().catch(() => null);
+                if (j && j.success && j.base64) {
+                    const raw = atob(j.base64);
+                    const arr = new Uint8Array(raw.length);
+                    for (let i = 0; i < raw.length; i++)
+                        arr[i] = raw.charCodeAt(i);
+                    const blob = new Blob([arr], { type: 'application/pdf' });
+                    hideMeedcoSpinner();
+                    await openPdfBlobSafely(blob, docTitle, preOpenedWin, isThermal);
+                    return true;
+                }
+            }
+            else if (ct.includes('application/pdf')) {
                 const blob = await resp.blob();
                 hideMeedcoSpinner();
                 await openPdfBlobSafely(blob, docTitle, preOpenedWin, isThermal);

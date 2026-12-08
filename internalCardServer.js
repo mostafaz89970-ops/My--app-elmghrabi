@@ -404,6 +404,11 @@ function startInternalServer(port = 5002) {
                     if (guidRe.test(String(chargeId).trim())) {
                         const result = await nativeEngine.getReceiptPDF(chargeId, isThermal);
                         if (result && result.success && result.buffer) {
+                            if (url.searchParams.get('format') === 'json') {
+                                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+                                res.end(JSON.stringify({ success: true, base64: result.buffer.toString('base64'), isThermal }));
+                                return;
+                            }
                             res.writeHead(200, {
                                 'Content-Type': 'application/pdf',
                                 'Content-Disposition': 'inline; filename="receipt-' + chargeId + (isThermal ? '-thermal' : '-a4') + '.pdf"',
@@ -632,6 +637,11 @@ function startInternalServer(port = 5002) {
                 const customerId = url.searchParams.get('customerId') || body.customerId || url.searchParams.get('id') || body.id;
                 const result = await nativeEngine.getCustomerMeterMovementsPDF(customerId);
                 if (result && result.success && result.buffer) {
+                    if (url.searchParams.get('format') === 'json') {
+                        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+                        res.end(JSON.stringify({ success: true, base64: result.buffer.toString('base64') }));
+                        return;
+                    }
                     res.writeHead(200, {
                         'Content-Type': 'application/pdf',
                         'Content-Disposition': 'inline; filename="meter-movements-' + (customerId || 'meedco') + '.pdf"',
@@ -653,6 +663,11 @@ function startInternalServer(port = 5002) {
                 const unifiedClient = require('./unifiedCardClient');
                 const result = await unifiedClient.getInitialChargePDFLive(targetId);
                 if (result && result.success && result.buffer) {
+                    if (url.searchParams.get('format') === 'json') {
+                        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+                        res.end(JSON.stringify({ success: true, base64: result.buffer.toString('base64') }));
+                        return;
+                    }
                     res.writeHead(200, {
                         'Content-Type': 'application/pdf',
                         'Content-Disposition': 'inline; filename="initial-charge-' + (targetId || 'meedco') + '.pdf"',
