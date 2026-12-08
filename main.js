@@ -30,6 +30,7 @@ function createWindow() {
       // من المهم ضبط nodeIntegration على false و contextIsolation على true لأسباب أمنية
       nodeIntegration: false,
       contextIsolation: true,
+      plugins: true,
       backgroundThrottling: false, // يمنع تجميد الواجهة عند انشغال النظام
       // webSecurity: false is not recommended. Let's keep it true for security.
       // If you face issues with loading local files, it's better to handle them properly

@@ -6157,7 +6157,7 @@ const updateMeterMovementsUI = (cust) => {
                     if (resp && resp.ok && (resp.headers.get('content-type') || '').includes('application/pdf')) {
                         const blob = await resp.blob();
                         hideMeedcoSpinner();
-                        openPdfBlobSafely(blob, 'إيصال الشحنة المبدئية MEEDCO', preWin);
+                        await openPdfBlobSafely(blob, 'إيصال الشحنة المبدئية MEEDCO', preWin, false);
                         return;
                     }
                     if (preWin && !preWin.closed)
@@ -6302,7 +6302,7 @@ const printMeterMovementsReport = async () => {
                     if (pdfRes && pdfRes.success && pdfRes.buffer) {
                         const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
                         hideMeedcoSpinner();
-                        openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO', preWin);
+                        await openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO', preWin, false);
                         return;
                     }
                 }
@@ -6315,7 +6315,7 @@ const printMeterMovementsReport = async () => {
             if (resp && resp.ok && (resp.headers.get('content-type') || '').includes('application/pdf')) {
                 const blob = await resp.blob();
                 hideMeedcoSpinner();
-                openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO', preWin);
+                await openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO', preWin, false);
                 return;
             }
             if (preWin && !preWin.closed)
@@ -25562,39 +25562,103 @@ const hideMeedcoSpinner = () => {
     if (overlay)
         overlay.style.display = 'none';
 };
-const openMeedcoPdfViewerModal = (blobUrl, title = 'معاينة وطباعة مستند MEEDCO الرسمي') => {
+const renderPdfBlobToImages = async (blob, scale = 2.6) => {
+    const pdfjsLib = window.pdfjsLib;
+    if (!pdfjsLib || typeof pdfjsLib.getDocument !== 'function') {
+        return [];
+    }
+    try {
+        const buf = await blob.arrayBuffer();
+        const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+        const images = [];
+        for (let p = 1; p <= doc.numPages; p++) {
+            const page = await doc.getPage(p);
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            const ctx = canvas.getContext('2d');
+            if (!ctx)
+                continue;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            images.push(canvas.toDataURL('image/png'));
+        }
+        return images;
+    }
+    catch (err) {
+        console.warn('PDF.js inline render notice:', err);
+        return [];
+    }
+};
+const buildRenderedPdfPrintHtml = (pageImages, title, isThermal) => {
+    const pageSizeCss = isThermal ? '80mm auto' : 'A4 portrait';
+    const bodyWidthCss = isThermal ? '78mm' : '210mm';
+    const imgsHtml = pageImages.map((src, idx) => `<img src="${src}" alt="صفحة ${idx + 1}" />`).join('');
+    return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>${title}</title>
+    <style>
+        @page { size: ${pageSizeCss}; margin: 0; }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 0; background: #f1f5f9; font-family: 'Tajawal', Arial, sans-serif; }
+        .no-print { text-align: center; padding: 10px; background: #0f172a; position: sticky; top: 0; z-index: 10; }
+        .no-print button { background: #8950fc; color: #fff; border: none; padding: 8px 22px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
+        .pages-wrap { width: ${bodyWidthCss}; max-width: 100%; margin: 0 auto; background: #fff; }
+        .pages-wrap img { display: block; width: 100%; height: auto; page-break-after: always; }
+        .pages-wrap img:last-child { page-break-after: auto; }
+        @media print {
+            body { background: #fff !important; }
+            .no-print { display: none !important; }
+            .pages-wrap { width: 100% !important; margin: 0 !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print"><button onclick="window.print()">طباعة الإيصال</button></div>
+    <div class="pages-wrap">${imgsHtml}</div>
+    <script>window.onload = function() { setTimeout(function() { try { window.focus(); window.print(); } catch(e) {} }, 250); };<\/script>
+</body>
+</html>`;
+};
+let currentModalPrintHtml = '';
+const openMeedcoPdfPagesModal = (pageImages, title = 'معاينة وطباعة مستند MEEDCO الرسمي', isThermal = false) => {
     initChargingReceiptModalListeners();
     const modal = document.getElementById('meedco-pdf-viewer-modal');
-    const frame = document.getElementById('meedco-pdf-viewer-frame');
+    const pagesEl = document.getElementById('meedco-pdf-viewer-pages');
     const titleEl = document.getElementById('meedco-pdf-viewer-title');
-    const openTab = document.getElementById('meedco-pdf-viewer-open-tab');
-    const dl = document.getElementById('meedco-pdf-viewer-download');
     if (titleEl)
         titleEl.textContent = title;
-    if (frame)
-        frame.src = blobUrl;
-    if (openTab)
-        openTab.href = blobUrl;
-    if (dl) {
-        dl.href = blobUrl;
-        dl.download = `${title.replace(/\s+/g, '-')}.pdf`;
+    currentModalPrintHtml = buildRenderedPdfPrintHtml(pageImages, title, isThermal);
+    if (pagesEl) {
+        pagesEl.innerHTML = pageImages.map((src, i) => `<img src="${src}" alt="صفحة ${i + 1}" style="max-width: ${isThermal ? '340px' : '780px'}; width: 100%; height: auto; background: #fff; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.35);">`).join('');
     }
     if (modal)
         modal.style.display = 'flex';
 };
-const openPdfBlobSafely = (blob, title = 'إيصال السداد الرسمي MEEDCO', preOpenedWin) => {
-    const blobUrl = URL.createObjectURL(blob);
-    if (preOpenedWin && !preOpenedWin.closed) {
-        try {
-            preOpenedWin.location.href = blobUrl;
+const openPdfBlobSafely = async (blob, title = 'إيصال السداد الرسمي MEEDCO', preOpenedWin, isThermal = false) => {
+    // Render PDF pages to inline PNG images so browsers/IDM/Electron NEVER trigger file download popups
+    const pageImages = await renderPdfBlobToImages(blob, isThermal ? 3.0 : 2.5);
+    if (pageImages.length > 0) {
+        const printHtml = buildRenderedPdfPrintHtml(pageImages, title, isThermal);
+        const targetWin = (preOpenedWin && !preOpenedWin.closed) ? preOpenedWin : window.open('', '_blank', isThermal ? 'width=420,height=720' : 'width=900,height=960');
+        if (targetWin) {
+            targetWin.document.open();
+            targetWin.document.write(printHtml);
+            targetWin.document.close();
             return;
         }
-        catch (_a) { }
+        openMeedcoPdfPagesModal(pageImages, title, isThermal);
+        return;
     }
-    const win = window.open(blobUrl, '_blank');
-    if (!win || win.closed || typeof win.closed === 'undefined') {
-        openMeedcoPdfViewerModal(blobUrl, title);
-    }
+    // Last-resort fallback if pdfjsLib is unavailable
+    if (preOpenedWin && !preOpenedWin.closed)
+        preOpenedWin.close();
+    const blobUrl = URL.createObjectURL(blob);
+    window.open(blobUrl, '_blank');
 };
 let receiptModalListenersBound = false;
 const initChargingReceiptModalListeners = () => {
@@ -25677,25 +25741,23 @@ const initChargingReceiptModalListeners = () => {
             dlg.style.maxWidth = isHidden ? '680px' : '500px';
     });
     (_l = document.getElementById('btn-meedco-pdf-viewer-print')) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
-        const frame = document.getElementById('meedco-pdf-viewer-frame');
-        if (frame && frame.contentWindow) {
-            try {
-                frame.contentWindow.focus();
-                frame.contentWindow.print();
+        if (currentModalPrintHtml) {
+            const pw = window.open('', '_blank', 'width=900,height=960');
+            if (pw) {
+                pw.document.open();
+                pw.document.write(currentModalPrintHtml);
+                pw.document.close();
                 return;
             }
-            catch (_a) { }
         }
-        const openTab = document.getElementById('meedco-pdf-viewer-open-tab');
-        if (openTab && openTab.href && openTab.href !== '#') {
-            window.open(openTab.href, '_blank');
-        }
+        window.print();
     });
     const closePdfViewer = () => {
         const m = document.getElementById('meedco-pdf-viewer-modal');
-        const frame = document.getElementById('meedco-pdf-viewer-frame');
-        if (frame)
-            frame.src = 'about:blank';
+        const pagesEl = document.getElementById('meedco-pdf-viewer-pages');
+        if (pagesEl)
+            pagesEl.innerHTML = '';
+        currentModalPrintHtml = '';
         if (m)
             m.style.display = 'none';
     };
@@ -25719,7 +25781,7 @@ const openOfficialMeedcoReceiptPDF = async (data, isThermal, preOpenedWin) => {
                 if (pdfRes && pdfRes.success && pdfRes.buffer) {
                     const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
                     hideMeedcoSpinner();
-                    openPdfBlobSafely(blob, docTitle, preOpenedWin);
+                    await openPdfBlobSafely(blob, docTitle, preOpenedWin, isThermal);
                     return true;
                 }
             }
@@ -25740,7 +25802,7 @@ const openOfficialMeedcoReceiptPDF = async (data, isThermal, preOpenedWin) => {
             if (ct.includes('application/pdf')) {
                 const blob = await resp.blob();
                 hideMeedcoSpinner();
-                openPdfBlobSafely(blob, docTitle, preOpenedWin);
+                await openPdfBlobSafely(blob, docTitle, preOpenedWin, isThermal);
                 return true;
             }
         }

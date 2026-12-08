@@ -616,6 +616,16 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            // Serve local static PDF.js assets cleanly
+            if (pathname === '/public/pdfjs/pdf.min.js' || pathname === '/public/pdfjs/pdf.worker.min.js') {
+                const filePath = path.join(__dirname, pathname.replace(/^\//, ''));
+                if (fs.existsSync(filePath)) {
+                    res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+                    fs.createReadStream(filePath).pipe(res);
+                    return;
+                }
+            }
+
             // 7.4 Customer Meter Movements Statement PDF (تقرير حركات العداد الرسمي MEEDCO)
             if (pathname === '/api/customer/movements-pdf' || pathname === '/api/meedco/movements-pdf') {
                 const body = await getBody();
