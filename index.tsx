@@ -11326,59 +11326,62 @@ const handlePrintJudicialControlDetails = () => {
 
         const fieldIds = [
             'astat-cust-code', 'astat-cust-name', 'astat-public-admin', 'astat-sub-admin',
-            'astat-old-code', 'astat-cust-meter-code', 'astat-cust-meter-number', 'astat-cust-activity',
-            'astat-cust-capacity', 'astat-cust-company', 'astat-cust-meter-type', 'astat-cust-meter-model',
-            'astat-cust-place', 'astat-cust-sub-type', 'astat-cust-user-type', 'astat-cust-national-id',
-            'astat-cust-address', 'astat-cust-phone', 'astat-cust-contract'
+            'astat-cust-old-code', 'astat-cust-meter-code', 'astat-cust-meter-number', 'astat-cust-activity',
+            'astat-cust-account-num', 'astat-cust-capacity', 'astat-cust-company', 'astat-cust-meter-type',
+            'astat-cust-meter-model', 'astat-cust-place', 'astat-cust-sub-type', 'astat-cust-user-type',
+            'astat-cust-phone', 'astat-cust-install-date', 'astat-cust-tech-name', 'astat-cust-cody-name',
+            'astat-cust-unit-natid', 'astat-cust-address'
         ];
         fieldIds.forEach(id => {
             const el = document.getElementById(id) as HTMLInputElement | null;
             if (el) el.value = '-';
         });
 
-        const refSpan = document.getElementById('astat-account-ref');
-        if (refSpan) refSpan.textContent = '-';
-
-        const cTbody = document.getElementById('astat-consumptions-tbody');
-        if (cTbody) {
-            cTbody.innerHTML = '<tr><td colspan="10" style="padding: 20px; color: #64748b;">يرجى البحث عن مشترك أو قراءة الكارت لعرض استهلاكات الشهور.</td></tr>';
-        }
-
         const setText = (id: string, val: string) => {
             const el = document.getElementById(id);
             if (el) el.textContent = val;
         };
-        setText('astat-read-date', '-');
-        setText('astat-read-battery', '-');
-        setText('astat-read-balance', '-');
-        setText('astat-read-last-charge', '-');
-        setText('astat-read-tier', '-');
-        setText('astat-read-kw', '-');
-        setText('astat-read-max-cap', '-');
-        setText('astat-read-debt', '-');
-        setText('astat-read-relay', '-');
-        setText('astat-read-max-kw', '-');
-        setText('astat-read-total-kwh', '-');
-        setText('astat-read-prev-bill', '-');
+        setText('astat-account-ref', '-');
 
-        const eTbody = document.getElementById('astat-events-tbody');
-        if (eTbody) eTbody.innerHTML = '<tr><td colspan="3" style="padding: 12px; color: #64748b;">لا توجد تلاعبات مسجلة</td></tr>';
-        const tTbody = document.getElementById('astat-techs-tbody');
-        if (tTbody) tTbody.innerHTML = '<tr><td colspan="3" style="padding: 12px; color: #64748b;">لا توجد عمليات فنية مسجلة</td></tr>';
+        const setTbody = (id: string, cols: number, msg: string) => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = `<tr><td colspan="${cols}" style="padding: 16px; color: #64748b; text-align: center;">${msg}</td></tr>`;
+        };
 
-        setText('astat-last-charge-val', '-');
-        setText('astat-last-charge-net', '-');
-        setText('astat-last-charge-seq', '-');
-        setText('astat-last-charge-channel', '-');
-        setText('astat-last-charge-date', '-');
-        setText('astat-last-charge-balance', '-');
+        setTbody('astat-paid-abuses-tbody', 3, 'لا توجد تلاعبات مدفوعة مسجلة');
+        setTbody('astat-consumptions-tbody', 10, 'يرجى البحث عن مشترك أو قراءة الكارت لعرض استهلاكات الشهور.');
 
-        const pTbody = document.getElementById('astat-payments-tbody');
-        if (pTbody) {
-            pTbody.innerHTML = '<tr><td colspan="9" style="padding: 24px; text-align: center; color: #64748b;">يرجى البحث عن مشترك لعرض سجل الشحن والمدفوعات.</td></tr>';
-        }
-        const mCount = document.getElementById('astat-moves-count');
-        if (mCount) mCount.textContent = '0';
+        [
+            'astat-read-date', 'astat-read-balance', 'astat-read-tier', 'astat-read-kw',
+            'astat-read-debt', 'astat-read-relay', 'astat-read-battery', 'astat-read-total-kwh',
+            'astat-read-reverse', 'astat-read-last-month', 'astat-read-last-hour', 'astat-read-last-week',
+            'astat-read-debit-cons', 'astat-read-pf',
+            'astat-read-battery-left', 'astat-read-last-charge', 'astat-read-max-amp', 'astat-read-max-amp-date',
+            'astat-read-max-kw', 'astat-read-max-kw-date', 'astat-read-prev-bill',
+            'astat-read-prev-max-amp', 'astat-read-prev-max-amp-date', 'astat-read-prev-max-kw', 'astat-read-prev-max-kw-date',
+            'astat-last-charge-val', 'astat-last-charge-net', 'astat-last-charge-seq',
+            'astat-last-charge-date', 'astat-last-charge-channel', 'astat-last-charge-balance'
+        ].forEach(id => setText(id, '-'));
+
+        setTbody('astat-events-tbody', 4, 'لا توجد أحداث مسجلة');
+        setTbody('astat-techs-tbody', 3, 'لا توجد عمليات فنية مسجلة');
+
+        setTbody('astat-yearly-charges-tbody', 2, 'لا توجد شحنات سنوية مسجلة');
+        setTbody('astat-debits-tbody', 8, 'لا توجد مديونيات مسجلة');
+        setTbody('astat-credits-tbody', 5, 'لا توجد دفعات مسجلة');
+        setTbody('astat-cheques-tbody', 4, 'لا توجد شيكات أو أذونات مسجلة');
+        setTbody('astat-payments-tbody', 13, 'يرجى البحث عن مشترك لعرض المعاملات المالية.');
+        setTbody('astat-cancelled-charges-tbody', 12, 'لا توجد شحنات ملغاة');
+        setTbody('astat-consumption-fees-tbody', 3, 'لا توجد بيانات دمغة استهلاك');
+        setTbody('astat-replaced-cards-tbody', 4, 'لا توجد كروت مستبدلة مسجلة');
+        setTbody('astat-debt-adjusting-tbody', 7, 'لا توجد تسويات مسجلة');
+
+        ['astat-debits-tfoot', 'astat-credits-tfoot', 'astat-cheques-tfoot'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = '';
+        });
+
+        setText('astat-moves-count', '0');
     };
 
     const switchAccountStatementTab = (tab: 'basic' | 'payments') => {
@@ -11589,146 +11592,214 @@ const handlePrintJudicialControlDetails = () => {
         }
     };
 
+    const renderAstatYearlyChargesTable = (rows: any[]) => {
+        const tbody = document.getElementById('astat-yearly-charges-tbody');
+        if (!tbody) return;
+        const list = Array.isArray(rows) ? rows : [];
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="2" style="padding: 16px; color: #64748b;">لا توجد شحنات مسجلة لهذه السنة</td></tr>';
+            return;
+        }
+        tbody.innerHTML = list.map((r: any) => `
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+                <td style="padding: 8px; font-weight: 700; color: #0284c7;">${r.month ?? '-'}</td>
+                <td style="padding: 8px; font-weight: 800; font-family: monospace; color: #0f172a;">${r.chargeValue != null ? Number(r.chargeValue).toFixed(2) : '0.00'}</td>
+            </tr>
+        `).join('');
+    };
+
     const updateAccountStatementUI = (cust: any) => {
+        const cleanStr = (val: any, fallback: string = '-') => {
+            if (val === null || val === undefined) return fallback;
+            const s = String(val).replace(/[\u200e\u200f]/g, '').trim();
+            return (s !== '' && s !== '[object Object]' && s !== 'null' && s !== 'undefined') ? s : fallback;
+        };
         const setVal = (id: string, val: any) => {
             const el = document.getElementById(id) as HTMLInputElement | null;
-            if (el) {
-                const s = (val !== null && val !== undefined) ? String(val).trim() : '';
-                el.value = (s !== '' && s !== '[object Object]') ? s : '-';
-            }
+            if (el) el.value = cleanStr(val);
         };
         const setText = (id: string, val: any) => {
             const el = document.getElementById(id);
-            if (el) {
-                const s = (val !== null && val !== undefined) ? String(val).trim() : '';
-                el.textContent = (s !== '' && s !== '[object Object]') ? s : '-';
-            }
+            if (el) el.textContent = cleanStr(val);
         };
-
-        const formatMoveDate = (dStr: any) => {
-            if (!dStr) return '-';
-            const s = String(dStr).trim();
-            if (!s || s === '-') return '-';
-            const iso = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/);
-            if (iso) return `${iso[1]} ${iso[2]}`;
+        const fmtNum = (val: any, decimals: number = 2) => {
+            if (val === null || val === undefined || val === '') return '-';
+            const n = Number(val);
+            if (!Number.isFinite(n)) return cleanStr(val);
+            return decimals > 0 ? n.toFixed(decimals) : String(n);
+        };
+        const fmtDateOnly = (dStr: any) => {
+            const s = cleanStr(dStr, '');
+            if (!s || s === '-' || s.startsWith('0001-01-01')) return '-';
+            const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+            return s;
+        };
+        const fmtDateTime = (dStr: any) => {
+            const s = cleanStr(dStr, '');
+            if (!s || s === '-' || s.startsWith('0001-01-01')) return '-';
+            const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);
+            if (iso) return `${iso[3]}/${iso[2]}/${iso[1]} ${iso[4]}`;
             return s;
         };
 
-        const meterNum = cust.meterNumber || cust.meterMoves?.[0]?.meterNumber || cust.codeNumber;
-        setVal('astat-cust-code', cust.code);
-        setVal('astat-cust-name', cust.name);
-        setVal('astat-public-admin', cust.publicAdministrationName);
-        setVal('astat-sub-admin', cust.subAdministrationName);
-        setVal('astat-old-code', cust.oldCode);
-        setVal('astat-cust-meter-code', cust.codeNumber || cust.oldCode || meterNum);
+        const md = cust.meterData || {};
+        const pd = cust.paymentData || {};
+        const cr = md.customerReadData || {};
+        const mm = md.meterMainData || {};
+        const cc = md.customerCharge || {};
+
+        const meterNum = cleanStr(cr.meterNumber || cust.meterNumber || cr.codeNumber || cust.codeNumber, '-');
+        const accRef = cleanStr(cr.accountNumber || cust.accountNumberReferenceCustomer || cust.accountNumberCustomerFormatted, '-');
+
+        // 1. بيانات المشترك (22 حقل بنفس ترتيب MEEDCO P2)
+        setVal('astat-cust-code', cr.code ?? cust.code);
+        setVal('astat-cust-name', cr.name ?? cust.name);
+        setVal('astat-public-admin', cr.publicAdministrationName ?? cust.publicAdministrationName);
+        setVal('astat-sub-admin', cr.subAdministrationName ?? cust.subAdministrationName);
+        setVal('astat-cust-old-code', cr.oldCode ?? cust.oldCode);
+        setVal('astat-cust-meter-code', cr.codeNumber ?? cust.codeNumber);
         setVal('astat-cust-meter-number', meterNum);
-        setVal('astat-cust-activity', cust.activityName);
-        setVal('astat-cust-capacity', cust.initialCapacityAndMethod || (cust.initialCapacity ? `${cust.initialCapacity} أمبير` : '-'));
-        setVal('astat-cust-company', cust.meterCompanyName);
-        setVal('astat-cust-meter-type', cust.meterModel || cust.meterName);
-        setVal('astat-cust-meter-model', cust.meterSingleOrTripple);
-        setVal('astat-cust-place', cust.placeDescriptionName);
-        setVal('astat-cust-sub-type', cust.subscriptionType);
-        setVal('astat-cust-user-type', cust.customerTypeName);
-        setVal('astat-cust-national-id', cust.nationalId);
-        setVal('astat-cust-address', cust.address);
-        setVal('astat-cust-phone', cust.phoneNumber);
-        setVal('astat-cust-contract', cust.contractNumber && cust.contractNumber !== '-' ? String(cust.contractNumber) : (cust.contractDate || '-'));
+        setVal('astat-cust-activity', cr.activityName ?? cust.activityName);
+        setVal('astat-cust-account-num', accRef);
+        setText('astat-account-ref', accRef);
+        setVal('astat-cust-capacity', cr.initialCapacityAmpire ?? cust.initialCapacity ?? cust.initialCapacityAndMethod);
+        setVal('astat-cust-company', cr.meterCompanyName ?? cust.meterCompanyName);
+        setVal('astat-cust-meter-type', cr.meterId ?? cust.meterModel ?? cust.meterName);
+        setVal('astat-cust-meter-model', cr.singleOrTipple ?? cust.meterSingleOrTripple);
+        setVal('astat-cust-place', cr.placeDescription ?? cust.placeDescriptionName);
+        setVal('astat-cust-sub-type', cr.subscriptionType ?? cust.subscriptionType);
+        setVal('astat-cust-user-type', cr.customerType ?? cust.customerTypeName);
+        setVal('astat-cust-phone', cr.phoneNumber ?? cust.phoneNumber);
+        setVal('astat-cust-install-date', fmtDateOnly(cr.installationDate ?? cust.installationDate ?? cust.contractDate));
+        setVal('astat-cust-tech-name', cr.techName ?? cust.installationTechnicianName);
+        setVal('astat-cust-cody-name', cr.codyName ?? cust.codyName);
+        setVal('astat-cust-unit-natid', cr.unitNationalId ?? cust.unitNationalId ?? cust.nationalId);
+        setVal('astat-cust-address', cr.address ?? cust.address);
 
-        const accRef = cust.accountNumberReferenceCustomer || cust.accountNumberCustomerFormatted || (typeof cust.accountNumberCustomer === 'string' ? cust.accountNumberCustomer : '');
-        setText('astat-account-ref', (accRef && typeof accRef === 'string') ? accRef : '-');
-
-        // Monthly Consumptions — عرض القراءات الفعلية فقط بدون أرقام تقديرية أو وهمية
-        const cTbody = document.getElementById('astat-consumptions-tbody');
-        const moves: any[] = Array.isArray(cust.meterMoves) ? cust.meterMoves : [];
-        const realConsumptions: any[] = Array.isArray(cust.monthlyConsumptions)
-            ? cust.monthlyConsumptions
-            : (Array.isArray(cust.lastReadData?.monthlyConsumptions) ? cust.lastReadData.monthlyConsumptions : []);
-
-        if (cTbody) {
-            if (realConsumptions.length > 0) {
-                cTbody.innerHTML = realConsumptions.map((mc: any) => `
+        // 2. التلاعبات المدفوعة
+        const abusesTbody = document.getElementById('astat-paid-abuses-tbody');
+        const paidAbuses: any[] = Array.isArray(md.customerAbueses) ? md.customerAbueses : [];
+        if (abusesTbody) {
+            if (paidAbuses.length > 0) {
+                abusesTbody.innerHTML = paidAbuses.map((ab: any) => `
                     <tr style="border-bottom: 1px solid #f1f5f9;">
-                        <td style="padding: 9px; font-weight: 700;">${mc.year ?? '-'}</td>
-                        <td style="padding: 9px; font-weight: 700; color: #0284c7;">${mc.month ?? '-'}</td>
-                        <td style="padding: 9px; font-weight: 800;">${mc.activeKwh ?? mc.activeEnergy ?? '-'}</td>
-                        <td style="padding: 9px;">${mc.reactiveKwh ?? mc.reactiveEnergy ?? 0}</td>
-                        <td style="padding: 9px; font-weight: 800; color: #0284c7; font-family: monospace;">${mc.costEgp != null ? Number(mc.costEgp).toFixed(2) : '-'}</td>
-                        <td style="padding: 9px;">${mc.customerServiceFee ?? '-'}</td>
-                        <td style="padding: 9px; font-family: monospace; color: #047857; font-weight: 700;">${mc.remainingBalance != null ? Number(mc.remainingBalance).toFixed(2) : '-'}</td>
-                        <td style="padding: 9px;">${mc.maxAmp ?? 0}</td>
-                        <td style="padding: 9px;">${mc.maxKw ?? '-'}</td>
-                        <td style="padding: 9px;">${mc.powerFactor ?? 0}</td>
+                        <td style="padding: 8px; font-weight: 700; color: #991b1b;">${cleanStr(ab.abuseName)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtDateOnly(ab.abuseDate)}</td>
+                        <td style="padding: 8px; font-weight: 800; font-family: monospace;">${fmtNum(ab.abuseValue)}</td>
                     </tr>
                 `).join('');
             } else {
-                cTbody.innerHTML = '<tr><td colspan="10" style="padding: 18px; color: #64748b;">لا تتوفر قراءات استهلاك شهرية للعداد في استجابة MEEDCO بدون قراءة كارت المشترك (لا يتم عرض أي أرقام تقديرية).</td></tr>';
+                abusesTbody.innerHTML = '<tr><td colspan="3" style="padding: 16px; color: #64748b;">لا توجد تلاعبات مدفوعة مسجلة</td></tr>';
             }
         }
 
-        // Last Meter Reading — القيم الحقيقية المتوفرة فقط من السيرفر أو الكارت
+        // 3. استهلاكات الشهور (10 أعمدة مطابقة 100%)
+        const cTbody = document.getElementById('astat-consumptions-tbody');
+        const monthsCons: any[] = Array.isArray(md.monthsConsumption)
+            ? md.monthsConsumption
+            : (Array.isArray(cust.monthlyConsumptions) ? cust.monthlyConsumptions : []);
+        if (cTbody) {
+            if (monthsCons.length > 0) {
+                cTbody.innerHTML = monthsCons.map((mc: any) => {
+                    const activeVal = mc.consumption ?? mc.activeKwh ?? mc.activeEnergy;
+                    const reactiveVal = mc.reactiveConsumptionKW ?? mc.reactiveKwh ?? 0;
+                    const recVal = mc.recieptValue ?? mc.costEgp;
+                    const csVal = mc.customerService ?? mc.customerServiceFee;
+                    const remVal = mc.remainingBalance;
+                    const maxAmpVal = mc.maxPowerAmpere ?? mc.maxAmp;
+                    const maxKwVal = mc.maxPowerKW ?? mc.maxKw;
+                    const pfVal = mc.monthlyPowerCoeffient ?? mc.monthlyPowerFactor ?? mc.powerFactor;
+                    return `
+                        <tr style="border-bottom: 1px solid #f1f5f9;">
+                            <td style="padding: 8px; font-weight: 700;">${mc.year ?? '-'}</td>
+                            <td style="padding: 8px; font-weight: 700; color: #0284c7;">${mc.month ?? '-'}</td>
+                            <td style="padding: 8px; font-weight: 800;">${activeVal != null ? activeVal : '-'}</td>
+                            <td style="padding: 8px;">${reactiveVal != null ? reactiveVal : '-'}</td>
+                            <td style="padding: 8px; font-weight: 800; color: #0284c7; font-family: monospace;">${recVal != null ? Number(recVal).toFixed(2) : '-'}</td>
+                            <td style="padding: 8px; font-family: monospace;">${csVal != null ? csVal : '-'}</td>
+                            <td style="padding: 8px; font-family: monospace; color: #047857; font-weight: 700;">${remVal != null ? Number(remVal).toFixed(2) : '-'}</td>
+                            <td style="padding: 8px; font-family: monospace;">${maxAmpVal != null ? maxAmpVal : '-'}</td>
+                            <td style="padding: 8px; font-family: monospace;">${maxKwVal != null ? maxKwVal : '-'}</td>
+                            <td style="padding: 8px; font-family: monospace;">${pfVal != null && pfVal !== '' ? pfVal : '-'}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } else {
+                cTbody.innerHTML = '<tr><td colspan="10" style="padding: 18px; color: #64748b;">لا توجد استهلاكات شهرية مسجلة</td></tr>';
+            }
+        }
+
+        // 4. بيانات آخر قراءة للعداد (MEEDCO meterMainData 1:1)
+        const moves: any[] = Array.isArray(cust.meterMoves) ? cust.meterMoves : [];
         const chargingMoves = moves.filter((m: any) => m && (m.isCharging || Number(m.chargeValue || 0) > 0));
         const lastMove = chargingMoves.length > 0 ? chargingMoves[0] : (moves.length > 0 ? moves[0] : null);
         const lr = cust.lastReadData || {};
 
-        setText('astat-read-date', lr.meterDate || (cust.lastReadDate && cust.lastReadDate !== '-' ? cust.lastReadDate : '-'));
-        setText('astat-read-battery', lr.batteryStatus || '-');
-        setText('astat-read-balance', cust.currentBalance != null ? `${Number(cust.currentBalance).toFixed(2)} ج.م` : (lr.remainingBalance != null ? `${Number(lr.remainingBalance).toFixed(2)} ج.م` : '-'));
-        setText('astat-read-last-charge', lastMove ? `${Number(lastMove.chargeValue || 0).toFixed(2)} ج.م` : '-');
-        setText('astat-read-tier', lr.tier != null ? String(lr.tier) : '-');
-        setText('astat-read-kw', lr.remainingKw != null ? String(lr.remainingKw) : '-');
-        setText('astat-read-max-cap', cust.initialCapacity != null ? String(cust.initialCapacity) : '-');
-        const debtVal = cust.financials?.debts != null ? Number(cust.financials.debts) : (cust.meterTotalDebit != null ? Number(cust.meterTotalDebit) : null);
-        setText('astat-read-debt', debtVal != null ? `${debtVal.toFixed(2)} ج.م` : '-');
-        setText('astat-read-relay', lr.relayStatus || '-');
-        setText('astat-read-max-kw', lr.maxKw != null ? String(lr.maxKw) : '-');
-        setText('astat-read-total-kwh', lr.totalKwh != null ? String(lr.totalKwh) : '-');
-        setText('astat-read-prev-bill', lr.prevBill != null ? `${Number(lr.prevBill).toFixed(2)} ج.م` : '-');
+        setText('astat-read-date', fmtDateTime(mm.meterDate ?? lr.meterDate ?? cust.lastReadDate));
+        const cashBal = mm.cashBalance ?? cust.currentBalance ?? lr.remainingBalance;
+        setText('astat-read-balance', cashBal != null ? `${Number(cashBal).toFixed(2)} ج.م` : '-');
+        setText('astat-read-tier', mm.currentSlice ?? lr.tier);
+        setText('astat-read-kw', mm.kwBalance ?? lr.remainingKw);
+        const meterDebt = mm.debitDepreciationValue ?? cust.financials?.debts ?? cust.meterTotalDebit;
+        setText('astat-read-debt', meterDebt != null ? `${Number(meterDebt).toFixed(2)} ج.م` : '-');
+        setText('astat-read-relay', mm.conductorCase ?? lr.relayStatus);
+        setText('astat-read-battery', mm.batteryLevel ?? lr.batteryStatus);
+        setText('astat-read-total-kwh', mm.groundConsumption ?? lr.totalKwh);
+        setText('astat-read-reverse', mm.reverseConsumption);
+        setText('astat-read-last-month', mm.lastMonthConsumtion);
+        setText('astat-read-last-hour', mm.lastHourConsumption);
+        setText('astat-read-last-week', mm.lastWeekConsumption);
+        setText('astat-read-debit-cons', mm.debitConsumption);
+        setText('astat-read-pf', mm.monthlyPowerFactor);
 
-        // Events & Technicians — بيانات فعلية فقط دون تلاعبات أو أسماء فنيين ثابتة
+        // العمود الأيسر
+        setText('astat-read-battery-left', mm.batteryLevel ?? lr.batteryStatus);
+        const lastChargeReadVal = mm.valueOfLastCharge ?? (lastMove ? lastMove.chargeValue : null);
+        setText('astat-read-last-charge', lastChargeReadVal != null ? `${Number(lastChargeReadVal).toFixed(2)} ج.م` : '-');
+        setText('astat-read-max-amp', mm.maxCurrentAmpereValue ?? cust.initialCapacity);
+        setText('astat-read-max-amp-date', fmtDateTime(mm.maxCurrentAmpereDate));
+        setText('astat-read-max-kw', mm.maxCurrentKWValue ?? lr.maxKw);
+        setText('astat-read-max-kw-date', fmtDateTime(mm.maxCurrentKWDate));
+        const prevBillVal = mm.maxCurrentKWRecieptLastmonth ?? lr.prevBill;
+        setText('astat-read-prev-bill', prevBillVal != null ? `${Number(prevBillVal).toFixed(2)} ج.م` : '-');
+        setText('astat-read-prev-max-amp', mm.lastMaxCurrentAmpereValue);
+        setText('astat-read-prev-max-amp-date', fmtDateTime(mm.lastMaxCurrentAmpereDate));
+        setText('astat-read-prev-max-kw', mm.lastMaxCurrentKWValue);
+        setText('astat-read-prev-max-kw-date', fmtDateTime(mm.lastMaxCurrentKWDate));
+
+        // آخر ثلاث أحداث تمت على العداد (4 أعمدة)
         const eTbody = document.getElementById('astat-events-tbody');
-        const realEvents: any[] = Array.isArray(cust.tampers) ? cust.tampers : (Array.isArray(lr.tampers) ? lr.tampers : []);
+        const realEvents: any[] = Array.isArray(mm.eventsData)
+            ? mm.eventsData
+            : (Array.isArray(cust.tampers) ? cust.tampers : []);
         if (eTbody) {
             if (realEvents.length > 0) {
                 eTbody.innerHTML = realEvents.slice(0, 3).map((ev: any) => `
-                    <tr>
-                        <td style="padding: 8px; color: #dc2626; font-weight: 700;">${ev.name || ev.tamperName || '-'}</td>
-                        <td style="padding: 8px;">${ev.eventDate || ev.date || '-'}</td>
-                        <td style="padding: 8px; color: #16a34a; font-weight: 700;">${ev.clearDate || ev.removedDate || '-'}</td>
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; color: #dc2626; font-weight: 700;">${cleanStr(ev.name || ev.tamperName)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtDateTime(ev.operationDate || ev.eventDate || ev.date)}</td>
+                        <td style="padding: 8px;">${cleanStr(ev.removalName)}</td>
+                        <td style="padding: 8px; font-family: monospace; color: #16a34a; font-weight: 700;">${fmtDateOnly(ev.removalDate || ev.clearDate || ev.removedDate)}</td>
                     </tr>
                 `).join('');
-            } else if (cust.financials?.abuses && Number(cust.financials.abuses) > 0) {
-                eTbody.innerHTML = `<tr><td colspan="3" style="padding: 12px; color: #dc2626; font-weight: 700;">مسجل ${cust.financials.abuses} محضر/تلاعب في MEEDCO</td></tr>`;
             } else {
-                eTbody.innerHTML = '<tr><td colspan="3" style="padding: 12px; color: #64748b;">لا توجد تلاعبات مسجلة</td></tr>';
+                eTbody.innerHTML = '<tr><td colspan="4" style="padding: 12px; color: #64748b;">لا توجد أحداث مسجلة</td></tr>';
             }
         }
 
+        // آخر ثلاث فنيين
         const tTbody = document.getElementById('astat-techs-tbody');
-        const techOps: any[] = Array.isArray(cust.technicianOps) ? cust.technicianOps : [];
-        if (techOps.length === 0 && cust.installationTechnicianName && cust.installationTechnicianName !== '-') {
-            techOps.push({
-                name: cust.installationTechnicianName,
-                date: cust.installationDate || '-',
-                branch: cust.subAdministrationName || '-'
-            });
-        }
-        if (techOps.length === 0) {
-            moves.filter((m: any) => !m.isCharging && m.changerName && m.changerName !== '-').slice(0, 3).forEach((m: any) => {
-                techOps.push({
-                    name: `${m.changerName} (${m.changeType || 'عملية'})`,
-                    date: formatMoveDate(m.moveDate),
-                    branch: m.rechargeCenterCode || cust.subAdministrationName || '-'
-                });
-            });
-        }
+        const techOps: any[] = Array.isArray(mm.techniciansData)
+            ? mm.techniciansData
+            : (Array.isArray(cust.technicianOps) ? cust.technicianOps : []);
         if (tTbody) {
             if (techOps.length > 0) {
                 tTbody.innerHTML = techOps.slice(0, 3).map((op: any) => `
-                    <tr>
-                        <td style="padding: 8px; font-weight: 700;">${op.name || '-'}</td>
-                        <td style="padding: 8px;">${op.date || '-'}</td>
-                        <td style="padding: 8px;">${op.branch || cust.subAdministrationName || '-'}</td>
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-weight: 700;">${cleanStr(op.name)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtDateOnly(op.operationDate || op.date)}</td>
+                        <td style="padding: 8px;">${cleanStr(op.departmentName || op.branch || cr.subAdministrationName)}</td>
                     </tr>
                 `).join('');
             } else {
@@ -11736,81 +11807,291 @@ const handlePrintJudicialControlDetails = () => {
             }
         }
 
-        // Last Charge on System — مطابقة دقيقة لأحدث حركة شحن فعلية
-        if (lastMove) {
-            setText('astat-last-charge-val', `${Number(lastMove.chargeValue || 0).toFixed(2)} ج.م`);
-            setText('astat-last-charge-net', `${Number(lastMove.netValue ?? lastMove.chargeValue ?? 0).toFixed(2)} ج.م`);
-            setText('astat-last-charge-seq', cust.chargeSequence != null ? String(cust.chargeSequence) : (lastMove.recieptNumber || lastMove.id || '-'));
-            const channelParts = [lastMove.rechargeCenterCode, lastMove.changerName].filter((x: any) => x && String(x).trim() !== '' && String(x).trim() !== '-');
-            setText('astat-last-charge-channel', channelParts.length > 0 ? channelParts.join(' - ') : '-');
-            setText('astat-last-charge-date', formatMoveDate(lastMove.moveDate));
-            const summaryBal = cust.currentBalance != null
-                ? `${Number(cust.currentBalance).toFixed(2)} ج.م`
-                : (cust.totalCharges != null ? `${Number(cust.totalCharges).toFixed(2)} ج.م (إجمالي الشحنات)` : '-');
-            setText('astat-last-charge-balance', summaryBal);
-        } else {
-            setText('astat-last-charge-val', '-');
-            setText('astat-last-charge-net', '-');
-            setText('astat-last-charge-seq', cust.chargeSequence != null ? String(cust.chargeSequence) : '-');
-            setText('astat-last-charge-channel', '-');
-            setText('astat-last-charge-date', '-');
-            setText('astat-last-charge-balance', cust.currentBalance != null ? `${Number(cust.currentBalance).toFixed(2)} ج.م` : '-');
+        // 5. بيانات آخر شحنة على النظام
+        const lcVal = cc.lastChargeValue ?? (lastMove ? lastMove.chargeValue : null);
+        const lcNet = cc.cashBalance ?? (lastMove ? (lastMove.netCharge ?? lastMove.chargeValue) : null);
+        const lcSeq = cc.chargeNumber ?? cust.chargeSequence ?? (lastMove ? lastMove.recieptNumber : null);
+        const lcDate = cc.lastChargeDate ?? (lastMove ? lastMove.moveDate : null);
+        const lcVia = cc.chargeVia ?? (lastMove ? lastMove.changerName : null);
+        const lcBalAfter = cc.balanceAfterCharge ?? cust.totalCharges;
+
+        setText('astat-last-charge-val', lcVal != null ? `${Number(lcVal).toFixed(2)} ج.م` : '-');
+        setText('astat-last-charge-net', lcNet != null ? `${Number(lcNet).toFixed(2)} ج.م` : '-');
+        setText('astat-last-charge-seq', lcSeq != null ? String(lcSeq) : '-');
+        setText('astat-last-charge-date', fmtDateTime(lcDate));
+        setText('astat-last-charge-channel', cleanStr(lcVia));
+        setText('astat-last-charge-balance', lcBalAfter != null ? `${Number(lcBalAfter).toFixed(2)} ج.م` : '-');
+
+        // ================= TAB 2: بيانات الدفع (9 جداول MEEDCO 1:1) =================
+        // 1. شحنات المشترك (السنوية)
+        const yrSel = document.getElementById('astat-charges-year') as HTMLSelectElement | null;
+        if (yrSel) yrSel.value = String(new Date().getFullYear());
+        renderAstatYearlyChargesTable(pd.customerChargesData || []);
+
+        // 2. مديونيات المشترك
+        const debTbody = document.getElementById('astat-debits-tbody');
+        const debTfoot = document.getElementById('astat-debits-tfoot');
+        const debList: any[] = Array.isArray(pd.customerDebitsDatas) ? pd.customerDebitsDatas : [];
+        if (debTbody) {
+            if (debList.length > 0) {
+                debTbody.innerHTML = debList.map((d: any) => `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-family: monospace;">${fmtDateOnly(d.startDate)}</td>
+                        <td style="padding: 8px; font-weight: 700;">${cleanStr(d.debtName)}</td>
+                        <td style="padding: 8px; font-family: monospace; font-weight: 700;">${fmtNum(d.totalAmount)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtNum(d.installmentAmount)}</td>
+                        <td style="padding: 8px;">${d.paidInstallmentCount ?? '-'}</td>
+                        <td style="padding: 8px; font-family: monospace; color: #dc2626; font-weight: 700;">${fmtNum(d.remainAmount)}</td>
+                        <td style="padding: 8px; font-family: monospace; color: #16a34a; font-weight: 700;">${fmtNum(d.paiedAmount)}</td>
+                        <td style="padding: 8px;">${d.installmentCount ?? '-'}</td>
+                    </tr>
+                `).join('');
+                if (debTfoot) {
+                    const totAmt = debList.reduce((s, d) => s + Number(d.totalAmount || 0), 0);
+                    const totInst = debList.reduce((s, d) => s + Number(d.installmentAmount || 0), 0);
+                    const totRem = debList.reduce((s, d) => s + Number(d.remainAmount || 0), 0);
+                    const totPaid = debList.reduce((s, d) => s + Number(d.paiedAmount || 0), 0);
+                    debTfoot.innerHTML = `
+                        <tr>
+                            <td colspan="2" style="padding: 8px;">الإجمالي</td>
+                            <td style="padding: 8px; font-family: monospace;">${totAmt.toFixed(2)}</td>
+                            <td style="padding: 8px; font-family: monospace;">${totInst.toFixed(2)}</td>
+                            <td></td>
+                            <td style="padding: 8px; font-family: monospace; color: #dc2626;">${totRem.toFixed(2)}</td>
+                            <td style="padding: 8px; font-family: monospace; color: #16a34a;">${totPaid.toFixed(2)}</td>
+                            <td></td>
+                        </tr>
+                    `;
+                }
+            } else {
+                debTbody.innerHTML = '<tr><td colspan="8" style="padding: 16px; color: #64748b;">لا توجد مديونيات مسجلة</td></tr>';
+                if (debTfoot) debTfoot.innerHTML = '';
+            }
         }
 
-        // Payments Table (Tab 2)
-        const pTbody = document.getElementById('astat-payments-tbody');
-        const mCount = document.getElementById('astat-moves-count');
-        if (mCount) mCount.textContent = String(moves.length);
-
-        if (moves.length === 0) {
-            if (pTbody) pTbody.innerHTML = '<tr><td colspan="9" style="padding: 24px; text-align: center; color: #64748b;">لا توجد حركات شحن مسجلة للمشترك حالياً.</td></tr>';
-        } else {
-            let pHtml = '';
-            moves.forEach(m => {
-                const val = Number(m.chargeValue || 0);
-                const isInit = m.isInitial || String(m.changeType || '').includes('مبدائ') || String(m.changeType || '').includes('مبدئي');
-                const badgeStyle = isInit
-                    ? 'background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;'
-                    : 'background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;';
-                const formattedDate = formatMoveDate(m.moveDate);
-                const centerDisplay = (m.rechargeCenterCode && String(m.rechargeCenterCode).trim() !== '') ? m.rechargeCenterCode : (cust.subAdministrationName || '-');
-                const changerDisplay = (m.changerName && String(m.changerName).trim() !== '') ? m.changerName : '-';
-                const statusDisplay = (m.status && String(m.status).trim() !== '') ? m.status : (isInit ? 'شحنة مبدئية' : 'ناجح');
-
-                pHtml += `
-                    <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s ease;">
-                        <td style="padding: 10px 12px; font-family: monospace; font-weight: 700; color: #0f172a;">${m.meterNumber || meterNum || '-'}</td>
-                        <td style="padding: 10px 12px;"><span style="${badgeStyle} padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.84rem;">${m.changeType || 'شحن كارت'}</span></td>
-                        <td style="padding: 10px 12px; text-align: center; font-weight: 800; font-family: monospace; color: #0284c7; font-size: 0.95rem;">${val.toFixed(2)} ج.م</td>
-                        <td style="padding: 10px 12px; font-family: monospace; font-weight: 600;">${m.recieptNumber || '-'}</td>
-                        <td style="padding: 10px 12px; font-family: monospace;">${formattedDate}</td>
-                        <td style="padding: 10px 12px;">${centerDisplay}</td>
-                        <td style="padding: 10px 12px; font-weight: 600;">${changerDisplay}</td>
-                        <td style="padding: 10px 12px; text-align: center;"><span style="background: #dcfce7; color: #166534; padding: 3px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 700;">${statusDisplay}</span></td>
-                        <td style="padding: 10px 12px; text-align: center;">
-                            <button type="button" class="btn btn-sm btn-print-astat-receipt" data-move-id="${m.id}" data-charge-val="${val}" data-rec-no="${m.recieptNumber || ''}" data-date="${formattedDate}" data-type="${m.changeType || 'شحن كارت'}" data-cashier="${changerDisplay}" style="background: #0284c7; color: #fff; border: none; padding: 5px 12px; border-radius: 6px; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 1px 3px rgba(2,132,199,0.3);">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                                <span>إيصال</span>
-                            </button>
-                        </td>
+        // 3. دفعات المشترك
+        const credTbody = document.getElementById('astat-credits-tbody');
+        const credTfoot = document.getElementById('astat-credits-tfoot');
+        const credList: any[] = Array.isArray(pd.customerCreditsDatas) ? pd.customerCreditsDatas : [];
+        if (credTbody) {
+            if (credList.length > 0) {
+                credTbody.innerHTML = credList.map((c: any) => `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-family: monospace;">${fmtDateOnly(c.startDate)}</td>
+                        <td style="padding: 8px; font-family: monospace; font-weight: 700;">${fmtNum(c.totalAmount)}</td>
+                        <td style="padding: 8px; font-family: monospace; color: #16a34a;">${fmtNum(c.paiedAmount)}</td>
+                        <td style="padding: 8px; font-family: monospace; color: #0284c7;">${fmtNum(c.remainAmount)}</td>
+                        <td style="padding: 8px;">${c.installmentCount ?? '-'}</td>
                     </tr>
-                `;
-            });
-            if (pTbody) pTbody.innerHTML = pHtml;
+                `).join('');
+                if (credTfoot) {
+                    const totAmt = credList.reduce((s, c) => s + Number(c.totalAmount || 0), 0);
+                    const totPaid = credList.reduce((s, c) => s + Number(c.paiedAmount || 0), 0);
+                    const totRem = credList.reduce((s, c) => s + Number(c.remainAmount || 0), 0);
+                    credTfoot.innerHTML = `
+                        <tr>
+                            <td style="padding: 8px;">الإجمالي</td>
+                            <td style="padding: 8px; font-family: monospace;">${totAmt.toFixed(2)}</td>
+                            <td style="padding: 8px; font-family: monospace;">${totPaid.toFixed(2)}</td>
+                            <td style="padding: 8px; font-family: monospace;">${totRem.toFixed(2)}</td>
+                            <td></td>
+                        </tr>
+                    `;
+                }
+            } else {
+                credTbody.innerHTML = '<tr><td colspan="5" style="padding: 16px; color: #64748b;">لا توجد دفعات مسجلة</td></tr>';
+                if (credTfoot) credTfoot.innerHTML = '';
+            }
+        }
 
-            pTbody?.querySelectorAll('.btn-print-astat-receipt').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const moveId = btn.getAttribute('data-move-id') || '';
-                    const chargeVal = btn.getAttribute('data-charge-val') || '0';
-                    const recNo = btn.getAttribute('data-rec-no') || '';
-                    const moveDate = btn.getAttribute('data-date') || '';
-                    const chargeType = btn.getAttribute('data-type') || 'شحن كارت';
-                    const cashierName = btn.getAttribute('data-cashier') || loggedInUser?.fullName || '-';
+        // 4. الشيكات/أذونات المشترك
+        const chqTbody = document.getElementById('astat-cheques-tbody');
+        const chqTfoot = document.getElementById('astat-cheques-tfoot');
+        const chqList: any[] = Array.isArray(pd.chequeDistrDatas) ? pd.chequeDistrDatas : [];
+        if (chqTbody) {
+            if (chqList.length > 0) {
+                chqTbody.innerHTML = chqList.map((ch: any) => `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-weight: 700;">${cleanStr(ch.type)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtNum(ch.amount)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtNum(ch.usedAmount)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtNum(ch.remainingAmount)}</td>
+                    </tr>
+                `).join('');
+                if (chqTfoot) {
+                    const totAmt = chqList.reduce((s, c) => s + Number(c.amount || 0), 0);
+                    const totUsed = chqList.reduce((s, c) => s + Number(c.usedAmount || 0), 0);
+                    const totRem = chqList.reduce((s, c) => s + Number(c.remainingAmount || 0), 0);
+                    chqTfoot.innerHTML = `
+                        <tr>
+                            <td style="padding: 8px;">الإجمالي</td>
+                            <td style="padding: 8px; font-family: monospace;">${totAmt.toFixed(2)}</td>
+                            <td style="padding: 8px; font-family: monospace;">${totUsed.toFixed(2)}</td>
+                            <td style="padding: 8px; font-family: monospace;">${totRem.toFixed(2)}</td>
+                        </tr>
+                    `;
+                }
+            } else {
+                chqTbody.innerHTML = '<tr><td colspan="4" style="padding: 16px; color: #64748b;">لا توجد شيكات أو أذونات مسجلة</td></tr>';
+                if (chqTfoot) chqTfoot.innerHTML = '';
+            }
+        }
 
-                    const url = `http://127.0.0.1:5002/api/customer/receipt-pdf?chargeId=${encodeURIComponent(moveId)}&val=${encodeURIComponent(chargeVal)}&meter=${encodeURIComponent(meterNum || '')}&name=${encodeURIComponent(cust.name || '')}&receiptNo=${encodeURIComponent(recNo)}&date=${encodeURIComponent(moveDate)}&type=${encodeURIComponent(chargeType)}&cashier=${encodeURIComponent(cashierName)}`;
-                    window.open(url, '_blank');
+        // 5. المعاملات المالية (13 عمود مطابقة 100% لـ financialTransactions أو compatMoves)
+        const pTbody = document.getElementById('astat-payments-tbody');
+        const txRows: any[] = Array.isArray(pd.financialTransactions) && pd.financialTransactions.length > 0
+            ? pd.financialTransactions
+            : moves.map((m: any) => ({
+                chargeNumber: m.recieptNumber,
+                chargeDate: m.moveDate,
+                netCharge: m.netCharge ?? m.chargeValue ?? 0,
+                fees: m.fees ?? 0,
+                debit: m.debit ?? 0,
+                credit: m.credit ?? 0,
+                abuse: m.abuse ?? 0,
+                price: m.chargeValue ?? 0,
+                rechargeCenter: m.rechargeCenterCode,
+                userName: m.changerName,
+                chargeStatus: m.status,
+                chargeType: m.changeType,
+                id: m.id
+            }));
+
+        const mCount = document.getElementById('astat-moves-count');
+        if (mCount) mCount.textContent = String(txRows.length);
+
+        if (pTbody) {
+            if (txRows.length === 0) {
+                pTbody.innerHTML = '<tr><td colspan="13" style="padding: 24px; text-align: center; color: #64748b;">لا توجد معاملات مالية مسجلة للمشترك حالياً.</td></tr>';
+            } else {
+                pTbody.innerHTML = txRows.map((t: any, idx: number) => {
+                    const priceVal = Number(t.price ?? t.netCharge ?? 0);
+                    const recNo = cleanStr(t.chargeNumber, '-');
+                    const dtStr = fmtDateTime(t.chargeDate);
+                    const centerStr = cleanStr(t.rechargeCenter, '-');
+                    const userStr = cleanStr(t.userName, '-');
+                    const statusStr = cleanStr(t.chargeStatus, 'ناجح');
+                    const typeStr = cleanStr(t.chargeType, 'شحنة');
+                    const rowId = cleanStr(t.id ?? t.chargeNumber, String(idx + 1));
+                    return `
+                        <tr style="border-bottom: 1px solid #f1f5f9;">
+                            <td style="padding: 8px; font-family: monospace; font-weight: 700;">${recNo}</td>
+                            <td style="padding: 8px; font-family: monospace; white-space: nowrap;">${dtStr}</td>
+                            <td style="padding: 8px; font-family: monospace; font-weight: 800; color: #047857;">${fmtNum(t.netCharge)}</td>
+                            <td style="padding: 8px; font-family: monospace;">${fmtNum(t.fees)}</td>
+                            <td style="padding: 8px; font-family: monospace; color: #dc2626;">${fmtNum(t.debit)}</td>
+                            <td style="padding: 8px; font-family: monospace;">${fmtNum(t.credit)}</td>
+                            <td style="padding: 8px; font-family: monospace;">${fmtNum(t.abuse)}</td>
+                            <td style="padding: 8px; font-family: monospace; font-weight: 800; color: #0284c7;">${priceVal.toFixed(2)}</td>
+                            <td style="padding: 8px;">${centerStr}</td>
+                            <td style="padding: 8px; font-weight: 600;">${userStr}</td>
+                            <td style="padding: 8px;"><span style="background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 10px; font-size: 0.78rem; font-weight: 700;">${statusStr}</span></td>
+                            <td style="padding: 8px;"><span style="background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700;">${typeStr}</span></td>
+                            <td style="padding: 8px;">
+                                <button type="button" class="btn btn-sm btn-print-astat-receipt" data-move-id="${rowId}" data-charge-val="${priceVal}" data-rec-no="${recNo === '-' ? '' : recNo}" data-date="${dtStr}" data-type="${typeStr}" data-cashier="${userStr}" style="background: #0284c7; color: #fff; border: none; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                                    <span>إيصال</span>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                pTbody.querySelectorAll('.btn-print-astat-receipt').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const moveId = btn.getAttribute('data-move-id') || '';
+                        const chargeVal = btn.getAttribute('data-charge-val') || '0';
+                        const recNo = btn.getAttribute('data-rec-no') || '';
+                        const moveDate = btn.getAttribute('data-date') || '';
+                        const chargeType = btn.getAttribute('data-type') || 'شحن كارت';
+                        const cashierName = btn.getAttribute('data-cashier') || loggedInUser?.fullName || '-';
+
+                        const url = `http://127.0.0.1:5002/api/customer/receipt-pdf?chargeId=${encodeURIComponent(moveId)}&val=${encodeURIComponent(chargeVal)}&meter=${encodeURIComponent(meterNum === '-' ? '' : meterNum)}&name=${encodeURIComponent(cleanStr(cr.name ?? cust.name, ''))}&receiptNo=${encodeURIComponent(recNo)}&date=${encodeURIComponent(moveDate)}&type=${encodeURIComponent(chargeType)}&cashier=${encodeURIComponent(cashierName)}`;
+                        window.open(url, '_blank');
+                    });
                 });
-            });
+            }
+        }
+
+        // 6. الشحنات المُلغاة
+        const canTbody = document.getElementById('astat-cancelled-charges-tbody');
+        const canList: any[] = Array.isArray(pd.cancelledCharges) ? pd.cancelledCharges : [];
+        if (canTbody) {
+            if (canList.length > 0) {
+                canTbody.innerHTML = canList.map((c: any) => `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-family: monospace;">${fmtDateTime(c.chargeDate)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtNum(c.netCharge)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtNum(c.feesAmount)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtNum(c.debtsAmount)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtNum(c.creditsAmount)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtNum(c.abusesAmount)}</td>
+                        <td style="padding: 8px; font-family: monospace; font-weight: 700;">${fmtNum(c.price)}</td>
+                        <td style="padding: 8px;">${cleanStr(c.chargeSource)}</td>
+                        <td style="padding: 8px;">${cleanStr(c.userName)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${fmtDateTime(c.cancelDate)}</td>
+                        <td style="padding: 8px;">${cleanStr(c.cancelledBy)}</td>
+                        <td style="padding: 8px;">${cleanStr(c.cancelType)}</td>
+                    </tr>
+                `).join('');
+            } else {
+                canTbody.innerHTML = '<tr><td colspan="12" style="padding: 16px; color: #64748b;">لا توجد شحنات ملغاة</td></tr>';
+            }
+        }
+
+        // 7. دمغة الاستهلاك
+        const feesTbody = document.getElementById('astat-consumption-fees-tbody');
+        const feesList: any[] = Array.isArray(pd.consumptionFees) ? pd.consumptionFees : [];
+        if (feesTbody) {
+            if (feesList.length > 0) {
+                feesTbody.innerHTML = feesList.map((f: any) => `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-weight: 700;">${f.year ?? '-'}</td>
+                        <td style="padding: 8px; font-weight: 700;">${f.month ?? '-'}</td>
+                        <td style="padding: 8px; font-family: monospace; font-weight: 700;">${fmtNum(f.consumptionFee)}</td>
+                    </tr>
+                `).join('');
+            } else {
+                feesTbody.innerHTML = '<tr><td colspan="3" style="padding: 16px; color: #64748b;">لا توجد بيانات دمغة استهلاك</td></tr>';
+            }
+        }
+
+        // 8. الكروت المستبدلة
+        const repTbody = document.getElementById('astat-replaced-cards-tbody');
+        const repList: any[] = Array.isArray(pd.customerCardTypeMeterDatas) ? pd.customerCardTypeMeterDatas : [];
+        if (repTbody) {
+            if (repList.length > 0) {
+                repTbody.innerHTML = repList.map((r: any) => `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-family: monospace;">${fmtDateTime(r.replaceCardDate)}</td>
+                        <td style="padding: 8px; font-family: monospace; font-weight: 700;">${fmtNum(r.value)}</td>
+                        <td style="padding: 8px; font-weight: 700; color: #0284c7;">${cleanStr(r.cardType)}</td>
+                        <td style="padding: 8px;">${cleanStr(r.userName)}</td>
+                    </tr>
+                `).join('');
+            } else {
+                repTbody.innerHTML = '<tr><td colspan="4" style="padding: 16px; color: #64748b;">لا توجد كروت مستبدلة مسجلة</td></tr>';
+            }
+        }
+
+        // 9. التسويات (جدولة)
+        const adjTbody = document.getElementById('astat-debt-adjusting-tbody');
+        const adjList: any[] = Array.isArray(pd.debtAdjustingDatas) ? pd.debtAdjustingDatas : [];
+        if (adjTbody) {
+            if (adjList.length > 0) {
+                adjTbody.innerHTML = adjList.map((a: any) => `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-family: monospace;">${cleanStr(a.customerNumber)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${cleanStr(a.recieptNumber)}</td>
+                        <td style="padding: 8px; font-family: monospace; font-weight: 700;">${fmtNum(a.paidAmount)}</td>
+                        <td style="padding: 8px;">${cleanStr(a.userName)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${cleanStr(a.paymentAuthorizationNumber)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${cleanStr(a.chequeNumber)}</td>
+                        <td style="padding: 8px;">${a.installmentCount ?? '-'}</td>
+                    </tr>
+                `).join('');
+            } else {
+                adjTbody.innerHTML = '<tr><td colspan="7" style="padding: 16px; color: #64748b;">لا توجد تسويات مسجلة</td></tr>';
+            }
         }
     };
 
@@ -11995,6 +12276,27 @@ const handlePrintJudicialControlDetails = () => {
         });
         document.getElementById('btn-astat-tab-payments')?.addEventListener('click', () => {
             switchAccountStatementTab('payments');
+        });
+        document.getElementById('astat-charges-year')?.addEventListener('change', async (e) => {
+            const yr = Number((e.target as HTMLSelectElement).value || new Date().getFullYear());
+            const cid = currentAccountStatementCustomer?.id;
+            if (!cid) return;
+            const tbody = document.getElementById('astat-yearly-charges-tbody');
+            if (tbody) tbody.innerHTML = '<tr><td colspan="2" style="padding: 14px; color: #0284c7;">جاري تحميل شحنات السنة...</td></tr>';
+            try {
+                const yrRes = await fetch('http://127.0.0.1:5002/api/customer/charges-by-year', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ customerId: cid, year: yr })
+                }).then(r => r.json()).catch(() => null);
+                if (yrRes && yrRes.success && Array.isArray(yrRes.data)) {
+                    renderAstatYearlyChargesTable(yrRes.data);
+                } else {
+                    renderAstatYearlyChargesTable([]);
+                }
+            } catch {
+                renderAstatYearlyChargesTable([]);
+            }
         });
         document.getElementById('btn-astat-back')?.addEventListener('click', () => {
             const custLink = document.querySelector('.sidebar-nav .nav-link[data-target="customer-management"]') as HTMLElement | null;

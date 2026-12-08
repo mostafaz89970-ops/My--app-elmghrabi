@@ -668,7 +668,10 @@ body.sidebar-collapsed .user-profile-dropdown.active {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 2rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  min-height: 60px;
+  padding: 0.6rem 1.35rem;
   background-color: var(--card-bg);
   border-bottom: 1px solid var(--border-color);
   position: sticky;
@@ -678,31 +681,95 @@ body.sidebar-collapsed .user-profile-dropdown.active {
 .header-left {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: 0.75rem;
+    min-width: 0;
 }
 #sidebar-toggle {
     background: none;
     border: none;
     cursor: pointer;
     color: var(--text-color);
-    padding: 0.5rem;
+    padding: 0.4rem;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 #sidebar-toggle svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 .main-header h2 {
-    font-size: 1.5rem;
+    font-size: 1.25rem;
+    font-weight: 800;
+    margin: 0;
+    white-space: nowrap;
 }
 .main-header p {
     color: var(--text-color-muted);
-    font-size: 0.9rem;
+    font-size: 0.88rem;
 }
 .header-brand {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    font-weight: 800;
+}
+.header-brand h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}
+.header-actions {
+    margin-right: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.header-actions #btn-meedco-gateway,
+.header-actions #cloud-sync-badge,
+.header-actions #developer-maintenance-btn,
+.header-actions #header-logout-btn {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 0.82rem;
     font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    box-sizing: border-box;
+    line-height: 1;
+}
+.header-actions #meedco-status-text {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.header-actions #dark-mode-toggle,
+.header-actions #user-settings-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background: var(--card-bg);
+    color: var(--text-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+.header-actions #dark-mode-toggle:hover,
+.header-actions #user-settings-btn:hover {
+    background: rgba(148, 163, 184, 0.14);
 }
 
 /*

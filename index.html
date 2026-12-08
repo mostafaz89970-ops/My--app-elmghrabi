@@ -1522,52 +1522,52 @@
         </div>
 
         <!-- أداة تبديل نطاق الفروع والقطاعات للأدمن والمديرين -->
-        <div id="admin-scope-container" style="display: none; align-items: center; gap: 6px; background: rgba(241, 245, 249, 0.95); padding: 4px 10px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
-            <span class="scope-title" style="font-size: 0.82rem; font-weight: bold; color: #1e293b; display: flex; align-items: center; gap: 4px;">
+        <div id="admin-scope-container" style="display: none; align-items: center; gap: 6px; min-height: 34px; background: rgba(241, 245, 249, 0.95); padding: 3px 10px; border-radius: 999px; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+            <span class="scope-title" style="font-size: 0.8rem; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 4px; white-space: nowrap;">
                 <span>🏢</span>
                 <span>النطاق:</span>
             </span>
-            <select id="scope-sector-select" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #94a3b8; font-size: 0.82rem; font-weight: 600; background: #fff; color: #0f172a; cursor: pointer;">
+            <select id="scope-sector-select" style="height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #cbd5e1; font-size: 0.8rem; font-weight: 600; background: #fff; color: #0f172a; cursor: pointer;">
                 <option value="all">🌐 جميع القطاعات</option>
             </select>
-            <select id="scope-general-admin-select" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #94a3b8; font-size: 0.82rem; font-weight: 600; background: #fff; color: #0f172a; cursor: pointer;">
+            <select id="scope-general-admin-select" style="height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #cbd5e1; font-size: 0.8rem; font-weight: 600; background: #fff; color: #0f172a; cursor: pointer;">
                 <option value="all">🏢 جميع الإدارات العامة</option>
             </select>
-            <select id="scope-branch-select" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #94a3b8; font-size: 0.82rem; font-weight: 600; background: #fff; color: #0f172a; cursor: pointer;">
+            <select id="scope-branch-select" style="height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #cbd5e1; font-size: 0.8rem; font-weight: 600; background: #fff; color: #0f172a; cursor: pointer;">
                 <option value="all">🏛️ جميع الإدارات الفرعية / الهندسات</option>
             </select>
         </div>
 
         <!-- شارة نطاق عمل المستخدم العادي -->
-        <div id="user-branch-badge" style="display: none; align-items: center; gap: 6px; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; padding: 4px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: bold;">
+        <div id="user-branch-badge" style="display: none; align-items: center; gap: 6px; height: 34px; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; padding: 0 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; white-space: nowrap;">
             <span>🏢</span>
             <span id="user-branch-text">قطاع شمال المنيا - هندسة بني مزار</span>
         </div>
 
-        <div class="header-actions" style="margin-right: auto; padding-left: 0.5rem; display: flex; align-items: center; gap: 6px;">
+        <div class="header-actions">
 
-            <button type="button" id="btn-meedco-gateway" class="btn" style="display: flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; background: #fef2f2; color: #991b1b; border: 1px solid #ef4444; cursor: pointer; transition: all 0.25s ease;" title="اضغط لفتح بوابة الربط الحي بالمنظومة المركزية MEEDCO">
-                <span id="meedco-status-dot" style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ef4444; flex-shrink: 0;"></span>
+            <button type="button" id="btn-meedco-gateway" class="btn" style="background: #fef2f2; color: #991b1b; border: 1px solid #ef4444; cursor: pointer; transition: all 0.25s ease;" title="اضغط لفتح بوابة الربط الحي بالمنظومة المركزية MEEDCO">
+                <span id="meedco-status-dot" style="display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; flex-shrink: 0;"></span>
                 <span id="meedco-status-text">بوابة الربط الحي MEEDCO</span>
             </button>
 
-            <div id="cloud-sync-badge" class="cloud-sync-badge" style="display: flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: bold; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; cursor: pointer; transition: all 0.3s ease;" title="المزامنة السحابية الفورية المباشرة">
-                <span id="cloud-sync-icon" style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e;"></span>
+            <div id="cloud-sync-badge" class="cloud-sync-badge" style="background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; cursor: pointer; transition: all 0.3s ease;" title="المزامنة السحابية الفورية المباشرة">
+                <span id="cloud-sync-icon" style="display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; flex-shrink: 0;"></span>
                 <span id="cloud-sync-text">مزامنة سحابية لحظية</span>
             </div>
             <button id="dark-mode-toggle" class="btn icon-btn" title="تبديل الوضع">
-                <svg id="dark-mode-icon-sun" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-                <svg id="dark-mode-icon-moon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                <svg id="dark-mode-icon-sun" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                <svg id="dark-mode-icon-moon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
             </button>
             <button id="user-settings-btn" class="btn icon-btn" title="إعدادات الحساب">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
             </button>
-                        <button id="developer-maintenance-btn" class="btn" style="display: none; background-color: #f59e0b; color: #1e293b; padding: 5px 12px; font-size: 0.85rem; font-weight: bold; align-items: center; gap: 5px; border-radius: 6px; border: 1px solid #d97706;" title="وضع الصيانة للمطور">
+            <button id="developer-maintenance-btn" class="btn" style="display: none; background-color: #f59e0b; color: #1e293b; border: 1px solid #d97706;" title="وضع الصيانة للمطور">
                 <span id="dev-maint-icon">🛠️</span>
                 <span id="dev-maint-text">وضع الصيانة</span>
             </button>
-            <button id="header-logout-btn" class="btn" style="background-color: #dc3545; color: white; padding: 5px 10px; font-size: 0.9rem; display: flex; align-items: center;" title="تسجيل الخروج">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 5px;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            <button id="header-logout-btn" class="btn" style="background-color: #dc3545; color: white; border: 1px solid #b91c1c;" title="تسجيل الخروج">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
                 <span class="logout-text">تسجيل الخروج</span>
             </button>
         </div>
@@ -5859,82 +5859,109 @@
                     <div id="astat-search-banner" style="display: none; margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 0.9rem;"></div>
                 </div>
 
-                <!-- Tabs Header -->
-                <div style="display: flex; border-bottom: 2px solid #e2e8f0; margin-bottom: 1.5rem; gap: 8px;">
+                <!-- Tabs Header (MEEDCO 1:1) -->
+                <div style="display: flex; border-bottom: 2px solid #e2e8f0; margin-bottom: 1.5rem; gap: 8px; flex-wrap: wrap;">
                     <button type="button" id="btn-astat-tab-basic" class="btn-astat-tab" style="padding: 12px 24px; font-weight: 800; font-size: 1rem; border: none; background: none; color: #0284c7; border-bottom: 3px solid #0284c7; cursor: pointer; display: flex; align-items: center; gap: 8px;">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
                         <span>بيانات العداد الأساسية</span>
                     </button>
                     <button type="button" id="btn-astat-tab-payments" class="btn-astat-tab" style="padding: 12px 24px; font-weight: 700; font-size: 1rem; border: none; background: none; color: #64748b; cursor: pointer; display: flex; align-items: center; gap: 8px;">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                        <span>بيانات الدفع والعمليات</span>
+                        <span>بيانات الدفع</span>
                     </button>
                 </div>
 
-                <!-- ================= TAB 1: بيانات العداد الأساسية ================= -->
+                <!-- ================= TAB 1: بيانات العداد الأساسية (MEEDCO P2 1:1) ================= -->
                 <div id="astat-panel-basic" style="display: flex; flex-direction: column; gap: 18px;">
-                    
-                    <!-- 1. بطاقة بيانات المشترك -->
+
+                    <!-- 1. بيانات المشترك (22 حقل بنفس ترتيب MEEDCO) -->
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
                         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 10px; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
                             <div style="display: inline-block; background: #e0f2fe; color: #0369a1; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem;">
-                                بيانات المشترك والاشتراك
+                                بيانات المشترك
                             </div>
-                            <div id="astat-account-ref-badge" style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 4px 14px; border-radius: 6px; font-weight: 800; font-family: monospace; font-size: 0.95rem;">
+                            <div id="astat-account-ref-badge" style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 4px 14px; border-radius: 6px; font-weight: 800; font-family: monospace; font-size: 0.92rem;">
                                 مرجع الحساب: <span id="astat-account-ref">-</span>
                             </div>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; font-size: 0.88rem;">
-                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">رقم المشترك (كود الاشتراك)</span><input type="text" id="astat-cust-code" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 800; font-family: monospace; color: #0f172a;"></div>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; font-size: 0.88rem;">
+                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">رقم المشترك</span><input type="text" id="astat-cust-code" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 800; font-family: monospace; color: #0f172a;"></div>
                             <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">اسم المشترك</span><input type="text" id="astat-cust-name" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 800; color: #0284c7;"></div>
                             <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">الإدارة العامة</span><input type="text" id="astat-public-admin" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
                             <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">الإدارة الفرعية</span><input type="text" id="astat-sub-admin" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
 
                             <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">كود المشترك القديم</span><input type="text" id="astat-cust-old-code" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-family: monospace; color: #0f172a;"></div>
                             <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">كود العداد</span><input type="text" id="astat-cust-meter-code" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-family: monospace; color: #0f172a;"></div>
-                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">رقم العداد (الشاسية)</span><input type="text" id="astat-cust-meter-number" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 800; font-family: monospace; color: #0284c7; font-size: 1rem;"></div>
+                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">رقم العداد</span><input type="text" id="astat-cust-meter-number" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 800; font-family: monospace; color: #0284c7; font-size: 0.98rem;"></div>
                             <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">النشاط</span><input type="text" id="astat-cust-activity" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
 
-                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">القدرة التعاقدية (أمبير)</span><input type="text" id="astat-cust-capacity" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
+                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">مرجع الحساب</span><input type="text" id="astat-cust-account-num" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-family: monospace; color: #0f172a;"></div>
+                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">القدرة التعاقدية</span><input type="text" id="astat-cust-capacity" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
                             <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">شركة توريد العداد</span><input type="text" id="astat-cust-company" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
                             <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">نوع العداد</span><input type="text" id="astat-cust-meter-type" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
-                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">موديل العداد</span><input type="text" id="astat-cust-meter-model" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
 
+                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">موديل العداد</span><input type="text" id="astat-cust-meter-model" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
                             <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">وصف المكان</span><input type="text" id="astat-cust-place" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
                             <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">نوع الاشتراك</span><input type="text" id="astat-cust-sub-type" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
                             <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">نوع المشترك</span><input type="text" id="astat-cust-user-type" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
-                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">الرقم القومي</span><input type="text" id="astat-cust-national-id" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-family: monospace; color: #0f172a;"></div>
 
-                            <div style="grid-column: span 2;"><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">العنوان</span><input type="text" id="astat-cust-address" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
-                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">رقم الهاتف</span><input type="text" id="astat-cust-phone" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-family: monospace; color: #0f172a;"></div>
-                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">رقم وتاريخ العقد</span><input type="text" id="astat-cust-contract" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-family: monospace; color: #0f172a;"></div>
+                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">رقم التليفون</span><input type="text" id="astat-cust-phone" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-family: monospace; color: #0f172a;"></div>
+                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">تاريخ التركيب</span><input type="text" id="astat-cust-install-date" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-family: monospace; color: #0f172a;"></div>
+                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">الفني القائم بالتركيب</span><input type="text" id="astat-cust-tech-name" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
+                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">اسم العميل الكودي</span><input type="text" id="astat-cust-cody-name" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
+
+                            <div><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">الرقم القومي العقاري</span><input type="text" id="astat-cust-unit-natid" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-family: monospace; color: #0f172a;"></div>
+                            <div style="grid-column: span 3;"><span style="color: #64748b; display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">العنوان</span><input type="text" id="astat-cust-address" readonly value="-" style="width: 100%; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; font-weight: 700; color: #0f172a;"></div>
                         </div>
                     </div>
 
-                    <!-- 2. استهلاكات الشهور -->
+                    <!-- 2. التلاعبات المدفوعة -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                            <div style="display: inline-block; background: #fee2e2; color: #991b1b; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem;">
+                                التلاعبات المدفوعة
+                            </div>
+                        </div>
+                        <div class="table-responsive" style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: center;">
+                                <thead>
+                                    <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 2px solid #e2e8f0;">
+                                        <th style="padding: 10px;">التلاعب</th>
+                                        <th style="padding: 10px;">التاريخ</th>
+                                        <th style="padding: 10px;">قيمة الغرامة</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="astat-paid-abuses-tbody">
+                                    <tr><td colspan="3" style="padding: 16px; color: #64748b;">لا توجد تلاعبات مدفوعة مسجلة</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 3. استهلاكات الشهور -->
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                             <div style="display: inline-block; background: #fef3c7; color: #b45309; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem;">
                                 استهلاكات الشهور
                             </div>
-                            <span style="color: #64748b; font-size: 0.85rem; font-weight: 600;">سجل استهلاك الطاقة والشرائح المحسوبة شهرياً</span>
+                            <span style="color: #64748b; font-size: 0.85rem; font-weight: 600;">سجل استهلاك الطاقة الشهري الفعلي من MEEDCO</span>
                         </div>
 
-                        <div class="table-responsive" style="overflow-x: auto;">
+                        <div class="table-responsive" style="overflow-x: auto; max-height: 420px; overflow-y: auto;">
                             <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: center;">
-                                <thead>
+                                <thead style="position: sticky; top: 0; z-index: 2;">
                                     <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 2px solid #e2e8f0;">
-                                        <th style="padding: 10px;">سنة</th>
-                                        <th style="padding: 10px;">شهر</th>
-                                        <th style="padding: 10px;">الاستهلاك الفعال (KWh)</th>
+                                        <th style="padding: 10px;">السنة</th>
+                                        <th style="padding: 10px;">الشهر</th>
+                                        <th style="padding: 10px;">الاستهلاك الفعال</th>
                                         <th style="padding: 10px;">الاستهلاك الغير فعال</th>
                                         <th style="padding: 10px;">الاستهلاك بالجنيه</th>
-                                        <th style="padding: 10px;">خدمة العملاء</th>
+                                        <th style="padding: 10px;">قيمة خدمة العملاء</th>
                                         <th style="padding: 10px;">الرصيد المتبقي</th>
-                                        <th style="padding: 10px;">أقصى حمل (أمبير)</th>
-                                        <th style="padding: 10px;">أقصى حمل (KW)</th>
-                                        <th style="padding: 10px;">معامل القدرة</th>
+                                        <th style="padding: 10px;">أقصى حمل بالأمبير</th>
+                                        <th style="padding: 10px;">أقصى حمل KW</th>
+                                        <th style="padding: 10px;">معامل القدرة الشهري</th>
                                     </tr>
                                 </thead>
                                 <tbody id="astat-consumptions-tbody">
@@ -5944,122 +5971,371 @@
                         </div>
                     </div>
 
-                    <!-- 3. بيانات آخر قراءة للعداد -->
+                    <!-- 4. بيانات آخر قراءة للعداد (عمود أيمن + عمود أيسر بنفس ترتيب MEEDCO) -->
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
                         <div style="display: inline-block; background: #e0e7ff; color: #3730a3; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem; margin-bottom: 14px;">
                             بيانات آخر قراءة للعداد
                         </div>
 
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; font-size: 0.88rem;">
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">تاريخ العداد</span><strong id="astat-read-date" style="color: #0f172a;">-</strong></div>
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">مستوى البطارية</span><strong id="astat-read-battery" style="color: #047857;">-</strong></div>
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">الرصيد المتبقي</span><strong id="astat-read-balance" style="color: #047857; font-family: monospace;">-</strong></div>
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">قيمة آخر شحنة</span><strong id="astat-read-last-charge" style="font-family: monospace;">-</strong></div>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; align-items: start;">
+                            <!-- العمود الأيمن + آخر ثلاث أحداث -->
+                            <div style="display: flex; flex-direction: column; gap: 14px;">
+                                <table style="width: 100%; border-collapse: collapse; font-size: 0.87rem;">
+                                    <tbody>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569; width: 55%;">تاريخ العداد</td><td id="astat-read-date" style="padding: 8px 10px; font-weight: 800; font-family: monospace; color: #0f172a;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">الرصيد المتبقي</td><td id="astat-read-balance" style="padding: 8px 10px; font-weight: 800; font-family: monospace; color: #047857;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">الشريحة الحالية</td><td id="astat-read-tier" style="padding: 8px 10px; font-weight: 800;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">الرصيد بال KW</td><td id="astat-read-kw" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">مديونية العداد</td><td id="astat-read-debt" style="padding: 8px 10px; font-weight: 800; font-family: monospace; color: #dc2626;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">حالة الموصل</td><td id="astat-read-relay" style="padding: 8px 10px; font-weight: 800; color: #16a34a;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">حالة البطارية</td><td id="astat-read-battery" style="padding: 8px 10px; font-weight: 800; color: #047857;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">الإستهلاك الإجمالي بالكيلووات</td><td id="astat-read-total-kwh" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">الاستهلاك العكسي</td><td id="astat-read-reverse" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">استهلاك الشهر السابق</td><td id="astat-read-last-month" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">استهلاك اخر ساعة</td><td id="astat-read-last-hour" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">استهلاك اخر اسبوع</td><td id="astat-read-last-week" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">قيمة الاستهلاك المدين</td><td id="astat-read-debit-cons" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">معامل القدرة الشهرى</td><td id="astat-read-pf" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                    </tbody>
+                                </table>
 
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">الشريحة الحالية</span><strong id="astat-read-tier">-</strong></div>
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">الرصيد بالـ KW</span><strong id="astat-read-kw" style="font-family: monospace;">-</strong></div>
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">أقصى قدرة (أمبير)</span><strong id="astat-read-max-cap">-</strong></div>
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">مديونية العداد</span><strong id="astat-read-debt" style="color: #dc2626; font-family: monospace;">-</strong></div>
-
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">حالة الموصل (الريلاي)</span><strong id="astat-read-relay" style="color: #16a34a;">-</strong></div>
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">أقصى قدرة كيلو وات</span><strong id="astat-read-max-kw">-</strong></div>
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">الاستهلاك الإجمالي (KWh)</span><strong id="astat-read-total-kwh" style="font-family: monospace;">-</strong></div>
-                            <div style="background: #f8fafc; border: 1px solid #f1f5f9; padding: 10px 14px; border-radius: 8px;"><span style="color: #64748b; display: block; font-size: 0.78rem;">فاتورة الشهر السابق</span><strong id="astat-read-prev-bill" style="font-family: monospace;">-</strong></div>
-                        </div>
-                    </div>
-
-                    <!-- 4. آخر ثلاث أحداث وآخر ثلاث فنيين -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px;">
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
-                            <div style="font-weight: 800; color: #0f172a; margin-bottom: 12px; font-size: 0.95rem; display: flex; align-items: center; gap: 6px;">
-                                <span style="display: inline-block; width: 4px; height: 16px; background: #dc2626; border-radius: 2px;"></span>
-                                آخر ثلاث أحداث تمت على العداد (التلاعبات)
+                                <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px;">
+                                    <div style="font-weight: 800; color: #0f172a; margin-bottom: 10px; font-size: 0.92rem; display: flex; align-items: center; gap: 6px;">
+                                        <span style="display: inline-block; width: 4px; height: 16px; background: #dc2626; border-radius: 2px;"></span>
+                                        آخر ثلاث أحداث تمت على العداد
+                                    </div>
+                                    <div class="table-responsive" style="overflow-x: auto;">
+                                        <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: center;">
+                                            <thead>
+                                                <tr style="background: #f8fafc; font-weight: 700; border-bottom: 1px solid #e2e8f0;">
+                                                    <th style="padding: 8px;">اسم الحدث</th>
+                                                    <th style="padding: 8px;">تاريخ الحدث</th>
+                                                    <th style="padding: 8px;">القائم بإزالة الحدث</th>
+                                                    <th style="padding: 8px;">تاريخ إزالة الحدث</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="astat-events-tbody">
+                                                <tr><td colspan="4" style="padding: 12px; color: #64748b;">لا توجد أحداث مسجلة</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
                             </div>
-                            <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: center;">
-                                <thead>
-                                    <tr style="background: #f8fafc; font-weight: 700; border-bottom: 1px solid #e2e8f0;">
-                                        <th style="padding: 8px;">اسم الحدث</th>
-                                        <th style="padding: 8px;">تاريخ الحدث</th>
-                                        <th style="padding: 8px;">تاريخ الإزالة</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="astat-events-tbody">
-                                    <tr><td colspan="3" style="padding: 12px; color: #64748b;">لا توجد تلاعبات مسجلة</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
 
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
-                            <div style="font-weight: 800; color: #0f172a; margin-bottom: 12px; font-size: 0.95rem; display: flex; align-items: center; gap: 6px;">
-                                <span style="display: inline-block; width: 4px; height: 16px; background: #0284c7; border-radius: 2px;"></span>
-                                آخر ثلاث فنيين قاموا بعمليات على العداد
+                            <!-- العمود الأيسر + آخر ثلاث فنيين -->
+                            <div style="display: flex; flex-direction: column; gap: 14px;">
+                                <table style="width: 100%; border-collapse: collapse; font-size: 0.87rem;">
+                                    <tbody>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569; width: 55%;">مستوى البطارية</td><td id="astat-read-battery-left" style="padding: 8px 10px; font-weight: 800; color: #047857;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">قيمة اخر شحنة</td><td id="astat-read-last-charge" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">اقصي حمل حالي بالامبير (اقصى قدرة)</td><td id="astat-read-max-amp" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">تاريخ اقصى حمل بالامبير</td><td id="astat-read-max-amp-date" style="padding: 8px 10px; font-weight: 700; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">اقصي حمل حالي بال KW (اقصى قدرة كيلو وات)</td><td id="astat-read-max-kw" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">تاريخ اقصى حمل بال KW</td><td id="astat-read-max-kw-date" style="padding: 8px 10px; font-weight: 700; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">فاتورة الشهر السابق</td><td id="astat-read-prev-bill" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">اقصى حمل حالي بالامبير للشهر السابق</td><td id="astat-read-prev-max-amp" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">تاريخ اقصى حمل امبير للشهر السابق</td><td id="astat-read-prev-max-amp-date" style="padding: 8px 10px; font-weight: 700; font-family: monospace;">-</td></tr>
+                                        <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 8px 10px; font-weight: 700; color: #475569;">اقصى حمل حالي بال KW للشهر السابق</td><td id="astat-read-prev-max-kw" style="padding: 8px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                        <tr><td style="padding: 8px 10px; font-weight: 700; color: #475569;">تاريخ اقصى حمل KW للشهر السابق</td><td id="astat-read-prev-max-kw-date" style="padding: 8px 10px; font-weight: 700; font-family: monospace;">-</td></tr>
+                                    </tbody>
+                                </table>
+
+                                <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px;">
+                                    <div style="font-weight: 800; color: #0f172a; margin-bottom: 10px; font-size: 0.92rem; display: flex; align-items: center; gap: 6px;">
+                                        <span style="display: inline-block; width: 4px; height: 16px; background: #0284c7; border-radius: 2px;"></span>
+                                        آخر ثلاث فنيين قاموا بعمليات على العداد
+                                    </div>
+                                    <div class="table-responsive" style="overflow-x: auto;">
+                                        <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: center;">
+                                            <thead>
+                                                <tr style="background: #f8fafc; font-weight: 700; border-bottom: 1px solid #e2e8f0;">
+                                                    <th style="padding: 8px;">الاسم</th>
+                                                    <th style="padding: 8px;">تاريخ العملية</th>
+                                                    <th style="padding: 8px;">الإدارة التابع لها</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="astat-techs-tbody">
+                                                <tr><td colspan="3" style="padding: 12px; color: #64748b;">لا توجد عمليات فنية مسجلة</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
                             </div>
-                            <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: center;">
-                                <thead>
-                                    <tr style="background: #f8fafc; font-weight: 700; border-bottom: 1px solid #e2e8f0;">
-                                        <th style="padding: 8px;">الاسم</th>
-                                        <th style="padding: 8px;">تاريخ العملية</th>
-                                        <th style="padding: 8px;">الإدارة التابع لها</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="astat-techs-tbody">
-                                    <tr><td colspan="3" style="padding: 12px; color: #64748b;">لا توجد عمليات فنية مسجلة</td></tr>
-                                </tbody>
-                            </table>
                         </div>
                     </div>
 
                     <!-- 5. بيانات آخر شحنة على النظام -->
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
                         <div style="display: inline-block; background: #dcfce7; color: #166534; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; margin-bottom: 12px;">
-                            بيانات آخر شحنة مسجلة على النظام
+                            بيانات آخر شحنة على النظام
                         </div>
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; font-size: 0.88rem; text-align: center;">
-                            <div style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #f1f5f9;"><span style="display: block; color: #64748b; font-size: 0.78rem;">قيمة الشحنة</span><strong id="astat-last-charge-val" style="font-family: monospace; font-size: 1rem; color: #0f172a;">-</strong></div>
-                            <div style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #f1f5f9;"><span style="display: block; color: #64748b; font-size: 0.78rem;">صافي الشحنة</span><strong id="astat-last-charge-net" style="font-family: monospace; font-size: 1rem; color: #16a34a;">-</strong></div>
-                            <div style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #f1f5f9;"><span style="display: block; color: #64748b; font-size: 0.78rem;">رقم الشحنة</span><strong id="astat-last-charge-seq" style="color: #0284c7; font-family: monospace;">-</strong></div>
-                            <div style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #f1f5f9;"><span style="display: block; color: #64748b; font-size: 0.78rem;">الشحن من خلال</span><strong id="astat-last-charge-channel">-</strong></div>
-                            <div style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #f1f5f9;"><span style="display: block; color: #64748b; font-size: 0.78rem;">تاريخ آخر شحنة</span><strong id="astat-last-charge-date" style="font-family: monospace;">-</strong></div>
-                            <div style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #f1f5f9;"><span style="display: block; color: #64748b; font-size: 0.78rem;">الرصيد بعد الشحن</span><strong id="astat-last-charge-balance" style="color: #047857; font-family: monospace;">-</strong></div>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem;">
+                                <tbody>
+                                    <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 9px 10px; font-weight: 700; color: #475569; width: 50%;">قيمة شحنة</td><td id="astat-last-charge-val" style="padding: 9px 10px; font-weight: 800; font-family: monospace; color: #0f172a;">-</td></tr>
+                                    <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 9px 10px; font-weight: 700; color: #475569;">صافي الشحنة</td><td id="astat-last-charge-net" style="padding: 9px 10px; font-weight: 800; font-family: monospace; color: #16a34a;">-</td></tr>
+                                    <tr><td style="padding: 9px 10px; font-weight: 700; color: #475569;">رقم الشحنة</td><td id="astat-last-charge-seq" style="padding: 9px 10px; font-weight: 800; font-family: monospace; color: #0284c7;">-</td></tr>
+                                </tbody>
+                            </table>
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem;">
+                                <tbody>
+                                    <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 9px 10px; font-weight: 700; color: #475569; width: 50%;">تاريخ آخر شحنة</td><td id="astat-last-charge-date" style="padding: 9px 10px; font-weight: 800; font-family: monospace;">-</td></tr>
+                                    <tr style="border-bottom: 1px solid #f1f5f9; background: #f8fafc;"><td style="padding: 9px 10px; font-weight: 700; color: #475569;">الشحن تم من خلال</td><td id="astat-last-charge-channel" style="padding: 9px 10px; font-weight: 700;">-</td></tr>
+                                    <tr><td style="padding: 9px 10px; font-weight: 700; color: #475569;">الرصيد الحالي بعد الشحن</td><td id="astat-last-charge-balance" style="padding: 9px 10px; font-weight: 800; font-family: monospace; color: #047857;">-</td></tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
 
                 </div>
 
-                <!-- ================= TAB 2: بيانات الدفع والعمليات ================= -->
-                <div id="astat-panel-payments" style="display: none; flex-direction: column; gap: 14px;">
-                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 12px; margin-bottom: 14px;">
-                            <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px;">
-                                <span style="display: inline-block; width: 4px; height: 18px; background: #0284c7; border-radius: 2px;"></span>
-                                سجل وعمليات الشحن والسداد المسجلة
-                            </h3>
-                            <span id="astat-moves-badge" style="background: #f1f5f9; color: #475569; font-weight: 800; font-size: 0.85rem; padding: 4px 12px; border-radius: 20px; border: 1px solid #e2e8f0;">
-                                إجمالي العمليات: <strong id="astat-moves-count">0</strong>
-                            </span>
-                        </div>
+                <!-- ================= TAB 2: بيانات الدفع (MEEDCO Y2 1:1 - 9 جداول) ================= -->
+                <div id="astat-panel-payments" style="display: none; flex-direction: column; gap: 16px;">
 
+                    <!-- 1. شحنات المشترك (مع فلتر السنة) -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 10px; margin-bottom: 12px;">
+                            <div style="display: inline-block; background: #e0f2fe; color: #0369a1; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem;">
+                                شحنات المشترك
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <label for="astat-charges-year" style="font-weight: 700; font-size: 0.88rem; color: #334155;">السنة:</label>
+                                <select id="astat-charges-year" style="padding: 5px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 700; font-family: monospace; background: #f8fafc; color: #0f172a; cursor: pointer;">
+                                    <option value="2026">2026</option>
+                                    <option value="2025">2025</option>
+                                    <option value="2024">2024</option>
+                                    <option value="2023">2023</option>
+                                    <option value="2022">2022</option>
+                                    <option value="2021">2021</option>
+                                    <option value="2020">2020</option>
+                                </select>
+                            </div>
+                        </div>
                         <div class="table-responsive" style="overflow-x: auto;">
-                            <table style="width: 100%; border-collapse: collapse; text-align: right; font-size: 0.92rem;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: center;">
                                 <thead>
-                                    <tr style="background: #0f172a; color: #ffffff; font-weight: 800;">
-                                        <th style="padding: 10px 12px; border: 1px solid #1e293b;">رقم العداد</th>
-                                        <th style="padding: 10px 12px; border: 1px solid #1e293b;">نوع الحركة</th>
-                                        <th style="padding: 10px 12px; border: 1px solid #1e293b; text-align: center;">قيمة الشحن</th>
-                                        <th style="padding: 10px 12px; border: 1px solid #1e293b;">رقم الإيصال</th>
-                                        <th style="padding: 10px 12px; border: 1px solid #1e293b;">تاريخ الحركة</th>
-                                        <th style="padding: 10px 12px; border: 1px solid #1e293b;">مركز الشحن</th>
-                                        <th style="padding: 10px 12px; border: 1px solid #1e293b;">اسم المشغل</th>
-                                        <th style="padding: 10px 12px; border: 1px solid #1e293b; text-align: center;">حالة الشحن</th>
-                                        <th style="padding: 10px 12px; border: 1px solid #1e293b; text-align: center; width: 140px;">الإجراءات</th>
+                                    <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 2px solid #e2e8f0;">
+                                        <th style="padding: 10px;">الشهر</th>
+                                        <th style="padding: 10px;">إجمالي قيمة الشحن خلال الشهر</th>
                                     </tr>
                                 </thead>
-                                <tbody id="astat-payments-tbody">
-                                    <tr><td colspan="9" style="padding: 24px; text-align: center; color: #64748b;">يرجى البحث عن مشترك لعرض سجل الشحن والمدفوعات.</td></tr>
+                                <tbody id="astat-yearly-charges-tbody">
+                                    <tr><td colspan="2" style="padding: 16px; color: #64748b;">لا توجد شحنات سنوية مسجلة</td></tr>
                                 </tbody>
                             </table>
                         </div>
                     </div>
+
+                    <!-- 2. مديونيات المشترك -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: inline-block; background: #fee2e2; color: #991b1b; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem; margin-bottom: 12px;">
+                            مديونيات المشترك
+                        </div>
+                        <div class="table-responsive" style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.86rem; text-align: center;">
+                                <thead>
+                                    <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 2px solid #e2e8f0;">
+                                        <th style="padding: 9px;">التاريخ</th>
+                                        <th style="padding: 9px;">اسم الدين</th>
+                                        <th style="padding: 9px;">المبلغ الكلي</th>
+                                        <th style="padding: 9px;">القسط الشهري</th>
+                                        <th style="padding: 9px;">عدد الأقساط المدفوعة</th>
+                                        <th style="padding: 9px;">المبلغ المتبقي</th>
+                                        <th style="padding: 9px;">المبلغ المدفوع</th>
+                                        <th style="padding: 9px;">عدد الأقساط</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="astat-debits-tbody">
+                                    <tr><td colspan="8" style="padding: 16px; color: #64748b;">لا توجد مديونيات مسجلة</td></tr>
+                                </tbody>
+                                <tfoot id="astat-debits-tfoot" style="background: #f1f5f9; font-weight: 800;"></tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 3. دفعات المشترك -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: inline-block; background: #dcfce7; color: #166534; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem; margin-bottom: 12px;">
+                            دفعات المشترك
+                        </div>
+                        <div class="table-responsive" style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.86rem; text-align: center;">
+                                <thead>
+                                    <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 2px solid #e2e8f0;">
+                                        <th style="padding: 9px;">التاريخ</th>
+                                        <th style="padding: 9px;">المبلغ الكلي</th>
+                                        <th style="padding: 9px;">المبلغ المدفوع</th>
+                                        <th style="padding: 9px;">المبلغ المتبقي</th>
+                                        <th style="padding: 9px;">عدد الأقساط</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="astat-credits-tbody">
+                                    <tr><td colspan="5" style="padding: 16px; color: #64748b;">لا توجد دفعات مسجلة</td></tr>
+                                </tbody>
+                                <tfoot id="astat-credits-tfoot" style="background: #f1f5f9; font-weight: 800;"></tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 4. الشيكات/أذونات المشترك -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: inline-block; background: #f3e8ff; color: #6b21a8; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem; margin-bottom: 12px;">
+                            الشيكات/أذونات المشترك
+                        </div>
+                        <div class="table-responsive" style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.86rem; text-align: center;">
+                                <thead>
+                                    <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 2px solid #e2e8f0;">
+                                        <th style="padding: 9px;">النوع</th>
+                                        <th style="padding: 9px;">القيمة</th>
+                                        <th style="padding: 9px;">المستخدم</th>
+                                        <th style="padding: 9px;">الباقي</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="astat-cheques-tbody">
+                                    <tr><td colspan="4" style="padding: 16px; color: #64748b;">لا توجد شيكات أو أذونات مسجلة</td></tr>
+                                </tbody>
+                                <tfoot id="astat-cheques-tfoot" style="background: #f1f5f9; font-weight: 800;"></tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 5. المعاملات المالية -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 12px; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+                            <h3 style="margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px;">
+                                <span style="display: inline-block; width: 4px; height: 18px; background: #0284c7; border-radius: 2px;"></span>
+                                المعاملات المالية
+                            </h3>
+                            <span id="astat-moves-badge" style="background: #f1f5f9; color: #475569; font-weight: 800; font-size: 0.85rem; padding: 4px 12px; border-radius: 20px; border: 1px solid #e2e8f0;">
+                                إجمالي المعاملات: <strong id="astat-moves-count">0</strong>
+                            </span>
+                        </div>
+
+                        <div class="table-responsive" style="overflow-x: auto; max-height: 460px; overflow-y: auto;">
+                            <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 0.84rem;">
+                                <thead style="position: sticky; top: 0; z-index: 2;">
+                                    <tr style="background: #0f172a; color: #ffffff; font-weight: 800;">
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">رقم الإيصال</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">التاريخ</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">صافي قيمة الشحن</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">رسوم</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">مديونيات المشترك</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">دفعات المشترك</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">غرامة تلاعب</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">المبلغ المدفوع</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">محطة البيع</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">اسم المستخدم</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">حالة الشحن</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">نوع الشحنة</th>
+                                        <th style="padding: 9px 10px; border: 1px solid #1e293b;">إيصال</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="astat-payments-tbody">
+                                    <tr><td colspan="13" style="padding: 24px; text-align: center; color: #64748b;">يرجى البحث عن مشترك لعرض المعاملات المالية.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 6. الشحنات المُلغاة -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: inline-block; background: #fef2f2; color: #b91c1c; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem; margin-bottom: 12px;">
+                            الشحنات المُلغاة
+                        </div>
+                        <div class="table-responsive" style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: center;">
+                                <thead>
+                                    <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 2px solid #e2e8f0;">
+                                        <th style="padding: 8px;">التاريخ</th>
+                                        <th style="padding: 8px;">صافي قيمة الشحن</th>
+                                        <th style="padding: 8px;">رسوم</th>
+                                        <th style="padding: 8px;">مديونيات المشترك</th>
+                                        <th style="padding: 8px;">دفعات المشترك</th>
+                                        <th style="padding: 8px;">غرامة تلاعب</th>
+                                        <th style="padding: 8px;">المبلغ المدفوع</th>
+                                        <th style="padding: 8px;">محطة البيع</th>
+                                        <th style="padding: 8px;">اسم المستخدم</th>
+                                        <th style="padding: 8px;">تاريخ الإلغاء</th>
+                                        <th style="padding: 8px;">اسم القائم بالإلغاء</th>
+                                        <th style="padding: 8px;">نوع الإلغاء</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="astat-cancelled-charges-tbody">
+                                    <tr><td colspan="12" style="padding: 16px; color: #64748b;">لا توجد شحنات ملغاة</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 7. دمغة الاستهلاك -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: inline-block; background: #fef3c7; color: #b45309; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem; margin-bottom: 12px;">
+                            دمغة الاستهلاك
+                        </div>
+                        <div class="table-responsive" style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.86rem; text-align: center;">
+                                <thead>
+                                    <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 2px solid #e2e8f0;">
+                                        <th style="padding: 9px;">السنة</th>
+                                        <th style="padding: 9px;">الشهر</th>
+                                        <th style="padding: 9px;">قيمة الدمغة</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="astat-consumption-fees-tbody">
+                                    <tr><td colspan="3" style="padding: 16px; color: #64748b;">لا توجد بيانات دمغة استهلاك</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 8. الكروت المستبدلة -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: inline-block; background: #e0f2fe; color: #0369a1; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem; margin-bottom: 12px;">
+                            الكروت المستبدلة
+                        </div>
+                        <div class="table-responsive" style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.86rem; text-align: center;">
+                                <thead>
+                                    <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 2px solid #e2e8f0;">
+                                        <th style="padding: 9px;">التاريخ</th>
+                                        <th style="padding: 9px;">القيمة</th>
+                                        <th style="padding: 9px;">نوع الكارت</th>
+                                        <th style="padding: 9px;">اسم المستخدم</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="astat-replaced-cards-tbody">
+                                    <tr><td colspan="4" style="padding: 16px; color: #64748b;">لا توجد كروت مستبدلة مسجلة</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 9. التسويات (جدولة) -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: inline-block; background: #f1f5f9; color: #334155; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem; margin-bottom: 12px;">
+                            التسويات (جدولة)
+                        </div>
+                        <div class="table-responsive" style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.86rem; text-align: center;">
+                                <thead>
+                                    <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 2px solid #e2e8f0;">
+                                        <th style="padding: 9px;">رقم المشترك</th>
+                                        <th style="padding: 9px;">رقم الإيصال</th>
+                                        <th style="padding: 9px;">المبلغ المدفوع</th>
+                                        <th style="padding: 9px;">اسم المستخدم</th>
+                                        <th style="padding: 9px;">رقم إذن الدفع</th>
+                                        <th style="padding: 9px;">رقم الشيك</th>
+                                        <th style="padding: 9px;">عدد الأقساط</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="astat-debt-adjusting-tbody">
+                                    <tr><td colspan="7" style="padding: 16px; color: #64748b;">لا توجد تسويات مسجلة</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
                 </div>
 
             </div>

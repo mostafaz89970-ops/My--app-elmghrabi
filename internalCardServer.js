@@ -128,13 +128,99 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
-            // 7.2.1 Customer Full Account Statement (كشف حساب مشترك - MEEDCO 1:1)
+            // 7.2.1 Customer Full Account Statement (كشف حساب مشترك - MEEDCO AccountStatement 1:1)
             if (pathname === '/api/customer/account-statement') {
                 const term = url.searchParams.get('term') || url.searchParams.get('code') || url.searchParams.get('customerId') || url.searchParams.get('q');
                 const body = await getBody();
                 const searchTerm = term || body.term || body.code || body.customerId || body.q;
-                
+
                 try {
+                    const unifiedClient = require('./unifiedCardClient');
+                    const cleanStr = (v, fallback = '-') => {
+                        if (v === null || v === undefined) return fallback;
+                        const s = String(v).trim();
+                        return s !== '' ? s : fallback;
+                    };
+
+                    // 1. الاستدعاء الرسمي المباشر من MEEDCO: GET /Customer/AccountStatement/{id}
+                    if (unifiedClient && typeof unifiedClient.getAccountStatementLive === 'function') {
+                        const liveStmt = await unifiedClient.getAccountStatementLive(searchTerm);
+                        if (liveStmt && liveStmt.success && liveStmt.data) {
+                            const md = liveStmt.data.meterData || {};
+                            const pd = liveStmt.data.paymentData || {};
+                            const cr = md.customerReadData || {};
+                            const mm = md.meterMainData || {};
+                            const cc = md.customerCharge || {};
+                            const ft = Array.isArray(pd.financialTransactions) ? pd.financialTransactions : [];
+
+                            const compatMoves = ft.map((t, idx) => ({
+                                id: t.chargeNumber || (idx + 1),
+                                meterNumber: cleanStr(cr.meterNumber || cr.codeNumber, searchTerm),
+                                changeType: cleanStr(t.chargeType, 'شحن كارت'),
+                                chargeValue: Number(t.price ?? t.netCharge ?? 0),
+                                netCharge: Number(t.netCharge ?? 0),
+                                fees: Number(t.fees ?? 0),
+                                debit: Number(t.debit ?? 0),
+                                credit: Number(t.credit ?? 0),
+                                abuse: Number(t.abuse ?? 0),
+                                recieptNumber: cleanStr(t.chargeNumber),
+                                moveDate: cleanStr(t.chargeDate),
+                                rechargeCenterCode: cleanStr(t.rechargeCenter, cr.subAdministrationName || '-'),
+                                changerName: cleanStr(t.userName),
+                                status: cleanStr(t.chargeStatus, 'ناجح'),
+                                isCharging: true
+                            }));
+
+                            const unifiedCustomer = {
+                                id: liveStmt.customerId,
+                                code: cleanStr(cr.code, searchTerm),
+                                name: cleanStr(cr.name),
+                                address: cleanStr(cr.address),
+                                oldCode: cleanStr(cr.oldCode),
+                                codeNumber: cleanStr(cr.codeNumber),
+                                meterNumber: cleanStr(cr.meterNumber || cr.codeNumber, searchTerm),
+                                unitNationalId: cleanStr(cr.unitNationalId),
+                                publicAdministrationName: cleanStr(cr.publicAdministrationName),
+                                subAdministrationName: cleanStr(cr.subAdministrationName),
+                                activityName: cleanStr(cr.activityName),
+                                accountNumberReferenceCustomer: cleanStr(cr.accountNumber),
+                                initialCapacity: cr.initialCapacityAmpire ?? null,
+                                initialCapacityAndMethod: cr.initialCapacityAmpire != null ? `${cr.initialCapacityAmpire} أمبير` : '-',
+                                meterCompanyName: cleanStr(cr.meterCompanyName),
+                                meterModel: cleanStr(cr.meterId),
+                                meterSingleOrTripple: cleanStr(cr.singleOrTipple),
+                                placeDescriptionName: cleanStr(cr.placeDescription),
+                                subscriptionType: cleanStr(cr.subscriptionType),
+                                customerTypeName: cleanStr(cr.customerType),
+                                phoneNumber: cleanStr(cr.phoneNumber),
+                                installationDate: cleanStr(cr.installationDate),
+                                installationTechnicianName: cleanStr(cr.techName),
+                                codyName: cleanStr(cr.codyName),
+                                cardId: cleanStr(cr.cardId),
+                                lastReadDate: cleanStr(mm.meterDate, ''),
+                                currentBalance: mm.cashBalance ?? null,
+                                chargeSequence: cc.chargeNumber ?? null,
+                                totalCharges: cc.balanceAfterCharge ?? compatMoves.reduce((s, m) => s + Number(m.chargeValue || 0), 0),
+                                movesCount: compatMoves.length,
+                                meterMoves: compatMoves,
+                                meterData: md,
+                                paymentData: pd
+                            };
+
+                            res.writeHead(200);
+                            res.end(JSON.stringify({
+                                success: true,
+                                source: 'meedco_account_statement',
+                                customerId: liveStmt.customerId,
+                                meterData: md,
+                                paymentData: pd,
+                                data: unifiedCustomer
+                            }));
+                            return;
+                        }
+                    }
+
+                    // 2. مسار احتياطي من الحركات وتفاصيل الشحن عند تعذر AccountStatement المباشر
                     const [movRes, chgRes] = await Promise.allSettled([
                         nativeEngine.getCustomerMeterMovements(searchTerm),
                         nativeEngine.getCustomerChargingDetails(searchTerm)
@@ -159,32 +245,25 @@ function startInternalServer(port = 5002) {
                         48: 'حكومي',
                         49: 'كبار مشتركين'
                     };
-                    const cleanStr = (v, fallback = '-') => {
-                        if (v === null || v === undefined) return fallback;
-                        const s = String(v).trim();
-                        return s !== '' ? s : fallback;
-                    };
                     const cTypeId = chgCustomer?.customerTypeId ?? movData?.accountNumberCustomer?.customerType;
                     const resolvedCustomerType = cleanStr(chgCustomer?.customerTypeName, '') || (cTypeId != null ? (CUSTOMER_TYPE_NAMES[Number(cTypeId)] || '-') : '-');
+                    let moves = Array.isArray(movData?.meterMoves) ? [...movData.meterMoves] : [];
+                    moves.sort((a, b) => (new Date(b.moveDate || 0).getTime() || 0) - (new Date(a.moveDate || 0).getTime() || 0));
 
-                    // دمج البيانات الفعلية فقط من كلا المصدرين دون حقن قيم وهمية
-                    const unifiedCustomer = {
+                    const fallbackCustomer = {
                         id: chgCustomer?.id || movData?.id || searchTerm,
                         code: cleanStr(chgCustomer?.code || movData?.code, searchTerm),
                         name: cleanStr(chgCustomer?.name || movData?.name),
-                        nationalId: cleanStr(chgCustomer?.nationalId || movData?.nationalId),
                         address: cleanStr(chgCustomer?.address || movData?.address),
                         oldCode: cleanStr(chgCustomer?.oldCode || movData?.oldCode),
                         codeNumber: cleanStr(chgCustomer?.codeNumber || movData?.codeNumber),
                         meterNumber: cleanStr(chgCustomer?.meterNumber || movData?.meterNumber || movData?.codeNumber, searchTerm),
                         unitNationalId: cleanStr(chgCustomer?.unitNationalId || movData?.unitNationalId),
-                        sectorName: cleanStr(chgCustomer?.sectorName || movData?.sectorName),
                         publicAdministrationName: cleanStr(chgCustomer?.publicAdministrationName || movData?.publicAdministrationName),
                         subAdministrationName: cleanStr(chgCustomer?.subAdministrationName || movData?.subAdministrationName),
                         activityName: cleanStr(chgCustomer?.activityName || movData?.activityName),
-                        accountNumberReferenceCustomer: cleanStr(chgCustomer?.accountNumberReferenceCustomer || movData?.accountNumberCustomerFormatted || (typeof movData?.accountNumberCustomer === 'string' ? movData.accountNumberCustomer : '')),
+                        accountNumberReferenceCustomer: cleanStr(chgCustomer?.accountNumberReferenceCustomer || movData?.accountNumberCustomerFormatted),
                         initialCapacity: chgCustomer?.initialCapacity ?? chgCustomer?.permissibleCurrent ?? null,
-                        initialCapacityAndMethod: cleanStr(chgCustomer?.initialCapacityAndMethod, ''),
                         meterCompanyName: cleanStr(chgCustomer?.meterCompanyName),
                         meterModel: cleanStr(chgCustomer?.meterModel || chgCustomer?.meterName),
                         meterSingleOrTripple: cleanStr(chgCustomer?.meterSingleOrTripple),
@@ -192,71 +271,23 @@ function startInternalServer(port = 5002) {
                         subscriptionType: cleanStr(chgCustomer?.subscriptionType),
                         customerTypeName: resolvedCustomerType,
                         phoneNumber: cleanStr(chgCustomer?.phoneNumber),
-                        contractNumber: chgCustomer?.contractNumber ? `${chgCustomer.contractNumber}${chgCustomer.contractYear ? ` (${chgCustomer.contractYear})` : ''}` : '-',
-                        contractDate: chgCustomer?.contractDate || chgCustomer?.installationDate || '-',
                         installationDate: cleanStr(chgCustomer?.installationDate),
                         installationTechnicianName: cleanStr(chgCustomer?.installationTechnicianName, ''),
+                        codyName: cleanStr(chgCustomer?.codySecondName),
                         lastReadDate: cleanStr(chgCustomer?.lastReadDate, ''),
-                        lastChargeDate: cleanStr(chgCustomer?.lastChargeDate, ''),
                         chargeSequence: chgCustomer?.chargeSequence ?? null,
-                        chargeSequenceOnMeter: chgCustomer?.chargeSequenceOnMeter ?? null,
-                        currentBalance: chgCustomer?.currentBalance ?? null,
-                        meterTotalDebit: chgCustomer?.meterTotalDebit ?? null,
                         totalCharges: movData?.totalCharges ?? chgCustomer?.totalRechargeAmount ?? null,
-                        totalRechargeAmountOnMeter: movData?.totalRechargeAmountOnMeter ?? chgCustomer?.totalMeterRechargeAmount ?? null,
-                        financials: chgData?.financials || null,
-                        meterMoves: []
+                        movesCount: moves.length,
+                        meterMoves: moves,
+                        financials: chgData?.financials || null
                     };
-
-                    // الحركات الفعلية من MEEDCO أولاً، ولا نرجع للكاش المحلي إلا عند غياب بيانات MEEDCO
-                    let moves = Array.isArray(movData?.meterMoves) ? [...movData.meterMoves] : [];
-                    if (!movData && moves.length === 0) {
-                        try {
-                            const cs = (typeof nativeEngine.getCardStore === 'function') ? nativeEngine.getCardStore() : null;
-                            if (cs && cs.cards) {
-                                const cardMatch = Object.values(cs.cards).find(c =>
-                                    (c.meterNumber && String(c.meterNumber).trim() === String(unifiedCustomer.meterNumber).trim()) ||
-                                    (c.subscriptionCode && String(c.subscriptionCode).trim() === String(unifiedCustomer.code).trim())
-                                );
-                                if (cardMatch && Array.isArray(cardMatch.charges) && cardMatch.charges.length > 0) {
-                                    cardMatch.charges.forEach((c, idx) => {
-                                        moves.push({
-                                            id: c.id || (100 + idx),
-                                            meterNumber: unifiedCustomer.meterNumber,
-                                            changeType: c.chargeType || 'شحن كارت',
-                                            chargeValue: Number(c.amount || c.chargeValue || 0),
-                                            recieptNumber: c.receiptNumber || '-',
-                                            moveDate: c.date || c.moveDate || '-',
-                                            rechargeCenterCode: c.centerName || '-',
-                                            changerName: c.cashierName || '-',
-                                            status: 'ناجح',
-                                            isCharging: true
-                                        });
-                                    });
-                                }
-                            }
-                        } catch (e) {}
-                    }
-
-                    moves.sort((a, b) => {
-                        const ta = new Date(a.moveDate || 0).getTime() || 0;
-                        const tb = new Date(b.moveDate || 0).getTime() || 0;
-                        return tb - ta;
-                    });
-
-                    unifiedCustomer.meterMoves = moves;
-                    unifiedCustomer.movesCount = moves.length;
-                    if (unifiedCustomer.totalCharges == null) {
-                        unifiedCustomer.totalCharges = moves.reduce((sum, m) => sum + Number(m.chargeValue || 0), 0);
-                    }
-                    if (unifiedCustomer.totalRechargeAmountOnMeter == null) {
-                        unifiedCustomer.totalRechargeAmountOnMeter = unifiedCustomer.totalCharges;
-                    }
 
                     res.writeHead(200);
                     res.end(JSON.stringify({
                         success: true,
-                        data: unifiedCustomer
+                        source: 'fallback_movements',
+                        customerId: fallbackCustomer.id,
+                        data: fallbackCustomer
                     }));
                 } catch (err) {
                     res.writeHead(200);
@@ -265,6 +296,17 @@ function startInternalServer(port = 5002) {
                         message: err.message
                     }));
                 }
+                return;
+            }
+
+            if (pathname === '/api/customer/charges-by-year') {
+                const body = await getBody();
+                const customerId = url.searchParams.get('customerId') || url.searchParams.get('id') || body.customerId || body.id;
+                const year = url.searchParams.get('year') || body.year || new Date().getFullYear();
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getCustomerChargesByYearLive(customerId, year);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
                 return;
             }
 

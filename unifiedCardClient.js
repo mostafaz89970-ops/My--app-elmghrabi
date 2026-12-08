@@ -3317,6 +3317,98 @@ async function getCustomerMeterMovementsLive(param) {
 }
 
 /**
+ * Resolve customerId by meterNumber / code / oldCode / nationalId / name and call MEEDCO official AccountStatement
+ * GET /Customer/AccountStatement/{customerId}
+ */
+async function getAccountStatementLive(param) {
+    if (!param) {
+        return { success: false, message: 'يرجى إدخال رقم العداد أو كود المشترك' };
+    }
+    const q = String(param).trim();
+    let customerId = null;
+
+    // 1. إذا كان المعرف UUID جاهزاً نستخدمه مباشرة
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q)) {
+        customerId = q;
+    }
+
+    // 2. البحث السريع برقم الشاسية / العداد
+    if (!customerId) {
+        try {
+            const mRes = await apiMeedcoRequest('/Customer/GetCustomerByMeterNumber/' + encodeURIComponent(q), 'GET', null, false, 6000);
+            if (mRes && mRes.data && (mRes.data.customerId || mRes.data.id)) {
+                customerId = mRes.data.customerId || mRes.data.id;
+            }
+        } catch (_) {}
+    }
+
+    // 3. البحث في GetAll بالـ searchTerm ثم بالكود/الاسم/رقم العداد/الرقم القومي
+    if (!customerId) {
+        const filters = [{}, { customerCode: q }, { meterNumber: q }, { customerName: q }, { contractNumber: q }];
+        for (let i = 0; i < filters.length; i++) {
+            try {
+                const payload = i === 0
+                    ? { searchTerm: q, paginator: { page: 1, pageSize: 8 }, filter: {}, sorting: { column: 'id', direction: 'desc' }, grouping: {} }
+                    : { paginator: { page: 1, pageSize: 8 }, filter: filters[i], sorting: { column: 'id', direction: 'desc' }, grouping: {} };
+                const allRes = await apiMeedcoRequest('/Customer/GetAll', 'POST', payload, false, 7000);
+                if (allRes && allRes.data && Array.isArray(allRes.data.result) && allRes.data.result.length > 0) {
+                    const exact = allRes.data.result.find(x =>
+                        String(x.code || '').trim() === q ||
+                        String(x.meterNumber || '').trim() === q ||
+                        String(x.oldCode || '').trim() === q ||
+                        String(x.codeNumber || '').trim() === q ||
+                        String(x.nationalId || '').trim() === q
+                    ) || allRes.data.result[0];
+                    if (exact && (exact.id || exact.customerId)) {
+                        customerId = exact.id || exact.customerId;
+                        break;
+                    }
+                }
+            } catch (_) {}
+        }
+    }
+
+    if (!customerId) {
+        return { success: false, message: 'لم يتم العثور على المشترك في منظومة MEEDCO: ' + q };
+    }
+
+    try {
+        const res = await apiMeedcoRequest('/Customer/AccountStatement/' + encodeURIComponent(customerId), 'GET', null, false, 22000);
+        if (res && res.data && (res.data.meterData || res.data.paymentData)) {
+            return {
+                success: true,
+                customerId,
+                data: res.data,
+                message: res.message || 'تم جلب كشف الحساب الفعلي من MEEDCO بنجاح'
+            };
+        }
+        return {
+            success: false,
+            status: res?.status,
+            message: res?.message || 'لم ترجع MEEDCO بيانات كشف الحساب لهذا المشترك'
+        };
+    } catch (err) {
+        return { success: false, message: err.message };
+    }
+}
+
+async function getCustomerChargesByYearLive(customerId, year) {
+    if (!customerId) return { success: false, message: 'معرف المشترك مطلوب', data: [] };
+    try {
+        const res = await apiMeedcoRequest('/Customer/GetCustomerChargesByYear/', 'POST', {
+            id: customerId,
+            year: Number(year || new Date().getFullYear())
+        }, false, 10000);
+        if (res && Array.isArray(res.data)) {
+            return { success: true, data: res.data };
+        }
+        return { success: false, message: res?.message || 'تعذر جلب شحنات السنة', data: [] };
+    } catch (err) {
+        return { success: false, message: err.message, data: [] };
+    }
+}
+
+/**
  * Fetch official Receipt PDF from MEEDCO API
  * POST /ChargingReports/ReceiptPaymentPDF
  */
@@ -3536,6 +3628,8 @@ module.exports = {
     ensureValidSession,
     getMeedcoConfig,
     getCustomerMeterMovementsLive,
+    getAccountStatementLive,
+    getCustomerChargesByYearLive,
     getReceiptPaymentPDFLive,
     getCustomerMeterMovementsPDFLive,
     getActiveAuthToken,
