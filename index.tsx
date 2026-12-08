@@ -39722,19 +39722,19 @@ const handlePrintJudicialControlDetails = () => {
     <title>فاتورة شحن العداد المدفوع مقدما - ${data.id}</title>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800;900&display=swap" rel="stylesheet">
     <style>
-        @page { size: A4 portrait; margin: 10mm; }
+        @page { size: A4 portrait; margin: 8mm; }
         * { box-sizing: border-box; }
-        body { font-family: 'Tajawal', Arial, sans-serif; background: #fff; color: #000; margin: 0; padding: 14px; font-size: 12px; direction: rtl; }
-        .top-strip { display: flex; justify-content: space-between; border-bottom: 1.5px solid #000; padding-bottom: 4px; margin-bottom: 10px; font-weight: 800; font-size: 11px; }
-        .hdr-grid { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; font-weight: 800; line-height: 1.55; }
-        .inv-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; font-size: 11.5px; }
+        body { font-family: 'Tajawal', Arial, sans-serif; background: #fff; color: #000; margin: 0; padding: 10px; font-size: 12px; direction: rtl; }
+        .top-strip { display: flex; justify-content: space-between; border-bottom: 1.5px solid #000; padding-bottom: 4px; margin-bottom: 8px; font-weight: 800; font-size: 11px; }
+        .hdr-grid { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; font-weight: 800; line-height: 1.5; }
+        .inv-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; font-size: 11.5px; break-inside: avoid; page-break-inside: avoid; }
         .inv-table th, .inv-table td { border: 1px solid #000; padding: 4px 6px; text-align: center; }
         .inv-table th { background: #f8fafc; font-weight: 900; }
         .lbl-cell { background: #f8fafc; font-weight: 800; text-align: right !important; }
-        .sigs { display: flex; justify-content: space-between; margin: 16px 8px 8px; font-weight: 800; font-size: 12px; }
-        .stamp-note { text-align: center; font-size: 12px; font-weight: 700; color: #475569; margin: 12px 0; }
-        .btm-strip { display: flex; justify-content: space-between; border-top: 1px solid #000; padding-top: 4px; margin-top: 18px; font-size: 11px; font-weight: 800; }
-        @media print { body { padding: 0 !important; } }
+        .sigs { display: flex; justify-content: space-between; margin: 14px 8px 6px; font-weight: 800; font-size: 12px; }
+        .stamp-note { text-align: center; font-size: 12px; font-weight: 700; color: #475569; margin: 10px 0; }
+        .btm-strip { display: flex; justify-content: space-between; border-top: 1px solid #000; padding-top: 4px; margin-top: 14px; font-size: 11px; font-weight: 800; }
+        @media print { html, body { margin: 0 !important; padding: 0 !important; height: 100% !important; overflow: hidden !important; } }
     </style>
 </head>
 <body>
@@ -39841,18 +39841,19 @@ const handlePrintJudicialControlDetails = () => {
     <title>إيصال السداد الحراري - ${data.id}</title>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800;900&display=swap" rel="stylesheet">
     <style>
-        @page { size: ${paperWidth}mm auto; margin: 0; }
+        @page { size: ${paperWidth}mm 297mm; margin: 2mm; }
         * { box-sizing: border-box; }
-        body { margin: 0; padding: 4px; background: #ffffff; color: #000000; direction: rtl; font-family: 'Tajawal', Arial, sans-serif; font-size: ${isBig ? '11.5px' : '10px'}; line-height: 1.35; }
-        .thermal-wrapper { width: ${wrapWidth} !important; max-width: ${wrapWidth} !important; margin: 0 auto !important; }
+        body { margin: 0; padding: 4px; background: #ffffff; color: #000000; direction: rtl; font-family: 'Tajawal', Arial, sans-serif; font-size: ${isBig ? '11.5px' : '10px'}; line-height: 1.3; }
+        .thermal-wrapper { width: ${wrapWidth} !important; max-width: ${wrapWidth} !important; margin: 0 auto !important; break-inside: avoid; page-break-inside: avoid; }
         .th-cyshield { text-align: center; border-bottom: 1.5px solid #000; padding-bottom: 3px; margin-bottom: 5px; font-weight: 800; font-size: 11px; }
-        .th-org { text-align: center; font-weight: 900; line-height: 1.45; margin-bottom: 6px; font-size: ${isBig ? '12px' : '10.5px'}; }
-        .th-table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: ${isBig ? '11px' : '9.8px'}; border: 1px solid #cbd5e1; }
-        .th-table th, .th-table td { padding: 3px 5px; border: 1px solid #cbd5e1; }
+        .th-org { text-align: center; font-weight: 900; line-height: 1.4; margin-bottom: 5px; font-size: ${isBig ? '12px' : '10.5px'}; }
+        .th-table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: ${isBig ? '10.8px' : '9.5px'}; border: 1px solid #cbd5e1; }
+        .th-table th, .th-table td { padding: 2.5px 4px; border: 1px solid #cbd5e1; }
         .th-table th.sec { background: #f8fafc; font-weight: 900; text-align: center; }
         .th-table td.lbl { width: 42%; font-weight: 800; background: #f8fafc; text-align: right; }
         .th-table td.val { width: 58%; font-weight: 800; text-align: center; }
         .th-footer { text-align: center; border-top: 1px solid #000; padding-top: 4px; margin-top: 5px; font-size: 10.5px; font-weight: 800; }
+        @media print { html, body { margin: 0 !important; padding: 0 !important; height: 100% !important; overflow: hidden !important; } }
     </style>
 </head>
 <body>
@@ -39910,40 +39911,111 @@ const handlePrintJudicialControlDetails = () => {
         if (overlay) overlay.style.display = 'none';
     };
 
-    const renderPdfBytesToImages = async (bytes: Uint8Array, scale: number = 1.75): Promise<string[]> => {
+    const findCanvasVerticalContentBounds = (canvas: HTMLCanvasElement): { top: number; height: number } | null => {
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return { top: 0, height: canvas.height };
+        const w = canvas.width;
+        const h = canvas.height;
+        const data = ctx.getImageData(0, 0, w, h).data;
+        let topRow = -1;
+        let bottomRow = -1;
+        for (let y = 0; y < h; y++) {
+            const rowOff = y * w * 4;
+            for (let x = 0; x < w; x += 4) {
+                const i = rowOff + x * 4;
+                if (data[i] < 248 || data[i + 1] < 248 || data[i + 2] < 248) {
+                    topRow = y;
+                    break;
+                }
+            }
+            if (topRow !== -1) break;
+        }
+        if (topRow === -1) return null; // Blank page
+        for (let y = h - 1; y >= topRow; y--) {
+            const rowOff = y * w * 4;
+            for (let x = 0; x < w; x += 4) {
+                const i = rowOff + x * 4;
+                if (data[i] < 248 || data[i + 1] < 248 || data[i + 2] < 248) {
+                    bottomRow = y;
+                    break;
+                }
+            }
+            if (bottomRow !== -1) break;
+        }
+        const safeTop = Math.max(0, topRow - 6);
+        const safeBottom = Math.min(h - 1, Math.max(safeTop, bottomRow + 8));
+        return { top: safeTop, height: safeBottom - safeTop + 1 };
+    };
+
+    const renderPdfBytesToImages = async (bytes: Uint8Array, scale: number = 1.75, singlePageReceipt: boolean = false): Promise<string[]> => {
         const pdfjsLib = (window as any).pdfjsLib;
         if (!pdfjsLib || typeof pdfjsLib.getDocument !== 'function') {
             return [];
         }
         try {
             const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
-            const renderPage = async (pageNum: number): Promise<string | null> => {
+            const renderPageCanvas = async (pageNum: number): Promise<HTMLCanvasElement | null> => {
                 const page = await doc.getPage(pageNum);
                 const viewport = page.getViewport({ scale });
                 const canvas = document.createElement('canvas');
                 canvas.width = Math.ceil(viewport.width);
                 canvas.height = Math.ceil(viewport.height);
-                const ctx = canvas.getContext('2d', { alpha: false });
+                const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
                 if (!ctx) return null;
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
                 await page.render({ canvasContext: ctx, viewport }).promise;
-                // JPEG encoding at 0.94 is ~10x faster than PNG encoding while keeping crisp receipt text
-                return canvas.toDataURL('image/jpeg', 0.94);
+                return canvas;
             };
             const pageNumbers = Array.from({ length: doc.numPages }, (_, i) => i + 1);
-            const rendered = await Promise.all(pageNumbers.map(renderPage));
-            return rendered.filter((s): s is string => Boolean(s));
+            const canvases = (await Promise.all(pageNumbers.map(renderPageCanvas))).filter((c): c is HTMLCanvasElement => Boolean(c));
+            if (canvases.length === 0) return [];
+
+            if (singlePageReceipt) {
+                // Trim excess vertical white margins and stitch all pages vertically into ONE single seamless receipt image
+                const crops = canvases.map(c => ({ c, bounds: findCanvasVerticalContentBounds(c) }))
+                    .filter((item): item is { c: HTMLCanvasElement; bounds: { top: number; height: number } } => Boolean(item.bounds));
+                if (crops.length > 0) {
+                    if (crops.length === 1 && crops[0].bounds.height === crops[0].c.height) {
+                        return [crops[0].c.toDataURL('image/jpeg', 0.94)];
+                    }
+                    const maxW = Math.max(...crops.map(x => x.c.width));
+                    const gap = 4;
+                    const totalH = crops.reduce((acc, x) => acc + x.bounds.height, 0) + Math.max(0, crops.length - 1) * gap;
+                    const stitched = document.createElement('canvas');
+                    stitched.width = maxW;
+                    stitched.height = Math.max(1, totalH);
+                    const sCtx = stitched.getContext('2d', { alpha: false });
+                    if (sCtx) {
+                        sCtx.fillStyle = '#ffffff';
+                        sCtx.fillRect(0, 0, stitched.width, stitched.height);
+                        let yCursor = 0;
+                        for (const item of crops) {
+                            const xOff = Math.floor((maxW - item.c.width) / 2);
+                            sCtx.drawImage(
+                                item.c,
+                                0, item.bounds.top, item.c.width, item.bounds.height,
+                                xOff, yCursor, item.c.width, item.bounds.height
+                            );
+                            yCursor += item.bounds.height + gap;
+                        }
+                        return [stitched.toDataURL('image/jpeg', 0.94)];
+                    }
+                }
+            }
+
+            // JPEG encoding at 0.94 is ~10x faster than PNG encoding while keeping crisp receipt text
+            return canvases.map(c => c.toDataURL('image/jpeg', 0.94));
         } catch (err) {
             console.warn('PDF.js inline render notice:', err);
             return [];
         }
     };
 
-    const renderPdfBlobToImages = async (blob: Blob, scale: number = 1.75): Promise<string[]> => {
+    const renderPdfBlobToImages = async (blob: Blob, scale: number = 1.75, singlePageReceipt: boolean = false): Promise<string[]> => {
         try {
             const buf = await blob.arrayBuffer();
-            return await renderPdfBytesToImages(new Uint8Array(buf), scale);
+            return await renderPdfBytesToImages(new Uint8Array(buf), scale, singlePageReceipt);
         } catch {
             return [];
         }
@@ -39957,10 +40029,47 @@ const handlePrintJudicialControlDetails = () => {
         return arr;
     };
 
-    const buildRenderedPdfPrintHtml = (pageImages: string[], title: string, isThermal: boolean): string => {
-        const pageSizeCss = isThermal ? '80mm auto' : 'A4 portrait';
+    const buildRenderedPdfPrintHtml = (pageImages: string[], title: string, isThermal: boolean, singlePage: boolean = false): string => {
+        const pageSizeCss = isThermal ? '80mm 297mm' : 'A4 portrait';
         const bodyWidthCss = isThermal ? '78mm' : '210mm';
         const imgsHtml = pageImages.map((src, idx) => `<img src="${src}" alt="صفحة ${idx + 1}" />`).join('');
+        const singlePagePrintCss = singlePage ? `
+            html, body {
+                width: 100% !important;
+                height: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #fff !important;
+                overflow: hidden !important;
+            }
+            .pages-wrap {
+                width: 100% !important;
+                height: 100vh !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                display: flex !important;
+                align-items: flex-start !important;
+                justify-content: center !important;
+                overflow: hidden !important;
+            }
+            .pages-wrap img {
+                display: block !important;
+                width: auto !important;
+                height: auto !important;
+                max-width: ${isThermal ? '78mm' : '100%'} !important;
+                max-height: 99vh !important;
+                object-fit: contain !important;
+                margin: 0 auto !important;
+                page-break-before: avoid !important;
+                page-break-after: avoid !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }` : `
+            body { background: #fff !important; }
+            .pages-wrap { width: 100% !important; margin: 0 !important; }
+            .pages-wrap img { page-break-after: always; }
+            .pages-wrap img:last-child { page-break-after: auto; }`;
+
         return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -39973,12 +40082,9 @@ const handlePrintJudicialControlDetails = () => {
         .no-print { text-align: center; padding: 10px; background: #0f172a; position: sticky; top: 0; z-index: 10; }
         .no-print button { background: #8950fc; color: #fff; border: none; padding: 8px 22px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
         .pages-wrap { width: ${bodyWidthCss}; max-width: 100%; margin: 0 auto; background: #fff; }
-        .pages-wrap img { display: block; width: 100%; height: auto; page-break-after: always; }
-        .pages-wrap img:last-child { page-break-after: auto; }
+        .pages-wrap img { display: block; width: 100%; height: auto; }
         @media print {
-            body { background: #fff !important; }
-            .no-print { display: none !important; }
-            .pages-wrap { width: 100% !important; margin: 0 !important; }
+            .no-print { display: none !important; }${singlePagePrintCss}
         }
     </style>
 </head>
@@ -40038,11 +40144,11 @@ const handlePrintJudicialControlDetails = () => {
         return false;
     };
 
-    const openPdfBlobSafely = async (blob: Blob, title: string = 'إيصال السداد الرسمي MEEDCO', preOpenedWin?: Window | null, isThermal: boolean = false) => {
+    const openPdfBlobSafely = async (blob: Blob, title: string = 'إيصال السداد الرسمي MEEDCO', preOpenedWin?: Window | null, isThermal: boolean = false, singlePageReceipt: boolean = false) => {
         // Render PDF pages to inline JPEG images so browsers/IDM/Electron NEVER trigger file download popups
-        const pageImages = await renderPdfBlobToImages(blob, isThermal ? 2.0 : 1.7);
+        const pageImages = await renderPdfBlobToImages(blob, isThermal ? 2.0 : 1.7, singlePageReceipt);
         if (pageImages.length > 0) {
-            const printHtml = buildRenderedPdfPrintHtml(pageImages, title, isThermal);
+            const printHtml = buildRenderedPdfPrintHtml(pageImages, title, isThermal, singlePageReceipt);
             if (writePrintHtmlToWindow(printHtml, preOpenedWin, isThermal)) {
                 return;
             }
@@ -40242,9 +40348,9 @@ const handlePrintJudicialControlDetails = () => {
 
             if (!bytes || bytes.length === 0) return null;
 
-            const pageImages = await renderPdfBytesToImages(bytes, scale);
+            const pageImages = await renderPdfBytesToImages(bytes, scale, true);
             if (pageImages.length > 0) {
-                const printHtml = buildRenderedPdfPrintHtml(pageImages, docTitle, isThermal);
+                const printHtml = buildRenderedPdfPrintHtml(pageImages, docTitle, isThermal, true);
                 if (cacheKey) {
                     receiptPrintHtmlCache.set(cacheKey, { html: printHtml, ts: Date.now() });
                     if (receiptPrintHtmlCache.size > 30) {
@@ -40302,7 +40408,7 @@ const handlePrintJudicialControlDetails = () => {
                 return false;
             }
             if (res.fallbackBlob) {
-                await openPdfBlobSafely(res.fallbackBlob, docTitle, preOpenedWin, isThermal);
+                await openPdfBlobSafely(res.fallbackBlob, docTitle, preOpenedWin, isThermal, true);
                 return true;
             }
         } finally {
