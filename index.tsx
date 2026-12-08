@@ -11560,6 +11560,9 @@ const handlePrintJudicialControlDetails = () => {
 
             currentAccountStatementCustomer = cust;
             updateAccountStatementUI(cust);
+            if (inp && (!inp.value || /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(inp.value.trim()))) {
+                inp.value = cust.meterNumber || cust.code || cust.codeNumber || '';
+            }
 
             if (banner) {
                 banner.style.display = 'block';
@@ -12116,24 +12119,22 @@ const handlePrintJudicialControlDetails = () => {
     };
 
     const readCardForAccountStatement = async () => {
-        showToast('جاري قراءة الكارت الذكي للبحث عن المشترك...', 'info');
-        try {
-            const res = await fetch('http://127.0.0.1:5002/api/customer/read-card').then(r => r.json()).catch(() => null);
-            if (res && res.success && res.data) {
-                const card = res.data;
-                const searchKey = card.meterNumber || card.subscriptionCode || card.customerCode;
-                if (searchKey) {
-                    showToast(`تمت قراءة كارت المشترك بنجاح (عداد: ${searchKey})`, 'success');
-                    const inp = document.getElementById('astat-search-input') as HTMLInputElement | null;
-                    if (inp) inp.value = searchKey;
-                    searchAccountStatement(searchKey);
-                    return;
-                }
-            }
-            showToast('تعذر قراءة بيانات الكارت. تأكد من وضع كارت المشترك على القارئ.', 'error');
-        } catch (e: any) {
-            showToast('خطأ في الاتصال بقارئ الكروت: ' + e.message, 'error');
+        const cardRes = await readCustomerCardForSearch({ isCustomerInquiry: false });
+        if (!cardRes) return;
+
+        const displayKey = cardRes.meterNumber || cardRes.code || '';
+        const queryVal = cardRes.customerId || displayKey;
+        if (!queryVal) {
+            showToast('تمت قراءة الكارت ولكن لم يتم العثور على معرف أو رقم عداد للمشترك.', 'warning');
+            return;
         }
+
+        const inp = document.getElementById('astat-search-input') as HTMLInputElement | null;
+        if (inp && displayKey) {
+            inp.value = displayKey;
+        }
+        showToast(`تمت قراءة كارت المشترك بنجاح${displayKey ? ' (عداد: ' + displayKey + ')' : ''}`, 'success');
+        searchAccountStatement(queryVal);
     };
 
     const printAccountStatementReport = () => {
@@ -37404,11 +37405,17 @@ const handlePrintJudicialControlDetails = () => {
 
         try {
 
-            const cardRes = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
+            let cardRes: any = null;
+            if (typeof (window as any).readCustomerCard === 'function') {
+                cardRes = await (window as any).readCustomerCard().catch(() => null);
+            }
+            if (!cardRes || !cardRes.success) {
+                cardRes = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
+            }
 
-            if (cardRes && cardRes.success && cardRes.data) {
+            const cd = cardRes?.data || cardRes?.card;
 
-                const cd = cardRes.data;
+            if (cardRes && cardRes.success && cd) {
 
                 const cust = cardRes.customer;
 
@@ -40911,50 +40918,9 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        document.getElementById('btn-cm-card-read-again')?.addEventListener('click', async () => {
-
+        document.getElementById('btn-cm-card-read-again')?.addEventListener('click', () => {
             showToast('جاري إعادة قراءة الكارت من القارئ...');
-
-            try {
-
-                const cardRes = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
-
-                if (cardRes && cardRes.success && cardRes.data) {
-
-                    const cd = cardRes.data;
-
-                    const meterNumInp = document.getElementById('cm-card-meter-number') as HTMLInputElement | null;
-
-                    const balanceInp = document.getElementById('cm-card-balance') as HTMLInputElement | null;
-
-                    const seqInp = document.getElementById('cm-card-sequence') as HTMLInputElement | null;
-
-                    const alertText = document.getElementById('cm-card-alert-text');
-
-
-
-                    if (cd.meterNumber && meterNumInp) meterNumInp.value = cd.meterNumber;
-
-                    if (cd.remainingBalance != null && balanceInp) balanceInp.value = Number(cd.remainingBalance).toFixed(2);
-
-                    if (cd.sequenceOnMeter != null && seqInp) seqInp.value = String(cd.sequenceOnMeter);
-
-                    if (alertText) alertText.textContent = 'تمت إعادة قراءة الكارت بنجاح!';
-
-                    showToast('تمت قراءة الكارت بنجاح!', 'success');
-
-                } else {
-
-                    showToast(cardRes?.message || 'لم يتم العثور على كارت.', 'error');
-
-                }
-
-            } catch (e: any) {
-
-                showToast('خطأ في قراءة الكارت.', 'error');
-
-            }
-
+            readCardInUpdateModal();
         });
 
 
@@ -44562,13 +44528,13 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-    // Helper: Execute Customer Retrieval by Meter Number or Subscriber Code (Live MEEDCO + Local Fallback)
+    // Helper: Execute Customer Retrieval by Meter Number or Subscriber Code or GUID (Live MEEDCO + Local Fallback)
 
-    const executeDebtsCustomerRetrieval = async () => {
+    const executeDebtsCustomerRetrieval = async (overrideTerm?: string, fallbackCardCust?: any) => {
 
         const input = document.getElementById('debts-customer-search-input') as HTMLInputElement | null;
 
-        const term = input?.value?.trim() || '';
+        const term = String(overrideTerm !== undefined ? overrideTerm : (input?.value || '')).trim();
 
 
 
@@ -44606,17 +44572,17 @@ const openDebtPayoffModal = (debtId: string) => {
 
                     const custObj = rawData.customer || rawData;
 
-                    if (custObj && (custObj.code || custObj.meterNumber || custObj.name)) {
+                    if ((custObj && (custObj.code || custObj.meterNumber || custObj.name)) || (fallbackCardCust && resJson.success)) {
 
                         foundCust = {
 
-                            id: String(custObj.id || custObj.customerId || term),
+                            id: String(custObj?.id || custObj?.customerId || fallbackCardCust?.id || term),
 
-                            name: custObj.name || custObj.subscriberName || 'مشترك مسجل',
+                            name: custObj?.name || custObj?.subscriberName || fallbackCardCust?.name || 'مشترك مسجل',
 
-                            code: custObj.code || custObj.subscriptionCode || term,
+                            code: custObj?.code || custObj?.subscriptionCode || fallbackCardCust?.code || term,
 
-                            meterNumber: custObj.meterNumber || custObj.meterChassisNumber || term
+                            meterNumber: custObj?.meterNumber || custObj?.meterChassisNumber || fallbackCardCust?.meterNumber || term
 
                         };
 
@@ -44778,49 +44744,37 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-        // Read Card Button (بحث بالكارت)
+        // Read Card Button (بحث بالكارت — مطابق لـ MEEDCO)
 
         document.getElementById('btn-meedco-read-card')?.addEventListener('click', async () => {
 
-            await withAppLoading('جارٍ قراءة كارت المشترك من القارئ الذكي...', async () => {
+            const cardRes = await readCustomerCardForSearch({ isCustomerInquiry: false });
 
-                try {
+            if (!cardRes) return;
 
-                    const resp = await fetch('http://127.0.0.1:5002/api/customer-card/read');
+            const displayNum = cardRes.meterNumber || cardRes.code || '';
 
-                    const data = await resp.json();
+            const lookupTerm = cardRes.customerId || displayNum;
 
-                    if (data && data.success && data.card) {
+            if (!lookupTerm) {
 
-                        const meterNum = data.card.meterNumber || data.card.meterChassisNumber;
+                showToast('تمت قراءة الكارت ولكن لم يتم العثور على معرف أو رقم عداد للمشترك.', 'warning');
 
-                        const custCode = data.card.customerCode || data.card.subscriptionCode;
+                return;
 
-                        const searchInp = document.getElementById('debts-customer-search-input') as HTMLInputElement | null;
+            }
 
-                        if (searchInp) {
+            const searchInp = document.getElementById('debts-customer-search-input') as HTMLInputElement | null;
 
-                            searchInp.value = meterNum || custCode || '';
+            if (searchInp && displayNum) {
 
-                        }
+                searchInp.value = displayNum;
 
-                        showToast(`تمت قراءة كارت العداد بنجاح: ${meterNum || custCode}`, 'success');
+            }
 
-                        await executeDebtsCustomerRetrieval();
+            showToast(`تمت قراءة الكارت بنجاح${displayNum ? ' (عداد: ' + displayNum + ')' : ''}! جاري جلب الديون...`, 'success');
 
-                    } else {
-
-                        showToast(data?.error || 'تعذر قراءة الكارت. يرجى التأكد من وضع الكارت بالقارئ.', 'error');
-
-                    }
-
-                } catch (e) {
-
-                    showToast('قارئ الكروت غير متصل أو توجد مشكلة في الخدمة.', 'error');
-
-                }
-
-            }, 'قراءة بطاقة المشترك', '💳');
+            await executeDebtsCustomerRetrieval(lookupTerm, cardRes.customer);
 
         });
 
