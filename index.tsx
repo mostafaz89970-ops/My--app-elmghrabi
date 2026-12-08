@@ -30895,7 +30895,7 @@ const handlePrintJudicialControlDetails = () => {
                 : 'تم التعرف على الشريحة، لكن تعذر جلب بيانات الكارت من MEEDCO. تحقق من جلسة MEEDCO واتصال الإنترنت ثم أعد المحاولة.';
         }
 
-        const technicalDetail = /Exception|Error:|Parameter name:|ECONN|self-signed|Cannot |undefined|null/i.test(detail);
+        const technicalDetail = !/[\u0600-\u06FF]/.test(detail) && /Exception|Error:|Parameter name:|ECONN|self-signed|Cannot |undefined|null/i.test(detail);
         const explanation = detail && !technicalDetail && detail !== 'حدث خطأ'
             ? ` التفاصيل: ${detail}`
             : '';
@@ -31537,7 +31537,8 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-            const cardIdToRenew = currentControlCardData?.cardId || '';
+            const rawCardId = String(currentControlCardData?.cardId || '').trim();
+            const cardIdToRenew = (!rawCardId || rawCardId === '-' || rawCardId === 'null' || rawCardId === 'undefined') ? '' : rawCardId;
 
             const genToRenew = currentControlCardData?.generationType || 'g1';
 
@@ -31554,7 +31555,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 const controller = new AbortController();
 
-                const timeoutId = window.setTimeout(() => controller.abort(), 90000);
+                const timeoutId = window.setTimeout(() => controller.abort(), 130000);
 
                 let fetchRes: Response;
                 try {
@@ -31592,9 +31593,18 @@ const handlePrintJudicialControlDetails = () => {
 
             if (result && result.success) {
 
-                const updatedCard = result.card || result.cardData || {
+                const incomingCard = result.card || result.cardData || {};
+                const updatedCard = {
                     ...(currentControlCardData || {}),
-                    cardId: result.cardId || currentControlCardData?.cardId || '',
+                    ...incomingCard,
+                    cardId: result.cardId || incomingCard.cardId || currentControlCardData?.cardId || '',
+                    technicianCode: incomingCard.technicianCode ?? currentControlCardData?.technicianCode ?? null,
+                    technicianName: incomingCard.technicianName || currentControlCardData?.technicianName || '',
+                    companyName: incomingCard.companyName || currentControlCardData?.companyName || '',
+                    meterTypeName: incomingCard.meterTypeName || currentControlCardData?.meterTypeName || '',
+                    controlOperationTypeName: incomingCard.controlOperationTypeName || currentControlCardData?.controlOperationTypeName || '',
+                    cardIssueDate: incomingCard.cardIssueDate || currentControlCardData?.cardIssueDate || '',
+                    issueUsername: incomingCard.issueUsername || currentControlCardData?.issueUsername || '',
                     status: 'مفعل'
                 };
                 currentControlCardData = updatedCard;

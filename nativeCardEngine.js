@@ -942,7 +942,7 @@ function findVerifiedHardwareMatch(hwCard, store, explicitCardId = null) {
     const fp = String(hwCard?.chipFingerprint || '').trim();
     const chipSerial = String(hwCard?.chipSerial || '').trim();
 
-    if (fp) {
+    if (fp && chipSerial) {
         const byFp = allCards.find(c => c.decodedFromHardware === true && c.chipFingerprint && c.chipFingerprint === fp);
         if (byFp) return byFp;
     }
@@ -1216,8 +1216,13 @@ async function renewControlCard(cardId, generationType, vendorCode) {
             };
         }
 
-        const baseCard = matchOrBuildControlCardFromHardware(hwCard, store, cardId || null);
-        const resolvedId = String(cardId || baseCard.cardId || '');
+        const sanitizeId = (val) => {
+            const s = String(val || '').trim();
+            return (!s || s === '-' || s === 'null' || s === 'undefined') ? '' : s;
+        };
+        const cleanInputCardId = sanitizeId(cardId);
+        const baseCard = matchOrBuildControlCardFromHardware(hwCard, store, cleanInputCardId || null);
+        const resolvedId = cleanInputCardId || (baseCard.decodedFromHardware ? sanitizeId(baseCard.cardId) : '');
         const resolvedGen = generationType || baseCard.generationType || 'g1';
         const resolvedVendor = Number(vendorCode) || baseCard.vendorCode || 0;
 
@@ -1245,7 +1250,7 @@ async function renewControlCard(cardId, generationType, vendorCode) {
             } catch (_) {}
         }
 
-        const effectiveId = String(baseCard.cardId || resolvedId || '');
+        const effectiveId = cleanInputCardId || (baseCard.decodedFromHardware ? sanitizeId(baseCard.cardId) : '') || resolvedId;
         const effectiveGen = generationType || baseCard.generationType || resolvedGen;
         const effectiveVendor = Number(vendorCode) || baseCard.vendorCode || resolvedVendor;
 

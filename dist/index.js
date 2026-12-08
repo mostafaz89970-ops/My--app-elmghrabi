@@ -19509,7 +19509,7 @@ const getControlCardFailureMessage = (operation, failure) => {
             ? detail
             : 'تم التعرف على الشريحة، لكن تعذر جلب بيانات الكارت من MEEDCO. تحقق من جلسة MEEDCO واتصال الإنترنت ثم أعد المحاولة.';
     }
-    const technicalDetail = /Exception|Error:|Parameter name:|ECONN|self-signed|Cannot |undefined|null/i.test(detail);
+    const technicalDetail = !/[\u0600-\u06FF]/.test(detail) && /Exception|Error:|Parameter name:|ECONN|self-signed|Cannot |undefined|null/i.test(detail);
     const explanation = detail && !technicalDetail && detail !== 'حدث خطأ'
         ? ` التفاصيل: ${detail}`
         : '';
@@ -20016,7 +20016,7 @@ const openRenewControlCardSuccessModal = (result) => {
     }
 };
 const handleRenewControlCard = async (explicitVendorCode) => {
-    var _a;
+    var _a, _b, _c;
     if (isControlCardRenewInProgress) {
         return;
     }
@@ -20037,7 +20037,8 @@ const handleRenewControlCard = async (explicitVendorCode) => {
     try {
         showToast('جاري تحديث وتفعيل كارت التحكم بسرعة...', 'info');
         let result = null;
-        const cardIdToRenew = (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.cardId) || '';
+        const rawCardId = String((currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.cardId) || '').trim();
+        const cardIdToRenew = (!rawCardId || rawCardId === '-' || rawCardId === 'null' || rawCardId === 'undefined') ? '' : rawCardId;
         const genToRenew = (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.generationType) || 'g1';
         const overrideVendor = Number(((_a = document.getElementById('ctrl-vendor-override')) === null || _a === void 0 ? void 0 : _a.value) || 0) || 0;
         const vendorToRenew = Number(explicitVendorCode) || overrideVendor || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.vendorCode) || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.vendor_id) || 0;
@@ -20046,7 +20047,7 @@ const handleRenewControlCard = async (explicitVendorCode) => {
         }
         else {
             const controller = new AbortController();
-            const timeoutId = window.setTimeout(() => controller.abort(), 90000);
+            const timeoutId = window.setTimeout(() => controller.abort(), 130000);
             let fetchRes;
             try {
                 fetchRes = await fetch('http://127.0.0.1:5002/api/renew-control-card', {
@@ -20070,7 +20071,8 @@ const handleRenewControlCard = async (explicitVendorCode) => {
             }
         }
         if (result && result.success) {
-            const updatedCard = result.card || result.cardData || Object.assign(Object.assign({}, (currentControlCardData || {})), { cardId: result.cardId || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.cardId) || '', status: 'مفعل' });
+            const incomingCard = result.card || result.cardData || {};
+            const updatedCard = Object.assign(Object.assign(Object.assign({}, (currentControlCardData || {})), incomingCard), { cardId: result.cardId || incomingCard.cardId || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.cardId) || '', technicianCode: (_c = (_b = incomingCard.technicianCode) !== null && _b !== void 0 ? _b : currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.technicianCode) !== null && _c !== void 0 ? _c : null, technicianName: incomingCard.technicianName || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.technicianName) || '', companyName: incomingCard.companyName || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.companyName) || '', meterTypeName: incomingCard.meterTypeName || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.meterTypeName) || '', controlOperationTypeName: incomingCard.controlOperationTypeName || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.controlOperationTypeName) || '', cardIssueDate: incomingCard.cardIssueDate || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.cardIssueDate) || '', issueUsername: incomingCard.issueUsername || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.issueUsername) || '', status: 'مفعل' });
             currentControlCardData = updatedCard;
             updateControlCardUI(updatedCard);
             const badgeEl = document.getElementById('ctrl-card-status-badge');

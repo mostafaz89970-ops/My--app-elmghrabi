@@ -925,10 +925,10 @@ function getIskraemecoDriverPayload() {
 function getDriverPayloadForVendor(vendorId, cardType = 'control') {
     const vId = Number(vendorId);
     if (vId === 3) { // El Sewedy
-        return cardType === 'client' ? "eyJtZXRob2QiOjF9" : "eyJtZXRob2QiOjI2fQ==";
+        return (cardType === 'client' || cardType === 'clear') ? "eyJtZXRob2QiOjF9" : "eyJtZXRob2QiOjI2fQ==";
     }
     if (vId === 1) { // Globaltronics
-        if (cardType === 'client') {
+        if (cardType === 'client' || cardType === 'clear') {
             return "A".repeat(800);
         }
         if (cardType === 'collection') {
@@ -1390,6 +1390,11 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
             };
         }
 
+        const sanitizeCardId = (val) => {
+            const s = String(val || '').trim();
+            return (!s || s === '-' || s === 'null' || s === 'undefined') ? '' : s;
+        };
+
         return new Promise((resolve) => {
             let finished = false;
             let step = 'detect';
@@ -1397,7 +1402,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
             let actualVendor = explicitVendor || 4;
             let actualGen = generationType || 'g1';
             let detectedCardType = 'control';
-            let targetCardId = cardId || lastKnownControlCard?.cardId || '';
+            let targetCardId = sanitizeCardId(cardId);
             let renewChargeId = '';
             let wsWriteRenewUuid = '';
             let ws = null;
@@ -1416,7 +1421,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                     status: 'timeout',
                     message: 'انتهت مهلة تحديث الكارت الفعلي عبر القارئ وMEEDCO.'
                 });
-            }, 75000);
+            }, 120000);
 
             try {
                 ws = new WebSocket(WS_URL, { headers: { Origin: MEEDCO_APP_ORIGIN } });
@@ -1428,8 +1433,8 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                 });
             }
 
-            const sendCardRead = () => {
-                const cardPayload = getDriverPayloadForVendor(actualVendor, 'control');
+            const sendCardRead = (mode = 'control') => {
+                const cardPayload = getDriverPayloadForVendor(actualVendor, mode);
                 ws.send(JSON.stringify({
                     token: ucsToken || '',
                     service: 'cards',
@@ -1536,19 +1541,22 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
 
                         if (!targetCardId) {
                             const fallback = getLastKnownControlCard();
-                            if (fallback?.cardId) targetCardId = fallback.cardId;
+                            const fbCid = sanitizeCardId(fallback?.cardId);
+                            if (fbCid && (!fallback?.vendorCode || Number(fallback.vendorCode) === Number(actualVendor))) {
+                                targetCardId = fbCid;
+                            }
                         }
 
                         // MEEDCO: control + g1 MUST run clearCard(false) before WriteRenewControl
                         if (detectedCardType === 'control' && actualGen === 'g1') {
                             step = 'read_then_clear';
-                            sendCardRead();
+                            sendCardRead('clear');
                             return;
                         }
 
                         if (!targetCardId) {
                             step = 'read_for_id';
-                            sendCardRead();
+                            sendCardRead('control');
                             return;
                         }
 
@@ -1585,6 +1593,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
 
                         // Step 2 of MEEDCO clearCard: POST /CustomerMeterTransaction/Clear
                         let clearUuid = '';
+                        let clearErrorMsg = '';
                         try {
                             const clearBeRes = await apiMeedcoRequest('/CustomerMeterTransaction/Clear', 'POST', {
                                 cmsToken: '',
@@ -1593,14 +1602,14 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                                 isReturncharge: false,
                                 isEditcharge: false,
                                 uuid: readUuid,
-                                isRead: false,
+                                isRead: true,
                                 generationType: actualGen,
                                 vendorCode: actualVendor,
-                                isReadCollection: false,
+                                isReadCollection: true,
                                 cardType: 2,
                                 moduleId: 7,
                                 isCustomerInquiry: false
-                            }, false, 10000);
+                            }, false, 12000);
                             if (clearBeRes?.status === 204) {
                                 return finish({
                                     success: false,
@@ -1609,8 +1618,12 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                                 });
                             }
                             clearUuid = clearBeRes?.data?.uuid || '';
+                            if (!clearUuid) {
+                                clearErrorMsg = extractMeedcoErrorMessage(clearBeRes, '');
+                            }
                         } catch (clrErr) {
                             console.warn('[RenewControlCard] Clear BE notice:', clrErr.message);
+                            clearErrorMsg = clrErr.message || '';
                         }
 
                         if (clearUuid) {
@@ -1620,11 +1633,19 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                                 service: 'cards',
                                 event: 'clear',
                                 clear: {
-                                    driver_payload: getDriverPayloadForVendor(actualVendor, 'control'),
+                                    driver_payload: getDriverPayloadForVendor(actualVendor, 'clear'),
                                     operation_uuid: clearUuid
                                 }
                             }));
                             return;
+                        }
+
+                        if (clearErrorMsg) {
+                            return finish({
+                                success: false,
+                                status: 'error',
+                                message: clearErrorMsg
+                            });
                         }
 
                         step = 'renew_be';
@@ -3393,6 +3414,7 @@ async function clearSmartCardLive() {
  */
 function extractMeedcoErrorMessage(res, fallback) {
     if (!res) return fallback;
+    if (res.errorSupport?.description) return res.errorSupport.description;
     if (res.errorSupport?.title) return res.errorSupport.title;
     if (res.message) return res.message;
     if (res.errors && typeof res.errors === 'object') {
