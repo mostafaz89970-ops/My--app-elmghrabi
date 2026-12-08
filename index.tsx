@@ -39910,33 +39910,51 @@ const handlePrintJudicialControlDetails = () => {
         if (overlay) overlay.style.display = 'none';
     };
 
-    const renderPdfBlobToImages = async (blob: Blob, scale: number = 2.6): Promise<string[]> => {
+    const renderPdfBytesToImages = async (bytes: Uint8Array, scale: number = 1.75): Promise<string[]> => {
         const pdfjsLib = (window as any).pdfjsLib;
         if (!pdfjsLib || typeof pdfjsLib.getDocument !== 'function') {
             return [];
         }
         try {
-            const buf = await blob.arrayBuffer();
-            const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
-            const images: string[] = [];
-            for (let p = 1; p <= doc.numPages; p++) {
-                const page = await doc.getPage(p);
+            const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
+            const renderPage = async (pageNum: number): Promise<string | null> => {
+                const page = await doc.getPage(pageNum);
                 const viewport = page.getViewport({ scale });
                 const canvas = document.createElement('canvas');
                 canvas.width = Math.ceil(viewport.width);
                 canvas.height = Math.ceil(viewport.height);
-                const ctx = canvas.getContext('2d');
-                if (!ctx) continue;
+                const ctx = canvas.getContext('2d', { alpha: false });
+                if (!ctx) return null;
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
                 await page.render({ canvasContext: ctx, viewport }).promise;
-                images.push(canvas.toDataURL('image/png'));
-            }
-            return images;
+                // JPEG encoding at 0.94 is ~10x faster than PNG encoding while keeping crisp receipt text
+                return canvas.toDataURL('image/jpeg', 0.94);
+            };
+            const pageNumbers = Array.from({ length: doc.numPages }, (_, i) => i + 1);
+            const rendered = await Promise.all(pageNumbers.map(renderPage));
+            return rendered.filter((s): s is string => Boolean(s));
         } catch (err) {
             console.warn('PDF.js inline render notice:', err);
             return [];
         }
+    };
+
+    const renderPdfBlobToImages = async (blob: Blob, scale: number = 1.75): Promise<string[]> => {
+        try {
+            const buf = await blob.arrayBuffer();
+            return await renderPdfBytesToImages(new Uint8Array(buf), scale);
+        } catch {
+            return [];
+        }
+    };
+
+    const decodeBase64ToBytes = (b64: string): Uint8Array => {
+        const raw = atob(b64);
+        const len = raw.length;
+        const arr = new Uint8Array(len);
+        for (let i = 0; i < len; i++) arr[i] = raw.charCodeAt(i);
+        return arr;
     };
 
     const buildRenderedPdfPrintHtml = (pageImages: string[], title: string, isThermal: boolean): string => {
@@ -39967,7 +39985,29 @@ const handlePrintJudicialControlDetails = () => {
 <body>
     <div class="no-print"><button onclick="window.print()">طباعة الإيصال</button></div>
     <div class="pages-wrap">${imgsHtml}</div>
-    <script>window.onload = function() { setTimeout(function() { try { window.focus(); window.print(); } catch(e) {} }, 250); };<\/script>
+    <script>
+    (function(){
+        var printed = false;
+        function doPrint(){
+            if (printed) return;
+            printed = true;
+            try { window.focus(); window.print(); } catch(e) {}
+        }
+        function whenReady(){
+            var imgs = Array.prototype.slice.call(document.images || []);
+            if (!imgs.length || imgs.every(function(i){ return i.complete; })) {
+                requestAnimationFrame(doPrint);
+                return;
+            }
+            Promise.all(imgs.map(function(i){
+                return i.complete ? Promise.resolve() : new Promise(function(r){ i.onload = r; i.onerror = r; });
+            })).then(function(){ requestAnimationFrame(doPrint); });
+        }
+        if (document.readyState === 'complete') whenReady();
+        else window.addEventListener('DOMContentLoaded', whenReady, { once: true });
+        window.addEventListener('load', whenReady, { once: true });
+    })();
+    <\/script>
 </body>
 </html>`;
     };
@@ -39987,16 +40027,23 @@ const handlePrintJudicialControlDetails = () => {
         if (modal) modal.style.display = 'flex';
     };
 
+    const writePrintHtmlToWindow = (printHtml: string, preOpenedWin?: Window | null, isThermal: boolean = false): boolean => {
+        const targetWin = (preOpenedWin && !preOpenedWin.closed) ? preOpenedWin : window.open('', '_blank', isThermal ? 'width=420,height=720' : 'width=900,height=960');
+        if (targetWin) {
+            targetWin.document.open();
+            targetWin.document.write(printHtml);
+            targetWin.document.close();
+            return true;
+        }
+        return false;
+    };
+
     const openPdfBlobSafely = async (blob: Blob, title: string = 'إيصال السداد الرسمي MEEDCO', preOpenedWin?: Window | null, isThermal: boolean = false) => {
-        // Render PDF pages to inline PNG images so browsers/IDM/Electron NEVER trigger file download popups
-        const pageImages = await renderPdfBlobToImages(blob, isThermal ? 3.0 : 2.5);
+        // Render PDF pages to inline JPEG images so browsers/IDM/Electron NEVER trigger file download popups
+        const pageImages = await renderPdfBlobToImages(blob, isThermal ? 2.0 : 1.7);
         if (pageImages.length > 0) {
             const printHtml = buildRenderedPdfPrintHtml(pageImages, title, isThermal);
-            const targetWin = (preOpenedWin && !preOpenedWin.closed) ? preOpenedWin : window.open('', '_blank', isThermal ? 'width=420,height=720' : 'width=900,height=960');
-            if (targetWin) {
-                targetWin.document.open();
-                targetWin.document.write(printHtml);
-                targetWin.document.close();
+            if (writePrintHtmlToWindow(printHtml, preOpenedWin, isThermal)) {
                 return;
             }
             openMeedcoPdfPagesModal(pageImages, title, isThermal);
@@ -40114,6 +40161,125 @@ const handlePrintJudicialControlDetails = () => {
         });
     };
 
+    const receiptPrintHtmlCache = new Map<string, { html: string; ts: number }>();
+    const receiptPrintHtmlInFlight = new Map<string, Promise<string | null>>();
+
+    const getReceiptCacheKey = (data: any, isThermal: boolean): string | null => {
+        const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const cid = data?.chargeId ? String(data.chargeId).trim() : '';
+        const thermalTag = isThermal ? '1' : '0';
+        if (cid && guidRe.test(cid)) return `g:${cid}:${thermalTag}`;
+        const cust = data?.customerId ? String(data.customerId).trim() : '';
+        const rec = data?.id ? String(data.id).trim() : '';
+        if (cust) return `c:${cust}:${rec}:${thermalTag}`;
+        return null;
+    };
+
+    const getCachedReceiptPrintHtml = (data: any, isThermal: boolean): string | null => {
+        const key = getReceiptCacheKey(data, isThermal);
+        if (!key) return null;
+        const cached = receiptPrintHtmlCache.get(key);
+        if (cached && (Date.now() - cached.ts < 120000)) {
+            return cached.html;
+        }
+        return null;
+    };
+
+    const fetchOfficialMeedcoReceiptPrintHtml = async (data: any, isThermal: boolean): Promise<{ html: string | null; fallbackBlob?: Blob }> => {
+        const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const hasGuid = data?.chargeId && guidRe.test(String(data.chargeId).trim());
+        const docTitle = isThermal ? 'إيصال السداد الحراري MEEDCO' : 'إيصال السداد الرسمي MEEDCO';
+        const cacheKey = getReceiptCacheKey(data, isThermal);
+
+        const cachedHtml = getCachedReceiptPrintHtml(data, isThermal);
+        if (cachedHtml) return { html: cachedHtml };
+
+        if (cacheKey && receiptPrintHtmlInFlight.has(cacheKey)) {
+            const html = await receiptPrintHtmlInFlight.get(cacheKey)!;
+            return { html };
+        }
+
+        const scale = isThermal ? 2.0 : 1.7;
+        let fallbackBlob: Blob | undefined;
+
+        const workPromise = (async (): Promise<string | null> => {
+            let bytes: Uint8Array | null = null;
+
+            if (hasGuid && typeof (window as any).getReceiptPDF === 'function') {
+                try {
+                    const pdfRes = await (window as any).getReceiptPDF(String(data.chargeId).trim(), isThermal);
+                    if (pdfRes && pdfRes.success && pdfRes.buffer) {
+                        bytes = new Uint8Array(pdfRes.buffer);
+                    }
+                } catch (ipcErr) {
+                    console.warn('IPC getReceiptPDF notice:', ipcErr);
+                }
+            }
+
+            if (!bytes) {
+                const qs = new URLSearchParams({
+                    chargeId: String(data.chargeId || ''),
+                    customerId: String(data.customerId || ''),
+                    receiptNo: String(data.id || ''),
+                    isThermal: String(Boolean(isThermal)),
+                    format: 'json'
+                });
+                const pdfUrl = `http://127.0.0.1:5002/api/customer/receipt-pdf?${qs.toString()}`;
+                const resp = await fetch(pdfUrl).catch(() => null);
+                if (resp && resp.ok) {
+                    const ct = resp.headers.get('content-type') || '';
+                    if (ct.includes('application/json')) {
+                        const j = await resp.json().catch(() => null);
+                        if (j && j.success && j.base64) {
+                            bytes = decodeBase64ToBytes(j.base64);
+                        }
+                    } else if (ct.includes('application/pdf')) {
+                        const ab = await resp.arrayBuffer();
+                        bytes = new Uint8Array(ab);
+                    }
+                }
+            }
+
+            if (!bytes || bytes.length === 0) return null;
+
+            const pageImages = await renderPdfBytesToImages(bytes, scale);
+            if (pageImages.length > 0) {
+                const printHtml = buildRenderedPdfPrintHtml(pageImages, docTitle, isThermal);
+                if (cacheKey) {
+                    receiptPrintHtmlCache.set(cacheKey, { html: printHtml, ts: Date.now() });
+                    if (receiptPrintHtmlCache.size > 30) {
+                        const oldest = receiptPrintHtmlCache.keys().next().value;
+                        if (oldest) receiptPrintHtmlCache.delete(oldest);
+                    }
+                }
+                return printHtml;
+            }
+
+            fallbackBlob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' });
+            return null;
+        })();
+
+        if (cacheKey) {
+            receiptPrintHtmlInFlight.set(cacheKey, workPromise);
+        }
+        try {
+            const html = await workPromise;
+            return { html, fallbackBlob };
+        } finally {
+            if (cacheKey) receiptPrintHtmlInFlight.delete(cacheKey);
+        }
+    };
+
+    const prefetchOfficialMeedcoReceipt = (data: any) => {
+        if (!data) return;
+        const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const hasGuid = data?.chargeId && guidRe.test(String(data.chargeId).trim());
+        if (!hasGuid && !data?.customerId) return;
+        // Silently warm both standard A4 and thermal print HTML while modal is visible
+        fetchOfficialMeedcoReceiptPrintHtml(data, false).catch(() => {});
+        fetchOfficialMeedcoReceiptPrintHtml(data, true).catch(() => {});
+    };
+
     const openOfficialMeedcoReceiptPDF = async (data: any, isThermal: boolean, preOpenedWin?: Window | null): Promise<boolean> => {
         const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const hasGuid = data?.chargeId && guidRe.test(String(data.chargeId).trim());
@@ -40121,50 +40287,23 @@ const handlePrintJudicialControlDetails = () => {
 
         if (!hasGuid && !data?.customerId) return false;
 
+        // Instant path if already prefetched/cached in RAM
+        const cachedHtml = getCachedReceiptPrintHtml(data, isThermal);
+        if (cachedHtml) {
+            if (writePrintHtmlToWindow(cachedHtml, preOpenedWin, isThermal)) return true;
+        }
+
         showMeedcoSpinner('جاري التحميل...');
         try {
-            if (hasGuid && typeof (window as any).getReceiptPDF === 'function') {
-                try {
-                    const pdfRes = await (window as any).getReceiptPDF(String(data.chargeId).trim(), isThermal);
-                    if (pdfRes && pdfRes.success && pdfRes.buffer) {
-                        const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
-                        hideMeedcoSpinner();
-                        await openPdfBlobSafely(blob, docTitle, preOpenedWin, isThermal);
-                        return true;
-                    }
-                } catch (ipcErr) {
-                    console.warn('IPC getReceiptPDF notice:', ipcErr);
-                }
+            const res = await fetchOfficialMeedcoReceiptPrintHtml(data, isThermal);
+            hideMeedcoSpinner();
+            if (res.html) {
+                if (writePrintHtmlToWindow(res.html, preOpenedWin, isThermal)) return true;
+                return false;
             }
-
-            const qs = new URLSearchParams({
-                chargeId: String(data.chargeId || ''),
-                customerId: String(data.customerId || ''),
-                receiptNo: String(data.id || ''),
-                isThermal: String(Boolean(isThermal)),
-                format: 'json'
-            });
-            const pdfUrl = `http://127.0.0.1:5002/api/customer/receipt-pdf?${qs.toString()}`;
-            const resp = await fetch(pdfUrl).catch(() => null);
-            if (resp && resp.ok) {
-                const ct = resp.headers.get('content-type') || '';
-                if (ct.includes('application/json')) {
-                    const j = await resp.json().catch(() => null);
-                    if (j && j.success && j.base64) {
-                        const raw = atob(j.base64);
-                        const arr = new Uint8Array(raw.length);
-                        for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
-                        const blob = new Blob([arr], { type: 'application/pdf' });
-                        hideMeedcoSpinner();
-                        await openPdfBlobSafely(blob, docTitle, preOpenedWin, isThermal);
-                        return true;
-                    }
-                } else if (ct.includes('application/pdf')) {
-                    const blob = await resp.blob();
-                    hideMeedcoSpinner();
-                    await openPdfBlobSafely(blob, docTitle, preOpenedWin, isThermal);
-                    return true;
-                }
+            if (res.fallbackBlob) {
+                await openPdfBlobSafely(res.fallbackBlob, docTitle, preOpenedWin, isThermal);
+                return true;
             }
         } finally {
             hideMeedcoSpinner();
@@ -40192,6 +40331,11 @@ const handlePrintJudicialControlDetails = () => {
             return;
         }
 
+        const cachedHtml = getCachedReceiptPrintHtml(data, false);
+        if (cachedHtml) {
+            if (writePrintHtmlToWindow(cachedHtml, null, false)) return;
+        }
+
         const preWin = preOpenMeedcoPrintWindow('جاري تحميل إيصال السداد الرسمي من MEEDCO...');
         if (await openOfficialMeedcoReceiptPDF(data, false, preWin)) return;
 
@@ -40202,7 +40346,7 @@ const handlePrintJudicialControlDetails = () => {
             printWindow.document.write(html);
             printWindow.document.close();
             printWindow.focus();
-            setTimeout(() => { printWindow.print(); }, 350);
+            requestAnimationFrame(() => { printWindow.print(); });
         } else {
             showToast('يرجى السماح بالنوافذ المنبثقة لطباعة الإيصال.', 'error');
         }
@@ -40213,6 +40357,11 @@ const handlePrintJudicialControlDetails = () => {
         if (!data) {
             showToast('لا توجد بيانات إيصال جاهزة للطباعة.', 'warning');
             return;
+        }
+
+        const cachedHtml = getCachedReceiptPrintHtml(data, true);
+        if (cachedHtml) {
+            if (writePrintHtmlToWindow(cachedHtml, null, true)) return;
         }
 
         const preWin = preOpenMeedcoPrintWindow('جاري تحميل الإيصال الحراري الرسمي من MEEDCO...');
@@ -40226,7 +40375,7 @@ const handlePrintJudicialControlDetails = () => {
             printWindow.document.write(html);
             printWindow.document.close();
             printWindow.focus();
-            setTimeout(() => { printWindow.print(); }, 350);
+            requestAnimationFrame(() => { printWindow.print(); });
         } else {
             showToast('يرجى السماح بالنوافذ المنبثقة لطباعة الإيصال الحراري.', 'error');
         }
@@ -40394,6 +40543,7 @@ const handlePrintJudicialControlDetails = () => {
         }
 
         modal.style.display = 'flex';
+        setTimeout(() => prefetchOfficialMeedcoReceipt(currentChargingReceiptData), 0);
     };
 
 

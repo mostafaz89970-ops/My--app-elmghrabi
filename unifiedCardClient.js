@@ -9,6 +9,41 @@ const MEEDCO_APP_ORIGIN = 'https://app-prod.meedco.cyuni.net';
 const MEEDCO_REPORT_API_HOST = 'report-api-prod.meedco.cyuni.net';
 const MEEDCO_REPORT_APP_ORIGIN = 'https://report-prod.meedco.cyuni.net';
 
+// Persistent HTTPS connection pool to eliminate repeated TLS handshakes against MEEDCO API
+const meedcoHttpsAgent = new https.Agent({
+    keepAlive: true,
+    keepAliveMsecs: 30000,
+    maxSockets: 10,
+    maxFreeSockets: 6
+});
+
+// Fast in-memory caches for receipt GUID resolution & receipt PDF buffers (60s TTL)
+const receiptGuidCache = new Map();       // `${customerId}:${receiptNo}` -> { chargeId, isCharging, move, ts }
+const customerMovesWarmedAt = new Map();  // customerId -> timestamp
+const receiptPdfCache = new Map();        // `${chargeId}:${isThermal ? 1 : 0}` -> { result, ts }
+const receiptPdfInFlight = new Map();     // `${chargeId}:${isThermal ? 1 : 0}` -> Promise
+const customerMovesInFlight = new Map();  // customerId -> Promise
+
+function cacheCustomerMovesForReceipts(customerId, moves) {
+    if (!customerId || !Array.isArray(moves)) return;
+    const cid = String(customerId).trim();
+    const now = Date.now();
+    customerMovesWarmedAt.set(cid, now);
+    for (const m of moves) {
+        if (!m || !m.id) continue;
+        const chargeId = String(m.id).trim();
+        const entry = { chargeId, isCharging: m.isCharging !== false, move: m, ts: now };
+        if (m.recieptNumber !== undefined && m.recieptNumber !== null && String(m.recieptNumber).trim() !== '') {
+            receiptGuidCache.set(`${cid}:${String(m.recieptNumber).trim()}`, entry);
+        }
+        receiptGuidCache.set(`${cid}:${chargeId}`, entry);
+    }
+    if (receiptGuidCache.size > 600) {
+        const oldestKey = receiptGuidCache.keys().next().value;
+        if (oldestKey) receiptGuidCache.delete(oldestKey);
+    }
+}
+
 // Cached tokens in memory
 let cachedAuthToken = null;
 let cachedUcsToken = null;
@@ -1776,6 +1811,7 @@ async function apiMeedcoRequest(apiPath, method = 'GET', body = null, isRetry = 
             port: 443,
             path: apiPath,
             method: method,
+            agent: meedcoHttpsAgent,
             rejectUnauthorized: false,
             headers: {
                 'Authorization': 'Bearer ' + (authToken || ''),
@@ -3313,6 +3349,11 @@ async function getCustomerMeterMovementsLive(param) {
                 res.data.meterNumber = String(res.data.codeNumber);
             }
 
+            const cidForCache = String(res.data.id || res.data.customerId || customerId || '').trim();
+            if (cidForCache && Array.isArray(res.data.meterMoves)) {
+                cacheCustomerMovesForReceipts(cidForCache, res.data.meterMoves);
+            }
+
             return { success: true, data: res.data };
         }
         return { success: false, message: res?.message || 'لم يتم العثور على حركات للعداد' };
@@ -3380,6 +3421,14 @@ async function getAccountStatementLive(param) {
     try {
         const res = await apiMeedcoRequest('/Customer/AccountStatement/' + encodeURIComponent(customerId), 'GET', null, false, 22000);
         if (res && res.data && (res.data.meterData || res.data.paymentData)) {
+            // Warm meter movements GUID map in background so printing any receipt from Account Statement is instant
+            const warmedAt = customerMovesWarmedAt.get(String(customerId).trim()) || 0;
+            if (Date.now() - warmedAt > 45000) {
+                customerMovesWarmedAt.set(String(customerId).trim(), Date.now());
+                setImmediate(() => {
+                    getCustomerMeterMovementsLive(customerId).catch(() => {});
+                });
+            }
             return {
                 success: true,
                 customerId,
@@ -3422,82 +3471,112 @@ async function getReceiptPaymentPDFLive(chargeId, isThermalReciept = false) {
         throw new Error('رقم الحركة (chargeId) مطلوب لتوليد إيصال MEEDCO');
     }
 
-    let authToken = getActiveAuthToken();
-    if (!authToken) {
-        try {
-            await ensureValidSession(true);
-            authToken = getActiveAuthToken();
-        } catch (e) {}
+    const cleanChargeId = String(chargeId).trim();
+    const thermalFlag = Boolean(isThermalReciept);
+    const cacheKey = `${cleanChargeId}:${thermalFlag ? 1 : 0}`;
+    const cached = receiptPdfCache.get(cacheKey);
+    if (cached && (Date.now() - cached.ts < 60000) && cached.result?.success) {
+        return cached.result;
+    }
+    if (receiptPdfInFlight.has(cacheKey)) {
+        return await receiptPdfInFlight.get(cacheKey);
     }
 
-    const postData = JSON.stringify({
-        fromDate: null,
-        toDate: null,
-        CustomerTypeIds: null,
-        ProvinceIds: null,
-        sectorIds: null,
-        publicAdminIds: null,
-        commercialSectorIds: null,
-        purposesOfUseIds: null,
-        subAdminIds: null,
-        regionIds: null,
-        engineerCode: '',
-        accountRefrence: '',
-        SubscriptionTypesIds: null,
-        activityIds: null,
-        placeDescriptionIds: null,
-        meterCompanyIds: null,
-        meterIds: null,
-        customerNumber: '',
-        meterNumber: '',
-        customerName: '',
-        reChargeCenters: null,
-        paymentType: null,
-        receiptNumber: '',
-        chargeId: chargeId,
-        isThermalReciept: Boolean(isThermalReciept)
-    });
+    const fetchPromise = (async () => {
+        let authToken = getActiveAuthToken();
+        if (!authToken) {
+            try {
+                await ensureValidSession(true);
+                authToken = getActiveAuthToken();
+            } catch (e) {}
+        }
 
-    return new Promise((resolve, reject) => {
-        const req = https.request({
-            hostname: MEEDCO_API_HOST,
-            port: 443,
-            path: '/ChargingReports/ReceiptPaymentPDF',
-            method: 'POST',
-            rejectUnauthorized: false,
-            headers: {
-                'Authorization': 'Bearer ' + (authToken || ''),
-                'Origin': MEEDCO_APP_ORIGIN,
-                'Referer': MEEDCO_APP_ORIGIN + '/',
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-                'Content-Type': 'application/json',
-                'Content-Length': Buffer.byteLength(postData)
-            }
-        }, (res) => {
-            const chunks = [];
-            res.on('data', c => chunks.push(c));
-            res.on('end', () => {
-                const buf = Buffer.concat(chunks);
-                if (res.statusCode === 200 && buf.length > 200) {
-                    resolve({ success: true, buffer: buf, contentType: 'application/pdf' });
-                } else {
-                    let errMsg = 'فشل استخراج ملف الإيصال من المنظومة (كود ' + res.statusCode + ')';
-                    try {
-                        const parsed = JSON.parse(buf.toString('utf8'));
-                        errMsg = parsed.message || parsed.title || errMsg;
-                    } catch (e) {}
-                    resolve({ success: false, message: errMsg });
+        const postData = JSON.stringify({
+            fromDate: null,
+            toDate: null,
+            CustomerTypeIds: null,
+            ProvinceIds: null,
+            sectorIds: null,
+            publicAdminIds: null,
+            commercialSectorIds: null,
+            purposesOfUseIds: null,
+            subAdminIds: null,
+            regionIds: null,
+            engineerCode: '',
+            accountRefrence: '',
+            SubscriptionTypesIds: null,
+            activityIds: null,
+            placeDescriptionIds: null,
+            meterCompanyIds: null,
+            meterIds: null,
+            customerNumber: '',
+            meterNumber: '',
+            customerName: '',
+            reChargeCenters: null,
+            paymentType: null,
+            receiptNumber: '',
+            chargeId: cleanChargeId,
+            isThermalReciept: thermalFlag
+        });
+
+        const result = await new Promise((resolve) => {
+            const req = https.request({
+                hostname: MEEDCO_API_HOST,
+                port: 443,
+                path: '/ChargingReports/ReceiptPaymentPDF',
+                method: 'POST',
+                agent: meedcoHttpsAgent,
+                rejectUnauthorized: false,
+                headers: {
+                    'Authorization': 'Bearer ' + (authToken || ''),
+                    'Origin': MEEDCO_APP_ORIGIN,
+                    'Referer': MEEDCO_APP_ORIGIN + '/',
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+                    'Content-Type': 'application/json',
+                    'Content-Length': Buffer.byteLength(postData)
                 }
+            }, (res) => {
+                const chunks = [];
+                res.on('data', c => chunks.push(c));
+                res.on('end', () => {
+                    const buf = Buffer.concat(chunks);
+                    if (res.statusCode === 200 && buf.length > 200) {
+                        resolve({ success: true, buffer: buf, contentType: 'application/pdf' });
+                    } else {
+                        let errMsg = 'فشل استخراج ملف الإيصال من المنظومة (كود ' + res.statusCode + ')';
+                        try {
+                            const parsed = JSON.parse(buf.toString('utf8'));
+                            errMsg = parsed.message || parsed.title || errMsg;
+                        } catch (e) {}
+                        resolve({ success: false, message: errMsg });
+                    }
+                });
             });
+            req.on('error', (e) => resolve({ success: false, message: e.message }));
+            req.setTimeout(15000, () => {
+                req.destroy();
+                resolve({ success: false, message: 'انتهت مهلة استخراج الإيصال من الخادم' });
+            });
+            req.write(postData);
+            req.end();
         });
-        req.on('error', (e) => resolve({ success: false, message: e.message }));
-        req.setTimeout(15000, () => {
-            req.destroy();
-            resolve({ success: false, message: 'انتهت مهلة استخراج الإيصال من الخادم' });
-        });
-        req.write(postData);
-        req.end();
-    });
+
+        if (result && result.success && result.buffer) {
+            receiptPdfCache.set(cacheKey, { result, ts: Date.now() });
+            if (receiptPdfCache.size > 40) {
+                const oldest = receiptPdfCache.keys().next().value;
+                if (oldest) receiptPdfCache.delete(oldest);
+            }
+        }
+        return result;
+    })();
+
+    receiptPdfInFlight.set(cacheKey, fetchPromise);
+    try {
+        return await fetchPromise;
+    } finally {
+        receiptPdfInFlight.delete(cacheKey);
+    }
 }
 
 /**
@@ -3536,8 +3615,24 @@ async function resolveChargeIdForReceiptLive({ chargeId = '', customerId = '', r
     }
 
     if (rec && rec !== '-') {
+        const cachedGuid = receiptGuidCache.get(`${cid}:${rec}`);
+        if (cachedGuid && cachedGuid.chargeId && (Date.now() - cachedGuid.ts < 5 * 60 * 1000)) {
+            return {
+                success: true,
+                chargeId: cachedGuid.chargeId,
+                isCharging: cachedGuid.isCharging,
+                move: cachedGuid.move
+            };
+        }
         try {
-            const movRes = await getCustomerMeterMovementsLive(cid);
+            let movPromise = customerMovesInFlight.get(cid);
+            if (!movPromise) {
+                movPromise = getCustomerMeterMovementsLive(cid).finally(() => {
+                    customerMovesInFlight.delete(cid);
+                });
+                customerMovesInFlight.set(cid, movPromise);
+            }
+            const movRes = await movPromise;
             const moves = movRes?.data?.meterMoves || movRes?.customer?.meterMoves || [];
             if (Array.isArray(moves) && moves.length > 0) {
                 const match = moves.find(m => String(m.recieptNumber || '').trim() === rec)
@@ -3580,6 +3675,7 @@ async function fetchMeedcoPdfBinary(apiPath, errPrefix = 'فشل استخراج 
             port: 443,
             path: apiPath,
             method: 'GET',
+            agent: meedcoHttpsAgent,
             rejectUnauthorized: false,
             headers: {
                 'Authorization': 'Bearer ' + (authToken || ''),
