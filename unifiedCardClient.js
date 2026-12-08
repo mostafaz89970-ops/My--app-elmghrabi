@@ -907,6 +907,21 @@ async function fetchBackendRead(readParams, timeoutMs = 4500) {
 /**
  * Get vendor specific driver payload for reading
  */
+let cachedIskraemecoPayload = null;
+function getIskraemecoDriverPayload() {
+    if (cachedIskraemecoPayload !== null) return cachedIskraemecoPayload;
+    try {
+        const fs = require('fs');
+        const path = require('path');
+        const payloadPath = path.join(__dirname, 'iskra_driver_payload.txt');
+        cachedIskraemecoPayload = fs.readFileSync(payloadPath, 'utf8').trim();
+    } catch (e) {
+        console.warn('[UCS] Could not read iskra_driver_payload.txt:', e.message);
+        cachedIskraemecoPayload = '';
+    }
+    return cachedIskraemecoPayload;
+}
+
 function getDriverPayloadForVendor(vendorId, cardType = 'control') {
     const vId = Number(vendorId);
     if (vId === 3) { // El Sewedy
@@ -922,12 +937,12 @@ function getDriverPayloadForVendor(vendorId, cardType = 'control') {
         return "ZAaF7tZleeoAAAAAAAAAAA==";
     }
     if (vId === 2) { // Iskraemeco
-        return "4oI/O9+CAoI/DTY0LP////9mAP//BFVVVVVVVVUBAAAA/1b//////2ZTAQEAAAAAAAADA2JZAAAAAAAA////AP////8B7yEIGP////98NjM2LGgErwBmUwEBAAAAAAAAAwNiWQAAAAAAAARVVVVVVVVVB6CGAQABAAGEi/oAAAAA/////w8ALf7/EQACECcAACBOAAADAQDQBwAA0AcAABAnAADQBwAAIE4AAOgDAAAoIwAAECcAAIgTAADoAwAAABYAIAYZCCAIIQgRCQUQIBEDAgUGGN31BQAAAABAQg8A4Ab///////8UHv///wcAB4oAIAAIEh";
+        return getIskraemecoDriverPayload();
     }
     if (vId === 4 || vId === 5 || vId === 6 || vId === 7) { // El Masrya, El Maasara, GPower, ElHay2aa
         return "";
     }
-    if (vId === 8) { // ElsewedyUniqeId
+    if (vId === 20 || vId === 8) { // ElsewedyUniqeId (20 in MEEDCO, 8 legacy alias)
         return "eyJtZXRob2QiOjI3fQ==";
     }
     return "";
@@ -942,21 +957,66 @@ function getVendorNameById(vendorId) {
         case 5: return 'المعصرة (El Maasara)';
         case 6: return 'جي باور (GPower)';
         case 7: return 'الهيئة (ElHay2aa)';
-        case 8: return 'السويدي معرّف موحد (ElsewedyUniqeId)';
+        case 8:
+        case 20: return 'السويدي معرّف موحد (ElsewedyUniqeId)';
         default: return 'كارت موحد';
     }
+}
+
+const DEFAULT_METER_COMPANIES_WITH_CODE = [
+    { id: '6', name: 'جيزة باور' },
+    { id: '2', name: 'اسكرا' },
+    { id: '1', name: 'جلوبال' },
+    { id: '3', name: 'السويدي' },
+    { id: '4', name: 'المصرية' },
+    { id: '5', name: 'المعصرة' },
+    { id: '7', name: 'الهيئة' },
+    { id: '20', name: 'السويدي الموحد' }
+];
+
+async function getMeterCompaniesWithCodeLive() {
+    try {
+        if (!getActiveAuthToken()) {
+            try { await ensureValidSession(true); } catch (_) {}
+        }
+        const res = await apiMeedcoRequest('/MeterCompany/GetDropDownWithCode', 'POST', {
+            pageSize: 9999,
+            pageNumber: 1,
+            searchCriteria: '',
+            filter: { searchCriteria: '' }
+        });
+        const rows = res?.result?.data || res?.data || [];
+        if (Array.isArray(rows) && rows.length > 0) {
+            return {
+                success: true,
+                companies: rows.map((item) => ({
+                    id: String(item.id ?? item.code ?? ''),
+                    name: String(item.name || getVendorNameById(item.id))
+                })).filter((c) => c.id)
+            };
+        }
+    } catch (e) {
+        console.warn('[MEEDCO] GetDropDownWithCode fallback:', e.message);
+    }
+    return {
+        success: true,
+        fallback: true,
+        companies: DEFAULT_METER_COMPANIES_WITH_CODE
+    };
 }
 
 /**
  * Read Control Card (كارت التحكم) - Live genuine read via UnifiedCardService & MEEDCO Backend
  */
-async function readControlCardLive() {
+async function readControlCardLive(options = {}) {
+    const explicitVendor = Number(options?.vendorCode) || 0;
     let token;
     try {
         token = await getUcsToken(false, false, true);
     } catch (e) {
         return {
             success: false,
+            live: true,
             status: 'auth_error',
             message: `تعذر الحصول على رمز UnifiedCardService من MEEDCO: ${e.message || e}`
         };
@@ -964,15 +1024,34 @@ async function readControlCardLive() {
 
     return new Promise((resolve) => {
         let responded = false;
-        let ws;
-        let detectedVendorId = 4;
+        let ws = null;
+        let detectedVendorId = explicitVendor || 4;
         let detectedGenType = 'g1';
+        let timeoutHandle = null;
+
+        const finish = (result) => {
+            if (responded) return;
+            responded = true;
+            if (timeoutHandle) clearTimeout(timeoutHandle);
+            try { if (ws) ws.close(); } catch (e) {}
+            resolve(result);
+        };
+
+        timeoutHandle = setTimeout(() => {
+            finish({
+                success: false,
+                live: true,
+                status: 'timeout',
+                message: 'انتهت مهلة قراءة الكارت من القارئ.'
+            });
+        }, 65000);
 
         try {
-            ws = new WebSocket(WS_URL);
+            ws = new WebSocket(WS_URL, { headers: { Origin: MEEDCO_APP_ORIGIN } });
         } catch (e) {
-            return resolve({
+            return finish({
                 success: false,
+                live: true,
                 status: 'no_reader',
                 message: 'خدمة UnifiedCardService Notifier غير متاحة على المنفذ 5001.'
             });
@@ -989,22 +1068,118 @@ async function readControlCardLive() {
         ws.onmessage = async (event) => {
             try {
                 const res = JSON.parse(event.data);
-                if (res.event === 'detect') {
-                    const detect = res.detect || {};
-                    detectedVendorId = detect.vendor_id || 4;
-                    detectedGenType = detect.generation_type || 'g1';
+                const isWsError = res.event === 'error' || res.status === 'error' || Boolean(res.error);
 
-                    if (detect.card_type === 'client') {
-                        responded = true;
-                        try { ws.close(); } catch(e) {}
-                        return resolve({
+                if (isWsError) {
+                    const err = res.error || {};
+                    const errCode = Number(err.code);
+                    const apiCode = Number(err.api_code);
+
+                    if (errCode === 5002 || errCode === 5004 || errCode === 5005 || res.status === 'no_card') {
+                        return finish({
                             success: false,
-                            status: 'wrong_card',
-                            message: 'يجب إدخال كارت تحكم فقط (الكارت الموجود في القارئ هو كارت مشترك).'
+                            live: true,
+                            status: 'no_card',
+                            message: 'يرجى وضع كارت التحكم داخل القارئ والمحاولة مجدداً.'
                         });
                     }
 
-                    // Send read with authentic vendor payload
+                    if (errCode === 5104 && apiCode === 4022) {
+                        return finish({
+                            success: true,
+                            live: true,
+                            status: 'empty_card',
+                            isCleared: true,
+                            errorCode: err.code,
+                            apiCode: err.api_code,
+                            vendor_id: detectedVendorId,
+                            vendorCode: detectedVendorId,
+                            vendorName: getVendorNameById(detectedVendorId),
+                            generation_type: detectedGenType,
+                            generationType: detectedGenType,
+                            card: null,
+                            data: null,
+                            message: `تم التعرف على كارت التحكم الفعلي (${getVendorNameById(detectedVendorId)}): الكارت ممسوح / فارغ وجاهز للإصدار والبرمجة.`
+                        });
+                    }
+
+                    if (errCode === 5104 && apiCode === 4041) {
+                        return finish({
+                            success: false,
+                            live: true,
+                            status: 'inactive',
+                            errorCode: err.code,
+                            apiCode: err.api_code,
+                            vendor_id: detectedVendorId,
+                            vendorCode: detectedVendorId,
+                            vendorName: getVendorNameById(detectedVendorId),
+                            generation_type: detectedGenType,
+                            generationType: detectedGenType,
+                            card: null,
+                            data: null,
+                            message: `كارت التحكم (${getVendorNameById(detectedVendorId)}) غير مفعل حالياً أو يحتاج لمسح/تجديد.`
+                        });
+                    }
+
+                    if (detectedGenType === 'native' && !explicitVendor && (apiCode === 4081 || apiCode === 4099 || apiCode === 4052 || errCode === 5104)) {
+                        return finish({
+                            success: false,
+                            live: true,
+                            status: 'need_vendor',
+                            vendor_id: 0,
+                            vendorCode: 0,
+                            generation_type: 'native',
+                            generationType: 'native',
+                            message: 'كارت التحكم من الجيل القديم (Native) — يرجى اختيار شركة العداد ثم إعادة القراءة.'
+                        });
+                    }
+
+                    return finish({
+                        success: false,
+                        live: true,
+                        status: 'error',
+                        errorCode: err.code,
+                        apiCode: err.api_code,
+                        vendor_id: detectedVendorId,
+                        vendorCode: detectedVendorId,
+                        vendorName: getVendorNameById(detectedVendorId),
+                        generation_type: detectedGenType,
+                        generationType: detectedGenType,
+                        message: mapUcsErrorMessage(err) || res.message || 'حدث خطأ أثناء قراءة الكارت من القارئ.'
+                    });
+                }
+
+                if (res.event === 'detect') {
+                    const detect = res.detect || {};
+                    const cardType = detect.card_type || 'control';
+                    const rawVendorId = Number(detect.vendor_id) || 0;
+                    detectedGenType = detect.generation_type || 'g1';
+
+                    if (cardType !== 'control' && cardType !== 'unknown') {
+                        return finish({
+                            success: false,
+                            live: true,
+                            status: 'wrong_card',
+                            cardType,
+                            message: 'يجب إدخال كارت تحكم فقط (الكارت الموجود في القارئ ليس كارت تحكم).'
+                        });
+                    }
+
+                    if (detectedGenType === 'native' && !explicitVendor && !rawVendorId) {
+                        return finish({
+                            success: false,
+                            live: true,
+                            status: 'need_vendor',
+                            vendor_id: 0,
+                            vendorCode: 0,
+                            generation_type: 'native',
+                            generationType: 'native',
+                            cardType,
+                            message: 'كارت التحكم من الجيل القديم (Native) — يرجى اختيار شركة العداد للمتابعة.'
+                        });
+                    }
+
+                    detectedVendorId = explicitVendor || rawVendorId || 4;
                     const payload = getDriverPayloadForVendor(detectedVendorId, 'control');
                     ws.send(JSON.stringify({
                         token: token || '',
@@ -1015,9 +1190,9 @@ async function readControlCardLive() {
                         }
                     }));
                 } else if (res.event === 'read') {
-                    responded = true;
-                    try { ws.close(); } catch(e) {}
-                    const operationUuid = res.read?.operation_uuid;
+                    try { ws.close(); } catch (e) {}
+                    const operationUuid = res.read?.operation_uuid || res.operation_uuid;
+                    let beErrorMessage = '';
 
                     if (operationUuid) {
                         try {
@@ -1039,30 +1214,39 @@ async function readControlCardLive() {
                                     moduleId: 7
                                 }, 6500);
                                 if (!beResult || !beResult.data) {
+                                    beErrorMessage = extractMeedcoErrorMessage(beResult, '');
                                     shouldTryDumpFallback = true;
                                 }
-                            } catch(readErr) {
+                            } catch (readErr) {
                                 console.warn('isDumpData: false failed, trying fallback?:', readErr.message);
+                                beErrorMessage = readErr.message || '';
                                 if (readErr && !readErr.isTimeout && readErr.statusCode !== 401) {
                                     shouldTryDumpFallback = true;
                                 }
                             }
 
                             if ((!beResult || !beResult.data) && shouldTryDumpFallback) {
-                                beResult = await fetchBackendRead({
-                                    uuid: operationUuid,
-                                    generationType: detectedGenType,
-                                    vendorCode: detectedVendorId,
-                                    isRead: true,
-                                    isReadCollection: true,
-                                    isDumpData: true,
-                                    readWriteXml: false,
-                                    isReturncharge: false,
-                                    isEditcharge: false,
-                                    isCustomerInquiry: false,
-                                    cardType: 2,
-                                    moduleId: 7
-                                }, 6500);
+                                try {
+                                    beResult = await fetchBackendRead({
+                                        uuid: operationUuid,
+                                        generationType: detectedGenType,
+                                        vendorCode: detectedVendorId,
+                                        isRead: true,
+                                        isReadCollection: true,
+                                        isDumpData: true,
+                                        readWriteXml: false,
+                                        isReturncharge: false,
+                                        isEditcharge: false,
+                                        isCustomerInquiry: false,
+                                        cardType: 2,
+                                        moduleId: 7
+                                    }, 6500);
+                                    if (beResult && !beResult.data && !beErrorMessage) {
+                                        beErrorMessage = extractMeedcoErrorMessage(beResult, '');
+                                    }
+                                } catch (dumpErr) {
+                                    if (!beErrorMessage) beErrorMessage = dumpErr.message || '';
+                                }
                             }
 
                             if (beResult && beResult.data) {
@@ -1071,12 +1255,13 @@ async function readControlCardLive() {
                                     id: data.id,
                                     cardId: data.cardId,
                                     vendorCode: detectedVendorId,
+                                    vendorName: getVendorNameById(detectedVendorId),
                                     generationType: detectedGenType,
                                     technicianCode: data.techniciancode,
                                     technicianName: data.technicianName || '',
                                     controlOperationTypeName: data.controlOperationTypeName || '',
                                     controlOperationType: data.controlOperationType,
-                                    companyName: data.companyName || '',
+                                    companyName: data.companyName || getVendorNameById(detectedVendorId),
                                     meterTypeName: data.meterTypeName || '',
                                     cardIssueDate: data.issueDate || '',
                                     activationDate: data.controlCardActivationDate || '',
@@ -1089,118 +1274,65 @@ async function readControlCardLive() {
                                 };
                                 lastKnownControlCard = realCard;
 
-                                return resolve({
+                                return finish({
                                     success: true,
+                                    live: true,
                                     status: 'success',
-                                    message: 'تمت قراءة كارت التحكم الفعلي بنجاح ومطابقته مع منظومة MEEDCO.',
+                                    message: `تمت قراءة كارت التحكم الفعلي (${getVendorNameById(detectedVendorId)}) بنجاح ومطابقته مع منظومة MEEDCO.`,
                                     card: realCard,
                                     data: realCard
                                 });
                             }
                         } catch (beErr) {
                             console.warn('BE read fetch error:', beErr.message);
+                            if (!beErrorMessage) beErrorMessage = beErr.message || '';
                         }
                     }
 
-                    return resolve({
+                    if (detectedGenType === 'native' && !explicitVendor) {
+                        return finish({
+                            success: false,
+                            live: true,
+                            status: 'need_vendor',
+                            vendor_id: 0,
+                            vendorCode: 0,
+                            generation_type: 'native',
+                            generationType: 'native',
+                            message: 'تعذر قراءة الكارت القديم تلقائياً — يرجى اختيار شركة العداد ثم إعادة المحاولة.'
+                        });
+                    }
+
+                    return finish({
                         success: false,
+                        live: true,
                         status: 'read_failed',
                         vendor_id: detectedVendorId,
                         vendorCode: detectedVendorId,
                         vendorName: getVendorNameById(detectedVendorId),
                         generation_type: detectedGenType,
+                        generationType: detectedGenType,
                         card: null,
-                        message: 'تم التعرف على الشريحة الذكية ولكن تعذر استرجاع بيانات كارت التحكم من المنظومة.'
-                    });
-
-                } else if (res.event === 'error') {
-                    responded = true;
-                    try { ws.close(); } catch(e) {}
-                    const err = res.error || {};
-
-                    if (err.code === 5002 || err.code === 5004 || err.code === 5005) {
-                        return resolve({
-                            success: false,
-                            status: 'no_card',
-                            message: 'يرجى وضع كارت التحكم داخل القارئ والمحاولة مجدداً.'
-                        });
-                    }
-
-                    if (err.code === 5104 && err.api_code === 4022) {
-                        // 4022 in MEEDCO means the card is CLEARED / DELETED / UNINITIALIZED
-                        return resolve({
-                            success: true,
-                            status: 'empty_card',
-                            isCleared: true,
-                            errorCode: err.code,
-                            apiCode: err.api_code,
-                            vendor_id: detectedVendorId,
-                            vendorCode: detectedVendorId,
-                            vendorName: getVendorNameById(detectedVendorId),
-                            generation_type: detectedGenType,
-                            card: null,
-                            data: null,
-                            message: `تم التعرف على كارت التحكم الفعلي (${getVendorNameById(detectedVendorId)}): الكارت ممسوح / فارغ وجاهز للإصدار والبرمجة.`
-                        });
-                    }
-
-                    if (err.code === 5104 && err.api_code === 4041) {
-                        return resolve({
-                            success: false,
-                            status: 'inactive',
-                            errorCode: err.code,
-                            apiCode: err.api_code,
-                            vendor_id: detectedVendorId,
-                            vendorCode: detectedVendorId,
-                            vendorName: getVendorNameById(detectedVendorId),
-                            generation_type: detectedGenType,
-                            card: null,
-                            data: null,
-                            message: 'كارت التحكم غير مفعل حالياً أو انتهت صلاحيته اليومية (يمكنك تجديده عبر زر تجديد الكارت).'
-                        });
-                    }
-
-                    return resolve({
-                        success: false,
-                        status: 'error',
-                        message: err.message || 'حدث خطأ أثناء قراءة الكارت من القارئ.'
+                        message: beErrorMessage || `تم التعرف على الشريحة (${getVendorNameById(detectedVendorId)}) ولكن تعذر استرجاع بيانات كارت التحكم من المنظومة.`
                     });
                 }
             } catch (parseErr) {
-                if (!responded) {
-                    responded = true;
-                    try { ws.close(); } catch(e) {}
-                    resolve({
-                        success: false,
-                        status: 'error',
-                        message: 'خطأ في معالجة استجابة قارئ الكروت: ' + parseErr.message
-                    });
-                }
-            }
-        };
-
-        ws.onerror = (err) => {
-            if (!responded) {
-                responded = true;
-                resolve({
+                finish({
                     success: false,
+                    live: true,
                     status: 'error',
-                    message: 'خطأ اتصال بقارئ الكروت الذكية (OMNIKEY).'
+                    message: 'خطأ في معالجة استجابة قارئ الكروت: ' + parseErr.message
                 });
             }
         };
 
-        setTimeout(() => {
-            if (!responded) {
-                responded = true;
-                try { ws.close(); } catch(e) {}
-                resolve({
-                    success: false,
-                    status: 'timeout',
-                    message: 'انتهت مهلة قراءة الكارت من القارئ.'
-                });
-            }
-        }, 10000);
+        ws.onerror = () => {
+            finish({
+                success: false,
+                live: true,
+                status: 'error',
+                message: 'خطأ اتصال بقارئ الكروت الذكية (OMNIKEY).'
+            });
+        };
     });
 }
 
@@ -1233,7 +1365,8 @@ async function rollbackControlTransactionLive(dbCardId) {
  * 4. Register renewal in MEEDCO backend (POST /CustomerMeterTransaction/WriteRenewControl)
  * 5. Write new renewal cryptogram via WebSocket (cards:write), rolling back on write failure
  */
-async function renewControlCardLive(cardId = null, generationType = 'g1', vendorCode = 4) {
+async function renewControlCardLive(cardId = null, generationType = 'g1', vendorCode = 0) {
+    const explicitVendor = Number(vendorCode) || 0;
     try {
         let authToken = getActiveAuthToken();
         if (!authToken) {
@@ -1260,11 +1393,13 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
         return new Promise((resolve) => {
             let finished = false;
             let step = 'detect';
-            let actualVendor = Number(vendorCode) || 4;
+            let triedPerso = false;
+            let actualVendor = explicitVendor || 4;
             let actualGen = generationType || 'g1';
             let detectedCardType = 'control';
             let targetCardId = cardId || lastKnownControlCard?.cardId || '';
             let renewChargeId = '';
+            let wsWriteRenewUuid = '';
             let ws = null;
 
             const finish = (result) => {
@@ -1281,10 +1416,10 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                     status: 'timeout',
                     message: 'انتهت مهلة تحديث الكارت الفعلي عبر القارئ وMEEDCO.'
                 });
-            }, 35000);
+            }, 75000);
 
             try {
-                ws = new WebSocket(WS_URL);
+                ws = new WebSocket(WS_URL, { headers: { Origin: MEEDCO_APP_ORIGIN } });
             } catch (wsErr) {
                 return finish({
                     success: false,
@@ -1347,6 +1482,16 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                         }
 
                         if (step === 'ws_write_renew') {
+                            if (!triedPerso && (errCode === 5105 || String(err.message || '').toLowerCase().includes('perso'))) {
+                                triedPerso = true;
+                                ws.send(JSON.stringify({
+                                    token: ucsToken || '',
+                                    service: 'cards',
+                                    event: 'perso',
+                                    perso: { operation_uuid: wsWriteRenewUuid || '' }
+                                }));
+                                return;
+                            }
                             await rollbackControlTransactionLive(renewChargeId);
                             return finish({
                                 success: false,
@@ -1373,8 +1518,21 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                             });
                         }
 
-                        actualVendor = detectData.vendor_id || actualVendor;
+                        const rawDetectVendor = Number(detectData.vendor_id) || 0;
                         actualGen = detectData.generation_type || actualGen;
+                        if (actualGen === 'native' && !rawDetectVendor && !explicitVendor) {
+                            return finish({
+                                success: false,
+                                live: true,
+                                status: 'need_vendor',
+                                generationType: 'native',
+                                vendorCode: 0,
+                                message: 'يرجى اختيار شركة العداد لكارت التحكم القديم (Native) قبل التجديد.'
+                            });
+                        }
+                        actualVendor = (actualGen === 'native' && explicitVendor)
+                            ? explicitVendor
+                            : (rawDetectVendor || explicitVendor || actualVendor || 4);
 
                         if (!targetCardId) {
                             const fallback = getLastKnownControlCard();
@@ -1502,6 +1660,13 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                         step = 'renew_be';
                         await executeBeRenew();
 
+                    } else if (step === 'ws_write_renew' && res.event === 'perso') {
+                        ws.send(JSON.stringify({
+                            token: ucsToken || '',
+                            service: 'cards',
+                            event: 'write',
+                            write: { operation_uuid: wsWriteRenewUuid || '' }
+                        }));
                     } else if (step === 'ws_write_renew' && res.event === 'write') {
                         const writeResult = res.write || {};
                         if (writeResult.success === false || writeResult.error) {
@@ -1599,6 +1764,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                         lastKnownControlCard.vendorCode = actualVendor;
                         lastKnownControlCard.generationType = actualGen;
 
+                        wsWriteRenewUuid = renewUuid;
                         step = 'ws_write_renew';
                         ws.send(JSON.stringify({
                             token: ucsToken || '',
@@ -4442,6 +4608,9 @@ module.exports = {
     getControlCardDetailsLive,
     getTechCollectCardDetailsLive,
     getControlCardMetadata,
+    getMeterCompaniesWithCodeLive,
+    getDriverPayloadForVendor,
+    getVendorNameById,
     getMeterTypesForCompany,
     issueControlCardLive,
     getControlCardDetails,

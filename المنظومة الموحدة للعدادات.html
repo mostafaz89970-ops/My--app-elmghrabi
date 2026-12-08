@@ -8754,7 +8754,18 @@
                             <small class="text-muted">قراءة وتفريغ كروت التحكم من خلال قارئ الكروت وخدمة UnifiedCardService</small>
                         </div>
                     </div>
-                    <div class="section-actions" style="display: flex; gap: 10px; align-items: center;">
+                    <div class="section-actions" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                        <select id="ctrl-vendor-override" title="شركة العداد (تلقائي، أو حدد الشركة يدوياً للكروت القديمة Native)" style="padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; color: #0f172a; font-size: 0.9rem; font-family: inherit;">
+                            <option value="">شركة العداد: تلقائي</option>
+                            <option value="6">جيزة باور (GPower)</option>
+                            <option value="2">اسكرا (Iskraemeco)</option>
+                            <option value="1">جلوبال (Globaltronics)</option>
+                            <option value="3">السويدي (El Sewedy)</option>
+                            <option value="4">المصرية (El Masrya)</option>
+                            <option value="5">المعصرة (El Maasara)</option>
+                            <option value="7">الهيئة (ElHay2aa)</option>
+                            <option value="20">السويدي الموحد</option>
+                        </select>
                         <button type="button" id="btn-read-control-card" class="btn" style="background-color: #0284c7; color: white; display: inline-flex; align-items: center; gap: 8px;">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><circle cx="7" cy="15" r="1.5"/></svg>
                             <span>قراءة الكارت</span>
@@ -9050,6 +9061,30 @@
                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><circle cx="7" cy="15" r="1.5"/></svg>
                                 <span>قراءة الكارت الآن</span>
                             </button>
+                        </div>
+                    </div>
+                </dialog>
+                <!-- نافذة اختيار شركة العداد لكروت التحكم القديمة (Native - مطابقة لنافذة MEEDCO) -->
+                <dialog id="dialog-ctrl-native-vendor" style="border: none; border-radius: 14px; padding: 0; max-width: 440px; width: 92%; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); overflow: hidden;">
+                    <div style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: white; padding: 18px 22px; text-align: right;">
+                        <h3 style="margin: 0; font-size: 1.2rem; font-weight: 700;">اختيار شركة العداد</h3>
+                        <p style="margin: 4px 0 0; opacity: 0.9; font-size: 0.88rem;">الكارت الموضوع من الجيل القديم (Native) — اختر الشركة لقراءته أو تحديثه</p>
+                    </div>
+                    <div style="padding: 20px 22px; background: #ffffff; text-align: right;">
+                        <label for="ctrl-native-vendor-select" style="display: block; margin-bottom: 8px; font-weight: 600; color: #1e293b;">شركة العداد / المُصنّع:</label>
+                        <select id="ctrl-native-vendor-select" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; font-family: inherit; margin-bottom: 18px;">
+                            <option value="6">جيزة باور</option>
+                            <option value="2">اسكرا</option>
+                            <option value="1">جلوبال</option>
+                            <option value="3">السويدي</option>
+                            <option value="4">المصرية</option>
+                            <option value="5">المعصرة</option>
+                            <option value="7">الهيئة</option>
+                            <option value="20">السويدي الموحد</option>
+                        </select>
+                        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                            <button type="button" id="btn-cancel-ctrl-native-vendor" class="btn secondary" style="padding: 9px 18px;">إلغاء</button>
+                            <button type="button" id="btn-confirm-ctrl-native-vendor" class="btn" style="background: #0284c7; color: white; padding: 9px 20px; font-weight: 600;">متابعة</button>
                         </div>
                     </div>
                 </dialog>

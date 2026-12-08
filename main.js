@@ -308,8 +308,12 @@ ipcMain.handle('smart-card:read', async (event, mockData) => {
   return await cardReader.readSmartCard(mockData);
 });
 
-ipcMain.handle('control-card:read', async () => {
-  return await cardReader.readControlCard();
+ipcMain.handle('control-card:read', async (event, options = {}) => {
+  return await cardReader.readControlCard(options);
+});
+
+ipcMain.handle('control-card:meter-companies-with-code', async () => {
+  return await cardReader.getMeterCompaniesWithCode();
 });
 
 ipcMain.handle('control-card:renew', async (event, cardId, generationType, vendorCode) => {

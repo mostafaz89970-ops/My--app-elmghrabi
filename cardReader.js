@@ -11,6 +11,7 @@ module.exports = {
     readControlCard: nativeEngine.readControlCard,
     renewControlCard: nativeEngine.renewControlCard,
     getControlCardMetadata: nativeEngine.getControlCardMetadata,
+    getMeterCompaniesWithCode: nativeEngine.getMeterCompaniesWithCode,
     getMeterTypesForCompany: nativeEngine.getMeterTypesForCompany,
     issueControlCard: nativeEngine.issueControlCard,
     getControlCardDetails: nativeEngine.getControlCardDetails,

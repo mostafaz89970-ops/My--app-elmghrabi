@@ -20,7 +20,8 @@ contextBridge.exposeInMainWorld('checkForUpdates', () => ipcRenderer.invoke('che
 contextBridge.exposeInMainWorld('onDownloadProgress', (callback) => ipcRenderer.on('download-progress', (event, value) => callback(value)));
 contextBridge.exposeInMainWorld('readSmartCard', (mockData) => ipcRenderer.invoke('smart-card:read', mockData));
 contextBridge.exposeInMainWorld('getSmartCardStatus', () => ipcRenderer.invoke('smart-card:status'));
-contextBridge.exposeInMainWorld('readControlCard', () => ipcRenderer.invoke('control-card:read'));
+contextBridge.exposeInMainWorld('readControlCard', (options) => ipcRenderer.invoke('control-card:read', options));
+contextBridge.exposeInMainWorld('getMeterCompaniesWithCode', () => ipcRenderer.invoke('control-card:meter-companies-with-code'));
 contextBridge.exposeInMainWorld('renewControlCard', (cardId, generationType, vendorCode) => ipcRenderer.invoke('control-card:renew', cardId, generationType, vendorCode));
 contextBridge.exposeInMainWorld('getControlCardMetadata', () => ipcRenderer.invoke('control-card:metadata'));
 contextBridge.exposeInMainWorld('getMeterTypesByCompany', (companyId) => ipcRenderer.invoke('control-card:meter-types', companyId));

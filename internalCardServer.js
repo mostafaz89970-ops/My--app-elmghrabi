@@ -724,7 +724,16 @@ function startInternalServer(port = 5002) {
 
             // 9. Control Card APIs
             if (pathname === '/api/read-control-card') {
-                const result = await nativeEngine.readControlCard();
+                const body = req.method === 'POST' ? await getBody() : {};
+                const vendorCode = body?.vendorCode || url.searchParams.get('vendorCode') || 0;
+                const result = await nativeEngine.readControlCard(vendorCode ? { vendorCode: Number(vendorCode) } : {});
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/meter-companies-with-code') {
+                const result = await nativeEngine.getMeterCompaniesWithCode();
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
                 return;

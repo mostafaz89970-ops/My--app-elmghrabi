@@ -46,7 +46,9 @@ interface Window {
 
     getSmartCardStatus?: () => Promise<any>;
 
-    readControlCard?: () => Promise<any>;
+    readControlCard?: (options?: any) => Promise<any>;
+
+    getMeterCompaniesWithCode?: () => Promise<any>;
 
     renewControlCard?: (cardId?: any, generationType?: any, vendorCode?: any) => Promise<any>;
 
@@ -30888,7 +30890,9 @@ const handlePrintJudicialControlDetails = () => {
             return `تعذر الاتصال بخدمة الكروت المحلية لإتمام ${operationName}. افتح تطبيق المنظومة على الجهاز الذي يتصل به القارئ، وتأكد من تشغيل خدمة القارئ المحلية.`;
         }
         if (isRead && status === 'read_failed') {
-            return 'تم التعرف على الشريحة، لكن تعذر جلب بيانات الكارت من MEEDCO. تحقق من جلسة MEEDCO واتصال الإنترنت ثم أعد المحاولة.';
+            return detail && detail !== 'حدث خطأ'
+                ? detail
+                : 'تم التعرف على الشريحة، لكن تعذر جلب بيانات الكارت من MEEDCO. تحقق من جلسة MEEDCO واتصال الإنترنت ثم أعد المحاولة.';
         }
 
         const technicalDetail = /Exception|Error:|Parameter name:|ECONN|self-signed|Cannot |undefined|null/i.test(detail);
@@ -31116,7 +31120,91 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-    const handleReadControlCard = async () => {
+    const getControlVendorDisplayName = (vendorId: any, fallbackName?: string) => {
+        if (fallbackName) return fallbackName;
+        switch (Number(vendorId)) {
+            case 1: return 'جلوبال ترونكس (Globaltronics)';
+            case 2: return 'إسكرا إمكو (Iskraemeco)';
+            case 3: return 'السويدي (El Sewedy)';
+            case 4: return 'المصرية (El Masrya)';
+            case 5: return 'المعصرة (El Maasara)';
+            case 6: return 'جي باور (GPower)';
+            case 7: return 'الهيئة (ElHay2aa)';
+            case 8:
+            case 20: return 'السويدي الموحد (ElsewedyUniqeId)';
+            default: return 'كارت موحد';
+        }
+    };
+
+    const loadControlCompaniesDropdowns = async () => {
+        try {
+            let res: any = null;
+            if (window.getMeterCompaniesWithCode) {
+                res = await window.getMeterCompaniesWithCode();
+            } else {
+                const r = await fetch('http://127.0.0.1:5002/api/meter-companies-with-code');
+                if (r.ok) res = await r.json();
+            }
+            const companies = res?.companies;
+            if (Array.isArray(companies) && companies.length > 0) {
+                const overrideSel = document.getElementById('ctrl-vendor-override') as HTMLSelectElement | null;
+                if (overrideSel) {
+                    const prev = overrideSel.value;
+                    overrideSel.innerHTML = `<option value="">شركة العداد: تلقائي</option>` +
+                        companies.map((c: any) => `<option value="${c.id}">${c.name}</option>`).join('');
+                    if (prev) overrideSel.value = prev;
+                }
+                const modalSel = document.getElementById('ctrl-native-vendor-select') as HTMLSelectElement | null;
+                if (modalSel) {
+                    const prev = modalSel.value;
+                    modalSel.innerHTML = companies.map((c: any) => `<option value="${c.id}">${c.name}</option>`).join('');
+                    if (prev && companies.some((c: any) => String(c.id) === String(prev))) {
+                        modalSel.value = prev;
+                    }
+                }
+            }
+        } catch (_) {}
+    };
+
+    const promptControlNativeVendor = async (): Promise<number | null> => {
+        await loadControlCompaniesDropdowns();
+        const dlg = document.getElementById('dialog-ctrl-native-vendor') as HTMLDialogElement | null;
+        const sel = document.getElementById('ctrl-native-vendor-select') as HTMLSelectElement | null;
+        const confirmBtn = document.getElementById('btn-confirm-ctrl-native-vendor');
+        const cancelBtn = document.getElementById('btn-cancel-ctrl-native-vendor');
+        if (!dlg || !sel || !confirmBtn || !cancelBtn) return null;
+
+        return new Promise((resolve) => {
+            let settled = false;
+            const cleanup = () => {
+                confirmBtn.removeEventListener('click', onConfirm);
+                cancelBtn.removeEventListener('click', onCancel);
+                dlg.removeEventListener('cancel', onCancel);
+            };
+            const finish = (val: number | null) => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                try { if (dlg.open) dlg.close(); } catch (_) {}
+                resolve(val);
+            };
+            const onConfirm = () => finish(Number(sel.value) || null);
+            const onCancel = (e?: Event) => {
+                if (e) e.preventDefault();
+                finish(null);
+            };
+            confirmBtn.addEventListener('click', onConfirm);
+            cancelBtn.addEventListener('click', onCancel);
+            dlg.addEventListener('cancel', onCancel);
+            try {
+                if (!dlg.open) dlg.showModal();
+            } catch (_) {
+                finish(null);
+            }
+        });
+    };
+
+    const handleReadControlCard = async (explicitVendorCode?: number) => {
 
         if (isControlCardReadInProgress) {
             return;
@@ -31128,6 +31216,10 @@ const handlePrintJudicialControlDetails = () => {
 
         const origHtml = readBtn ? readBtn.innerHTML : '';
         clearControlCardDisplay();
+
+        const vendorSelect = document.getElementById('ctrl-vendor-override') as HTMLSelectElement | null;
+        const selectedVendorCode = Number(explicitVendorCode) || Number(vendorSelect?.value || 0) || 0;
+        let retryWithNativeVendor = false;
 
         if (readBtn) {
 
@@ -31147,6 +31239,7 @@ const handlePrintJudicialControlDetails = () => {
 
         try {
 
+            loadControlCompaniesDropdowns();
             showToast('جاري قراءة كارت التحكم مباشرة من القارئ...');
 
             let result: any = null;
@@ -31155,14 +31248,17 @@ const handlePrintJudicialControlDetails = () => {
 
             if (window.readControlCard) {
 
-                result = await window.readControlCard();
+                result = await window.readControlCard(selectedVendorCode ? { vendorCode: selectedVendorCode } : {});
 
             } else {
 
                 const controller = new AbortController();
-                const timeoutId = window.setTimeout(() => controller.abort(), 25000);
+                const timeoutId = window.setTimeout(() => controller.abort(), 70000);
                 try {
-                    const res = await fetch('http://127.0.0.1:5002/api/read-control-card', {
+                    const url = selectedVendorCode
+                        ? `http://127.0.0.1:5002/api/read-control-card?vendorCode=${encodeURIComponent(String(selectedVendorCode))}`
+                        : 'http://127.0.0.1:5002/api/read-control-card';
+                    const res = await fetch(url, {
                         signal: controller.signal
                     });
                     if (!res.ok) {
@@ -31205,14 +31301,20 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
+            if (result.status === 'need_vendor') {
+                retryWithNativeVendor = true;
+                return;
+            }
+
             if (result.isCleared || result.status === 'empty_card') {
-                const vendorName = result.vendorName || (result.vendor_id === 1 || result.vendorCode === 1 ? 'السويدي (El Sewedy)' : (result.vendor_id === 3 || result.vendorCode === 3 ? 'المصرية' : 'جلوبالترونكس'));
+                const vendorId = result.vendor_id || result.vendorCode || selectedVendorCode || 0;
+                const vendorName = getControlVendorDisplayName(vendorId, result.vendorName);
                 const emptyData = {
                     cardId: '-',
-                    vendorCode: result.vendor_id || result.vendorCode || 1,
+                    vendorCode: vendorId,
                     vendorName: vendorName,
                     companyName: vendorName,
-                    generationType: result.generation_type || 'g1',
+                    generationType: result.generation_type || result.generationType || 'g1',
                     technicianName: '-',
                     technicianCode: '-',
                     controlOperationTypeName: '-',
@@ -31241,12 +31343,19 @@ const handlePrintJudicialControlDetails = () => {
                         badgeEl.style.border = '1px solid #fcd34d';
                     }
 
-                    const vendorName = result.vendorName || (result.vendor_id === 1 || result.vendorCode === 1 ? 'السويدي (El Sewedy)' : 'جلوبالترونكس');
-                    const data = result.data || result.card;
-                    if (data) {
-                        currentControlCardData = data;
-                        updateControlCardUI(data);
-                    }
+                    const vendorId = result.vendor_id || result.vendorCode || selectedVendorCode || 0;
+                    const vendorName = getControlVendorDisplayName(vendorId, result.vendorName);
+                    const data = result.data || result.card || {
+                        cardId: '-',
+                        vendorCode: vendorId,
+                        vendorName: vendorName,
+                        companyName: vendorName,
+                        generationType: result.generation_type || result.generationType || 'g1',
+                        status: 'غير مفعل',
+                        meterData: []
+                    };
+                    currentControlCardData = data;
+                    updateControlCardUI(data);
                     showToast(result.message || 'كارت التحكم غير مفعل حالياً أو انتهت صلاحيته اليومية. يمكنك تجديده عبر زر "تحديث الكارت".', 'warning');
                 } else {
                     showToast(getControlCardFailureMessage('read', result), 'error');
@@ -31292,6 +31401,17 @@ const handlePrintJudicialControlDetails = () => {
 
             }
 
+        }
+
+        if (retryWithNativeVendor) {
+            const chosenVendor = await promptControlNativeVendor();
+            if (chosenVendor) {
+                const vendorSel = document.getElementById('ctrl-vendor-override') as HTMLSelectElement | null;
+                if (vendorSel) vendorSel.value = String(chosenVendor);
+                await handleReadControlCard(chosenVendor);
+            } else {
+                showToast('يرجى اختيار شركة العداد لإكمال قراءة الكارت من الجيل القديم.', 'warning');
+            }
         }
 
     };
@@ -31381,7 +31501,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-    const handleRenewControlCard = async () => {
+    const handleRenewControlCard = async (explicitVendorCode?: number) => {
 
         if (isControlCardRenewInProgress) {
             return;
@@ -31390,6 +31510,7 @@ const handlePrintJudicialControlDetails = () => {
         isControlCardRenewInProgress = true;
 
         const renewBtn = document.getElementById('btn-renew-control-card') as HTMLButtonElement | null;
+        let retryRenewNativeVendor = false;
 
         const origHtml = renewBtn ? renewBtn.innerHTML : '';
 
@@ -31420,7 +31541,8 @@ const handlePrintJudicialControlDetails = () => {
 
             const genToRenew = currentControlCardData?.generationType || 'g1';
 
-            const vendorToRenew = currentControlCardData?.vendorCode || currentControlCardData?.vendor_id || 4;
+            const overrideVendor = Number((document.getElementById('ctrl-vendor-override') as HTMLSelectElement | null)?.value || 0) || 0;
+            const vendorToRenew = Number(explicitVendorCode) || overrideVendor || currentControlCardData?.vendorCode || currentControlCardData?.vendor_id || 0;
 
 
 
@@ -31432,7 +31554,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 const controller = new AbortController();
 
-                const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+                const timeoutId = window.setTimeout(() => controller.abort(), 90000);
 
                 let fetchRes: Response;
                 try {
@@ -31495,6 +31617,10 @@ const handlePrintJudicialControlDetails = () => {
                 document.dispatchEvent(new Event('control-card-operation-finished'));
                 openRenewControlCardSuccessModal(result);
 
+            } else if (result && result.status === 'need_vendor') {
+
+                retryRenewNativeVendor = true;
+
             } else {
 
                 showToast(getControlCardFailureMessage('renew', result), 'error');
@@ -31519,6 +31645,17 @@ const handlePrintJudicialControlDetails = () => {
 
             }
 
+        }
+
+        if (retryRenewNativeVendor) {
+            const chosenVendor = await promptControlNativeVendor();
+            if (chosenVendor) {
+                const vendorSel = document.getElementById('ctrl-vendor-override') as HTMLSelectElement | null;
+                if (vendorSel) vendorSel.value = String(chosenVendor);
+                await handleRenewControlCard(chosenVendor);
+            } else {
+                showToast('يرجى اختيار شركة العداد لتجديد الكارت من الجيل القديم.', 'warning');
+            }
         }
 
     };
