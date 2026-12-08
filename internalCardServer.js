@@ -117,12 +117,69 @@ function startInternalServer(port = 5002) {
             }
 
             
-            // 7.2 Customer Meter Movements (حركات عداد - MEEDCO)
+            // 7.2 Customer Meter Movements (حركات عداد - MEEDCO مثرّاة بوصف المكان والرسوم والمطلوب)
             if (pathname === '/api/customer/movements' || pathname === '/api/customer-meter-movements') {
                 const term = url.searchParams.get('term') || url.searchParams.get('code') || url.searchParams.get('customerId') || url.searchParams.get('q');
                 const body = await getBody();
                 const searchTerm = term || body.term || body.code || body.customerId || body.q;
                 const result = await nativeEngine.getCustomerMeterMovements(searchTerm);
+
+                if (result && result.success && result.data && result.data.id && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(result.data.id))) {
+                    try {
+                        const unifiedClient = require('./unifiedCardClient');
+                        if (unifiedClient && typeof unifiedClient.getAccountStatementLive === 'function') {
+                            const stmt = await unifiedClient.getAccountStatementLive(result.data.id);
+                            if (stmt && stmt.success && stmt.data) {
+                                const cr = stmt.data.meterData?.customerReadData || {};
+                                const pd = stmt.data.paymentData || {};
+                                const txs = Array.isArray(pd.financialTransactions) ? pd.financialTransactions : [];
+                                const totalRemDebts = Array.isArray(pd.customerDebitsDatas)
+                                    ? pd.customerDebitsDatas.reduce((s, d) => s + Number(d.remainAmount || 0), 0)
+                                    : 0;
+
+                                const txByNo = new Map();
+                                txs.forEach(t => {
+                                    const k = String(t.chargeNumber || '').trim();
+                                    if (k) txByNo.set(k, t);
+                                });
+
+                                const cleanS = (v) => (v !== null && v !== undefined && String(v).trim() !== '') ? String(v).trim() : null;
+                                if (cleanS(cr.placeDescription)) {
+                                    result.data.placeDescription = cleanS(cr.placeDescription);
+                                    result.data.placeDescriptionName = cleanS(cr.placeDescription);
+                                }
+                                if (cleanS(cr.meterId)) result.data.meterModel = cleanS(cr.meterId);
+                                if (cleanS(cr.customerType)) result.data.customerTypeName = cleanS(cr.customerType);
+                                if (cleanS(cr.accountNumber) && !result.data.accountNumberCustomerFormatted) {
+                                    result.data.accountNumberCustomerFormatted = cleanS(cr.accountNumber);
+                                }
+                                if (cleanS(cr.unitNationalId)) result.data.unitNationalId = cleanS(cr.unitNationalId);
+                                result.data.remainingDebts = totalRemDebts;
+
+                                if (Array.isArray(result.data.meterMoves)) {
+                                    result.data.meterMoves = result.data.meterMoves.map(m => {
+                                        const rec = String(m.recieptNumber || '').trim();
+                                        const tx = rec ? txByNo.get(rec) : null;
+                                        if (!tx) return { ...m, debtsRemaining: totalRemDebts };
+                                        return {
+                                            ...m,
+                                            fees: Number(tx.fees ?? 0),
+                                            debit: Number(tx.debit ?? 0),
+                                            credit: Number(tx.credit ?? 0),
+                                            abuse: Number(tx.abuse ?? 0),
+                                            netCharge: Number(tx.netCharge ?? m.chargeValue ?? 0),
+                                            price: Number(tx.price ?? m.chargeValue ?? 0),
+                                            debtsRemaining: totalRemDebts
+                                        };
+                                    });
+                                }
+                            }
+                        }
+                    } catch (enrichErr) {
+                        console.warn('Movements enrich notice:', enrichErr.message);
+                    }
+                }
+
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
                 return;

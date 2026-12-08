@@ -6129,7 +6129,7 @@ const updateMeterMovementsUI = (cust) => {
     initChargingReceiptModalListeners();
     tbody.querySelectorAll('.btn-print-move-rcpt').forEach(btn => {
         btn.addEventListener('click', async () => {
-            var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+            var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
             const moveId = btn.getAttribute('data-move-id');
             const move = moves.find(m => String(m.id) === String(moveId));
             if (!move) {
@@ -6142,6 +6142,14 @@ const updateMeterMovementsUI = (cust) => {
             // 1. إذا كانت شحنة مبدئية أو غير شحنة عادية (isCharging === false) -> طباعة تقرير الشحنة المبدئية الرسمي مباشرة مثل MEEDCO
             if (!isChargingMove && (isMeedcoId || (typeof cust.id === 'string' && cust.id.length > 20))) {
                 const targetInitId = isMeedcoId ? move.id : cust.id;
+                let preWin = null;
+                try {
+                    preWin = window.open('', '_blank');
+                    if (preWin) {
+                        preWin.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><body style="font-family:Tajawal,Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f8fafc;color:#0f172a;font-size:18px;font-weight:800;">جاري التحميل... يرجى الانتظار</body></html>');
+                    }
+                }
+                catch (_o) { }
                 showMeedcoSpinner('جاري التحميل...');
                 try {
                     const pdfUrl = `http://127.0.0.1:5002/api/customer/initial-charge-pdf?id=${encodeURIComponent(targetInitId)}`;
@@ -6149,15 +6157,19 @@ const updateMeterMovementsUI = (cust) => {
                     if (resp && resp.ok && (resp.headers.get('content-type') || '').includes('application/pdf')) {
                         const blob = await resp.blob();
                         hideMeedcoSpinner();
-                        openPdfBlobSafely(blob, 'إيصال الشحنة المبدئية MEEDCO');
+                        openPdfBlobSafely(blob, 'إيصال الشحنة المبدئية MEEDCO', preWin);
                         return;
                     }
+                    if (preWin && !preWin.closed)
+                        preWin.close();
                 }
                 finally {
                     hideMeedcoSpinner();
                 }
             }
             // 2. شحنة عادية (isCharging === true) -> فتح نافذة الاختيار المنبثقة (الاسم + قيمة الشحن الصافي + إيصال السداد + إيصال السداد الحراري)
+            const netPayVal = Number((_a = move.netCharge) !== null && _a !== void 0 ? _a : gross);
+            const reqPayVal = Number((_b = move.price) !== null && _b !== void 0 ? _b : gross);
             showChargingReceiptModal({
                 chargeId: isMeedcoId ? move.id : null,
                 customerId: cust.id || null,
@@ -6174,18 +6186,18 @@ const updateMeterMovementsUI = (cust) => {
                 nationalId: cust.nationalId || '-',
                 unitNationalId: cust.unitNationalId || '-',
                 activityName: cust.activityName || '-',
-                placeDescription: cust.placeDescription || '-',
-                chargeAmount: gross.toFixed(2),
-                fees: (_a = move.fees) !== null && _a !== void 0 ? _a : 0,
-                cleaningFee: (_b = move.cleaningFee) !== null && _b !== void 0 ? _b : 0,
-                penalties: (_c = move.abuse) !== null && _c !== void 0 ? _c : 0,
-                downPayment: (_d = move.credit) !== null && _d !== void 0 ? _d : 0,
-                debtInstallment: (_f = (_e = move.debtInstallment) !== null && _e !== void 0 ? _e : move.debit) !== null && _f !== void 0 ? _f : 0,
-                debtsRemaining: (_g = move.debtsRemaining) !== null && _g !== void 0 ? _g : 0,
-                debtsDeducted: (_j = (_h = move.debtsDeducted) !== null && _h !== void 0 ? _h : move.debit) !== null && _j !== void 0 ? _j : 0,
-                deductions: '0.00',
-                netCredited: Number((_k = move.netCharge) !== null && _k !== void 0 ? _k : gross).toFixed(2),
-                netCollected: gross.toFixed(2),
+                placeDescription: cust.placeDescriptionName || cust.placeDescription || '-',
+                chargeAmount: reqPayVal.toFixed(2),
+                fees: Number((_c = move.fees) !== null && _c !== void 0 ? _c : 0),
+                cleaningFee: Number((_d = move.cleaningFee) !== null && _d !== void 0 ? _d : 0),
+                penalties: Number((_e = move.abuse) !== null && _e !== void 0 ? _e : 0),
+                downPayment: Number((_f = move.credit) !== null && _f !== void 0 ? _f : 0),
+                debtInstallment: Number((_h = (_g = move.debtInstallment) !== null && _g !== void 0 ? _g : move.debit) !== null && _h !== void 0 ? _h : 0),
+                debtsRemaining: Number((_k = (_j = move.debtsRemaining) !== null && _j !== void 0 ? _j : cust.remainingDebts) !== null && _k !== void 0 ? _k : 0),
+                debtsDeducted: Number((_m = (_l = move.debtsDeducted) !== null && _l !== void 0 ? _l : move.debit) !== null && _m !== void 0 ? _m : 0),
+                deductions: Math.max(0, reqPayVal - netPayVal).toFixed(2),
+                netCredited: netPayVal.toFixed(2),
+                netCollected: reqPayVal.toFixed(2),
                 paymentMethod: move.paymentMethod || move.changeType || 'نقدى',
                 collectorName: move.changerName || '-',
                 printerName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || '-',
@@ -6281,6 +6293,7 @@ const printMeterMovementsReport = async () => {
     const isMeedcoCustomer = typeof cust.id === 'string' && cust.id.length > 20;
     // 1. Try to open the official MEEDCO PDF report first (مع شاشة التحميل مثل MEEDCO)
     if (isMeedcoCustomer) {
+        const preWin = preOpenMeedcoPrintWindow('يتم تحميل الملف الآن .......');
         showMeedcoSpinner('يتم تحميل الملف الآن .......');
         try {
             if (typeof window.getCustomerMeterMovementsPDF === 'function') {
@@ -6289,7 +6302,7 @@ const printMeterMovementsReport = async () => {
                     if (pdfRes && pdfRes.success && pdfRes.buffer) {
                         const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
                         hideMeedcoSpinner();
-                        openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO');
+                        openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO', preWin);
                         return;
                     }
                 }
@@ -6302,9 +6315,11 @@ const printMeterMovementsReport = async () => {
             if (resp && resp.ok && (resp.headers.get('content-type') || '').includes('application/pdf')) {
                 const blob = await resp.blob();
                 hideMeedcoSpinner();
-                openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO');
+                openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO', preWin);
                 return;
             }
+            if (preWin && !preWin.closed)
+                preWin.close();
         }
         finally {
             hideMeedcoSpinner();
@@ -25288,12 +25303,15 @@ const executeChargingProcess = async () => {
             sequence: String(nextSeq),
             chargeAmount: grossCharge.toFixed(2),
             fees: feesAmt,
+            penalties: (currentChargingFinancials === null || currentChargingFinancials === void 0 ? void 0 : currentChargingFinancials.abuses) || 0,
+            downPayment: (currentChargingFinancials === null || currentChargingFinancials === void 0 ? void 0 : currentChargingFinancials.credits) || 0,
             cleaningFee: cleaningFee,
+            debtInstallment: debtsAmt,
             debtsDeducted: debtsAmt,
             debtsRemaining: Number((_e = currentChargingFinancials === null || currentChargingFinancials === void 0 ? void 0 : currentChargingFinancials.remainingDebts) !== null && _e !== void 0 ? _e : Math.max(0, ((currentChargingFinancials === null || currentChargingFinancials === void 0 ? void 0 : currentChargingFinancials.debts) || 0) - debtsAmt)),
-            deductions: (grossCharge - rechargeAmount + (rechargeAmount - netCollected)).toFixed(2),
-            netCredited: rechargeAmount.toFixed(2),
-            netCollected: netCollected.toFixed(2),
+            deductions: Math.max(0, grossCharge - netCollected).toFixed(2),
+            netCredited: netCollected.toFixed(2),
+            netCollected: grossCharge.toFixed(2),
             paymentMethod: payMethod,
             collectorName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الشحن',
             printerName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الشحن'
@@ -25580,7 +25598,7 @@ const openPdfBlobSafely = (blob, title = 'إيصال السداد الرسمي M
 };
 let receiptModalListenersBound = false;
 const initChargingReceiptModalListeners = () => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o;
     if (receiptModalListenersBound)
         return;
     receiptModalListenersBound = true;
@@ -25646,6 +25664,33 @@ const initChargingReceiptModalListeners = () => {
             printStandardChargingReceipt();
         }
     });
+    (_k = document.getElementById('btn-toggle-rcpt-preview')) === null || _k === void 0 ? void 0 : _k.addEventListener('click', () => {
+        const tabs = document.getElementById('chg-receipt-preview-tabs');
+        const cont = document.getElementById('chg-receipt-preview-container');
+        const dlg = document.getElementById('chg-receipt-modal-dialog');
+        if (!tabs || !cont)
+            return;
+        const isHidden = cont.style.display === 'none';
+        tabs.style.display = isHidden ? 'flex' : 'none';
+        cont.style.display = isHidden ? 'block' : 'none';
+        if (dlg)
+            dlg.style.maxWidth = isHidden ? '680px' : '500px';
+    });
+    (_l = document.getElementById('btn-meedco-pdf-viewer-print')) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
+        const frame = document.getElementById('meedco-pdf-viewer-frame');
+        if (frame && frame.contentWindow) {
+            try {
+                frame.contentWindow.focus();
+                frame.contentWindow.print();
+                return;
+            }
+            catch (_a) { }
+        }
+        const openTab = document.getElementById('meedco-pdf-viewer-open-tab');
+        if (openTab && openTab.href && openTab.href !== '#') {
+            window.open(openTab.href, '_blank');
+        }
+    });
     const closePdfViewer = () => {
         const m = document.getElementById('meedco-pdf-viewer-modal');
         const frame = document.getElementById('meedco-pdf-viewer-frame');
@@ -25654,13 +25699,13 @@ const initChargingReceiptModalListeners = () => {
         if (m)
             m.style.display = 'none';
     };
-    (_k = document.getElementById('btn-meedco-pdf-viewer-close')) === null || _k === void 0 ? void 0 : _k.addEventListener('click', closePdfViewer);
-    (_l = document.getElementById('meedco-pdf-viewer-modal')) === null || _l === void 0 ? void 0 : _l.addEventListener('click', (e) => {
+    (_m = document.getElementById('btn-meedco-pdf-viewer-close')) === null || _m === void 0 ? void 0 : _m.addEventListener('click', closePdfViewer);
+    (_o = document.getElementById('meedco-pdf-viewer-modal')) === null || _o === void 0 ? void 0 : _o.addEventListener('click', (e) => {
         if (e.target === document.getElementById('meedco-pdf-viewer-modal'))
             closePdfViewer();
     });
 };
-const openOfficialMeedcoReceiptPDF = async (data, isThermal) => {
+const openOfficialMeedcoReceiptPDF = async (data, isThermal, preOpenedWin) => {
     const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const hasGuid = (data === null || data === void 0 ? void 0 : data.chargeId) && guidRe.test(String(data.chargeId).trim());
     const docTitle = isThermal ? 'إيصال السداد الحراري MEEDCO' : 'إيصال السداد الرسمي MEEDCO';
@@ -25674,7 +25719,7 @@ const openOfficialMeedcoReceiptPDF = async (data, isThermal) => {
                 if (pdfRes && pdfRes.success && pdfRes.buffer) {
                     const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
                     hideMeedcoSpinner();
-                    openPdfBlobSafely(blob, docTitle);
+                    openPdfBlobSafely(blob, docTitle, preOpenedWin);
                     return true;
                 }
             }
@@ -25695,7 +25740,7 @@ const openOfficialMeedcoReceiptPDF = async (data, isThermal) => {
             if (ct.includes('application/pdf')) {
                 const blob = await resp.blob();
                 hideMeedcoSpinner();
-                openPdfBlobSafely(blob, docTitle);
+                openPdfBlobSafely(blob, docTitle, preOpenedWin);
                 return true;
             }
         }
@@ -25705,21 +25750,35 @@ const openOfficialMeedcoReceiptPDF = async (data, isThermal) => {
     }
     return false;
 };
+const preOpenMeedcoPrintWindow = (label = 'جاري التحميل...') => {
+    try {
+        const win = window.open('', '_blank');
+        if (win) {
+            win.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><body style="font-family:Tajawal,Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f8fafc;color:#0f172a;font-size:18px;font-weight:800;">${label}</body></html>`);
+        }
+        return win;
+    }
+    catch (_a) {
+        return null;
+    }
+};
 const printStandardChargingReceipt = async (receiptData) => {
     const data = receiptData || currentChargingReceiptData || lastChargingReceiptData;
     if (!data) {
         showToast('لا توجد بيانات إيصال محددة للطباعة.', 'warning');
         return;
     }
-    if (await openOfficialMeedcoReceiptPDF(data, false))
+    const preWin = preOpenMeedcoPrintWindow('جاري تحميل إيصال السداد الرسمي من MEEDCO...');
+    if (await openOfficialMeedcoReceiptPDF(data, false, preWin))
         return;
     const html = generateStandardChargingReceiptHTML(data);
-    const printWindow = window.open('', '_blank', 'width=850,height=950');
+    const printWindow = (preWin && !preWin.closed) ? preWin : window.open('', '_blank', 'width=850,height=950');
     if (printWindow) {
+        printWindow.document.open();
         printWindow.document.write(html);
         printWindow.document.close();
         printWindow.focus();
-        setTimeout(() => { printWindow.print(); }, 300);
+        setTimeout(() => { printWindow.print(); }, 350);
     }
     else {
         showToast('يرجى السماح بالنوافذ المنبثقة لطباعة الإيصال.', 'error');
@@ -25731,16 +25790,18 @@ const printThermalChargingReceipt = async (receiptData) => {
         showToast('لا توجد بيانات إيصال جاهزة للطباعة.', 'warning');
         return;
     }
-    if (await openOfficialMeedcoReceiptPDF(data, true))
+    const preWin = preOpenMeedcoPrintWindow('جاري تحميل الإيصال الحراري الرسمي من MEEDCO...');
+    if (await openOfficialMeedcoReceiptPDF(data, true, preWin))
         return;
     const savedWidth = Number(localStorage.getItem('preferred_thermal_paper_width')) || 80;
     const html = generateThermalChargingReceiptHTML(data, savedWidth);
-    const printWindow = window.open('', '_blank', `width=${savedWidth === 80 ? 400 : 320},height=650`);
+    const printWindow = (preWin && !preWin.closed) ? preWin : window.open('', '_blank', `width=${savedWidth === 80 ? 400 : 320},height=650`);
     if (printWindow) {
+        printWindow.document.open();
         printWindow.document.write(html);
         printWindow.document.close();
         printWindow.focus();
-        setTimeout(() => { printWindow.print(); }, 300);
+        setTimeout(() => { printWindow.print(); }, 350);
     }
     else {
         showToast('يرجى السماح بالنوافذ المنبثقة لطباعة الإيصال الحراري.', 'error');
@@ -25756,6 +25817,15 @@ const showChargingReceiptModal = (data) => {
     const modal = document.getElementById('chg-receipt-modal');
     if (!modal)
         return;
+    const prevTabs = document.getElementById('chg-receipt-preview-tabs');
+    const prevCont = document.getElementById('chg-receipt-preview-container');
+    const prevDlg = document.getElementById('chg-receipt-modal-dialog');
+    if (prevTabs)
+        prevTabs.style.display = 'none';
+    if (prevCont)
+        prevCont.style.display = 'none';
+    if (prevDlg)
+        prevDlg.style.maxWidth = '500px';
     const grossAmt = Number(data.chargeAmount) || 0;
     const netCredited = Number(data.netCredited) || grossAmt;
     const netCollected = Number(data.netCollected) || grossAmt;
@@ -25987,12 +26057,15 @@ const initChargingCardListeners = () => {
                 sequence: String(currentChargingCustomer.chargeSequence || '1'),
                 chargeAmount: amt.toFixed(2),
                 fees: feesAmt,
+                penalties: (currentChargingFinancials === null || currentChargingFinancials === void 0 ? void 0 : currentChargingFinancials.abuses) || 0,
+                downPayment: (currentChargingFinancials === null || currentChargingFinancials === void 0 ? void 0 : currentChargingFinancials.credits) || 0,
                 cleaningFee: cleaning,
+                debtInstallment: debtsDeducted,
                 debtsDeducted: debtsDeducted,
                 debtsRemaining: Number((_e = currentChargingFinancials === null || currentChargingFinancials === void 0 ? void 0 : currentChargingFinancials.remainingDebts) !== null && _e !== void 0 ? _e : Math.max(0, ((currentChargingFinancials === null || currentChargingFinancials === void 0 ? void 0 : currentChargingFinancials.debts) || 0) - debtsDeducted)),
-                deductions: (amt - net).toFixed(2),
-                netCredited: amt.toFixed(2),
-                netCollected: net.toFixed(2),
+                deductions: Math.max(0, amt - net).toFixed(2),
+                netCredited: net.toFixed(2),
+                netCollected: amt.toFixed(2),
                 paymentMethod: payMethod,
                 collectorName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الشحن',
                 printerName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الشحن'
