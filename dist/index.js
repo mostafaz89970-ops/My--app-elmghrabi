@@ -25569,8 +25569,13 @@ const showMeedcoSpinner = (message = 'جاري التحميل...') => {
     const msgEl = document.getElementById('meedco-loading-message');
     if (msgEl)
         msgEl.textContent = message;
-    if (overlay)
+    if (overlay) {
+        if (overlay.parentElement !== document.body)
+            document.body.appendChild(overlay);
         overlay.style.display = 'flex';
+        overlay.style.alignItems = 'center';
+        overlay.style.justifyContent = 'center';
+    }
 };
 const hideMeedcoSpinner = () => {
     const overlay = document.getElementById('meedco-loading-overlay');
@@ -25701,7 +25706,7 @@ const buildRenderedPdfPrintHtml = (pageImages, title, isThermal, singlePage = fa
     const singlePagePrintCss = singlePage ? `
             html, body {
                 width: 100% !important;
-                height: 100% !important;
+                height: 98vh !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #fff !important;
@@ -25709,8 +25714,8 @@ const buildRenderedPdfPrintHtml = (pageImages, title, isThermal, singlePage = fa
             }
             .pages-wrap {
                 width: 100% !important;
-                height: 100vh !important;
-                margin: 0 !important;
+                height: 97vh !important;
+                margin: 0 auto !important;
                 padding: 0 !important;
                 display: flex !important;
                 align-items: flex-start !important;
@@ -25722,7 +25727,7 @@ const buildRenderedPdfPrintHtml = (pageImages, title, isThermal, singlePage = fa
                 width: auto !important;
                 height: auto !important;
                 max-width: ${isThermal ? '78mm' : '100%'} !important;
-                max-height: 99vh !important;
+                max-height: 95vh !important;
                 object-fit: contain !important;
                 margin: 0 auto !important;
                 page-break-before: avoid !important;
@@ -25782,26 +25787,60 @@ const buildRenderedPdfPrintHtml = (pageImages, title, isThermal, singlePage = fa
 </html>`;
 };
 let currentModalPrintHtml = '';
-const openMeedcoPdfPagesModal = (pageImages, title = 'معاينة وطباعة مستند MEEDCO الرسمي', isThermal = false) => {
+const openCenteredPrintWindow = (isThermal = false, customW, customH) => {
+    try {
+        const scr = window.screen || {};
+        const availW = scr.availWidth || window.innerWidth || 1280;
+        const availH = scr.availHeight || window.innerHeight || 800;
+        const availL = typeof scr.availLeft === 'number' ? scr.availLeft : 0;
+        const availT = typeof scr.availTop === 'number' ? scr.availTop : 0;
+        const w = Math.min(availW - 40, customW || (isThermal ? 860 : 1020));
+        const h = Math.min(availH - 40, customH || 840);
+        const left = Math.max(availL, Math.round(availL + (availW - w) / 2));
+        const top = Math.max(availT, Math.round(availT + (availH - h) / 2));
+        const win = window.open('', '_blank', `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`);
+        if (win) {
+            try {
+                win.moveTo(left, top);
+                win.focus();
+            }
+            catch (_a) { }
+        }
+        return win;
+    }
+    catch (_b) {
+        return window.open('', '_blank');
+    }
+};
+const openMeedcoPdfPagesModal = (pageImages, title = 'معاينة وطباعة مستند MEEDCO الرسمي', isThermal = false, singlePage = false) => {
     initChargingReceiptModalListeners();
     const modal = document.getElementById('meedco-pdf-viewer-modal');
     const pagesEl = document.getElementById('meedco-pdf-viewer-pages');
     const titleEl = document.getElementById('meedco-pdf-viewer-title');
     if (titleEl)
         titleEl.textContent = title;
-    currentModalPrintHtml = buildRenderedPdfPrintHtml(pageImages, title, isThermal);
+    currentModalPrintHtml = buildRenderedPdfPrintHtml(pageImages, title, isThermal, singlePage);
     if (pagesEl) {
         pagesEl.innerHTML = pageImages.map((src, i) => `<img src="${src}" alt="صفحة ${i + 1}" style="max-width: ${isThermal ? '340px' : '780px'}; width: 100%; height: auto; background: #fff; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.35);">`).join('');
     }
-    if (modal)
+    if (modal) {
+        if (modal.parentElement !== document.body)
+            document.body.appendChild(modal);
         modal.style.display = 'flex';
+        modal.style.alignItems = 'center';
+        modal.style.justifyContent = 'center';
+    }
 };
 const writePrintHtmlToWindow = (printHtml, preOpenedWin, isThermal = false) => {
-    const targetWin = (preOpenedWin && !preOpenedWin.closed) ? preOpenedWin : window.open('', '_blank', isThermal ? 'width=420,height=720' : 'width=900,height=960');
+    const targetWin = (preOpenedWin && !preOpenedWin.closed) ? preOpenedWin : openCenteredPrintWindow(isThermal);
     if (targetWin) {
         targetWin.document.open();
         targetWin.document.write(printHtml);
         targetWin.document.close();
+        try {
+            targetWin.focus();
+        }
+        catch (_a) { }
         return true;
     }
     return false;
@@ -25814,7 +25853,7 @@ const openPdfBlobSafely = async (blob, title = 'إيصال السداد الرس
         if (writePrintHtmlToWindow(printHtml, preOpenedWin, isThermal)) {
             return;
         }
-        openMeedcoPdfPagesModal(pageImages, title, isThermal);
+        openMeedcoPdfPagesModal(pageImages, title, isThermal, singlePageReceipt);
         return;
     }
     // Last-resort fallback if pdfjsLib is unavailable
@@ -25905,7 +25944,7 @@ const initChargingReceiptModalListeners = () => {
     });
     (_l = document.getElementById('btn-meedco-pdf-viewer-print')) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
         if (currentModalPrintHtml) {
-            const pw = window.open('', '_blank', 'width=900,height=960');
+            const pw = openCenteredPrintWindow(false);
             if (pw) {
                 pw.document.open();
                 pw.document.write(currentModalPrintHtml);
@@ -26077,9 +26116,9 @@ const openOfficialMeedcoReceiptPDF = async (data, isThermal, preOpenedWin) => {
     }
     return false;
 };
-const preOpenMeedcoPrintWindow = (label = 'جاري التحميل...') => {
+const preOpenMeedcoPrintWindow = (label = 'جاري التحميل...', isThermal = false) => {
     try {
-        const win = window.open('', '_blank');
+        const win = openCenteredPrintWindow(isThermal);
         if (win) {
             win.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><body style="font-family:Tajawal,Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f8fafc;color:#0f172a;font-size:18px;font-weight:800;">${label}</body></html>`);
         }
@@ -26100,11 +26139,11 @@ const printStandardChargingReceipt = async (receiptData) => {
         if (writePrintHtmlToWindow(cachedHtml, null, false))
             return;
     }
-    const preWin = preOpenMeedcoPrintWindow('جاري تحميل إيصال السداد الرسمي من MEEDCO...');
+    const preWin = preOpenMeedcoPrintWindow('جاري تحميل إيصال السداد الرسمي من MEEDCO...', false);
     if (await openOfficialMeedcoReceiptPDF(data, false, preWin))
         return;
     const html = generateStandardChargingReceiptHTML(data);
-    const printWindow = (preWin && !preWin.closed) ? preWin : window.open('', '_blank', 'width=850,height=950');
+    const printWindow = (preWin && !preWin.closed) ? preWin : openCenteredPrintWindow(false);
     if (printWindow) {
         printWindow.document.open();
         printWindow.document.write(html);
@@ -26127,12 +26166,12 @@ const printThermalChargingReceipt = async (receiptData) => {
         if (writePrintHtmlToWindow(cachedHtml, null, true))
             return;
     }
-    const preWin = preOpenMeedcoPrintWindow('جاري تحميل الإيصال الحراري الرسمي من MEEDCO...');
+    const preWin = preOpenMeedcoPrintWindow('جاري تحميل الإيصال الحراري الرسمي من MEEDCO...', true);
     if (await openOfficialMeedcoReceiptPDF(data, true, preWin))
         return;
     const savedWidth = Number(localStorage.getItem('preferred_thermal_paper_width')) || 80;
     const html = generateThermalChargingReceiptHTML(data, savedWidth);
-    const printWindow = (preWin && !preWin.closed) ? preWin : window.open('', '_blank', `width=${savedWidth === 80 ? 400 : 320},height=650`);
+    const printWindow = (preWin && !preWin.closed) ? preWin : openCenteredPrintWindow(true);
     if (printWindow) {
         printWindow.document.open();
         printWindow.document.write(html);
@@ -26296,6 +26335,17 @@ const showChargingReceiptModal = (data) => {
         tabTh.style.background = '#f1f5f9';
         tabTh.style.color = '#475569';
     }
+    if (modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+    }
+    modal.style.position = 'fixed';
+    modal.style.inset = '0';
+    modal.style.left = '0';
+    modal.style.top = '0';
+    modal.style.width = '100vw';
+    modal.style.height = '100vh';
+    modal.style.alignItems = 'center';
+    modal.style.justifyContent = 'center';
     modal.style.display = 'flex';
     setTimeout(() => prefetchOfficialMeedcoReceipt(currentChargingReceiptData), 0);
 };
