@@ -910,9 +910,12 @@ async function fetchBackendRead(readParams, timeoutMs = 4500) {
 function getDriverPayloadForVendor(vendorId, cardType = 'control') {
     const vId = Number(vendorId);
     if (vId === 3) { // El Sewedy
-        return "eyJtZXRob2QiOjI2fQ==";
+        return cardType === 'client' ? "eyJtZXRob2QiOjF9" : "eyJtZXRob2QiOjI2fQ==";
     }
     if (vId === 1) { // Globaltronics
+        if (cardType === 'client') {
+            return "A".repeat(800);
+        }
         if (cardType === 'collection') {
             return "4BrPJD9lgwgAAAAAAAAAAA==";
         }
@@ -2301,9 +2304,13 @@ async function issueControlCardLive(params) {
 }
 
 /**
- * Read Customer Card (كارت المشترك) - Live genuine read via UnifiedCardService & MEEDCO Backend
+ * Read Customer Card (كارت المشترك) - Live genuine read via UnifiedCardService & MEEDCO Backend.
+ * Supports options = { mode: 'search' | 'charge', isCustomerInquiry: boolean, vendorCode?: number }.
+ * When mode === 'search', calls MEEDCO Read with moduleId=9, isRead=false (matching Customer Inquiry & Meter Movements).
  */
-async function readCustomerCardLive() {
+async function readCustomerCardLive(options = {}) {
+    const isSearchMode = options?.mode === 'search';
+    const isCustomerInquiry = Boolean(options?.isCustomerInquiry);
     let token;
     try {
         token = await getUcsToken(false);
@@ -2313,9 +2320,18 @@ async function readCustomerCardLive() {
 
     return new Promise((resolve) => {
         let ws;
+        let settled = false;
         let detectedVendorId = 3;
         let detectedGenType = 'g1';
         let detectedCardType = 'client';
+
+        const finish = (resObj) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeout);
+            try { ws && ws.close(); } catch (_) {}
+            resolve(resObj);
+        };
 
         try {
             ws = new WebSocket(WS_URL);
@@ -2328,8 +2344,7 @@ async function readCustomerCardLive() {
         }
 
         const timeout = setTimeout(() => {
-            try { ws.close(); } catch(e) {}
-            resolve({
+            finish({
                 success: false,
                 status: 'timeout',
                 message: 'انتهت مهلة قراءة كارت المشترك من القارئ.'
@@ -2355,27 +2370,34 @@ async function readCustomerCardLive() {
                         detectedGenType = detectData.generation_type || 'g1';
                         detectedCardType = detectData.card_type || 'client';
 
-                        if (detectedCardType === 'control') {
-                            clearTimeout(timeout);
-                            try { ws.close(); } catch(e) {}
-                            const controlRes = await readControlCardLive();
-                            return resolve({
-                                success: true,
-                                isControlCard: true,
-                                cardType: 'كارت تحكم',
-                                data: controlRes.data || controlRes
+                        if (detectedCardType !== 'client' && detectedCardType !== 'unknown') {
+                            if (detectedCardType === 'control' && !isSearchMode) {
+                                clearTimeout(timeout);
+                                try { ws.close(); } catch(e) {}
+                                const controlRes = await readControlCardLive();
+                                settled = true;
+                                return resolve({
+                                    success: true,
+                                    isControlCard: true,
+                                    cardType: 'كارت تحكم',
+                                    data: controlRes.data || controlRes
+                                });
+                            }
+                            return finish({
+                                success: false,
+                                live: true,
+                                isControlCard: detectedCardType === 'control',
+                                status: 'wrong_card_type',
+                                message: 'يجب إدخال كارت من نوع مشترك فقط.'
                             });
                         }
 
-                        // Read customer card based on vendor
-                        let driverPayload = "eyJtZXRob2QiOjI2fQ==";
-                        if (detectedVendorId === 1) {
-                            // Globaltronics client card
-                            driverPayload = "A".repeat(304);
-                        } else if (detectedVendorId === 3) {
-                            // ElSewedy client card
-                            driverPayload = "eyJtZXRob2QiOjF9";
+                        if (detectedGenType === 'native' && options?.vendorCode) {
+                            detectedVendorId = Number(options.vendorCode);
                         }
+
+                        // Exact MEEDCO getDriverPayload for client cards (empty string for ElMasrya/GPower/etc.)
+                        const driverPayload = getDriverPayloadForVendor(detectedVendorId, 'client');
 
                         ws.send(JSON.stringify({
                             token: token || '',
@@ -2384,83 +2406,143 @@ async function readCustomerCardLive() {
                             read: { driver_payload: driverPayload }
                         }));
                     } else if (msg.status === 'no_card' || (msg.error && msg.error.code === 5104)) {
-                        clearTimeout(timeout);
-                        try { ws.close(); } catch(e) {}
-                        return resolve({
+                        return finish({
                             success: false,
+                            live: true,
                             status: 'no_card',
                             message: 'يرجى وضع كارت المشترك على قارئ الكروت.'
+                        });
+                    } else if (msg.event === 'error' || msg.status === 'error' || msg.error) {
+                        return finish({
+                            success: false,
+                            live: true,
+                            status: 'ucs_error',
+                            message: mapUcsErrorMessage(msg.error || msg.message)
                         });
                     }
                 } else if (msg.event === 'read') {
                     clearTimeout(timeout);
                     try { ws.close(); } catch(e) {}
 
-                    if (msg.status === 'ok' || (msg.read && msg.read.operation_uuid)) {
+                    if (msg.status === 'error' || msg.error) {
+                        const code = Number(msg.error?.code);
+                        const apiCode = Number(msg.error?.api_code);
+                        const errMsg = (code === 5104 && apiCode === 4022)
+                            ? 'الكارت غير مفعل'
+                            : mapUcsErrorMessage(msg.error || msg.message);
+                        return finish({
+                            success: false,
+                            live: true,
+                            status: (code === 5104 && apiCode === 4022) ? 'uninitialized' : 'ucs_error',
+                            message: errMsg
+                        });
+                    }
+
+                    if (msg.status === 'ok' || (msg.read && msg.read.operation_uuid) || msg.operation_uuid) {
                         const opUuid = msg.read ? msg.read.operation_uuid : msg.operation_uuid;
 
-                        // Call MEEDCO Backend to decrypt customer card
+                        // Call MEEDCO Backend /CustomerMeterTransaction/Read matching MEEDCO search vs charge moduleId
                         try {
                             const beRes = await apiMeedcoRequest('/CustomerMeterTransaction/Read', 'POST', {
                                 uuid: opUuid,
                                 generationType: detectedGenType,
                                 vendorCode: detectedVendorId,
-                                isRead: true,
+                                isRead: !isSearchMode,
                                 isReadCollection: false,
                                 isDumpData: false,
                                 readWriteXml: false,
                                 isReturncharge: false,
                                 isEditcharge: false,
-                                isCustomerInquiry: false,
+                                isCustomerInquiry: isCustomerInquiry,
                                 cardType: 1,
-                                moduleId: 2
+                                moduleId: isSearchMode ? 9 : 2
                             });
 
-                            if (beRes && (beRes.data || beRes.status === 423)) {
-                                const cardData = beRes.data || {};
-                                const customerId = cardData.id;
+                            const rawData = beRes?.data;
+                            const isStringId = typeof rawData === 'string' && rawData.trim().length > 0;
+                            const cardData = isStringId ? { id: rawData.trim() } : (rawData || {});
+                            const customerId = isStringId ? rawData.trim() : (cardData.id || cardData.customerId || null);
+
+                            if (beRes && (customerId || beRes.status === 423 || (rawData && typeof rawData === 'object'))) {
                                 let customerDetails = null;
                                 let customerFinancials = null;
 
                                 if (customerId) {
                                     try {
-                                        const chgDetails = await getCustomerChargingDetailsLive(customerId);
-                                        if (chgDetails && chgDetails.success) {
-                                            customerDetails = chgDetails.customer;
-                                            customerFinancials = chgDetails.financials;
+                                        if (isSearchMode) {
+                                            const det = await getCustomerDetailsLive(customerId);
+                                            if (det && det.success && det.data) {
+                                                customerDetails = det.data;
+                                            }
+                                        } else {
+                                            const chgDetails = await getCustomerChargingDetailsLive(customerId);
+                                            if (chgDetails && chgDetails.success) {
+                                                customerDetails = chgDetails.customer;
+                                                customerFinancials = chgDetails.financials;
+                                            }
                                         }
                                     } catch(e) {
-                                        console.warn('Failed to pre-fetch charging details:', e.message);
+                                        console.warn('Failed to pre-fetch customer details after card read:', e.message);
                                     }
                                 }
 
-                                return resolve({
+                                return finish({
                                     success: true,
+                                    live: true,
                                     isCustomerCard: true,
                                     cardType: 'كارت مشترك',
                                     vendorId: detectedVendorId,
+                                    vendorName: getVendorNameByCode(detectedVendorId),
                                     generationType: detectedGenType,
                                     hasCharge: beRes.status === 423,
-                                    message: beRes.status === 423 
+                                    message: beRes.status === 423
                                         ? (beRes.errorSupport?.title || 'يوجد على الكارت شحنة، برجاء وضع الكارت بالعداد أولاً')
-                                        : 'تمت قراءة كارت المشترك بنجاح.',
-                                    live: true,
-                                    data: cardData,
+                                        : 'تمت قراءة الكارت بنجاح.',
+                                    customerId: customerId || customerDetails?.id || null,
+                                    data: {
+                                        ...cardData,
+                                        id: customerId || customerDetails?.id || cardData.id || null,
+                                        meterNumber: cardData.meterNumber || customerDetails?.meterNumber || null,
+                                        code: cardData.code || customerDetails?.code || null
+                                    },
                                     customer: customerDetails,
                                     financials: customerFinancials
                                 });
                             }
+
+                            return finish({
+                                success: false,
+                                live: true,
+                                status: 'backend_read_failed',
+                                message: extractMeedcoErrorMessage(beRes, 'تعذر قراءة بيانات المشترك من الكارت.')
+                            });
                         } catch (beErr) {
-                            console.warn('Backend read decode notice:', beErr.message);
+                            return finish({
+                                success: false,
+                                live: true,
+                                status: 'backend_read_error',
+                                message: 'تعذر فك بيانات الكارت عبر المنظومة: ' + beErr.message
+                            });
                         }
                     }
 
-                    return resolve({
-                        success: true,
-                        isCustomerCard: true,
-                        cardType: 'كارت مشترك',
-                        message: 'تمت قراءة كارت المشترك بنجاح.',
-                        data: msg.read || msg
+                    return finish({
+                        success: false,
+                        live: true,
+                        status: 'read_empty',
+                        message: 'لم يتم استلام معرف العملية من قارئ الكروت.'
+                    });
+                } else if (msg.event === 'error' || msg.status === 'error' || msg.error) {
+                    const code = Number(msg.error?.code);
+                    const apiCode = Number(msg.error?.api_code);
+                    const errMsg = (code === 5104 && apiCode === 4022)
+                        ? 'الكارت غير مفعل'
+                        : mapUcsErrorMessage(msg.error || msg.message);
+                    return finish({
+                        success: false,
+                        live: true,
+                        status: (code === 5104 && apiCode === 4022) ? 'uninitialized' : 'ucs_error',
+                        message: errMsg
                     });
                 }
             } catch (err) {
@@ -2469,10 +2551,9 @@ async function readCustomerCardLive() {
         };
 
         ws.onerror = () => {
-            clearTimeout(timeout);
-            resolve({
+            finish({
                 success: false,
-                status: 'error',
+                status: 'no_reader',
                 message: 'تعذر الاتصال بقارئ الكروت الذكية (UCS WebSocket Error).'
             });
         };

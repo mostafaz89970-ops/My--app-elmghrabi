@@ -63,9 +63,14 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
-            // 2. Read Customer Smart Card (Charging Page)
+            // 2. Read Customer Smart Card (Charging / Search Mode)
             if (pathname === '/api/customer-card/read' || pathname === '/api/read-customer-card') {
-                const result = await nativeEngine.readCustomerCard();
+                const body = req.method === 'POST' ? await getBody() : {};
+                const mode = url.searchParams.get('mode') || body.mode || undefined;
+                const inqParam = url.searchParams.get('inquiry');
+                const isCustomerInquiry = inqParam != null ? (inqParam === '1' || inqParam === 'true') : Boolean(body.isCustomerInquiry);
+                const vendorCode = url.searchParams.get('vendorCode') || body.vendorCode || undefined;
+                const result = await nativeEngine.readCustomerCard({ mode, isCustomerInquiry, vendorCode });
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
                 return;

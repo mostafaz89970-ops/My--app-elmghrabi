@@ -329,8 +329,8 @@ ipcMain.handle('control-card:issue', async (event, params) => {
 });
 
 // --- Customer Card Handlers (قراءة وشحن ومسح وكروت بديلة) ---
-ipcMain.handle('customer-card:read', async () => {
-  return await cardReader.readCustomerCard();
+ipcMain.handle('customer-card:read', async (event, params = {}) => {
+  return await cardReader.readCustomerCard(params);
 });
 
 ipcMain.handle('customer-card:write', async (event, params) => {

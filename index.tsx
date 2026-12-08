@@ -10443,6 +10443,9 @@ const handlePrintJudicialControlDetails = () => {
             lastMeterMovementsCustomer = cust;
 
             updateMeterMovementsUI(cust);
+            if (inp && (!inp.value || /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(inp.value.trim()))) {
+                inp.value = cust.meterNumber || cust.code || '';
+            }
 
 
 
@@ -10837,51 +10840,72 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-    const readCardForMeterMovements = async () => {
+    /**
+     * Shared live Search-by-Card helper matching MEEDCO (detect -> read with moduleId=9 search mode -> return customerId & meter info).
+     */
+    const readCustomerCardForSearch = async ({ isCustomerInquiry = false } = {}) => {
         showMeedcoSpinner('جاري قراءة الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة');
         try {
             let res: any = null;
             if (typeof (window as any).readCustomerCard === 'function') {
                 try {
-                    res = await (window as any).readCustomerCard();
+                    res = await (window as any).readCustomerCard({ mode: 'search', isCustomerInquiry });
                 } catch (e: any) {
-                    console.warn('IPC readCustomerCard failed:', e);
+                    console.warn('IPC readCustomerCard search notice:', e);
                 }
+            }
+            if (!res) {
+                res = await fetch(
+                    `http://127.0.0.1:5002/api/customer-card/read?mode=search&inquiry=${isCustomerInquiry ? '1' : '0'}`
+                ).then(r => r.json()).catch(() => null);
             }
             if (!res || !res.success) {
-                res = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
+                showToast(res?.message || 'تعذر قراءة الكارت. تأكد من وضع كارت المشترك وثباته في القارئ.', 'error');
+                return null;
             }
-            hideMeedcoSpinner();
-            if (res && res.success && res.data) {
-                if (res.isControlCard || res.cardType === 'كارت تحكم') {
-                    showToast('يجب ادخال كارت من نوع مشترك فقط', 'error');
-                    return;
-                }
-
-                const card = res.data;
-
-                const meterNum = card.meterNumber || card.meterCode || card.subscriptionCode;
-
-                const searchInp = document.getElementById('mm-search-input') as HTMLInputElement | null;
-
-                if (searchInp && meterNum) {
-
-                    searchInp.value = meterNum;
-
-                }
-
-                showToast(`تمت قراءة الكارت بنجاح (عداد: ${meterNum})! جاري جلب الحركات...`, 'success');
-
-                searchMeterMovements(meterNum);
-
-            } else {
-                showToast('تعذر قراءة الكارت. تأكد من إدخال كارت مشترك وثباته في القارئ.', 'error');
+            if (res.isControlCard || res.cardType === 'كارت تحكم' || res.status === 'wrong_card_type') {
+                showToast('يجب ادخال كارت من نوع مشترك فقط', 'error');
+                return null;
             }
+            const rawData = res.data;
+            const cardData = (rawData && typeof rawData === 'object') ? rawData : (res.card || res.cardData || {});
+            const customer = res.customer || null;
+            const customerId = res.customerId
+                || customer?.id
+                || (typeof rawData === 'string' ? rawData : cardData?.id)
+                || null;
+            const meterNumber = customer?.meterNumber || cardData?.meterNumber || cardData?.meterChassisNumber || cardData?.chassis || '';
+            const code = customer?.code || cardData?.code || cardData?.subscriptionCode || '';
+            const vendorName = res.vendorName || customer?.meterCompanyName || cardData?.meterCompanyName || cardData?.vendorName || 'المصرية';
+
+            return { raw: res, customerId, customer, cardData, meterNumber, code, vendorName };
         } catch (err: any) {
+            console.error('Error in readCustomerCardForSearch:', err);
+            showToast('حدث خطأ أثناء قراءة الكارت: ' + (err?.message || err), 'error');
+            return null;
+        } finally {
             hideMeedcoSpinner();
-            console.error('Error in readCardForMeterMovements:', err);
-            showToast('حدث خطأ أثناء قراءة الكارت: ' + (err.message || err), 'error');
         }
+    };
+
+    const readCardForMeterMovements = async () => {
+        const cardRes = await readCustomerCardForSearch({ isCustomerInquiry: false });
+        if (!cardRes) return;
+
+        const displayNum = cardRes.meterNumber || cardRes.code || '';
+        const queryVal = cardRes.customerId || displayNum;
+        if (!queryVal) {
+            showToast('تمت قراءة الكارت ولكن لم يتم العثور على معرف أو رقم عداد للمشترك.', 'warning');
+            return;
+        }
+
+        const searchInp = document.getElementById('mm-search-input') as HTMLInputElement | null;
+        if (searchInp && displayNum) {
+            searchInp.value = displayNum;
+        }
+
+        showToast(`تمت قراءة الكارت بنجاح${displayNum ? ' (عداد: ' + displayNum + ')' : ''}! جاري جلب الحركات...`, 'success');
+        searchMeterMovements(queryVal);
     };
 
 
@@ -30598,67 +30622,35 @@ const handlePrintJudicialControlDetails = () => {
 
         try {
 
-            showToast('جاري فحص القارئ والتعامل مع الكارت...');
+            const liveCard = await readCustomerCardForSearch({ isCustomerInquiry: true });
 
-            let result: any = null;
+            if (!liveCard) return;
 
+            const result: any = {
 
+                success: true,
 
-            if (window.readSmartCard) {
+                customer: liveCard.customer,
 
-                result = await window.readSmartCard();
+                card: {
 
-            } else {
+                    meterChassisNumber: liveCard.meterNumber || '',
 
-                try {
+                    subscriptionCode: liveCard.code || '',
 
-                    const res = await fetch('http://127.0.0.1:5002/api/read-smart-card');
+                    vendorName: liveCard.vendorName || 'المصرية',
 
-                    result = await res.json();
+                    cardType: liveCard.raw?.cardType || 'كارت مشترك ذكي',
 
-                } catch (bridgeErr) {
+                    readerName: liveCard.cardData?.reader || 'UnifiedCardService / PCSC',
 
-                    showToast('تعذر الاتصال بخدمة قراءة الكروت المحلية. تأكد من تشغيل الخدمة على جهازك.', 'error');
-
-                    return;
+                    readTime: new Date().toLocaleString('ar-EG')
 
                 }
 
-            }
+            };
 
-
-
-            if (!result) {
-
-                showToast('لم يتم استلام أي استجابة من خدمة قراءة الكروت.', 'error');
-
-                return;
-
-            }
-
-
-
-            if (result.status === 'no_reader') {
-
-                showToast(result.message || 'لم يتم العثور على قارئ كروت ذكية متصل بالجهاز. يرجى توصيل قارئ OMNIKEY.', 'error');
-
-                return;
-
-            }
-
-
-
-            if (result.status === 'no_card') {
-
-                showToast(result.message || 'قارئ الكروت متصل ولكن لم يتم إدخال كارت. يرجى إدخال الكارت في القارئ والمحاولة مجدداً.', 'error');
-
-                return;
-
-            }
-
-
-
-            const card = result.card || result.cardData;
+            const card = result.card;
 
             if (result.success && card) {
 
@@ -30666,7 +30658,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 const subscriptionCode = card.subscriptionCode || '';
 
-                const vendorName = card.vendorName || card.meterSupplyCompany || 'غير محدد';
+                const vendorName = card.vendorName || 'غير محدد';
 
                 const cardType = card.cardType || 'كارت ذكي مسبق الدفع';
 
@@ -30782,34 +30774,54 @@ const handlePrintJudicialControlDetails = () => {
 
                         matchAlertEl.style.color = '#92400e';
 
-                        matchAlertEl.style.border = '1px solid #fde68a';
+                        matchAlertEl.style.border = result.customer ? '1px solid #86efac' : '1px solid #fde68a';
 
-                        matchAlertEl.innerHTML = `<strong>تمت قراءة بيانات الكارت بنجاح:</strong> لكن لم يتم العثور على سجلات مسجلة مسبقاً بهذا الشاسية في المنظومة.`;
+                        if (result.customer && result.customer.id) {
+                            matchAlertEl.style.backgroundColor = '#dcfce7';
+                            matchAlertEl.style.color = '#166534';
+                            matchAlertEl.innerHTML = `<strong>تم التعرف على المشترك من MEEDCO بنجاح!</strong> الاسم: ${result.customer.name || '-'} | العداد: ${meterChassis || '-'} | الكود: ${subscriptionCode || '-'}`;
+                        } else {
+                            matchAlertEl.innerHTML = `<strong>تمت قراءة بيانات الكارت بنجاح:</strong> لكن لم يتم العثور على سجلات مسجلة مسبقاً بهذا الشاسية في المنظومة المحلية.`;
+                        }
 
                     }
 
                 }
 
-
-
-                if (dialog) {
-
-                    dialog.hidden = false;
-
-                }
-
-
-
-                showToast(`تمت قراءة الكارت بنجاح! رقم الشاسية: ${meterChassis}`, 'success');
-
-
-
-                // If matches found, auto-trigger search to display them immediately under the form
-
                 if (matches.length > 0) {
-
+                    if (dialog) dialog.hidden = false;
+                    showToast(`تمت قراءة الكارت بنجاح! رقم الشاسية: ${meterChassis}`, 'success');
                     handleSubscriberStatementSearch();
-
+                } else if (result.customer && result.customer.id) {
+                    const c = result.customer;
+                    const resultsContainer = document.getElementById('print-area-statement');
+                    if (resultsContainer) {
+                        resultsContainer.classList.remove('hidden');
+                        resultsContainer.innerHTML = `
+                            <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:1.25rem; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+                                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+                                    <h4 style="margin:0; color:#0f172a; font-weight:800;">نتيجة البحث بالكارت (MEEDCO): ${c.name || '-'}</h4>
+                                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                        <button type="button" class="btn primary" style="padding:6px 12px; font-size:0.85rem;" onclick="document.querySelector('.sidebar-nav .nav-link[data-target=\\'meter-movements\\']')?.click()">حركات العداد</button>
+                                        <button type="button" class="btn" style="background:#059669; color:#fff; padding:6px 12px; font-size:0.85rem;" onclick="document.querySelector('.sidebar-nav .nav-link[data-target=\\'charging-card\\']')?.click()">شحن كارت</button>
+                                    </div>
+                                </div>
+                                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; font-size:0.9rem;">
+                                    <div><strong>رقم المشترك:</strong> ${c.code || '-'}</div>
+                                    <div><strong>رقم العداد (الشاسيه):</strong> ${meterChassis || '-'}</div>
+                                    <div><strong>المرجع المحاسبي:</strong> ${c.accountNumberReferenceCustomer || '-'}</div>
+                                    <div><strong>النشاط:</strong> ${c.activityName || '-'}</div>
+                                    <div><strong>نوع العداد:</strong> ${c.meterTypeName || c.meterModel || '-'} (${vendorName})</div>
+                                    <div><strong>العنوان:</strong> ${c.address || '-'}</div>
+                                    <div><strong>اجمالي الشحنات:</strong> ${Number(c.totalRechargeAmount || 0).toFixed(2)} ج.م</div>
+                                    <div><strong>تاريخ اخر شحنة:</strong> ${c.lastChargeDate ? formatMeedcoDateDMY(c.lastChargeDate) : '-'}</div>
+                                </div>
+                            </div>`;
+                    }
+                    showToast(`تمت قراءة الكارت والعثور على المشترك: ${c.name || meterChassis}`, 'success');
+                } else {
+                    if (dialog) dialog.hidden = false;
+                    showToast(`تمت قراءة الكارت بنجاح! رقم الشاسية: ${meterChassis}`, 'success');
                 }
 
             } else {
@@ -33883,7 +33895,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-    const loadCustomers = async (page = 1) => {
+    const loadCustomers = async (page = 1, filterByCustomerId?: string) => {
 
         customerState.page = page;
 
@@ -34023,19 +34035,19 @@ const handlePrintJudicialControlDetails = () => {
 
         if (isDebtDelayed) filter.isDebtDelayed = true;
 
+        if (filterByCustomerId) {
+            filter.id = filterByCustomerId;
+        }
 
+        customerState.filters = filterByCustomerId ? { id: filterByCustomerId } : filter;
 
-        customerState.filters = filter;
-
-        customerState.searchTerm = searchTerm || '';
-
-
+        customerState.searchTerm = filterByCustomerId ? '' : (searchTerm || '');
 
         try {
 
             const payload = {
 
-                filter: filter,
+                filter: filterByCustomerId ? { id: filterByCustomerId } : filter,
 
                 paginator: {
 
@@ -37294,83 +37306,33 @@ const handlePrintJudicialControlDetails = () => {
 
         }
 
-
-
         try {
 
-            showToast('جاري قراءة كارت المشترك من قارئ الكروت...');
+            const cardRes = await readCustomerCardForSearch({ isCustomerInquiry: true });
 
-            let cardRes: any = null;
+            if (!cardRes) return;
 
+            const form = document.getElementById('cm-filters-form') as HTMLFormElement | null;
 
+            if (form) form.reset();
 
-            if (window.readSmartCard) {
+            const meterInput = document.getElementById('cm-filter-meter-number') as HTMLInputElement | null;
 
-                cardRes = await window.readSmartCard();
+            const searchInput = document.getElementById('cm-filter-search-term') as HTMLInputElement | null;
 
-            } else {
+            const meterVal = cardRes.meterNumber || '';
 
-                try {
+            const codeVal = cardRes.code || '';
 
-                    const r = await fetch('http://127.0.0.1:5002/api/read-smart-card');
+            if (meterInput && meterVal) meterInput.value = meterVal;
 
-                    cardRes = await r.json();
+            else if (searchInput && codeVal) searchInput.value = codeVal;
 
-                } catch (e) {
+            const displayTag = meterVal || codeVal || cardRes.customer?.name || '';
 
-                    showToast('تعذر الاتصال بخدمة قارئ الكروت.', 'error');
+            showToast(`تمت قراءة الكارت بنجاح${displayTag ? ' (' + displayTag + ')' : ''}! جاري عرض بيانات المشترك...`, 'success');
 
-                    return;
-
-                }
-
-            }
-
-
-
-            if (!cardRes || !cardRes.success) {
-
-                showToast(cardRes?.message || 'لم يتم العثور على كارت في القارئ.', 'error');
-
-                return;
-
-            }
-
-
-
-            const card = cardRes.card || cardRes.cardData || {};
-
-            const chassis = card.meterChassisNumber || card.chassis || '';
-
-            const subCode = card.subscriptionCode || '';
-
-
-
-            if (chassis) {
-
-                const meterInput = document.getElementById('cm-filter-meter-number') as HTMLInputElement | null;
-
-                if (meterInput) meterInput.value = chassis;
-
-                showToast(`تمت قراءة الكارت بنجاح! رقم العداد: ${chassis}`, 'success');
-
-            } else if (subCode) {
-
-                const searchInput = document.getElementById('cm-filter-search-term') as HTMLInputElement | null;
-
-                if (searchInput) searchInput.value = subCode;
-
-                showToast(`تمت قراءة الكارت بنجاح! كود المشترك: ${subCode}`, 'success');
-
-            }
-
-
-
-            // Immediately trigger search
-
-            loadCustomers(1);
-
-
+            await loadCustomers(1, cardRes.customerId || undefined);
 
         } catch (err: any) {
 

@@ -227,18 +227,18 @@ async function readSmartCard(mockData = null) {
 }
 
 // 3. Read Customer Card Live (Interacts directly with physical reader & MEEDCO UCS service)
-async function readCustomerCard() {
+async function readCustomerCard(options = {}) {
     // 1. Try Live Unified Card Client first (interacts with real physical reader and decrypts card data)
     try {
         const unifiedClient = require('./unifiedCardClient');
         if (unifiedClient && typeof unifiedClient.readCustomerCardLive === 'function') {
-            const liveRes = await unifiedClient.readCustomerCardLive();
-            if (liveRes && liveRes.success && liveRes.data) {
+            const liveRes = await unifiedClient.readCustomerCardLive(options);
+            if (liveRes && liveRes.success && (liveRes.data || liveRes.customer || liveRes.customerId)) {
                 console.log('Successfully read live customer card via UnifiedCardClient:', liveRes.customer?.name);
                 
                 // Update card store with live card
                 const store = getCardStore();
-                const mNum = liveRes.data.meterNumber || liveRes.customer?.meterNumber;
+                const mNum = liveRes.data?.meterNumber || liveRes.customer?.meterNumber;
                 if (mNum) {
                     store.cards[mNum] = {
                         meterNumber: mNum,
@@ -249,33 +249,37 @@ async function readCustomerCard() {
                         activityName: liveRes.customer?.activityName,
                         customerTypeName: liveRes.customer?.customerTypeName,
                         meterCompanyName: liveRes.customer?.meterCompanyName || 'المصرية',
-                        remainingBalance: Number(liveRes.data.remainingBalance || 0),
-                        chargeSequence: Number(liveRes.data.sequenceOnMeter || 1),
-                        consumptionSlice: Number(liveRes.data.slice || 1),
-                        lastChargeDate: liveRes.data.lastChargeDate,
-                        meterDebit: Number(liveRes.data.meterTotalDebit || 0),
+                        remainingBalance: Number(liveRes.data?.remainingBalance || 0),
+                        chargeSequence: Number(liveRes.data?.sequenceOnMeter || 1),
+                        consumptionSlice: Number(liveRes.data?.slice || 1),
+                        lastChargeDate: liveRes.data?.lastChargeDate,
+                        meterDebit: Number(liveRes.data?.meterTotalDebit || 0),
                         updatedAt: new Date().toISOString()
                     };
                     saveCardStore(store);
                 }
 
-                // Query debts for this customer
-                const debtsStore = getDebtsStore();
-                const cCode = liveRes.customer?.code || liveRes.customer?.codeNumber;
-                const custDebts = debtsStore.debts.filter(d => 
-                    (mNum && String(d.meterNumber) === String(mNum)) ||
-                    (cCode && String(d.subscriptionCode) === String(cCode))
-                );
-                const totalRemainingDebts = custDebts.reduce((sum, d) => sum + (Number(d.remainingAmount) || 0), 0);
-                const monthlyInstallment = custDebts
-                    .filter(d => d.status === 'PaymentInProgress' || d.status === 'مستحق فوري')
-                    .reduce((sum, d) => sum + (Number(d.installmentAmount) || 0), 0);
+                // Query debts for this customer (skip slow local debt work when search mode)
+                if (options?.mode !== 'search') {
+                    const debtsStore = getDebtsStore();
+                    const cCode = liveRes.customer?.code || liveRes.customer?.codeNumber;
+                    const custDebts = debtsStore.debts.filter(d => 
+                        (mNum && String(d.meterNumber) === String(mNum)) ||
+                        (cCode && String(d.subscriptionCode) === String(cCode))
+                    );
+                    const totalRemainingDebts = custDebts.reduce((sum, d) => sum + (Number(d.remainingAmount) || 0), 0);
+                    const monthlyInstallment = custDebts
+                        .filter(d => d.status === 'PaymentInProgress' || d.status === 'مستحق فوري')
+                        .reduce((sum, d) => sum + (Number(d.installmentAmount) || 0), 0);
 
-                if (!liveRes.financials) liveRes.financials = {};
-                liveRes.financials.debts = totalRemainingDebts;
-                liveRes.financials.monthlyInstallment = monthlyInstallment;
-                liveRes.financials.detailedDebts = custDebts;
+                    if (!liveRes.financials) liveRes.financials = {};
+                    liveRes.financials.debts = totalRemainingDebts;
+                    liveRes.financials.monthlyInstallment = monthlyInstallment;
+                    liveRes.financials.detailedDebts = custDebts;
+                }
 
+                return liveRes;
+            } else if (liveRes && (liveRes.live || liveRes.status === 'no_card')) {
                 return liveRes;
             } else if (liveRes && liveRes.message) {
                 console.warn('readCustomerCardLive returned message:', liveRes.message);
