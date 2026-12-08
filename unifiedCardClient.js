@@ -2841,7 +2841,14 @@ async function clearSmartCardLive() {
  * Issue Replacement Card Without Charge (كارت بديل بدون شحن - بدل فاقد/تالف)
  */
 async function issueReplacementWithoutChargeLive(params) {
-    if (!params || !params.id) return { success: false, message: 'معرف المشترك مطلوب لإصدار كارت بديل' };
+    if (!params || !params.id) return { success: false, live: true, message: 'معرف المشترك مطلوب لإصدار كارت بديل' };
+    let authToken = getActiveAuthToken();
+    if (!authToken) {
+        try { await ensureValidSession(true); authToken = getActiveAuthToken(); } catch (_) {}
+    }
+    if (!authToken) {
+        return { success: false, live: false, message: 'لا توجد جلسة نشطة بالمنظومة المركزية' };
+    }
     try {
         const payload = {
             cardType: 1, // client
@@ -2857,12 +2864,20 @@ async function issueReplacementWithoutChargeLive(params) {
         const res = await apiMeedcoRequest('/CustomerMeterTransaction/ReplacementWithoutCharge', 'POST', payload);
         if (res && (res.data || res.status === 200 || res.status === 202)) {
             const rawUuid = res.data?.uuid || '';
-            const cardId = res.data?.cardId || ('REP-' + Date.now().toString().slice(-6));
+            const chargeId = res.data?.chargeId || res.data?.id || null;
+            const cardId = res.data?.cardId || chargeId || ('REP-' + Date.now().toString().slice(-6));
             const opUuids = String(rawUuid).split(',').map(s => s.trim()).filter(Boolean);
 
             let physicalWriteRes = null;
             if (opUuids.length > 0) {
                 physicalWriteRes = await executeUcsCardWrite(opUuids[0], params.generationType || 'g1');
+                if (physicalWriteRes && !physicalWriteRes.success) {
+                    return {
+                        success: false,
+                        live: true,
+                        message: 'تعذر كتابة الكارت البديل عبر القارئ: ' + (physicalWriteRes.error || 'يرجى التأكد من وضع الكارت الصحيح على القارئ')
+                    };
+                }
                 if (opUuids.length > 1) {
                     await executeUcsCardWrite(opUuids[1], params.generationType || 'g1');
                 }
@@ -2870,8 +2885,10 @@ async function issueReplacementWithoutChargeLive(params) {
 
             return {
                 success: true,
+                live: true,
                 message: 'تم إصدار وكتابة الكارت البديل بدون شحن بنجاح على الشريحة الذكية.',
                 cardId: cardId,
+                chargeId: chargeId,
                 physicalWrite: physicalWriteRes,
                 data: res.data || res
             };
@@ -2879,10 +2896,11 @@ async function issueReplacementWithoutChargeLive(params) {
 
         return {
             success: false,
-            message: res?.message || 'تعذر إصدار الكارت البديل عبر الخادم.'
+            live: true,
+            message: res?.message || res?.errorSupport?.title || 'تعذر إصدار الكارت البديل عبر الخادم.'
         };
     } catch (err) {
-        return { success: false, message: err.message };
+        return { success: false, live: true, message: err.message };
     }
 }
 
@@ -2890,16 +2908,25 @@ async function issueReplacementWithoutChargeLive(params) {
  * Issue Replacement Card With Charge (كارت بديل بشحن - بدل تالف/فاقد مع شحن رصيد)
  */
 async function issueReplacementWithChargeLive(params) {
-    if (!params || !params.id) return { success: false, message: 'بيانات المشترك غير مكتملة' };
+    if (!params || !params.id) return { success: false, live: true, message: 'بيانات المشترك غير مكتملة' };
+    let authToken = getActiveAuthToken();
+    if (!authToken) {
+        try { await ensureValidSession(true); authToken = getActiveAuthToken(); } catch (_) {}
+    }
+    if (!authToken) {
+        return { success: false, live: false, message: 'لا توجد جلسة نشطة بالمنظومة المركزية' };
+    }
     try {
         let pTypeId = Number(params.paymentTypeId) || 37;
         if (pTypeId === 1) pTypeId = 37;
+        const onSameCardFlag = params.onSameCard !== undefined ? Boolean(params.onSameCard) : true;
 
         const payload = {
             cardType: 1,
             id: params.id,
             isInitalize: 3, // NewCardCharge
-            OnSameCard: params.onSameCard !== undefined ? Boolean(params.onSameCard) : true,
+            onSameCard: onSameCardFlag,
+            OnSameCard: onSameCardFlag,
             rechargeAmount: Number(params.rechargeAmount) || 0,
             paymentTypeId: pTypeId,
             isDebitsDelay: Boolean(params.isDebitsDelay),
@@ -2917,12 +2944,19 @@ async function issueReplacementWithChargeLive(params) {
         const res = await apiMeedcoRequest('/CustomerMeterTransaction/Write', 'POST', payload);
         if (res && (res.data || res.status === 200 || res.status === 4)) {
             const rawUuid = res.data?.uuid || '';
-            const chargeId = res.data?.chargeId || ('REP-CHG-' + Date.now().toString().slice(-6));
+            const chargeId = res.data?.chargeId || res.data?.id || ('REP-CHG-' + Date.now().toString().slice(-6));
             const opUuids = String(rawUuid).split(',').map(s => s.trim()).filter(Boolean);
 
             let physicalWriteRes = null;
             if (opUuids.length > 0) {
                 physicalWriteRes = await executeUcsCardWrite(opUuids[0], params.generationType || 'g1');
+                if (physicalWriteRes && !physicalWriteRes.success) {
+                    return {
+                        success: false,
+                        live: true,
+                        message: 'تعذر كتابة الكارت البديل بشحن عبر القارئ: ' + (physicalWriteRes.error || 'يرجى التأكد من وضع الكارت على القارئ')
+                    };
+                }
                 if (opUuids.length > 1) {
                     await executeUcsCardWrite(opUuids[1], params.generationType || 'g1');
                 }
@@ -2938,6 +2972,7 @@ async function issueReplacementWithChargeLive(params) {
 
             return {
                 success: true,
+                live: true,
                 message: 'تم إصدار الكارت البديل بشحن بنجاح وكتابة بيانات الرصيد والمفاتيح على الشريحة الذكية.',
                 chargeId: chargeId,
                 physicalWrite: physicalWriteRes,
@@ -2947,10 +2982,11 @@ async function issueReplacementWithChargeLive(params) {
 
         return {
             success: false,
-            message: res?.message || 'تعذر إصدار الكارت البديل بشحن عبر خادم المنظومة.'
+            live: true,
+            message: res?.message || res?.errorSupport?.title || 'تعذر إصدار الكارت البديل بشحن عبر خادم المنظومة.'
         };
     } catch (err) {
-        return { success: false, message: err.message };
+        return { success: false, live: true, message: err.message };
     }
 }
 
@@ -3114,41 +3150,59 @@ async function searchCustomerLive(term) {
     let customer = null;
     let customerId = null;
 
-    // 1. Search by Meter Chassis Number (/Customer/GetCustomerByMeterNumber/{q})
-    try {
-        const mRes = await apiMeedcoRequest('/Customer/GetCustomerByMeterNumber/' + encodeURIComponent(q), 'GET');
-        if (mRes && mRes.data && mRes.data.customerId) {
-            customerId = mRes.data.customerId;
-            const full = await getCustomerDetailsLive(customerId);
+    // 0. Direct GUID lookup if customerId was supplied directly
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q)) {
+        try {
+            const full = await getCustomerDetailsLive(q);
             if (full && full.data) {
+                customerId = q;
                 customer = full.data;
-            } else {
-                customer = mRes.data;
             }
-        }
-    } catch (e) {
-        console.warn('Live search by meter number notice:', e.message);
+        } catch (e) {}
     }
 
-    // 2. Search by Subscriber Code, Meter Number, Customer Name, or Contract Number in MEEDCO
+    // 1. Search by Meter Chassis Number (/Customer/GetCustomerByMeterNumber/{q})
+    if (!customer) {
+        try {
+            const mRes = await apiMeedcoRequest('/Customer/GetCustomerByMeterNumber/' + encodeURIComponent(q), 'GET');
+            if (mRes && mRes.data && (mRes.data.customerId || mRes.data.id)) {
+                customerId = mRes.data.customerId || mRes.data.id;
+                const full = await getCustomerDetailsLive(customerId);
+                if (full && full.data) {
+                    customer = full.data;
+                } else {
+                    customer = mRes.data;
+                }
+            }
+        } catch (e) {
+            console.warn('Live search by meter number notice:', e.message);
+        }
+    }
+
+    // 2. Fast searchTerm lookup then specific strategies in MEEDCO
     if (!customer) {
         const searchStrategies = [
+            { searchTerm: q },
             { customerCode: q },
             { meterNumber: q },
             { customerName: q },
             { contractNumber: q }
         ];
 
-        for (const f of searchStrategies) {
+        for (let i = 0; i < searchStrategies.length; i++) {
+            const f = searchStrategies[i];
             try {
-                const allRes = await apiMeedcoRequest('/Customer/GetAll', 'POST', {
-                    filter: f,
-                    paginator: { page: 1, pageSize: 5 },
-                    sorting: { column: 'id', direction: 'desc' },
-                    grouping: {}
-                });
+                const payload = f.searchTerm
+                    ? { searchTerm: q, filter: {}, paginator: { page: 1, pageSize: 5 }, sorting: { column: 'id', direction: 'desc' }, grouping: {} }
+                    : { filter: f, paginator: { page: 1, pageSize: 5 }, sorting: { column: 'id', direction: 'desc' }, grouping: {} };
+                const allRes = await apiMeedcoRequest('/Customer/GetAll', 'POST', payload);
                 if (allRes && allRes.data && Array.isArray(allRes.data.result) && allRes.data.result.length > 0) {
-                    const match = allRes.data.result[0];
+                    const match = allRes.data.result.find(x =>
+                        String(x.code || '').trim() === q ||
+                        String(x.meterNumber || '').trim() === q ||
+                        String(x.nationalId || '').trim() === q ||
+                        String(x.codeNumber || '').trim() === q
+                    ) || allRes.data.result[0];
                     customerId = match.id || match.customerId;
                     if (customerId) {
                         const full = await getCustomerDetailsLive(customerId);

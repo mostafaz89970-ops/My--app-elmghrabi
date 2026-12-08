@@ -597,6 +597,9 @@ async function issueReplacementWithoutCharge(params = {}) {
                 }
                 return liveRes;
             }
+            if (liveRes && liveRes.live) {
+                return liveRes;
+            }
         }
     } catch (e) {
         console.warn('Live issueReplacementWithoutCharge notice:', e.message);
@@ -656,7 +659,7 @@ async function issueReplacementWithCharge(params = {}) {
                         activityName: params.activityName,
                         customerTypeName: params.customerTypeName,
                         meterCompanyName: params.meterCompanyName || 'المصرية',
-                        remainingBalance: Number(params.chargeAmount || 0),
+                        remainingBalance: Number(params.chargeAmount || params.rechargeAmount || 0),
                         chargeSequence: Number(params.chargeSequence || 1) + 1,
                         consumptionSlice: 1,
                         lastChargeDate: new Date().toLocaleDateString('ar-EG'),
@@ -666,6 +669,9 @@ async function issueReplacementWithCharge(params = {}) {
                     };
                     saveCardStore(store);
                 }
+                return liveRes;
+            }
+            if (liveRes && liveRes.live) {
                 return liveRes;
             }
         }

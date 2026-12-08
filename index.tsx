@@ -37886,6 +37886,42 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
+    const formatCompactMoney = (val: number): string => {
+        const n = Number(val || 0);
+        if (!Number.isFinite(n)) return '0';
+        return Number.isInteger(n) ? String(n) : n.toFixed(2);
+    };
+
+    const formatMeedcoDateDMY = (val: any): string => {
+        if (!val) return '-';
+        const s = String(val).trim();
+        if (!s || s.startsWith('0001-01-01') || s === '-') return '-';
+        const pad = (x: string | number) => String(x).padStart(2, '0');
+
+        const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::\d{1,2}(?:\.\d+)?)?)?/);
+        if (isoMatch) {
+            const datePart = `${pad(isoMatch[3])}/${pad(isoMatch[2])}/${isoMatch[1]}`;
+            return isoMatch[4] != null ? `${datePart} ${pad(isoMatch[4])}:${pad(isoMatch[5])}` : datePart;
+        }
+
+        const dmyMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::\d{1,2}(?:\.\d+)?)?)?/);
+        if (dmyMatch) {
+            let day = Number(dmyMatch[1]);
+            let month = Number(dmyMatch[2]);
+            if (month > 12 && day <= 12) {
+                const tmp = day; day = month; month = tmp;
+            }
+            const datePart = `${pad(day)}/${pad(month)}/${dmyMatch[3]}`;
+            return dmyMatch[4] != null ? `${datePart} ${pad(dmyMatch[4])}:${pad(dmyMatch[5])}` : datePart;
+        }
+
+        const d = new Date(s);
+        if (!isNaN(d.getTime())) {
+            return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+        return s;
+    };
+
     const updateChargingCardFields = (cust: any, card: any, fin: any) => {
 
         const setVal = (id: string, val: string | number | undefined | null) => {
@@ -37924,43 +37960,8 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        const fmtCompactMoney = (val: number) => {
-            const n = Number(val || 0);
-            if (!Number.isFinite(n)) return '0';
-            return Number.isInteger(n) ? String(n) : n.toFixed(2);
-        };
-
-        const fmtChgDate = (val: any): string => {
-            if (!val) return '-';
-            const s = String(val).trim();
-            if (!s || s.startsWith('0001-01-01') || s === '-') return '-';
-            const pad = (x: string | number) => String(x).padStart(2, '0');
-
-            // 1. ISO or YYYY-MM-DD / YYYY/MM/DD (must NOT fall back to locale-ambiguous Date)
-            const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::\d{1,2}(?:\.\d+)?)?)?/);
-            if (isoMatch) {
-                const datePart = `${pad(isoMatch[3])}/${pad(isoMatch[2])}/${isoMatch[1]}`;
-                return isoMatch[4] != null ? `${datePart} ${pad(isoMatch[4])}:${pad(isoMatch[5])}` : datePart;
-            }
-
-            // 2. DD-MM-YYYY or DD/MM/YYYY (never pass to JS new Date() which assumes MM/DD/YYYY!)
-            const dmyMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::\d{1,2}(?:\.\d+)?)?)?/);
-            if (dmyMatch) {
-                let day = Number(dmyMatch[1]);
-                let month = Number(dmyMatch[2]);
-                if (month > 12 && day <= 12) {
-                    const tmp = day; day = month; month = tmp;
-                }
-                const datePart = `${pad(day)}/${pad(month)}/${dmyMatch[3]}`;
-                return dmyMatch[4] != null ? `${datePart} ${pad(dmyMatch[4])}:${pad(dmyMatch[5])}` : datePart;
-            }
-
-            const d = new Date(s);
-            if (!isNaN(d.getTime())) {
-                return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-            }
-            return s;
-        };
+        const fmtCompactMoney = formatCompactMoney;
+        const fmtChgDate = formatMeedcoDateDMY;
 
         // 4 Stat cards
         setVal('stat-card-debts', fmtCompactMoney(debts));
@@ -41297,1632 +41298,823 @@ const handlePrintJudicialControlDetails = () => {
 
 
     // =========================================================================
-
-    // قسم كارت بديل بدون شحن (Replacement Card Without Charge)
-
+    // قسم كارت بديل بدون شحن + كارت بديل بشحن (MEEDCO Replacement Pages 1:1)
     // =========================================================================
-
     let newCardNoChargeInitialized = false;
-
     let currentNewCardCustomer: any = null;
+    let newCardWithChargeInitialized = false;
+    let currentNewChargeCustomer: any = null;
+    let currentNewChargeFinancials = { debts: 0, fees: 0, abuses: 0, credits: 0, cardPrice: 50, minCharge: 10 };
 
+    const setElText = (id: string, val: string) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+    };
 
+    const populateReplacementGrid = (prefix: 'nc' | 'ncc', cust: any, card: any = {}) => {
+        const activityId = prefix === 'nc' ? 'nc-cust-activity' : 'ncc-activity';
+        const meterSeqId = prefix === 'nc' ? 'nc-meter-seq' : 'ncc-meter-sequence';
+
+        const actualMeterSeq = card?.sequenceOnMeter != null
+            ? Number(card.sequenceOnMeter)
+            : (cust?.chargeSequenceOnMeter != null
+                ? Number(cust.chargeSequenceOnMeter)
+                : (cust?.meterChargeSequence != null
+                    ? Number(cust.meterChargeSequence)
+                    : (cust?.sequenceOnMeter != null ? Number(cust.sequenceOnMeter) : (Number(cust?.chargeSequence) || 0))));
+        const sysSeq = cust?.chargeSequence != null
+            ? Number(cust.chargeSequence)
+            : (card?.totalSystemCharges != null ? Number(card.totalSystemCharges) : actualMeterSeq);
+
+        const totalSystemAmount = cust?.totalRechargeAmount != null
+            ? Number(cust.totalRechargeAmount)
+            : (card?.totalRechargeAmount != null ? Number(card.totalRechargeAmount) : 0);
+        const totalMeterAmount = card?.totalMeterRechargeAmount != null
+            ? Number(card.totalMeterRechargeAmount)
+            : (card?.totalRechargeAmountOnMeter != null
+                ? Number(card.totalRechargeAmountOnMeter)
+                : (card?.meterTotalCharge != null
+                    ? Number(card.meterTotalCharge)
+                    : (cust?.totalMeterRechargeAmount != null
+                        ? Number(cust.totalMeterRechargeAmount)
+                        : (cust?.totalRechargeAmountOnMeter != null ? Number(cust.totalRechargeAmountOnMeter) : 0))));
+
+        const remainingBalance = card?.remainingBalance != null
+            ? Number(card.remainingBalance)
+            : (cust?.currentBalance != null
+                ? Number(cust.currentBalance)
+                : (cust?.balance != null ? Number(cust.balance) : 0));
+
+        const rawSlice = card?.slice ?? cust?.consumptionSlice ?? cust?.slice;
+        const sliceStr = rawSlice ? (String(rawSlice).includes('الشريحة') ? String(rawSlice) : 'الشريحة ' + rawSlice) : '-';
+
+        setElText(`${prefix}-cust-code`, cust?.code || cust?.id || '-');
+        setElText(`${prefix}-cust-name`, cust?.name || cust?.codySecondName || '-');
+        setElText(`${prefix}-old-code`, cust?.oldCode || '-');
+        setElText(`${prefix}-meter-company`, cust?.meterCompanyName || card?.meterCompanyName || cust?.meterModel || cust?.meterType || '-');
+        setElText(`${prefix}-meter-code`, card?.meterCode || cust?.codeNumber || cust?.meterCode || cust?.meterNumber || '-');
+        setElText(`${prefix}-meter-number`, card?.meterNumber || cust?.meterNumber || card?.chassis || '-');
+        setElText(activityId, cust?.activityName || cust?.activityType || '-');
+        setElText(`${prefix}-account-ref`, cust?.accountNumberReferenceCustomer || cust?.accountRefM || cust?.accountRefH || '-');
+        setElText(`${prefix}-last-charge-seq`, sysSeq > 0 ? String(sysSeq) : '0');
+        setElText(meterSeqId, actualMeterSeq > 0 ? String(actualMeterSeq) : '0');
+        setElText(`${prefix}-total-system-charges`, totalSystemAmount.toFixed(2));
+        setElText(`${prefix}-total-meter-charges`, totalMeterAmount.toFixed(2));
+        setElText(`${prefix}-card-in-meter-date`, formatMeedcoDateDMY(card?.cardInMeterDate || card?.lastReadDate || cust?.lastReadDate || card?.meterDate || card?.lastChargeDate || cust?.initializationDate));
+        setElText(`${prefix}-last-charge-date`, formatMeedcoDateDMY(cust?.lastChargeDate || card?.lastChargeDate));
+        setElText(`${prefix}-current-balance`, remainingBalance.toFixed(2) + ' ج.م');
+        setElText(`${prefix}-cust-address`, cust?.address || '-');
+        setElText(`${prefix}-cust-national-id`, cust?.nationalId || '-');
+        setElText(`${prefix}-current-slice`, sliceStr);
+        setElText(`${prefix}-place-desc`, cust?.placeDescriptionName || '-');
+        setElText(`${prefix}-cust-type`, cust?.customerTypeName || '-');
+    };
+
+    const resetReplacementGrid = (prefix: 'nc' | 'ncc') => {
+        const activityId = prefix === 'nc' ? 'nc-cust-activity' : 'ncc-activity';
+        const meterSeqId = prefix === 'nc' ? 'nc-meter-seq' : 'ncc-meter-sequence';
+        [
+            `${prefix}-cust-code`, `${prefix}-cust-name`, `${prefix}-old-code`, `${prefix}-meter-company`,
+            `${prefix}-meter-code`, `${prefix}-meter-number`, activityId, `${prefix}-account-ref`,
+            `${prefix}-card-in-meter-date`, `${prefix}-last-charge-date`, `${prefix}-cust-address`,
+            `${prefix}-cust-national-id`, `${prefix}-current-slice`, `${prefix}-place-desc`, `${prefix}-cust-type`
+        ].forEach(id => setElText(id, '-'));
+        setElText(`${prefix}-last-charge-seq`, '0');
+        setElText(meterSeqId, '0');
+        setElText(`${prefix}-total-system-charges`, '0.00');
+        setElText(`${prefix}-total-meter-charges`, '0.00');
+        setElText(`${prefix}-current-balance`, '0.00 ج.م');
+    };
+
+    const fetchCustomerForReplacement = async (q: string): Promise<{ cust: any; fin: any; errorMessage?: string }> => {
+        let res: any = null;
+        if (typeof (window as any).searchCustomer === 'function') {
+            try {
+                res = await (window as any).searchCustomer(q);
+            } catch (e: any) {
+                console.warn('IPC searchCustomer error:', e);
+            }
+        }
+        if (!res || !res.success) {
+            res = await fetch('http://127.0.0.1:5002/api/customer/search?term=' + encodeURIComponent(q)).then(r => r.json()).catch(() => null);
+        }
+
+        let cust: any = res?.customer || res?.data || null;
+        let fin: any = res?.financials || null;
+
+        // If searched customer exists by ID and lacks full financial details, pull live charging details
+        if (cust && cust.id && !fin) {
+            const detRes = await fetch(`http://127.0.0.1:5002/api/customer-charging/details/${encodeURIComponent(cust.id)}`).then(r => r.json()).catch(() => null);
+            if (detRes && detRes.success) {
+                if (detRes.customer) cust = { ...cust, ...detRes.customer };
+                if (detRes.financials) fin = detRes.financials;
+            }
+        }
+
+        // Local state.meters fallback if offline
+        if (!cust) {
+            const local = customerState.items.find(m =>
+                String(m.meterNumber || '').trim() === q ||
+                String(m.code || '').trim() === q ||
+                String(m.nationalId || '').trim() === q ||
+                String(m.id || '').trim() === q
+            ) || state.meters.find(m =>
+                String(m.meterChassisNumber || '').trim() === q ||
+                String(m.subscriptionCode || '').trim() === q ||
+                String(m.nationalId || '').trim() === q ||
+                String(m.id || '').trim() === q
+            );
+            if (local) {
+                cust = {
+                    ...local,
+                    id: local.id,
+                    name: (local as any).name || (local as any).subscriberName || '-',
+                    code: (local as any).code || (local as any).subscriptionCode || '-',
+                    meterNumber: (local as any).meterNumber || (local as any).meterChassisNumber || '-',
+                    meterCompanyName: (local as any).meterCompanyName || (local as any).meterType || 'المصرية',
+                    activityName: (local as any).activityName || (local as any).activityType || 'استخدامات منزلية',
+                    placeDescriptionName: (local as any).placeDescriptionName || '-',
+                    customerTypeName: (local as any).customerTypeName || 'أهالي'
+                };
+                fin = { debts: 0, fees: 0, abuses: 0, credits: 0, minCharge: 10 };
+            }
+        }
+
+        return { cust, fin: fin || {}, errorMessage: res?.message };
+    };
+
+    const readPhysicalCardForReplacement = async (): Promise<{ card: any; cust: any; fin: any; message?: string } | null> => {
+        let res: any = null;
+        if (typeof (window as any).readCustomerCard === 'function') {
+            try {
+                res = await (window as any).readCustomerCard();
+            } catch (e: any) {
+                console.warn('IPC readCustomerCard error:', e);
+            }
+        }
+        if (!res || !res.success) {
+            res = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
+        }
+        if (!res || !res.success) {
+            return { card: null, cust: null, fin: null, message: res?.message || 'لم يتم العثور على كارت في القارئ. يرجى وضع كارت العداد في قارئ البطاقات.' };
+        }
+        if (res.isControlCard || res.cardType === 'كارت تحكم' || (res.data && res.data.controlOperationType !== undefined)) {
+            return { card: null, cust: null, fin: null, message: 'الكارت الموجود في القارئ هو كارت تحكم وليس كارت مشترك.' };
+        }
+        return { card: res.data || {}, cust: res.customer || null, fin: res.financials || {} };
+    };
+
+    const showStatusBanner = (bannerId: string, bg: string, color: string, border: string, html: string) => {
+        const banner = document.getElementById(bannerId);
+        if (banner) {
+            banner.style.display = 'block';
+            banner.style.backgroundColor = bg;
+            banner.style.color = color;
+            banner.style.border = border;
+            banner.innerHTML = html;
+        }
+    };
+
+    const buildReplacementReceiptData = (cust: any, opts: {
+        receiptId: string;
+        chargeId?: string;
+        rechargeAmount: number;
+        fees: number;
+        debtsDeducted: number;
+        deductionsText: string;
+        netCredited: number;
+        netCollected: number;
+        paymentMethod: string;
+        replacementType: string;
+        sequence: string;
+    }) => ({
+        id: opts.receiptId,
+        chargeId: (opts.chargeId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(opts.chargeId)) ? opts.chargeId : undefined,
+        customerId: cust?.id || undefined,
+        date: formatMeedcoDateDMY(new Date().toISOString()),
+        time: new Date().toLocaleTimeString('ar-EG'),
+        customerName: cust?.name || '-',
+        customerCode: cust?.code || '-',
+        customerType: cust?.customerTypeName || '-',
+        meterNumber: cust?.meterNumber || '-',
+        meterModel: cust?.meterModel || cust?.meterCompanyName || '-',
+        accountReference: cust?.accountNumberReferenceCustomer || '-',
+        address: cust?.address || '-',
+        nationalId: cust?.nationalId || '-',
+        unitNationalId: cust?.unitNationalId || '-',
+        sectorName: cust?.sectorName || undefined,
+        publicAdministrationName: cust?.publicAdministrationName || undefined,
+        subAdministrationName: cust?.subAdministrationName || undefined,
+        placeDescription: cust?.placeDescriptionName || '-',
+        activityName: cust?.activityName || 'استخدامات منزلية',
+        sequence: opts.sequence,
+        chargeAmount: opts.rechargeAmount.toFixed(2),
+        fees: opts.fees,
+        cleaningFee: 0,
+        debtsDeducted: opts.debtsDeducted,
+        deductions: opts.deductionsText,
+        netCredited: opts.netCredited.toFixed(2),
+        netCollected: opts.netCollected.toFixed(2),
+        paymentMethod: opts.paymentMethod,
+        isReplacement: true,
+        replacementType: opts.replacementType,
+        collectorName: loggedInUser?.fullName || 'مسؤول الشحن',
+        printerName: loggedInUser?.fullName || 'مسؤول الشحن'
+    });
 
     const renderNewCardNoChargeSection = (customerId?: string) => {
-
         if (!newCardNoChargeInitialized) {
-
             initNewCardNoChargeListeners();
-
             newCardNoChargeInitialized = true;
-
         }
-
-
-
         const rcptInp = document.getElementById('nc-receipt-number') as HTMLInputElement | null;
-
         if (rcptInp && !rcptInp.value) {
-
             rcptInp.value = 'REC-' + Date.now().toString().slice(-6);
-
         }
-
-
-
         if (customerId) {
-
             searchCustomerForNewCardNoCharge(customerId);
-
         } else {
-
             resetNewCardNoChargeUI();
-
         }
-
     };
-
-
 
     const resetNewCardNoChargeUI = () => {
-
         currentNewCardCustomer = null;
-
-        const nameEl = document.getElementById('nc-cust-name');
-
-        const codeEl = document.getElementById('nc-cust-code');
-
-        const meterEl = document.getElementById('nc-meter-number');
-
-        const compEl = document.getElementById('nc-meter-company');
-
-        const nidEl = document.getElementById('nc-cust-national-id');
-
-        const actEl = document.getElementById('nc-cust-activity');
-
-        const addrEl = document.getElementById('nc-cust-address');
-
+        resetReplacementGrid('nc');
         const banner = document.getElementById('nc-status-banner');
-
         const searchInp = document.getElementById('nc-search-input') as HTMLInputElement | null;
-
-
-
-        if (nameEl) nameEl.textContent = '-';
-
-        if (codeEl) codeEl.textContent = '-';
-
-        if (meterEl) meterEl.textContent = '-';
-
-        if (compEl) compEl.textContent = 'المصرية';
-
-        if (nidEl) nidEl.textContent = '-';
-
-        if (actEl) actEl.textContent = '-';
-
-        if (addrEl) addrEl.textContent = '-';
-
+        const sameCardCb = document.getElementById('nc-opt-same-card') as HTMLInputElement | null;
+        const rcptInp = document.getElementById('nc-receipt-number') as HTMLInputElement | null;
         if (banner) banner.style.display = 'none';
-
         if (searchInp) searchInp.value = '';
-
+        if (sameCardCb) sameCardCb.checked = false;
+        if (rcptInp) rcptInp.value = 'REC-' + Date.now().toString().slice(-6);
     };
 
-
+    const applyNewCardNoChargeData = (cust: any, card: any = {}, searchHint?: string) => {
+        const merged = { ...cust, balance: card?.remainingBalance ?? cust?.currentBalance ?? cust?.balance ?? 0 };
+        currentNewCardCustomer = merged;
+        populateReplacementGrid('nc', merged, card);
+        const searchInp = document.getElementById('nc-search-input') as HTMLInputElement | null;
+        if (searchInp) searchInp.value = merged.meterNumber || merged.code || searchHint || '';
+        showStatusBanner('nc-status-banner', '#f0fdf4', '#166534', '1px solid #bbf7d0', `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <span>تم جلب بيانات المشترك الفعلية بنجاح (${merged.name} - عداد: ${merged.meterNumber}).</span>
+                <span style="font-weight:bold; background:rgba(22,101,52,0.1); padding:2px 8px; border-radius:4px;">ضع الكارت البديل على القارئ واضغط "إصدار وكتابة الكارت البديل"</span>
+            </div>
+        `);
+    };
 
     const searchCustomerForNewCardNoCharge = async (term?: string) => {
-
         const searchInp = document.getElementById('nc-search-input') as HTMLInputElement | null;
-
-        const q = term || searchInp?.value.trim();
-
+        const q = (term || searchInp?.value || '').trim();
         if (!q) {
-
             showToast('يرجى إدخال رقم الشاسيه (العداد) أو كود المشترك للبحث.', 'error');
-
             searchInp?.focus();
-
             return;
-
         }
 
-
-
-        const banner = document.getElementById('nc-status-banner');
-
-        if (banner) {
-
-            banner.style.display = 'block';
-
-            banner.style.backgroundColor = '#eff6ff';
-
-            banner.style.color = '#1d4ed8';
-
-            banner.style.border = '1px solid #bfdbfe';
-
-            banner.innerHTML = `
-
-                <div style="display:flex; align-items:center; gap:8px;">
-
-                    <span style="display:inline-block; width:16px; height:16px; border:2px solid #1d4ed8; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
-
-                    <span>جاري البحث عن المشترك واستدعاء البيانات الفعلية من السيرفر...</span>
-
-                </div>
-
-            `;
-
-        }
-
-
+        showStatusBanner('nc-status-banner', '#eff6ff', '#1d4ed8', '1px solid #bfdbfe', `
+            <div style="display:flex; align-items:center; gap:8px;">
+                <span style="display:inline-block; width:16px; height:16px; border:2px solid #1d4ed8; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
+                <span>جاري البحث عن المشترك واستدعاء البيانات الفعلية من المنظومة...</span>
+            </div>
+        `);
 
         try {
-
-            let res: any = null;
-
-            if (typeof (window as any).searchCustomer === 'function') {
-
-                try {
-
-                    res = await (window as any).searchCustomer(q);
-
-                } catch (e: any) {
-
-                    console.warn('IPC searchCustomer error:', e);
-
-                }
-
-            }
-
-
-
-            if (!res || !res.success) {
-
-                res = await fetch('http://127.0.0.1:5002/api/customer/search?term=' + encodeURIComponent(q)).then(r => r.json()).catch(() => null);
-
-            }
-
-
-
-            let cust: any = res?.customer || res?.data;
-
-
-
-            // Local state.meters fallback if offline
-
+            const { cust, errorMessage } = await fetchCustomerForReplacement(q);
             if (!cust) {
-
-                const local = state.meters.find(m => 
-
-                    String(m.meterChassisNumber || '').trim() === q ||
-
-                    String(m.subscriptionCode || '').trim() === q ||
-
-                    String(m.nationalId || '').trim() === q ||
-
-                    String(m.id || '').trim() === q
-
-                );
-
-                if (local) {
-
-                    cust = {
-
-                        id: local.id,
-
-                        name: local.subscriberName,
-
-                        code: local.subscriptionCode,
-
-                        meterNumber: local.meterChassisNumber,
-
-                        meterCompanyName: local.meterType || 'المصرية',
-
-                        nationalId: local.nationalId,
-
-                        address: local.address,
-
-                        activityName: (local as any).activityType || 'منزلي كودي'
-
-                    };
-
-                }
-
-            }
-
-
-
-            if (!cust) {
-
-                const errMsg = res?.message || `لم يتم العثور على أي مشترك مطابق لرقم الشاسيه أو الكود "${q}".`;
-
+                const errMsg = errorMessage || `لم يتم العثور على أي مشترك مطابق لرقم الشاسيه أو الكود "${q}".`;
                 showToast(errMsg, 'error');
-
-                if (banner) {
-
-                    banner.style.backgroundColor = '#fef2f2';
-
-                    banner.style.color = '#b91c1c';
-
-                    banner.style.border = '1px solid #fecaca';
-
-                    banner.textContent = errMsg;
-
-                }
-
+                showStatusBanner('nc-status-banner', '#fef2f2', '#b91c1c', '1px solid #fecaca', errMsg);
                 return;
-
             }
-
-
-
-            currentNewCardCustomer = cust;
-
-            const nameEl = document.getElementById('nc-cust-name');
-
-            const codeEl = document.getElementById('nc-cust-code');
-
-            const meterEl = document.getElementById('nc-meter-number');
-
-            const compEl = document.getElementById('nc-meter-company');
-
-            const nidEl = document.getElementById('nc-cust-national-id');
-
-            const actEl = document.getElementById('nc-cust-activity');
-
-            const addrEl = document.getElementById('nc-cust-address');
-
-
-
-            if (nameEl) nameEl.textContent = cust.name || '-';
-
-            if (codeEl) codeEl.textContent = cust.code || cust.codeNumber || '-';
-
-            if (meterEl) meterEl.textContent = cust.meterNumber || '-';
-
-            if (compEl) compEl.textContent = cust.meterCompanyName || 'المصرية';
-
-            if (nidEl) nidEl.textContent = cust.nationalId || '-';
-
-            if (actEl) actEl.textContent = cust.activityName || 'منزلي كودي';
-
-            if (addrEl) addrEl.textContent = cust.address || '-';
-
-            if (searchInp) searchInp.value = cust.meterNumber || cust.code || q;
-
-
-
-            if (banner) {
-
-                banner.style.display = 'block';
-
-                banner.style.backgroundColor = '#f0fdf4';
-
-                banner.style.color = '#166534';
-
-                banner.style.border = '1px solid #bbf7d0';
-
-                banner.innerHTML = `
-
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-
-                        <span>تم جلب بيانات المشترك الفعلية بنجاح (${cust.name} - عداد: ${cust.meterNumber}).</span>
-
-                        <span style="font-weight:bold; background:rgba(22,101,52,0.1); padding:2px 8px; border-radius:4px;">ضع الكارت البديل على القارئ واضغط "إصدار وكتابة الكارت البديل"</span>
-
-                    </div>
-
-                `;
-
-            }
-
+            applyNewCardNoChargeData(cust, {}, q);
             showToast(`تم العثور على المشترك: ${cust.name}`, 'success');
-
-
-
         } catch (err: any) {
-
             console.error('Error in searchCustomerForNewCardNoCharge:', err);
-
             showToast('حدث خطأ أثناء البحث عن المشترك: ' + (err.message || err), 'error');
-
         }
-
     };
-
-
 
     const readNewCardSmartCard = async () => {
-
         const btn = document.getElementById('btn-nc-read-card') as HTMLButtonElement | null;
-
         const origHtml = btn ? btn.innerHTML : '';
-
         if (btn) {
-
             btn.disabled = true;
-
-            btn.innerHTML = `
-
-                <span style="display:inline-block; width:16px; height:16px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:6px;"></span>
-
-                <span>جاري قراءة الكارت الحالي...</span>
-
-            `;
-
+            btn.innerHTML = `<span style="display:inline-block; width:16px; height:16px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:6px;"></span><span>جاري قراءة الكارت الحالي...</span>`;
         }
-
-
-
         try {
-
             showToast('جاري قراءة الكارت من القارئ...');
-
-            let res: any = null;
-
-            if (typeof (window as any).readCustomerCard === 'function') {
-
-                try {
-
-                    res = await (window as any).readCustomerCard();
-
-                } catch (e: any) {
-
-                    console.warn('IPC readCustomerCard error:', e);
-
-                }
-
+            const readRes = await readPhysicalCardForReplacement();
+            if (!readRes || readRes.message) {
+                showToast(readRes?.message || 'لم يتم العثور على كارت في القارئ.', 'error');
+                return;
             }
-
-            if (!res || !res.success) {
-
-                res = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
-
-            }
-
-
-
-            if (res && res.success) {
-
-                const meterNum = res.data?.meterNumber || res.customer?.meterNumber;
-
-                const custCode = res.customer?.code || res.customer?.codeNumber;
-
-                const searchKey = meterNum || custCode;
-
-
-
-                if (searchKey) {
-
-                    showToast(`تمت قراءة الكارت (عداد: ${meterNum}). جاري استدعاء البيانات...`, 'success');
-
-                    const searchInp = document.getElementById('nc-search-input') as HTMLInputElement | null;
-
-                    if (searchInp) searchInp.value = searchKey;
-
-                    searchCustomerForNewCardNoCharge(searchKey);
-
-                } else if (res.customer) {
-
-                    currentNewCardCustomer = res.customer;
-
-                    searchCustomerForNewCardNoCharge(res.customer.name);
-
+            const { card, cust } = readRes;
+            const searchKey = card?.meterNumber || cust?.meterNumber || cust?.code || cust?.codeNumber || '';
+            if (cust && cust.id && cust.totalRechargeAmount != null) {
+                applyNewCardNoChargeData(cust, card, searchKey);
+                showToast(`تمت قراءة الكارت (${cust.name} - عداد: ${cust.meterNumber || '-'})`, 'success');
+            } else if (searchKey) {
+                const { cust: fetched } = await fetchCustomerForReplacement(searchKey);
+                if (fetched) {
+                    applyNewCardNoChargeData(fetched, card, searchKey);
+                    showToast(`تمت قراءة الكارت وتحديث بيانات المشترك: ${fetched.name}`, 'success');
+                } else {
+                    showToast('تمت قراءة الكارت ولكن تعذر جلب ملف المشترك بالكامل.', 'warning');
                 }
-
             } else {
-
-                showToast(res?.message || 'لم يتم العثور على كارت في القارئ. يرجى وضع كارت العداد في قارئ البطاقات.', 'error');
-
+                showToast('تعذر تحديد رقم العداد من الكارت.', 'warning');
             }
-
         } catch (err: any) {
-
             showToast('حدث خطأ أثناء قراءة الكارت.', 'error');
-
         } finally {
-
             if (btn) {
-
                 btn.disabled = false;
-
                 btn.innerHTML = origHtml;
-
             }
-
         }
-
     };
-
-
 
     const executeNewCardNoChargeProcess = async () => {
-
         if (!currentNewCardCustomer || !currentNewCardCustomer.id) {
-
             showToast('يرجى البحث عن المشترك وتحديده أولاً قبل محاولة إصدار الكارت.', 'error');
-
             document.getElementById('nc-search-input')?.focus();
-
             return;
-
         }
-
-
 
         const sameCardCb = document.getElementById('nc-opt-same-card') as HTMLInputElement | null;
-
         const rcptInp = document.getElementById('nc-receipt-number') as HTMLInputElement | null;
-
         const onSameCard = Boolean(sameCardCb?.checked);
-
         const receiptNumber = rcptInp?.value.trim() || ('REC-' + Date.now().toString().slice(-6));
 
-
-
-        const confirmMsg = `تأكيد إصدار كارت بديل بدون شحن:
-
-المشترك: ${currentNewCardCustomer.name}
-
-رقم العداد (الشاسيه): ${currentNewCardCustomer.meterNumber}
-
-رسوم استخراج كارت بديل: 50.00 ج.م
-
-رقم الإيصال: ${receiptNumber}
-
-إصدار على نفس الكارت: ${onSameCard ? 'نعم (On Same Card)' : 'لا (بطاقة جديدة)'}
-
-
-
-هل تريد المتابعة وبرمجة الكارت الآن عبر القارئ؟`;
-
-
-
+        const confirmMsg = `تأكيد إصدار كارت بديل بدون شحن:\nالمشترك: ${currentNewCardCustomer.name}\nرقم العداد (الشاسيه): ${currentNewCardCustomer.meterNumber}\nرسوم استخراج كارت بديل: 50.00 ج.م\nرقم الإيصال: ${receiptNumber}\nإصدار على نفس الكارت: ${onSameCard ? 'نعم (On Same Card)' : 'لا (بطاقة جديدة)'}\n\nهل تريد المتابعة وبرمجة الكارت الآن عبر القارئ؟`;
         if (!confirm(confirmMsg)) return;
-
-
 
         const btn = document.getElementById('btn-nc-execute') as HTMLButtonElement | null;
-
-        const banner = document.getElementById('nc-status-banner');
-
         const origHtml = btn ? btn.innerHTML : '';
-
-
-
         if (btn) {
-
             btn.disabled = true;
-
-            btn.innerHTML = `
-
-                <span style="display:inline-block; width:18px; height:18px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:8px;"></span>
-
-                <span>جاري برمجة وكتابة الكارت البديل على القارئ...</span>
-
-            `;
-
+            btn.innerHTML = `<span style="display:inline-block; width:18px; height:18px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:8px;"></span><span>جاري برمجة وكتابة الكارت البديل على القارئ...</span>`;
         }
 
-
-
         try {
-
             showToast('جاري الاتصال بخدمة الكروت وبرمجة الشريحة الذكية...');
-
             const payload = {
-
                 cardType: 1,
-
                 id: currentNewCardCustomer.id,
-
                 isInitalize: 4,
-
                 onSameCard: onSameCard,
-
                 recieptNumber: receiptNumber,
-
                 generationType: 'g1',
-
                 customerName: currentNewCardCustomer.name,
-
                 meterNumber: currentNewCardCustomer.meterNumber,
-
                 code: currentNewCardCustomer.code,
-
                 nationalId: currentNewCardCustomer.nationalId,
-
                 address: currentNewCardCustomer.address,
-
                 activityName: currentNewCardCustomer.activityName,
-
                 customerTypeName: currentNewCardCustomer.customerTypeName,
-
                 meterCompanyName: currentNewCardCustomer.meterCompanyName || 'المصرية',
-
                 chargeSequence: currentNewCardCustomer.chargeSequence || 1
-
             };
 
-
-
             let res: any = null;
-
             if (typeof (window as any).issueReplacementWithoutCharge === 'function') {
-
-                try {
-
-                    res = await (window as any).issueReplacementWithoutCharge(payload);
-
-                } catch (e: any) {
-
-                    console.warn('IPC issueReplacementWithoutCharge error:', e);
-
-                }
-
+                try { res = await (window as any).issueReplacementWithoutCharge(payload); } catch (e: any) { console.warn('IPC issueReplacementWithoutCharge error:', e); }
             }
-
-
-
-            if (!res || !res.success) {
-
+            if (!res) {
                 res = await fetch('http://127.0.0.1:5002/api/customer-card/replacement-no-charge', {
-
                     method: 'POST',
-
                     headers: { 'Content-Type': 'application/json' },
-
                     body: JSON.stringify(payload)
-
                 }).then(r => r.json()).catch(() => null);
-
             }
-
-
 
             if (res && res.success) {
-
                 showToast('تم إصدار وبرمجة الكارت البديل بنجاح على الشريحة الذكية!', 'success');
-
                 logActivity('كارت بديل بدون شحن', `تم إصدار كارت بديل بدون شحن للعداد ${currentNewCardCustomer.meterNumber} للمشترك ${currentNewCardCustomer.name} برقم إيصال ${receiptNumber}`);
 
-
-
-                if (banner) {
-
-                    banner.style.display = 'block';
-
-                    banner.style.backgroundColor = '#f0fdf4';
-
-                    banner.style.color = '#166534';
-
-                    banner.style.border = '1px solid #bbf7d0';
-
-                    banner.innerHTML = `<strong>تمت العملية بنجاح!</strong> تم تخصيص وبرمجة الكارت البديل للمشترك ${currentNewCardCustomer.name} (عداد: ${currentNewCardCustomer.meterNumber}) بنجاح على الشريحة.`;
-
-                }
-
-
-
-                const ncOpRecord = {
-
-                    id: receiptNumber,
-
-                    operationType: 'replacement_no_charge',
-
-                    operationTypeName: 'كارت بديل بدون شحن',
-
-                    date: new Date().toISOString().slice(0, 10),
-
-                    time: new Date().toLocaleTimeString('ar-EG'),
-
-                    customerName: currentNewCardCustomer.name,
-
-                    customerCode: currentNewCardCustomer.code,
-
-                    meterNumber: currentNewCardCustomer.meterNumber,
-
-                    nationalId: currentNewCardCustomer.nationalId || '-',
-
-                    address: currentNewCardCustomer.address || '-',
-
-                    activityName: currentNewCardCustomer.activityName || 'منزلي كودي',
-
-                    rechargeAmount: 0,
-
-                    cardPrice: 50,
-
-                    fees: 0,
-
-                    cleaningFee: 0,
-
-                    debtsDeducted: 0,
-
-                    netCollected: 50,
-
-                    paymentMethod: 'نقدي',
-
-                    onSameCard: onSameCard,
-
-                    receiptNumber: receiptNumber,
-
-                    operatorName: loggedInUser?.fullName || 'مسؤول الكروت'
-
-                };
-
-                saveCardOperationRecord(ncOpRecord);
-
-
-
-                showChargingReceiptModal({
-
-                    id: receiptNumber,
-
-                    date: new Date().toLocaleDateString('ar-EG'),
-
-                    time: new Date().toLocaleTimeString('ar-EG'),
-
-                    customerName: currentNewCardCustomer.name,
-
-                    customerCode: currentNewCardCustomer.code,
-
-                    meterNumber: currentNewCardCustomer.meterNumber,
-
-                    accountReference: currentNewCardCustomer.accountNumberReferenceCustomer || '-',
-
-                    address: currentNewCardCustomer.address || '-',
-
-                    nationalId: currentNewCardCustomer.nationalId || '-',
-
-                    sequence: 'بديل بدون شحن',
-
-                    chargeAmount: '0.00',
-
-                    fees: 50.00,
-
-                    cleaningFee: 0,
-
-                    debtsDeducted: 0,
-
-                    deductions: '0.00',
-
-                    netCredited: '0.00',
-
-                    netCollected: '50.00',
-
-                    isReplacement: true,
-
-                    replacementType: 'كارت بديل بدون شحن (رسوم كارت 50 ج.م)',
-
-                    collectorName: loggedInUser?.fullName || 'مسؤول الشحن'
-
-                });
-
-
-
-            } else {
-
-                const errMsg = res?.message || 'تعذر استكمال إصدار وبرمجة الكارت البديل. تأكد من ثبات الكارت في القارئ.';
-
-                showToast(errMsg, 'error');
-
-                if (banner) {
-
-                    banner.style.display = 'block';
-
-                    banner.style.backgroundColor = '#fef2f2';
-
-                    banner.style.color = '#b91c1c';
-
-                    banner.style.border = '1px solid #fecaca';
-
-                    banner.textContent = errMsg;
-
-                }
-
-            }
-
-
-
-        } catch (err: any) {
-
-            console.error('Error executing new card no charge:', err);
-
-            showToast('حدث خطأ أثناء إصدار الكارت البديل: ' + (err.message || err), 'error');
-
-        } finally {
-
-            if (btn) {
-
-                btn.disabled = false;
-
-                btn.innerHTML = origHtml;
-
-            }
-
-        }
-
-    };
-
-
-
-    const initNewCardNoChargeListeners = () => {
-
-        document.getElementById('btn-nc-search')?.addEventListener('click', () => searchCustomerForNewCardNoCharge());
-
-        document.getElementById('nc-search-input')?.addEventListener('keydown', (e) => {
-
-            if (e.key === 'Enter') {
-
-                e.preventDefault();
-
-                searchCustomerForNewCardNoCharge();
-
-            }
-
-        });
-
-        document.getElementById('btn-nc-read-card')?.addEventListener('click', () => readNewCardSmartCard());
-
-        document.getElementById('btn-nc-execute')?.addEventListener('click', () => executeNewCardNoChargeProcess());
-
-    };
-
-
-
-    // =========================================================================
-
-    // قسم كارت بديل بشحن (Replacement Card With Charge)
-
-    // =========================================================================
-
-    let newCardWithChargeInitialized = false;
-
-    let currentNewChargeCustomer: any = null;
-
-    let currentNewChargeFinancials = { debts: 0, fees: 0, cardPrice: 50, minCharge: 10 };
-
-
-
-    const renderNewCardWithChargeSection = (customerId?: string) => {
-
-        if (!newCardWithChargeInitialized) {
-
-            initNewCardWithChargeListeners();
-
-            newCardWithChargeInitialized = true;
-
-        }
-
-
-
-        if (customerId) {
-
-            searchCustomerForNewCardWithCharge(customerId);
-
-        } else {
-
-            resetNewCardWithChargeUI();
-
-        }
-
-    };
-
-
-
-    const resetNewCardWithChargeUI = () => {
-
-        currentNewChargeCustomer = null;
-
-        currentNewChargeFinancials = { debts: 0, fees: 0, cardPrice: 50, minCharge: 10 };
-
-
-
-        const nameEl = document.getElementById('ncc-cust-name');
-
-        const codeEl = document.getElementById('ncc-cust-code');
-
-        const meterEl = document.getElementById('ncc-meter-number');
-
-        const compEl = document.getElementById('ncc-meter-company');
-
-        const seqEl = document.getElementById('ncc-meter-sequence');
-
-        const nidEl = document.getElementById('ncc-cust-national-id');
-
-        const addrEl = document.getElementById('ncc-cust-address');
-
-        const debtsEl = document.getElementById('ncc-debts-val');
-
-        const feesEl = document.getElementById('ncc-fees-val');
-
-        const minEl = document.getElementById('ncc-min-val');
-
-        const netDisplay = document.getElementById('ncc-net-amount-display');
-
-        const banner = document.getElementById('ncc-status-banner');
-
-        const rechargeAmtInp = document.getElementById('ncc-recharge-amount') as HTMLInputElement | null;
-
-        const searchInp = document.getElementById('ncc-search-input') as HTMLInputElement | null;
-
-
-
-        if (nameEl) nameEl.textContent = '-';
-
-        if (codeEl) codeEl.textContent = '-';
-
-        if (meterEl) meterEl.textContent = '-';
-
-        if (compEl) compEl.textContent = 'المصرية';
-
-        if (seqEl) seqEl.textContent = '-';
-
-        if (nidEl) nidEl.textContent = '-';
-
-        if (addrEl) addrEl.textContent = '-';
-
-
-
-        if (debtsEl) debtsEl.textContent = '0.00 ج.م';
-
-        if (feesEl) feesEl.textContent = '0.00 ج.م';
-
-        if (minEl) minEl.textContent = '10.00 ج.م';
-
-        if (netDisplay) netDisplay.textContent = '50.00 ج.م';
-
-        if (banner) banner.style.display = 'none';
-
-        if (rechargeAmtInp) rechargeAmtInp.value = '';
-
-        if (searchInp) searchInp.value = '';
-
-    };
-
-
-
-    const searchCustomerForNewCardWithCharge = async (term?: string) => {
-
-        const searchInp = document.getElementById('ncc-search-input') as HTMLInputElement | null;
-
-        const q = term || searchInp?.value.trim();
-
-        if (!q) {
-
-            showToast('يرجى إدخال رقم الشاسيه (العداد) أو كود المشترك للبحث.', 'error');
-
-            searchInp?.focus();
-
-            return;
-
-        }
-
-
-
-        const banner = document.getElementById('ncc-status-banner');
-
-        if (banner) {
-
-            banner.style.display = 'block';
-
-            banner.style.backgroundColor = '#eff6ff';
-
-            banner.style.color = '#1d4ed8';
-
-            banner.style.border = '1px solid #bfdbfe';
-
-            banner.innerHTML = `
-
-                <div style="display:flex; align-items:center; gap:8px;">
-
-                    <span style="display:inline-block; width:16px; height:16px; border:2px solid #1d4ed8; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
-
-                    <span>جاري البحث واستدعاء الملف المالي والتعاقدي للمشترك...</span>
-
-                </div>
-
-            `;
-
-        }
-
-
-
-        try {
-
-            let res: any = null;
-
-            if (typeof (window as any).searchCustomer === 'function') {
-
-                try {
-
-                    res = await (window as any).searchCustomer(q);
-
-                } catch (e: any) {
-
-                    console.warn('IPC searchCustomer error:', e);
-
-                }
-
-            }
-
-
-
-            if (!res || !res.success) {
-
-                res = await fetch('http://127.0.0.1:5002/api/customer/search?term=' + encodeURIComponent(q)).then(r => r.json()).catch(() => null);
-
-            }
-
-
-
-            let cust: any = res?.customer || res?.data;
-
-            let fin: any = res?.financials || {};
-
-
-
-            // Fallback from state.meters if offline
-
-            if (!cust) {
-
-                const local = state.meters.find(m => 
-
-                    String(m.meterChassisNumber || '').trim() === q ||
-
-                    String(m.subscriptionCode || '').trim() === q ||
-
-                    String(m.nationalId || '').trim() === q ||
-
-                    String(m.id || '').trim() === q
-
+                currentNewCardCustomer.lastReadDate = new Date().toISOString();
+                populateReplacementGrid('nc', currentNewCardCustomer, {});
+
+                showStatusBanner('nc-status-banner', '#f0fdf4', '#166534', '1px solid #bbf7d0',
+                    `<strong>تمت العملية بنجاح!</strong> تم تخصيص وبرمجة الكارت البديل للمشترك ${currentNewCardCustomer.name} (عداد: ${currentNewCardCustomer.meterNumber}) بنجاح على الشريحة.`
                 );
 
-                if (local) {
-
-                    cust = {
-
-                        id: local.id,
-
-                        name: local.subscriberName,
-
-                        code: local.subscriptionCode,
-
-                        meterNumber: local.meterChassisNumber,
-
-                        meterCompanyName: local.meterType || 'المصرية',
-
-                        chargeSequence: (Number(local.chargeCount) || 1) + 1,
-
-                        nationalId: local.nationalId,
-
-                        address: local.address
-
-                    };
-
-                    fin = { debts: 0, fees: 0, minCharge: 10 };
-
-                }
-
-            }
-
-
-
-            if (!cust) {
-
-                const errMsg = res?.message || `لم يتم العثور على أي مشترك مطابق لرقم الشاسيه أو الكود "${q}".`;
-
-                showToast(errMsg, 'error');
-
-                if (banner) {
-
-                    banner.style.backgroundColor = '#fef2f2';
-
-                    banner.style.color = '#b91c1c';
-
-                    banner.style.border = '1px solid #fecaca';
-
-                    banner.textContent = errMsg;
-
-                }
-
-                return;
-
-            }
-
-
-
-            currentNewChargeCustomer = cust;
-
-            currentNewChargeFinancials = {
-
-                debts: Number(fin?.debts || 0),
-
-                fees: Number(fin?.fees || 0),
-
-                cardPrice: 50,
-
-                minCharge: Math.max(10, Number(fin?.minCharge || 10))
-
-            };
-
-
-
-            const nameEl = document.getElementById('ncc-cust-name');
-
-            const codeEl = document.getElementById('ncc-cust-code');
-
-            const meterEl = document.getElementById('ncc-meter-number');
-
-            const compEl = document.getElementById('ncc-meter-company');
-
-            const seqEl = document.getElementById('ncc-meter-sequence');
-
-            const nidEl = document.getElementById('ncc-cust-national-id');
-
-            const addrEl = document.getElementById('ncc-cust-address');
-
-            const debtsEl = document.getElementById('ncc-debts-val');
-
-            const feesEl = document.getElementById('ncc-fees-val');
-
-            const minEl = document.getElementById('ncc-min-val');
-
-
-
-            if (nameEl) nameEl.textContent = cust.name || '-';
-
-            if (codeEl) codeEl.textContent = cust.code || cust.codeNumber || '-';
-
-            if (meterEl) meterEl.textContent = cust.meterNumber || '-';
-
-            if (compEl) compEl.textContent = cust.meterCompanyName || 'المصرية';
-
-            if (seqEl) seqEl.textContent = String(cust.chargeSequence || '1');
-
-            if (nidEl) nidEl.textContent = cust.nationalId || '-';
-
-            if (addrEl) addrEl.textContent = cust.address || '-';
-
-            if (searchInp) searchInp.value = cust.meterNumber || cust.code || q;
-
-
-
-            if (debtsEl) debtsEl.textContent = currentNewChargeFinancials.debts.toFixed(2) + ' ج.م';
-
-            if (feesEl) feesEl.textContent = currentNewChargeFinancials.fees.toFixed(2) + ' ج.م';
-
-            if (minEl) minEl.textContent = currentNewChargeFinancials.minCharge.toFixed(2) + ' ج.م';
-
-
-
-            calculateNewChargeCardNet();
-
-
-
-            if (banner) {
-
-                banner.style.display = 'block';
-
-                banner.style.backgroundColor = '#f0fdf4';
-
-                banner.style.color = '#166534';
-
-                banner.style.border = '1px solid #bbf7d0';
-
-                banner.innerHTML = `
-
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-
-                        <span>تم جلب ملف المشترك بنجاح (${cust.name} - عداد: ${cust.meterNumber}).</span>
-
-                        <span style="font-weight:bold; background:rgba(22,101,52,0.1); padding:2px 8px; border-radius:4px;">حدد قيمة الشحن وضع الكارت البديل على القارئ</span>
-
-                    </div>
-
-                `;
-
-            }
-
-            showToast(`تم العثور على المشترك: ${cust.name}`, 'success');
-
-
-
-        } catch (err: any) {
-
-            console.error('Error in searchCustomerForNewCardWithCharge:', err);
-
-            showToast('حدث خطأ أثناء استدعاء بيانات المشترك: ' + (err.message || err), 'error');
-
-        }
-
-    };
-
-
-
-    const calculateNewChargeCardNet = () => {
-
-        const rechargeAmtInp = document.getElementById('ncc-recharge-amount') as HTMLInputElement | null;
-
-        const delayDebtsCb = document.getElementById('ncc-opt-delay-debts') as HTMLInputElement | null;
-
-        const netDisplay = document.getElementById('ncc-net-amount-display');
-
-
-
-        const recharge = Number(rechargeAmtInp?.value) || 0;
-
-        const isDelay = Boolean(delayDebtsCb?.checked);
-
-        const debts = isDelay ? 0 : currentNewChargeFinancials.debts;
-
-        const fees = currentNewChargeFinancials.fees;
-
-        const cardPrice = currentNewChargeFinancials.cardPrice; // 50.00
-
-
-
-        const net = Math.max(0, cardPrice + recharge + debts + fees);
-
-        if (netDisplay) {
-
-            netDisplay.textContent = net.toFixed(2) + ' ج.م';
-
-        }
-
-        return net;
-
-    };
-
-
-
-    const readNewChargeCardSmartCard = async () => {
-
-        const btn = document.getElementById('btn-ncc-read-card') as HTMLButtonElement | null;
-
-        const origHtml = btn ? btn.innerHTML : '';
-
-        if (btn) {
-
-            btn.disabled = true;
-
-            btn.innerHTML = `
-
-                <span style="display:inline-block; width:16px; height:16px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:6px;"></span>
-
-                <span>جاري قراءة الكارت الحالي...</span>
-
-            `;
-
-        }
-
-
-
-        try {
-
-            showToast('جاري قراءة الكارت من القارئ...');
-
-            let res: any = null;
-
-            if (typeof (window as any).readCustomerCard === 'function') {
-
-                try {
-
-                    res = await (window as any).readCustomerCard();
-
-                } catch (e: any) {
-
-                    console.warn('IPC readCustomerCard error:', e);
-
-                }
-
-            }
-
-            if (!res || !res.success) {
-
-                res = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
-
-            }
-
-
-
-            if (res && res.success) {
-
-                const meterNum = res.data?.meterNumber || res.customer?.meterNumber;
-
-                const custCode = res.customer?.code || res.customer?.codeNumber;
-
-                const searchKey = meterNum || custCode;
-
-
-
-                if (searchKey) {
-
-                    showToast(`تمت قراءة الكارت (عداد: ${meterNum}). جاري استدعاء البيانات...`, 'success');
-
-                    const searchInp = document.getElementById('ncc-search-input') as HTMLInputElement | null;
-
-                    if (searchInp) searchInp.value = searchKey;
-
-                    searchCustomerForNewCardWithCharge(searchKey);
-
-                } else if (res.customer) {
-
-                    currentNewChargeCustomer = res.customer;
-
-                    searchCustomerForNewCardWithCharge(res.customer.name);
-
-                }
-
-            } else {
-
-                showToast(res?.message || 'لم يتم العثور على كارت في القارئ. يرجى وضع كارت العداد في قارئ البطاقات.', 'error');
-
-            }
-
-        } catch (err: any) {
-
-            showToast('حدث خطأ أثناء قراءة الكارت.', 'error');
-
-        } finally {
-
-            if (btn) {
-
-                btn.disabled = false;
-
-                btn.innerHTML = origHtml;
-
-            }
-
-        }
-
-    };
-
-
-
-    const executeNewCardWithChargeProcess = async () => {
-
-        if (!currentNewChargeCustomer || !currentNewChargeCustomer.id) {
-
-            showToast('يرجى البحث عن المشترك وتحديده أولاً قبل تنفيذ الشحن والكتابة.', 'error');
-
-            document.getElementById('ncc-search-input')?.focus();
-
-            return;
-
-        }
-
-
-
-        const rechargeAmtInp = document.getElementById('ncc-recharge-amount') as HTMLInputElement | null;
-
-        const paymentTypeSelect = document.getElementById('ncc-payment-type') as HTMLSelectElement | null;
-
-        const sameCardCb = document.getElementById('ncc-opt-same-card') as HTMLInputElement | null;
-
-        const delayDebtsCb = document.getElementById('ncc-opt-delay-debts') as HTMLInputElement | null;
-
-
-
-        const rawAmt = rechargeAmtInp?.value != null ? rechargeAmtInp.value.trim() : '';
-
-        const rechargeAmount = Number(rawAmt) || 0;
-
-        const minCharge = currentNewChargeFinancials.minCharge;
-
-
-
-        if (!rawAmt || rechargeAmount < minCharge) {
-
-            showToast(`يرجى كتابة مبلغ الشحن (الحد الأدنى للشحن هو ${minCharge} ج.م)`, 'error');
-
-            rechargeAmtInp?.focus();
-
-            return;
-
-        }
-
-
-
-        const netCollected = calculateNewChargeCardNet();
-
-        const onSameCard = Boolean(sameCardCb?.checked);
-
-
-
-        const confirmMsg = `تأكيد إصدار كارت بديل مع شحن:
-
-المشترك: ${currentNewChargeCustomer.name}
-
-عداد: ${currentNewChargeCustomer.meterNumber}
-
-سعر الكارت البديل: 50.00 ج.م
-
-قيمة الشحن: ${rechargeAmount.toFixed(2)} ج.م
-
-صافي المبلغ المطلوب تحصيله: ${netCollected.toFixed(2)} ج.م
-
-إصدار على نفس الكارت: ${onSameCard ? 'نعم (On Same Card)' : 'لا (كارت جديد)'}
-
-
-
-هل تريد المتابعة والكتابة المباشرة على الكارت الآن عبر القارئ؟`;
-
-
-
-        if (!confirm(confirmMsg)) return;
-
-
-
-        const btn = document.getElementById('btn-ncc-execute') as HTMLButtonElement | null;
-
-        const banner = document.getElementById('ncc-status-banner');
-
-        const origHtml = btn ? btn.innerHTML : '';
-
-
-
-        if (btn) {
-
-            btn.disabled = true;
-
-            btn.innerHTML = `
-
-                <span style="display:inline-block; width:18px; height:18px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:8px;"></span>
-
-                <span>جاري كتابة الشحنة والكارت البديل على القارئ...</span>
-
-            `;
-
-        }
-
-
-
-        try {
-
-            showToast('جاري الاتصال بخدمة الكروت وبرمجة الكارت البديل مع الشحنة...');
-
-            const payload = {
-
-                cardType: 1,
-
-                id: currentNewChargeCustomer.id,
-
-                isInitalize: 3,
-
-                onSameCard: onSameCard,
-
-                rechargeAmount: rechargeAmount,
-
-                paymentTypeId: Number(paymentTypeSelect?.value) || 37,
-
-                generationType: 'g1',
-
-                netPrice: netCollected,
-
-                isDebitsDelay: Boolean(delayDebtsCb?.checked),
-
-                customerName: currentNewChargeCustomer.name,
-
-                meterNumber: currentNewChargeCustomer.meterNumber,
-
-                code: currentNewChargeCustomer.code,
-
-                nationalId: currentNewChargeCustomer.nationalId,
-
-                address: currentNewChargeCustomer.address,
-
-                activityName: currentNewChargeCustomer.activityName,
-
-                customerTypeName: currentNewChargeCustomer.customerTypeName,
-
-                meterCompanyName: currentNewChargeCustomer.meterCompanyName || 'المصرية',
-
-                chargeSequence: Number(currentNewChargeCustomer.chargeSequence || 1) + 1
-
-            };
-
-
-
-            let res: any = null;
-
-            if (typeof (window as any).issueReplacementWithCharge === 'function') {
-
-                try {
-
-                    res = await (window as any).issueReplacementWithCharge(payload);
-
-                } catch (e: any) {
-
-                    console.warn('IPC issueReplacementWithCharge error:', e);
-
-                }
-
-            }
-
-
-
-            if (!res || !res.success) {
-
-                res = await fetch('http://127.0.0.1:5002/api/customer-card/replacement-with-charge', {
-
-                    method: 'POST',
-
-                    headers: { 'Content-Type': 'application/json' },
-
-                    body: JSON.stringify(payload)
-
-                }).then(r => r.json()).catch(() => null);
-
-            }
-
-
-
-            if (res && res.success) {
-
-                showToast('تمت برمجة وكتابة الكارت البديل مع الشحنة بنجاح على الشريحة الذكية!', 'success');
-
-                logActivity('كارت بديل بشحن', `تم إصدار كارت بديل بشحن بمبلغ ${rechargeAmount.toFixed(2)} ج.م للعداد ${currentNewChargeCustomer.meterNumber} للمشترك ${currentNewChargeCustomer.name}`);
-
-
-
-                if (banner) {
-
-                    banner.style.display = 'block';
-
-                    banner.style.backgroundColor = '#f0fdf4';
-
-                    banner.style.color = '#166534';
-
-                    banner.style.border = '1px solid #bbf7d0';
-
-                    banner.innerHTML = `<strong>تمت العملية بنجاح!</strong> تم إصدار الكارت البديل وشحن رصيد ${rechargeAmount.toFixed(2)} ج.م بنجاح على الشريحة الذكية.`;
-
-                }
-
-
-
-                const nccReceiptId = res?.chargeId || ('CHG-NC-' + Date.now().toString().slice(-6));
-
-                const nccOpRecord = {
-
-                    id: nccReceiptId,
-
-                    operationType: 'replacement_with_charge',
-
-                    operationTypeName: 'كارت بديل بشحن',
-
+                const finalReceiptId = res?.chargeId || res?.cardId || receiptNumber;
+                saveCardOperationRecord({
+                    id: finalReceiptId,
+                    operationType: 'replacement_no_charge',
+                    operationTypeName: 'كارت بديل بدون شحن',
                     date: new Date().toISOString().slice(0, 10),
-
                     time: new Date().toLocaleTimeString('ar-EG'),
-
-                    customerName: currentNewChargeCustomer.name,
-
-                    customerCode: currentNewChargeCustomer.code,
-
-                    meterNumber: currentNewChargeCustomer.meterNumber,
-
-                    nationalId: currentNewChargeCustomer.nationalId || '-',
-
-                    address: currentNewChargeCustomer.address || '-',
-
-                    activityName: currentNewChargeCustomer.activityName || 'منزلي كودي',
-
-                    rechargeAmount: rechargeAmount,
-
-                    cardPrice: currentNewChargeFinancials.cardPrice || 50,
-
-                    fees: currentNewChargeFinancials.fees || 0,
-
-                    cleaningFee: 0,
-
-                    debtsDeducted: currentNewChargeFinancials.debts || 0,
-
-                    netCollected: netCollected,
-
-                    paymentMethod: paymentTypeSelect?.options[paymentTypeSelect.selectedIndex]?.text || 'نقدي',
-
-                    onSameCard: onSameCard,
-
-                    receiptNumber: nccReceiptId,
-
-                    operatorName: loggedInUser?.fullName || 'مسؤول الكروت والشحن'
-
-                };
-
-                saveCardOperationRecord(nccOpRecord);
-
-
-
-                showChargingReceiptModal({
-                    id: nccReceiptId,
-                    chargeId: (res?.chargeId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(res.chargeId))) ? String(res.chargeId) : undefined,
-                    customerId: currentNewChargeCustomer.id || undefined,
-                    date: new Date().toLocaleDateString('ar-EG'),
-                    time: new Date().toLocaleTimeString('ar-EG'),
-                    customerName: currentNewChargeCustomer.name,
-                    customerCode: currentNewChargeCustomer.code,
-                    customerType: currentNewChargeCustomer.customerTypeName || '-',
-                    meterNumber: currentNewChargeCustomer.meterNumber,
-                    meterModel: currentNewChargeCustomer.meterModel || '-',
-                    accountReference: currentNewChargeCustomer.accountNumberReferenceCustomer || '-',
-                    address: currentNewChargeCustomer.address || '-',
-                    nationalId: currentNewChargeCustomer.nationalId || '-',
-                    unitNationalId: currentNewChargeCustomer.unitNationalId || '-',
-                    sectorName: currentNewChargeCustomer.sectorName || undefined,
-                    publicAdministrationName: currentNewChargeCustomer.publicAdministrationName || undefined,
-                    subAdministrationName: currentNewChargeCustomer.subAdministrationName || undefined,
-                    placeDescription: currentNewChargeCustomer.placeDescriptionName || '-',
-                    sequence: String((Number(currentNewChargeCustomer.chargeSequence) || 1) + 1),
-                    chargeAmount: rechargeAmount.toFixed(2),
-                    fees: 50.00,
+                    customerName: currentNewCardCustomer.name,
+                    customerCode: currentNewCardCustomer.code,
+                    meterNumber: currentNewCardCustomer.meterNumber,
+                    nationalId: currentNewCardCustomer.nationalId || '-',
+                    address: currentNewCardCustomer.address || '-',
+                    activityName: currentNewCardCustomer.activityName || 'استخدامات منزلية',
+                    rechargeAmount: 0,
+                    cardPrice: 50,
+                    fees: 50,
                     cleaningFee: 0,
                     debtsDeducted: 0,
-                    deductions: 'رسوم إصدار كارت 50.00 ج.م',
-                    netCredited: rechargeAmount.toFixed(2),
-                    netCollected: netCollected.toFixed(2),
-                    isReplacement: true,
-                    replacementType: 'كارت بديل بشحن (شحن + رسوم كارت)',
-                    collectorName: loggedInUser?.fullName || 'مسؤول الشحن',
-                    printerName: loggedInUser?.fullName || 'مسؤول الشحن'
+                    netCollected: 50,
+                    paymentMethod: 'نقدي',
+                    onSameCard: onSameCard,
+                    receiptNumber: receiptNumber,
+                    operatorName: loggedInUser?.fullName || 'مسؤول الكروت'
                 });
 
-
-
+                showChargingReceiptModal(buildReplacementReceiptData(currentNewCardCustomer, {
+                    receiptId: receiptNumber,
+                    chargeId: res?.chargeId || res?.data?.chargeId,
+                    rechargeAmount: 0,
+                    fees: 50.00,
+                    debtsDeducted: 0,
+                    deductionsText: '0.00',
+                    netCredited: 0,
+                    netCollected: 50.00,
+                    paymentMethod: 'نقدي',
+                    replacementType: 'كارت بديل بدون شحن (رسوم كارت 50 ج.م)',
+                    sequence: 'بديل بدون شحن'
+                }));
             } else {
-
-                const errMsg = res?.message || 'تعذر استكمال إصدار وبرمجة الكارت البديل بشحن. تأكد من ثبات الكارت في القارئ.';
-
+                const errMsg = res?.message || 'تعذر استكمال إصدار وبرمجة الكارت البديل. تأكد من ثبات الكارت في القارئ.';
                 showToast(errMsg, 'error');
-
-                if (banner) {
-
-                    banner.style.display = 'block';
-
-                    banner.style.backgroundColor = '#fef2f2';
-
-                    banner.style.color = '#b91c1c';
-
-                    banner.style.border = '1px solid #fecaca';
-
-                    banner.textContent = errMsg;
-
-                }
-
+                showStatusBanner('nc-status-banner', '#fef2f2', '#b91c1c', '1px solid #fecaca', errMsg);
             }
-
-
-
         } catch (err: any) {
-
-            console.error('Error executing new card with charge:', err);
-
-            showToast('حدث خطأ أثناء تنفيذ الشحن والكتابة: ' + (err.message || err), 'error');
-
+            console.error('Error executing new card no charge:', err);
+            showToast('حدث خطأ أثناء إصدار الكارت البديل: ' + (err.message || err), 'error');
         } finally {
-
             if (btn) {
-
                 btn.disabled = false;
-
                 btn.innerHTML = origHtml;
-
             }
-
         }
-
     };
 
+    const initNewCardNoChargeListeners = () => {
+        document.getElementById('btn-nc-search')?.addEventListener('click', () => searchCustomerForNewCardNoCharge());
+        document.getElementById('nc-search-input')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); searchCustomerForNewCardNoCharge(); }
+        });
+        document.getElementById('btn-nc-read-card')?.addEventListener('click', () => readNewCardSmartCard());
+        document.getElementById('btn-nc-execute')?.addEventListener('click', () => executeNewCardNoChargeProcess());
+        document.getElementById('btn-nc-cancel')?.addEventListener('click', () => resetNewCardNoChargeUI());
+    };
 
+    const renderNewCardWithChargeSection = (customerId?: string) => {
+        if (!newCardWithChargeInitialized) {
+            initNewCardWithChargeListeners();
+            newCardWithChargeInitialized = true;
+        }
+        if (customerId) {
+            searchCustomerForNewCardWithCharge(customerId);
+        } else {
+            resetNewCardWithChargeUI();
+        }
+    };
 
-    const initNewCardWithChargeListeners = () => {
+    const resetNewCardWithChargeUI = () => {
+        currentNewChargeCustomer = null;
+        currentNewChargeFinancials = { debts: 0, fees: 0, abuses: 0, credits: 0, cardPrice: 50, minCharge: 10 };
+        resetReplacementGrid('ncc');
 
-        document.getElementById('btn-ncc-search')?.addEventListener('click', () => searchCustomerForNewCardWithCharge());
+        setElText('ncc-debts-val', '0');
+        setElText('ncc-fees-val', '0');
+        setElText('ncc-fines-val', '0');
+        setElText('ncc-credits-val', '0');
+        setElText('ncc-min-val', '10.00 ج.م');
+        setElText('ncc-net-amount-display', '0.00 ج.م');
 
-        document.getElementById('ncc-search-input')?.addEventListener('keydown', (e) => {
+        const dedInp = document.getElementById('ncc-total-deductions') as HTMLInputElement | null;
+        const rechargeAmtInp = document.getElementById('ncc-recharge-amount') as HTMLInputElement | null;
+        const searchInp = document.getElementById('ncc-search-input') as HTMLInputElement | null;
+        const notesInp = document.getElementById('ncc-notes') as HTMLTextAreaElement | null;
+        const banner = document.getElementById('ncc-status-banner');
+        const sameCardCb = document.getElementById('ncc-opt-same-card') as HTMLInputElement | null;
+        const delayDebtsCb = document.getElementById('ncc-opt-delay-debts') as HTMLInputElement | null;
+        const fireChargeCb = document.getElementById('ncc-opt-fire-charge') as HTMLInputElement | null;
+        const timeAdaptCb = document.getElementById('ncc-opt-time-adapt') as HTMLInputElement | null;
 
-            if (e.key === 'Enter') {
+        if (dedInp) dedInp.value = '0.00';
+        if (rechargeAmtInp) rechargeAmtInp.value = '';
+        if (searchInp) searchInp.value = '';
+        if (notesInp) notesInp.value = '';
+        if (banner) banner.style.display = 'none';
+        if (sameCardCb) sameCardCb.checked = false;
+        if (delayDebtsCb) delayDebtsCb.checked = false;
+        if (fireChargeCb) fireChargeCb.checked = false;
+        if (timeAdaptCb) timeAdaptCb.checked = false;
+    };
 
-                e.preventDefault();
+    const applyNewCardWithChargeData = (cust: any, fin: any = {}, card: any = {}, searchHint?: string) => {
+        const merged = { ...cust, balance: card?.remainingBalance ?? cust?.currentBalance ?? cust?.balance ?? 0 };
+        currentNewChargeCustomer = merged;
+        currentNewChargeFinancials = {
+            debts: Number(fin?.debts || 0),
+            fees: Number(fin?.fees || 0),
+            abuses: Number(fin?.abuses || card?.meterTotalDebit || 0),
+            credits: Number(fin?.credits || 0),
+            cardPrice: 50,
+            minCharge: Math.max(10, Number(fin?.minCharge || 10))
+        };
 
-                searchCustomerForNewCardWithCharge();
+        populateReplacementGrid('ncc', merged, card);
+        setElText('ncc-debts-val', formatCompactMoney(currentNewChargeFinancials.debts));
+        setElText('ncc-fees-val', formatCompactMoney(currentNewChargeFinancials.fees));
+        setElText('ncc-fines-val', formatCompactMoney(currentNewChargeFinancials.abuses));
+        setElText('ncc-credits-val', formatCompactMoney(currentNewChargeFinancials.credits));
+        setElText('ncc-min-val', currentNewChargeFinancials.minCharge.toFixed(2) + ' ج.م');
 
+        const searchInp = document.getElementById('ncc-search-input') as HTMLInputElement | null;
+        if (searchInp) searchInp.value = merged.meterNumber || merged.code || searchHint || '';
+
+        calculateNewChargeCardNet();
+
+        if (merged?.isChargeStop) {
+            showStatusBanner('ncc-status-banner', '#fef2f2', '#991b1b', '2px solid #ef4444',
+                `<div style="display:flex; justify-content:space-between; align-items:center; font-weight:bold;"><span>⛔ تحذير: تم إيقاف الشحن لهذا المشترك (${merged.name})! سبب الإيقاف: ${merged.stopChargeReason || 'بقرار إداري'}</span><span style="background:#dc2626; color:#fff; padding:2px 10px; border-radius:4px; font-size:0.84rem;">الشحن موقوف</span></div>`
+            );
+        } else {
+            showStatusBanner('ncc-status-banner', '#f0fdf4', '#166534', '1px solid #bbf7d0', `
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                    <span>تم جلب ملف المشترك بنجاح (${merged.name} - عداد: ${merged.meterNumber}).</span>
+                    <span style="font-weight:bold; background:rgba(22,101,52,0.1); padding:2px 8px; border-radius:4px;">حدد قيمة الشحن وضع الكارت البديل على القارئ</span>
+                </div>
+            `);
+        }
+    };
+
+    const searchCustomerForNewCardWithCharge = async (term?: string) => {
+        const searchInp = document.getElementById('ncc-search-input') as HTMLInputElement | null;
+        const q = (term || searchInp?.value || '').trim();
+        if (!q) {
+            showToast('يرجى إدخال رقم الشاسيه (العداد) أو كود المشترك للبحث.', 'error');
+            searchInp?.focus();
+            return;
+        }
+
+        showStatusBanner('ncc-status-banner', '#eff6ff', '#1d4ed8', '1px solid #bfdbfe', `
+            <div style="display:flex; align-items:center; gap:8px;">
+                <span style="display:inline-block; width:16px; height:16px; border:2px solid #1d4ed8; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
+                <span>جاري البحث واستدعاء الملف المالي والتعاقدي للمشترك...</span>
+            </div>
+        `);
+
+        try {
+            const { cust, fin, errorMessage } = await fetchCustomerForReplacement(q);
+            if (!cust) {
+                const errMsg = errorMessage || `لم يتم العثور على أي مشترك مطابق لرقم الشاسيه أو الكود "${q}".`;
+                showToast(errMsg, 'error');
+                showStatusBanner('ncc-status-banner', '#fef2f2', '#b91c1c', '1px solid #fecaca', errMsg);
+                return;
+            }
+            applyNewCardWithChargeData(cust, fin, {}, q);
+            showToast(`تم العثور على المشترك: ${cust.name}`, 'success');
+        } catch (err: any) {
+            console.error('Error in searchCustomerForNewCardWithCharge:', err);
+            showToast('حدث خطأ أثناء استدعاء بيانات المشترك: ' + (err.message || err), 'error');
+        }
+    };
+
+    const calculateNewChargeCardNet = () => {
+        const rechargeAmtInp = document.getElementById('ncc-recharge-amount') as HTMLInputElement | null;
+        const delayDebtsCb = document.getElementById('ncc-opt-delay-debts') as HTMLInputElement | null;
+        const deductionsInp = document.getElementById('ncc-total-deductions') as HTMLInputElement | null;
+        const netDisplay = document.getElementById('ncc-net-amount-display');
+
+        const recharge = Number(rechargeAmtInp?.value) || 0;
+        const isDelay = Boolean(delayDebtsCb?.checked);
+        const debts = isDelay ? 0 : currentNewChargeFinancials.debts;
+        const abuses = isDelay ? 0 : currentNewChargeFinancials.abuses;
+        const fees = currentNewChargeFinancials.fees;
+        const credits = currentNewChargeFinancials.credits;
+
+        const totalDeductions = Math.max(0, debts + fees + abuses - credits);
+        const netCredited = Math.max(0, recharge - totalDeductions);
+
+        if (deductionsInp) deductionsInp.value = totalDeductions.toFixed(2);
+        if (netDisplay) netDisplay.textContent = netCredited.toFixed(2) + ' ج.م';
+        return { totalDeductions, netCredited };
+    };
+
+    const readNewChargeCardSmartCard = async () => {
+        const btn = document.getElementById('btn-ncc-read-card') as HTMLButtonElement | null;
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<span style="display:inline-block; width:16px; height:16px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:6px;"></span><span>جاري قراءة الكارت الحالي...</span>`;
+        }
+        try {
+            showToast('جاري قراءة الكارت من القارئ...');
+            const readRes = await readPhysicalCardForReplacement();
+            if (!readRes || readRes.message) {
+                showToast(readRes?.message || 'لم يتم العثور على كارت في القارئ.', 'error');
+                return;
+            }
+            const { card, cust, fin } = readRes;
+            const searchKey = card?.meterNumber || cust?.meterNumber || cust?.code || cust?.codeNumber || '';
+            if (cust && cust.id && cust.totalRechargeAmount != null) {
+                applyNewCardWithChargeData(cust, fin, card, searchKey);
+                showToast(`تمت قراءة الكارت (${cust.name} - عداد: ${cust.meterNumber || '-'})`, 'success');
+            } else if (searchKey) {
+                const fetched = await fetchCustomerForReplacement(searchKey);
+                if (fetched.cust) {
+                    applyNewCardWithChargeData(fetched.cust, fetched.fin, card, searchKey);
+                    showToast(`تمت قراءة الكارت وتحديث بيانات المشترك: ${fetched.cust.name}`, 'success');
+                } else {
+                    showToast('تمت قراءة الكارت ولكن تعذر جلب ملف المشترك بالكامل.', 'warning');
+                }
+            } else {
+                showToast('تعذر تحديد رقم العداد من الكارت.', 'warning');
+            }
+        } catch (err: any) {
+            showToast('حدث خطأ أثناء قراءة الكارت.', 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+    };
+
+    const executeNewCardWithChargeProcess = async () => {
+        if (!currentNewChargeCustomer || !currentNewChargeCustomer.id) {
+            showToast('يرجى البحث عن المشترك وتحديده أولاً قبل تنفيذ الشحن والكتابة.', 'error');
+            document.getElementById('ncc-search-input')?.focus();
+            return;
+        }
+        if (currentNewChargeCustomer?.isChargeStop) {
+            showToast(`عفواً، تم إيقاف الشحن لهذا المشترك (${currentNewChargeCustomer.stopChargeReason || 'بقرار إداري'}). لا يمكن إصدار كارت بشحن!`, 'error');
+            return;
+        }
+
+        const rechargeAmtInp = document.getElementById('ncc-recharge-amount') as HTMLInputElement | null;
+        const paymentTypeSelect = document.getElementById('ncc-payment-type') as HTMLSelectElement | null;
+        const sameCardCb = document.getElementById('ncc-opt-same-card') as HTMLInputElement | null;
+        const delayDebtsCb = document.getElementById('ncc-opt-delay-debts') as HTMLInputElement | null;
+        const fireChargeCb = document.getElementById('ncc-opt-fire-charge') as HTMLInputElement | null;
+        const timeAdaptCb = document.getElementById('ncc-opt-time-adapt') as HTMLInputElement | null;
+        const notesInp = document.getElementById('ncc-notes') as HTMLTextAreaElement | null;
+
+        const rawAmt = rechargeAmtInp?.value != null ? rechargeAmtInp.value.trim() : '';
+        const rechargeAmount = Number(rawAmt) || 0;
+        const minCharge = currentNewChargeFinancials.minCharge;
+
+        if (!rawAmt || rechargeAmount < minCharge) {
+            showToast(`يرجى كتابة مبلغ الشحن (الحد الأدنى للشحن هو ${minCharge} ج.م)`, 'error');
+            rechargeAmtInp?.focus();
+            return;
+        }
+
+        const { totalDeductions, netCredited } = calculateNewChargeCardNet();
+        const onSameCard = Boolean(sameCardCb?.checked);
+        const isFireCharge = Boolean(fireChargeCb?.checked);
+        const isTimeAdapt = Boolean(timeAdaptCb?.checked);
+        const isDebitsDelay = Boolean(delayDebtsCb?.checked);
+        const notesText = notesInp?.value.trim() || '';
+
+        const confirmMsg = `تأكيد إصدار كارت بديل مع شحن:\nالمشترك: ${currentNewChargeCustomer.name}\nعداد: ${currentNewChargeCustomer.meterNumber}\nقيمة الشحن (المبلغ): ${rechargeAmount.toFixed(2)} ج.م\nاجمالي الخصومات: ${totalDeductions.toFixed(2)} ج.م\nصافي القيمة للعداد: ${netCredited.toFixed(2)} ج.م\nإصدار على نفس الكارت: ${onSameCard ? 'نعم (On Same Card)' : 'لا (كارت جديد)'}\n\nهل تريد المتابعة والكتابة المباشرة على الكارت الآن عبر القارئ؟`;
+        if (!confirm(confirmMsg)) return;
+
+        const btn = document.getElementById('btn-ncc-execute') as HTMLButtonElement | null;
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<span style="display:inline-block; width:18px; height:18px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:8px;"></span><span>جاري كتابة الشحنة والكارت البديل على القارئ...</span>`;
+        }
+
+        try {
+            showToast('جاري الاتصال بخدمة الكروت وبرمجة الكارت البديل مع الشحنة...');
+            const nextSeq = Number(currentNewChargeCustomer.chargeSequence || 0) + 1;
+            const payload = {
+                cardType: 1,
+                id: currentNewChargeCustomer.id,
+                isInitalize: 3,
+                onSameCard: onSameCard,
+                rechargeAmount: rechargeAmount,
+                chargeAmount: rechargeAmount,
+                paymentTypeId: Number(paymentTypeSelect?.value) || 37,
+                generationType: 'g1',
+                netPrice: netCredited,
+                isDebitsDelay: isDebitsDelay,
+                isAddCardFireCharge: isFireCharge,
+                isAddCardTimeAdapt: isTimeAdapt,
+                notes: notesText,
+                customerName: currentNewChargeCustomer.name,
+                meterNumber: currentNewChargeCustomer.meterNumber,
+                code: currentNewChargeCustomer.code,
+                nationalId: currentNewChargeCustomer.nationalId,
+                address: currentNewChargeCustomer.address,
+                activityName: currentNewChargeCustomer.activityName,
+                customerTypeName: currentNewChargeCustomer.customerTypeName,
+                meterCompanyName: currentNewChargeCustomer.meterCompanyName || 'المصرية',
+                chargeSequence: nextSeq
+            };
+
+            let res: any = null;
+            if (typeof (window as any).issueReplacementWithCharge === 'function') {
+                try { res = await (window as any).issueReplacementWithCharge(payload); } catch (e: any) { console.warn('IPC issueReplacementWithCharge error:', e); }
+            }
+            if (!res) {
+                res = await fetch('http://127.0.0.1:5002/api/customer-card/replacement-with-charge', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }).then(r => r.json()).catch(() => null);
             }
 
-        });
+            if (res && res.success) {
+                showToast('تمت برمجة وكتابة الكارت البديل مع الشحنة بنجاح على الشريحة الذكية!', 'success');
+                logActivity('كارت بديل بشحن', `تم إصدار كارت بديل بشحن بمبلغ ${rechargeAmount.toFixed(2)} ج.م للعداد ${currentNewChargeCustomer.meterNumber} للمشترك ${currentNewChargeCustomer.name}`);
 
+                currentNewChargeCustomer.chargeSequence = nextSeq;
+                currentNewChargeCustomer.chargeSequenceOnMeter = nextSeq;
+                currentNewChargeCustomer.meterChargeSequence = nextSeq;
+                currentNewChargeCustomer.sequenceOnMeter = nextSeq;
+                currentNewChargeCustomer.totalRechargeAmount = Number((Number(currentNewChargeCustomer.totalRechargeAmount || 0) + rechargeAmount).toFixed(2));
+                currentNewChargeCustomer.totalMeterRechargeAmount = Number((Number(currentNewChargeCustomer.totalMeterRechargeAmount || 0) + rechargeAmount).toFixed(2));
+                currentNewChargeCustomer.lastChargeDate = new Date().toISOString();
+                currentNewChargeCustomer.lastReadDate = new Date().toISOString();
+                currentNewChargeCustomer.balance = Number(currentNewChargeCustomer.balance || 0) + netCredited;
+                populateReplacementGrid('ncc', currentNewChargeCustomer, {});
+
+                showStatusBanner('ncc-status-banner', '#f0fdf4', '#166534', '1px solid #bbf7d0',
+                    `<strong>تمت العملية بنجاح!</strong> تم إصدار الكارت البديل وشحن صافي ${netCredited.toFixed(2)} ج.م (إجمالي مدفوع ${rechargeAmount.toFixed(2)} ج.م) بنجاح على الشريحة الذكية.`
+                );
+
+                const nccReceiptId = res?.chargeId || ('CHG-NC-' + Date.now().toString().slice(-6));
+                const paymentLabel = paymentTypeSelect?.options[paymentTypeSelect.selectedIndex]?.text || 'نقدي';
+                saveCardOperationRecord({
+                    id: nccReceiptId,
+                    operationType: 'replacement_with_charge',
+                    operationTypeName: 'كارت بديل بشحن',
+                    date: new Date().toISOString().slice(0, 10),
+                    time: new Date().toLocaleTimeString('ar-EG'),
+                    customerName: currentNewChargeCustomer.name,
+                    customerCode: currentNewChargeCustomer.code,
+                    meterNumber: currentNewChargeCustomer.meterNumber,
+                    nationalId: currentNewChargeCustomer.nationalId || '-',
+                    address: currentNewChargeCustomer.address || '-',
+                    activityName: currentNewChargeCustomer.activityName || 'استخدامات منزلية',
+                    rechargeAmount: rechargeAmount,
+                    cardPrice: currentNewChargeFinancials.cardPrice || 50,
+                    fees: currentNewChargeFinancials.fees || 0,
+                    cleaningFee: 0,
+                    debtsDeducted: isDebitsDelay ? 0 : currentNewChargeFinancials.debts,
+                    netCollected: rechargeAmount,
+                    paymentMethod: paymentLabel,
+                    onSameCard: onSameCard,
+                    receiptNumber: nccReceiptId,
+                    operatorName: loggedInUser?.fullName || 'مسؤول الكروت والشحن'
+                });
+
+                showChargingReceiptModal(buildReplacementReceiptData(currentNewChargeCustomer, {
+                    receiptId: nccReceiptId,
+                    chargeId: res?.chargeId || res?.data?.chargeId,
+                    rechargeAmount: rechargeAmount,
+                    fees: currentNewChargeFinancials.fees || 0,
+                    debtsDeducted: isDebitsDelay ? 0 : currentNewChargeFinancials.debts,
+                    deductionsText: totalDeductions.toFixed(2),
+                    netCredited: netCredited,
+                    netCollected: rechargeAmount,
+                    paymentMethod: paymentLabel,
+                    replacementType: 'كارت بديل بشحن',
+                    sequence: String(nextSeq)
+                }));
+            } else {
+                const errMsg = res?.message || 'تعذر استكمال إصدار وبرمجة الكارت البديل بشحن. تأكد من ثبات الكارت في القارئ.';
+                showToast(errMsg, 'error');
+                showStatusBanner('ncc-status-banner', '#fef2f2', '#b91c1c', '1px solid #fecaca', errMsg);
+            }
+        } catch (err: any) {
+            console.error('Error executing new card with charge:', err);
+            showToast('حدث خطأ أثناء تنفيذ الشحن والكتابة: ' + (err.message || err), 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+    };
+
+    const initNewCardWithChargeListeners = () => {
+        document.getElementById('btn-ncc-search')?.addEventListener('click', () => searchCustomerForNewCardWithCharge());
+        document.getElementById('ncc-search-input')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); searchCustomerForNewCardWithCharge(); }
+        });
         document.getElementById('btn-ncc-read-card')?.addEventListener('click', () => readNewChargeCardSmartCard());
-
         document.getElementById('btn-ncc-execute')?.addEventListener('click', () => executeNewCardWithChargeProcess());
-
+        document.getElementById('btn-ncc-cancel')?.addEventListener('click', () => resetNewCardWithChargeUI());
         ['input', 'keyup', 'change'].forEach(evt => {
-
             document.getElementById('ncc-recharge-amount')?.addEventListener(evt, () => calculateNewChargeCardNet());
-
         });
-
         document.getElementById('ncc-opt-delay-debts')?.addEventListener('change', () => calculateNewChargeCardNet());
-
+        document.getElementById('ncc-opt-fire-charge')?.addEventListener('change', () => calculateNewChargeCardNet());
     };
 
 
