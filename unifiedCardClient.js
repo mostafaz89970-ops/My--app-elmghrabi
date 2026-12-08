@@ -3563,14 +3563,9 @@ async function resolveChargeIdForReceiptLive({ chargeId = '', customerId = '', r
 }
 
 /**
- * Fetch official Customer Meter Movements PDF from MEEDCO API
- * GET /CustomersReports/CustomerMeterMovementsPDF/{customerId}
+ * Shared helper for MEEDCO GET PDF report endpoints
  */
-async function getCustomerMeterMovementsPDFLive(customerId) {
-    if (!customerId) {
-        throw new Error('معرف المشترك مطلوب لتوليد تقرير الحركات');
-    }
-
+async function fetchMeedcoPdfBinary(apiPath, errPrefix = 'فشل استخراج التقرير من المنظومة') {
     let authToken = getActiveAuthToken();
     if (!authToken) {
         try {
@@ -3583,7 +3578,7 @@ async function getCustomerMeterMovementsPDFLive(customerId) {
         const req = https.request({
             hostname: MEEDCO_API_HOST,
             port: 443,
-            path: '/CustomersReports/CustomerMeterMovementsPDF/' + encodeURIComponent(customerId),
+            path: apiPath,
             method: 'GET',
             rejectUnauthorized: false,
             headers: {
@@ -3600,7 +3595,7 @@ async function getCustomerMeterMovementsPDFLive(customerId) {
                 if (res.statusCode === 200 && buf.length > 200) {
                     resolve({ success: true, buffer: buf, contentType: 'application/pdf' });
                 } else {
-                    let errMsg = 'فشل استخراج تقرير الحركات من المنظومة (كود ' + res.statusCode + ')';
+                    let errMsg = `${errPrefix} (كود ${res.statusCode})`;
                     try {
                         const parsed = JSON.parse(buf.toString('utf8'));
                         errMsg = parsed.message || parsed.title || errMsg;
@@ -3616,6 +3611,34 @@ async function getCustomerMeterMovementsPDFLive(customerId) {
         });
         req.end();
     });
+}
+
+/**
+ * Fetch official Customer Meter Movements PDF from MEEDCO API
+ * GET /CustomersReports/CustomerMeterMovementsPDF/{customerId}
+ */
+async function getCustomerMeterMovementsPDFLive(customerId) {
+    if (!customerId) {
+        throw new Error('معرف المشترك مطلوب لتوليد تقرير الحركات');
+    }
+    return fetchMeedcoPdfBinary(
+        '/CustomersReports/CustomerMeterMovementsPDF/' + encodeURIComponent(customerId),
+        'فشل استخراج تقرير الحركات من المنظومة'
+    );
+}
+
+/**
+ * Fetch official Customer Initial Charge PDF from MEEDCO API
+ * GET /CustomersReports/CustomersInitialChargePDF/{id}
+ */
+async function getInitialChargePDFLive(id) {
+    if (!id) {
+        return { success: false, message: 'معرف الشحنة المبدئية مطلوب' };
+    }
+    return fetchMeedcoPdfBinary(
+        '/CustomersReports/CustomersInitialChargePDF/' + encodeURIComponent(id),
+        'فشل استخراج إيصال الشحنة المبدئية من المنظومة'
+    );
 }
 
 
@@ -3701,6 +3724,7 @@ module.exports = {
     getLastChargeLive,
     resolveChargeIdForReceiptLive,
     getCustomerMeterMovementsPDFLive,
+    getInitialChargePDFLive,
     getActiveAuthToken,
     getLastKnownControlCard,
     setLastKnownControlCard,

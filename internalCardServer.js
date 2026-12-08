@@ -579,6 +579,27 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            // 7.5 Customer Initial Charge PDF (إيصال الشحنة المبدئية الرسمي MEEDCO)
+            if (pathname === '/api/customer/initial-charge-pdf' || pathname === '/api/meedco/initial-charge-pdf') {
+                const body = await getBody();
+                const targetId = url.searchParams.get('id') || url.searchParams.get('customerId') || body.id || body.customerId;
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getInitialChargePDFLive(targetId);
+                if (result && result.success && result.buffer) {
+                    res.writeHead(200, {
+                        'Content-Type': 'application/pdf',
+                        'Content-Disposition': 'inline; filename="initial-charge-' + (targetId || 'meedco') + '.pdf"',
+                        'Content-Length': result.buffer.length,
+                        'Access-Control-Allow-Origin': '*'
+                    });
+                    res.end(result.buffer);
+                    return;
+                }
+                res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+                res.end(JSON.stringify(result || { success: false, message: 'فشل استخراج إيصال الشحنة المبدئية' }));
+                return;
+            }
+
             // 7.1 Search Customer by Chassis / Code
             if (pathname === '/api/customer/search' || pathname === '/api/customer-search') {
                 const term = url.searchParams.get('term') || url.searchParams.get('q');

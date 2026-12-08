@@ -5347,6 +5347,29 @@
             </div>
         </div>
 
+        <!-- MEEDCO Spinner Overlay (مطابق لـ SpinnerOverlayService في المنظومة الأساسية) -->
+        <div id="meedco-loading-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(2px); z-index: 10050; align-items: center; justify-content: center; flex-direction: column; gap: 14px;">
+            <div style="background: #ffffff; padding: 24px 34px; border-radius: 14px; box-shadow: 0 20px 45px rgba(0,0,0,0.3); display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 240px;">
+                <span style="display: inline-block; width: 40px; height: 40px; border: 4px solid #e2e8f0; border-top-color: #0284c7; border-radius: 50%; animation: spin 0.8s linear infinite;"></span>
+                <div id="meedco-loading-message" style="font-weight: 800; font-size: 1rem; color: #0f172a; text-align: center;">جاري التحميل...</div>
+            </div>
+        </div>
+
+        <!-- MEEDCO PDF Viewer Fallback Modal (يضمن عرض ملف الـ PDF دائماً حتى لو منع المتصفح النوافذ المنبثقة) -->
+        <div id="meedco-pdf-viewer-modal" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(3px); z-index: 10040; align-items: center; justify-content: center; padding: 14px;">
+            <div style="background: #ffffff; width: 100%; max-width: 960px; height: 90vh; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 25px 50px rgba(0,0,0,0.4);">
+                <div style="background: #0f172a; color: #ffffff; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                    <div id="meedco-pdf-viewer-title" style="font-weight: 800; font-size: 1rem;">معاينة وطباعة مستند MEEDCO الرسمي</div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <a id="meedco-pdf-viewer-open-tab" href="#" target="_blank" rel="noopener" style="background: #0284c7; color: #fff; text-decoration: none; padding: 6px 14px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">فتح في تبويب جديد</a>
+                        <a id="meedco-pdf-viewer-download" href="#" download="meedco-receipt.pdf" style="background: #16a34a; color: #fff; text-decoration: none; padding: 6px 14px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">تحميل PDF</a>
+                        <button type="button" id="btn-meedco-pdf-viewer-close" style="background: #dc2626; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-weight: 800; cursor: pointer;">إغلاق</button>
+                    </div>
+                </div>
+                <iframe id="meedco-pdf-viewer-frame" style="flex: 1; width: 100%; border: none; background: #475569;" title="MEEDCO PDF"></iframe>
+            </div>
+        </div>
+
         <!-- Section: Clear Smart Card (مسح كارت - مطابق لمنظومة MEEDCO) -->
         <section id="clear-card" class="content-section">
             <div class="table-container">

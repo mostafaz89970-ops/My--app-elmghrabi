@@ -10682,6 +10682,7 @@ const handlePrintJudicialControlDetails = () => {
 
                     <td style="padding: 10px 12px; text-align: center; white-space: nowrap;">
 
+                        ${(m.isNewCharge === undefined && m.isCharging === undefined) || (m.isNewCharge && m.isCharging) || (!m.isNewCharge && !m.isCharging) ? `
                         <button type="button" class="btn btn-sm btn-print-move-rcpt" data-move-id="${m.id}" style="background: #0284c7; color: #ffffff; padding: 5px 10px; border-radius: 6px; font-weight: 800; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 4px rgba(2, 132, 199, 0.25);" title="طباعة إيصال السداد لهذه الحركة">
 
                             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
@@ -10689,6 +10690,7 @@ const handlePrintJudicialControlDetails = () => {
                             <span>طباعة الايصال</span>
 
                         </button>
+                        ` : ''}
 
                         ${Number(m.chargeValue || 0) > 0 && !String(chgType).includes('إلغاء') && !String(chgType).includes('استرجاع') ? `
                         <button type="button" class="btn btn-sm btn-refund-move-rcpt" data-move-id="${m.id}" data-charge-val="${m.chargeValue}" style="background: #ea580c; color: #ffffff; padding: 5px 10px; border-radius: 6px; font-weight: 800; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 4px rgba(234, 88, 12, 0.25); margin-right: 6px;" title="إلغاء / استرجاع هذه الشحنة">
@@ -10711,68 +10713,76 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        // Attach listeners to row print buttons
-
+        // Attach listeners to row print buttons (مطابقة 1:1 لمنظومة MEEDCO: reciept(id, isCharging))
+        initChargingReceiptModalListeners();
         tbody.querySelectorAll('.btn-print-move-rcpt').forEach(btn => {
-
-            btn.addEventListener('click', () => {
-
+            btn.addEventListener('click', async () => {
                 const moveId = btn.getAttribute('data-move-id');
-
                 const move = moves.find(m => String(m.id) === String(moveId));
-
-                if (move) {
-
-                    const gross = Number(move.chargeValue) || 100;
-
-                    // If move has a MEEDCO GUID id, it can directly fetch the official PDF
-
-                    const isMeedcoId = typeof move.id === 'string' && move.id.length > 20;
-
-                    showChargingReceiptModal({
-                        chargeId: isMeedcoId ? move.id : null,
-                        customerId: cust.id || null,
-                        id: move.recieptNumber || ('CHG-' + move.id),
-                        date: move.moveDate ? String(move.moveDate).split('T')[0].replace(/-/g, '/') : new Date().toLocaleDateString('ar-EG'),
-                        time: move.moveDate && String(move.moveDate).includes('T') ? String(move.moveDate).split('T')[1].slice(0, 8) : new Date().toLocaleTimeString('ar-EG'),
-                        customerName: cust.name,
-                        customerCode: cust.code,
-                        customerType: cust.customerTypeName || '-',
-                        meterNumber: move.meterNumber || meterNum,
-                        meterModel: cust.meterModel || '-',
-                        accountReference: cust.accountNumberCustomerFormatted || (typeof cust.accountNumberCustomer === 'string' ? cust.accountNumberCustomer : '-'),
-                        address: cust.address || '-',
-                        nationalId: cust.nationalId || '-',
-                        unitNationalId: cust.unitNationalId || '-',
-                        activityName: cust.activityName || '-',
-                        placeDescription: cust.placeDescription || '-',
-                        chargeAmount: gross.toFixed(2),
-                        fees: move.fees ?? 0,
-                        cleaningFee: move.cleaningFee ?? 0,
-                        penalties: move.abuse ?? 0,
-                        downPayment: move.credit ?? 0,
-                        debtInstallment: move.debtInstallment ?? move.debit ?? 0,
-                        debtsRemaining: move.debtsRemaining ?? 0,
-                        debtsDeducted: move.debtsDeducted ?? move.debit ?? 0,
-                        deductions: '0.00',
-                        netCredited: (move.netCharge ?? gross).toFixed(2),
-                        netCollected: gross.toFixed(2),
-                        paymentMethod: move.paymentMethod || move.changeType || 'نقدى',
-                        collectorName: move.changerName || '-',
-                        printerName: loggedInUser?.fullName || '-',
-
-                        sectorName: cust.sectorName || 'المنيا شمال',
-
-                        publicAdministrationName: cust.publicAdministrationName || 'بنى مزار شرق',
-
-                        subAdministrationName: cust.subAdministrationName || 'بنى مزار شرق'
-
-                    });
-
+                if (!move) {
+                    showToast('تعذر تحديد بيانات هذه الحركة.', 'warning');
+                    return;
                 }
 
-            });
+                const gross = Number(move.chargeValue) || 0;
+                const isMeedcoId = typeof move.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(move.id.trim());
+                const isChargingMove = move.isCharging !== false;
 
+                // 1. إذا كانت شحنة مبدئية أو غير شحنة عادية (isCharging === false) -> طباعة تقرير الشحنة المبدئية الرسمي مباشرة مثل MEEDCO
+                if (!isChargingMove && (isMeedcoId || (typeof cust.id === 'string' && cust.id.length > 20))) {
+                    const targetInitId = isMeedcoId ? move.id : cust.id;
+                    showMeedcoSpinner('جاري التحميل...');
+                    try {
+                        const pdfUrl = `http://127.0.0.1:5002/api/customer/initial-charge-pdf?id=${encodeURIComponent(targetInitId)}`;
+                        const resp = await fetch(pdfUrl).catch(() => null);
+                        if (resp && resp.ok && (resp.headers.get('content-type') || '').includes('application/pdf')) {
+                            const blob = await resp.blob();
+                            hideMeedcoSpinner();
+                            openPdfBlobSafely(blob, 'إيصال الشحنة المبدئية MEEDCO');
+                            return;
+                        }
+                    } finally {
+                        hideMeedcoSpinner();
+                    }
+                }
+
+                // 2. شحنة عادية (isCharging === true) -> فتح نافذة الاختيار المنبثقة (الاسم + قيمة الشحن الصافي + إيصال السداد + إيصال السداد الحراري)
+                showChargingReceiptModal({
+                    chargeId: isMeedcoId ? move.id : null,
+                    customerId: cust.id || null,
+                    id: move.recieptNumber || ('CHG-' + move.id),
+                    date: move.moveDate ? String(move.moveDate).split('T')[0].replace(/-/g, '/') : new Date().toLocaleDateString('ar-EG'),
+                    time: move.moveDate && String(move.moveDate).includes('T') ? String(move.moveDate).split('T')[1].slice(0, 8) : new Date().toLocaleTimeString('ar-EG'),
+                    customerName: cust.name,
+                    customerCode: cust.code,
+                    customerType: cust.customerTypeName || '-',
+                    meterNumber: move.meterNumber || meterNum,
+                    meterModel: cust.meterModel || '-',
+                    accountReference: cust.accountNumberCustomerFormatted || (typeof cust.accountNumberCustomer === 'string' ? cust.accountNumberCustomer : '-'),
+                    address: cust.address || '-',
+                    nationalId: cust.nationalId || '-',
+                    unitNationalId: cust.unitNationalId || '-',
+                    activityName: cust.activityName || '-',
+                    placeDescription: cust.placeDescription || '-',
+                    chargeAmount: gross.toFixed(2),
+                    fees: move.fees ?? 0,
+                    cleaningFee: move.cleaningFee ?? 0,
+                    penalties: move.abuse ?? 0,
+                    downPayment: move.credit ?? 0,
+                    debtInstallment: move.debtInstallment ?? move.debit ?? 0,
+                    debtsRemaining: move.debtsRemaining ?? 0,
+                    debtsDeducted: move.debtsDeducted ?? move.debit ?? 0,
+                    deductions: '0.00',
+                    netCredited: Number(move.netCharge ?? gross).toFixed(2),
+                    netCollected: gross.toFixed(2),
+                    paymentMethod: move.paymentMethod || move.changeType || 'نقدى',
+                    collectorName: move.changerName || '-',
+                    printerName: loggedInUser?.fullName || '-',
+                    sectorName: cust.sectorName || 'المنيا شمال',
+                    publicAdministrationName: cust.publicAdministrationName || 'بنى مزار شرق',
+                    subAdministrationName: cust.subAdministrationName || 'بنى مزار شرق'
+                });
+            });
         });
 
         // Attach listeners to row refund buttons
@@ -10814,45 +10824,24 @@ const handlePrintJudicialControlDetails = () => {
 
 
     const readCardForMeterMovements = async () => {
-
-        showToast('جاري قراءة الكارت.. برجاء عدم تحريك الكارت من القارئ...');
-
+        showMeedcoSpinner('جاري قراءة الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة');
         try {
-
             let res: any = null;
-
             if (typeof (window as any).readCustomerCard === 'function') {
-
                 try {
-
                     res = await (window as any).readCustomerCard();
-
                 } catch (e: any) {
-
                     console.warn('IPC readCustomerCard failed:', e);
-
                 }
-
             }
-
-
-
             if (!res || !res.success) {
-
                 res = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
-
             }
-
-
-
+            hideMeedcoSpinner();
             if (res && res.success && res.data) {
-
                 if (res.isControlCard || res.cardType === 'كارت تحكم') {
-
-                    showToast('الكارت الموجود في القارئ هو كارت تحكم (وليس كارت مشترك). يرجى وضع كارت المشترك لعرض حركاته.', 'warning');
-
+                    showToast('يجب ادخال كارت من نوع مشترك فقط', 'error');
                     return;
-
                 }
 
                 const card = res.data;
@@ -10872,19 +10861,13 @@ const handlePrintJudicialControlDetails = () => {
                 searchMeterMovements(meterNum);
 
             } else {
-
                 showToast('تعذر قراءة الكارت. تأكد من إدخال كارت مشترك وثباته في القارئ.', 'error');
-
             }
-
         } catch (err: any) {
-
+            hideMeedcoSpinner();
             console.error('Error in readCardForMeterMovements:', err);
-
             showToast('حدث خطأ أثناء قراءة الكارت: ' + (err.message || err), 'error');
-
         }
-
     };
 
 
@@ -10907,56 +10890,35 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        // 1. Try to open the official MEEDCO PDF report first
-
+        // 1. Try to open the official MEEDCO PDF report first (مع شاشة التحميل مثل MEEDCO)
         if (isMeedcoCustomer) {
-
-            if (typeof (window as any).getCustomerMeterMovementsPDF === 'function') {
-
-                try {
-
-                    showToast('جاري استدعاء تقرير حركات العداد الرسمي من المنظومة المركزية...', 'info');
-
-                    const pdfRes = await (window as any).getCustomerMeterMovementsPDF(cust.id);
-
-                    if (pdfRes && pdfRes.success && pdfRes.buffer) {
-
-                        const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
-
-                        const blobUrl = URL.createObjectURL(blob);
-
-                        window.open(blobUrl, '_blank');
-
-                        return;
-
-                    }
-
-                } catch (ipcErr) {
-
-                    console.warn('IPC getCustomerMeterMovementsPDF notice:', ipcErr);
-
-                }
-
-            }
-
-
-
+            showMeedcoSpinner('يتم تحميل الملف الآن .......');
             try {
+                if (typeof (window as any).getCustomerMeterMovementsPDF === 'function') {
+                    try {
+                        const pdfRes = await (window as any).getCustomerMeterMovementsPDF(cust.id);
+                        if (pdfRes && pdfRes.success && pdfRes.buffer) {
+                            const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
+                            hideMeedcoSpinner();
+                            openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO');
+                            return;
+                        }
+                    } catch (ipcErr) {
+                        console.warn('IPC getCustomerMeterMovementsPDF notice:', ipcErr);
+                    }
+                }
 
                 const pdfUrl = `http://127.0.0.1:5002/api/customer/movements-pdf?customerId=${encodeURIComponent(cust.id)}`;
-
-                const check = await fetch(pdfUrl, { method: 'HEAD' }).catch(() => null);
-
-                if (check && check.ok) {
-
-                    window.open(pdfUrl, '_blank');
-
+                const resp = await fetch(pdfUrl).catch(() => null);
+                if (resp && resp.ok && (resp.headers.get('content-type') || '').includes('application/pdf')) {
+                    const blob = await resp.blob();
+                    hideMeedcoSpinner();
+                    openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO');
                     return;
-
                 }
-
-            } catch (e) {}
-
+            } finally {
+                hideMeedcoSpinner();
+            }
         }
 
 
@@ -11220,6 +11182,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
     const initMeterMovementsListeners = () => {
+        initChargingReceiptModalListeners();
 
         document.getElementById('form-meter-movements-search')?.addEventListener('submit', (e) => {
 
@@ -39908,44 +39871,171 @@ const handlePrintJudicialControlDetails = () => {
 </html>`;
     };
 
+    const showMeedcoSpinner = (message: string = 'جاري التحميل...') => {
+        const overlay = document.getElementById('meedco-loading-overlay');
+        const msgEl = document.getElementById('meedco-loading-message');
+        if (msgEl) msgEl.textContent = message;
+        if (overlay) overlay.style.display = 'flex';
+    };
+
+    const hideMeedcoSpinner = () => {
+        const overlay = document.getElementById('meedco-loading-overlay');
+        if (overlay) overlay.style.display = 'none';
+    };
+
+    const openMeedcoPdfViewerModal = (blobUrl: string, title: string = 'معاينة وطباعة مستند MEEDCO الرسمي') => {
+        initChargingReceiptModalListeners();
+        const modal = document.getElementById('meedco-pdf-viewer-modal');
+        const frame = document.getElementById('meedco-pdf-viewer-frame') as HTMLIFrameElement | null;
+        const titleEl = document.getElementById('meedco-pdf-viewer-title');
+        const openTab = document.getElementById('meedco-pdf-viewer-open-tab') as HTMLAnchorElement | null;
+        const dl = document.getElementById('meedco-pdf-viewer-download') as HTMLAnchorElement | null;
+        if (titleEl) titleEl.textContent = title;
+        if (frame) frame.src = blobUrl;
+        if (openTab) openTab.href = blobUrl;
+        if (dl) {
+            dl.href = blobUrl;
+            dl.download = `${title.replace(/\s+/g, '-')}.pdf`;
+        }
+        if (modal) modal.style.display = 'flex';
+    };
+
+    const openPdfBlobSafely = (blob: Blob, title: string = 'إيصال السداد الرسمي MEEDCO', preOpenedWin?: Window | null) => {
+        const blobUrl = URL.createObjectURL(blob);
+        if (preOpenedWin && !preOpenedWin.closed) {
+            try {
+                preOpenedWin.location.href = blobUrl;
+                return;
+            } catch {}
+        }
+        const win = window.open(blobUrl, '_blank');
+        if (!win || win.closed || typeof win.closed === 'undefined') {
+            openMeedcoPdfViewerModal(blobUrl, title);
+        }
+    };
+
+    let receiptModalListenersBound = false;
+    const initChargingReceiptModalListeners = () => {
+        if (receiptModalListenersBound) return;
+        receiptModalListenersBound = true;
+
+        const closeReceiptModal = () => {
+            const m = document.getElementById('chg-receipt-modal');
+            if (m) m.style.display = 'none';
+        };
+        document.getElementById('btn-chg-receipt-close')?.addEventListener('click', closeReceiptModal);
+        document.getElementById('btn-chg-receipt-header-close')?.addEventListener('click', closeReceiptModal);
+        document.getElementById('chg-receipt-modal')?.addEventListener('click', (e) => {
+            if (e.target === document.getElementById('chg-receipt-modal')) closeReceiptModal();
+        });
+
+        document.getElementById('btn-print-standard-receipt')?.addEventListener('click', () => {
+            printStandardChargingReceipt();
+        });
+        document.getElementById('btn-print-thermal-receipt')?.addEventListener('click', () => {
+            printThermalChargingReceipt();
+        });
+
+        document.getElementById('tab-btn-rcpt-standard')?.addEventListener('click', () => {
+            const stdView = document.getElementById('rcpt-view-standard');
+            const thView = document.getElementById('rcpt-view-thermal');
+            const tabStd = document.getElementById('tab-btn-rcpt-standard');
+            const tabTh = document.getElementById('tab-btn-rcpt-thermal');
+            if (stdView && thView && tabStd && tabTh) {
+                stdView.style.display = 'block';
+                thView.style.display = 'none';
+                tabStd.style.background = '#0284c7';
+                tabStd.style.color = '#fff';
+                tabTh.style.background = '#f1f5f9';
+                tabTh.style.color = '#475569';
+            }
+        });
+        document.getElementById('tab-btn-rcpt-thermal')?.addEventListener('click', () => {
+            const stdView = document.getElementById('rcpt-view-standard');
+            const thView = document.getElementById('rcpt-view-thermal');
+            const tabStd = document.getElementById('tab-btn-rcpt-standard');
+            const tabTh = document.getElementById('tab-btn-rcpt-thermal');
+            if (stdView && thView && tabStd && tabTh) {
+                stdView.style.display = 'none';
+                thView.style.display = 'block';
+                tabTh.style.background = '#16a34a';
+                tabTh.style.color = '#fff';
+                tabStd.style.background = '#f1f5f9';
+                tabStd.style.color = '#475569';
+            }
+        });
+
+        document.getElementById('btn-chg-receipt-thermal-cfg')?.addEventListener('click', () => {
+            if ((window as any).openThermalPrinterSettingsModal) {
+                (window as any).openThermalPrinterSettingsModal();
+            } else {
+                showToast('إعدادات الطابعة الحرارية: يدعم الورق مقاس 80mm و 58mm وطابعات VTC/POS.', 'info');
+            }
+        });
+
+        document.getElementById('btn-chg-receipt-print')?.addEventListener('click', () => {
+            const thView = document.getElementById('rcpt-view-thermal');
+            if (thView && thView.style.display === 'block') {
+                printThermalChargingReceipt();
+            } else {
+                printStandardChargingReceipt();
+            }
+        });
+
+        const closePdfViewer = () => {
+            const m = document.getElementById('meedco-pdf-viewer-modal');
+            const frame = document.getElementById('meedco-pdf-viewer-frame') as HTMLIFrameElement | null;
+            if (frame) frame.src = 'about:blank';
+            if (m) m.style.display = 'none';
+        };
+        document.getElementById('btn-meedco-pdf-viewer-close')?.addEventListener('click', closePdfViewer);
+        document.getElementById('meedco-pdf-viewer-modal')?.addEventListener('click', (e) => {
+            if (e.target === document.getElementById('meedco-pdf-viewer-modal')) closePdfViewer();
+        });
+    };
+
     const openOfficialMeedcoReceiptPDF = async (data: any, isThermal: boolean): Promise<boolean> => {
         const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const hasGuid = data?.chargeId && guidRe.test(String(data.chargeId).trim());
+        const docTitle = isThermal ? 'إيصال السداد الحراري MEEDCO' : 'إيصال السداد الرسمي MEEDCO';
 
-        if (hasGuid && typeof (window as any).getReceiptPDF === 'function') {
-            try {
-                showToast('جاري استدعاء ملف الإيصال الرسمي المعتمد من MEEDCO...', 'info');
-                const pdfRes = await (window as any).getReceiptPDF(String(data.chargeId).trim(), isThermal);
-                if (pdfRes && pdfRes.success && pdfRes.buffer) {
-                    const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
-                    window.open(URL.createObjectURL(blob), '_blank');
-                    return true;
-                }
-            } catch (ipcErr) {
-                console.warn('IPC getReceiptPDF notice:', ipcErr);
-            }
-        }
+        if (!hasGuid && !data?.customerId) return false;
 
-        if (hasGuid || data?.customerId) {
-            try {
-                showToast(isThermal ? 'جاري استدعاء الإيصال الحراري الرسمي من MEEDCO...' : 'جاري استدعاء إيصال السداد الرسمي من MEEDCO...', 'info');
-                const qs = new URLSearchParams({
-                    chargeId: String(data.chargeId || ''),
-                    customerId: String(data.customerId || ''),
-                    receiptNo: String(data.id || ''),
-                    isThermal: String(Boolean(isThermal))
-                });
-                const pdfUrl = `http://127.0.0.1:5002/api/customer/receipt-pdf?${qs.toString()}`;
-                const resp = await fetch(pdfUrl).catch(() => null);
-                if (resp && resp.ok) {
-                    const ct = resp.headers.get('content-type') || '';
-                    if (ct.includes('application/pdf')) {
-                        const blob = await resp.blob();
-                        window.open(URL.createObjectURL(blob), '_blank');
+        showMeedcoSpinner('جاري التحميل...');
+        try {
+            if (hasGuid && typeof (window as any).getReceiptPDF === 'function') {
+                try {
+                    const pdfRes = await (window as any).getReceiptPDF(String(data.chargeId).trim(), isThermal);
+                    if (pdfRes && pdfRes.success && pdfRes.buffer) {
+                        const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
+                        hideMeedcoSpinner();
+                        openPdfBlobSafely(blob, docTitle);
                         return true;
                     }
+                } catch (ipcErr) {
+                    console.warn('IPC getReceiptPDF notice:', ipcErr);
                 }
-            } catch (e) {}
+            }
+
+            const qs = new URLSearchParams({
+                chargeId: String(data.chargeId || ''),
+                customerId: String(data.customerId || ''),
+                receiptNo: String(data.id || ''),
+                isThermal: String(Boolean(isThermal))
+            });
+            const pdfUrl = `http://127.0.0.1:5002/api/customer/receipt-pdf?${qs.toString()}`;
+            const resp = await fetch(pdfUrl).catch(() => null);
+            if (resp && resp.ok) {
+                const ct = resp.headers.get('content-type') || '';
+                if (ct.includes('application/pdf')) {
+                    const blob = await resp.blob();
+                    hideMeedcoSpinner();
+                    openPdfBlobSafely(blob, docTitle);
+                    return true;
+                }
+            }
+        } finally {
+            hideMeedcoSpinner();
         }
 
         return false;
@@ -40000,6 +40090,7 @@ const handlePrintJudicialControlDetails = () => {
             return;
         }
 
+        initChargingReceiptModalListeners();
         const modal = document.getElementById('chg-receipt-modal');
         if (!modal) return;
 
@@ -40330,133 +40421,8 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        // Receipt modal listeners
-
-        const closeReceiptModal = () => {
-
-            const m = document.getElementById('chg-receipt-modal');
-
-            if (m) m.style.display = 'none';
-
-        };
-
-        document.getElementById('btn-chg-receipt-close')?.addEventListener('click', closeReceiptModal);
-
-        document.getElementById('btn-chg-receipt-header-close')?.addEventListener('click', closeReceiptModal);
-
-
-
-        // MEEDCO Buttons
-
-        document.getElementById('btn-print-standard-receipt')?.addEventListener('click', () => {
-
-            printStandardChargingReceipt();
-
-        });
-
-        document.getElementById('btn-print-thermal-receipt')?.addEventListener('click', () => {
-
-            printThermalChargingReceipt();
-
-        });
-
-
-
-        // Tabs
-
-        document.getElementById('tab-btn-rcpt-standard')?.addEventListener('click', () => {
-
-            const stdView = document.getElementById('rcpt-view-standard');
-
-            const thView = document.getElementById('rcpt-view-thermal');
-
-            const tabStd = document.getElementById('tab-btn-rcpt-standard');
-
-            const tabTh = document.getElementById('tab-btn-rcpt-thermal');
-
-            if (stdView && thView && tabStd && tabTh) {
-
-                stdView.style.display = 'block';
-
-                thView.style.display = 'none';
-
-                tabStd.style.background = '#0284c7';
-
-                tabStd.style.color = '#fff';
-
-                tabTh.style.background = '#f1f5f9';
-
-                tabTh.style.color = '#475569';
-
-            }
-
-        });
-
-        document.getElementById('tab-btn-rcpt-thermal')?.addEventListener('click', () => {
-
-            const stdView = document.getElementById('rcpt-view-standard');
-
-            const thView = document.getElementById('rcpt-view-thermal');
-
-            const tabStd = document.getElementById('tab-btn-rcpt-standard');
-
-            const tabTh = document.getElementById('tab-btn-rcpt-thermal');
-
-            if (stdView && thView && tabStd && tabTh) {
-
-                stdView.style.display = 'none';
-
-                thView.style.display = 'block';
-
-                tabTh.style.background = '#16a34a';
-
-                tabTh.style.color = '#fff';
-
-                tabStd.style.background = '#f1f5f9';
-
-                tabStd.style.color = '#475569';
-
-            }
-
-        });
-
-
-
-        // Thermal printer settings
-
-        document.getElementById('btn-chg-receipt-thermal-cfg')?.addEventListener('click', () => {
-
-            if ((window as any).openThermalPrinterSettingsModal) {
-
-                (window as any).openThermalPrinterSettingsModal();
-
-            } else {
-
-                showToast('إعدادات الطابعة الحرارية: يدعم الورق مقاس 80mm و 58mm وطابعات VTC/POS.', 'info');
-
-            }
-
-        });
-
-
-
-        // Direct print button
-
-        document.getElementById('btn-chg-receipt-print')?.addEventListener('click', () => {
-
-            const thView = document.getElementById('rcpt-view-thermal');
-
-            if (thView && thView.style.display === 'block') {
-
-                printThermalChargingReceipt();
-
-            } else {
-
-                printStandardChargingReceipt();
-
-            }
-
-        });
+        // Receipt modal listeners (idempotent - shared with meter-movements & account-statement)
+        initChargingReceiptModalListeners();
 
 
 
