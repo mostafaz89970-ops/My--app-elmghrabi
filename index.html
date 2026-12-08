@@ -5420,94 +5420,159 @@
             </div>
         </section>
 
-        <!-- Section: Replacement Card Without Charge (كارت بديل بدون شحن) -->
+        <!-- Section: Replacement Card Without Charge (كارت بديل بدون شحن - مطابق لمنظومة MEEDCO) -->
         <section id="new-card-no-charge" class="content-section">
-            <div class="table-container">
+            <div class="table-container" style="background: #ffffff; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); padding: 1.5rem; border: 1px solid #e2e8f0;">
                 <!-- Header -->
-                <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 1rem;">
+                <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 1.25rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 1rem;">
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <div style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); color: #fff; padding: 12px; border-radius: 10px; display: flex; box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.2);">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="7" y1="15" x2="11" y2="15"/></svg>
+                        <div style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); color: #fff; padding: 11px; border-radius: 10px; display: flex; box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.25);">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="7" y1="15" x2="11" y2="15"/></svg>
                         </div>
                         <div>
-                            <h3 style="margin: 0; font-size: 1.45rem; font-weight: 800; color: #0f172a;">إصدار كارت بديل بدون شحن (Replacement Without Charge)</h3>
-                            <small class="text-muted" style="font-size: 0.9rem;">إصدار كارت بديل للمشترك (بدل تالف / بدل فاقد) دون شحن رصيد جديد مع نقل التتابع وكتابة الشريحة</small>
+                            <h3 style="margin: 0; font-size: 1.4rem; font-weight: 800; color: #1e293b;">كارت بديل بدون شحن</h3>
+                            <small class="text-muted" style="font-size: 0.88rem;">إصدار كارت بديل للمشترك (بدل فاقد / تالف) دون شحن رصيد مع نقل التتابع والمفاتيح للشريحة الذكية</small>
                         </div>
                     </div>
                     <div class="section-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                        <button type="button" id="btn-nc-read-card" class="btn primary" style="background: #0284c7; display: flex; align-items: center; gap: 6px; font-weight: 600;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"></path><line x1="2" y1="20" x2="2.01" y2="20"></line></svg>
-                            <span>قراءة الكارت الحالي</span>
+                        <button type="button" class="btn secondary" data-target="reports" data-report-type="replacement-no-charge-report" style="display: flex; align-items: center; gap: 6px; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; cursor: pointer;">
+                            <span>سجل البديل بدون شحن</span>
                         </button>
-                        <button type="button" class="btn secondary btn-back-page" data-target="customer-management">رجوع لإدارة المشتركين</button>
+                        <button type="button" id="btn-nc-read-card" class="btn" style="background: #f59e0b; color: #ffffff; font-weight: 700; padding: 8px 16px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                            <span>قراءة الكارت</span>
+                        </button>
+                        <button type="button" class="btn btn-back-page" style="background: #f1f5f9; color: #475569; font-weight: 600; padding: 8px 16px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer;">رجوع ➔</button>
+                    </div>
+                </div>
+
+                <!-- Search Toolbar -->
+                <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; margin-bottom: 1rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <label for="nc-search-input" style="font-weight: 700; color: #1e293b; font-size: 0.92rem; white-space: nowrap;">بحث برقم العداد / كود المشترك / الرقم القومي:</label>
+                    <div style="display: flex; flex: 1; min-width: 260px; gap: 8px;">
+                        <input type="text" id="nc-search-input" class="form-control" placeholder="أدخل رقم الشاسيه (العداد) أو كود المشترك..." style="flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; background: #fff;" />
+                        <button type="button" id="btn-nc-search" class="btn primary" style="background: #0284c7; color: #fff; padding: 8px 20px; font-weight: 700; border-radius: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; border: none; cursor: pointer;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            <span>بحث</span>
+                        </button>
                     </div>
                 </div>
 
                 <!-- Live Status Banner -->
-                <div id="nc-status-banner" style="display: none; padding: 12px 18px; border-radius: 8px; margin-bottom: 1.5rem; font-weight: 500; font-size: 0.95rem;"></div>
+                <div id="nc-status-banner" style="display: none; padding: 11px 16px; border-radius: 8px; margin-bottom: 1.25rem; font-weight: 600; font-size: 0.93rem;"></div>
 
-                <!-- Main Grid -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start;">
-                    <!-- Left: Customer Details -->
-                    <div style="display: flex; flex-direction: column; gap: 16px;">
-                        <!-- Selector -->
-                        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                            <label for="nc-search-input" style="font-weight: 700; color: #1e293b; font-size: 0.95rem; white-space: nowrap;">بحث برقم الشاسيه / كود المشترك:</label>
-                            <div style="display: flex; flex: 1; min-width: 250px; gap: 8px;">
-                                <input type="text" id="nc-search-input" class="form-control" placeholder="أدخل رقم الشاسيه (العداد) أو كود المشترك..." style="flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; background: #fff;" />
-                                <button type="button" id="btn-nc-search" class="btn primary" style="background: #0284c7; color: #fff; padding: 8px 18px; font-weight: 700; border-radius: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; border: none; cursor: pointer;">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                    <span>بحث</span>
-                                </button>
+                <!-- Full MEEDCO Subscriber & Meter Grid -->
+                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.25rem;">
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">رقم المشترك</label>
+                            <div id="nc-cust-code" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">اسم المشترك</label>
+                            <div id="nc-cust-name" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">كود المشترك القديم</label>
+                            <div id="nc-old-code" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">نوع العداد</label>
+                            <div id="nc-meter-company" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                        </div>
+
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">كود العداد</label>
+                            <div id="nc-meter-code" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">رقم العداد</label>
+                            <div id="nc-meter-number" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #0284c7; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">النشاط</label>
+                            <div id="nc-cust-activity" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">مرجع الحساب</label>
+                            <div id="nc-account-ref" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                        </div>
+
+                        <div>
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                                <span style="font-size: 0.82rem; font-weight: 700; color: #334155;">اخر شحنة</span>
+                                <span style="font-size: 0.82rem; font-weight: 700; color: #334155;">شحنة العداد</span>
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                <div id="nc-last-charge-seq" style="flex: 1; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; text-align: center; padding: 7px 4px; border-radius: 6px; min-height: 36px;">0</div>
+                                <div id="nc-meter-seq" style="flex: 1; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; text-align: center; padding: 7px 4px; border-radius: 6px; min-height: 36px;">0</div>
                             </div>
                         </div>
-                        <!-- Customer Info Card -->
-                        <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                            <h4 style="margin: 0 0 12px 0; font-size: 1.1rem; font-weight: bold; color: #1e293b; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">
-                                بيانات المشترك والتعاقد
-                            </h4>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 0.9rem;">
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">اسم المشترك:</span><strong id="nc-cust-name">-</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">كود المشترك:</span><strong id="nc-cust-code" style="font-family:monospace;">-</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">رقم العداد:</span><strong id="nc-meter-number" style="font-family:monospace; color:#0284c7;">-</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">الشركة المصنعة:</span><strong id="nc-meter-company">السويدي</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">الرقم القومي:</span><strong id="nc-cust-national-id">-</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">النشاط:</span><strong id="nc-cust-activity">منزلي</strong></div>
-                                <div style="grid-column: span 2;"><span class="text-muted" style="display:block; font-size:0.8rem;">العنوان:</span><strong id="nc-cust-address">-</strong></div>
-                            </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">إجمالي شحنات النظام</label>
+                            <div id="nc-total-system-charges" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">0.00</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">إجمالي شحنات العداد</label>
+                            <div id="nc-total-meter-charges" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">0.00</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">تاريخ وضع الكارت في العداد</label>
+                            <div id="nc-card-in-meter-date" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                        </div>
+
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">تاريخ اخر شحنة</label>
+                            <div id="nc-last-charge-date" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">الرصيد الحالي</label>
+                            <div id="nc-current-balance" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #16a34a; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">0.00 ج.م</div>
+                        </div>
+                        <div style="grid-column: span 2;">
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">العنوان</label>
+                            <div id="nc-cust-address" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                        </div>
+
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">الرقم القومي</label>
+                            <div id="nc-cust-national-id" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">الشريحة الحالية</label>
+                            <div id="nc-current-slice" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #d97706; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">وصف المكان</label>
+                            <div id="nc-place-desc" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">نوع المشترك</label>
+                            <div id="nc-cust-type" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Right: Issuance Options & Execution -->
-                    <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 16px;">
-                        <h4 style="margin: 0; font-size: 1.1rem; font-weight: bold; color: #1e293b; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">
-                            بيانات إصدار الكارت البديل
-                        </h4>
-                        
-                        <!-- Fixed Price -->
-                        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px; display: flex; justify-content: space-between; align-items: center;">
-                            <span style="font-weight: 600; color: #1e40af;">قيمة رسوم استخراج كارت بديل:</span>
-                            <strong style="font-size: 1.25rem; color: #1d4ed8; font-family: monospace;">50.00 ج.م</strong>
-                        </div>
-
-                        <!-- Receipt Number Input -->
+                <!-- Issuance Options & Execution Bar -->
+                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 280px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; align-items: end;">
                         <div>
-                            <label for="nc-receipt-number" style="display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; color: #334155;">رقم إيصال السداد / الدفتر (Receipt Number):</label>
-                            <input type="text" id="nc-receipt-number" class="form-control" placeholder="أدخل رقم الإيصال أو اتركه تلقائياً" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
+                            <label for="nc-receipt-number" style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 4px; color: #334155;">رقم إيصال السداد / الدفتر</label>
+                            <input type="text" id="nc-receipt-number" class="form-control" placeholder="أدخل رقم الإيصال (أرقام أو تلقائي)" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 600;" />
                         </div>
-
-                        <!-- Same Card Option -->
-                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px;">
-                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.92rem; color: #334155;">
-                                <input type="checkbox" id="nc-opt-same-card" style="width: 18px; height: 18px; accent-color: #2563eb;">
-                                <span>إصدار على نفس الكارت الحالي (On Same Card)</span>
-                            </label>
-                            <small class="text-muted" style="display:block; margin-top:4px; font-size:0.82rem;">اختر هذا الخيار إذا كنت ترغب في إعادة كتابة نفس الكارت بعد مسحه أو تحديثه دون تغيير البطاقة المادية.</small>
+                        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: 700; font-size: 0.85rem; color: #1e40af;">رسوم الكارت البديل:</span>
+                            <strong id="nc-card-fee-val" style="font-size: 1rem; color: #1d4ed8; font-family: monospace;">حسب المنظومة</strong>
                         </div>
-
-                        <!-- Execute Button -->
-                        <button type="button" id="btn-nc-execute" class="btn primary" style="background: #2563eb; color: #fff; padding: 12px 20px; font-weight: 700; font-size: 1rem; border-radius: 8px; display: flex; justify-content: center; align-items: center; gap: 8px; cursor: pointer; margin-top: 8px;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 12px; font-size: 0.88rem; font-weight: 700; color: #334155; margin: 0;">
+                            <input type="checkbox" id="nc-opt-same-card" style="width: 18px; height: 18px; accent-color: #2563eb;">
+                            <span>إصدار على نفس الكارت (On Same Card)</span>
+                        </label>
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <button type="button" id="btn-nc-cancel" class="btn" style="background: #f1f5f9; color: #475569; font-weight: 700; padding: 10px 22px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer;">إلغاء</button>
+                        <button type="button" id="btn-nc-execute" class="btn primary" style="background: #2563eb; color: #fff; padding: 10px 26px; font-weight: 700; font-size: 1rem; border-radius: 8px; border: none; display: flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0 4px 8px rgba(37, 99, 235, 0.28);">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                             <span>إصدار وكتابة الكارت البديل</span>
                         </button>
                     </div>
@@ -5515,126 +5580,253 @@
             </div>
         </section>
 
-        <!-- Section: Replacement Card With Charge (كارت بديل بشحن) -->
+        <!-- Section: Replacement Card With Charge (كارت بديل بشحن - مطابق 1:1 لمنظومة MEEDCO) -->
         <section id="new-card-with-charge" class="content-section">
-            <div class="table-container">
+            <div class="table-container" style="background: #ffffff; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); padding: 1.5rem; border: 1px solid #e2e8f0;">
                 <!-- Header -->
-                <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 1rem;">
+                <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 1.25rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 1rem;">
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <div style="background: linear-gradient(135deg, #059669 0%, #047857 100%); color: #fff; padding: 12px; border-radius: 10px; display: flex; box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.2);">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><circle cx="12" cy="15" r="2"/></svg>
+                        <div style="background: linear-gradient(135deg, #059669 0%, #047857 100%); color: #fff; padding: 11px; border-radius: 10px; display: flex; box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.25);">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><circle cx="12" cy="15" r="2"/></svg>
                         </div>
                         <div>
-                            <h3 style="margin: 0; font-size: 1.45rem; font-weight: 800; color: #0f172a;">إصدار كارت بديل مع شحن طاقة (Replacement With Charge)</h3>
-                            <small class="text-muted" style="font-size: 0.9rem;">إصدار كارت بديل مشحون برصيد جديد، وتصفية المستحقات المالية وطباعة الإيصال الموحد</small>
+                            <h3 style="margin: 0; font-size: 1.4rem; font-weight: 800; color: #1e293b;">كارت بديل بشحن</h3>
+                            <small class="text-muted" style="font-size: 0.88rem;">إصدار كارت بديل مع شحن طاقة وتصفية المديونيات والرسوم وطباعة الإيصال الرسمي MEEDCO</small>
                         </div>
                     </div>
                     <div class="section-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                        <button type="button" id="btn-ncc-read-card" class="btn primary" style="background: #0284c7; display: flex; align-items: center; gap: 6px; font-weight: 600;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"></path><line x1="2" y1="20" x2="2.01" y2="20"></line></svg>
-                            <span>قراءة الكارت الحالي</span>
+                        <button type="button" class="btn secondary" data-target="reports" data-report-type="replacement-with-charge-report" style="display: flex; align-items: center; gap: 6px; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; cursor: pointer;">
+                            <span>سجل البديل بشحن</span>
                         </button>
-                        <button type="button" class="btn secondary btn-back-page" data-target="customer-management">رجوع لإدارة المشتركين</button>
+                        <button type="button" id="btn-ncc-read-card" class="btn" style="background: #f59e0b; color: #ffffff; font-weight: 700; padding: 8px 16px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                            <span>قراءة الكارت</span>
+                        </button>
+                        <button type="button" class="btn btn-back-page" style="background: #f1f5f9; color: #475569; font-weight: 600; padding: 8px 16px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer;">رجوع ➔</button>
+                    </div>
+                </div>
+
+                <!-- Search Toolbar -->
+                <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; margin-bottom: 1rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <label for="ncc-search-input" style="font-weight: 700; color: #1e293b; font-size: 0.92rem; white-space: nowrap;">بحث برقم العداد / كود المشترك / الرقم القومي:</label>
+                    <div style="display: flex; flex: 1; min-width: 260px; gap: 8px;">
+                        <input type="text" id="ncc-search-input" class="form-control" placeholder="أدخل رقم الشاسيه (العداد) أو كود المشترك..." style="flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; background: #fff;" />
+                        <button type="button" id="btn-ncc-search" class="btn primary" style="background: #059669; color: #fff; padding: 8px 20px; font-weight: 700; border-radius: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; border: none; cursor: pointer;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            <span>بحث</span>
+                        </button>
                     </div>
                 </div>
 
                 <!-- Live Status Banner -->
-                <div id="ncc-status-banner" style="display: none; padding: 12px 18px; border-radius: 8px; margin-bottom: 1.5rem; font-weight: 500; font-size: 0.95rem;"></div>
+                <div id="ncc-status-banner" style="display: none; padding: 11px 16px; border-radius: 8px; margin-bottom: 1.25rem; font-weight: 600; font-size: 0.93rem;"></div>
 
-                <!-- Main Grid -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start;">
-                    <!-- Left: Customer Details & Financials -->
-                    <div style="display: flex; flex-direction: column; gap: 16px;">
-                        <!-- Selector -->
-                        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                            <label for="ncc-search-input" style="font-weight: 700; color: #1e293b; font-size: 0.95rem; white-space: nowrap;">بحث برقم الشاسيه / كود المشترك:</label>
-                            <div style="display: flex; flex: 1; min-width: 250px; gap: 8px;">
-                                <input type="text" id="ncc-search-input" class="form-control" placeholder="أدخل رقم الشاسيه (العداد) أو كود المشترك..." style="flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; background: #fff;" />
-                                <button type="button" id="btn-ncc-search" class="btn primary" style="background: #059669; color: #fff; padding: 8px 18px; font-weight: 700; border-radius: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; border: none; cursor: pointer;">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                    <span>بحث</span>
-                                </button>
+                <!-- Main Grid: 4 Colored Cards (Left in RTL) + MEEDCO Subscriber & Meter Data (Right in RTL) -->
+                <div style="display: flex; gap: 20px; align-items: stretch; margin-bottom: 1.25rem; flex-wrap: wrap;">
+                    <!-- Deductions & Payments Cards -->
+                    <div style="width: 320px; min-width: 280px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem; display: flex; flex-direction: column;">
+                        <div style="text-align: center; margin-bottom: 1.1rem;">
+                            <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #334155;">خصومات ودفعات هذا الشهر</h4>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex: 1;">
+                            <div id="ncc-card-debts" title="انقر لعرض تفاصيل الديون وتأجيل الأقساط" style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; padding: 14px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; transition: all 0.2s;">
+                                <div id="ncc-debts-val" style="font-size: 1.75rem; font-weight: 800; color: #e11d48; line-height: 1.15; margin-bottom: 4px;">0</div>
+                                <div style="font-size: 0.92rem; font-weight: 700; color: #9f1239; display: flex; align-items: center; gap: 4px;">
+                                    <span>ديون</span>
+                                    <span style="font-size: 0.72rem; background: rgba(225,29,72,0.1); padding: 1px 4px; border-radius: 4px;">تفاصيل 🔍</span>
+                                </div>
+                            </div>
+                            <div id="ncc-card-fees" title="انقر لعرض تفاصيل الرسوم" style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 14px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; transition: all 0.2s;">
+                                <div id="ncc-fees-val" style="font-size: 1.75rem; font-weight: 800; color: #0284c7; line-height: 1.15; margin-bottom: 4px;">0</div>
+                                <div style="font-size: 0.92rem; font-weight: 700; color: #0369a1; display: flex; align-items: center; gap: 4px;">
+                                    <span>رسوم</span>
+                                    <span style="font-size: 0.72rem; background: rgba(2,132,199,0.1); padding: 1px 4px; border-radius: 4px;">تفاصيل 🔍</span>
+                                </div>
+                            </div>
+                            <div id="ncc-card-fines" title="انقر لعرض تفاصيل الغرامات والمخالفات" style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px; padding: 14px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; transition: all 0.2s;">
+                                <div id="ncc-fines-val" style="font-size: 1.75rem; font-weight: 800; color: #0d9488; line-height: 1.15; margin-bottom: 4px;">0</div>
+                                <div style="font-size: 0.92rem; font-weight: 700; color: #0f766e; display: flex; align-items: center; gap: 4px;">
+                                    <span>غرامات</span>
+                                    <span style="font-size: 0.72rem; background: rgba(13,148,136,0.1); padding: 1px 4px; border-radius: 4px;">تفاصيل 🔍</span>
+                                </div>
+                            </div>
+                            <div id="ncc-card-credits" title="انقر لعرض تفاصيل الدفعات والأرصدة الدائنة" style="background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 10px; padding: 14px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; transition: all 0.2s;">
+                                <div id="ncc-credits-val" style="font-size: 1.75rem; font-weight: 800; color: #9333ea; line-height: 1.15; margin-bottom: 4px;">0</div>
+                                <div style="font-size: 0.92rem; font-weight: 700; color: #7e22ce; display: flex; align-items: center; gap: 4px;">
+                                    <span>الدفعات</span>
+                                    <span style="font-size: 0.72rem; background: rgba(147,51,234,0.1); padding: 1px 4px; border-radius: 4px;">تفاصيل 🔍</span>
+                                </div>
                             </div>
                         </div>
-                        <!-- Info Card -->
-                        <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                            <h4 style="margin: 0 0 12px 0; font-size: 1.1rem; font-weight: bold; color: #1e293b; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">
-                                بيانات المشترك والعداد
-                            </h4>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 0.9rem;">
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">اسم المشترك:</span><strong id="ncc-cust-name">-</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">كود المشترك:</span><strong id="ncc-cust-code" style="font-family:monospace;">-</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">رقم العداد:</span><strong id="ncc-meter-number" style="font-family:monospace; color:#059669;">-</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">الشركة المصنعة:</span><strong id="ncc-meter-company">السويدي</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">تتابع الشحن:</span><strong id="ncc-meter-sequence">1</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">الرقم القومي:</span><strong id="ncc-cust-national-id">-</strong></div>
-                                <div style="grid-column: span 2;"><span class="text-muted" style="display:block; font-size:0.8rem;">العنوان:</span><strong id="ncc-cust-address">-</strong></div>
-                            </div>
-                        </div>
+                        <button type="button" id="btn-ncc-view-debts-modal" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px; margin-top: 10px; font-size: 0.8rem; font-weight: 600; color: #64748b; cursor: pointer; text-align: center;">
+                            عرض كشف تفاصيل الديون والأقساط 📋
+                        </button>
+                    </div>
 
-                        <!-- Financials Card -->
-                        <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                            <h4 style="margin: 0 0 12px 0; font-size: 1.1rem; font-weight: bold; color: #1e293b; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">
-                                الموقف المالي والحسابات
-                            </h4>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 0.9rem;">
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">سعر الكارت البديل:</span><strong style="color:#0284c7; font-family:monospace;">50.00 ج.م</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">مديونيات سابقة:</span><strong id="ncc-debts-val" style="color:#dc2626; font-family:monospace;">0.00 ج.م</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">رسوم ودمغات:</span><strong id="ncc-fees-val" style="font-family:monospace;">0.00 ج.م</strong></div>
-                                <div><span class="text-muted" style="display:block; font-size:0.8rem;">الحد الأدنى للشحن:</span><strong id="ncc-min-val" style="color:#16a34a; font-family:monospace;">10.00 ج.م</strong></div>
+                    <!-- Right: Full MEEDCO Subscriber & Meter Inputs (5 Rows x 4 Columns) -->
+                    <div style="flex: 1; min-width: 320px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem;">
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">رقم المشترك</label>
+                                <div id="ncc-cust-code" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">اسم المشترك</label>
+                                <div id="ncc-cust-name" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">كود المشترك القديم</label>
+                                <div id="ncc-old-code" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">نوع العداد</label>
+                                <div id="ncc-meter-company" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                            </div>
+
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">كود العداد</label>
+                                <div id="ncc-meter-code" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">رقم العداد</label>
+                                <div id="ncc-meter-number" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #059669; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">النشاط</label>
+                                <div id="ncc-activity" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">مرجع الحساب</label>
+                                <div id="ncc-account-ref" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                            </div>
+
+                            <div>
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                                    <span style="font-size: 0.82rem; font-weight: 700; color: #334155;">اخر شحنة</span>
+                                    <span style="font-size: 0.82rem; font-weight: 700; color: #334155;">شحنة العداد</span>
+                                </div>
+                                <div style="display: flex; gap: 6px;">
+                                    <div id="ncc-last-charge-seq" style="flex: 1; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; text-align: center; padding: 7px 4px; border-radius: 6px; min-height: 36px;">0</div>
+                                    <div id="ncc-meter-sequence" style="flex: 1; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; text-align: center; padding: 7px 4px; border-radius: 6px; min-height: 36px;">0</div>
+                                </div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">إجمالي شحنات النظام</label>
+                                <div id="ncc-total-system-charges" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">0.00</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">إجمالي شحنات العداد</label>
+                                <div id="ncc-total-meter-charges" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">0.00</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">تاريخ وضع الكارت في العداد</label>
+                                <div id="ncc-card-in-meter-date" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                            </div>
+
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">تاريخ اخر شحنة</label>
+                                <div id="ncc-last-charge-date" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">الرصيد الحالي</label>
+                                <div id="ncc-current-balance" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #16a34a; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">0.00 ج.م</div>
+                            </div>
+                            <div style="grid-column: span 2;">
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">العنوان</label>
+                                <div id="ncc-cust-address" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                            </div>
+
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">الشريحة الحالية</label>
+                                <div id="ncc-current-slice" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #d97706; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">الرقم القومي</label>
+                                <div id="ncc-cust-national-id" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; font-family: monospace; min-height: 36px;">-</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">وصف المكان</label>
+                                <div id="ncc-place-desc" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">نوع المشترك</label>
+                                <div id="ncc-cust-type" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; padding: 7px 10px; border-radius: 6px; min-height: 36px;">-</div>
                             </div>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Right: Charge Form & Execution -->
-                    <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 16px;">
-                        <h4 style="margin: 0; font-size: 1.1rem; font-weight: bold; color: #1e293b; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">
-                            بيانات الشحنة والكارت البديل
-                        </h4>
-
-                        <!-- Recharge Amount Input -->
-                        <div>
-                            <label for="ncc-recharge-amount" style="display: block; font-weight: 700; font-size: 0.95rem; margin-bottom: 6px; color: #1e293b;">قيمة الشحن المطلوبة (ج.م):</label>
-                            <input type="number" id="ncc-recharge-amount" class="form-control" value="" placeholder="أدخل مبلغ الشحن" min="10" step="5" style="width: 100%; padding: 10px 14px; font-size: 1.15rem; font-weight: bold; color: #047857; border: 2px solid #a7f3d0; border-radius: 8px;">
-                        </div>
-
-                        <!-- Payment Method -->
-                        <div>
-                            <label for="ncc-payment-type" style="display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; color: #334155;">طريقة التحصيل:</label>
-                            <select id="ncc-payment-type" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 600;">
-                                <option value="37">نقدي (Monetary - 37)</option>
-                                <option value="103">فيزا / إلكتروني (Visa - 103)</option>
-                                <option value="38">شيك (Cheque - 38)</option>
-                                <option value="40">إذن دفع (Payment Permission - 40)</option>
-                            </select>
-                        </div>
-
-                        <!-- Options -->
-                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
-                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; color: #334155;">
-                                <input type="checkbox" id="ncc-opt-same-card" style="width: 18px; height: 18px; accent-color: #059669;">
-                                <span>إصدار على نفس الكارت الحالي (On Same Card)</span>
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; color: #334155;">
-                                <input type="checkbox" id="ncc-opt-delay-debts" style="width: 18px; height: 18px; accent-color: #059669;">
-                                <span>ترحيل المديونيات إلى الشحنة القادمة</span>
-                            </label>
-                        </div>
-
-                        <!-- Net Amount Display -->
-                        <div style="background: linear-gradient(135deg, #047857 0%, #065f46 100%); color: #fff; padding: 14px 18px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.3);">
-                            <div>
-                                <span style="font-size: 0.85rem; opacity: 0.9; display: block;">صافي المبلغ المطلوب تحصيله (شامل الكارت):</span>
-                                <span style="font-size: 0.8rem; opacity: 0.75;">(سعر الكارت 50 ج + الشحن + الرسوم)</span>
+                <!-- Lower Financial Strip & Issuance Actions (مطابق لشاشة الشحن في MEEDCO) -->
+                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem;">
+                    <div style="display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 320px; display: flex; flex-direction: column; gap: 14px;">
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; align-items: end;">
+                                <div>
+                                    <label for="ncc-payment-type" style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 4px;">طريقة الدفع</label>
+                                    <select id="ncc-payment-type" class="form-control" style="background: #ffffff; border: 1px solid #cbd5e1; font-weight: 600; padding: 8px 10px; border-radius: 6px; width: 100%;">
+                                        <option value="37">نقدي</option>
+                                        <option value="38">شيك</option>
+                                        <option value="103">فيزا / إلكتروني</option>
+                                        <option value="40">إذن دفع</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="ncc-recharge-amount" style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 4px;">المبلغ <span style="color: #dc2626;">*</span></label>
+                                    <input type="number" id="ncc-recharge-amount" class="form-control" value="" placeholder="أدخل المبلغ" min="10" step="5" style="background: #ffffff; border: 2px solid #059669; font-weight: 800; font-size: 1.15rem; color: #047857; padding: 6px 10px; border-radius: 6px; width: 100%; text-align: center;" />
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 4px;">اجمالي الخصومات</label>
+                                    <input type="text" id="ncc-total-deductions" readonly class="form-control" value="0.00" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 700; color: #e11d48; padding: 8px 10px; border-radius: 6px; width: 100%; text-align: center;" />
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 4px;">صافي القيمة</label>
+                                    <div id="ncc-net-amount-display" style="background: #f0fdf4; border: 2px solid #86efac; font-weight: 800; font-size: 1.1rem; color: #16a34a; padding: 6px 10px; border-radius: 6px; width: 100%; text-align: center; font-family: monospace;">0.00 ج.م</div>
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 4px;">الحد الادنى للشحن</label>
+                                    <div id="ncc-min-val" style="background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600; color: #64748b; padding: 8px 10px; border-radius: 6px; width: 100%; text-align: center; font-family: monospace;">10.00 ج.م</div>
+                                </div>
                             </div>
-                            <strong id="ncc-net-amount-display" style="font-size: 1.6rem; font-family: monospace; font-weight: 800;">150.00 ج.م</strong>
+
+                            <!-- Replacement Options matching MEEDCO -->
+                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;">
+                                <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
+                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 700; color: #334155; margin: 0;">
+                                        <input type="checkbox" id="ncc-opt-same-card" style="width: 18px; height: 18px; accent-color: #059669;">
+                                        <span>إصدار على نفس الكارت (On Same Card)</span>
+                                    </label>
+                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 700; color: #9f1239; margin: 0;">
+                                        <input type="checkbox" id="ncc-opt-delay-debts" style="width: 18px; height: 18px; accent-color: #e11d48;">
+                                        <span>تأجيل سداد الديون والغرامات لهذه الشحنة فقط</span>
+                                    </label>
+                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 700; color: #334155; margin: 0;">
+                                        <input type="checkbox" id="ncc-opt-fire-charge" style="width: 18px; height: 18px; accent-color: #059669;">
+                                        <span>رسوم حرق الكارت</span>
+                                    </label>
+                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 700; color: #334155; margin: 0;">
+                                        <input type="checkbox" id="ncc-opt-time-adapt" style="width: 18px; height: 18px; accent-color: #059669;">
+                                        <span>تعديل وقت العداد</span>
+                                    </label>
+                                </div>
+                                <button type="button" id="btn-ncc-installments-modal" class="btn btn-sm" style="background: #ffffff; color: #dc2626; border: 1px solid #fca5a5; font-size: 0.84rem; font-weight: 700; padding: 5px 12px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                                    <span>جدولة وتأجيل الأقساط الشهرية ⏱️</span>
+                                </button>
+                            </div>
+
+                            <div style="display: flex; align-items: flex-start; gap: 10px;">
+                                <label style="font-size: 0.85rem; font-weight: 700; color: #334155; white-space: nowrap; margin-top: 6px;">ملاحظات:</label>
+                                <textarea id="ncc-notes" rows="2" class="form-control" placeholder="أدخل أي ملاحظات..." style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; font-size: 0.9rem; flex: 1; resize: vertical;"></textarea>
+                            </div>
                         </div>
 
-                        <!-- Execute Button -->
-                        <button type="button" id="btn-ncc-execute" class="btn primary" style="background: #059669; color: #fff; padding: 12px 20px; font-weight: 700; font-size: 1rem; border-radius: 8px; display: flex; justify-content: center; align-items: center; gap: 8px; cursor: pointer;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                            <span>إصدار الشحنة والكتابة على الكارت البديل</span>
-                        </button>
+                        <!-- Action Buttons -->
+                        <div style="display: flex; gap: 10px; align-items: flex-end; align-self: flex-end; padding-top: 10px;">
+                            <button type="button" id="btn-ncc-cancel" class="btn" style="background: #f1f5f9; color: #475569; font-weight: 700; font-size: 1rem; padding: 10px 22px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer;">إلغاء</button>
+                            <button type="button" id="btn-ncc-execute" class="btn primary" style="background: #059669; color: #fff; padding: 10px 26px; font-weight: 700; font-size: 1rem; border-radius: 8px; border: none; display: flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.3);">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                                <span>حفظ وإصدار الكارت البديل بشحن</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>

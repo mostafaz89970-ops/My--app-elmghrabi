@@ -2512,6 +2512,7 @@ async function getCustomerChargingDetailsLive(customerId) {
         const debtsDetails = (dRes && dRes.data && dRes.data.xmin) ? dRes.data.xmin : [];
         const fees = (fRes && fRes.data != null) ? Number(fRes.data || 0) : 0;
         const credits = (cRes && cRes.data) ? Number(cRes.data.total || 0) : 0;
+        const creditsDetails = (cRes && cRes.data && cRes.data.xmin) ? cRes.data.xmin : [];
         const abuses = (aRes && aRes.data) ? Number(aRes.data.totalAbuses || 0) : 0;
         const minCharge = (mRes && mRes.data != null) ? Number(mRes.data) : 10;
 
@@ -2523,6 +2524,7 @@ async function getCustomerChargingDetailsLive(customerId) {
                 debtsDetails,
                 fees,
                 credits,
+                creditsDetails,
                 abuses,
                 minCharge
             }
@@ -2588,11 +2590,14 @@ async function executeUcsCardWrite(operationUuid, generationType = 'g1') {
                     clearTimeout(timeout);
                     try { ws.close(); } catch(e) {}
                     resolve({ success: true, data: msg });
-                } else if (msg.event === 'error') {
+                } else if (msg.event === 'error' || msg.status === 'error') {
                     isDone = true;
                     clearTimeout(timeout);
                     try { ws.close(); } catch(e) {}
-                    resolve({ success: false, error: msg.error || 'خطأ أثناء كتابة الشريحة' });
+                    const errTxt = typeof msg.error === 'string'
+                        ? msg.error
+                        : (msg.error?.message || msg.message || (msg.error ? JSON.stringify(msg.error) : 'خطأ أثناء كتابة الشريحة'));
+                    resolve({ success: false, error: errTxt });
                 }
             } catch(e) {}
         };
@@ -2840,29 +2845,183 @@ async function clearSmartCardLive() {
 /**
  * Issue Replacement Card Without Charge (كارت بديل بدون شحن - بدل فاقد/تالف)
  */
-async function issueReplacementWithoutChargeLive(params) {
-    if (!params || !params.id) return { success: false, live: true, message: 'معرف المشترك مطلوب لإصدار كارت بديل' };
+/**
+ * Extract readable error message from MEEDCO API or ASP.NET validation responses.
+ */
+function extractMeedcoErrorMessage(res, fallback) {
+    if (!res) return fallback;
+    if (res.errorSupport?.title) return res.errorSupport.title;
+    if (res.message) return res.message;
+    if (res.errors && typeof res.errors === 'object') {
+        const parts = Object.entries(res.errors)
+            .flatMap(([k, v]) => Array.isArray(v) ? v.map(m => `${k}: ${m}`) : [`${k}: ${v}`])
+            .filter(Boolean);
+        if (parts.length > 0) return parts.join(' | ');
+    }
+    if (res.title) return res.title;
+    if (typeof res.raw === 'string' && res.raw.trim()) return res.raw.slice(0, 300);
+    return fallback;
+}
+
+/**
+ * Shared setup for replacement card operations (session check, physical card detect, CustomerMeterXmin).
+ */
+async function prepareReplacementOperation(params) {
     let authToken = getActiveAuthToken();
     if (!authToken) {
         try { await ensureValidSession(true); authToken = getActiveAuthToken(); } catch (_) {}
     }
     if (!authToken) {
-        return { success: false, live: false, message: 'لا توجد جلسة نشطة بالمنظومة المركزية' };
+        return { ok: false, live: false, message: 'لا توجد جلسة نشطة بالمنظومة المركزية' };
     }
+    const onSameCardFlag = Boolean(params.onSameCard);
+    const cardProbe = await detectAndOptionalReadForWrite({ readCard: onSameCardFlag });
+    if (!cardProbe || !cardProbe.ok) {
+        return { ok: false, live: true, message: cardProbe?.message || 'يرجى وضع الكارت على القارئ.' };
+    }
+
+    let rawXmin = params.customerMeterXmin ?? params.xminCustomerMeter ?? params.CustomerMeterXmin;
+    if ((rawXmin === undefined || rawXmin === null || rawXmin === '') && params.id) {
+        try {
+            const custDetails = await getCustomerDetailsLive(params.id);
+            if (custDetails && custDetails.success && custDetails.data) {
+                rawXmin = custDetails.data.xminCustomerMeter ?? custDetails.data.xmin ?? 0;
+            }
+        } catch (_) {}
+    }
+    const numXmin = Number(rawXmin);
+    const safeXmin = Number.isFinite(numXmin) && numXmin >= 0 ? Math.trunc(numXmin) : 0;
+
+    return {
+        ok: true,
+        onSameCardFlag,
+        genType: cardProbe.generationType || params.generationType || 'g1',
+        vendorId: cardProbe.vendorId || 3,
+        probeUuid: cardProbe.uuid || null,
+        customerMeterXmin: safeXmin
+    };
+}
+
+/**
+ * Detect card on UCS Reader before replacement API calls so we get real generation_type/vendor_id
+ * and fail fast before creating any transaction on MEEDCO if no card is present.
+ */
+async function detectAndOptionalReadForWrite({ readCard = false } = {}) {
+    let token = '';
+    try { token = await getUcsToken(false); } catch (_) {}
+
+    return new Promise((resolve) => {
+        let ws;
+        let settled = false;
+        const finish = (resObj) => {
+            if (settled) return;
+            settled = true;
+            try { ws && ws.close(); } catch (_) {}
+            resolve(resObj);
+        };
+
+        try {
+            ws = new WebSocket(WS_URL);
+        } catch (e) {
+            return resolve({ ok: false, message: 'خدمة قارئ الكروت UnifiedCardService غير متاحة على المنفذ 5001.' });
+        }
+
+        const timer = setTimeout(() => {
+            finish({ ok: false, message: 'انتهت مهلة فحص الكارت على القارئ.' });
+        }, 12000);
+
+        let detectedGenType = 'g1';
+        let detectedVendorId = 3;
+
+        ws.onopen = () => {
+            ws.send(JSON.stringify({ token: token || '', service: 'cards', event: 'detect' }));
+        };
+
+        ws.onmessage = (evt) => {
+            try {
+                const msg = JSON.parse(evt.data);
+                if (msg.event === 'detect') {
+                    if (msg.status === 'ok' || msg.detect) {
+                        const detectData = msg.detect || msg;
+                        detectedVendorId = detectData.vendor_id || 3;
+                        detectedGenType = detectData.generation_type || 'g1';
+                        if (detectData.card_type === 'control') {
+                            clearTimeout(timer);
+                            return finish({ ok: false, message: 'الكارت الموضوع على القارئ هو كارت تحكم وليس كارت مشترك.' });
+                        }
+                        if (readCard) {
+                            let driverPayload = 'eyJtZXRob2QiOjI2fQ==';
+                            if (detectedVendorId === 1) driverPayload = 'A'.repeat(304);
+                            else if (detectedVendorId === 3) driverPayload = 'eyJtZXRob2QiOjF9';
+                            ws.send(JSON.stringify({
+                                token: token || '',
+                                service: 'cards',
+                                event: 'read',
+                                read: { driver_payload: driverPayload }
+                            }));
+                        } else {
+                            clearTimeout(timer);
+                            return finish({ ok: true, generationType: detectedGenType, vendorId: detectedVendorId, uuid: null });
+                        }
+                    } else if (msg.status === 'no_card' || (msg.error && msg.error.code === 5104)) {
+                        clearTimeout(timer);
+                        return finish({ ok: false, message: 'يرجى وضع الكارت على قارئ البطاقات أولاً قبل الحفظ والإصدار.' });
+                    } else if (msg.status === 'error' || msg.error) {
+                        clearTimeout(timer);
+                        const errTxt = typeof msg.error === 'string'
+                            ? msg.error
+                            : (msg.error?.message || msg.message || 'تعذر قراءة الكارت من القارئ.');
+                        return finish({ ok: false, message: errTxt });
+                    }
+                } else if (msg.event === 'read') {
+                    clearTimeout(timer);
+                    const opUuid = (msg.status === 'ok' || msg.read?.operation_uuid)
+                        ? (msg.read ? msg.read.operation_uuid : msg.operation_uuid)
+                        : null;
+                    return finish({ ok: true, generationType: detectedGenType, vendorId: detectedVendorId, uuid: opUuid });
+                } else if (msg.event === 'error' || msg.status === 'error') {
+                    clearTimeout(timer);
+                    const errTxt = typeof msg.error === 'string'
+                        ? msg.error
+                        : (msg.error?.message || msg.message || 'خطأ في قارئ البطاقات.');
+                    return finish({ ok: false, message: errTxt });
+                }
+            } catch (_) {}
+        };
+
+        ws.onerror = () => {
+            clearTimeout(timer);
+            finish({ ok: false, message: 'تعذر الاتصال بخدمة قارئ الكروت الذكية (UCS 5001). تأكد من تشغيل البرنامج المساعد للقارئ.' });
+        };
+    });
+}
+
+/**
+ * Issue Replacement Card Without Charge (كارت بديل بدون شحن - بدل فاقد/تالف)
+ */
+async function issueReplacementWithoutChargeLive(params) {
+    if (!params || !params.id) return { success: false, live: true, message: 'معرف المشترك مطلوب لإصدار كارت بديل' };
     try {
+        const prep = await prepareReplacementOperation(params);
+        if (!prep.ok) {
+            return { success: false, live: prep.live, message: prep.message };
+        }
+        const cleanReceipt = String(params.recieptNumber || '').replace(/\D+/g, '') || String(Date.now()).slice(-6);
+
         const payload = {
             cardType: 1, // client
             id: params.id,
             isInitalize: 4, // NewCardWithoutCharge
-            onSameCard: params.onSameCard !== undefined ? Boolean(params.onSameCard) : true,
-            recieptNumber: params.recieptNumber || String(Date.now()).slice(-6),
-            generationType: params.generationType || 'g1',
-            uuid: params.uuid || null,
-            customerMeterXmin: params.customerMeterXmin || null
+            onSameCard: prep.onSameCardFlag,
+            recieptNumber: cleanReceipt,
+            generationType: prep.genType,
+            uuid: params.uuid || prep.probeUuid || null,
+            customerMeterXmin: prep.customerMeterXmin
         };
 
         const res = await apiMeedcoRequest('/CustomerMeterTransaction/ReplacementWithoutCharge', 'POST', payload);
-        if (res && (res.data || res.status === 200 || res.status === 202)) {
+        const apiOk = Boolean(res && res.data && (!res.status || res.status === 200 || res.status === 202));
+        if (apiOk) {
             const rawUuid = res.data?.uuid || '';
             const chargeId = res.data?.chargeId || res.data?.id || null;
             const cardId = res.data?.cardId || chargeId || ('REP-' + Date.now().toString().slice(-6));
@@ -2870,7 +3029,7 @@ async function issueReplacementWithoutChargeLive(params) {
 
             let physicalWriteRes = null;
             if (opUuids.length > 0) {
-                physicalWriteRes = await executeUcsCardWrite(opUuids[0], params.generationType || 'g1');
+                physicalWriteRes = await executeUcsCardWrite(opUuids[0], prep.genType);
                 if (physicalWriteRes && !physicalWriteRes.success) {
                     return {
                         success: false,
@@ -2879,7 +3038,7 @@ async function issueReplacementWithoutChargeLive(params) {
                     };
                 }
                 if (opUuids.length > 1) {
-                    await executeUcsCardWrite(opUuids[1], params.generationType || 'g1');
+                    await executeUcsCardWrite(opUuids[1], prep.genType);
                 }
             }
 
@@ -2897,7 +3056,7 @@ async function issueReplacementWithoutChargeLive(params) {
         return {
             success: false,
             live: true,
-            message: res?.message || res?.errorSupport?.title || 'تعذر إصدار الكارت البديل عبر الخادم.'
+            message: extractMeedcoErrorMessage(res, 'تعذر إصدار الكارت البديل عبر الخادم.')
         };
     } catch (err) {
         return { success: false, live: true, message: err.message };
@@ -2909,47 +3068,45 @@ async function issueReplacementWithoutChargeLive(params) {
  */
 async function issueReplacementWithChargeLive(params) {
     if (!params || !params.id) return { success: false, live: true, message: 'بيانات المشترك غير مكتملة' };
-    let authToken = getActiveAuthToken();
-    if (!authToken) {
-        try { await ensureValidSession(true); authToken = getActiveAuthToken(); } catch (_) {}
-    }
-    if (!authToken) {
-        return { success: false, live: false, message: 'لا توجد جلسة نشطة بالمنظومة المركزية' };
-    }
     try {
+        const prep = await prepareReplacementOperation(params);
+        if (!prep.ok) {
+            return { success: false, live: prep.live, message: prep.message };
+        }
+
         let pTypeId = Number(params.paymentTypeId) || 37;
         if (pTypeId === 1) pTypeId = 37;
-        const onSameCardFlag = params.onSameCard !== undefined ? Boolean(params.onSameCard) : true;
 
         const payload = {
             cardType: 1,
             id: params.id,
             isInitalize: 3, // NewCardCharge
-            onSameCard: onSameCardFlag,
-            OnSameCard: onSameCardFlag,
+            onSameCard: prep.onSameCardFlag,
+            OnSameCard: prep.onSameCardFlag,
             rechargeAmount: Number(params.rechargeAmount) || 0,
             paymentTypeId: pTypeId,
             isDebitsDelay: Boolean(params.isDebitsDelay),
             isAddCardFireCharge: Boolean(params.isAddCardFireCharge),
             isAddCardTimeAdapt: Boolean(params.isAddCardTimeAdapt),
-            generationType: params.generationType || 'g1',
+            generationType: prep.genType,
             netPrice: Number(params.netPrice) || Number(params.rechargeAmount) || 0,
             paymentTypeChequeIds: params.paymentTypeChequeIds || [],
             ChequesXmin: params.ChequesXmin || [],
             DebtsXmin: params.DebtsXmin || [],
             CreditsXmin: params.CreditsXmin || [],
-            CustomerMeterXmin: params.customerMeterXmin || null
+            CustomerMeterXmin: prep.customerMeterXmin
         };
 
         const res = await apiMeedcoRequest('/CustomerMeterTransaction/Write', 'POST', payload);
-        if (res && (res.data || res.status === 200 || res.status === 4)) {
+        const apiOk = Boolean(res && res.data && (!res.status || res.status === 200 || res.status === 4));
+        if (apiOk) {
             const rawUuid = res.data?.uuid || '';
             const chargeId = res.data?.chargeId || res.data?.id || ('REP-CHG-' + Date.now().toString().slice(-6));
             const opUuids = String(rawUuid).split(',').map(s => s.trim()).filter(Boolean);
 
             let physicalWriteRes = null;
             if (opUuids.length > 0) {
-                physicalWriteRes = await executeUcsCardWrite(opUuids[0], params.generationType || 'g1');
+                physicalWriteRes = await executeUcsCardWrite(opUuids[0], prep.genType);
                 if (physicalWriteRes && !physicalWriteRes.success) {
                     return {
                         success: false,
@@ -2958,7 +3115,7 @@ async function issueReplacementWithChargeLive(params) {
                     };
                 }
                 if (opUuids.length > 1) {
-                    await executeUcsCardWrite(opUuids[1], params.generationType || 'g1');
+                    await executeUcsCardWrite(opUuids[1], prep.genType);
                 }
             }
 
@@ -2983,7 +3140,7 @@ async function issueReplacementWithChargeLive(params) {
         return {
             success: false,
             live: true,
-            message: res?.message || res?.errorSupport?.title || 'تعذر إصدار الكارت البديل بشحن عبر خادم المنظومة.'
+            message: extractMeedcoErrorMessage(res, 'تعذر إصدار الكارت البديل بشحن عبر خادم المنظومة.')
         };
     } catch (err) {
         return { success: false, live: true, message: err.message };
@@ -3152,13 +3309,15 @@ async function searchCustomerLive(term) {
 
     // 0. Direct GUID lookup if customerId was supplied directly
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q)) {
-        try {
-            const full = await getCustomerDetailsLive(q);
-            if (full && full.data) {
-                customerId = q;
-                customer = full.data;
-            }
-        } catch (e) {}
+        const chg = await getCustomerChargingDetailsLive(q);
+        if (chg && chg.success && chg.customer) {
+            return {
+                success: true,
+                customer: chg.customer,
+                financials: chg.financials,
+                message: `تم جلب بيانات المشترك بنجاح: ${chg.customer.name || chg.customer.customerName}`
+            };
+        }
     }
 
     // 1. Search by Meter Chassis Number (/Customer/GetCustomerByMeterNumber/{q})
@@ -3167,12 +3326,16 @@ async function searchCustomerLive(term) {
             const mRes = await apiMeedcoRequest('/Customer/GetCustomerByMeterNumber/' + encodeURIComponent(q), 'GET');
             if (mRes && mRes.data && (mRes.data.customerId || mRes.data.id)) {
                 customerId = mRes.data.customerId || mRes.data.id;
-                const full = await getCustomerDetailsLive(customerId);
-                if (full && full.data) {
-                    customer = full.data;
-                } else {
-                    customer = mRes.data;
+                const chg = await getCustomerChargingDetailsLive(customerId);
+                if (chg && chg.success && chg.customer) {
+                    return {
+                        success: true,
+                        customer: chg.customer,
+                        financials: chg.financials,
+                        message: `تم جلب بيانات المشترك بنجاح: ${chg.customer.name || chg.customer.customerName}`
+                    };
                 }
+                customer = mRes.data;
             }
         } catch (e) {
             console.warn('Live search by meter number notice:', e.message);
@@ -3200,15 +3363,20 @@ async function searchCustomerLive(term) {
                     const match = allRes.data.result.find(x =>
                         String(x.code || '').trim() === q ||
                         String(x.meterNumber || '').trim() === q ||
+                        String(x.oldCode || '').trim() === q ||
                         String(x.nationalId || '').trim() === q ||
                         String(x.codeNumber || '').trim() === q
                     ) || allRes.data.result[0];
                     customerId = match.id || match.customerId;
                     if (customerId) {
-                        const full = await getCustomerDetailsLive(customerId);
-                        if (full && full.data) {
-                            customer = full.data;
-                            break;
+                        const chg = await getCustomerChargingDetailsLive(customerId);
+                        if (chg && chg.success && chg.customer) {
+                            return {
+                                success: true,
+                                customer: chg.customer,
+                                financials: chg.financials,
+                                message: `تم جلب بيانات المشترك بنجاح: ${chg.customer.name || chg.customer.customerName}`
+                            };
                         }
                     }
                     customer = match;
