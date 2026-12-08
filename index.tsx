@@ -10730,60 +10730,36 @@ const handlePrintJudicialControlDetails = () => {
                     const isMeedcoId = typeof move.id === 'string' && move.id.length > 20;
 
                     showChargingReceiptModal({
-
                         chargeId: isMeedcoId ? move.id : null,
-
+                        customerId: cust.id || null,
                         id: move.recieptNumber || ('CHG-' + move.id),
-
                         date: move.moveDate ? String(move.moveDate).split('T')[0].replace(/-/g, '/') : new Date().toLocaleDateString('ar-EG'),
-
                         time: move.moveDate && String(move.moveDate).includes('T') ? String(move.moveDate).split('T')[1].slice(0, 8) : new Date().toLocaleTimeString('ar-EG'),
-
                         customerName: cust.name,
-
                         customerCode: cust.code,
-
+                        customerType: cust.customerTypeName || '-',
                         meterNumber: move.meterNumber || meterNum,
-
+                        meterModel: cust.meterModel || '-',
                         accountReference: cust.accountNumberCustomerFormatted || (typeof cust.accountNumberCustomer === 'string' ? cust.accountNumberCustomer : '-'),
-
                         address: cust.address || '-',
-
                         nationalId: cust.nationalId || '-',
-
                         unitNationalId: cust.unitNationalId || '-',
-
-                        activityName: cust.activityName || 'استخدامات منزلية',
-
-                        placeDescription: cust.placeDescription || 'شقة',
-
+                        activityName: cust.activityName || '-',
+                        placeDescription: cust.placeDescription || '-',
                         chargeAmount: gross.toFixed(2),
-
-                        fees: move.fees !== undefined ? move.fees : 0.05,
-
-                        cleaningFee: move.cleaningFee !== undefined ? move.cleaningFee : 10,
-
-                        penalties: 0,
-
-                        downPayment: 0,
-
-                        debtInstallment: move.debtInstallment || 0,
-
-                        debtsRemaining: move.debtsRemaining || 0,
-
-                        debtsDeducted: move.debtsDeducted || 0,
-
+                        fees: move.fees ?? 0,
+                        cleaningFee: move.cleaningFee ?? 0,
+                        penalties: move.abuse ?? 0,
+                        downPayment: move.credit ?? 0,
+                        debtInstallment: move.debtInstallment ?? move.debit ?? 0,
+                        debtsRemaining: move.debtsRemaining ?? 0,
+                        debtsDeducted: move.debtsDeducted ?? move.debit ?? 0,
                         deductions: '0.00',
-
-                        netCredited: gross.toFixed(2),
-
-                        netCollected: (gross + (move.debtInstallment || 0)).toFixed(2),
-
-                        paymentMethod: move.paymentMethod || 'نقدى',
-
-                        collectorName: move.changerName || 'احمد نجيب صالح',
-
-                        printerName: loggedInUser?.fullName || 'سناء عبدالستار عبدالعزيز',
+                        netCredited: (move.netCharge ?? gross).toFixed(2),
+                        netCollected: gross.toFixed(2),
+                        paymentMethod: move.paymentMethod || move.changeType || 'نقدى',
+                        collectorName: move.changerName || '-',
+                        printerName: loggedInUser?.fullName || '-',
 
                         sectorName: cust.sectorName || 'المنيا شمال',
 
@@ -11988,7 +11964,7 @@ const handlePrintJudicialControlDetails = () => {
                             <td style="padding: 8px;"><span style="background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 10px; font-size: 0.78rem; font-weight: 700;">${statusStr}</span></td>
                             <td style="padding: 8px;"><span style="background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700;">${typeStr}</span></td>
                             <td style="padding: 8px;">
-                                <button type="button" class="btn btn-sm btn-print-astat-receipt" data-move-id="${rowId}" data-charge-val="${priceVal}" data-rec-no="${recNo === '-' ? '' : recNo}" data-date="${dtStr}" data-type="${typeStr}" data-cashier="${userStr}" style="background: #0284c7; color: #fff; border: none; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                                <button type="button" class="btn btn-sm btn-print-astat-receipt" data-tx-idx="${idx}" data-move-id="${rowId}" data-charge-val="${priceVal}" data-rec-no="${recNo === '-' ? '' : recNo}" data-date="${dtStr}" data-type="${typeStr}" data-cashier="${userStr}" style="background: #0284c7; color: #fff; border: none; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
                                     <span>إيصال</span>
                                 </button>
                             </td>
@@ -11998,15 +11974,50 @@ const handlePrintJudicialControlDetails = () => {
 
                 pTbody.querySelectorAll('.btn-print-astat-receipt').forEach(btn => {
                     btn.addEventListener('click', () => {
+                        const txIdx = Number(btn.getAttribute('data-tx-idx') ?? -1);
+                        const tx = (txIdx >= 0 && txRows[txIdx]) ? txRows[txIdx] : {};
                         const moveId = btn.getAttribute('data-move-id') || '';
-                        const chargeVal = btn.getAttribute('data-charge-val') || '0';
-                        const recNo = btn.getAttribute('data-rec-no') || '';
-                        const moveDate = btn.getAttribute('data-date') || '';
-                        const chargeType = btn.getAttribute('data-type') || 'شحن كارت';
-                        const cashierName = btn.getAttribute('data-cashier') || loggedInUser?.fullName || '-';
+                        const chargeVal = Number(btn.getAttribute('data-charge-val') || tx.price || 0);
+                        const recNo = btn.getAttribute('data-rec-no') || cleanStr(tx.chargeNumber, '-');
+                        const moveDate = btn.getAttribute('data-date') || fmtDateTime(tx.chargeDate);
+                        const chargeType = btn.getAttribute('data-type') || cleanStr(tx.chargeType, 'نقدي');
+                        const cashierName = btn.getAttribute('data-cashier') || cleanStr(tx.userName, loggedInUser?.fullName || '-');
+                        const isGuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(moveId);
+                        const remDebts = Array.isArray(pd.customerDebitsDatas)
+                            ? pd.customerDebitsDatas.reduce((s: number, d: any) => s + Number(d.remainAmount || 0), 0)
+                            : 0;
 
-                        const url = `http://127.0.0.1:5002/api/customer/receipt-pdf?chargeId=${encodeURIComponent(moveId)}&val=${encodeURIComponent(chargeVal)}&meter=${encodeURIComponent(meterNum === '-' ? '' : meterNum)}&name=${encodeURIComponent(cleanStr(cr.name ?? cust.name, ''))}&receiptNo=${encodeURIComponent(recNo)}&date=${encodeURIComponent(moveDate)}&type=${encodeURIComponent(chargeType)}&cashier=${encodeURIComponent(cashierName)}`;
-                        window.open(url, '_blank');
+                        showChargingReceiptModal({
+                            chargeId: isGuid ? moveId : null,
+                            customerId: cust.id || null,
+                            id: recNo && recNo !== '-' ? recNo : moveId,
+                            date: moveDate,
+                            customerName: cleanStr(cr.name ?? cust.name),
+                            customerCode: cleanStr(cr.code ?? cust.code),
+                            customerType: cleanStr(cr.customerType ?? cust.customerTypeName),
+                            meterNumber: meterNum,
+                            meterModel: cleanStr(cr.meterId ?? cust.meterModel),
+                            accountReference: accRef,
+                            address: cleanStr(cr.address ?? cust.address),
+                            unitNationalId: cleanStr(cr.unitNationalId ?? cust.unitNationalId),
+                            activityName: cleanStr(cr.activityName ?? cust.activityName),
+                            placeDescription: cleanStr(cr.placeDescription ?? cust.placeDescriptionName),
+                            publicAdministrationName: cleanStr(cr.publicAdministrationName ?? cust.publicAdministrationName),
+                            subAdministrationName: cleanStr(cr.subAdministrationName ?? cust.subAdministrationName),
+                            chargeAmount: chargeVal.toFixed(2),
+                            fees: Number(tx.fees ?? 0),
+                            penalties: Number(tx.abuse ?? 0),
+                            downPayment: Number(tx.credit ?? 0),
+                            cleaningFee: 0,
+                            debtInstallment: Number(tx.debit ?? 0),
+                            debtsDeducted: Number(tx.debit ?? 0),
+                            debtsRemaining: remDebts,
+                            netCredited: Number(tx.netCharge ?? chargeVal).toFixed(2),
+                            netCollected: chargeVal.toFixed(2),
+                            paymentMethod: chargeType,
+                            collectorName: cashierName,
+                            printerName: loggedInUser?.fullName || cashierName
+                        });
                     });
                 });
             }
@@ -39591,26 +39602,37 @@ const handlePrintJudicialControlDetails = () => {
 
             showChargingReceiptModal({
                 id: writeRes?.chargeId || ('CHG-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.floor(1000 + Math.random() * 9000)),
+                chargeId: (writeRes?.chargeId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(writeRes.chargeId))) ? String(writeRes.chargeId) : undefined,
+                customerId: currentChargingCustomer.id || undefined,
                 date: new Date().toLocaleDateString('ar-EG'),
                 time: new Date().toLocaleTimeString('ar-EG'),
                 customerName: currentChargingCustomer.name,
                 customerCode: currentChargingCustomer.code,
+                customerType: currentChargingCustomer.customerTypeName || '-',
                 meterNumber: currentChargingCustomer.meterNumber,
+                meterModel: currentChargingCustomer.meterModel || '-',
                 accountReference: currentChargingCustomer.accountNumberReferenceCustomer || '-',
                 address: currentChargingCustomer.address || '-',
                 nationalId: currentChargingCustomer.nationalId || '-',
+                unitNationalId: currentChargingCustomer.unitNationalId || '-',
+                sectorName: currentChargingCustomer.sectorName || undefined,
+                publicAdministrationName: currentChargingCustomer.publicAdministrationName || undefined,
+                subAdministrationName: currentChargingCustomer.subAdministrationName || undefined,
+                placeDescription: currentChargingCustomer.placeDescriptionName || '-',
                 slice: currentChargingCustomer.consumptionSlice || 'الشريحة الأولى',
-                activityName: currentChargingCustomer.activityName || 'منزلي كودي',
+                activityName: currentChargingCustomer.activityName || '-',
                 sequence: String(nextSeq),
                 chargeAmount: grossCharge.toFixed(2),
                 fees: feesAmt,
                 cleaningFee: cleaningFee,
                 debtsDeducted: debtsAmt,
+                debtsRemaining: Number((currentChargingFinancials as any)?.remainingDebts ?? Math.max(0, (currentChargingFinancials?.debts || 0) - debtsAmt)),
                 deductions: (grossCharge - rechargeAmount + (rechargeAmount - netCollected)).toFixed(2),
                 netCredited: rechargeAmount.toFixed(2),
                 netCollected: netCollected.toFixed(2),
                 paymentMethod: payMethod,
-                collectorName: loggedInUser?.fullName || 'مسؤول الشحن'
+                collectorName: loggedInUser?.fullName || 'مسؤول الشحن',
+                printerName: loggedInUser?.fullName || 'مسؤول الشحن'
             });
 
 
@@ -39684,791 +39706,449 @@ const handlePrintJudicialControlDetails = () => {
 
 
     const generateStandardChargingReceiptHTML = (data: any): string => {
-
         const headerInfo = getDynamicReceiptHeader(data.collectorName);
-
         const sector = data.sectorName || headerInfo.sector || 'المنيا شمال';
-
         const generalAdmin = data.publicAdministrationName || headerInfo.branchName || 'بنى مزار شرق';
-
         const subAdmin = data.subAdministrationName || headerInfo.branchName || 'بنى مزار شرق';
-
         const netCredited = Number(data.netCredited || data.chargeAmount || 0);
-
         const netCollected = Number(data.netCollected || data.chargeAmount || 0);
-
-
+        const feesAmt = Number(data.fees || 0);
+        const penaltiesAmt = Number(data.penalties || 0);
+        const downPaymentAmt = Number(data.downPayment || 0);
+        const cleaningAmt = Number(data.cleaningFee || 0);
+        const debtInstallment = Number(data.debtInstallment ?? data.debtsDeducted ?? 0);
+        const debtsRemaining = Number(data.debtsRemaining || 0);
+        const printer = data.printerName || loggedInUser?.fullName || '-';
+        const collector = data.collectorName || '-';
+        const nowPrint = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(/-/g, '/');
+        const accRef = String(data.accountReference || '-');
+        const accParts = accRef !== '-' ? accRef.split('/') : [];
+        const tafqeetStr = data.tafqeet || tafqeetNumber(netCollected > 0 ? netCollected : netCredited);
 
         return `<!DOCTYPE html>
-
 <html lang="ar" dir="rtl">
-
 <head>
-
     <meta charset="UTF-8">
-
-    <title>إيصال سداد شحن - ${data.id}</title>
-
+    <title>فاتورة شحن العداد المدفوع مقدما - ${data.id}</title>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800;900&display=swap" rel="stylesheet">
-
     <style>
-
         @page { size: A4 portrait; margin: 10mm; }
-
         * { box-sizing: border-box; }
-
-        body { font-family: 'Tajawal', Arial, sans-serif; background: #fff; color: #000; margin: 0; padding: 20px; font-size: 14px; line-height: 1.5; direction: rtl; }
-
-        .receipt-card { max-width: 650px; margin: 0 auto; background: #fff; }
-
-        .top-cyshield { text-align: center; border-bottom: 2px solid #000; padding-bottom: 4px; margin-bottom: 12px; font-weight: 800; font-size: 14px; }
-
-        .official-header { text-align: center; margin-bottom: 16px; font-weight: 900; line-height: 1.6; }
-
-        .sec-title { font-weight: 900; font-size: 15px; margin-bottom: 5px; text-align: center; }
-
-        .meedco-table { width: 100%; border-collapse: collapse; border: 1px solid #94a3b8; margin-bottom: 16px; font-size: 13.5px; }
-
-        .meedco-table td { padding: 6px 12px; border: 1px solid #cbd5e1; }
-
-        .meedco-table td.lbl { width: 38%; font-weight: 700; background: #f8fafc; }
-
-        .meedco-table td.val { text-align: center; font-weight: 800; }
-
-        .bottom-cyshield { text-align: center; border-top: 1px solid #000; padding-top: 6px; margin-top: 14px; font-weight: 800; font-size: 12px; }
-
-        @media print {
-
-            body { padding: 0 !important; }
-
-        }
-
+        body { font-family: 'Tajawal', Arial, sans-serif; background: #fff; color: #000; margin: 0; padding: 14px; font-size: 12px; direction: rtl; }
+        .top-strip { display: flex; justify-content: space-between; border-bottom: 1.5px solid #000; padding-bottom: 4px; margin-bottom: 10px; font-weight: 800; font-size: 11px; }
+        .hdr-grid { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; font-weight: 800; line-height: 1.55; }
+        .inv-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; font-size: 11.5px; }
+        .inv-table th, .inv-table td { border: 1px solid #000; padding: 4px 6px; text-align: center; }
+        .inv-table th { background: #f8fafc; font-weight: 900; }
+        .lbl-cell { background: #f8fafc; font-weight: 800; text-align: right !important; }
+        .sigs { display: flex; justify-content: space-between; margin: 16px 8px 8px; font-weight: 800; font-size: 12px; }
+        .stamp-note { text-align: center; font-size: 12px; font-weight: 700; color: #475569; margin: 12px 0; }
+        .btm-strip { display: flex; justify-content: space-between; border-top: 1px solid #000; padding-top: 4px; margin-top: 18px; font-size: 11px; font-weight: 800; }
+        @media print { body { padding: 0 !important; } }
     </style>
-
 </head>
-
 <body>
-
-    <div class="receipt-card">
-
-        <div class="top-cyshield">تم التطوير بواسطة CyShield</div>
-
-
-
-        <div class="official-header">
-
-            <div style="font-size: 19px;">الشركة القابضة لكهرباء مصر</div>
-
-            <div style="font-size: 18px;">شركة مصر الوسطى لتوزيع الكهرباء</div>
-
-            <div style="font-size: 15px;">قطاع : ${sector}</div>
-
-            <div style="font-size: 15px;">ادارة عامة : ${generalAdmin}</div>
-
-            <div style="font-size: 15px;">ادارة فرعية : ${subAdmin}</div>
-
-            <div style="font-size: 15px; margin-top: 4px;">التسجيل الضريبي : 857-556384</div>
-
+    <div class="top-strip"><span>تم التطوير بواسطة CyShield</span><span>القائم بالطباعة : ${printer}</span><span>${nowPrint}</span></div>
+    <div class="hdr-grid">
+        <div style="text-align:right;">
+            <div style="font-size:14px;font-weight:900;">الشركة القابضة لكهرباء مصر</div>
+            <div style="font-size:13px;font-weight:900;">شركة مصر الوسطى لتوزيع الكهرباء</div>
+            <div>قطاع : ${sector}</div>
+            <div>ادارة عامة : ${generalAdmin}</div>
+            <div>ادارة فرعية : ${subAdmin}</div>
         </div>
-
-
-
-        <div class="sec-title">بيانات المشترك</div>
-
-        <table class="meedco-table">
-
-            <tbody>
-
-                <tr><td class="lbl">مرجع الحساب</td><td class="val" style="font-family: monospace;">${data.accountReference || '-'}</td></tr>
-
-                <tr><td class="lbl">رقم المشترك</td><td class="val" style="font-family: monospace;">${data.customerCode || '-'}</td></tr>
-
-                <tr><td class="lbl">اسم المشترك</td><td class="val">${data.customerName || '-'}</td></tr>
-
-                <tr><td class="lbl">نوع النشاط</td><td class="val">${data.activityName || 'استخدامات منزلية'}</td></tr>
-
-                <tr><td class="lbl">وصف المكان</td><td class="val">${data.placeDescription || 'شقة'}</td></tr>
-
-                <tr><td class="lbl">رقم العداد</td><td class="val" style="font-family: monospace;">${data.meterNumber || '-'}</td></tr>
-
-                <tr><td class="lbl">العنوان</td><td class="val">${data.address || '-'}</td></tr>
-
-                <tr><td class="lbl">الرقم القومي العقاري</td><td class="val">${data.unitNationalId || '-'}</td></tr>
-
-            </tbody>
-
-        </table>
-
-
-
-        <div class="sec-title">تفاصيل عملية الشحن</div>
-
-        <table class="meedco-table">
-
-            <tbody>
-
-                <tr><td class="lbl">التاريخ</td><td class="val">${data.date || '-'}</td></tr>
-
-                <tr><td class="lbl">رقم السداد</td><td class="val" style="font-family: monospace;">${data.id || '-'}</td></tr>
-
-                <tr><td class="lbl">القائم بالشحن</td><td class="val">${data.collectorName || 'احمد نجيب صالح'}</td></tr>
-
-                <tr><td class="lbl">القائم بالطباعة</td><td class="val">${data.printerName || loggedInUser?.fullName || 'سناء عبدالستار عبدالعزيز'}</td></tr>
-
-                <tr><td class="lbl">الرسوم</td><td class="val" style="font-family: monospace;">${Number(data.fees || 0.05).toFixed(2)}</td></tr>
-
-                <tr><td class="lbl">الغرامات</td><td class="val" style="font-family: monospace;">${Number(data.penalties || 0).toFixed(2)}</td></tr>
-
-                <tr><td class="lbl">قيمة الدفعة</td><td class="val" style="font-family: monospace;">${Number(data.downPayment || 0).toFixed(2)}</td></tr>
-
-                <tr><td class="lbl">رسوم النظافة</td><td class="val" style="font-family: monospace;">${Number(data.cleaningFee || 10).toFixed(2)}</td></tr>
-
-                <tr><td class="lbl">نوع السداد</td><td class="val">${data.paymentMethod || 'نقدى'}</td></tr>
-
-                <tr><td class="lbl">قسط المديونية</td><td class="val" style="font-family: monospace;">${Number(data.debtInstallment || data.debtsDeducted || 0).toFixed(2)}</td></tr>
-
-                <tr><td class="lbl">المديونيات المتبقية</td><td class="val" style="font-family: monospace;">${Number(data.debtsRemaining || 0).toFixed(2)}</td></tr>
-
-                <tr style="background: #f0fdf4;"><td class="lbl" style="font-weight: 800; font-size: 14px;">صافي الشحنة</td><td class="val" style="color: #166534; font-size: 16px; font-weight: 900; font-family: monospace;">${netCredited.toFixed(2)}</td></tr>
-
-                <tr style="background: #eff6ff;"><td class="lbl" style="font-weight: 900; font-size: 15px;">المطلوب (المسدد نقداً)</td><td class="val" style="color: #1e40af; font-size: 17px; font-weight: 900; font-family: monospace;">${netCollected.toFixed(2)}</td></tr>
-
-            </tbody>
-
-        </table>
-
-
-
-        <div class="bottom-cyshield">تم التطوير بواسطة CyShield</div>
-
+        <div style="text-align:center;flex:1;">
+            <div>التسجيل الضريبي : 857-556384</div>
+            <div style="font-size:15px;font-weight:900;">فاتورة شحن العداد المدفوع مقدما</div>
+            <div>كود المشترك / ${data.customerCode || '-'}</div>
+            <div>نوع المشترك / ${data.customerType || '-'}</div>
+        </div>
+        <div style="min-width:90px;text-align:left;padding-top:26px;font-weight:800;">ايصال رئيسي</div>
     </div>
-
+    <table class="inv-table">
+        <tr>
+            <th>صافي الشحن</th><th>رقم الايصال</th><th>نوع السداد</th>
+            <th>فرعي</th><th>حساب</th><th>يومية</th><th>منطقة</th><th>هندسة</th><th>ادارة</th>
+        </tr>
+        <tr>
+            <td style="font-weight:900;">${netCredited.toFixed(2)}</td>
+            <td style="font-family:monospace;font-weight:800;">${data.id || '-'}</td>
+            <td style="font-weight:800;">${data.paymentMethod || 'نقدى'}</td>
+            <td>${accParts[4] ?? ''}</td><td>${accParts[3] ?? ''}</td><td>${accParts[2] ?? ''}</td><td>${accParts[1] ?? ''}</td><td></td><td>${accParts[0] ?? ''}</td>
+        </tr>
+        <tr>
+            <td class="lbl-cell">رسم اذاعة</td><td style="font-family:monospace;">0.0</td>
+            <td colspan="7" rowspan="6" style="text-align:right;padding:8px 12px;font-weight:800;line-height:1.75;vertical-align:middle;">
+                <div>الاسم/ ${data.customerName || '-'}</div>
+                <div>العنوان/ ${data.address || '-'}</div>
+                <div>المنطقة/ ${subAdmin}</div>
+                <div style="font-size:10px;color:#475569;margin-top:2px;">مرجع الحساب: ${accRef} | رقم المشترك: ${data.customerCode || '-'}</div>
+            </td>
+        </tr>
+        <tr><td class="lbl-cell">رسم محافظة</td><td style="font-family:monospace;">0.0</td></tr>
+        <tr><td class="lbl-cell">دمغة عقد</td><td style="font-family:monospace;">0.0</td></tr>
+        <tr><td class="lbl-cell">رسوم نظافه</td><td style="font-family:monospace;">${cleaningAmt.toFixed(2)}</td></tr>
+        <tr><td class="lbl-cell">ديون نظافه</td><td style="font-family:monospace;">0.00</td></tr>
+        <tr><td class="lbl-cell">دين عداد</td><td style="font-family:monospace;">0</td></tr>
+        <tr>
+            <td class="lbl-cell">اجمالي الرسوم</td><td style="font-family:monospace;">${feesAmt.toFixed(2)}</td>
+            <td colspan="2" class="lbl-cell">وصف المكان</td><td colspan="5" style="font-weight:800;">${data.placeDescription || '-'}</td>
+        </tr>
+        <tr>
+            <td class="lbl-cell">قيمة الدفعة</td><td style="font-family:monospace;">${downPaymentAmt.toFixed(2)}</td>
+            <td colspan="2" class="lbl-cell">نوع النشاط</td><td colspan="5" style="font-weight:800;">${data.activityName || '-'}</td>
+        </tr>
+        <tr>
+            <td class="lbl-cell">قسط المديونية / ديون</td><td style="font-family:monospace;">${debtInstallment.toFixed(2)}</td>
+            <td colspan="2" class="lbl-cell">نوع العداد</td><td colspan="5" style="font-weight:800;">${data.meterModel || '-'}</td>
+        </tr>
+        <tr>
+            <td class="lbl-cell">غرامات / تلاعب</td><td style="font-family:monospace;">${penaltiesAmt.toFixed(2)}</td>
+            <td colspan="2" class="lbl-cell">رقم العداد</td><td colspan="5" style="font-family:monospace;font-weight:800;">${data.meterNumber || '-'}</td>
+        </tr>
+        <tr>
+            <td class="lbl-cell">المديونيات المتبقية</td><td style="font-family:monospace;">${debtsRemaining.toFixed(2)}</td>
+            <td colspan="2" class="lbl-cell">الرقم القومي العقاري</td><td colspan="5" style="font-family:monospace;">${data.unitNationalId || '-'}</td>
+        </tr>
+        <tr style="background:#f1f5f9;">
+            <td class="lbl-cell" style="font-weight:900;">اجمالي المدفوع</td>
+            <td style="font-family:monospace;font-size:13px;font-weight:900;">${netCollected.toFixed(2)}</td>
+            <td colspan="7" style="font-weight:900;">${tafqeetStr} جنيهاً مصرياً لا غير</td>
+        </tr>
+    </table>
+    <div class="sigs">
+        <div>القائم بالشحن: ${collector} &nbsp;&nbsp;|&nbsp;&nbsp; تاريخ الشحن: ${data.date || '-'}</div>
+        <div>القائم بالطباعة: ${printer} &nbsp;&nbsp;|&nbsp;&nbsp; تاريخ الطباعة: ${nowPrint}</div>
+    </div>
+    <div class="stamp-note">لا يعتد بايصال الشحن بدون ختم الشركة</div>
+    <div class="btm-strip"><span>تم التطوير بواسطة CyShield</span><span>شركة مصر الوسطى لتوزيع الكهرباء</span><span>صفحة 1 من 1</span></div>
 </body>
-
 </html>`;
-
     };
-
-
 
     const generateThermalChargingReceiptHTML = (data: any, paperWidth: number = 80): string => {
-
         const isBig = paperWidth === 80;
-
         const wrapWidth = isBig ? '72mm' : '52mm';
-
         const headerInfo = getDynamicReceiptHeader(data.collectorName);
-
         const sector = data.sectorName || headerInfo.sector || 'المنيا شمال';
-
         const generalAdmin = data.publicAdministrationName || headerInfo.branchName || 'بنى مزار شرق';
-
         const subAdmin = data.subAdministrationName || headerInfo.branchName || 'بنى مزار شرق';
-
         const netCredited = Number(data.netCredited || data.chargeAmount || 0);
-
         const netCollected = Number(data.netCollected || data.chargeAmount || 0);
-
-
+        const feesAmt = Number(data.fees || 0);
+        const penaltiesAmt = Number(data.penalties || 0);
+        const downPaymentAmt = Number(data.downPayment || 0);
+        const cleaningAmt = Number(data.cleaningFee || 0);
+        const debtInstallment = Number(data.debtInstallment ?? data.debtsDeducted ?? 0);
+        const debtsRemaining = Number(data.debtsRemaining || 0);
+        const collector = data.collectorName || '-';
+        const printer = data.printerName || loggedInUser?.fullName || '-';
 
         return `<!DOCTYPE html>
-
 <html lang="ar" dir="rtl">
-
 <head>
-
     <meta charset="UTF-8">
-
-    <title>إيصال سداد حراري - ${data.id}</title>
-
+    <title>إيصال السداد الحراري - ${data.id}</title>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800;900&display=swap" rel="stylesheet">
-
     <style>
-
         @page { size: ${paperWidth}mm auto; margin: 0; }
-
         * { box-sizing: border-box; }
-
-        body {
-
-            margin: 0;
-
-            padding: 4px;
-
-            background: #ffffff;
-
-            color: #000000;
-
-            direction: rtl;
-
-            font-family: 'Tajawal', sans-serif;
-
-            font-size: ${isBig ? '12px' : '10.5px'};
-
-            line-height: 1.35;
-
-        }
-
-        .thermal-wrapper {
-
-            width: ${wrapWidth} !important;
-
-            max-width: ${wrapWidth} !important;
-
-            margin: 0 auto !important;
-
-            text-align: center;
-
-        }
-
-        .th-cyshield { border-bottom: 1.5px solid #000; padding-bottom: 2px; margin-bottom: 4px; font-weight: 800; font-size: 11px; }
-
-        .th-comp { font-size: ${isBig ? '15px' : '13px'}; font-weight: 900; margin: 0; }
-
-        .th-sector { font-size: ${isBig ? '12px' : '10.5px'}; font-weight: 800; margin: 0; }
-
-        .th-tax { font-size: 10px; font-weight: bold; margin-bottom: 4px; }
-
-        .th-table { width: 100%; border-collapse: collapse; text-align: right; margin: 4px 0; font-size: ${isBig ? '11.5px' : '10px'}; border: 1px solid #000; }
-
-        .th-table td { padding: 3px 4px; border: 1px solid #000; }
-
-        .th-table td.lbl { width: 42%; font-weight: 800; background: #eee; }
-
-        .th-table td.val { width: 58%; font-weight: 900; text-align: center; }
-
-        .th-footer { border-top: 1px solid #000; padding-top: 4px; margin-top: 4px; font-size: 10px; font-weight: 800; }
-
+        body { margin: 0; padding: 4px; background: #ffffff; color: #000000; direction: rtl; font-family: 'Tajawal', Arial, sans-serif; font-size: ${isBig ? '11.5px' : '10px'}; line-height: 1.35; }
+        .thermal-wrapper { width: ${wrapWidth} !important; max-width: ${wrapWidth} !important; margin: 0 auto !important; }
+        .th-cyshield { text-align: center; border-bottom: 1.5px solid #000; padding-bottom: 3px; margin-bottom: 5px; font-weight: 800; font-size: 11px; }
+        .th-org { text-align: center; font-weight: 900; line-height: 1.45; margin-bottom: 6px; font-size: ${isBig ? '12px' : '10.5px'}; }
+        .th-table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: ${isBig ? '11px' : '9.8px'}; border: 1px solid #cbd5e1; }
+        .th-table th, .th-table td { padding: 3px 5px; border: 1px solid #cbd5e1; }
+        .th-table th.sec { background: #f8fafc; font-weight: 900; text-align: center; }
+        .th-table td.lbl { width: 42%; font-weight: 800; background: #f8fafc; text-align: right; }
+        .th-table td.val { width: 58%; font-weight: 800; text-align: center; }
+        .th-footer { text-align: center; border-top: 1px solid #000; padding-top: 4px; margin-top: 5px; font-size: 10.5px; font-weight: 800; }
     </style>
-
 </head>
-
 <body>
-
     <div class="thermal-wrapper">
-
         <div class="th-cyshield">تم التطوير بواسطة CyShield</div>
-
-        <div class="th-comp">الشركة القابضة لكهرباء مصر</div>
-
-        <div class="th-comp" style="font-size: 13px;">شركة مصر الوسطى لتوزيع الكهرباء</div>
-
-        <div class="th-sector">قطاع : ${sector}</div>
-
-        <div class="th-sector">ادارة عامة : ${generalAdmin}</div>
-
-        <div class="th-sector">ادارة فرعية : ${subAdmin}</div>
-
-        <div class="th-tax">التسجيل الضريبي : 857-556384</div>
-
-
-
-        <div style="font-weight: 900; font-size: 11px; margin: 2px 0;">بيانات المشترك</div>
-
+        <div class="th-org">
+            <div style="font-size:${isBig ? '14px' : '12px'};">الشركة القابضة لكهرباء مصر</div>
+            <div style="font-size:${isBig ? '13px' : '11.5px'};">شركة مصر الوسطى لتوزيع الكهرباء</div>
+            <div>قطاع : ${sector}</div>
+            <div>ادارة عامة : ${generalAdmin}</div>
+            <div>ادارة فرعية : ${subAdmin}</div>
+            <div>التسجيل الضريبي : 857-556384</div>
+        </div>
         <table class="th-table">
-
-            <tr><td class="lbl">مرجع الحساب</td><td class="val">${data.accountReference || '-'}</td></tr>
-
-            <tr><td class="lbl">رقم المشترك</td><td class="val">${data.customerCode || '-'}</td></tr>
-
+            <tr><th colspan="2" class="sec">بيانات المشترك</th></tr>
+            <tr><td class="lbl">مرجع الحساب</td><td class="val" style="font-family:monospace;">${data.accountReference || '-'}</td></tr>
+            <tr><td class="lbl">رقم المشترك</td><td class="val" style="font-family:monospace;">${data.customerCode || '-'}</td></tr>
             <tr><td class="lbl">اسم المشترك</td><td class="val">${data.customerName || '-'}</td></tr>
-
-            <tr><td class="lbl">نوع النشاط</td><td class="val">${data.activityName || 'استخدامات منزلية'}</td></tr>
-
-            <tr><td class="lbl">وصف المكان</td><td class="val">${data.placeDescription || 'شقة'}</td></tr>
-
-            <tr><td class="lbl">رقم العداد</td><td class="val">${data.meterNumber || '-'}</td></tr>
-
+            <tr><td class="lbl">نوع النشاط</td><td class="val">${data.activityName || '-'}</td></tr>
+            <tr><td class="lbl">وصف المكان</td><td class="val">${data.placeDescription || '-'}</td></tr>
+            <tr><td class="lbl">رقم العداد</td><td class="val" style="font-family:monospace;">${data.meterNumber || '-'}</td></tr>
             <tr><td class="lbl">العنوان</td><td class="val">${data.address || '-'}</td></tr>
-
-        </table>
-
-
-
-        <div style="font-weight: 900; font-size: 11px; margin: 2px 0;">تفاصيل عملية الشحن</div>
-
-        <table class="th-table">
-
-            <tr><td class="lbl">التاريخ</td><td class="val">${data.date || '-'}</td></tr>
-
-            <tr><td class="lbl">رقم السداد</td><td class="val">${data.id || '-'}</td></tr>
-
-            <tr><td class="lbl">القائم بالشحن</td><td class="val">${data.collectorName || 'احمد نجيب صالح'}</td></tr>
-
-            <tr><td class="lbl">القائم بالطباعة</td><td class="val">${data.printerName || loggedInUser?.fullName || 'سناء عبدالستار عبدالعزيز'}</td></tr>
-
-            <tr><td class="lbl">الرسوم</td><td class="val">${Number(data.fees || 0.05).toFixed(2)}</td></tr>
-
-            <tr><td class="lbl">الغرامات</td><td class="val">${Number(data.penalties || 0).toFixed(2)}</td></tr>
-
-            <tr><td class="lbl">رسوم النظافة</td><td class="val">${Number(data.cleaningFee || 10).toFixed(2)}</td></tr>
-
+            <tr><td class="lbl">الرقم القومي العقاري</td><td class="val" style="font-family:monospace;">${data.unitNationalId || '-'}</td></tr>
+            <tr><th colspan="2" class="sec">تفاصيل عملية الشحن</th></tr>
+            <tr><td class="lbl">التاريخ</td><td class="val" style="font-family:monospace;">${data.date || '-'}</td></tr>
+            <tr><td class="lbl">رقم السداد</td><td class="val" style="font-family:monospace;">${data.id || '-'}</td></tr>
+            <tr><td class="lbl">القائم بالشحن</td><td class="val">${collector}</td></tr>
+            <tr><td class="lbl">القائم بالطباعة</td><td class="val">${printer}</td></tr>
+            <tr><td class="lbl">الرسوم</td><td class="val" style="font-family:monospace;">${feesAmt.toFixed(2)}</td></tr>
+            <tr><td class="lbl">الغرامات</td><td class="val" style="font-family:monospace;">${penaltiesAmt.toFixed(2)}</td></tr>
+            <tr><td class="lbl">قيمة الدفعة</td><td class="val" style="font-family:monospace;">${downPaymentAmt.toFixed(2)}</td></tr>
+            <tr><td class="lbl">رسوم النظافة</td><td class="val" style="font-family:monospace;">${cleaningAmt.toFixed(2)}</td></tr>
             <tr><td class="lbl">نوع السداد</td><td class="val">${data.paymentMethod || 'نقدى'}</td></tr>
-
-            <tr><td class="lbl">قسط المديونية</td><td class="val">${Number(data.debtInstallment || data.debtsDeducted || 0).toFixed(2)}</td></tr>
-
-            <tr><td class="lbl">المديونيات المتبقية</td><td class="val">${Number(data.debtsRemaining || 0).toFixed(2)}</td></tr>
-
-            <tr style="background:#ddd;"><td class="lbl">صافي الشحنة</td><td class="val">${netCredited.toFixed(2)}</td></tr>
-
-            <tr style="background:#ccc;"><td class="lbl" style="font-weight:900;">المطلوب</td><td class="val" style="font-size:13px; font-weight:900;">${netCollected.toFixed(2)}</td></tr>
-
+            <tr><th colspan="2" class="sec">المديونيات</th></tr>
+            <tr><td class="lbl">قسط المديونية</td><td class="val" style="font-family:monospace;">${debtInstallment.toFixed(2)}</td></tr>
+            <tr><td class="lbl">المديونيات المتبقية</td><td class="val" style="font-family:monospace;">${debtsRemaining.toFixed(2)}</td></tr>
+            <tr><td class="lbl">صافي الشحنة</td><td class="val" style="font-family:monospace;font-weight:900;">${netCredited.toFixed(2)}</td></tr>
+            <tr><td class="lbl" style="font-weight:900;">المطلوب</td><td class="val" style="font-family:monospace;font-size:${isBig ? '13px' : '11.5px'};font-weight:900;">${netCollected.toFixed(2)}</td></tr>
         </table>
-
-
-
         <div class="th-footer">تم التطوير بواسطة CyShield</div>
-
     </div>
-
 </body>
-
 </html>`;
-
     };
 
+    const openOfficialMeedcoReceiptPDF = async (data: any, isThermal: boolean): Promise<boolean> => {
+        const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const hasGuid = data?.chargeId && guidRe.test(String(data.chargeId).trim());
 
+        if (hasGuid && typeof (window as any).getReceiptPDF === 'function') {
+            try {
+                showToast('جاري استدعاء ملف الإيصال الرسمي المعتمد من MEEDCO...', 'info');
+                const pdfRes = await (window as any).getReceiptPDF(String(data.chargeId).trim(), isThermal);
+                if (pdfRes && pdfRes.success && pdfRes.buffer) {
+                    const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
+                    window.open(URL.createObjectURL(blob), '_blank');
+                    return true;
+                }
+            } catch (ipcErr) {
+                console.warn('IPC getReceiptPDF notice:', ipcErr);
+            }
+        }
+
+        if (hasGuid || data?.customerId) {
+            try {
+                showToast(isThermal ? 'جاري استدعاء الإيصال الحراري الرسمي من MEEDCO...' : 'جاري استدعاء إيصال السداد الرسمي من MEEDCO...', 'info');
+                const qs = new URLSearchParams({
+                    chargeId: String(data.chargeId || ''),
+                    customerId: String(data.customerId || ''),
+                    receiptNo: String(data.id || ''),
+                    isThermal: String(Boolean(isThermal))
+                });
+                const pdfUrl = `http://127.0.0.1:5002/api/customer/receipt-pdf?${qs.toString()}`;
+                const resp = await fetch(pdfUrl).catch(() => null);
+                if (resp && resp.ok) {
+                    const ct = resp.headers.get('content-type') || '';
+                    if (ct.includes('application/pdf')) {
+                        const blob = await resp.blob();
+                        window.open(URL.createObjectURL(blob), '_blank');
+                        return true;
+                    }
+                }
+            } catch (e) {}
+        }
+
+        return false;
+    };
 
     const printStandardChargingReceipt = async (receiptData?: any) => {
-
         const data = receiptData || currentChargingReceiptData || lastChargingReceiptData;
-
         if (!data) {
-
             showToast('لا توجد بيانات إيصال محددة للطباعة.', 'warning');
-
             return;
-
         }
 
-
-
-        // If this receipt has an authentic MEEDCO chargeId, open official PDF directly!
-
-        if (data.chargeId && typeof data.chargeId === 'string' && data.chargeId.length > 20) {
-
-            // 1. Try IPC directly
-
-            if (typeof (window as any).getReceiptPDF === 'function') {
-
-                try {
-
-                    showToast('جاري استدعاء ملف الإيصال الرسمي المعتمد من المنظومة...', 'info');
-
-                    const pdfRes = await (window as any).getReceiptPDF(data.chargeId, false);
-
-                    if (pdfRes && pdfRes.success && pdfRes.buffer) {
-
-                        const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
-
-                        const blobUrl = URL.createObjectURL(blob);
-
-                        window.open(blobUrl, '_blank');
-
-                        return;
-
-                    }
-
-                } catch (ipcErr) {
-
-                    console.warn('IPC getReceiptPDF notice:', ipcErr);
-
-                }
-
-            }
-
-
-
-            // 2. Try HTTP backend bridge (port 5002)
-
-            try {
-
-                const pdfUrl = `http://127.0.0.1:5002/api/customer/receipt-pdf?chargeId=${encodeURIComponent(data.chargeId)}&isThermal=false`;
-
-                const check = await fetch(pdfUrl, { method: 'HEAD' }).catch(() => null);
-
-                if (check && check.ok) {
-
-                    window.open(pdfUrl, '_blank');
-
-                    return;
-
-                }
-
-            } catch (e) {}
-
-        }
-
-
+        if (await openOfficialMeedcoReceiptPDF(data, false)) return;
 
         const html = generateStandardChargingReceiptHTML(data);
-
-        const printWindow = window.open('', '_blank', 'width=800,height=900');
-
+        const printWindow = window.open('', '_blank', 'width=850,height=950');
         if (printWindow) {
-
             printWindow.document.write(html);
-
             printWindow.document.close();
-
             printWindow.focus();
-
-            setTimeout(() => {
-
-                printWindow.print();
-
-            }, 300);
-
+            setTimeout(() => { printWindow.print(); }, 300);
         } else {
-
             showToast('يرجى السماح بالنوافذ المنبثقة لطباعة الإيصال.', 'error');
-
         }
-
     };
-
-
 
     const printThermalChargingReceipt = async (receiptData?: any) => {
-
         const data = receiptData || currentChargingReceiptData || lastChargingReceiptData;
-
         if (!data) {
-
             showToast('لا توجد بيانات إيصال جاهزة للطباعة.', 'warning');
-
             return;
-
         }
 
-
+        if (await openOfficialMeedcoReceiptPDF(data, true)) return;
 
         const savedWidth = Number(localStorage.getItem('preferred_thermal_paper_width')) || 80;
-
         const html = generateThermalChargingReceiptHTML(data, savedWidth);
-
-
-
-        const printWindow = window.open('', '_blank', `width=${savedWidth === 80 ? 400 : 320},height=600`);
-
+        const printWindow = window.open('', '_blank', `width=${savedWidth === 80 ? 400 : 320},height=650`);
         if (printWindow) {
-
             printWindow.document.write(html);
-
             printWindow.document.close();
-
             printWindow.focus();
-
-            setTimeout(() => {
-
-                printWindow.print();
-
-            }, 300);
-
+            setTimeout(() => { printWindow.print(); }, 300);
         } else {
-
             showToast('يرجى السماح بالنوافذ المنبثقة لطباعة الإيصال الحراري.', 'error');
-
         }
-
     };
 
-
-
     const showChargingReceiptModal = (data: any) => {
-
         if (!hasButtonPermission('view_charge_receipts')) {
-
             showToast('ليس لديك صلاحية عرض وطباعة إيصالات الشحن.', 'error');
-
             return;
-
         }
-
-
 
         const modal = document.getElementById('chg-receipt-modal');
-
         if (!modal) return;
 
-
-
-        // Ensure defaults and completeness
-
         const grossAmt = Number(data.chargeAmount) || 0;
-
         const netCredited = Number(data.netCredited) || grossAmt;
-
         const netCollected = Number(data.netCollected) || grossAmt;
-
         const totalDeductions = Number(data.deductions) || Math.max(0, grossAmt - netCredited);
-
+        const feesAmt = Number(data.fees ?? 0);
+        const penaltiesAmt = Number(data.penalties ?? 0);
+        const downPaymentAmt = Number(data.downPayment ?? 0);
+        const cleaningAmt = Number(data.cleaningFee ?? 0);
+        const debtInstAmt = Number(data.debtInstallment ?? data.debtsDeducted ?? 0);
+        const debtsRemAmt = Number(data.debtsRemaining ?? 0);
         const tafqeet = data.tafqeet || tafqeetNumber(netCollected > 0 ? netCollected : grossAmt);
-
-
+        const printerName = data.printerName || loggedInUser?.fullName || '-';
+        const collectorName = data.collectorName || '-';
+        const nowPrint = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(/-/g, '/');
 
         currentChargingReceiptData = {
-
             ...data,
-
             chargeAmount: grossAmt,
-
             grossAmt,
-
             netCredited,
-
             netCollected,
-
             totalDeductions,
-
-            tafqeet
-
+            tafqeet,
+            printerName,
+            collectorName
         };
-
         lastChargingReceiptData = currentChargingReceiptData;
 
-
-
-        // Modal Header & Net Display (MEEDCO Metronic standard)
-
         const headerName = document.getElementById('rcpt-header-name');
-
         if (headerName) headerName.textContent = data.customerName || '-';
-
-
-
         const headerNet = document.getElementById('rcpt-header-net');
-
         if (headerNet) headerNet.textContent = netCredited.toFixed(2);
 
-
-
-        // Standard Preview Elements (مطابقة لمنظومة MEEDCO بالضبط)
-
-        const headerInfo = getDynamicReceiptHeader(data.collectorName);
+        const headerInfo = getDynamicReceiptHeader(collectorName);
+        const sector = data.sectorName || headerInfo.sector || 'المنيا شمال';
+        const generalAdmin = data.publicAdministrationName || headerInfo.branchName || 'بنى مزار شرق';
+        const subAdmin = data.subAdministrationName || headerInfo.branchName || 'بنى مزار شرق';
+        const accRef = String(data.accountReference || '-');
+        const accParts = accRef !== '-' ? accRef.split('/') : [];
 
         const setText = (id: string, text: any) => {
-
             const el = document.getElementById(id);
-
             if (el) el.textContent = (text !== null && text !== undefined && String(text).trim() !== '') ? String(text) : '-';
-
         };
 
+        setText('rcpt-a4-printer', printerName);
+        setText('rcpt-a4-print-top', nowPrint);
+        setText('rcpt-a4-print-dt', nowPrint);
+        setText('rcpt-sector-title', sector);
+        setText('rcpt-branch-title', generalAdmin);
+        setText('rcpt-subadmin-title', subAdmin);
+        setText('rcpt-a4-region', subAdmin);
+        setText('rcpt-a4-cust-code', data.customerCode || '-');
+        setText('rcpt-a4-cust-type', data.customerType || '-');
 
+        setText('rcpt-a4-acc-edara', accParts[0] ?? '-');
+        setText('rcpt-a4-acc-manteqa', accParts[1] ?? '-');
+        setText('rcpt-a4-acc-yomia', accParts[2] ?? '-');
+        setText('rcpt-a4-acc-hesab', accParts[3] ?? '-');
+        setText('rcpt-a4-acc-fara', accParts[4] ?? '-');
+        setText('rcpt-a4-acc-handasa', '-');
+        setText('rcpt-a4-meter-type', data.meterModel || '-');
 
-        setText('rcpt-sector-title', data.sectorName || headerInfo.sector || 'المنيا شمال');
-
-        setText('rcpt-branch-title', data.publicAdministrationName || headerInfo.branchName || 'بنى مزار شرق');
-
-        setText('rcpt-subadmin-title', data.subAdministrationName || headerInfo.branchName || 'بنى مزار شرق');
-
-
-
-        setText('rcpt-account-ref', data.accountReference || '-');
-
+        setText('rcpt-account-ref', accRef);
         setText('rcpt-cust-code', data.customerCode || '-');
-
         setText('rcpt-cust-name', data.customerName || '-');
-
-        setText('rcpt-activity-name', data.activityName || 'استخدامات منزلية');
-
-        setText('rcpt-place-desc', data.placeDescription || 'شقة');
-
+        setText('rcpt-activity-name', data.activityName || '-');
+        setText('rcpt-place-desc', data.placeDescription || '-');
         setText('rcpt-meter-num', data.meterNumber || '-');
-
         setText('rcpt-cust-addr', data.address || '-');
-
         setText('rcpt-unit-national-id', data.unitNationalId || '-');
 
-
-
         setText('rcpt-date', data.date || new Date().toLocaleDateString('ar-EG'));
-
         setText('rcpt-id', data.id || '-');
-
-        setText('rcpt-collector', data.collectorName || 'احمد نجيب صالح');
-
-        setText('rcpt-printer', data.printerName || loggedInUser?.fullName || 'سناء عبدالستار عبدالعزيز');
-
-        setText('rcpt-fees-amt', Number(data.fees !== undefined ? data.fees : 0.05).toFixed(2));
-
-        setText('rcpt-penalties', Number(data.penalties || 0).toFixed(2));
-
-        setText('rcpt-down-payment', Number(data.downPayment || 0).toFixed(2));
-
-        setText('rcpt-cleaning-amt', Number(data.cleaningFee !== undefined ? data.cleaningFee : 10).toFixed(2));
-
+        setText('rcpt-collector', collectorName);
+        setText('rcpt-printer', printerName);
+        setText('rcpt-fees-amt', feesAmt.toFixed(2));
+        setText('rcpt-penalties', penaltiesAmt.toFixed(2));
+        setText('rcpt-down-payment', downPaymentAmt.toFixed(2));
+        setText('rcpt-cleaning-amt', cleaningAmt.toFixed(2));
         setText('rcpt-pay-method', data.paymentMethod || 'نقدى');
-
-        setText('rcpt-debt-installment', Number(data.debtInstallment || data.debtsDeducted || 0).toFixed(2));
-
-        setText('rcpt-debts-remaining', Number(data.debtsRemaining || 0).toFixed(2));
-
+        setText('rcpt-debt-installment', debtInstAmt.toFixed(2));
+        setText('rcpt-debts-remaining', debtsRemAmt.toFixed(2));
         setText('rcpt-net-credited', netCredited.toFixed(2));
-
         setText('rcpt-net-collected', netCollected.toFixed(2));
 
-
-
-        // Tafqeet
-
         const rcptTafqeet = document.getElementById('rcpt-tafqeet-text');
+        if (rcptTafqeet) rcptTafqeet.textContent = tafqeet + ' جنيهاً مصرياً لا غير';
 
-        if (rcptTafqeet) rcptTafqeet.textContent = tafqeet + ' جنيهاً مصرياً لا غير.';
-
-
-
-        // Barcode & QR Code
-
-        const barcodeContainer = document.getElementById('rcpt-barcode-container');
-
-        if (barcodeContainer) barcodeContainer.innerHTML = renderReceiptBarcodeSVG(data.id);
-
-        const qrContainer = document.getElementById('rcpt-qr-code');
-
-        if (qrContainer) {
-
-            const qrStr = `MEEDCO|CHG:${data.id}|CODE:${data.customerCode}|METER:${data.meterNumber}|NET:${netCredited}|COLLECTED:${netCollected}|DATE:${data.date}`;
-
-            qrContainer.innerHTML = renderReceiptQRCodeSVG(qrStr, 65);
-
-        }
-
-
-
-        // Mirror Thermal Content in preview
-
+        // Mirror MEEDCO Thermal 1:1 Content in preview
         const thermalView = document.getElementById('rcpt-view-thermal');
-
         if (thermalView) {
-
             thermalView.innerHTML = `
-
-                <div style="text-align: center; border-bottom: 1.5px dashed #000; padding-bottom: 5px; margin-bottom: 6px;">
-
-                    <div style="font-weight: 900; font-size: 1.05rem;">${headerInfo.company}</div>
-
-                    <div style="font-size: 0.85rem; font-weight: 800;">${headerInfo.sector}</div>
-
-                    <div style="font-size: 0.8rem; font-weight: 700;">${headerInfo.branchName}</div>
-
-                    <div style="background: #000; color: #fff; padding: 2px 6px; border-radius: 4px; display: inline-block; font-weight: 900; margin-top: 3px; font-size: 0.85rem;">إيصال سداد شحن فوري</div>
-
+                <div style="text-align: center; border-bottom: 1.5px solid #000; padding-bottom: 3px; margin-bottom: 5px; font-weight: 800; font-size: 11px;">تم التطوير بواسطة CyShield</div>
+                <div style="text-align: center; font-weight: 900; line-height: 1.45; margin-bottom: 6px; font-size: 11.5px;">
+                    <div style="font-size: 13px;">الشركة القابضة لكهرباء مصر</div>
+                    <div style="font-size: 12.5px;">شركة مصر الوسطى لتوزيع الكهرباء</div>
+                    <div>قطاع : ${sector}</div>
+                    <div>ادارة عامة : ${generalAdmin}</div>
+                    <div>ادارة فرعية : ${subAdmin}</div>
+                    <div>التسجيل الضريبي : 857-556384</div>
                 </div>
-
-                <div style="display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 800; border-bottom: 1px dashed #000; padding-bottom: 4px; margin-bottom: 6px;">
-
-                    <span>الإيصال: <strong>${data.id}</strong></span>
-
-                    <span>${data.date}</span>
-
-                </div>
-
-                <div style="font-size: 0.85rem; line-height: 1.5; margin-bottom: 6px;">
-
-                    <div><strong>المشترك:</strong> ${data.customerName}</div>
-
-                    <div><strong>كود المشترك:</strong> ${data.customerCode}</div>
-
-                    <div><strong>رقم العداد:</strong> ${data.meterNumber}</div>
-
-                    <div><strong>المرجع:</strong> ${data.accountReference || '-'}</div>
-
-                    <div><strong>الشريحة:</strong> ${data.slice || '1'} | <strong>تتابع:</strong> ${data.sequence || '1'}</div>
-
-                </div>
-
-                <div style="border: 1.5px solid #000; border-radius: 6px; padding: 6px; text-align: center; margin-bottom: 6px;">
-
-                    <div style="display: flex; justify-content: space-between; font-weight: 800;">
-
-                        <span>إجمالي الشحن:</span>
-
-                        <span>${grossAmt.toFixed(2)} ج.م</span>
-
-                    </div>
-
-                    ${totalDeductions > 0 ? `
-
-                    <div style="display: flex; justify-content: space-between; color: #b91c1c; font-weight: 800;">
-
-                        <span>إجمالي الخصومات:</span>
-
-                        <span>-${totalDeductions.toFixed(2)} ج.م</span>
-
-                    </div>` : ''}
-
-                    <div style="background: #000; color: #fff; padding: 4px; margin: 4px 0; border-radius: 4px; font-weight: 900;">
-
-                        <div>المبلغ المسدد نقداً</div>
-
-                        <div style="font-size: 1.25rem; font-family: monospace;">${netCollected.toFixed(2)} ج.م</div>
-
-                    </div>
-
-                    <div style="display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 800;">
-
-                        <span>صافي الرصيد المضاف:</span>
-
-                        <span>${netCredited.toFixed(2)} ج.م</span>
-
-                    </div>
-
-                    <div style="font-size: 0.78rem; font-weight: 800; margin-top: 3px;">فقط: ${tafqeet}</div>
-
-                </div>
-
-                <div style="display: flex; justify-content: center; margin: 6px 0;">
-
-                    ${renderReceiptQRCodeSVG('MEEDCO|' + data.id + '|' + data.customerCode + '|' + data.meterNumber + '|' + netCredited, 70)}
-
-                </div>
-
-                <div style="text-align: center; font-size: 0.75rem; font-weight: 800; border-top: 1px dashed #000; padding-top: 4px;">
-
-                    <div>⚠️ يرجى إدخال الكارت في العداد فوراً لتفعيل الشحنة</div>
-
-                    <div>شكراً لتعاملكم معنا</div>
-
-                </div>
-
+                <table style="width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; font-size: 11px;">
+                    <tr><th colspan="2" style="background: #f8fafc; padding: 4px; border: 1px solid #cbd5e1; font-weight: 900;">بيانات المشترك</th></tr>
+                    <tr><td style="width: 44%; padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">مرجع الحساب</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace; font-weight: 800;">${accRef}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">رقم المشترك</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace; font-weight: 800;">${data.customerCode || '-'}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">اسم المشترك</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-weight: 800;">${data.customerName || '-'}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">نوع النشاط</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center;">${data.activityName || '-'}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">وصف المكان</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center;">${data.placeDescription || '-'}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">رقم العداد</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace; font-weight: 800;">${data.meterNumber || '-'}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">العنوان</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center;">${data.address || '-'}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">الرقم القومي العقاري</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace;">${data.unitNationalId || '-'}</td></tr>
+                    <tr><th colspan="2" style="background: #f8fafc; padding: 4px; border: 1px solid #cbd5e1; font-weight: 900;">تفاصيل عملية الشحن</th></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">التاريخ</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace;">${data.date || '-'}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">رقم السداد</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace; font-weight: 800;">${data.id || '-'}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">القائم بالشحن</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center;">${collectorName}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">القائم بالطباعة</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center;">${printerName}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">الرسوم</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace;">${feesAmt.toFixed(2)}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">الغرامات</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace;">${penaltiesAmt.toFixed(2)}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">قيمة الدفعة</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace;">${downPaymentAmt.toFixed(2)}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">رسوم النظافة</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace;">${cleaningAmt.toFixed(2)}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">نوع السداد</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center;">${data.paymentMethod || 'نقدى'}</td></tr>
+                    <tr><th colspan="2" style="background: #f8fafc; padding: 4px; border: 1px solid #cbd5e1; font-weight: 900;">المديونيات</th></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">قسط المديونية</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace;">${debtInstAmt.toFixed(2)}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800;">المديونيات المتبقية</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace;">${debtsRemAmt.toFixed(2)}</td></tr>
+                    <tr><td style="padding: 3px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 900;">صافي الشحنة</td><td style="padding: 3px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace; font-weight: 900;">${netCredited.toFixed(2)}</td></tr>
+                    <tr><td style="padding: 4px 5px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 900;">المطلوب</td><td style="padding: 4px 5px; border: 1px solid #cbd5e1; text-align: center; font-family: monospace; font-weight: 900; font-size: 12.5px;">${netCollected.toFixed(2)}</td></tr>
+                </table>
+                <div style="text-align: center; border-top: 1px solid #000; padding-top: 4px; margin-top: 6px; font-weight: 800; font-size: 10.5px;">تم التطوير بواسطة CyShield</div>
             `;
-
         }
-
-
-
-        // Set default tab to standard A4
 
         const stdView = document.getElementById('rcpt-view-standard');
-
         const thView = document.getElementById('rcpt-view-thermal');
-
         const tabStd = document.getElementById('tab-btn-rcpt-standard');
-
         const tabTh = document.getElementById('tab-btn-rcpt-thermal');
-
         if (stdView && thView && tabStd && tabTh) {
-
             stdView.style.display = 'block';
-
             thView.style.display = 'none';
-
             tabStd.style.background = '#0284c7';
-
             tabStd.style.color = '#fff';
-
             tabTh.style.background = '#f1f5f9';
-
             tabTh.style.color = '#475569';
-
         }
 
-
-
         modal.style.display = 'flex';
-
     };
 
 
@@ -40577,90 +40257,75 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        // Print last receipt button
+        // Print last receipt button (مطابقة MEEDCO viewRecieptPayment via GetLastCharge)
+        document.getElementById('btn-chg-print-last')?.addEventListener('click', async () => {
+            if (currentChargingCustomer?.id) {
+                let resolvedChargeId = lastChargingReceiptData?.chargeId || null;
+                if (!resolvedChargeId) {
+                    try {
+                        const lastRes = await fetch('http://127.0.0.1:5002/api/customer/last-charge?customerId=' + encodeURIComponent(currentChargingCustomer.id)).then(r => r.json()).catch(() => null);
+                        if (lastRes && lastRes.success && lastRes.chargeId) {
+                            resolvedChargeId = lastRes.chargeId;
+                        }
+                    } catch {}
+                }
 
-        document.getElementById('btn-chg-print-last')?.addEventListener('click', () => {
-
-            if (lastChargingReceiptData) {
-
-                showChargingReceiptModal(lastChargingReceiptData);
-
-                return;
-
-            }
-
-            if (currentChargingCustomer) {
+                if (lastChargingReceiptData) {
+                    showChargingReceiptModal({
+                        ...lastChargingReceiptData,
+                        chargeId: resolvedChargeId || lastChargingReceiptData.chargeId || null,
+                        customerId: currentChargingCustomer.id
+                    });
+                    return;
+                }
 
                 const amtInp = (document.getElementById('field-charge-amount') || document.getElementById('chg-recharge-amount')) as HTMLInputElement | null;
-
-                const amt = Number(amtInp?.value) || 100;
-
+                const amt = Number(amtInp?.value) || Number(currentChargingCustomer.lastChargeValue || 0) || 100;
                 const net = calculateChargingNetAmount();
-
                 const cleaning = Number((document.getElementById('chg-financial-cleaning') as HTMLInputElement)?.value) || 0;
-
                 const debtsDeducted = Number((document.getElementById('field-total-debts') as HTMLInputElement)?.value) || (currentChargingFinancials?.debts || 0);
-
                 const feesAmt = Number((document.getElementById('chg-financial-fees') as HTMLInputElement)?.value) || (currentChargingFinancials?.fees || 0);
-
                 const payMethodSel = document.getElementById('field-payment-method') as HTMLSelectElement | null;
-
                 const payMethod = payMethodSel?.options[payMethodSel.selectedIndex]?.text || 'نقدي';
 
-
-
                 showChargingReceiptModal({
-
-                    id: 'CHG-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.floor(1000 + Math.random() * 9000),
-
+                    chargeId: resolvedChargeId,
+                    customerId: currentChargingCustomer.id,
+                    id: resolvedChargeId || ('CHG-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.floor(1000 + Math.random() * 9000)),
                     date: new Date().toLocaleDateString('ar-EG'),
-
                     time: new Date().toLocaleTimeString('ar-EG'),
-
                     customerName: currentChargingCustomer.name,
-
                     customerCode: currentChargingCustomer.code,
-
+                    customerType: currentChargingCustomer.customerTypeName || '-',
                     meterNumber: currentChargingCustomer.meterNumber,
-
+                    meterModel: currentChargingCustomer.meterModel || '-',
                     accountReference: currentChargingCustomer.accountNumberReferenceCustomer || '-',
-
                     address: currentChargingCustomer.address || '-',
-
-                    nationalId: currentChargingCustomer.nationalId || '-',
-
+                    unitNationalId: currentChargingCustomer.unitNationalId || '-',
+                    placeDescription: currentChargingCustomer.placeDescriptionName || '-',
+                    sectorName: currentChargingCustomer.sectorName || undefined,
+                    publicAdministrationName: currentChargingCustomer.publicAdministrationName || undefined,
+                    subAdministrationName: currentChargingCustomer.subAdministrationName || undefined,
                     slice: currentChargingCustomer.consumptionSlice || 'الشريحة الأولى',
-
-                    activityName: currentChargingCustomer.activityName || 'منزلي كودي',
-
+                    activityName: currentChargingCustomer.activityName || '-',
                     sequence: String(currentChargingCustomer.chargeSequence || '1'),
-
                     chargeAmount: amt.toFixed(2),
-
                     fees: feesAmt,
-
                     cleaningFee: cleaning,
-
                     debtsDeducted: debtsDeducted,
-
+                    debtsRemaining: Number((currentChargingFinancials as any)?.remainingDebts ?? Math.max(0, (currentChargingFinancials?.debts || 0) - debtsDeducted)),
                     deductions: (amt - net).toFixed(2),
-
                     netCredited: amt.toFixed(2),
-
                     netCollected: net.toFixed(2),
-
                     paymentMethod: payMethod,
-
-                    collectorName: loggedInUser?.fullName || 'مسؤول الشحن'
-
+                    collectorName: loggedInUser?.fullName || 'مسؤول الشحن',
+                    printerName: loggedInUser?.fullName || 'مسؤول الشحن'
                 });
-
+            } else if (lastChargingReceiptData) {
+                showChargingReceiptModal(lastChargingReceiptData);
             } else {
-
                 showToast('يرجى تحديد المشترك أو قراءة الكارت أولاً لعرض آخر إيصال.', 'warning');
-
             }
-
         });
 
 
@@ -42686,47 +42351,36 @@ const handlePrintJudicialControlDetails = () => {
 
 
                 showChargingReceiptModal({
-
                     id: nccReceiptId,
-
+                    chargeId: (res?.chargeId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(res.chargeId))) ? String(res.chargeId) : undefined,
+                    customerId: currentNewChargeCustomer.id || undefined,
                     date: new Date().toLocaleDateString('ar-EG'),
-
                     time: new Date().toLocaleTimeString('ar-EG'),
-
                     customerName: currentNewChargeCustomer.name,
-
                     customerCode: currentNewChargeCustomer.code,
-
+                    customerType: currentNewChargeCustomer.customerTypeName || '-',
                     meterNumber: currentNewChargeCustomer.meterNumber,
-
+                    meterModel: currentNewChargeCustomer.meterModel || '-',
                     accountReference: currentNewChargeCustomer.accountNumberReferenceCustomer || '-',
-
                     address: currentNewChargeCustomer.address || '-',
-
                     nationalId: currentNewChargeCustomer.nationalId || '-',
-
+                    unitNationalId: currentNewChargeCustomer.unitNationalId || '-',
+                    sectorName: currentNewChargeCustomer.sectorName || undefined,
+                    publicAdministrationName: currentNewChargeCustomer.publicAdministrationName || undefined,
+                    subAdministrationName: currentNewChargeCustomer.subAdministrationName || undefined,
+                    placeDescription: currentNewChargeCustomer.placeDescriptionName || '-',
                     sequence: String((Number(currentNewChargeCustomer.chargeSequence) || 1) + 1),
-
                     chargeAmount: rechargeAmount.toFixed(2),
-
                     fees: 50.00,
-
                     cleaningFee: 0,
-
                     debtsDeducted: 0,
-
                     deductions: 'رسوم إصدار كارت 50.00 ج.م',
-
                     netCredited: rechargeAmount.toFixed(2),
-
                     netCollected: netCollected.toFixed(2),
-
                     isReplacement: true,
-
                     replacementType: 'كارت بديل بشحن (شحن + رسوم كارت)',
-
-                    collectorName: loggedInUser?.fullName || 'مسؤول الشحن'
-
+                    collectorName: loggedInUser?.fullName || 'مسؤول الشحن',
+                    printerName: loggedInUser?.fullName || 'مسؤول الشحن'
                 });
 
 

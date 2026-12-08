@@ -3243,44 +3243,49 @@ async function getCustomerMeterMovementsLive(param) {
         customerCode = param.code || '';
     } else {
         const q = String(param).trim();
-        customerCode = q;
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q)) {
+            customerId = q;
+            customerCode = '';
+        } else {
+            customerCode = q;
 
-        // 1. Try to search by meter number first via /Customer/GetCustomerByMeterNumber/{q}
-        try {
-            const mRes = await apiMeedcoRequest('/Customer/GetCustomerByMeterNumber/' + encodeURIComponent(q), 'GET');
-            if (mRes && mRes.data && (mRes.data.customerId || mRes.data.id || mRes.data.code)) {
-                customerId = mRes.data.customerId || mRes.data.id || null;
-                if (mRes.data.code) customerCode = mRes.data.code;
-            }
-        } catch (e) {
-            console.warn('[MEEDCO] GetCustomerByMeterNumber check notice:', e.message);
-        }
-
-        // 2. If not found by meter number, try /Customer/GetAll to resolve customer
-        if (!customerId) {
+            // 1. Try to search by meter number first via /Customer/GetCustomerByMeterNumber/{q}
             try {
-                const allRes = await apiMeedcoRequest('/Customer/GetAll', 'POST', {
-                    searchTerm: q,
-                    paginator: { page: 1, pageSize: 5 },
-                    filter: {},
-                    sorting: { column: 'id', direction: 'desc' },
-                    grouping: {}
-                });
-                if (allRes && allRes.data && Array.isArray(allRes.data.result) && allRes.data.result.length > 0) {
-                    const match = allRes.data.result.find(x =>
-                        String(x.code || '').trim() === q ||
-                        String(x.meterNumber || '').trim() === q ||
-                        String(x.codeNumber || '').trim() === q ||
-                        String(x.nationalId || '').trim() === q
-                    ) || allRes.data.result[0];
-
-                    if (match) {
-                        customerId = match.id || null;
-                        if (match.code) customerCode = match.code;
-                    }
+                const mRes = await apiMeedcoRequest('/Customer/GetCustomerByMeterNumber/' + encodeURIComponent(q), 'GET');
+                if (mRes && mRes.data && (mRes.data.customerId || mRes.data.id || mRes.data.code)) {
+                    customerId = mRes.data.customerId || mRes.data.id || null;
+                    if (mRes.data.code) customerCode = mRes.data.code;
                 }
             } catch (e) {
-                console.warn('[MEEDCO] Search customer in GetAll notice:', e.message);
+                console.warn('[MEEDCO] GetCustomerByMeterNumber check notice:', e.message);
+            }
+
+            // 2. If not found by meter number, try /Customer/GetAll to resolve customer
+            if (!customerId) {
+                try {
+                    const allRes = await apiMeedcoRequest('/Customer/GetAll', 'POST', {
+                        searchTerm: q,
+                        paginator: { page: 1, pageSize: 5 },
+                        filter: {},
+                        sorting: { column: 'id', direction: 'desc' },
+                        grouping: {}
+                    });
+                    if (allRes && allRes.data && Array.isArray(allRes.data.result) && allRes.data.result.length > 0) {
+                        const match = allRes.data.result.find(x =>
+                            String(x.code || '').trim() === q ||
+                            String(x.meterNumber || '').trim() === q ||
+                            String(x.codeNumber || '').trim() === q ||
+                            String(x.nationalId || '').trim() === q
+                        ) || allRes.data.result[0];
+
+                        if (match) {
+                            customerId = match.id || null;
+                            if (match.code) customerCode = match.code;
+                        }
+                    }
+                } catch (e) {
+                    console.warn('[MEEDCO] Search customer in GetAll notice:', e.message);
+                }
             }
         }
     }
@@ -3496,6 +3501,68 @@ async function getReceiptPaymentPDFLive(chargeId, isThermalReciept = false) {
 }
 
 /**
+ * Fetch last charging UUID for a customer from MEEDCO
+ * GET /Customer/GetLastCharge/{customerId}
+ */
+async function getLastChargeLive(customerId) {
+    if (!customerId) {
+        return { success: false, message: 'معرف المشترك مطلوب' };
+    }
+    try {
+        const res = await apiMeedcoRequest('/Customer/GetLastCharge/' + encodeURIComponent(customerId), 'GET');
+        if (res && res.status === 200 && res.data) {
+            return { success: true, chargeId: String(res.data).trim(), message: res.message || 'تم استرجاع البيانات' };
+        }
+        return { success: false, message: (res && res.message) || 'لا توجد شحنة سابقة مسجلة للمشترك' };
+    } catch (err) {
+        return { success: false, message: err.message };
+    }
+}
+
+/**
+ * Resolve a MEEDCO charge GUID (either already a GUID, matched by receiptNo in meterMoves, or last charge)
+ */
+async function resolveChargeIdForReceiptLive({ chargeId = '', customerId = '', receiptNo = '' } = {}) {
+    const rawId = String(chargeId || '').trim();
+    const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (guidRe.test(rawId)) {
+        return { success: true, chargeId: rawId, isCharging: true };
+    }
+
+    const cid = String(customerId || '').trim();
+    const rec = String(receiptNo || '').trim();
+    if (!cid) {
+        return { success: false, message: 'لا يوجد معرف شحنة GUID أو معرف مشترك' };
+    }
+
+    if (rec && rec !== '-') {
+        try {
+            const movRes = await getCustomerMeterMovementsLive(cid);
+            const moves = movRes?.data?.meterMoves || movRes?.customer?.meterMoves || [];
+            if (Array.isArray(moves) && moves.length > 0) {
+                const match = moves.find(m => String(m.recieptNumber || '').trim() === rec)
+                    || moves.find(m => String(m.id || '').trim() === rec);
+                if (match && match.id) {
+                    return {
+                        success: true,
+                        chargeId: String(match.id).trim(),
+                        isCharging: match.isCharging !== false,
+                        move: match
+                    };
+                }
+            }
+        } catch (e) {}
+    }
+
+    const lastRes = await getLastChargeLive(cid);
+    if (lastRes && lastRes.success && lastRes.chargeId && (!rec || rec === '-')) {
+        return { success: true, chargeId: lastRes.chargeId, isCharging: true };
+    }
+
+    return { success: false, message: 'تعذر مطابقة رقم الإيصال بمعرف MEEDCO' };
+}
+
+/**
  * Fetch official Customer Meter Movements PDF from MEEDCO API
  * GET /CustomersReports/CustomerMeterMovementsPDF/{customerId}
  */
@@ -3631,6 +3698,8 @@ module.exports = {
     getAccountStatementLive,
     getCustomerChargesByYearLive,
     getReceiptPaymentPDFLive,
+    getLastChargeLive,
+    resolveChargeIdForReceiptLive,
     getCustomerMeterMovementsPDFLive,
     getActiveAuthToken,
     getLastKnownControlCard,

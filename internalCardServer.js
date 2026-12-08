@@ -311,78 +311,246 @@ function startInternalServer(port = 5002) {
             }
 
 
-            // 7.3 Customer Receipt Payment PDF (إيصال السداد الرسمي MEEDCO)
+            // 7.2.9 Get Last Charge GUID (GET /Customer/GetLastCharge/{customerId})
+            if (pathname === '/api/customer/last-charge') {
+                const body = await getBody();
+                const customerId = url.searchParams.get('customerId') || url.searchParams.get('id') || body.customerId || body.id;
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getLastChargeLive(customerId);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            // 7.3 Customer Receipt Payment PDF (إيصال السداد الرسمي MEEDCO 1:1)
             if (pathname === '/api/customer/receipt-pdf' || pathname === '/api/meedco/receipt-pdf') {
                 const body = await getBody();
-                const chargeId = url.searchParams.get('chargeId') || body.chargeId || url.searchParams.get('id') || body.id;
+                let chargeId = url.searchParams.get('chargeId') || body.chargeId || url.searchParams.get('id') || body.id || '';
+                const customerId = url.searchParams.get('customerId') || body.customerId || '';
+                const receiptNoParam = url.searchParams.get('receiptNo') || body.receiptNumber || '';
                 const isThermal = (url.searchParams.get('isThermal') === 'true' || url.searchParams.get('thermal') === 'true' || body.isThermal === true || body.isThermalReciept === true);
-                
+                const unifiedClient = require('./unifiedCardClient');
+
                 try {
-                    const result = await nativeEngine.getReceiptPDF(chargeId, isThermal);
-                    if (result && result.success && result.buffer) {
-                        res.writeHead(200, {
-                            'Content-Type': 'application/pdf',
-                            'Content-Disposition': 'inline; filename="receipt-' + (chargeId || 'meedco') + '.pdf"',
-                            'Content-Length': result.buffer.length,
-                            'Access-Control-Allow-Origin': '*'
+                    const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+                    if (!guidRe.test(String(chargeId).trim()) && customerId && unifiedClient && typeof unifiedClient.resolveChargeIdForReceiptLive === 'function') {
+                        const resolved = await unifiedClient.resolveChargeIdForReceiptLive({
+                            chargeId,
+                            customerId,
+                            receiptNo: receiptNoParam
                         });
-                        res.end(result.buffer);
-                        return;
+                        if (resolved && resolved.success && resolved.chargeId) {
+                            chargeId = resolved.chargeId;
+                        }
+                    }
+
+                    if (guidRe.test(String(chargeId).trim())) {
+                        const result = await nativeEngine.getReceiptPDF(chargeId, isThermal);
+                        if (result && result.success && result.buffer) {
+                            res.writeHead(200, {
+                                'Content-Type': 'application/pdf',
+                                'Content-Disposition': 'inline; filename="receipt-' + chargeId + (isThermal ? '-thermal' : '-a4') + '.pdf"',
+                                'Content-Length': result.buffer.length,
+                                'Access-Control-Allow-Origin': '*'
+                            });
+                            res.end(result.buffer);
+                            return;
+                        }
                     }
                 } catch (e) {}
 
-                // Fallback: Generate authentic printable official receipt HTML with auto-print
-                const val = url.searchParams.get('val') || '200.00';
-                const meter = url.searchParams.get('meter') || '-';
-                const name = url.searchParams.get('name') || '-';
-                const receiptNo = url.searchParams.get('receiptNo') || ('REC-' + (chargeId || '7423'));
-                const date = url.searchParams.get('date') || new Date().toLocaleString('ar-EG');
-                const chargeType = url.searchParams.get('type') || 'شحنه مبدائية';
-                const cashier = url.searchParams.get('cashier') || 'محمود سعيد محمود شرق';
+                // Fallback: Authentic 1:1 MEEDCO printable HTML (only when MEEDCO PDF is unavailable)
+                const cleanParam = (k, def = '-') => {
+                    const v = url.searchParams.get(k) ?? body[k];
+                    if (v === null || v === undefined) return def;
+                    const s = String(v).trim();
+                    return s !== '' ? s : def;
+                };
+                const numParam = (k, def = 0) => {
+                    const n = Number(url.searchParams.get(k) ?? body[k]);
+                    return Number.isFinite(n) ? n : def;
+                };
 
-                const receiptHtml = `<!DOCTYPE html>
+                const receiptNo = cleanParam('receiptNo', chargeId || '-');
+                const val = numParam('val', numParam('price', 0));
+                const netCharge = numParam('netCharge', val);
+                const fees = numParam('fees', 0);
+                const debit = numParam('debit', 0);
+                const credit = numParam('credit', 0);
+                const abuse = numParam('abuse', 0);
+                const cleaningFee = numParam('cleaningFee', 0);
+                const remainingDebt = numParam('debtsRemaining', 0);
+                const meter = cleanParam('meter');
+                const name = cleanParam('name');
+                const custCode = cleanParam('code');
+                const accountRef = cleanParam('accountRef');
+                const address = cleanParam('address');
+                const activity = cleanParam('activity');
+                const placeDesc = cleanParam('placeDesc');
+                const meterModel = cleanParam('meterModel');
+                const custType = cleanParam('customerType');
+                const unitNatId = cleanParam('unitNatId', '');
+                const sector = cleanParam('sector', 'المنيا شمال');
+                const publicAdmin = cleanParam('publicAdmin', 'بنى مزار شرق');
+                const subAdmin = cleanParam('subAdmin', publicAdmin);
+                const date = cleanParam('date', new Date().toLocaleDateString('en-CA').replace(/-/g, '/'));
+                const chargeType = cleanParam('type', 'نقدي');
+                const cashier = cleanParam('cashier');
+                const printer = cleanParam('printer', cashier);
+                const nowPrint = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(/-/g, '/');
+                const accParts = accountRef !== '-' ? accountRef.split('/') : [];
+
+                const receiptHtml = isThermal ? `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <title>إيصال سداد شحن عداد - ${receiptNo}</title>
+    <title>إيصال السداد الحراري - ${receiptNo}</title>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800;900&display=swap" rel="stylesheet">
     <style>
-        @page { size: 80mm auto; margin: 3mm; }
-        body { font-family: 'Tajawal', sans-serif; background: #fff; color: #000; margin: 0; padding: 10px; width: 78mm; box-sizing: border-box; font-size: 12px; }
-        .receipt { text-align: center; }
-        .title { font-size: 14px; font-weight: 900; margin-bottom: 2px; }
-        .sub-title { font-size: 11px; font-weight: 700; margin-bottom: 8px; border-bottom: 1.5px dashed #000; padding-bottom: 6px; }
-        .row { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 11.5px; }
-        .row strong { font-family: monospace; font-size: 12.5px; }
-        .total-box { border: 2px solid #000; padding: 8px; margin: 10px 0; border-radius: 6px; font-size: 14px; font-weight: 900; }
-        .footer { border-top: 1.5px dashed #000; padding-top: 6px; font-size: 10px; margin-top: 8px; line-height: 1.4; }
+        @page { size: 80mm auto; margin: 2mm; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Tajawal', Arial, sans-serif; background: #fff; color: #000; margin: 0 auto; padding: 6px; width: 76mm; font-size: 11px; direction: rtl; }
+        .top-line { text-align: center; border-bottom: 1.5px solid #000; padding-bottom: 3px; margin-bottom: 5px; font-weight: 800; font-size: 11px; }
+        .org { text-align: center; font-weight: 900; line-height: 1.45; margin-bottom: 6px; font-size: 12px; }
+        .tbl { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; margin-bottom: 6px; font-size: 11px; }
+        .tbl th, .tbl td { border: 1px solid #cbd5e1; padding: 4px 6px; }
+        .tbl th.sec { background: #f8fafc; font-weight: 900; text-align: center; font-size: 12px; }
+        .tbl td.lbl { width: 42%; font-weight: 800; background: #f8fafc; }
+        .tbl td.val { text-align: center; font-weight: 800; }
+        .btm-line { text-align: center; border-top: 1px solid #000; padding-top: 4px; margin-top: 6px; font-weight: 800; font-size: 10.5px; }
         @media print { .no-print { display: none; } }
     </style>
 </head>
 <body onload="window.print()">
-    <div class="no-print" style="margin-bottom: 12px; text-align: center;">
-        <button onclick="window.print()" style="background:#0284c7; color:#fff; border:none; padding:8px 16px; border-radius:6px; font-weight:800; cursor:pointer;">طباعة الإيصال</button>
+    <div class="no-print" style="margin-bottom:8px;text-align:center;"><button onclick="window.print()" style="background:#16a34a;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-weight:800;cursor:pointer;">طباعة الإيصال الحراري</button></div>
+    <div class="top-line">تم التطوير بواسطة CyShield</div>
+    <div class="org">
+        <div style="font-size:13.5px;">الشركة القابضة لكهرباء مصر</div>
+        <div style="font-size:13px;">شركة مصر الوسطي لتوزيع الكهرباء</div>
+        <div>قطاع : ${sector}</div>
+        <div>ادارة عامة : ${publicAdmin}</div>
+        <div>ادارة فرعية : ${subAdmin}</div>
+        <div>التسجيل الضريبي : 857-556384</div>
     </div>
-    <div class="receipt">
-        <div class="title">شركة مصر الوسطى لتوزيع الكهرباء</div>
-        <div class="sub-title">قطاع شمال المنيا - هندسة بنى مزار شرق<br>منظومة الشحن الموحد MEEDCO</div>
-        <div class="row"><span>نوع العملية:</span><strong>${chargeType}</strong></div>
-        <div class="row"><span>رقم الإيصال:</span><strong>${receiptNo}</strong></div>
-        <div class="row"><span>رقم العداد:</span><strong>${meter}</strong></div>
-        <div class="row"><span>اسم المشترك:</span><strong style="font-family:inherit;">${name}</strong></div>
-        <div class="row"><span>التاريخ:</span><strong>${date}</strong></div>
-        <div class="total-box">
-            <span>المبلغ المدفوع: </span><strong>${Number(val).toFixed(2)} ج.م</strong>
+    <table class="tbl">
+        <tr><th colspan="2" class="sec">بيانات المشترك</th></tr>
+        <tr><td class="lbl">مرجع الحساب</td><td class="val" style="font-family:monospace;">${accountRef}</td></tr>
+        <tr><td class="lbl">رقم المشترك</td><td class="val" style="font-family:monospace;">${custCode}</td></tr>
+        <tr><td class="lbl">اسم المشترك</td><td class="val">${name}</td></tr>
+        <tr><td class="lbl">نوع النشاط</td><td class="val">${activity}</td></tr>
+        <tr><td class="lbl">وصف المكان</td><td class="val">${placeDesc}</td></tr>
+        <tr><td class="lbl">رقم العداد</td><td class="val" style="font-family:monospace;">${meter}</td></tr>
+        <tr><td class="lbl">العنوان</td><td class="val">${address}</td></tr>
+        <tr><td class="lbl">الرقم القومي العقاري</td><td class="val" style="font-family:monospace;">${unitNatId}</td></tr>
+        <tr><th colspan="2" class="sec">تفاصيل عملية الشحن</th></tr>
+        <tr><td class="lbl">التاريخ</td><td class="val" style="font-family:monospace;">${date}</td></tr>
+        <tr><td class="lbl">رقم السداد</td><td class="val" style="font-family:monospace;">${receiptNo}</td></tr>
+        <tr><td class="lbl">القائم بالشحن</td><td class="val">${cashier}</td></tr>
+        <tr><td class="lbl">القائم بالطباعة</td><td class="val">${printer}</td></tr>
+        <tr><td class="lbl">الرسوم</td><td class="val" style="font-family:monospace;">${fees.toFixed(2)}</td></tr>
+        <tr><td class="lbl">الغرامات</td><td class="val" style="font-family:monospace;">${abuse.toFixed(2)}</td></tr>
+        <tr><td class="lbl">قيمة الدفعة</td><td class="val" style="font-family:monospace;">${credit.toFixed(2)}</td></tr>
+        <tr><td class="lbl">رسوم النظافة</td><td class="val" style="font-family:monospace;">${cleaningFee.toFixed(2)}</td></tr>
+        <tr><td class="lbl">نوع السداد</td><td class="val">${chargeType}</td></tr>
+        <tr><th colspan="2" class="sec">المديونيات</th></tr>
+        <tr><td class="lbl">قسط المديونية</td><td class="val" style="font-family:monospace;">${debit.toFixed(2)}</td></tr>
+        <tr><td class="lbl">المديونيات المتبقية</td><td class="val" style="font-family:monospace;">${remainingDebt.toFixed(2)}</td></tr>
+        <tr><td class="lbl">صافي الشحنة</td><td class="val" style="font-family:monospace;">${netCharge.toFixed(2)}</td></tr>
+        <tr><td class="lbl" style="font-weight:900;">المطلوب</td><td class="val" style="font-family:monospace;font-size:13px;font-weight:900;">${val.toFixed(2)}</td></tr>
+    </table>
+    <div class="btm-line">تم التطوير بواسطة CyShield</div>
+</body>
+</html>` : `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>فاتورة شحن العداد المدفوع مقدما - ${receiptNo}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        @page { size: A4 portrait; margin: 10mm; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Tajawal', Arial, sans-serif; background: #fff; color: #000; margin: 0; padding: 14px; font-size: 12px; direction: rtl; }
+        .top-strip { display: flex; justify-content: space-between; border-bottom: 1.5px solid #000; padding-bottom: 4px; margin-bottom: 10px; font-weight: 800; font-size: 11px; }
+        .hdr-grid { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; font-weight: 800; line-height: 1.55; }
+        .inv-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; font-size: 11.5px; }
+        .inv-table th, .inv-table td { border: 1px solid #000; padding: 4px 6px; text-align: center; }
+        .inv-table th { background: #f8fafc; font-weight: 900; }
+        .lbl-cell { background: #f8fafc; font-weight: 800; text-align: right !important; }
+        .sigs { display: flex; justify-content: space-between; margin: 16px 8px 8px; font-weight: 800; font-size: 12px; }
+        .stamp-note { text-align: center; font-size: 12px; font-weight: 700; color: #475569; margin: 12px 0; }
+        .btm-strip { display: flex; justify-content: space-between; border-top: 1px solid #000; padding-top: 4px; margin-top: 18px; font-size: 11px; font-weight: 800; }
+        @media print { .no-print { display: none; } body { padding: 0; } }
+    </style>
+</head>
+<body onload="window.print()">
+    <div class="no-print" style="margin-bottom:10px;text-align:center;"><button onclick="window.print()" style="background:#0284c7;color:#fff;border:none;padding:8px 18px;border-radius:6px;font-weight:800;cursor:pointer;">طباعة الإيصال</button></div>
+    <div class="top-strip"><span>تم التطوير بواسطة CyShield</span><span>القائم بالطباعة : ${printer}</span><span>${nowPrint}</span></div>
+    <div class="hdr-grid">
+        <div style="text-align:right;">
+            <div style="font-size:14px;font-weight:900;">الشركة القابضة لكهرباء مصر</div>
+            <div style="font-size:13px;font-weight:900;">شركة مصر الوسطي لتوزيع الكهرباء</div>
+            <div>قطاع : ${sector}</div>
+            <div>ادارة عامة : ${publicAdmin}</div>
+            <div>ادارة فرعية : ${subAdmin}</div>
         </div>
-        <div class="row"><span>الصافي المشحون:</span><strong>${Number(val).toFixed(2)} ج.م</strong></div>
-        <div class="row"><span>الرسوم والدمغات:</span><strong>0.00 ج.م</strong></div>
-        <div class="row"><span>المحصل / المشغل:</span><strong style="font-family:inherit;">${cashier}</strong></div>
-        <div class="row"><span>حالة العملية:</span><strong>ناجحة ✓</strong></div>
-        <div class="footer">
-            احتفظ بهذا الإيصال للرجوع إليه عند الحاجة.<br>
-            خدمة العملاء والشكاوى: 121
+        <div style="text-align:center;flex:1;">
+            <div>التسجيل الضريبي : 857-556384</div>
+            <div style="font-size:15px;font-weight:900;">فاتورة شحن العداد المدفوع مقدما</div>
+            <div>كود المشترك / ${custCode}</div>
+            <div>نوع المشترك / ${custType}</div>
         </div>
+        <div style="min-width:90px;text-align:left;padding-top:26px;font-weight:800;">ايصال رئيسي</div>
     </div>
+    <table class="inv-table">
+        <tr>
+            <th>صافي الشحن</th><th>رقم الايصال</th><th>نوع السداد</th>
+            <th>فرعي</th><th>حساب</th><th>يومية</th><th>منطقة</th><th>هندسة</th><th>ادارة</th>
+        </tr>
+        <tr>
+            <td style="font-weight:900;">${netCharge.toFixed(2)}</td>
+            <td style="font-family:monospace;font-weight:800;">${receiptNo}</td>
+            <td style="font-weight:800;">${chargeType}</td>
+            <td>${accParts[4] ?? ''}</td><td>${accParts[3] ?? ''}</td><td>${accParts[2] ?? ''}</td><td>${accParts[1] ?? ''}</td><td></td><td>${accParts[0] ?? ''}</td>
+        </tr>
+        <tr>
+            <td class="lbl-cell">الرسوم</td><td style="font-family:monospace;">${fees.toFixed(2)}</td>
+            <td colspan="7" rowspan="4" style="text-align:right;padding:8px 12px;font-weight:800;line-height:1.7;">
+                <div>الاسم/ ${name}</div>
+                <div>العنوان/ ${address}</div>
+                <div>المنطقة/ ${subAdmin}</div>
+            </td>
+        </tr>
+        <tr><td class="lbl-cell">رسوم نظافة</td><td style="font-family:monospace;">${cleaningFee.toFixed(2)}</td></tr>
+        <tr><td class="lbl-cell">قسط المديونية / ديون</td><td style="font-family:monospace;">${debit.toFixed(2)}</td></tr>
+        <tr><td class="lbl-cell">غرامات / تلاعب</td><td style="font-family:monospace;">${abuse.toFixed(2)}</td></tr>
+        <tr>
+            <td class="lbl-cell">قيمة الدفعة</td><td style="font-family:monospace;">${credit.toFixed(2)}</td>
+            <td colspan="2" class="lbl-cell">وصف المكان</td><td colspan="5" style="font-weight:800;">${placeDesc}</td>
+        </tr>
+        <tr>
+            <td class="lbl-cell">اجمالي الرسوم</td><td style="font-family:monospace;">${fees.toFixed(2)}</td>
+            <td colspan="2" class="lbl-cell">نوع النشاط</td><td colspan="5" style="font-weight:800;">${activity}</td>
+        </tr>
+        <tr>
+            <td class="lbl-cell">قوة / نوع العداد</td><td style="font-family:monospace;">${meterModel}</td>
+            <td colspan="2" class="lbl-cell">رقم العداد</td><td colspan="5" style="font-family:monospace;font-weight:800;">${meter}</td>
+        </tr>
+        <tr>
+            <td class="lbl-cell">المديونيات المتبقية</td><td style="font-family:monospace;">${remainingDebt.toFixed(2)}</td>
+            <td colspan="2" class="lbl-cell">الرقم القومي العقاري</td><td colspan="5" style="font-family:monospace;">${unitNatId || '-'}</td>
+        </tr>
+        <tr>
+            <th style="background:#f1f5f9;">اجمالي المدفوع</th>
+            <th style="font-family:monospace;font-size:13px;background:#f1f5f9;">${val.toFixed(2)}</th>
+            <th colspan="7" style="background:#f1f5f9;">ايصال معتمد من منظومة الشحن الموحد MEEDCO</th>
+        </tr>
+    </table>
+    <div class="sigs">
+        <div>القائم بالشحن: ${cashier} &nbsp;&nbsp;|&nbsp;&nbsp; تاريخ الشحن: ${date}</div>
+        <div>القائم بالطباعة: ${printer} &nbsp;&nbsp;|&nbsp;&nbsp; تاريخ الطباعة: ${nowPrint}</div>
+    </div>
+    <div class="stamp-note">لا يعتد بايصال الشحن بدون ختم الشركة</div>
+    <div class="btm-strip"><span>تم التطوير بواسطة CyShield</span><span>شركة مصر الوسطي لتوزيع الكهرباء</span><span>صفحة 1 من 1</span></div>
 </body>
 </html>`;
 
