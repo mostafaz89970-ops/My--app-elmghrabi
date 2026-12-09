@@ -5612,7 +5612,7 @@ async function fetchMeedcoBinaryPost(apiPath, payload, defaultContentType = 'app
 async function getCitizenComplaintsReportLive(filters = {}, format = 'pdf') {
     const toIdArrayOrNull = (v) => {
         if (Array.isArray(v)) {
-            const clean = v.map(x => String(x || '').trim()).filter(Boolean);
+            const clean = v.map(x => String(x ?? '').trim()).filter(x => x !== '' && x !== 'all');
             return clean.length > 0 ? clean : null;
         }
         if (v !== undefined && v !== null && String(v).trim() !== '' && String(v).trim() !== 'all') {
@@ -5623,19 +5623,19 @@ async function getCitizenComplaintsReportLive(filters = {}, format = 'pdf') {
     const now = new Date();
     const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0));
     const endOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59));
-    const normDate = (val, defDate) => {
+    const normDate = (val, defDate, isEnd) => {
         if (!val) return defDate.toISOString();
         const s = String(val).trim();
-        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s + 'T00:00:00.000Z';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s + (isEnd ? 'T23:59:59.999Z' : 'T00:00:00.000Z');
         const d = new Date(s);
         return isNaN(d.getTime()) ? defDate.toISOString() : d.toISOString();
     };
 
     const payload = {
-        fromDate: normDate(filters.fromDate, startOfDay),
-        toDate: normDate(filters.toDate, endOfDay),
-        customerTypeIds: toIdArrayOrNull(filters.customerTypeIds),
-        ProvinceIds: toIdArrayOrNull(filters.ProvinceIds || filters.provinceIds),
+        fromDate: normDate(filters.fromDate, startOfDay, false),
+        toDate: normDate(filters.toDate, endOfDay, true),
+        CustomerTypeIds: toIdArrayOrNull(filters.CustomerTypeIds ?? filters.customerTypeIds),
+        ProvinceIds: toIdArrayOrNull(filters.ProvinceIds ?? filters.provinceIds),
         sectorIds: toIdArrayOrNull(filters.sectorIds),
         publicAdminIds: toIdArrayOrNull(filters.publicAdminIds),
         commercialSectorIds: toIdArrayOrNull(filters.commercialSectorIds),
@@ -5644,7 +5644,7 @@ async function getCitizenComplaintsReportLive(filters = {}, format = 'pdf') {
         regionIds: toIdArrayOrNull(filters.regionIds),
         engineerCode: String(filters.engineerCode || '').trim(),
         accountRefrence: String(filters.accountRefrence || filters.accountReference || '').trim(),
-        SubscriptionTypesIds: toIdArrayOrNull(filters.SubscriptionTypesIds || filters.subscriptionTypesIds),
+        SubscriptionTypesIds: toIdArrayOrNull(filters.SubscriptionTypesIds ?? filters.subscriptionTypesIds),
         activityIds: toIdArrayOrNull(filters.activityIds),
         placeDescriptionIds: toIdArrayOrNull(filters.placeDescriptionIds),
         meterCompanyIds: toIdArrayOrNull(filters.meterCompanyIds),
@@ -5661,6 +5661,274 @@ async function getCitizenComplaintsReportLive(filters = {}, format = 'pdf') {
         ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         : 'application/pdf';
     return await fetchMeedcoBinaryPost(apiPath, payload, contentType, 'تعذر استخراج تقرير شكاوى المواطنين من التطبيق الأساسي');
+}
+
+const DROPDOWN_PAGINATION_DEFAULT = { pageSize: 9999, pageNumber: 1, searchCriteria: '', filter: { searchCriteria: '' } };
+
+async function fetchDropdownList(apiPath, body = DROPDOWN_PAGINATION_DEFAULT) {
+    try {
+        const res = await apiMeedcoRequest(apiPath, 'POST', body);
+        return res?.result?.data || res?.data || [];
+    } catch (_) {
+        return [];
+    }
+}
+
+async function getComplaintsInitDropdownsLive() {
+    const [provinces, sectors, customerTypesRaw, subscriptionTypes, meterCompanies, commercialSectors] = await Promise.all([
+        fetchDropdownList('/BigList/GetProvincesDropDown/'),
+        fetchDropdownList('/sector/getDropDown'),
+        fetchDropdownList('/BigList/GetCustomerTypeDropDown', { ...DROPDOWN_PAGINATION_DEFAULT, flag: 1 }),
+        fetchDropdownList('/BigList/GetCustomerSubscribtionTypeDropDown'),
+        fetchDropdownList('/MeterCompany/getDropDown'),
+        fetchDropdownList('/commercialSector/getDropDown')
+    ]);
+    const customerTypes = customerTypesRaw.length > 0 ? customerTypesRaw : [
+        { id: 0, name: 'الجميع' },
+        { id: 46, name: 'صغار مشتركين' },
+        { id: 47, name: 'كبار مشتركين' }
+    ];
+    return {
+        success: true,
+        provinces,
+        sectors,
+        customerTypes,
+        subscriptionTypes,
+        meterCompanies,
+        commercialSectors
+    };
+}
+
+async function getComplaintsCascadeDropdownsLive(action, params = {}) {
+    const toList = (v) => (Array.isArray(v) ? v : (v !== undefined && v !== null && v !== '' ? [v] : []))
+        .map(x => (typeof x === 'string' ? x.trim() : x)).filter(x => x !== '' && x !== null && x !== undefined);
+    const toNumsOrRaw = (arr) => arr.map(x => (/^\d+$/.test(String(x)) ? Number(x) : x));
+
+    if (action === 'publicAdmins') {
+        const ProvinceIds = toNumsOrRaw(toList(params.provinceIds || params.ProvinceIds));
+        const SectorIds = toList(params.sectorIds);
+        if (ProvinceIds.length === 0 && SectorIds.length === 0) return { success: true, data: [] };
+        const data = await fetchDropdownList('/publicAdministration/getPublicAdminByProvinceIdsDropDown', { ProvinceIds, SectorIds });
+        return { success: true, data };
+    }
+    if (action === 'subAdminsAndCenters') {
+        const publicAdminIds = toList(params.publicAdminIds);
+        if (publicAdminIds.length === 0) return { success: true, subAdmins: [], rechargeCenters: [] };
+        const [subAdmins, rechargeCenters] = await Promise.all([
+            fetchDropdownList('/subAdministration/getByPublicAdministrationIdsDropDown', publicAdminIds),
+            fetchDropdownList('/RechargeCenter/GetDropDownByPublicAdminIds', publicAdminIds)
+        ]);
+        return { success: true, subAdmins, rechargeCenters };
+    }
+    if (action === 'regions') {
+        const subAdminIds = toList(params.subAdminIds);
+        if (subAdminIds.length === 0) return { success: true, data: [] };
+        return { success: true, data: await fetchDropdownList('/region/getbySubAdminstrationIdsDropDown/', subAdminIds) };
+    }
+    if (action === 'activities') {
+        const customerTypeIds = toNumsOrRaw(toList(params.customerTypeIds || params.CustomerTypeIds));
+        if (customerTypeIds.length === 0) return { success: true, data: [] };
+        return { success: true, data: await fetchDropdownList('/Activities/getDropDownByCustomerTypes', customerTypeIds) };
+    }
+    if (action === 'placeDescriptions') {
+        const activityIds = toList(params.activityIds);
+        if (activityIds.length === 0) return { success: true, data: [] };
+        return { success: true, data: await fetchDropdownList('/placeDescription/GetByActivityIdsDropDown/', activityIds) };
+    }
+    if (action === 'purposesOfUse') {
+        const commercialSectorIds = toList(params.commercialSectorIds);
+        if (commercialSectorIds.length === 0) return { success: true, data: [] };
+        return { success: true, data: await fetchDropdownList('/PurposesOfUse/getDropDownByCommercialSectors', commercialSectorIds) };
+    }
+    if (action === 'meters') {
+        const meterCompanyIds = toList(params.meterCompanyIds);
+        if (meterCompanyIds.length === 0) return { success: true, data: [] };
+        return { success: true, data: await fetchDropdownList('/Meter/GetMeterByMeterCompanyIds/', meterCompanyIds) };
+    }
+    return { success: false, message: 'إجراء غير معروف للقوائم المنسدلة', data: [] };
+}
+
+/**
+ * Customer Service / Lost Charges (شكاوى المواطنين - شحنات مفقودة)
+ * Matches Primary /customer-service (GetDataForCustomerService, GetMaxAmountHeCanRecover,
+ * ApproveCustomerServiceCharge, CancelCustomerServiceCharge, WriteDifferCharges).
+ */
+async function resolvePrimaryCustomerGuid(idOrTerm) {
+    const term = String(idOrTerm || '').trim();
+    if (!term) return null;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(term)) return term;
+    const mc = require('./maasaraClient');
+    if (mc.isMaasaraId(term)) return null;
+    const searchRes = await searchCustomerLive(term);
+    if (searchRes && searchRes.success && !searchRes.isMaasara) {
+        const c = searchRes.customer || (Array.isArray(searchRes.items) && searchRes.items[0]);
+        if (c && c.id) return String(c.id);
+    }
+    return null;
+}
+
+async function getCustomerServiceDataLive(idOrTerm) {
+    try {
+        const customerId = await resolvePrimaryCustomerGuid(idOrTerm);
+        if (!customerId) {
+            return { success: false, message: 'لم يتم العثور على بيانات المشترك في المنظومة الموحدة.' };
+        }
+        const res = await apiMeedcoRequest('/Customer/GetDataForCustomerService/' + encodeURIComponent(customerId), 'GET');
+        if (!res || (res.status && res.status !== 200) || !res.data) {
+            return {
+                success: false,
+                message: extractMeedcoErrorMessage(res, 'تعذر جلب بيانات الشحنات المفقودة لهذا المشترك.')
+            };
+        }
+        const diffs = Array.isArray(res.data.customerChargesDiff) ? res.data.customerChargesDiff : [];
+        const chargeBtnDisplay = diffs.some(d => Boolean(d && d.isApproved));
+        return {
+            success: true,
+            customerId,
+            data: {
+                customer: res.data.customer || {},
+                customerChargesDiff: diffs
+            },
+            chargeBtnDisplay
+        };
+    } catch (err) {
+        return { success: false, message: err.message || 'حدث خطأ أثناء تحميل بيانات خدمة العملاء.' };
+    }
+}
+
+async function readCardForCustomerServiceLive(options = {}) {
+    try {
+        const cardRes = await readSmartCardLive({
+            mode: 'charge',
+            isCustomerInquiry: true,
+            vendorCode: options?.vendorCode
+        });
+        if (!cardRes || !cardRes.success) {
+            return cardRes || { success: false, message: 'تعذر قراءة كارت المشترك.' };
+        }
+        if (cardRes.isControlCard || cardRes.isMaasara) {
+            return {
+                success: false,
+                message: cardRes.isControlCard
+                    ? 'يجب إدخال كارت من نوع مشترك فقط.'
+                    : 'شاشة الشحنات المفقودة تدعم كروت المنظومة الموحدة فقط.'
+            };
+        }
+        const customerId = cardRes.customerId || cardRes.data?.id || cardRes.customer?.id;
+        if (!customerId) {
+            return { success: false, message: 'تعذر تحديد معرف المشترك من الكارت المقروء.' };
+        }
+        const csRes = await getCustomerServiceDataLive(customerId);
+        return {
+            ...csRes,
+            cardInfo: {
+                vendorId: cardRes.vendorId,
+                vendorName: cardRes.vendorName,
+                generationType: cardRes.generationType,
+                hasCharge: Boolean(cardRes.hasCharge)
+            }
+        };
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر قراءة كارت المشترك.' };
+    }
+}
+
+async function getMaxRecoverAmountLive(diffId) {
+    if (!diffId) return { success: false, message: 'معرف الشحنة المستحقة مطلوب' };
+    try {
+        const res = await apiMeedcoRequest('/Customer/GetMaxAmountHeCanRecover/' + encodeURIComponent(String(diffId).trim()), 'GET');
+        if (!res || (res.status && res.status !== 200)) {
+            return { success: false, message: extractMeedcoErrorMessage(res, 'تعذر حساب أقصى مبلغ يمكن استرداده.') };
+        }
+        return { success: true, maxAmount: res.data };
+    } catch (err) {
+        return { success: false, message: err.message };
+    }
+}
+
+async function approveCustomerServiceChargeLive(diffId) {
+    if (!diffId) return { success: false, message: 'معرف الشحنة المستحقة مطلوب' };
+    try {
+        const res = await apiMeedcoRequest('/Customer/ApproveCustomerServiceCharge/' + encodeURIComponent(String(diffId).trim()), 'POST', {});
+        if (!res || (res.status && res.status !== 200)) {
+            return { success: false, message: extractMeedcoErrorMessage(res, 'تعذر الموافقة على الشحنة.') };
+        }
+        return { success: true, message: 'تمت الموافقة على الشحنة بنجاح', data: res.data };
+    } catch (err) {
+        return { success: false, message: err.message };
+    }
+}
+
+async function cancelCustomerServiceChargeLive(diffId) {
+    if (!diffId) return { success: false, message: 'معرف الشحنة المستحقة مطلوب' };
+    try {
+        const res = await apiMeedcoRequest('/Customer/CancelCustomerServiceCharge/' + encodeURIComponent(String(diffId).trim()), 'POST', {});
+        if (!res || (res.status && res.status !== 200)) {
+            return { success: false, message: extractMeedcoErrorMessage(res, 'تعذر إلغاء الشحنة.') };
+        }
+        return { success: true, message: 'تم إلغاء الشحنة بنجاح', data: res.data };
+    } catch (err) {
+        return { success: false, message: err.message };
+    }
+}
+
+async function writeCustomerServiceDifferChargeLive(customerId, options = {}) {
+    const cid = String(customerId || '').trim();
+    if (!cid) return { success: false, message: 'معرف المشترك مطلوب لكتابة الشحنة.' };
+    try {
+        const detect = await detectCardOnlyLive();
+        if (!detect || !detect.success) {
+            return { success: false, message: detect?.message || 'يرجى وضع كارت المشترك على القارئ قبل كتابة الشحنة.' };
+        }
+        if (detect.cardType && detect.cardType !== 'client' && detect.cardType !== 'unknown') {
+            return { success: false, message: 'يجب إدخال كارت من نوع مشترك فقط.' };
+        }
+        if (Number(detect.vendorId) === 5) {
+            return { success: false, message: 'شاشة الشحنات المفقودة لا تنطبق على عدادات هذا النوع.' };
+        }
+        const genType = options.generationType || detect.generationType || 'g1';
+        const writeParam = {
+            id: cid,
+            isInitalize: 16,
+            rechargeAmount: null,
+            generationType: genType,
+            isNeedUpdate: false,
+            isNeedUpgrade: false
+        };
+        const beRes = await apiMeedcoRequest('/CustomerMeterTransaction/WriteDifferCharges', 'POST', writeParam);
+        if (!beRes || beRes.status !== 200 || !beRes.data) {
+            return {
+                success: false,
+                message: extractMeedcoErrorMessage(beRes, 'تعذر تنفيذ كتابة الشحنة المستحقة من النظام الأساسي.')
+            };
+        }
+        const opUuids = String(beRes.data.uuid || '').split(',').map(s => s.trim()).filter(Boolean);
+        const chargeId = beRes.data.chargeId || null;
+        if (chargeId && opUuids.length > 0) {
+            const physRes = await executeReplacementUuidSequence({
+                opUuids,
+                genType,
+                params: writeParam,
+                chargeId,
+                rollbackOnFail: true
+            });
+            if (!physRes || !physRes.success) {
+                return {
+                    success: false,
+                    message: physRes?.error || 'تعذر كتابة الشحنة المستحقة على الكارت عبر القارئ.'
+                };
+            }
+        }
+        return {
+            success: true,
+            chargeId,
+            uuids: opUuids,
+            data: beRes.data,
+            message: 'تمت كتابة الشحنة المعتمدة على الكارت بنجاح'
+        };
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر إتمام شحن المعتمد.' };
+    }
 }
 
 /**
@@ -6192,6 +6460,14 @@ module.exports = {
     saveMeedcoRoleLive,
     deleteMeedcoRoleLive,
     getCitizenComplaintsReportLive,
+    getComplaintsInitDropdownsLive,
+    getComplaintsCascadeDropdownsLive,
+    getCustomerServiceDataLive,
+    readCardForCustomerServiceLive,
+    getMaxRecoverAmountLive,
+    approveCustomerServiceChargeLive,
+    cancelCustomerServiceChargeLive,
+    writeCustomerServiceDifferChargeLive,
     getCustomerMeterSequenceLive,
     updateCustomerMeterSequenceLive,
     getChargeCorrectionInfoLive,

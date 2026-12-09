@@ -1428,6 +1428,24 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            if (pathname === '/api/reports/complaints-init') {
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getComplaintsInitDropdownsLive();
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/reports/complaints-cascade') {
+                const body = req.method === 'POST' ? await getBody() : Object.fromEntries(url.searchParams.entries());
+                const unifiedClient = require('./unifiedCardClient');
+                const action = body.action || url.searchParams.get('action') || '';
+                const result = await unifiedClient.getComplaintsCascadeDropdownsLive(action, body);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
             if (pathname === '/api/reports/complaints-pdf' || pathname === '/api/reports/complaints-excel') {
                 const body = req.method === 'POST' ? await getBody() : Object.fromEntries(url.searchParams.entries());
                 const fmt = pathname.endsWith('excel') ? 'excel' : 'pdf';
@@ -1437,7 +1455,7 @@ function startInternalServer(port = 5002) {
                     res.writeHead(200, {
                         'Content-Type': result.contentType || (fmt === 'excel' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf'),
                         'Content-Disposition': fmt === 'excel'
-                            ? 'attachment; filename="CitizenComplaints.xlsx"'
+                            ? "attachment; filename=\"CitizenComplaints.xlsx\"; filename*=UTF-8''%D8%B4%D9%83%D8%A7%D9%88%D9%89%20%D8%A7%D9%84%D9%85%D9%88%D8%A7%D8%B7%D9%86%D9%8A%D9%86.xlsx"
                             : 'inline; filename="CitizenComplaints.pdf"',
                         'Content-Length': result.buffer.length,
                         'Access-Control-Allow-Origin': '*'
@@ -1450,6 +1468,66 @@ function startInternalServer(port = 5002) {
                     success: false,
                     message: (result && result.message) || 'تعذر استخراج تقرير شكاوى المواطنين من التطبيق الأساسي'
                 }));
+                return;
+            }
+
+            // 11.9b Customer Service / Lost Charges (شكاوى المواطنين - شحنات مفقودة)
+            if (pathname === '/api/customer-service/read-card') {
+                const body = req.method === 'POST' ? await getBody() : {};
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.readCardForCustomerServiceLive(body);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer-service/data') {
+                const body = req.method === 'POST' ? await getBody() : {};
+                const targetId = body.id || body.customerId || url.searchParams.get('id') || url.searchParams.get('q') || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getCustomerServiceDataLive(targetId);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer-service/max-recover') {
+                const body = req.method === 'POST' ? await getBody() : {};
+                const diffId = body.id || url.searchParams.get('id') || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getMaxRecoverAmountLive(diffId);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer-service/approve') {
+                const body = await getBody();
+                const diffId = body.id || url.searchParams.get('id') || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.approveCustomerServiceChargeLive(diffId);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer-service/cancel') {
+                const body = await getBody();
+                const diffId = body.id || url.searchParams.get('id') || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.cancelCustomerServiceChargeLive(diffId);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer-service/write-card') {
+                const body = await getBody();
+                const cid = body.customerId || body.id || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.writeCustomerServiceDifferChargeLive(cid, body);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
                 return;
             }
 

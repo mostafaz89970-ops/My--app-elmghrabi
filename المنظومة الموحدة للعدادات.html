@@ -434,7 +434,8 @@
         }
         #charges-complaints-hub .form-control,
         #cancel-charge-with-card .form-control,
-        #cancel-charge-without-card .form-control {
+        #cancel-charge-without-card .form-control,
+        #lost-charges .form-control {
             width: 100%;
             min-height: 46px;
             padding: 10px 14px;
@@ -449,10 +450,102 @@
         }
         #charges-complaints-hub .form-control:focus,
         #cancel-charge-with-card .form-control:focus,
-        #cancel-charge-without-card .form-control:focus {
+        #cancel-charge-without-card .form-control:focus,
+        #lost-charges .form-control:focus {
             outline: none;
             border-color: #1e40af;
             box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.14);
+        }
+        #lost-charges input[readonly] {
+            background: #f8fafc;
+            color: #0f172a;
+            cursor: default;
+        }
+        .cmp-ms-wrap {
+            position: relative;
+        }
+        .cmp-ms-btn {
+            width: 100%;
+            min-height: 46px;
+            padding: 8px 12px;
+            font-size: 0.94rem;
+            font-weight: 600;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            cursor: pointer;
+            text-align: right;
+        }
+        .cmp-ms-btn:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .cmp-ms-menu {
+            position: absolute;
+            top: calc(100% + 4px);
+            right: 0;
+            left: 0;
+            z-index: 40;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+            display: none;
+            max-height: 260px;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .cmp-ms-menu.open {
+            display: flex;
+        }
+        .cmp-ms-search {
+            width: 100%;
+            padding: 8px 10px;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 0.88rem;
+            outline: none;
+            box-sizing: border-box;
+        }
+        .cmp-ms-actions {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 10px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 0.78rem;
+        }
+        .cmp-ms-actions button {
+            background: none;
+            border: none;
+            color: #1e40af;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 2px 4px;
+        }
+        .cmp-ms-list {
+            overflow-y: auto;
+            max-height: 185px;
+            padding: 4px;
+        }
+        .cmp-ms-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.86rem;
+            color: #1e293b;
+        }
+        .cmp-ms-item:hover {
+            background: #eff6ff;
         }
         #tab-order-sequence .seq-field-input {
             width: 100%;
@@ -1479,6 +1572,7 @@
                             <li><a href="#" class="nav-link" data-target="new-card-with-charge" data-permission="manage_replacement_cards"><span>كارت بديل بشحن</span></a></li>
                             <li><a href="#" class="nav-link" data-target="cancel-charge-with-card" data-permission="manage_charging_card"><span>إلغاء شحنة بكارت</span></a></li>
                             <li><a href="#" class="nav-link" data-target="cancel-charge-without-card" data-permission="manage_charging_card"><span>إلغاء شحنة بدون كارت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="lost-charges" data-permission="manage_charging_card"><span>شكاوى المواطنين شحنات مفقودة</span></a></li>
                             <li><a href="#" class="nav-link" data-target="reports" data-report-type="charging-report" data-permission="view_reports"><span>تقارير الشحن والكروت</span></a></li>
                             <li><a href="#" class="nav-link" data-target="meter-movements" data-permission="view_meter_movements"><span>حركات عداد</span></a></li>
                             <li><a href="#" class="nav-link" data-target="account-statement"><span>كشف حساب مشترك</span></a></li>
@@ -1618,7 +1712,8 @@
                         <ul>
                             <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-charge-correction"><span>تصحيح الشحنات</span></a></li>
                             <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-order-sequence"><span>تسلسل الشحنات</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-citizen-complaints"><span>شكاوى المواطنين</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-citizen-complaints"><span>تقرير شكاوى المواطنين</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="lost-charges" data-permission="manage_charging_card"><span>الشحنات المفقودة (خدمة العملاء)</span></a></li>
                         </ul>
                     </details>
                 </li>
@@ -10209,11 +10304,14 @@
                 </div>
             </div>
 
-            <!-- التبويب 3: شكاوى المواطنين من التطبيق الأساسي -->
+            <!-- التبويب 3: شكاوى المواطنين من التطبيق الأساسي (21 فلتر مطابق بالكامل) -->
             <div id="tab-citizen-complaints" class="hub-tab-panel" style="display:none;">
                 <div class="card" style="padding:1.25rem;">
-                    <h3 style="margin:0 0 12px 0; font-size:1.05rem;">تقرير شكاوى المواطنين (التطبيق الأساسي)</h3>
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
+                        <h3 style="margin:0; font-size:1.08rem;">تقرير شكاوى المواطنين (التطبيق الأساسي — 21 حقل بحث)</h3>
+                        <button type="button" class="btn secondary nav-shortcut-lost-charges" data-target="lost-charges" style="font-size:0.86rem; font-weight:700;">⚡ فتح شاشة الشحنات المفقودة (خدمة العملاء)</button>
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:16px;">
                         <div>
                             <label for="cmp-from-date" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">من تاريخ:</label>
                             <input type="date" id="cmp-from-date" class="form-control">
@@ -10223,40 +10321,80 @@
                             <input type="date" id="cmp-to-date" class="form-control">
                         </div>
                         <div>
-                            <label for="cmp-sector" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">القطاع:</label>
-                            <select id="cmp-sector" class="form-control"><option value="">الكل</option></select>
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">نوع المشترك:</label>
+                            <div id="cmp-ms-customer-type" class="cmp-ms-wrap"></div>
                         </div>
                         <div>
-                            <label for="cmp-public-admin" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">الإدارة العامة:</label>
-                            <select id="cmp-public-admin" class="form-control"><option value="">الكل</option></select>
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">المحافظة:</label>
+                            <div id="cmp-ms-province" class="cmp-ms-wrap"></div>
                         </div>
                         <div>
-                            <label for="cmp-sub-admin" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">الإدارة الفرعية:</label>
-                            <select id="cmp-sub-admin" class="form-control"><option value="">الكل</option></select>
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">القطاع:</label>
+                            <div id="cmp-ms-sector" class="cmp-ms-wrap"></div>
                         </div>
                         <div>
-                            <label for="cmp-customer-type" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">نوع المشترك:</label>
-                            <select id="cmp-customer-type" class="form-control"><option value="">الكل</option></select>
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">الإدارة العامة:</label>
+                            <div id="cmp-ms-public-admin" class="cmp-ms-wrap"></div>
                         </div>
                         <div>
-                            <label for="cmp-place-desc" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">وصف المكان:</label>
-                            <select id="cmp-place-desc" class="form-control"><option value="">الكل</option></select>
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">الإدارة الفرعية:</label>
+                            <div id="cmp-ms-sub-admin" class="cmp-ms-wrap"></div>
+                        </div>
+                        <div id="cmp-wrap-commercial-sector">
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">القطاع التجاري (كبار المشتركين):</label>
+                            <div id="cmp-ms-commercial-sector" class="cmp-ms-wrap"></div>
+                        </div>
+                        <div id="cmp-wrap-purposes">
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">غرض الاستخدام (كبار المشتركين):</label>
+                            <div id="cmp-ms-purpose" class="cmp-ms-wrap"></div>
                         </div>
                         <div>
-                            <label for="cmp-meter-number" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">رقم العداد:</label>
-                            <input type="text" id="cmp-meter-number" class="form-control" placeholder="اختياري...">
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">المنطقة:</label>
+                            <div id="cmp-ms-region" class="cmp-ms-wrap"></div>
                         </div>
                         <div>
-                            <label for="cmp-customer-number" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">رقم المشترك:</label>
-                            <input type="text" id="cmp-customer-number" class="form-control" placeholder="اختياري...">
-                        </div>
-                        <div>
-                            <label for="cmp-customer-name" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">اسم المشترك:</label>
-                            <input type="text" id="cmp-customer-name" class="form-control" placeholder="اختياري...">
+                            <label for="cmp-engineer-code" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">كود الهندسة:</label>
+                            <input type="text" id="cmp-engineer-code" class="form-control" placeholder="كود الهندسة...">
                         </div>
                         <div>
                             <label for="cmp-account-ref" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">مرجع الحساب:</label>
-                            <input type="text" id="cmp-account-ref" class="form-control" placeholder="اختياري...">
+                            <input type="text" id="cmp-account-ref" class="form-control" placeholder="مرجع الحساب...">
+                        </div>
+                        <div>
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">نوع الاشتراك:</label>
+                            <div id="cmp-ms-subscription-type" class="cmp-ms-wrap"></div>
+                        </div>
+                        <div>
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">النشاط:</label>
+                            <div id="cmp-ms-activity" class="cmp-ms-wrap"></div>
+                        </div>
+                        <div>
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">وصف المكان:</label>
+                            <div id="cmp-ms-place-desc" class="cmp-ms-wrap"></div>
+                        </div>
+                        <div>
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">شركة العداد:</label>
+                            <div id="cmp-ms-meter-company" class="cmp-ms-wrap"></div>
+                        </div>
+                        <div>
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">نوع العداد:</label>
+                            <div id="cmp-ms-meter-model" class="cmp-ms-wrap"></div>
+                        </div>
+                        <div>
+                            <label for="cmp-customer-number" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">رقم المشترك:</label>
+                            <input type="text" id="cmp-customer-number" class="form-control" placeholder="رقم المشترك...">
+                        </div>
+                        <div>
+                            <label for="cmp-meter-number" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">رقم العداد:</label>
+                            <input type="text" id="cmp-meter-number" class="form-control" placeholder="رقم العداد...">
+                        </div>
+                        <div>
+                            <label for="cmp-customer-name" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">اسم المشترك:</label>
+                            <input type="text" id="cmp-customer-name" class="form-control" placeholder="اسم المشترك...">
+                        </div>
+                        <div>
+                            <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">مركز الشحن:</label>
+                            <div id="cmp-ms-recharge-center" class="cmp-ms-wrap"></div>
                         </div>
                     </div>
 
@@ -10409,6 +10547,131 @@
                         </div>
                     </div>
                     <button type="button" id="btn-ccn-submit" class="btn primary" style="background:#0284c7; padding:12px 26px; font-size:1.05rem; font-weight:800;">♻️ تأكيد إلغاء / استعادة الشحنة بدون كارت</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- صفحة مستقلة 3: شكاوى المواطنين - الشحنات المفقودة (خدمة العملاء - مطابق للتطبيق الموحد) -->
+        <section id="lost-charges" class="content-section">
+            <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <h2>⚡ خدمة العملاء — الشحنات المفقودة</h2>
+                    <p style="margin:4px 0 0 0; font-size:0.88rem; color:#64748b;">شكاوى المواطنين والشحنات المفقودة المستحقة للعميل (فروق الشحن بين النظام والعداد)، اعتماد المبلغ المستحق، وكتابة الشحنة المعتمدة على كارت المشترك.</p>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <button type="button" id="btn-lc-read-card" class="btn primary" style="background:#d97706; padding:10px 20px; font-weight:800;">💳 قراءة كارت المشترك</button>
+                    <button type="button" class="btn secondary btn-back-page" data-target="dashboard">رجوع للرئيسية</button>
+                </div>
+            </div>
+
+            <div class="card" style="padding:1.25rem; margin-bottom:1.25rem; border-right:4px solid #d97706;">
+                <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:end;">
+                    <div style="flex:1; min-width:250px;">
+                        <label for="lc-search-input" style="font-weight:700; display:block; margin-bottom:6px;">أو البحث السريع برقم العداد / كود المشترك / معرف العميل:</label>
+                        <input type="text" id="lc-search-input" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك...">
+                    </div>
+                    <button type="button" id="btn-lc-search" class="btn secondary" style="height:46px; padding:0 20px; font-weight:700;">🔍 بحث</button>
+                </div>
+                <div id="lc-status-msg" style="margin-top:10px; font-size:0.9rem; font-weight:600; display:none;"></div>
+            </div>
+
+            <div class="card" style="padding:1.25rem; margin-bottom:1.25rem;">
+                <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">بيانات المشترك</h3>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:16px;">
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">رقم المشترك</label>
+                        <input type="text" id="lc-code" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">اسم المشترك</label>
+                        <input type="text" id="lc-name" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">مرجع الحساب</label>
+                        <input type="text" id="lc-account-ref" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">كود المشترك السابق</label>
+                        <input type="text" id="lc-old-code" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">كود العداد</label>
+                        <input type="text" id="lc-code-number" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div style="grid-column:span 2;">
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">العنوان</label>
+                        <input type="text" id="lc-address" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">القطاع</label>
+                        <input type="text" id="lc-sector" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">الإدارة العامة</label>
+                        <input type="text" id="lc-public-admin" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">النشاط</label>
+                        <input type="text" id="lc-activity" class="form-control" readonly placeholder="-">
+                    </div>
+                </div>
+
+                <h3 style="margin:18px 0 12px 0; font-size:1.05rem; color:#0f172a; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">بيانات العداد</h3>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">شركة العداد</label>
+                        <input type="text" id="lc-meter-company" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">نوع العداد</label>
+                        <input type="text" id="lc-meter-model" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">رقم العداد</label>
+                        <input type="text" id="lc-meter-number" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">عدد الشحنات على العداد</label>
+                        <input type="text" id="lc-seq-meter" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">عدد الشحنات على النظام</label>
+                        <input type="text" id="lc-seq-system" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">إجمالي الشحنات على العداد</label>
+                        <input type="text" id="lc-total-meter" class="form-control" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">إجمالي الشحنات على النظام</label>
+                        <input type="text" id="lc-total-system" class="form-control" readonly placeholder="-">
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="padding:1.25rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                    <h3 style="margin:0; font-size:1.08rem;">الشحنات المستحقة للعميل</h3>
+                    <button type="button" id="btn-lc-write-card" class="btn primary" style="display:none; background:#15803d; padding:10px 24px; font-weight:800;">⚡ شحن المعتمد</button>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+                        <thead>
+                            <tr style="background:#f8fafc; border-bottom:2px solid #cbd5e1;">
+                                <th style="padding:10px; text-align:right;">التاريخ</th>
+                                <th style="padding:10px; text-align:right;">إجمالي الشحنات على النظام</th>
+                                <th style="padding:10px; text-align:right;">إجمالي الشحنات على العداد</th>
+                                <th style="padding:10px; text-align:right;">المبلغ المستحق</th>
+                                <th style="padding:10px; text-align:right;">تمت الموافقة عليها بواسطة</th>
+                                <th style="padding:10px; text-align:right;">تمت الموافقة عليها في</th>
+                                <th style="padding:10px; text-align:right;">الحالة</th>
+                                <th style="padding:10px; text-align:center;">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lc-diff-tbody">
+                            <tr><td colspan="8" style="text-align:center; padding:1.5rem; color:#64748b;">يرجى قراءة كارت المشترك أو البحث برقم العداد لعرض الشحنات المستحقة.</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </section>

@@ -5504,6 +5504,10 @@ const renderDashboard = () => {
 
                 { id: 'cancel-charge-without-card', title: 'إلغاء شحنة بدون كارت', permission: 'manage_charging_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9.5" y1="12.5" x2="14.5" y2="17.5"/><line x1="14.5" y1="12.5" x2="9.5" y2="17.5"/>', tileColor: 'tile-amber' },
 
+                { id: 'lost-charges', title: 'الشحنات المفقودة (خدمة العملاء)', permission: 'manage_charging_card', icon: '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>', tileColor: 'tile-amber' },
+
+                { id: 'citizen-complaints', title: 'تقرير شكاوى المواطنين', permission: 'view_reports', icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>', tileColor: 'tile-blue' },
+
                 { id: 'subscribers-faults', title: 'مرفوع أعطال', permission: 'view_subscribers_faults', filter: 'مرفوع أعطال', icon: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>', tileColor: 'tile-amber', count: scopedMeters.filter(m => m.subscriberType === 'مرفوع أعطال').length },
 
                 { id: 'subscribers-replacement', title: 'إحلال وتجديد', permission: 'view_subscribers_replacement', filter: 'مرفوع إحلال', icon: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>', tileColor: 'tile-blue', count: scopedMeters.filter(m => m.subscriberType === 'مرفوع إحلال').length },
@@ -33817,20 +33821,163 @@ const handlePrintJudicialControlDetails = () => {
         }
     };
 
+    type CmpMultiSelectCtrl = {
+        setItems: (list: any[]) => void;
+        getSelected: () => string[];
+        clear: () => void;
+        setDisabled: (flag: boolean) => void;
+    };
+    const cmpMultiCtrls: Record<string, CmpMultiSelectCtrl> = {};
+
+    const createCmpMultiSelect = (containerId: string, placeholder: string, onChange?: (selected: string[]) => void): CmpMultiSelectCtrl => {
+        const container = document.getElementById(containerId);
+        let items: { id: string; name: string }[] = [];
+        let selected: string[] = [];
+        let isDisabled = false;
+
+        if (!container) {
+            return {
+                setItems: () => {},
+                getSelected: () => [],
+                clear: () => {},
+                setDisabled: () => {}
+            };
+        }
+
+        container.innerHTML = `
+            <button type="button" class="cmp-ms-btn"><span class="cmp-ms-label">${placeholder}</span><span style="font-size:0.75rem;color:#64748b;">▼</span></button>
+            <div class="cmp-ms-menu">
+                <input type="text" class="cmp-ms-search" placeholder="بحث...">
+                <div class="cmp-ms-actions">
+                    <button type="button" data-act="all">تحديد الكل</button>
+                    <button type="button" data-act="clear">مسح التحديد</button>
+                </div>
+                <div class="cmp-ms-list"></div>
+            </div>
+        `;
+        const btn = container.querySelector('.cmp-ms-btn') as HTMLButtonElement;
+        const lbl = container.querySelector('.cmp-ms-label') as HTMLElement;
+        const menu = container.querySelector('.cmp-ms-menu') as HTMLElement;
+        const searchInp = container.querySelector('.cmp-ms-search') as HTMLInputElement;
+        const listEl = container.querySelector('.cmp-ms-list') as HTMLElement;
+
+        const updateLabel = () => {
+            if (isDisabled) {
+                lbl.textContent = 'متاح لكبار المشتركين فقط';
+                return;
+            }
+            if (selected.length === 0) {
+                lbl.textContent = placeholder;
+            } else if (selected.length === 1) {
+                const match = items.find(x => x.id === selected[0]);
+                lbl.textContent = match ? match.name : 'تم اختيار 1';
+            } else {
+                lbl.textContent = `تم اختيار (${selected.length})`;
+            }
+        };
+
+        const renderList = (filterText = '') => {
+            const q = filterText.trim().toLowerCase();
+            const filtered = q ? items.filter(x => x.name.toLowerCase().includes(q)) : items;
+            if (filtered.length === 0) {
+                listEl.innerHTML = '<div style="padding:8px;text-align:center;color:#94a3b8;font-size:0.82rem;">لا توجد بيانات</div>';
+                return;
+            }
+            listEl.innerHTML = filtered.map(x => `
+                <label class="cmp-ms-item">
+                    <input type="checkbox" value="${String(x.id).replace(/"/g, '&quot;')}" ${selected.includes(x.id) ? 'checked' : ''}>
+                    <span>${String(x.name).replace(/</g, '&lt;')}</span>
+                </label>
+            `).join('');
+            listEl.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+                cb.addEventListener('change', () => {
+                    const val = (cb as HTMLInputElement).value;
+                    if ((cb as HTMLInputElement).checked) {
+                        if (!selected.includes(val)) selected.push(val);
+                    } else {
+                        selected = selected.filter(v => v !== val);
+                    }
+                    updateLabel();
+                    if (onChange) onChange([...selected]);
+                });
+            });
+        };
+
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isDisabled) return;
+            const wasOpen = menu.classList.contains('open');
+            document.querySelectorAll('.cmp-ms-menu.open').forEach(m => m.classList.remove('open'));
+            if (!wasOpen) {
+                menu.classList.add('open');
+                searchInp.value = '';
+                renderList('');
+                searchInp.focus();
+            }
+        });
+        menu.addEventListener('click', (e) => e.stopPropagation());
+        searchInp.addEventListener('input', () => renderList(searchInp.value));
+        container.querySelector('[data-act="all"]')?.addEventListener('click', () => {
+            selected = items.map(x => x.id);
+            renderList(searchInp.value);
+            updateLabel();
+            if (onChange) onChange([...selected]);
+        });
+        container.querySelector('[data-act="clear"]')?.addEventListener('click', () => {
+            selected = [];
+            renderList(searchInp.value);
+            updateLabel();
+            if (onChange) onChange([]);
+        });
+
+        return {
+            setItems: (list: any[]) => {
+                items = (list || []).map(x => ({ id: String(x.id ?? ''), name: String(x.name || x.id || '') })).filter(x => x.id !== '');
+                selected = selected.filter(s => items.some(it => it.id === s));
+                renderList(searchInp.value);
+                updateLabel();
+            },
+            getSelected: () => [...selected],
+            clear: () => {
+                selected = [];
+                renderList('');
+                updateLabel();
+            },
+            setDisabled: (flag: boolean) => {
+                isDisabled = Boolean(flag);
+                btn.disabled = isDisabled;
+                if (isDisabled) {
+                    selected = [];
+                    menu.classList.remove('open');
+                }
+                updateLabel();
+            }
+        };
+    };
+
+    const fetchCmpCascade = async (action: string, params: Record<string, any>) => {
+        try {
+            return await fetch('http://127.0.0.1:5002/api/reports/complaints-cascade', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action, ...params })
+            }).then(r => r.json());
+        } catch {
+            return { success: false, data: [] };
+        }
+    };
+
     const loadComplaintsDropdowns = async () => {
         try {
-            const res = await fetch('http://127.0.0.1:5002/api/reports/complaints-dropdowns').then(r => r.json()).catch(() => null);
+            const res = await fetch('http://127.0.0.1:5002/api/reports/complaints-init').then(r => r.json()).catch(() => null);
             if (!res || !res.success) return;
             complaintsDropdownsLoaded = true;
-            const fillSelect = (id: string, list: any[], allLabel = 'الكل') => {
-                const el = document.getElementById(id) as HTMLSelectElement | null;
-                if (!el) return;
-                el.innerHTML = `<option value="">${allLabel}</option>` +
-                    (list || []).map((x: any) => `<option value="${x.id}">${x.name}</option>`).join('');
-            };
-            fillSelect('cmp-sector', res.sectors || []);
-            fillSelect('cmp-customer-type', res.customerTypes || []);
-            fillSelect('cmp-place-desc', res.placeDescriptions || []);
+            cmpMultiCtrls['customerType']?.setItems(res.customerTypes || []);
+            cmpMultiCtrls['province']?.setItems(res.provinces || []);
+            cmpMultiCtrls['sector']?.setItems(res.sectors || []);
+            cmpMultiCtrls['subscriptionType']?.setItems(res.subscriptionTypes || []);
+            cmpMultiCtrls['meterCompany']?.setItems(res.meterCompanies || []);
+            cmpMultiCtrls['commercialSector']?.setItems(res.commercialSectors || []);
         } catch (e) {}
     };
 
@@ -34082,19 +34229,35 @@ const handlePrintJudicialControlDetails = () => {
         }
     };
 
-    const collectComplaintsPayload = () => ({
-        fromDate: (document.getElementById('cmp-from-date') as HTMLInputElement)?.value || '',
-        toDate: (document.getElementById('cmp-to-date') as HTMLInputElement)?.value || '',
-        sectorIds: (document.getElementById('cmp-sector') as HTMLSelectElement)?.value || null,
-        publicAdminIds: (document.getElementById('cmp-public-admin') as HTMLSelectElement)?.value || null,
-        subAdminIds: (document.getElementById('cmp-sub-admin') as HTMLSelectElement)?.value || null,
-        customerTypeIds: (document.getElementById('cmp-customer-type') as HTMLSelectElement)?.value || null,
-        placeDescriptionIds: (document.getElementById('cmp-place-desc') as HTMLSelectElement)?.value || null,
-        meterNumber: (document.getElementById('cmp-meter-number') as HTMLInputElement)?.value?.trim() || '',
-        customerNumber: (document.getElementById('cmp-customer-number') as HTMLInputElement)?.value?.trim() || '',
-        customerName: (document.getElementById('cmp-customer-name') as HTMLInputElement)?.value?.trim() || '',
-        accountRefrence: (document.getElementById('cmp-account-ref') as HTMLInputElement)?.value?.trim() || ''
-    });
+    const collectComplaintsPayload = () => {
+        const arrOrNull = (key: string) => {
+            const sel = cmpMultiCtrls[key]?.getSelected() || [];
+            return sel.length > 0 ? sel : null;
+        };
+        return {
+            fromDate: (document.getElementById('cmp-from-date') as HTMLInputElement)?.value || '',
+            toDate: (document.getElementById('cmp-to-date') as HTMLInputElement)?.value || '',
+            CustomerTypeIds: arrOrNull('customerType'),
+            ProvinceIds: arrOrNull('province'),
+            sectorIds: arrOrNull('sector'),
+            publicAdminIds: arrOrNull('publicAdmin'),
+            subAdminIds: arrOrNull('subAdmin'),
+            commercialSectorIds: arrOrNull('commercialSector'),
+            purposesOfUseIds: arrOrNull('purpose'),
+            regionIds: arrOrNull('region'),
+            engineerCode: (document.getElementById('cmp-engineer-code') as HTMLInputElement)?.value?.trim() || '',
+            accountRefrence: (document.getElementById('cmp-account-ref') as HTMLInputElement)?.value?.trim() || '',
+            SubscriptionTypesIds: arrOrNull('subscriptionType'),
+            activityIds: arrOrNull('activity'),
+            placeDescriptionIds: arrOrNull('placeDesc'),
+            meterCompanyIds: arrOrNull('meterCompany'),
+            meterIds: arrOrNull('meterModel'),
+            customerNumber: (document.getElementById('cmp-customer-number') as HTMLInputElement)?.value?.trim() || '',
+            meterNumber: (document.getElementById('cmp-meter-number') as HTMLInputElement)?.value?.trim() || '',
+            customerName: (document.getElementById('cmp-customer-name') as HTMLInputElement)?.value?.trim() || '',
+            reChargeCenters: arrOrNull('rechargeCenter')
+        };
+    };
 
     const initChargesComplaintsHubListeners = () => {
         if (chargesComplaintsHubBound) return;
@@ -34251,35 +34414,111 @@ const handlePrintJudicialControlDetails = () => {
         });
         document.getElementById('btn-seq-rpt-load')?.addEventListener('click', loadMaasaraSequenceReport);
 
-        // Citizen Complaints cascading hierarchy + PDF / Excel export
-        document.getElementById('cmp-sector')?.addEventListener('change', async (e) => {
-            const sectorId = (e.target as HTMLSelectElement).value;
-            const paEl = document.getElementById('cmp-public-admin') as HTMLSelectElement | null;
-            const subEl = document.getElementById('cmp-sub-admin') as HTMLSelectElement | null;
-            if (paEl) paEl.innerHTML = '<option value="">الكل</option>';
-            if (subEl) subEl.innerHTML = '<option value="">الكل</option>';
-            if (!sectorId || !paEl) return;
-            const res = await fetch(`http://127.0.0.1:5002/api/meedco/hierarchy?sectorId=${encodeURIComponent(sectorId)}`).then(r => r.json()).catch(() => null);
-            if (res?.data) {
-                paEl.innerHTML = '<option value="">الكل</option>' + res.data.map((x: any) => `<option value="${x.id}">${x.name}</option>`).join('');
-            }
+        // Citizen Complaints 21-field multi-select cascading hierarchy + PDF / Excel export
+        document.addEventListener('click', () => {
+            document.querySelectorAll('.cmp-ms-menu.open').forEach(m => m.classList.remove('open'));
         });
-        document.getElementById('cmp-public-admin')?.addEventListener('change', async (e) => {
-            const paId = (e.target as HTMLSelectElement).value;
-            const sectorId = (document.getElementById('cmp-sector') as HTMLSelectElement)?.value || '';
-            const subEl = document.getElementById('cmp-sub-admin') as HTMLSelectElement | null;
-            if (subEl) subEl.innerHTML = '<option value="">الكل</option>';
-            if (!paId || !subEl) return;
-            const res = await fetch(`http://127.0.0.1:5002/api/meedco/hierarchy?sectorId=${encodeURIComponent(sectorId)}&publicAdminId=${encodeURIComponent(paId)}`).then(r => r.json()).catch(() => null);
-            const subs = res?.data?.subAdministrations || (Array.isArray(res?.data) ? res.data : []);
-            subEl.innerHTML = '<option value="">الكل</option>' + subs.map((x: any) => `<option value="${x.id}">${x.name}</option>`).join('');
+        document.querySelector('.nav-shortcut-lost-charges')?.addEventListener('click', () => {
+            (document.querySelector('.sidebar-nav .nav-link[data-target="lost-charges"]') as HTMLElement)?.click();
         });
 
+        const refreshPublicAdmins = async () => {
+            const provinceIds = cmpMultiCtrls['province']?.getSelected() || [];
+            const sectorIds = cmpMultiCtrls['sector']?.getSelected() || [];
+            cmpMultiCtrls['publicAdmin']?.clear();
+            cmpMultiCtrls['publicAdmin']?.setItems([]);
+            cmpMultiCtrls['subAdmin']?.clear();
+            cmpMultiCtrls['subAdmin']?.setItems([]);
+            cmpMultiCtrls['region']?.clear();
+            cmpMultiCtrls['region']?.setItems([]);
+            cmpMultiCtrls['rechargeCenter']?.clear();
+            cmpMultiCtrls['rechargeCenter']?.setItems([]);
+            if (provinceIds.length === 0 && sectorIds.length === 0) return;
+            const res = await fetchCmpCascade('publicAdmins', { provinceIds, sectorIds });
+            cmpMultiCtrls['publicAdmin']?.setItems(res?.data || []);
+        };
+
+        cmpMultiCtrls['customerType'] = createCmpMultiSelect('cmp-ms-customer-type', 'اختر نوع المشترك...', async (selected) => {
+            cmpMultiCtrls['activity']?.clear();
+            cmpMultiCtrls['activity']?.setItems([]);
+            cmpMultiCtrls['placeDesc']?.clear();
+            cmpMultiCtrls['placeDesc']?.setItems([]);
+            const hasBig = selected.includes('47');
+            cmpMultiCtrls['commercialSector']?.setDisabled(!hasBig);
+            cmpMultiCtrls['purpose']?.setDisabled(!hasBig);
+            if (!hasBig) {
+                cmpMultiCtrls['purpose']?.setItems([]);
+            }
+            if (selected.length > 0) {
+                const res = await fetchCmpCascade('activities', { customerTypeIds: selected });
+                cmpMultiCtrls['activity']?.setItems(res?.data || []);
+            }
+        });
+        cmpMultiCtrls['province'] = createCmpMultiSelect('cmp-ms-province', 'اختر المحافظة...', () => { refreshPublicAdmins(); });
+        cmpMultiCtrls['sector'] = createCmpMultiSelect('cmp-ms-sector', 'اختر القطاع...', () => { refreshPublicAdmins(); });
+        cmpMultiCtrls['publicAdmin'] = createCmpMultiSelect('cmp-ms-public-admin', 'اختر الإدارة العامة...', async (selected) => {
+            cmpMultiCtrls['subAdmin']?.clear();
+            cmpMultiCtrls['subAdmin']?.setItems([]);
+            cmpMultiCtrls['region']?.clear();
+            cmpMultiCtrls['region']?.setItems([]);
+            cmpMultiCtrls['rechargeCenter']?.clear();
+            cmpMultiCtrls['rechargeCenter']?.setItems([]);
+            if (selected.length === 0) return;
+            const res = await fetchCmpCascade('subAdminsAndCenters', { publicAdminIds: selected });
+            cmpMultiCtrls['subAdmin']?.setItems(res?.subAdmins || []);
+            cmpMultiCtrls['rechargeCenter']?.setItems(res?.rechargeCenters || []);
+        });
+        cmpMultiCtrls['subAdmin'] = createCmpMultiSelect('cmp-ms-sub-admin', 'اختر الإدارة الفرعية...', async (selected) => {
+            cmpMultiCtrls['region']?.clear();
+            cmpMultiCtrls['region']?.setItems([]);
+            if (selected.length === 0) return;
+            const res = await fetchCmpCascade('regions', { subAdminIds: selected });
+            cmpMultiCtrls['region']?.setItems(res?.data || []);
+        });
+        cmpMultiCtrls['commercialSector'] = createCmpMultiSelect('cmp-ms-commercial-sector', 'اختر القطاع التجاري...', async (selected) => {
+            cmpMultiCtrls['purpose']?.clear();
+            cmpMultiCtrls['purpose']?.setItems([]);
+            if (selected.length === 0) return;
+            const res = await fetchCmpCascade('purposesOfUse', { commercialSectorIds: selected });
+            cmpMultiCtrls['purpose']?.setItems(res?.data || []);
+        });
+        cmpMultiCtrls['purpose'] = createCmpMultiSelect('cmp-ms-purpose', 'اختر غرض الاستخدام...');
+        cmpMultiCtrls['commercialSector'].setDisabled(true);
+        cmpMultiCtrls['purpose'].setDisabled(true);
+        cmpMultiCtrls['region'] = createCmpMultiSelect('cmp-ms-region', 'اختر المنطقة...');
+        cmpMultiCtrls['subscriptionType'] = createCmpMultiSelect('cmp-ms-subscription-type', 'اختر نوع الاشتراك...');
+        cmpMultiCtrls['activity'] = createCmpMultiSelect('cmp-ms-activity', 'اختر النشاط...', async (selected) => {
+            cmpMultiCtrls['placeDesc']?.clear();
+            cmpMultiCtrls['placeDesc']?.setItems([]);
+            if (selected.length === 0) return;
+            const res = await fetchCmpCascade('placeDescriptions', { activityIds: selected });
+            cmpMultiCtrls['placeDesc']?.setItems(res?.data || []);
+        });
+        cmpMultiCtrls['placeDesc'] = createCmpMultiSelect('cmp-ms-place-desc', 'اختر وصف المكان...');
+        cmpMultiCtrls['meterCompany'] = createCmpMultiSelect('cmp-ms-meter-company', 'اختر شركة العداد...', async (selected) => {
+            cmpMultiCtrls['meterModel']?.clear();
+            cmpMultiCtrls['meterModel']?.setItems([]);
+            if (selected.length === 0) return;
+            const res = await fetchCmpCascade('meters', { meterCompanyIds: selected });
+            cmpMultiCtrls['meterModel']?.setItems(res?.data || []);
+        });
+        cmpMultiCtrls['meterModel'] = createCmpMultiSelect('cmp-ms-meter-model', 'اختر نوع العداد...');
+        cmpMultiCtrls['rechargeCenter'] = createCmpMultiSelect('cmp-ms-recharge-center', 'اختر مركز الشحن...');
+
         document.getElementById('btn-cmp-reset')?.addEventListener('click', () => {
-            ['cmp-from-date', 'cmp-to-date', 'cmp-sector', 'cmp-public-admin', 'cmp-sub-admin', 'cmp-customer-type', 'cmp-place-desc', 'cmp-meter-number', 'cmp-customer-number', 'cmp-customer-name', 'cmp-account-ref'].forEach((id) => {
-                const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null;
+            const todayStr = new Date().toISOString().slice(0, 10);
+            const fInp = document.getElementById('cmp-from-date') as HTMLInputElement | null;
+            const tInp = document.getElementById('cmp-to-date') as HTMLInputElement | null;
+            if (fInp) fInp.value = todayStr;
+            if (tInp) tInp.value = todayStr;
+            ['cmp-engineer-code', 'cmp-account-ref', 'cmp-customer-number', 'cmp-meter-number', 'cmp-customer-name'].forEach((id) => {
+                const el = document.getElementById(id) as HTMLInputElement | null;
                 if (el) el.value = '';
             });
+            Object.values(cmpMultiCtrls).forEach(ctrl => ctrl.clear());
+            ['publicAdmin', 'subAdmin', 'region', 'activity', 'placeDesc', 'purpose', 'meterModel', 'rechargeCenter'].forEach(k => cmpMultiCtrls[k]?.setItems([]));
+            cmpMultiCtrls['commercialSector']?.setDisabled(true);
+            cmpMultiCtrls['purpose']?.setDisabled(true);
         });
 
         document.getElementById('btn-cmp-view-pdf')?.addEventListener('click', async () => {
@@ -34610,6 +34849,260 @@ const handlePrintJudicialControlDetails = () => {
 
     const renderCancelChargeWithoutCardSection = () => {
         bindDedicatedCancelPage('ccn', false);
+    };
+
+    // --- صفحة خدمة العملاء - الشحنات المفقودة (مطابقة لشاشة /customer-service في التطبيق الموحد) ---
+    let lostChargesBound = false;
+    let activeLostChargesCustomerId: string | null = null;
+
+    const renderLostChargesData = (res: any) => {
+        const cust = res?.data?.customer || {};
+        activeLostChargesCustomerId = res?.customerId || cust?.id || null;
+        const setVal = (id: string, val: any) => {
+            const el = document.getElementById(id) as HTMLInputElement | null;
+            if (el) el.value = (val !== undefined && val !== null && val !== '') ? String(val) : '';
+        };
+        setVal('lc-code', cust.code);
+        setVal('lc-name', cust.name);
+        setVal('lc-account-ref', cust.accountReference);
+        setVal('lc-old-code', cust.oldCode);
+        setVal('lc-code-number', cust.codeNumber);
+        setVal('lc-address', cust.address);
+        setVal('lc-sector', cust.sector);
+        setVal('lc-public-admin', cust.publicAdministration);
+        setVal('lc-activity', cust.activity);
+        setVal('lc-meter-company', cust.meterCompany);
+        setVal('lc-meter-model', cust.meterModel);
+        setVal('lc-meter-number', cust.meterNumber);
+        setVal('lc-seq-meter', cust.chargesSeqOnMeter);
+        setVal('lc-seq-system', cust.chargesSeqOnSystem);
+        setVal('lc-total-meter', cust.totalRechargeAmountOnMeter);
+        setVal('lc-total-system', cust.totalRechargeAmountOnSystem);
+
+        const writeBtn = document.getElementById('btn-lc-write-card');
+        if (writeBtn) {
+            writeBtn.style.display = res?.chargeBtnDisplay ? 'inline-flex' : 'none';
+        }
+
+        const tbody = document.getElementById('lc-diff-tbody');
+        if (!tbody) return;
+        const rows: any[] = res?.data?.customerChargesDiff || [];
+        if (rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:1.5rem; color:#64748b;">لا توجد شحنات مفقودة / مستحقة مسجلة لهذا المشترك.</td></tr>';
+            return;
+        }
+        const fmtDate = (v: any) => {
+            if (!v) return '—';
+            const d = new Date(v);
+            if (isNaN(d.getTime())) return String(v);
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            let h = d.getHours();
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            const mi = String(d.getMinutes()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd} ${String(h).padStart(2, '0')}:${mi} ${ampm}`;
+        };
+        tbody.innerHTML = rows.map((row) => {
+            const canAct = !row.isApproved && !row.isCancelled;
+            const actionsHtml = canAct
+                ? `<div style="display:flex; gap:6px; justify-content:center;">
+                        <button type="button" class="btn primary btn-lc-approve" data-id="${row.id}" style="padding:5px 12px; font-size:0.82rem;">موافقة</button>
+                        <button type="button" class="btn secondary btn-lc-cancel" data-id="${row.id}" style="padding:5px 12px; font-size:0.82rem; background:#dc2626; color:#fff; border:none;">إلغاء</button>
+                   </div>`
+                : '<span style="color:#94a3b8;">—</span>';
+            return `
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:10px; direction:ltr; text-align:right;">${fmtDate(row.createdDate)}</td>
+                    <td style="padding:10px;">${row.customerTotalChargesOnSystem ?? '-'}</td>
+                    <td style="padding:10px;">${row.customerTotalChargesOnMeter ?? '-'}</td>
+                    <td style="padding:10px; font-weight:800; color:#15803d;">${row.amountDifference ?? '-'}</td>
+                    <td style="padding:10px;">${row.isApproved ? (row.approvedBy || '-') : '—'}</td>
+                    <td style="padding:10px; direction:ltr; text-align:right;">${row.isApproved ? fmtDate(row.approvedDate) : '—'}</td>
+                    <td style="padding:10px; font-weight:700;">${row.status || '-'}</td>
+                    <td style="padding:10px; text-align:center;">${actionsHtml}</td>
+                </tr>
+            `;
+        }).join('');
+
+        tbody.querySelectorAll('.btn-lc-approve').forEach((b) => {
+            b.addEventListener('click', async () => {
+                const diffId = (b as HTMLElement).getAttribute('data-id');
+                if (!diffId) return;
+                (b as HTMLButtonElement).disabled = true;
+                try {
+                    const maxRes = await fetch(`http://127.0.0.1:5002/api/customer-service/max-recover?id=${encodeURIComponent(diffId)}`).then(r => r.json());
+                    const maxAmt = maxRes?.maxAmount ?? 0;
+                    if (!window.confirm(`هل انت متأكد من الموافقة علي الشحنة؟\nملحوظة: اقصي مبلغ يمكن استرداده هو ${maxAmt} جنيه`)) {
+                        return;
+                    }
+                    const appRes = await fetch('http://127.0.0.1:5002/api/customer-service/approve', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: diffId })
+                    }).then(r => r.json());
+                    if (appRes?.success) {
+                        showToast('تمت الموافقة على الشحنة', 'success');
+                        if (activeLostChargesCustomerId) await reloadLostChargesById(activeLostChargesCustomerId);
+                    } else {
+                        showToast(appRes?.message || 'تعذر الموافقة على الشحنة.', 'error');
+                    }
+                } catch (e: any) {
+                    showToast('خطأ في الموافقة: ' + e.message, 'error');
+                } finally {
+                    (b as HTMLButtonElement).disabled = false;
+                }
+            });
+        });
+
+        tbody.querySelectorAll('.btn-lc-cancel').forEach((b) => {
+            b.addEventListener('click', async () => {
+                const diffId = (b as HTMLElement).getAttribute('data-id');
+                if (!diffId) return;
+                if (!window.confirm('هل انت متأكد من الغاء الشحنة؟')) return;
+                (b as HTMLButtonElement).disabled = true;
+                try {
+                    const canRes = await fetch('http://127.0.0.1:5002/api/customer-service/cancel', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: diffId })
+                    }).then(r => r.json());
+                    if (canRes?.success) {
+                        showToast('تم إلغاء الشحنة', 'success');
+                        if (activeLostChargesCustomerId) await reloadLostChargesById(activeLostChargesCustomerId);
+                    } else {
+                        showToast(canRes?.message || 'تعذر إلغاء الشحنة.', 'error');
+                    }
+                } catch (e: any) {
+                    showToast('خطأ في الإلغاء: ' + e.message, 'error');
+                } finally {
+                    (b as HTMLButtonElement).disabled = false;
+                }
+            });
+        });
+    };
+
+    const reloadLostChargesById = async (q: string) => {
+        const statusEl = document.getElementById('lc-status-msg');
+        if (statusEl) {
+            statusEl.style.display = 'block';
+            statusEl.style.color = '#1e40af';
+            statusEl.textContent = 'جاري جلب بيانات الشحنات المفقودة...';
+        }
+        try {
+            const res = await fetch(`http://127.0.0.1:5002/api/customer-service/data?q=${encodeURIComponent(q)}`).then(r => r.json());
+            if (res && res.success) {
+                renderLostChargesData(res);
+                if (statusEl) {
+                    statusEl.style.color = '#15803d';
+                    statusEl.textContent = `تم تحميل بيانات المشترك: ${res.data?.customer?.name || ''}`;
+                }
+            } else {
+                if (statusEl) {
+                    statusEl.style.color = '#b91c1c';
+                    statusEl.textContent = res?.message || 'لم يتم العثور على بيانات خدمة العملاء.';
+                }
+                showToast(res?.message || 'لم يتم العثور على بيانات.', 'warning');
+            }
+        } catch (e: any) {
+            if (statusEl) {
+                statusEl.style.color = '#b91c1c';
+                statusEl.textContent = 'خطأ في الاتصال: ' + e.message;
+            }
+        }
+    };
+
+    const bindLostChargesSection = () => {
+        if (lostChargesBound) return;
+        lostChargesBound = true;
+
+        document.getElementById('btn-lc-read-card')?.addEventListener('click', async () => {
+            const statusEl = document.getElementById('lc-status-msg');
+            if (statusEl) {
+                statusEl.style.display = 'block';
+                statusEl.style.color = '#d97706';
+                statusEl.textContent = 'جاري قراءة كارت المشترك... برجاء عدم تحريك الكارت قبل انتهاء العملية.';
+            }
+            try {
+                const res = await fetch('http://127.0.0.1:5002/api/customer-service/read-card', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                }).then(r => r.json());
+                if (res && res.success) {
+                    renderLostChargesData(res);
+                    const srch = document.getElementById('lc-search-input') as HTMLInputElement | null;
+                    if (srch && res.data?.customer?.meterNumber) srch.value = String(res.data.customer.meterNumber);
+                    if (statusEl) {
+                        statusEl.style.color = '#15803d';
+                        statusEl.textContent = `تمت قراءة الكارت وتحميل بيانات: ${res.data?.customer?.name || ''}`;
+                    }
+                    showToast('تمت قراءة كارت المشترك بنجاح', 'success');
+                } else {
+                    if (statusEl) {
+                        statusEl.style.color = '#b91c1c';
+                        statusEl.textContent = res?.message || 'يرجى وضع كارت من نوع مشترك فقط على القارئ.';
+                    }
+                    showToast(res?.message || 'تعذر قراءة الكارت.', 'warning');
+                }
+            } catch (e: any) {
+                showToast('تعذر الاتصال بقارئ الكروت: ' + e.message, 'error');
+            }
+        });
+
+        document.getElementById('btn-lc-search')?.addEventListener('click', () => {
+            const q = (document.getElementById('lc-search-input') as HTMLInputElement)?.value?.trim() || '';
+            if (!q) {
+                showToast('يرجى إدخال رقم العداد أو كود المشترك للبحث.', 'warning');
+                return;
+            }
+            reloadLostChargesById(q);
+        });
+
+        document.getElementById('lc-search-input')?.addEventListener('keydown', (e: any) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                document.getElementById('btn-lc-search')?.click();
+            }
+        });
+
+        document.getElementById('btn-lc-write-card')?.addEventListener('click', async () => {
+            if (!activeLostChargesCustomerId) {
+                showToast('يرجى قراءة كارت المشترك أولاً.', 'warning');
+                return;
+            }
+            const btn = document.getElementById('btn-lc-write-card') as HTMLButtonElement | null;
+            const origText = btn?.innerHTML || '⚡ شحن المعتمد';
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'جاري الكتابة على الكارت...';
+            }
+            try {
+                const res = await fetch('http://127.0.0.1:5002/api/customer-service/write-card', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ customerId: activeLostChargesCustomerId })
+                }).then(r => r.json());
+                if (res && res.success) {
+                    showToast(res.message || 'تمت كتابة الشحنة المعتمدة على الكارت بنجاح', 'success');
+                    await reloadLostChargesById(activeLostChargesCustomerId);
+                } else {
+                    showToast(res?.message || 'تعذر كتابة الشحنة على الكارت.', 'error');
+                }
+            } catch (e: any) {
+                showToast('خطأ في الكتابة على الكارت: ' + e.message, 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origText;
+                }
+            }
+        });
+    };
+
+    const renderLostChargesSection = () => {
+        bindLostChargesSection();
     };
 
     // --- تفاصيل كارت التجميع الفني ---
@@ -67285,6 +67778,10 @@ const setupOrgHierarchyEvents = () => {
             openMeterForm();
             return; // Stop further execution to avoid double navigation logic
         }
+        if (targetId === 'citizen-complaints') {
+            (document.querySelector('.sidebar-nav .nav-link[data-hub-tab="tab-citizen-complaints"]') as HTMLElement)?.click();
+            return;
+        }
 
 
 
@@ -67509,6 +68006,10 @@ const setupOrgHierarchyEvents = () => {
         } else if (targetId === 'cancel-charge-without-card') {
 
             renderCancelChargeWithoutCardSection();
+
+        } else if (targetId === 'lost-charges') {
+
+            renderLostChargesSection();
 
         } else if (targetId === 'supply-portfolio-new') {
 
