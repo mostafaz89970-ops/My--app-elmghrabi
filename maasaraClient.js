@@ -10,9 +10,31 @@ const path = require('path');
 const http = require('http');
 
 const CONFIG_FILE = path.join(__dirname, 'maasara_config.json');
+const MEEDCO_CONFIG_FILE = path.join(__dirname, 'meedco_config.json');
 const CACHE_DIR = path.join(__dirname, 'reports_cache');
 const MAASARA_HOST = '200.1.1.240';
 const MAASARA_PORT = 5050;
+
+const MAASARA_SECTOR_MAP = [
+    { id: '3', match: 'المنيا جنوب' },
+    { id: '4', match: 'اسيوط جنوب' },
+    { id: '5', match: 'الفيوم' },
+    { id: '6', match: 'بنى سويف' },
+    { id: '7', match: 'الوادى الجديد' },
+    { id: '8', match: 'المنيا شمال' },
+    { id: '9', match: 'اسيوط شمال' }
+];
+
+function mapSectorNameToMaasaraId(sectorName = '') {
+    const clean = String(sectorName || '').replace(/^\d+\s*-->\s*/, '').trim();
+    const found = MAASARA_SECTOR_MAP.find(s => clean.includes(s.match) || s.match.includes(clean));
+    return found ? found.id : '8';
+}
+
+function extractDeptCode(subAdminName = '') {
+    const m = String(subAdminName || '').trim().match(/^(\d+)/);
+    return m ? m[1] : '';
+}
 
 if (!fs.existsSync(CACHE_DIR)) {
     try { fs.mkdirSync(CACHE_DIR, { recursive: true }); } catch (e) {}
@@ -20,25 +42,99 @@ if (!fs.existsSync(CACHE_DIR)) {
 
 let _session = {
     cookieJar: {},
-    validUntil: 0
+    validUntil: 0,
+    lastError: null,
+    userId: null
 };
 
+function readMeedcoCfgSafe() {
+    try {
+        if (fs.existsSync(MEEDCO_CONFIG_FILE)) {
+            return JSON.parse(fs.readFileSync(MEEDCO_CONFIG_FILE, 'utf8'));
+        }
+    } catch (_) {}
+    return null;
+}
+
 function getMaasaraConfig() {
+    let saved = {};
     try {
         if (fs.existsSync(CONFIG_FILE)) {
-            return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+            saved = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) || {};
         }
     } catch (e) {}
+
+    const mCfg = readMeedcoCfgSafe();
+    const useUnified = saved.unified !== false;
+    if (useUnified && mCfg && mCfg.username) {
+        const cleanSector = String(mCfg.sectorName || '').replace(/^\d+\s*-->\s*/, '').trim() || saved.sectorName || 'المنيا شمال';
+        const deptCode = extractDeptCode(mCfg.subAdminName) || String(saved.departmentId || '526');
+        const cleanDept = String(mCfg.subAdminName || '').replace(/^\d+\s*-->\s*/, '').trim() || saved.departmentName || 'بنى مزار شرق';
+        return {
+            unified: true,
+            sectorId: mapSectorNameToMaasaraId(cleanSector),
+            sectorName: cleanSector,
+            departmentId: deptCode,
+            departmentName: cleanDept,
+            userId: mCfg.username,
+            password: mCfg.password || saved.password || '',
+            lastLogin: saved.lastLogin || null
+        };
+    }
+
     return {
-        sectorId: '8',
-        departmentId: '526',
-        userId: 'سناء عبدالستار عبدالعزيز',
-        password: '13@1991'
+        unified: false,
+        sectorId: String(saved.sectorId || '8'),
+        sectorName: saved.sectorName || 'المنيا شمال',
+        departmentId: String(saved.departmentId || '526'),
+        departmentName: saved.departmentName || 'بنى مزار شرق',
+        userId: saved.userId || '',
+        password: saved.password || '',
+        lastLogin: saved.lastLogin || null
     };
 }
 
 function saveMaasaraConfig(cfg) {
     fs.writeFileSync(CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
+}
+
+function syncCredentialsFromUnifiedLogin(credentials = {}) {
+    const current = getMaasaraConfig();
+    const sectorName = String(credentials.sectorName || current.sectorName || '').replace(/^\d+\s*-->\s*/, '').trim();
+    const deptCode = extractDeptCode(credentials.subAdminName) || String(credentials.departmentId || current.departmentId || '526');
+    const deptName = String(credentials.subAdminName || current.departmentName || '').replace(/^\d+\s*-->\s*/, '').trim();
+    const nextCfg = {
+        unified: true,
+        sectorId: sectorName ? mapSectorNameToMaasaraId(sectorName) : (credentials.sectorId || current.sectorId || '8'),
+        sectorName: sectorName || current.sectorName || 'المنيا شمال',
+        departmentId: deptCode,
+        departmentName: deptName || current.departmentName || 'بنى مزار شرق',
+        userId: String(credentials.username || current.userId || '').trim(),
+        password: credentials.password !== undefined ? String(credentials.password) : (current.password || ''),
+        lastLogin: current.lastLogin || null
+    };
+    saveMaasaraConfig(nextCfg);
+    _session.cookieJar = {};
+    _session.validUntil = 0;
+    _session.lastError = null;
+    return nextCfg;
+}
+
+function getMaasaraStatus() {
+    const cfg = getMaasaraConfig();
+    const isConnected = Boolean(_session.validUntil > Date.now() && _session.cookieJar['.AspNet.ApplicationCookie']);
+    return {
+        connected: isConnected,
+        unified: Boolean(cfg.unified),
+        user: _session.userId || cfg.userId || '',
+        sectorId: cfg.sectorId,
+        sectorName: cfg.sectorName,
+        departmentId: cfg.departmentId,
+        departmentName: cfg.departmentName,
+        host: `http://${MAASARA_HOST}:${MAASARA_PORT}`,
+        validUntil: isConnected ? new Date(_session.validUntil).toISOString() : null,
+        lastError: isConnected ? null : (_session.lastError || null)
+    };
 }
 
 function httpReq(options, postBody, retryCount = 1) {
@@ -126,20 +222,26 @@ async function ensureSession(forceFresh = false) {
     }
 
     const cfg = getMaasaraConfig();
+    if (!cfg.userId || !cfg.password) {
+        _session.lastError = 'يرجى إدخال اسم المستخدم وكلمة المرور في بوابة الدخول الموحد.';
+        throw new Error(_session.lastError);
+    }
+
     const loginPage = await httpReq({ path: '/Account/Login', method: 'GET', accept: 'text/html' });
     updateCookieJar(loginPage.headers['set-cookie']);
 
     const token = extractToken(loginPage.body);
     if (!token) {
-        throw new Error('تعذر استخراج رمز الحماية من صفحة تسجيل الدخول للمعصرة');
+        _session.lastError = 'تعذر استخراج رمز الحماية من صفحة تسجيل الدخول للمعصرة';
+        throw new Error(_session.lastError);
     }
 
     const formParams = new URLSearchParams({
         __RequestVerificationToken: token,
         SectorId: String(cfg.sectorId || '8'),
         DepartmentId: String(cfg.departmentId || '526'),
-        UserName: String(cfg.userId || 'سناء عبدالستار عبدالعزيز'),
-        Password: String(cfg.password || '13@1991'),
+        UserName: String(cfg.userId),
+        Password: String(cfg.password),
         RememberMe: 'false'
     }).toString();
 
@@ -156,13 +258,40 @@ async function ensureSession(forceFresh = false) {
     updateCookieJar(loginResp.headers['set-cookie']);
 
     if (!_session.cookieJar['.AspNet.ApplicationCookie']) {
-        throw new Error('فشل تسجيل الدخول لمنظومة المعصرة - تحقق من صحة البيانات في maasara_config.json');
+        const htmlErr = (loginResp.body || '').match(/field-validation-error[^>]*>([^<]+)<\/span>/)?.[1]
+            || (loginResp.body || '').match(/validation-summary-errors[\s\S]*?<li[^>]*>([^<]+)<\/li>/)?.[1];
+        const cleanErr = htmlErr ? htmlErr.trim() : 'فشل تسجيل الدخول لمنظومة المعصرة — تأكد من مطابقة كلمة المرور في المعصرة';
+        _session.lastError = cleanErr;
+        _session.validUntil = 0;
+        throw new Error(cleanErr);
     }
 
     // الجلسة صالحة لمدة 60 دقيقة
     _session.validUntil = Date.now() + 60 * 60 * 1000;
-    console.log('[Maasara] Login successful, session established.');
+    _session.lastError = null;
+    _session.userId = cfg.userId;
+    cfg.lastLogin = new Date().toISOString();
+    saveMaasaraConfig(cfg);
+    console.log('[Maasara] Login successful (unified user:', cfg.userId + ').');
     return getCookieString();
+}
+
+async function discoverMaasaraRoutes() {
+    const authCookie = await ensureSession();
+    const home = await httpReq({
+        path: '/Home/Index',
+        method: 'GET',
+        accept: 'text/html',
+        headers: { 'Cookie': authCookie }
+    });
+    const links = Array.from(new Set(((home.body || '').match(/href="\/[^"#?][^"]*"/g) || []).map(x => x.slice(6, -1))));
+    const scripts = Array.from(new Set(((home.body || '').match(/src="[^"]+\.js[^"]*"/g) || []).map(x => x.slice(5, -1))));
+    return {
+        success: true,
+        status: home.status,
+        links,
+        scripts
+    };
 }
 
 /**
@@ -357,6 +486,9 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
 module.exports = {
     getMaasaraConfig,
     saveMaasaraConfig,
+    syncCredentialsFromUnifiedLogin,
+    getMaasaraStatus,
     ensureSession,
+    discoverMaasaraRoutes,
     fetchDailyReport
 };

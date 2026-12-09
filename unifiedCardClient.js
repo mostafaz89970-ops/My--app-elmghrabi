@@ -288,6 +288,24 @@ async function importExistingSessionToken(rawToken, standaloneOnly = false) {
     };
 }
 
+async function syncAndLoginMaasaraQuietly(info = {}) {
+    try {
+        const maasaraClient = require('./maasaraClient');
+        if (info.username && info.password) {
+            maasaraClient.syncCredentialsFromUnifiedLogin({
+                username: info.username,
+                password: info.password,
+                sectorName: info.sectorName || '',
+                subAdminName: info.subAdminName || ''
+            });
+            await maasaraClient.ensureSession(true).catch(() => null);
+        }
+        return maasaraClient.getMaasaraStatus();
+    } catch (_) {
+        return null;
+    }
+}
+
 async function loginMeedcoLive(credentials = {}) {
     const transient = credentials.transient === true;
     const preserveOtherSessions = credentials.preserveOtherSessions !== false;
@@ -332,7 +350,13 @@ async function loginMeedcoLive(credentials = {}) {
                 if (ok) {
                     const imported = await importExistingSessionToken(cand.token, Boolean(credentials.standaloneOnly));
                     if (imported.success) {
-                        return imported;
+                        const maasaraStatus = await syncAndLoginMaasaraQuietly({
+                            username,
+                            password,
+                            sectorName: credentials.sectorName || cfg.sectorName,
+                            subAdminName: credentials.subAdminName || cfg.subAdminName
+                        });
+                        return { ...imported, maasara: maasaraStatus };
                     }
                 }
             }
@@ -413,6 +437,9 @@ async function loginMeedcoLive(credentials = {}) {
                             cfg.publicAdminId = publicAdministrationId;
                             cfg.subAdminId = subAdministrationId;
                             cfg.rechargeCenterId = rechargeCenterId;
+                            if (credentials.sectorName) cfg.sectorName = credentials.sectorName;
+                            if (credentials.subAdminName) cfg.subAdminName = credentials.subAdminName;
+                            if (credentials.rechargeCenterName) cfg.rechargeCenterName = credentials.rechargeCenterName;
                             cfg.lastLogin = new Date().toISOString();
                             cfg.userName = parsed.data.userName || username;
                             saveMeedcoConfig(cfg);
@@ -424,9 +451,17 @@ async function loginMeedcoLive(credentials = {}) {
                             } catch (uErr) {}
                         }
 
+                        const maasaraStatus = !transient ? await syncAndLoginMaasaraQuietly({
+                            username,
+                            password,
+                            sectorName: credentials.sectorName || cfg.sectorName,
+                            subAdminName: credentials.subAdminName || cfg.subAdminName
+                        }) : null;
+
                         resolve({
                             success: true,
                             message: 'تم تسجيل الدخول للمنظومة المركزية MEEDCO وتفعيل الربط الحي بنجاح.',
+                            maasara: maasaraStatus,
                             data: {
                                 token: parsed.data.token,
                                 user: username,
@@ -614,6 +649,11 @@ async function getMeedcoStatus() {
         }
     }
 
+    let maasaraStatus = null;
+    try {
+        maasaraStatus = require('./maasaraClient').getMaasaraStatus();
+    } catch (_) {}
+
     return {
         connected: Boolean(token && isLiveValid),
         userId,
@@ -627,6 +667,7 @@ async function getMeedcoStatus() {
         hasSavedCredentials: Boolean(cfg.password),
         sessionError: (!token || !isLiveValid) ? (lastAuthError || null) : null,
         validTo: validTo,
+        maasara: maasaraStatus,
         config: {
             username: cfg.username,
             sectorId: cfg.sectorId,

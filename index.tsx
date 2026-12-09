@@ -74615,14 +74615,20 @@ function initMeedcoGateway() {
             disconnectBrowserBtn.style.display = (st && st.sessionSource === 'chrome') ? 'inline-block' : 'none';
         }
         if (currentInfoBox) {
+            const mSt = st?.maasara;
+            const maasaraLine = mSt?.connected
+                ? `<div style="margin-top:4px;color:#047857;font-weight:700;">المعصرة (200.1.1.240:5050): متصل بنفس الحساب (${mSt.user})</div>`
+                : (mSt?.lastError
+                    ? `<div style="margin-top:4px;color:#b45309;font-size:0.78rem;">المعصرة (200.1.1.240:5050): ${mSt.lastError}</div>`
+                    : `<div style="margin-top:4px;color:#64748b;font-size:0.78rem;">المعصرة (200.1.1.240:5050): بانتظار تسجيل الدخول الموحد</div>`);
             if (st && st.connected) {
                 const srcLabel = st.sessionSource === 'app' ? 'جلسة التطبيق المستقلة' : 'منقولة من متصفح Chrome';
                 const roleLabel = st.role ? ` — الصلاحية: ${st.role}` : '';
-                currentInfoBox.innerHTML = `<strong>الحساب النشط حالياً:</strong> ${st.user || 'غير محدد'}${roleLabel}<br><span style="color:${st.sessionSource === 'app' ? '#047857' : '#b45309'}; font-weight:700;">المصدر: ${srcLabel}</span>`;
+                currentInfoBox.innerHTML = `<strong>الحساب النشط حالياً:</strong> ${st.user || 'غير محدد'}${roleLabel}<br><span style="color:${st.sessionSource === 'app' ? '#047857' : '#b45309'}; font-weight:700;">المصدر: ${srcLabel}</span>${maasaraLine}`;
             } else {
-                currentInfoBox.innerHTML = st?.standaloneOnly
+                currentInfoBox.innerHTML = (st?.standaloneOnly
                     ? '<strong>وضع الاستقلال الكامل مفعل:</strong> أدخل بيانات حساب الشركة هنا للاتصال المباشر دون المتصفح.'
-                    : '<strong>غير متصل بالمنظومة المركزية:</strong> سجّل الدخول هنا للعمل بشكل مستقل دون فتح المتصفح.';
+                    : '<strong>غير متصل بالمنظومة المركزية:</strong> سجّل الدخول هنا للعمل بشكل مستقل دون فتح المتصفح.') + maasaraLine;
             }
         }
 
@@ -74632,7 +74638,8 @@ function initMeedcoGateway() {
 
             if (statusText) {
                 const roleSuffix = st.role ? ` [${st.role}]` : '';
-                statusText.textContent = `المنظومة المركزية: متصل (${st.user || 'نشط'}${roleSuffix})`;
+                const mTag = st.maasara?.connected ? ' + المعصرة' : '';
+                statusText.textContent = `المنظومة المركزية${mTag}: متصل (${st.user || 'نشط'}${roleSuffix})`;
             }
 
             if (btn) {
@@ -75061,11 +75068,17 @@ function initMeedcoGateway() {
 
                     sectorId,
 
+                    sectorName: sectorSelect?.selectedOptions?.[0]?.textContent?.trim() || '',
+
                     publicAdminId,
 
                     subAdminId,
 
+                    subAdminName: subAdminSelect?.selectedOptions?.[0]?.textContent?.trim() || '',
+
                     rechargeCenterId,
+
+                    rechargeCenterName: rechargeCenterSelect?.selectedOptions?.[0]?.textContent?.trim() || '',
 
                     remember,
 
@@ -75081,6 +75094,10 @@ function initMeedcoGateway() {
 
             if (res && res.success) {
 
+                const mNote = res.maasara?.connected
+                    ? ' + تم الاتصال بمنظومة المعصرة بنفس الحساب بنجاح!'
+                    : (res.maasara?.lastError ? ` (ملاحظة المعصرة: ${res.maasara.lastError})` : '');
+
                 if (alertBox) {
 
                     alertBox.style.display = 'block';
@@ -75089,11 +75106,11 @@ function initMeedcoGateway() {
 
                     alertBox.style.color = '#065f46';
 
-                    alertBox.textContent = '✓ ' + (res.message || 'تم الاتصال بالمنظومة المركزية بنجاح!');
+                    alertBox.textContent = '✓ ' + (res.message || 'تم الاتصال بالمنظومة المركزية بنجاح!') + mNote;
 
                 }
 
-                showToast('تم الاتصال بالمنظومة المركزية بنجاح! جميع العمليات الآن تعمل فعلياً.', 'success');
+                showToast('تم الاتصال بالمنظومة المركزية بنجاح!' + mNote, 'success');
 
                 await fetchStatus();
 

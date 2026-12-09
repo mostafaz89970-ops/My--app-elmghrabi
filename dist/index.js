@@ -47566,6 +47566,7 @@ function initMeedcoGateway() {
     const currentInfoBox = document.getElementById('meedco-gw-current-info');
     const disconnectBrowserBtn = document.getElementById('btn-meedco-disconnect-browser');
     const updateStatusUI = (st) => {
+        var _a;
         if (standaloneCheckbox && (st === null || st === void 0 ? void 0 : st.config) && typeof st.config.standaloneOnly === 'boolean') {
             standaloneCheckbox.checked = st.config.standaloneOnly;
         }
@@ -47573,15 +47574,21 @@ function initMeedcoGateway() {
             disconnectBrowserBtn.style.display = (st && st.sessionSource === 'chrome') ? 'inline-block' : 'none';
         }
         if (currentInfoBox) {
+            const mSt = st === null || st === void 0 ? void 0 : st.maasara;
+            const maasaraLine = (mSt === null || mSt === void 0 ? void 0 : mSt.connected)
+                ? `<div style="margin-top:4px;color:#047857;font-weight:700;">المعصرة (200.1.1.240:5050): متصل بنفس الحساب (${mSt.user})</div>`
+                : ((mSt === null || mSt === void 0 ? void 0 : mSt.lastError)
+                    ? `<div style="margin-top:4px;color:#b45309;font-size:0.78rem;">المعصرة (200.1.1.240:5050): ${mSt.lastError}</div>`
+                    : `<div style="margin-top:4px;color:#64748b;font-size:0.78rem;">المعصرة (200.1.1.240:5050): بانتظار تسجيل الدخول الموحد</div>`);
             if (st && st.connected) {
                 const srcLabel = st.sessionSource === 'app' ? 'جلسة التطبيق المستقلة' : 'منقولة من متصفح Chrome';
                 const roleLabel = st.role ? ` — الصلاحية: ${st.role}` : '';
-                currentInfoBox.innerHTML = `<strong>الحساب النشط حالياً:</strong> ${st.user || 'غير محدد'}${roleLabel}<br><span style="color:${st.sessionSource === 'app' ? '#047857' : '#b45309'}; font-weight:700;">المصدر: ${srcLabel}</span>`;
+                currentInfoBox.innerHTML = `<strong>الحساب النشط حالياً:</strong> ${st.user || 'غير محدد'}${roleLabel}<br><span style="color:${st.sessionSource === 'app' ? '#047857' : '#b45309'}; font-weight:700;">المصدر: ${srcLabel}</span>${maasaraLine}`;
             }
             else {
-                currentInfoBox.innerHTML = (st === null || st === void 0 ? void 0 : st.standaloneOnly)
+                currentInfoBox.innerHTML = ((st === null || st === void 0 ? void 0 : st.standaloneOnly)
                     ? '<strong>وضع الاستقلال الكامل مفعل:</strong> أدخل بيانات حساب الشركة هنا للاتصال المباشر دون المتصفح.'
-                    : '<strong>غير متصل بالمنظومة المركزية:</strong> سجّل الدخول هنا للعمل بشكل مستقل دون فتح المتصفح.';
+                    : '<strong>غير متصل بالمنظومة المركزية:</strong> سجّل الدخول هنا للعمل بشكل مستقل دون فتح المتصفح.') + maasaraLine;
             }
         }
         if (st && st.connected) {
@@ -47589,7 +47596,8 @@ function initMeedcoGateway() {
                 dot.style.background = '#10b981';
             if (statusText) {
                 const roleSuffix = st.role ? ` [${st.role}]` : '';
-                statusText.textContent = `المنظومة المركزية: متصل (${st.user || 'نشط'}${roleSuffix})`;
+                const mTag = ((_a = st.maasara) === null || _a === void 0 ? void 0 : _a.connected) ? ' + المعصرة' : '';
+                statusText.textContent = `المنظومة المركزية${mTag}: متصل (${st.user || 'نشط'}${roleSuffix})`;
             }
             if (btn) {
                 btn.style.borderColor = '#10b981';
@@ -47816,6 +47824,7 @@ function initMeedcoGateway() {
         }
     });
     form === null || form === void 0 ? void 0 : form.addEventListener('submit', async (e) => {
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l;
         e.preventDefault();
         const username = (usernameInput === null || usernameInput === void 0 ? void 0 : usernameInput.value.trim()) || '';
         const password = (passwordInput === null || passwordInput === void 0 ? void 0 : passwordInput.value) || '';
@@ -47851,22 +47860,28 @@ function initMeedcoGateway() {
                     username,
                     password,
                     sectorId,
+                    sectorName: ((_c = (_b = (_a = sectorSelect === null || sectorSelect === void 0 ? void 0 : sectorSelect.selectedOptions) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.textContent) === null || _c === void 0 ? void 0 : _c.trim()) || '',
                     publicAdminId,
                     subAdminId,
+                    subAdminName: ((_f = (_e = (_d = subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.selectedOptions) === null || _d === void 0 ? void 0 : _d[0]) === null || _e === void 0 ? void 0 : _e.textContent) === null || _f === void 0 ? void 0 : _f.trim()) || '',
                     rechargeCenterId,
+                    rechargeCenterName: ((_j = (_h = (_g = rechargeCenterSelect === null || rechargeCenterSelect === void 0 ? void 0 : rechargeCenterSelect.selectedOptions) === null || _g === void 0 ? void 0 : _g[0]) === null || _h === void 0 ? void 0 : _h.textContent) === null || _j === void 0 ? void 0 : _j.trim()) || '',
                     remember,
                     preserveOtherSessions,
                     standaloneOnly
                 })
             }).then(r => r.json()).catch(err => ({ success: false, message: err.message }));
             if (res && res.success) {
+                const mNote = ((_k = res.maasara) === null || _k === void 0 ? void 0 : _k.connected)
+                    ? ' + تم الاتصال بمنظومة المعصرة بنفس الحساب بنجاح!'
+                    : (((_l = res.maasara) === null || _l === void 0 ? void 0 : _l.lastError) ? ` (ملاحظة المعصرة: ${res.maasara.lastError})` : '');
                 if (alertBox) {
                     alertBox.style.display = 'block';
                     alertBox.style.background = '#ecfdf5';
                     alertBox.style.color = '#065f46';
-                    alertBox.textContent = '✓ ' + (res.message || 'تم الاتصال بالمنظومة المركزية بنجاح!');
+                    alertBox.textContent = '✓ ' + (res.message || 'تم الاتصال بالمنظومة المركزية بنجاح!') + mNote;
                 }
-                showToast('تم الاتصال بالمنظومة المركزية بنجاح! جميع العمليات الآن تعمل فعلياً.', 'success');
+                showToast('تم الاتصال بالمنظومة المركزية بنجاح!' + mNote, 'success');
                 await fetchStatus();
                 setTimeout(() => {
                     closeModal();

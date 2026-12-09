@@ -1184,6 +1184,26 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            if (pathname === '/api/maasara/status') {
+                const maasaraClient = require('./maasaraClient');
+                res.writeHead(200);
+                res.end(JSON.stringify({ success: true, ...maasaraClient.getMaasaraStatus() }));
+                return;
+            }
+
+            if (pathname === '/api/maasara/discover') {
+                const maasaraClient = require('./maasaraClient');
+                try {
+                    const info = await maasaraClient.discoverMaasaraRoutes();
+                    res.writeHead(200);
+                    res.end(JSON.stringify(info));
+                } catch (e) {
+                    res.writeHead(200);
+                    res.end(JSON.stringify({ success: false, message: e.message }));
+                }
+                return;
+            }
+
             if (pathname === '/api/meedco/login' && req.method === 'POST') {
                 const body = await getBody();
                 const result = await nativeEngine.loginMeedco(body);
