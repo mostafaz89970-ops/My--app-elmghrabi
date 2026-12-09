@@ -1372,6 +1372,88 @@ async function readMaasaraCardViaUcs({ expectedType = null, allowEmpty = false }
     };
 }
 
+async function clearMaasaraCardViaUcs(tokenInput = null) {
+    const token = tokenInput || await getMaasaraUcsToken();
+    const readRes = await new Promise((resolve) => {
+        let ws = null;
+        let settled = false;
+        const done = (obj) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            try { ws && ws.close(); } catch (_) {}
+            resolve(obj);
+        };
+        const timer = setTimeout(() => done({ success: false, message: 'انتهت مهلة قراءة الكارت قبل المسح (المعصرة).' }), 20000);
+        try { ws = new WebSocket(WS_URL); } catch (_) { return done({ success: false, message: 'خدمة قارئ الكروت (UCS 5001) غير متاحة.' }); }
+        ws.onopen = () => ws.send(JSON.stringify({ token, service: 'cards', event: 'read', read: { driver_payload: '' } }));
+        ws.onmessage = (evt) => {
+            try {
+                const msg = JSON.parse(evt.data);
+                if (msg.event === 'error' || msg.status === 'error' || msg.error) {
+                    const errMsg = String(msg.error?.message || msg.message || '');
+                    const code = Number(msg.error?.code);
+                    const apiCode = Number(msg.error?.api_code);
+                    if (/card is not active/i.test(errMsg) || (code === 5104 && apiCode === 4022)) {
+                        return done({ success: true, alreadyCleared: true });
+                    }
+                    return done({ success: false, message: errMsg || 'تعذر قراءة الكارت للمسح' });
+                }
+                if (msg.event === 'read') {
+                    const opUid = msg.read?.operation_uuid || msg.operation_uuid || '';
+                    if (!opUid) return done({ success: false, message: 'لم يتم استلام معرف القراءة للمسح.' });
+                    return done({ success: true, operationUid: opUid });
+                }
+            } catch (e) {
+                done({ success: false, message: e.message });
+            }
+        };
+        ws.onerror = () => done({ success: false, message: 'خطأ اتصال بقارئ الكروت أثناء المسح.' });
+    });
+
+    if (!readRes.success) return readRes;
+    if (readRes.alreadyCleared) return readRes;
+
+    const clrBe = await maasaraApi('GET', `/Search/ClearCard/${encodeURIComponent(readRes.operationUid)}`, null, { timeoutMs: 20000 });
+    const clrDic = clrBe.data?.ResultDic || clrBe.raw?.Result?.ResultDic || {};
+    const clrOpUuid = clrDic.operation_uuid || '';
+    if (!clrBe.ok || clrBe.data?.IsDone === false || !clrOpUuid) {
+        return {
+            success: false,
+            message: clrBe.data?.Result || clrBe.message || 'تعذر تجهيز عملية مسح الكارت من منظومة المعصرة'
+        };
+    }
+
+    return await new Promise((resolve) => {
+        let ws = null;
+        let settled = false;
+        const done = (obj) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            try { ws && ws.close(); } catch (_) {}
+            resolve(obj);
+        };
+        const timer = setTimeout(() => done({ success: false, message: 'انتهت مهلة تنفيذ مسح الكارت على القارئ.' }), 25000);
+        try { ws = new WebSocket(WS_URL); } catch (_) { return done({ success: false, message: 'خدمة قارئ الكروت (UCS 5001) غير متاحة.' }); }
+        ws.onopen = () => ws.send(JSON.stringify({ token, service: 'cards', event: 'clear', clear: { operation_uuid: clrOpUuid } }));
+        ws.onmessage = (evt) => {
+            try {
+                const msg = JSON.parse(evt.data);
+                if (msg.event === 'error' || msg.status === 'error' || msg.error) {
+                    return done({ success: false, message: msg.error?.message || msg.message || 'فشل مسح الشريحة' });
+                }
+                if (msg.event === 'clear') {
+                    return done({ success: true });
+                }
+            } catch (e) {
+                done({ success: false, message: e.message });
+            }
+        };
+        ws.onerror = () => done({ success: false, message: 'خطأ اتصال بقارئ الكروت أثناء مسح الشريحة.' });
+    });
+}
+
 async function writeMaasaraCardViaUcs({
     cardData,
     cardType = 0,
@@ -1381,29 +1463,49 @@ async function writeMaasaraCardViaUcs({
     clearFirst = false
 }) {
     const token = await getMaasaraUcsToken();
-    const prep = await maasaraApi('POST', '/Search/WriteCard', {
-        cardData,
-        cardType: Number(cardType),
-        DetectCardGenerationType: detectGenerationType || 'g1',
-        IsReplaceCard: Boolean(isReplaceCard),
-        ...(customerCode ? { CustomerCode: String(customerCode) } : {})
-    }, { timeoutMs: 25000 });
 
+    if (clearFirst) {
+        const clr = await clearMaasaraCardViaUcs(token);
+        if (!clr.success) {
+            return { success: false, message: 'فشل مسح الكارت قبل إعادة الكتابة: ' + (clr.message || '') };
+        }
+    }
+
+    const normGen = String(detectGenerationType || 'g1').toLowerCase();
+    const useIssueCard = Boolean(isReplaceCard && (normGen === 'g1' || normGen === 'generic'));
+    const prepEndpoint = useIssueCard ? '/Search/IssueCard' : '/Search/WriteCard';
+    const prepBody = useIssueCard
+        ? {
+            meter_payload: cardData,
+            DetectCardGenerationType: detectGenerationType || 'g1'
+        }
+        : {
+            cardData,
+            cardType: Number(cardType),
+            DetectCardGenerationType: detectGenerationType || 'g1',
+            IsReplaceCard: Boolean(isReplaceCard),
+            ...(customerCode ? { CustomerCode: String(customerCode) } : {})
+        };
+
+    const prep = await maasaraApi('POST', prepEndpoint, prepBody, { timeoutMs: 25000 });
     const dic = prep.data?.ResultDic || prep.raw?.Result?.ResultDic || {};
     const opUuid = dic.operation_uuid || '';
     const genWrite = dic.GenerationCardType || detectGenerationType || 'g1';
-    if (!opUuid) {
+    if (!prep.ok || prep.data?.IsDone === false || !opUuid) {
+        const innerErr = (prep.data && typeof prep.data.Result === 'string' && prep.data.Result.trim())
+            ? prep.data.Result.trim()
+            : (prep.data?.ReasonPhrase || prep.message || '');
         return {
             success: false,
-            message: prep.message || 'تعذر تجهيز بيانات الكتابة للشريحة من منظومة المعصرة'
+            message: (innerErr && innerErr !== 'تمت العملية بنجاح') ? innerErr : 'تعذر تجهيز بيانات الكتابة للشريحة من منظومة المعصرة'
         };
     }
 
-    const needsPerso = genWrite === 'g0' || genWrite === 'g1';
+    const needsPerso = !useIssueCard && genWrite === 'g0';
     return await new Promise((resolve) => {
         let ws = null;
         let settled = false;
-        let step = clearFirst ? 'clear' : (needsPerso ? 'perso' : 'write');
+        let step = needsPerso ? 'perso' : 'write';
 
         const done = (obj) => {
             if (settled) return;
@@ -1418,9 +1520,7 @@ async function writeMaasaraCardViaUcs({
         }, 35000);
 
         const sendStep = () => {
-            if (step === 'clear') {
-                ws.send(JSON.stringify({ token, service: 'cards', event: 'clear', clear: { driver_payload: '' } }));
-            } else if (step === 'perso') {
+            if (step === 'perso') {
                 ws.send(JSON.stringify({ token, service: 'cards', event: 'perso', perso: { operation_uuid: opUuid } }));
             } else {
                 ws.send(JSON.stringify({ token, service: 'cards', event: 'write', write: { operation_uuid: opUuid } }));
@@ -1445,10 +1545,6 @@ async function writeMaasaraCardViaUcs({
                     }
                     return done({ success: false, message: errMsg });
                 }
-                if (step === 'clear' && msg.event === 'clear') {
-                    step = needsPerso ? 'perso' : 'write';
-                    return sendStep();
-                }
                 if (step === 'perso' && msg.event === 'perso') {
                     step = 'write';
                     return sendStep();
@@ -1457,7 +1553,7 @@ async function writeMaasaraCardViaUcs({
                     return done({
                         success: true,
                         operationUuid: opUuid,
-                        cardUid: dic.Card_uuid || '',
+                        cardUid: dic.Card_uuid || dic.card_uuid || '',
                         meterUid: dic.Meter_uuid || '',
                         generationType: genWrite
                     });
@@ -1869,6 +1965,9 @@ async function renewMaasaraControlCard({ cardId = null, collectionMode = false }
     }
 
     const datesRes = await maasaraApi('GET', '/Card/GetControlCardDates');
+    const newStart = (datesRes.ok && Array.isArray(datesRes.data) && datesRes.data[0])
+        ? datesRes.data[0]
+        : new Date().toISOString();
     const newExp = (datesRes.ok && Array.isArray(datesRes.data) && datesRes.data[1])
         ? datesRes.data[1]
         : new Date(Date.now() + 7 * 86400000).toISOString();
@@ -1903,10 +2002,10 @@ async function renewMaasaraControlCard({ cardId = null, collectionMode = false }
 
     const phys = await writeMaasaraCardViaUcs({
         cardData: cryptogram,
-        cardType: isCollection ? 3 : 1,
+        cardType: isCollection ? 3 : 2,
         detectGenerationType: session.generationType || 'g1',
-        isReplaceCard: false,
-        clearFirst: isCollection
+        isReplaceCard: true,
+        clearFirst: true
     });
 
     if (!phys.success) {
@@ -1920,10 +2019,12 @@ async function renewMaasaraControlCard({ cardId = null, collectionMode = false }
 
     const updatedCard = {
         ...session.card,
+        cardIssueDate: newStart,
+        activationDate: newStart,
         expiryDate: newExp,
         renewedAt: new Date().toLocaleString('ar-EG')
     };
-    _lastReadControlSession = { ...session, card: updatedCard, expiryDate: newExp, ts: Date.now() };
+    _lastReadControlSession = null;
 
     return {
         success: true,
