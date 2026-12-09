@@ -4918,7 +4918,7 @@ async function getMeedcoUsersRolesBootstrapLive(forceRefresh = false) {
     } catch (_) {}
 
     const store = loadStaffRolesStore();
-    const status = getMeedcoStatus();
+    const status = await getMeedcoStatus();
     const cache = ensureUsersCacheLoaded();
 
     if (!getActiveAuthToken()) {
@@ -4999,7 +4999,7 @@ async function getMeedcoUsersRolesBootstrapLive(forceRefresh = false) {
         success: true,
         connected: Boolean(getActiveAuthToken()),
         hasAdminAccess,
-        activeUser: getMeedcoStatus(),
+        activeUser: status,
         pagedUsers,
         dropdownUsers,
         rolesAll,
