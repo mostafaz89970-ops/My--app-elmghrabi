@@ -34,7 +34,7 @@ function matchesPaymentDate(paymentTimeStr, targetYmd) {
 }
 
 /**
- * جلب تقرير مبيعات وشحنات المنظومة الموحدة (MEEDCO) لليوم المحدد
+ * جلب تقرير مبيعات وشحنات المنظومة الموحدة لليوم المحدد
  */
 async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
     if (!dateStr) {
@@ -116,7 +116,7 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
             req.on('error', reject);
             req.setTimeout(25000, () => {
                 req.destroy();
-                reject(new Error('انتهت مهلة الاتصال بسيرفر تقارير MEEDCO'));
+                reject(new Error('انتهت مهلة الاتصال بسيرفر التقارير'));
             });
             req.write(customPayload);
             req.end();
@@ -129,7 +129,7 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
             if (err.statusCode !== 401) throw err;
             console.warn(`[ReportSync] MEEDCO rejected the session for ${cacheKey}; refreshing once.`);
             if (typeof unifiedClient.markAuthTokenInvalid === 'function') {
-                unifiedClient.markAuthTokenInvalid(token, 'انتهت جلسة المنظومة المركزية MEEDCO أو تم إغلاقها، يرجى إعادة تسجيل الدخول');
+                unifiedClient.markAuthTokenInvalid(token, 'انتهت جلسة المنظومة المركزية أو تم إغلاقها، يرجى إعادة تسجيل الدخول');
             }
             token = await unifiedClient.refreshMeedcoSession();
             excelBuffer = await fetchReport(token);
@@ -156,7 +156,7 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
         });
 
         // خطة ذكية للتعامل مع فرق التاريخ في سيرفر المنظومة:
-        // إذا كان البحث ليوم واحد وعادت النتيجة فارغة، نطلب من سيرفر MEEDCO فترة موسعة (أمس + اليوم)
+        // إذا كان البحث ليوم واحد وعادت النتيجة فارغة، نطلب من خادم المنظومة فترة موسعة (أمس + اليوم)
         // ثم نفلتر داخلياً لاستخراج عمليات اليوم فقط وعرض اليوم فقط
         if (startStr === endStr && (!parsedResult || !parsedResult.users || parsedResult.users.length === 0)) {
             try {
@@ -752,7 +752,7 @@ async function getComprehensiveDailyReport(fromDateStr, toDateStr, branchFilter)
     }
     if (dateList.length === 0) dateList.push(fromDateStr);
 
-    // جلب بيانات البرامج لكافة أيام الفترة (المنظومة الموحدة MEEDCO، إسكرا، والمعصرة آلياً)
+    // جلب بيانات البرامج لكافة أيام الفترة (المنظومة الموحدة، إسكرا، والمعصرة آلياً)
     const dayResults = await Promise.all(dateList.map(async (d) => {
         const [meedcoRes, iskraRes, maasaraRes] = await Promise.all([
             fetchMeedcoDailySales(d),
@@ -817,7 +817,7 @@ async function getComprehensiveDailyReport(fromDateStr, toDateStr, branchFilter)
         return newUser;
     };
 
-    // تفريغ وتجميع مبيعات الأيام (MEEDCO و Iskra)
+    // تفريغ وتجميع مبيعات الأيام (المنظومة الموحدة و Iskra)
     dayResults.forEach(dayRes => {
         // 1. MEEDCO
         if (dayRes.meedco && dayRes.meedco.success && Array.isArray(dayRes.meedco.users)) {

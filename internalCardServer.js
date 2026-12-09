@@ -1,7 +1,7 @@
 /**
  * Internal Card Server - منظومة العدادات 2025
  * خادم محلي مدمج يعمل تلقائياً داخل التطبيق على المنفذ 5002
- * يعمل كجسر للقارئ المحلي، بينما تُجلب بيانات كارت التحكم وتُعتمد من MEEDCO.
+ * يعمل كجسر للقارئ المحلي، بينما تُجلب بيانات كارت التحكم وتُعتمد من المنظومة.
  */
 
 const http = require('http');
@@ -138,7 +138,7 @@ function startInternalServer(port = 5002) {
             }
 
             
-            // 7.2 Customer Meter Movements (حركات عداد - MEEDCO مثرّاة بوصف المكان والرسوم والمطلوب)
+            // 7.2 Customer Meter Movements (حركات عداد - المنظومة الموحدة مثرّاة بوصف المكان والرسوم والمطلوب)
             if (pathname === '/api/customer/movements' || pathname === '/api/customer-meter-movements') {
                 const term = url.searchParams.get('term') || url.searchParams.get('code') || url.searchParams.get('customerId') || url.searchParams.get('q');
                 const body = await getBody();
@@ -206,7 +206,7 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
-            // 7.2.1 Customer Full Account Statement (كشف حساب مشترك - MEEDCO AccountStatement 1:1)
+            // 7.2.1 Customer Full Account Statement (كشف حساب مشترك - المنظومة الموحدة AccountStatement 1:1)
             if (pathname === '/api/customer/account-statement') {
                 const term = url.searchParams.get('term') || url.searchParams.get('code') || url.searchParams.get('customerId') || url.searchParams.get('q');
                 const body = await getBody();
@@ -220,7 +220,7 @@ function startInternalServer(port = 5002) {
                         return s !== '' ? s : fallback;
                     };
 
-                    // 1. الاستدعاء الرسمي المباشر من MEEDCO: GET /Customer/AccountStatement/{id}
+                    // 1. الاستدعاء الرسمي المباشر من المنظومة: GET /Customer/AccountStatement/{id}
                     if (unifiedClient && typeof unifiedClient.getAccountStatementLive === 'function') {
                         const liveStmt = await unifiedClient.getAccountStatementLive(searchTerm);
                         if (liveStmt && liveStmt.success && liveStmt.data) {
@@ -400,7 +400,7 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
-            // 7.3 Customer Receipt Payment PDF (إيصال السداد الرسمي MEEDCO 1:1)
+            // 7.3 Customer Receipt Payment PDF (إيصال السداد الرسمي 1:1)
             if (pathname === '/api/customer/receipt-pdf' || pathname === '/api/meedco/receipt-pdf') {
                 const body = await getBody();
                 let chargeId = url.searchParams.get('chargeId') || body.chargeId || url.searchParams.get('id') || body.id || '';
@@ -625,7 +625,7 @@ function startInternalServer(port = 5002) {
         <tr>
             <th style="background:#f1f5f9;">اجمالي المدفوع</th>
             <th style="font-family:monospace;font-size:13px;background:#f1f5f9;">${val.toFixed(2)}</th>
-            <th colspan="7" style="background:#f1f5f9;">ايصال معتمد من منظومة الشحن الموحد MEEDCO</th>
+            <th colspan="7" style="background:#f1f5f9;">ايصال معتمد من منظومة الشحن الموحد</th>
         </tr>
     </table>
     <div class="sigs">
@@ -652,7 +652,7 @@ function startInternalServer(port = 5002) {
                 }
             }
 
-            // 7.4 Customer Meter Movements Statement PDF (تقرير حركات العداد الرسمي MEEDCO)
+            // 7.4 Customer Meter Movements Statement PDF (تقرير حركات العداد الرسمي)
             if (pathname === '/api/customer/movements-pdf' || pathname === '/api/meedco/movements-pdf') {
                 const body = await getBody();
                 const customerId = url.searchParams.get('customerId') || body.customerId || url.searchParams.get('id') || body.id;
@@ -677,7 +677,7 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
-            // 7.5 Customer Initial Charge PDF (إيصال الشحنة المبدئية الرسمي MEEDCO)
+            // 7.5 Customer Initial Charge PDF (إيصال الشحنة المبدئية)
             if (pathname === '/api/customer/initial-charge-pdf' || pathname === '/api/meedco/initial-charge-pdf') {
                 const body = await getBody();
                 const targetId = url.searchParams.get('id') || url.searchParams.get('customerId') || body.id || body.customerId;
@@ -1603,26 +1603,26 @@ function startInternalServer(port = 5002) {
                 const loadCachedUsers = () => {
                     let usersMap = new Map();
 
-                    // 1. من الكاش المعتمد للمنظومة الموحدة (MEEDCO)
+                    // 1. من الكاش المعتمد للمنظومة الموحدة
                     try {
                         if (fs.existsSync(cachePath)) {
                             const cached = JSON.parse(fs.readFileSync(cachePath, 'utf8')) || [];
                             cached.forEach(u => {
                                 const name = (u.name || '').trim();
                                 if (name && !usersMap.has(name)) {
-                                    usersMap.set(name, { id: u.id, name, source: 'المنظومة الموحدة (MEEDCO)' });
+                                    usersMap.set(name, { id: u.id, name, source: 'المنظومة الموحدة' });
                                 }
                             });
                         }
                     } catch (e) {}
 
-                    // 2. مستخدم جلسة MEEDCO الحالي
+                    // 2. مستخدم جلسة المنظومة الحالي
                     try {
                         if (fs.existsSync(meedcoCfgPath)) {
                             const cfg = JSON.parse(fs.readFileSync(meedcoCfgPath, 'utf8'));
                             const activeUser = (cfg.username || cfg.userName || '').trim();
                             if (activeUser && !usersMap.has(activeUser)) {
-                                usersMap.set(activeUser, { id: 'meedco-active', name: activeUser, source: 'المستخدم الحالي (MEEDCO)' });
+                                usersMap.set(activeUser, { id: 'meedco-active', name: activeUser, source: 'المستخدم الحالي (المنظومة الموحدة)' });
                             }
                         }
                     } catch (e) {}
@@ -1665,7 +1665,7 @@ function startInternalServer(port = 5002) {
                     return;
                 }
 
-                // POST: مزامنة حية وسحب قائمة المستخدمين فورياً من خادم MEEDCO
+                // POST: مزامنة حية وسحب قائمة المستخدمين فورياً من خادم المنظومة
                 if (req.method === 'POST') {
                     try {
                         const unifiedClient = require('./unifiedCardClient');
@@ -1783,7 +1783,7 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
-            // 8.3b جلب التقرير الشامل من الـ cache المحلي فوراً (بدون انتظار الاتصال بـ MEEDCO)
+            // 8.3b جلب التقرير الشامل من الـ cache المحلي فوراً (بدون انتظار الاتصال بالمنظومة)
             if (pathname === '/api/reports/comprehensive-cache') {
                 const reportSync = require('./reportSyncService');
                 const fromDate = url.searchParams.get('from') || url.searchParams.get('fromDate') || url.searchParams.get('date') || new Date().toISOString().slice(0, 10);
@@ -1934,14 +1934,14 @@ function startInternalServer(port = 5002) {
     server.listen(port, '127.0.0.1', () => {
         console.log(`[InternalServer] Standalone Native Card Server running on http://127.0.0.1:${port}`);
 
-        // تجديد جلسة MEEDCO تلقائياً بعد 2 ثانية من بدء التشغيل
+        // تجديد جلسة المنظومة تلقائياً بعد 2 ثانية من بدء التشغيل
         // (يضمن توفر البيانات فور فتح التطبيق بعد النوم أو إعادة التشغيل)
         setTimeout(async () => {
             try {
                 const unifiedClient = require('./unifiedCardClient');
                 const status = await unifiedClient.getMeedcoStatus();
                 if (status && status.connected) {
-                    console.log('[InternalServer] جلسة MEEDCO نشطة من المتصفح ✓ (' + (status.user || '') + ')');
+                    console.log('[InternalServer] جلسة المنظومة نشطة من المتصفح ✓ (' + (status.user || '') + ')');
                 } else {
                     console.log('[InternalServer] لم يتم اكتشاف جلسة نشطة من المتصفح.');
                 }

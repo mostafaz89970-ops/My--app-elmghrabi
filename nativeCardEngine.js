@@ -1,6 +1,6 @@
 /**
  * Native Card Engine - منظومة العدادات 2025
- * عمليات كارت التحكم تمر عبر UnifiedCardService للقارئ وMEEDCO للتحقق وجلب البيانات.
+ * عمليات كارت التحكم تمر عبر UnifiedCardService للقارئ والمنظومة للتحقق وجلب البيانات.
  * تبقى عمليات البطاقات الأخرى مرتبطة بمساراتها الخاصة داخل هذا المحرك.
  */
 
@@ -345,7 +345,7 @@ async function readCustomerCard(options = {}) {
     if (!record) {
         return {
             success: false,
-            message: 'تم اكتشاف الكارت ولكن تعذر فك تشفير بيانات المشترك من البطاقة. يرجى تشغيل خدمة UCS أو تسجيل الدخول لمنظومة MEEDCO.'
+            message: 'تم اكتشاف الكارت ولكن تعذر فك تشفير بيانات المشترك من البطاقة. يرجى تشغيل خدمة UCS أو تسجيل الدخول لالمنظومة.'
         };
     }
 
@@ -1018,7 +1018,7 @@ function matchOrBuildControlCardFromHardware(hwCard, store, explicitCardId = nul
         vendorCode: vendorInfo.vendorCode,
         generationType: vendorInfo.generationType,
         technicianCode: '',
-        technicianName: 'يتطلب اتصال MEEDCO لفك تشفير الاسم',
+        technicianName: 'يتطلب اتصال المنظومة الموحدة لفك تشفير الاسم',
         controlOperationType: null,
         controlOperationTypeName: 'كارت تحكم (قراءة خام من الشريحة)',
         companyName: vendorInfo.companyName,
@@ -1082,7 +1082,7 @@ async function readControlCard(options = {}) {
         const store = getCardStore();
         if (!store.controlCards) store.controlCards = {};
 
-        // 1. قراءة حية حقيقية من الشريحة عبر UnifiedCardService ثم فك التشفير من MEEDCO (لكل الشركات والأجيال)
+        // 1. قراءة حية حقيقية من الشريحة عبر UnifiedCardService ثم فك التشفير من المنظومة (لكل الشركات والأجيال)
         const ucsUp = await isLocalTcpPortOpen(5001, '127.0.0.1', 200);
         if (ucsUp && unifiedClient && typeof unifiedClient.ensureValidSession === 'function') {
             try { await unifiedClient.ensureValidSession(true); } catch (_) {}
@@ -1128,7 +1128,7 @@ async function readControlCard(options = {}) {
             };
         }
 
-        // 2. استعادة المطابقة المحلية عند عدم توفر UCS/MEEDCO فقط إذا كانت مزامنة مسبقاً
+        // 2. استعادة المطابقة المحلية عند عدم توفر UCS/المنظومة الموحدة فقط إذا كانت مزامنة مسبقاً
         const verifiedMatch = findVerifiedHardwareMatch(hwCard, store);
         if (verifiedMatch && verifiedMatch.syncedWithMeedco === true) {
             const refreshed = {
@@ -1156,7 +1156,7 @@ async function readControlCard(options = {}) {
             };
         }
 
-        // 3. عند تعذر MEEDCO فقط مع وجود بيانات خام فعلية على الشريحة، نعرض البيانات الخام المستخرجة من الشريحة نفسها (بدون تخمين بطاقة أخرى)
+        // 3. عند تعذر المنظومة الموحدة فقط مع وجود بيانات خام فعلية على الشريحة، نعرض البيانات الخام المستخرجة من الشريحة نفسها (بدون تخمين بطاقة أخرى)
         if (hwCard.hasData) {
             const rawChipCard = matchOrBuildControlCardFromHardware(hwCard, store);
             store.controlCards[rawChipCard.cardId] = rawChipCard;
@@ -1173,7 +1173,7 @@ async function readControlCard(options = {}) {
                 localRead: true,
                 card: rawChipCard,
                 cardData: rawChipCard,
-                message: 'تمت قراءة رقم الكارت وتواريخ الشريحة مباشرة بدون اتصال MEEDCO.'
+                message: 'تمت قراءة رقم الكارت وتواريخ الشريحة مباشرة بدون اتصال المنظومة الموحدة.'
             };
         }
 
@@ -1221,7 +1221,7 @@ async function renewControlCard(cardId, generationType, vendorCode) {
         const store = getCardStore();
         if (!store.controlCards) store.controlCards = {};
 
-        // ضمان وجود جلسة MEEDCO نشطة واتصال UCS قبل التحديث
+        // ضمان وجود جلسة المنظومة نشطة واتصال UCS قبل التحديث
         const ucsUp = await isLocalTcpPortOpen(5001, '127.0.0.1', 250);
         if (!ucsUp) {
             return {
@@ -1258,7 +1258,7 @@ async function renewControlCard(cardId, generationType, vendorCode) {
             return {
                 success: false,
                 status: 'auth_error',
-                message: 'لا توجد جلسة MEEDCO نشطة لتوليد وتوقيع بيانات التحديث وإرسالها فعلياً للشريحة. يرجى تسجيل الدخول أولاً.'
+                message: 'لا توجد جلسة المنظومة نشطة لتوليد وتوقيع بيانات التحديث وإرسالها فعلياً للشريحة. يرجى تسجيل الدخول أولاً.'
             };
         }
 
@@ -1285,7 +1285,7 @@ async function renewControlCard(cardId, generationType, vendorCode) {
             };
         }
 
-        // إرسال طلب التجديد الفعلي إلى MEEDCO ثم كتابة الكريبتوجرام مباشرة على الشريحة عبر القارئ
+        // إرسال طلب التجديد الفعلي إلى المنظومة ثم كتابة الكريبتوجرام مباشرة على الشريحة عبر القارئ
         const liveRes = await unifiedClient.renewControlCardLive(effectiveId, effectiveGen, effectiveVendor);
         if (!liveRes || !liveRes.success) {
             return liveRes || {
@@ -1561,7 +1561,7 @@ async function clearControlCard() {
     };
 }
 
-// 9. Customer Charging Details by ID / Code (البيانات الفعلية الحية من MEEDCO وقاعدة البيانات المعتمدة)
+// 9. Customer Charging Details by ID / Code (البيانات الفعلية الحية من المنظومة وقاعدة البيانات المعتمدة)
 async function getCustomerChargingDetails(customerId) {
     const cid = String(customerId || '').trim();
     if (!cid) {
@@ -2381,7 +2381,7 @@ async function getReceiptPDF(chargeId, isThermalReciept = false) {
     if (unifiedClient && typeof unifiedClient.getReceiptPaymentPDFLive === 'function') {
         return await unifiedClient.getReceiptPaymentPDFLive(chargeId, isThermalReciept);
     }
-    return { success: false, message: 'خدمة استخراج إيصال MEEDCO غير متوفرة' };
+    return { success: false, message: 'خدمة استخراج إيصال المنظومة غير متوفرة' };
 }
 
 async function getCustomerMeterMovementsPDF(customerId) {

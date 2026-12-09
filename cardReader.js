@@ -1,6 +1,6 @@
 /**
  * Smart Card Reader Module - منظومة العدادات 2025
- * يمرر عمليات القارئ إلى nativeCardEngine، بينما تُعتمد بيانات كارت التحكم من MEEDCO.
+ * يمرر عمليات القارئ إلى nativeCardEngine، بينما تُعتمد بيانات كارت التحكم من المنظومة.
  */
 
 const nativeEngine = require('./nativeCardEngine');

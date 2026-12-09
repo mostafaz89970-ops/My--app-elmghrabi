@@ -840,11 +840,11 @@
 
             <div id="cc-dlg-loading" style="display: none; background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-weight: 600; font-size: 0.9rem; align-items: center; gap: 8px;">
                 <span style="display:inline-block; width:15px; height:15px; border:2px solid #2563eb; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
-                <span>جاري جلب التفاصيل الكاملة للعداد من منظومة MEEDCO...</span>
+                <span>جاري جلب التفاصيل الكاملة للعداد من المنظومة...</span>
             </div>
 
             <div id="control-card-dialog-content" style="display: flex; flex-direction: column; gap: 16px;">
-                <!-- Subscriber & Meter Identification Card (مطابق لـ MEEDCO) -->
+                <!-- Subscriber & Meter Identification Card (مطابق للمنظومة) -->
                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px;">
                     <div style="font-weight: 700; color: #1e293b; margin-bottom: 10px; font-size: 0.95rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">بيانات المشترك والعداد</div>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; font-size: 0.92rem;">
@@ -951,7 +951,7 @@
                     </div>
                 </div>
 
-                <!-- 1. تلاعبات العداد السابقة (MEEDCO previousMeterEvents) -->
+                <!-- 1. تلاعبات العداد السابقة (المنظومة الموحدة previousMeterEvents) -->
                 <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
                     <div style="background: #fef2f2; padding: 10px 14px; font-weight: bold; color: #991b1b; display: flex; justify-content: space-between; align-items: center;">
                         <span>تلاعبات العداد السابقة</span>
@@ -974,7 +974,7 @@
                     </div>
                 </div>
 
-                <!-- 2. فنيين إزالة تلاعبات العداد (MEEDCO previousMeterRemovalEvents) -->
+                <!-- 2. فنيين إزالة تلاعبات العداد (المنظومة الموحدة previousMeterRemovalEvents) -->
                 <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
                     <div style="background: #f0f9ff; padding: 10px 14px; font-weight: bold; color: #075985; display: flex; justify-content: space-between; align-items: center;">
                         <span>فنيين إزالة تلاعبات العداد</span>
@@ -997,7 +997,7 @@
                     </div>
                 </div>
 
-                <!-- 3. إعداد الوقت للعداد (MEEDCO meterDateTimeAdjustments) -->
+                <!-- 3. إعداد الوقت للعداد (المنظومة الموحدة meterDateTimeAdjustments) -->
                 <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
                     <div style="background: #f8fafc; padding: 10px 14px; font-weight: bold; color: #334155; display: flex; justify-content: space-between; align-items: center;">
                         <span>إعداد الوقت للعداد</span>
@@ -1531,7 +1531,7 @@
                     </details>
                 </li>
 
-                <!-- قسم كروت التحكم (MEEDCO Unified Card Service) -->
+                <!-- قسم كروت التحكم (المنظومة الموحدة Unified Card Service) -->
                 <li class="nav-category" data-permission="view_control_cards_section">
                     <details>
                         <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg><span>كروت التحكم</span></summary>
@@ -1546,7 +1546,7 @@
                     </details>
                 </li>
 
-                <!-- قسم إضافة الاستثناءات والرسوم والدمغات (MEEDCO Exceptions, Fees & Debts) -->
+                <!-- قسم إضافة الاستثناءات والرسوم والدمغات (المنظومة الموحدة Exceptions, Fees & Debts) -->
                 <li class="nav-category" data-permission="view_debts_and_fees_section">
                     <details open>
                         <summary>
@@ -1670,9 +1670,9 @@
 
         <div class="header-actions">
 
-            <button type="button" id="btn-meedco-gateway" class="btn" style="background: #fef2f2; color: #991b1b; border: 1px solid #ef4444; cursor: pointer; transition: all 0.25s ease;" title="اضغط لفتح بوابة الربط الحي بالمنظومة المركزية MEEDCO">
+            <button type="button" id="btn-meedco-gateway" class="btn" style="background: #fef2f2; color: #991b1b; border: 1px solid #ef4444; cursor: pointer; transition: all 0.25s ease;" title="اضغط لفتح بوابة الربط الحي بالمنظومة المركزية">
                 <span id="meedco-status-dot" style="display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; flex-shrink: 0;"></span>
-                <span id="meedco-status-text">بوابة الربط الحي MEEDCO</span>
+                <span id="meedco-status-text">بوابة الربط الحي</span>
             </button>
 
             <div id="cloud-sync-badge" class="cloud-sync-badge" style="background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; cursor: pointer; transition: all 0.3s ease;" title="المزامنة السحابية الفورية المباشرة">
@@ -2952,12 +2952,12 @@
                         <span style="display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: #e0f2fe; color: #0284c7;">
                             <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                         </span>
-                        <h2 style="margin: 0; font-size: 1.4rem; font-weight: 800; color: #0f172a;">إدارة الموظفين والصلاحيات والأدوار (MEEDCO)</h2>
+                        <h2 style="margin: 0; font-size: 1.4rem; font-weight: 800; color: #0f172a;">إدارة الموظفين والصلاحيات والأدوار</h2>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <small style="color: #64748b; font-size: 0.9rem;">التحكم الكامل في حسابات الموظفين، إسناد الأدوار، شجرة الصلاحيات، وسجل تدقيق التغييرات</small>
-                        <span id="tech-meedco-sync-badge" style="padding: 3px 10px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;">جاري المزامنة مع MEEDCO...</span>
-                        <button type="button" id="btn-tech-switch-admin-gw" class="btn" style="background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; padding: 2px 10px; border-radius: 9999px; font-size: 0.76rem; font-weight: 700; cursor: pointer;">🔑 تغيير حساب MEEDCO / الدخول كمدير</button>
+                        <span id="tech-meedco-sync-badge" style="padding: 3px 10px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;">جاري المزامنة مع المنظومة...</span>
+                        <button type="button" id="btn-tech-switch-admin-gw" class="btn" style="background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; padding: 2px 10px; border-radius: 9999px; font-size: 0.76rem; font-weight: 700; cursor: pointer;">🔑 تغيير حساب المنظومة / الدخول كمدير</button>
                     </div>
                 </div>
                 <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
@@ -3023,7 +3023,7 @@
                     <span>الموظفون والمستخدمون</span>
                 </button>
                 <button type="button" class="tab-btn-tech" data-tech-tab="tab-content-tech-roles" style="background: none; border: none; padding: 10px 18px; font-weight: 600; font-size: 0.95rem; color: #64748b; cursor: pointer; display: flex; align-items: center; gap: 8px;">
-                    <span>الأدوار وصلاحيات MEEDCO</span>
+                    <span>الأدوار والصلاحيات</span>
                 </button>
                 <button type="button" class="tab-btn-tech" data-tech-tab="tab-content-tech-audit" style="background: none; border: none; padding: 10px 18px; font-weight: 600; font-size: 0.95rem; color: #64748b; cursor: pointer; display: flex; align-items: center; gap: 8px;">
                     <span>سجل تدقيق وتغييرات الصلاحيات (النظام)</span>
@@ -4669,7 +4669,7 @@
             </div>
         </section>
 
-        <!-- Customer Management - إدارة المشتركين (MEEDCO Unified System) -->
+        <!-- Customer Management - إدارة المشتركين (المنظومة الموحدة Unified System) -->
         <section id="customer-management" class="content-section" style="direction: rtl; text-align: right; min-height: 85vh; padding-bottom: 280px;">
             <div class="table-container" style="min-height: 540px; padding-bottom: 180px; overflow: visible !important;">
                 <!-- Header: العنوان والأزرار الأربعة العلوية المطابقة تماماً لـ frame_045s -->
@@ -5324,11 +5324,11 @@
             </div>
         </section>
 
-        <!-- Charging Receipt Modal (مطابق 1:1 لنافذة app-save-charging المنبثقة في MEEDCO) -->
+        <!-- Charging Receipt Modal (مطابق 1:1 لنافذة app-save-charging المنبثقة في التطبيق الأساسي) -->
         <div id="chg-receipt-modal" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.68); backdrop-filter: blur(3px); z-index: 10001; align-items: center; justify-content: center; padding: 15px; overflow-y: auto;">
             <div id="chg-receipt-modal-dialog" style="background: #ffffff; width: 100%; max-width: 500px; max-height: 92vh; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); overflow: hidden; border: 1px solid #cbd5e1; display: flex; flex-direction: column;">
                 
-                <!-- Metronic / MEEDCO Header: الاسم: [اسم المشترك] -->
+                <!-- Metronic / المنظومة الموحدة Header: الاسم: [اسم المشترك] -->
                 <div style="background: #ffffff; border-bottom: 1px solid #ebedf3; padding: 1.15rem 1.4rem; display: flex; justify-content: space-between; align-items: center;">
                     <h3 id="example-modal-sizes-title-lg" style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #181c32;">
                         الاسم: <span id="rcpt-header-name" style="color: #0284c7;">-</span>
@@ -5336,7 +5336,7 @@
                     <button type="button" id="btn-chg-receipt-header-close" style="background: transparent; border: none; font-size: 1.5rem; line-height: 1; color: #7e8299; cursor: pointer; padding: 4px 8px; border-radius: 6px;" title="إغلاق">&times;</button>
                 </div>
 
-                <!-- Modal Body: قيمة الشحن الصافي + زري ايصال السداد وايصال السداد الحراري (مطابق 100% لـ MEEDCO) -->
+                <!-- Modal Body: قيمة الشحن الصافي + زري ايصال السداد وايصال السداد الحراري (مطابق 100% للمنظومة) -->
                 <div style="padding: 1.35rem 1.4rem; overflow-y: auto; flex: 1;">
                     
                     <h4 style="margin: 0 0 18px; text-align: center; font-size: 1.3rem; font-weight: 800; color: #181c32;">
@@ -5360,16 +5360,16 @@
                         </button>
                     </div>
 
-                    <!-- View Selector Tabs (مخفية افتراضياً لتطابق نافذة MEEDCO) -->
+                    <!-- View Selector Tabs (مخفية افتراضياً لتطابق نافذة المنظومة الموحدة) -->
                     <div id="chg-receipt-preview-tabs" style="display: none; gap: 8px; border-bottom: 2px solid #e2e8f0; margin-top: 12px; margin-bottom: 12px; padding-bottom: 4px;">
                         <button type="button" id="tab-btn-rcpt-standard" class="btn btn-sm" style="font-weight: 800; border-radius: 6px; padding: 6px 14px; background: #0284c7; color: #fff; border: none; cursor: pointer;">معاينة الإيصال الرسمي (A4)</button>
                         <button type="button" id="tab-btn-rcpt-thermal" class="btn btn-sm" style="font-weight: 800; border-radius: 6px; padding: 6px 14px; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; cursor: pointer;">معاينة الإيصال الحراري (POS)</button>
                     </div>
 
-                    <!-- Receipt Preview Container (مخفية افتراضياً لتطابق نافذة MEEDCO) -->
+                    <!-- Receipt Preview Container (مخفية افتراضياً لتطابق نافذة المنظومة الموحدة) -->
                     <div id="chg-receipt-preview-container" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; max-height: 440px; overflow-y: auto;">
                         
-                        <!-- Standard A4 Preview (مطابق 1:1 لملف ReceiptPaymentPDF الرسمي من MEEDCO) -->
+                        <!-- Standard A4 Preview (مطابق 1:1 لملف ReceiptPaymentPDF الرسمي من المنظومة) -->
                         <div id="rcpt-view-standard" style="background: #ffffff; border: 1.5px solid #0f172a; border-radius: 6px; padding: 14px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.06); font-family: 'Tajawal', Arial, sans-serif; font-size: 11px; color: #000000; line-height: 1.45; max-width: 660px; margin: 0 auto;">
 
                             <!-- Top CyShield Bar -->
@@ -5517,7 +5517,7 @@
             </div>
         </div>
 
-        <!-- MEEDCO Spinner Overlay (مطابق لـ SpinnerOverlayService في المنظومة الأساسية) -->
+        <!-- المنظومة الموحدة Spinner Overlay (مطابق لـ SpinnerOverlayService في المنظومة الأساسية) -->
         <div id="meedco-loading-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(2px); z-index: 10050; align-items: center; justify-content: center; flex-direction: column; gap: 14px;">
             <div style="background: #ffffff; padding: 24px 34px; border-radius: 14px; box-shadow: 0 20px 45px rgba(0,0,0,0.3); display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 240px;">
                 <span style="display: inline-block; width: 40px; height: 40px; border: 4px solid #e2e8f0; border-top-color: #0284c7; border-radius: 50%; animation: spin 0.8s linear infinite;"></span>
@@ -5525,11 +5525,11 @@
             </div>
         </div>
 
-        <!-- MEEDCO Print Preview Modal (عارض مباشر بالصفحات للطباعة الفورية بدون تنزيل ملفات) -->
+        <!-- المنظومة الموحدة Print Preview Modal (عارض مباشر بالصفحات للطباعة الفورية بدون تنزيل ملفات) -->
         <div id="meedco-pdf-viewer-modal" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(3px); z-index: 10040; align-items: center; justify-content: center; padding: 14px;">
             <div style="background: #ffffff; width: 100%; max-width: 900px; height: 90vh; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 25px 50px rgba(0,0,0,0.4);">
                 <div style="background: #0f172a; color: #ffffff; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
-                    <div id="meedco-pdf-viewer-title" style="font-weight: 800; font-size: 1rem;">معاينة وطباعة مستند MEEDCO الرسمي</div>
+                    <div id="meedco-pdf-viewer-title" style="font-weight: 800; font-size: 1rem;">معاينة وطباعة المستند الرسمي</div>
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <button type="button" id="btn-meedco-pdf-viewer-print" style="background: #8950fc; color: #fff; border: none; padding: 6px 16px; border-radius: 6px; font-weight: 800; font-size: 0.88rem; cursor: pointer;">طباعة</button>
                         <button type="button" id="btn-meedco-pdf-viewer-close" style="background: #dc2626; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-weight: 800; cursor: pointer;">إغلاق</button>
@@ -5539,7 +5539,7 @@
             </div>
         </div>
 
-        <!-- Section: Clear Smart Card (مسح كارت - مطابق لمنظومة MEEDCO) -->
+        <!-- Section: Clear Smart Card (مسح كارت - مطابق لالمنظومة) -->
         <section id="clear-card" class="content-section">
             <div class="table-container">
                 <!-- Header -->
@@ -5550,7 +5550,7 @@
                         </div>
                         <div>
                             <h3 style="margin: 0; font-size: 1.5rem; font-weight: 800; color: #0f172a;">مسح كارت</h3>
-                            <small class="text-muted" style="font-size: 0.9rem;">إعادة استخدام الكارت وتفريغ القطاعات بالكامل (MEEDCO Reuse Card)</small>
+                            <small class="text-muted" style="font-size: 0.9rem;">إعادة استخدام الكارت وتفريغ القطاعات بالكامل (المنظومة الموحدة Reuse Card)</small>
                         </div>
                     </div>
                     <div class="section-actions" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
@@ -5595,7 +5595,7 @@
             </div>
         </section>
 
-        <!-- Section: Replacement Card Without Charge (كارت بديل بدون شحن - مطابق لمنظومة MEEDCO) -->
+        <!-- Section: Replacement Card Without Charge (كارت بديل بدون شحن - مطابق لالمنظومة) -->
         <section id="new-card-no-charge" class="content-section">
             <div class="table-container" style="background: #ffffff; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); padding: 1.5rem; border: 1px solid #e2e8f0;">
                 <!-- Header -->
@@ -5770,7 +5770,7 @@
             </div>
         </section>
 
-        <!-- Section: Replacement Card With Charge (كارت بديل بشحن - مطابق 1:1 لمنظومة MEEDCO) -->
+        <!-- Section: Replacement Card With Charge (كارت بديل بشحن - مطابق 1:1 لالمنظومة) -->
         <section id="new-card-with-charge" class="content-section">
             <div class="table-container" style="background: #ffffff; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); padding: 1.5rem; border: 1px solid #e2e8f0;">
                 <!-- Header -->
@@ -5781,7 +5781,7 @@
                         </div>
                         <div>
                             <h3 style="margin: 0; font-size: 1.4rem; font-weight: 800; color: #1e293b;">كارت بديل بشحن</h3>
-                            <small class="text-muted" style="font-size: 0.88rem;">إصدار كارت بديل مع شحن طاقة وتصفية المديونيات والرسوم وطباعة الإيصال الرسمي MEEDCO</small>
+                            <small class="text-muted" style="font-size: 0.88rem;">إصدار كارت بديل مع شحن طاقة وتصفية المديونيات والرسوم وطباعة الإيصال الرسمي المنظومة الموحدة</small>
                         </div>
                     </div>
                     <div class="section-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
@@ -5955,7 +5955,7 @@
                     </div>
                 </div>
 
-                <!-- Lower Financial Strip & Issuance Actions (مطابق لشاشة الشحن في MEEDCO) -->
+                <!-- Lower Financial Strip & Issuance Actions (مطابق لشاشة الشحن في التطبيق الأساسي) -->
                 <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem;">
                     <div style="display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap;">
                         <div style="flex: 1; min-width: 320px; display: flex; flex-direction: column; gap: 14px;">
@@ -6041,12 +6041,12 @@
         </section>
 
         <!-- ========================================================================= -->
-        <!-- Section: Meter Movements (حركات عداد - مطابق تماماً لمنظومة MEEDCO) -->
+        <!-- Section: Meter Movements (حركات عداد - مطابق تماماً لالمنظومة) -->
         <!-- ========================================================================= -->
         <section id="meter-movements" class="content-section">
             <div class="table-container">
                 
-                <!-- Section Header & Toolbar (مطابق لمنظومة MEEDCO) -->
+                <!-- Section Header & Toolbar (مطابق لالمنظومة) -->
                 <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 1.25rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 1rem;">
                     <div style="display: flex; align-items: center; gap: 12px;">
                         <div style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: #fff; padding: 12px; border-radius: 12px; display: flex; box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3);">
@@ -6075,7 +6075,7 @@
                     </div>
                 </div>
 
-                <!-- Search Card (مطابق لمنظومة MEEDCO elec-web-global-filter-search) -->
+                <!-- Search Card (مطابق لالمنظومة elec-web-global-filter-search) -->
                 <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
                     <form id="form-meter-movements-search" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
                         <div style="flex: 1; min-width: 280px;">
@@ -6102,7 +6102,7 @@
                     <div id="mm-search-banner" style="display: none; margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 0.9rem;"></div>
                 </div>
 
-                <!-- Customer Details Grid (مطابق لمنظومة MEEDCO card-body) -->
+                <!-- Customer Details Grid (مطابق لالمنظومة card-body) -->
                 <div id="mm-customer-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
                     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 10px; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
                         <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px;">
@@ -6216,7 +6216,7 @@
         </section>
 
         <!-- ========================================================================= -->
-        <!-- Section: Account Statement (كشف حساب مشترك - مطابق تماماً لشاشة MEEDCO app-prod.meedco.cyuni.net/accountstatement) -->
+        <!-- Section: Account Statement (كشف حساب مشترك - ) -->
         <!-- ========================================================================= -->
         <section id="account-statement" class="content-section">
             <div class="table-container">
@@ -6228,7 +6228,7 @@
                         </div>
                         <div>
                             <h2 style="margin: 0; font-size: 1.5rem; font-weight: 800; color: #0f172a;">كشف حساب مشترك</h2>
-                            <p style="margin: 2px 0 0 0; color: #64748b; font-size: 0.9rem;">عرض تفصيلي لبيانات المشترك، استهلاكات الشهور، آخر قراءة للعداد، وسجل العمليات والشحنات (مطابق لمنظومة MEEDCO)</p>
+                            <p style="margin: 2px 0 0 0; color: #64748b; font-size: 0.9rem;">عرض تفصيلي لبيانات المشترك، استهلاكات الشهور، آخر قراءة للعداد، وسجل العمليات والشحنات (مطابق لالمنظومة)</p>
                         </div>
                     </div>
 
@@ -6288,10 +6288,10 @@
                     </button>
                 </div>
 
-                <!-- ================= TAB 1: بيانات العداد الأساسية (MEEDCO P2 1:1) ================= -->
+                <!-- ================= TAB 1: بيانات العداد الأساسية (المنظومة الموحدة P2 1:1) ================= -->
                 <div id="astat-panel-basic" style="display: flex; flex-direction: column; gap: 18px;">
 
-                    <!-- 1. بيانات المشترك (22 حقل بنفس ترتيب MEEDCO) -->
+                    <!-- 1. بيانات المشترك (22 حقل بنفس ترتيب المنظومة الموحدة) -->
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
                         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 10px; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
                             <div style="display: inline-block; background: #e0f2fe; color: #0369a1; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem;">
@@ -6362,7 +6362,7 @@
                             <div style="display: inline-block; background: #fef3c7; color: #b45309; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem;">
                                 استهلاكات الشهور
                             </div>
-                            <span style="color: #64748b; font-size: 0.85rem; font-weight: 600;">سجل استهلاك الطاقة الشهري الفعلي من MEEDCO</span>
+                            <span style="color: #64748b; font-size: 0.85rem; font-weight: 600;">سجل استهلاك الطاقة الشهري الفعلي من المنظومة</span>
                         </div>
 
                         <div class="table-responsive" style="overflow-x: auto; max-height: 420px; overflow-y: auto;">
@@ -6388,7 +6388,7 @@
                         </div>
                     </div>
 
-                    <!-- 4. بيانات آخر قراءة للعداد (عمود أيمن + عمود أيسر بنفس ترتيب MEEDCO) -->
+                    <!-- 4. بيانات آخر قراءة للعداد (عمود أيمن + عمود أيسر بنفس ترتيب المنظومة الموحدة) -->
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
                         <div style="display: inline-block; background: #e0e7ff; color: #3730a3; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.95rem; margin-bottom: 14px;">
                             بيانات آخر قراءة للعداد
@@ -6540,7 +6540,7 @@
 
                 </div>
 
-                <!-- ================= TAB 2: بيانات الدفع (MEEDCO Y2 1:1 - 9 جداول) ================= -->
+                <!-- ================= TAB 2: بيانات الدفع (المنظومة الموحدة Y2 1:1 - 9 جداول) ================= -->
                 <div id="astat-panel-payments" style="display: none; flex-direction: column; gap: 16px;">
 
                     <!-- 1. شحنات المشترك (مع فلتر السنة) -->
@@ -6832,7 +6832,7 @@
         <!-- قسم إضافة الاستثناءات والرسوم والدمغات: 1. حسابات الديون والمديونيات -->
         <!-- ========================================================================= -->
         <!-- ========================================================================= -->
-        <!-- قسم حسابات الديون - مطابقة تامة 100% لمنصة MEEDCO (https://app-prod.meedco.cyuni.net/debts) -->
+        <!-- قسم حسابات الديون - مطابقة تامة 100% لالمنصة () -->
         <!-- ========================================================================= -->
         
         <!-- ========================================================================= -->
@@ -7088,16 +7088,16 @@
                             <div id="sp-programs-status-alert" style="display: none; margin-bottom: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid #fde68a; background: #fffbeb; color: #92400e; font-size: 0.84rem; font-weight: 700; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;"></div>
 
                             <div style="display: flex; flex-direction: column; gap: 12px;">
-                                <!-- البرنامج الموحد MEEDCO -->
+                                <!-- البرنامج الموحد -->
                                 <div style="background: #f0f9ff; border: 1.5px solid #bae6fd; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;">
                                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
                                         <div>
                                             <div style="display: flex; align-items: center; gap: 8px;">
-                                                <strong style="color: #0369a1; font-size: 1rem;">البرنامج الموحد (MEEDCO)</strong>
+                                                <strong style="color: #0369a1; font-size: 1rem;">البرنامج الموحد</strong>
                                                 <span id="sp-count-unified-badge" style="font-size: 0.75rem; background: #0284c7; color: #ffffff; padding: 2px 8px; border-radius: 12px; font-weight: 800; display: inline-flex; align-items: center;">0 شحنة</span>
                                                 <span id="sp-unified-date-plan-badge" style="font-size: 0.72rem; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 2px 8px; border-radius: 10px; font-weight: 700; display: inline-flex; align-items: center;">خطة اليوم فقط</span>
                                             </div>
-                                            <span style="font-size: 0.78rem; color: #475569;">إجمالي مبيعات وشحن منظومة MEEDCO (مع فحص تلقائي للنوبات ومطابقة اليوم)</span>
+                                            <span style="font-size: 0.78rem; color: #475569;">إجمالي مبيعات وشحن المنظومة (مع فحص تلقائي للنوبات ومطابقة اليوم)</span>
                                         </div>
                                         <div style="display: flex; align-items: center; gap: 8px;">
                                             <button type="button" id="btn-sp-fetch-unified-only" class="btn" title="جلب مبيعات الموحد فقط بالخطة المحددة" style="background: #0284c7; color: #ffffff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 1px 3px rgba(2,132,199,0.3);">
@@ -7418,7 +7418,7 @@
                                 <h2 style="margin: 0; font-size: 1.35rem; font-weight: 900; color: #0f172a;">التقرير المالي والتفصيلي لجميع البرامج والمستخدمين</h2>
                                 <span style="background: #e0f2fe; color: #0369a1; padding: 2px 10px; border-radius: 12px; font-weight: 800; font-size: 0.78rem;">مباشر وآلي 100%</span>
                             </div>
-                            <p style="margin: 3px 0 0; color: #64748b; font-size: 0.88rem;">حصر دقيق لشحنات وإيرادات (المنظومة الموحدة MEEDCO، معصرة، وإسكرا) والمطابقة مع النقدية الموردة بالحافظات</p>
+                            <p style="margin: 3px 0 0; color: #64748b; font-size: 0.88rem;">حصر دقيق لشحنات وإيرادات (المنظومة الموحدة، معصرة، وإسكرا) والمطابقة مع النقدية الموردة بالحافظات</p>
                         </div>
                     </div>
 
@@ -7533,9 +7533,9 @@
                         <span style="font-size: 0.75rem; color: #10b981; font-weight: 700;">محصلين لهم شحنات أو توريدات</span>
                     </div>
 
-                    <!-- كرت MEEDCO -->
+                    <!-- كرت المنظومة الموحدة -->
                     <div style="background: #ffffff; border-radius: 12px; padding: 1.15rem; border: 1px solid #e2e8f0; border-top: 3px solid #0284c7; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
-                        <span style="font-size: 0.8rem; font-weight: 700; color: #0369a1; display: block;">المنظومة الموحدة (MEEDCO)</span>
+                        <span style="font-size: 0.8rem; font-weight: 700; color: #0369a1; display: block;">المنظومة الموحدة</span>
                         <div style="font-size: 1.45rem; font-weight: 900; color: #0284c7; margin-top: 4px; font-family: monospace;" id="sp-kpi-meedco-amount">0.00 ج.م</div>
                         <div style="font-size: 0.78rem; color: #64748b; font-weight: 700; margin-top: 2px;">عدد الشحنات: <strong id="sp-kpi-meedco-count" style="color:#0369a1;">0</strong></div>
                     </div>
@@ -7618,7 +7618,7 @@
                 <div style="padding: 16px 22px; border-bottom: 1.5px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border-radius: 14px 14px 0 0;">
                     <div>
                         <h3 style="margin: 0; font-size: 1.2rem; font-weight: 900; color: #0f172a;" id="sp-tx-modal-user-name">كشف الشحنات التفصيلي للمحصل</h3>
-                        <p style="margin: 3px 0 0; font-size: 0.82rem; color: #64748b;" id="sp-tx-modal-meta">بيانات شحنات كافة المنظومات اليومية (الموحد MEEDCO + المعصرة + إسكرا)</p>
+                        <p style="margin: 3px 0 0; font-size: 0.82rem; color: #64748b;" id="sp-tx-modal-meta">بيانات شحنات كافة المنظومات اليومية (المنظومة الموحدة + المعصرة + إسكرا)</p>
                     </div>
                     <button type="button" id="btn-sp-tx-modal-close" style="background: none; border: none; font-size: 1.6rem; line-height: 1; cursor: pointer; color: #64748b;">&times;</button>
                 </div>
@@ -7634,7 +7634,7 @@
                             </div>
                         </div>
                         <div style="background: #f0f9ff; border: 1px solid #bae6fd; padding: 10px 14px; border-radius: 8px;">
-                            <span style="font-size: 0.75rem; color: #0369a1; font-weight: 700; display: block;">الموحد MEEDCO:</span>
+                            <span style="font-size: 0.75rem; color: #0369a1; font-weight: 700; display: block;">المنظومة الموحدة:</span>
                             <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 2px;">
                                 <strong style="font-size: 1.15rem; color: #0284c7; font-family: monospace;" id="sp-tx-modal-meedco-amt">0.00 ج.م</strong>
                                 <span style="font-size: 0.8rem; color: #0369a1; font-weight: bold;" id="sp-tx-modal-meedco-count">0 شحنة</span>
@@ -7660,7 +7660,7 @@
                     <div id="sp-tx-modal-filter-bar" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <span style="font-size: 0.82rem; font-weight: bold; color: #475569;">تصفية العرض:</span>
                         <button type="button" class="btn-tx-filter" data-filter="all" style="padding: 5px 12px; border-radius: 6px; border: 1px solid #cbd5e1; background: #0284c7; color: #fff; font-size: 0.8rem; font-weight: bold; cursor: pointer;">الكل (كافة المنظومات)</button>
-                        <button type="button" class="btn-tx-filter" data-filter="meedco" style="padding: 5px 12px; border-radius: 6px; border: 1px solid #bae6fd; background: #f0f9ff; color: #0369a1; font-size: 0.8rem; font-weight: bold; cursor: pointer;">الموحد MEEDCO</button>
+                        <button type="button" class="btn-tx-filter" data-filter="meedco" style="padding: 5px 12px; border-radius: 6px; border: 1px solid #bae6fd; background: #f0f9ff; color: #0369a1; font-size: 0.8rem; font-weight: bold; cursor: pointer;">المنظومة الموحدة</button>
                         <button type="button" class="btn-tx-filter" data-filter="maasara" style="padding: 5px 12px; border-radius: 6px; border: 1px solid #e9d5ff; background: #faf5ff; color: #7c3aed; font-size: 0.8rem; font-weight: bold; cursor: pointer;">المعصرة</button>
                         <button type="button" class="btn-tx-filter" data-filter="iskra" style="padding: 5px 12px; border-radius: 6px; border: 1px solid #fef08a; background: #fefce8; color: #ca8a04; font-size: 0.8rem; font-weight: bold; cursor: pointer;">إسكرا Iskra</button>
                     </div>
@@ -7902,7 +7902,7 @@
                         </div>
                         <div>
                             <h3 style="margin: 0; font-size: 1.45rem; font-weight: 800; color: #0f172a;">الرسوم والدمغات (Fees & Stamps)</h3>
-                            <small class="text-muted" style="font-size: 0.9rem;">إدارة الرسوم الإدارية، الدمغات النوعية، رسوم النظافة وضريبة القيمة المضافة (MEEDCO Fees)</small>
+                            <small class="text-muted" style="font-size: 0.9rem;">إدارة الرسوم الإدارية، الدمغات النوعية، رسوم النظافة وضريبة القيمة المضافة (المنظومة الموحدة Fees)</small>
                         </div>
                     </div>
                     <div class="section-actions">
@@ -8067,7 +8067,7 @@
         <!-- ========================================================================= -->
 
         
-        <!-- Modal: سداد دين - مطابق تماماً لمنظومة MEEDCO وفيديو الديون -->
+        <!-- Modal: سداد دين - مطابق تماماً لالمنظومة وفيديو الديون -->
         <div id="modal-payoff-debt" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 10005; align-items: center; justify-content: center; padding: 20px;">
             <div style="background: #f8fafc; border-radius: 12px; width: 100%; max-width: 950px; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
                 <!-- Header -->
@@ -8191,7 +8191,7 @@
             </div>
         </div>
 
-                        <!-- Modal: إضافة مشترك جديد - مطابق تماماً لـ MEEDCO customer/add -->
+                        <!-- Modal: إضافة مشترك جديد - مطابق تماماً للمنظومة customer/add -->
         <div id="modal-add-customer" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 10005; align-items: center; justify-content: center; padding: 20px;">
             <div style="background: #f8fafc; border-radius: 12px; width: 100%; max-width: 1050px; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
                 <!-- Header -->
@@ -8388,7 +8388,7 @@
             </div>
         </div>
 
-        <!-- Modal: اضافة مشترك مشروع - مطابق تماماً لـ MEEDCO customer/addbulk -->
+        <!-- Modal: اضافة مشترك مشروع - مطابق تماماً للمنظومة customer/addbulk -->
         <div id="modal-add-project" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 10005; align-items: center; justify-content: center; padding: 20px;">
             <div style="background: #f8fafc; border-radius: 12px; width: 100%; max-width: 950px; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
                 <!-- Header -->
@@ -8450,7 +8450,7 @@
             </div>
         </div>
 
-<!-- Modal: تفاصيل الدين والأقساط - مطابق تماماً لفيديو MEEDCO 2025 -->
+<!-- Modal: تفاصيل الدين والأقساط - مطابق تماماً لفيديوالمنظومة 2025 -->
         <div id="modal-debt-installments-details" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10005; align-items: center; justify-content: center; padding: 20px;">
             <div style="background: #ffffff; border-radius: 12px; width: 100%; max-width: 920px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
                 <!-- Header: العنوان "التفاصيل" وزر الإغلاق -->
@@ -8568,7 +8568,7 @@
             </div>
         </div>
 
-        <!-- Modal 1: إضافة وتعديل دين - مطابق تماماً لـ MEEDCO app-add-debt -->
+        <!-- Modal 1: إضافة وتعديل دين - مطابق تماماً للمنظومة app-add-debt -->
         <div id="modal-add-debt" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; padding: 20px;">
             <div style="background: #fff; border-radius: 12px; width: 100%; max-width: 860px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); text-align: right; direction: rtl;">
                 <div style="padding: 16px 24px; border-bottom: 1px solid #ebedf3; display: flex; justify-content: space-between; align-items: center; background: #ffffff;">
@@ -8674,7 +8674,7 @@
                         </div>
                     </div>
 
-                    <!-- Row 4: الحسابات التلقائية المطابقة لـ MEEDCO -->
+                    <!-- Row 4: الحسابات التلقائية المطابقة للمنظومة -->
                     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;">
                         <div>
                             <label style="font-size: 0.8rem; font-weight: 600; color: #64748b; margin-bottom: 4px; display: block;">قيمة الفائدة</label>
@@ -8717,7 +8717,7 @@
             </div>
         </div>
 
-        <!-- Modal 2: تمت إضافة الدين - مطابق تماماً لـ MEEDCO app-saved-debt -->
+        <!-- Modal 2: تمت إضافة الدين - مطابق تماماً للمنظومة app-saved-debt -->
         <div id="modal-saved-debt" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10001; align-items: center; justify-content: center; padding: 20px;">
             <div style="background: #fff; border-radius: 12px; width: 100%; max-width: 480px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); text-align: center; direction: rtl;">
                 <div style="padding: 20px 24px; border-bottom: 1px solid #ebedf3;">
@@ -8746,7 +8746,7 @@
             </div>
         </div>
 
-        <!-- Modal: تفاصيل الرسوم (MEEDCO Fees Details) -->
+        <!-- Modal: تفاصيل الرسوم (المنظومة الموحدة Fees Details) -->
         <div id="modal-fees-details-meedco" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10002; align-items: center; justify-content: center; padding: 20px;">
             <div style="background: #fff; border-radius: 12px; width: 100%; max-width: 650px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3);">
                 <div style="padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #f0f9ff;">
@@ -8773,7 +8773,7 @@
             </div>
         </div>
 
-        <!-- Modal: تفاصيل الغرامات والمخالفات (MEEDCO Fines & Abuses) -->
+        <!-- Modal: تفاصيل الغرامات والمخالفات (المنظومة الموحدة Fines & Abuses) -->
         <div id="modal-abuses-details-meedco" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10002; align-items: center; justify-content: center; padding: 20px;">
             <div style="background: #fff; border-radius: 12px; width: 100%; max-width: 650px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3);">
                 <div style="padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #f0fdfa;">
@@ -8800,7 +8800,7 @@
             </div>
         </div>
 
-        <!-- Modal: تفاصيل الدفعات والأرصدة الدائنة (MEEDCO Credits) -->
+        <!-- Modal: تفاصيل الدفعات والأرصدة الدائنة (المنظومة الموحدة Credits) -->
         <div id="modal-credits-details-meedco" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10002; align-items: center; justify-content: center; padding: 20px;">
             <div style="background: #fff; border-radius: 12px; width: 100%; max-width: 650px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3);">
                 <div style="padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #faf5ff;">
@@ -9252,7 +9252,7 @@
                     </div>
                 </form>
 
-                <!-- نافذة منبثقة لتأكيد نجاح إصدار الكارت (مطابقة لمنظومة MEEDCO) -->
+                <!-- نافذة منبثقة لتأكيد نجاح إصدار الكارت (مطابقة لالمنظومة) -->
                 <dialog id="dialog-issue-control-card-success" style="border: none; border-radius: 12px; padding: 0; max-width: 480px; width: 90%; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.04);">
                     <div style="background: #059669; color: white; padding: 20px; text-align: center; border-top-left-radius: 12px; border-top-right-radius: 12px;">
                         <div style="width: 60px; height: 60px; background: rgba(255,255,255,0.2); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px;">
@@ -9307,7 +9307,7 @@
                         </div>
                     </div>
                 </dialog>
-                <!-- نافذة اختيار شركة العداد لكروت التحكم القديمة (Native - مطابقة لنافذة MEEDCO) -->
+                <!-- نافذة اختيار شركة العداد لكروت التحكم القديمة (Native - مطابقة لنافذة المنظومة الموحدة) -->
                 <dialog id="dialog-ctrl-native-vendor" style="border: none; border-radius: 14px; padding: 0; max-width: 440px; width: 92%; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); overflow: hidden;">
                     <div style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: white; padding: 18px 22px; text-align: right;">
                         <h3 style="margin: 0; font-size: 1.2rem; font-weight: 700;">اختيار شركة العداد</h3>
@@ -9335,7 +9335,7 @@
             </div>
         </section>
 
-        <!-- تفاصيل قراءة كارت التحكم (Control Card Details - MEEDCO Component Met) -->
+        <!-- تفاصيل قراءة كارت التحكم (Control Card Details - المنظومة الموحدة Component Met) -->
         <section id="control-card-details" class="content-section">
             <div class="table-container">
                 <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem;">
@@ -9345,7 +9345,7 @@
                         </div>
                         <div>
                             <h3 style="margin: 0; font-size: 1.35rem;">تفاصيل قراءة كارت التحكم</h3>
-                            <small class="text-muted">عرض البيانات التشخيصية التفصيلية للعداد المقروء من كارت التحكم وفق منظومة MEEDCO</small>
+                            <small class="text-muted">عرض البيانات التشخيصية التفصيلية للعداد المقروء من كارت التحكم وفق المنظومة</small>
                         </div>
                     </div>
                     <div class="section-actions" style="display: flex; gap: 10px; align-items: center;">
@@ -9440,7 +9440,7 @@
                     </div>
                 </div>
 
-                <!-- جداول بيانات العداد التشخيصية الكاملة (مطابقة لـ MEEDCO) -->
+                <!-- جداول بيانات العداد التشخيصية الكاملة (مطابقة للمنظومة) -->
                 <div class="form-container" style="margin-bottom: 1.5rem; background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--border-radius-lg); padding: 1.25rem;">
                     <h4 style="margin: 0 0 1rem 0; font-size: 1.05rem; color: #1e293b; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.5rem;">بيانات وحالات العداد الكاملة (قبل وبعد القراءة)</h4>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
@@ -9490,7 +9490,7 @@
                         </div>
                     </div>
 
-                    <!-- تبويب سجل التلاعبات والأحداث الكامل (جداول MEEDCO الثلاثة + السجل العام) -->
+                    <!-- تبويب سجل التلاعبات والأحداث الكامل (جداول المنظومة الموحدة الثلاثة + السجل العام) -->
                     <div id="ccd-tab-events" class="tab-content" style="display: none;">
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 1.25rem;">
                             <div class="responsive-table">
@@ -9580,7 +9580,7 @@
             </div>
         </section>
 
-        <!-- كارت تحكم متقدم (Advanced Control Card - MEEDCO Component mH) -->
+        <!-- كارت تحكم متقدم (Advanced Control Card - المنظومة الموحدة Component mH) -->
         <section id="advanced-control-card" class="content-section">
             <div class="form-container">
                 <div class="section-header">
@@ -9672,7 +9672,7 @@
             </div>
         </section>
 
-        <!-- قراءة كارت تجميع فني (Tech Collect Card - MEEDCO Component GG) -->
+        <!-- قراءة كارت تجميع فني (Tech Collect Card - المنظومة الموحدة Component GG) -->
         <section id="tech-collect-card" class="content-section">
             <div class="table-container">
                 <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem;">
@@ -9785,7 +9785,7 @@
             </div>
         </section>
 
-        <!-- تفاصيل كارت التجميع الفني (Tech Collect Card Detail - MEEDCO Component JG) -->
+        <!-- تفاصيل كارت التجميع الفني (Tech Collect Card Detail - المنظومة الموحدة Component JG) -->
         <section id="tech-collect-card-details" class="content-section">
             <div class="table-container">
                 <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem;">
@@ -9945,7 +9945,7 @@
   <!-- Firebase Realtime Database SDK (للمزامنة السحابية الفورية المباشرة) -->
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-  <!-- PDF.js محلي لعرض وطباعة مستندات MEEDCO مباشرة بدون تنزيل ملفات -->
+  <!-- PDF.js محلي لعرض وطباعة مستندات المنظومة الموحدة مباشرة بدون تنزيل ملفات -->
   <script src="./public/pdfjs/pdf.worker.min.js"></script>
   <script src="./public/pdfjs/pdf.min.js"></script>
   <!-- تحميل البيانات الأساسية لضمان توفرها على file:/// دون أخطاء CORS -->
@@ -10708,7 +10708,7 @@
     <div id="modal-tech-staff-form" class="modal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.7); z-index: 99999; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
         <div class="modal-content" style="background: #ffffff; border-radius: 14px; max-width: 720px; width: 94%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); padding: 24px;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 18px;">
-                <h3 id="modal-tech-staff-title" style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #0f172a;">إضافة موظف / مستخدم جديد (MEEDCO)</h3>
+                <h3 id="modal-tech-staff-title" style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #0f172a;">إضافة موظف / مستخدم جديد</h3>
                 <button type="button" class="close-modal" id="btn-close-tech-staff-modal" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b;">&times;</button>
             </div>
             
@@ -10740,7 +10740,7 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                     <div>
                         <label style="display: block; font-weight: 700; margin-bottom: 4px; color: #334155; font-size: 0.85rem;">البريد الإلكتروني</label>
-                        <input type="email" id="tech-staff-email" class="form-control" placeholder="staff@meedco.gov.eg" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
+                        <input type="email" id="tech-staff-email" class="form-control" placeholder="staff@company.gov.eg" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
                     </div>
                     <div>
                         <label style="display: block; font-weight: 700; margin-bottom: 4px; color: #334155; font-size: 0.85rem;">رقم المحمول</label>
@@ -10761,7 +10761,7 @@
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                     <div>
-                        <label style="display: block; font-weight: 700; margin-bottom: 4px; color: #334155; font-size: 0.85rem;">القطاع (MEEDCO)</label>
+                        <label style="display: block; font-weight: 700; margin-bottom: 4px; color: #334155; font-size: 0.85rem;">القطاع</label>
                         <select id="tech-staff-sector-select" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
                             <option value="">اختر القطاع...</option>
                         </select>
@@ -10886,10 +10886,10 @@
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 12px; flex-wrap: wrap;">
                 <label style="display: flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 700; color: #0369a1; cursor: pointer;">
                     <input type="checkbox" id="cb-user-perms-sync-role" style="accent-color: #0284c7;">
-                    <span>تحديث صلاحيات الدور الأساسي في MEEDCO أيضاً</span>
+                    <span>تحديث صلاحيات الدور الأساسي في التطبيق الأساسي أيضاً</span>
                 </label>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button type="button" id="btn-user-perms-open-assign-roles" class="btn" style="background: #eff6ff; color: #1d4ed8; padding: 8px 14px; border-radius: 8px; border: 1px solid #93c5fd; font-weight: 700; cursor: pointer;">🔄 تغيير أدوار الموظف في MEEDCO</button>
+                    <button type="button" id="btn-user-perms-open-assign-roles" class="btn" style="background: #eff6ff; color: #1d4ed8; padding: 8px 14px; border-radius: 8px; border: 1px solid #93c5fd; font-weight: 700; cursor: pointer;">🔄 تغيير أدوار الموظف في التطبيق الأساسي</button>
                     <button type="button" class="btn close-modal" id="btn-cancel-tech-user-perms" style="background: #f1f5f9; color: #475569; padding: 8px 18px; border-radius: 8px; border: 1px solid #cbd5e1; font-weight: 600; cursor: pointer;">إلغاء</button>
                     <button type="button" id="btn-save-user-direct-perms" class="btn" style="background: #0284c7; color: #fff; padding: 8px 24px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer;">حفظ وتطبيق الصلاحيات</button>
                 </div>
@@ -10932,7 +10932,7 @@
             <div id="cp-auth-notice" style="display: none; padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; margin-bottom: 12px;"></div>
             <div style="display: flex; flex-direction: column; gap: 12px;">
                 <div id="cp-old-password-row" style="display: none;">
-                    <label style="display: block; font-weight: 700; margin-bottom: 4px; font-size: 0.85rem;">كلمة المرور الحالية (مطلوبة لحسابك في MEEDCO):</label>
+                    <label style="display: block; font-weight: 700; margin-bottom: 4px; font-size: 0.85rem;">كلمة المرور الحالية (مطلوبة لحسابك في التطبيق الأساسي):</label>
                     <input type="password" id="cp-old-password" class="form-control" placeholder="••••••••" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
                 </div>
                 <div>
@@ -10978,14 +10978,14 @@
     </div>
 
 
-  <!-- نافذة بوابة الاتصال المباشر بالمنظومة المركزية MEEDCO -->
+  <!-- نافذة بوابة الاتصال المباشر بالمنظومة المركزية -->
   <div id="modal-meedco-gateway" class="modal-overlay hidden" style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.7); z-index: 99999; display: none; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
     <div class="modal-content" style="background: #ffffff; border-radius: 14px; width: 540px; max-width: 95vw; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1); overflow: hidden; border: 1px solid #e2e8f0; text-align: right; direction: rtl;">
       <div style="background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center;">
         <div style="display: flex; align-items: center; gap: 10px;">
           <span style="font-size: 1.5rem;">⚡</span>
           <div>
-            <h3 style="margin: 0; font-size: 1.15rem; font-weight: bold; color: #fff;">بوابة الربط الحي بالمنظومة المركزية (MEEDCO)</h3>
+            <h3 style="margin: 0; font-size: 1.15rem; font-weight: bold; color: #fff;">بوابة الربط الحي بالمنظومة المركزية</h3>
             <p style="margin: 0; font-size: 0.8rem; opacity: 0.9; color: #e2e8f0;">تشغيل المنظومة وجلب البيانات والكروت فعلياً دون الحاجة لفتح المنظومة الأساسية</p>
           </div>
         </div>
@@ -11060,7 +11060,7 @@
             <input type="text" id="meedco-gw-token-input" class="form-control" style="flex: 1; padding: 6px 10px; border-radius: 6px; border: 1px solid #93c5fd; font-size: 0.78rem; font-family: monospace;" placeholder="الصق Bearer Token للجلسة المفتوحة...">
             <button type="button" id="btn-meedco-connect-token" class="btn btn-secondary" style="padding: 6px 12px; border-radius: 6px; background: #1d4ed8; color: #fff; border: none; cursor: pointer; font-weight: 700; white-space: nowrap;">ربط بالتوكن</button>
           </div>
-          <p style="margin: 6px 0 0; font-size: 0.74rem; color: #475569; line-height: 1.4;">نظام MEEDCO الأساسي يغلق الجلسة السابقة عند إرسال تسجيل دخول جديد بكلمة المرور؛ لذا مشاركة التوكن أو جلسة Chrome تبقي الجلستين كجلسة واحدة.</p>
+          <p style="margin: 6px 0 0; font-size: 0.74rem; color: #475569; line-height: 1.4;">النظام الأساسي الأساسي يغلق الجلسة السابقة عند إرسال تسجيل دخول جديد بكلمة المرور؛ لذا مشاركة التوكن أو جلسة Chrome تبقي الجلستين كجلسة واحدة.</p>
         </details>
 
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap;">

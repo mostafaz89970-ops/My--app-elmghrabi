@@ -246,10 +246,10 @@ async function importExistingSessionToken(rawToken, standaloneOnly = false) {
     }
     const alive = await verifyTokenLiveOnServer(cleanToken);
     if (!alive) {
-        return { success: false, message: 'الجلسة الخاصة بهذا التوكن مغلقة أو مرفوضة على خادم MEEDCO.' };
+        return { success: false, message: 'الجلسة الخاصة بهذا التوكن مغلقة أو مرفوضة على خادم المنظومة.' };
     }
 
-    const name = claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || 'مستخدم MEEDCO';
+    const name = claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || 'مستخدم المنظومة';
     const role = claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || '';
     invalidatedAuthTokens.delete(cleanToken);
     lastAuthError = null;
@@ -364,7 +364,7 @@ async function loginMeedcoLive(credentials = {}) {
     }
 
     if (!username || !password) {
-        return { success: false, message: 'يرجى إدخال اسم المستخدم وكلمة المرور للمنظومة المركزية MEEDCO (أو لصق التوكن النشط)' };
+        return { success: false, message: 'يرجى إدخال اسم المستخدم وكلمة المرور للمنظومة المركزية المنظومة الموحدة (أو لصق التوكن النشط)' };
     }
 
     const payload = JSON.stringify({
@@ -460,7 +460,7 @@ async function loginMeedcoLive(credentials = {}) {
 
                         resolve({
                             success: true,
-                            message: 'تم تسجيل الدخول للمنظومة المركزية MEEDCO وتفعيل الربط الحي بنجاح.',
+                            message: 'تم تسجيل الدخول للمنظومة المركزية المنظومة الموحدة وتفعيل الربط الحي بنجاح.',
                             maasara: maasaraStatus,
                             data: {
                                 token: parsed.data.token,
@@ -518,7 +518,7 @@ async function refreshMeedcoSession() {
         const refreshPromise = (async () => {
             const result = await loginMeedcoLive(credentials);
             if (!result.success || !result.data?.token) {
-                throw new Error(result.message || 'تعذر تجديد جلسة MEEDCO');
+                throw new Error(result.message || 'تعذر تجديد جلسة المنظومة');
             }
             return result.data.token;
         })().then(token => {
@@ -556,7 +556,7 @@ async function ensureValidSession(force = false) {
     if (reportSessionManaged) {
         if (!cachedAuthToken) {
             if (!reportSessionCredentials) {
-                throw new Error('سجّل الدخول إلى MEEDCO من حساب الموظف أولاً لعرض التقارير.');
+                throw new Error('سجّل الدخول إلى المنظومة من حساب الموظف أولاً لعرض التقارير.');
             }
             return refreshMeedcoSession();
         }
@@ -850,7 +850,7 @@ async function getUcsToken(forceRefresh = false, isRetry = false, skipAutoLogin 
                             console.error('[UCS Token] Re-auth failed:', reErr.message);
                         }
                     }
-                    return reject(new Error('انتهت صلاحية جلسة MEEDCO (401).'));
+                    return reject(new Error('انتهت صلاحية جلسة المنظومة (401).'));
                 }
                 try {
                     const parsed = JSON.parse(body);
@@ -924,7 +924,7 @@ async function fetchBackendRead(readParams, timeoutMs = 4500) {
             res.on('end', () => {
                 if (res.statusCode === 401) {
                     markAuthTokenInvalid(authToken, 'Read 401');
-                    const authErr = new Error('انتهت صلاحية جلسة MEEDCO (401).');
+                    const authErr = new Error('انتهت صلاحية جلسة المنظومة (401).');
                     authErr.statusCode = 401;
                     return reject(authErr);
                 }
@@ -987,7 +987,7 @@ function getDriverPayloadForVendor(vendorId, cardType = 'control') {
     if (vId === 4 || vId === 5 || vId === 6 || vId === 7) { // El Masrya, El Maasara, GPower, ElHay2aa
         return "";
     }
-    if (vId === 20 || vId === 8) { // ElsewedyUniqeId (20 in MEEDCO, 8 legacy alias)
+    if (vId === 20 || vId === 8) { // ElsewedyUniqeId (20 in المنظومة الموحدة، 8 legacy alias)
         return "eyJtZXRob2QiOjI3fQ==";
     }
     return "";
@@ -1054,7 +1054,7 @@ async function getMeterCompaniesWithCodeLive() {
 }
 
 /**
- * Read Control Card (كارت التحكم) - Live genuine read via UnifiedCardService & MEEDCO Backend
+ * Read Control Card (كارت التحكم) - Live genuine read via UnifiedCardService & المنظومة الموحدة Backend
  */
 async function readControlCardLive(options = {}) {
     const explicitVendor = Number(options?.vendorCode) || 0;
@@ -1072,7 +1072,7 @@ async function readControlCardLive(options = {}) {
             success: false,
             live: true,
             status: 'auth_error',
-            message: `تعذر الحصول على رمز UnifiedCardService من MEEDCO: ${e.message || e}`
+            message: `تعذر الحصول على رمز UnifiedCardService من المنظومة: ${e.message || e}`
         };
     }
 
@@ -1344,7 +1344,7 @@ async function readControlCardLive(options = {}) {
                                     success: true,
                                     live: true,
                                     status: 'success',
-                                    message: `تمت قراءة كارت التحكم الفعلي (${getVendorNameById(detectedVendorId)}) بنجاح ومطابقته مع منظومة MEEDCO.`,
+                                    message: `تمت قراءة كارت التحكم الفعلي (${getVendorNameById(detectedVendorId)}) بنجاح ومطابقته مع المنظومة.`,
                                     card: realCard,
                                     data: realCard
                                 });
@@ -1464,7 +1464,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
             return {
                 success: false,
                 status: 'auth_error',
-                message: 'جلسة MEEDCO غير نشطة حالياً.'
+                message: 'جلسة المنظومة غير نشطة حالياً.'
             };
         }
         let ucsToken;
@@ -1474,7 +1474,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
             return {
                 success: false,
                 status: 'auth_error',
-                message: e.message || 'تعذر الحصول على رمز قارئ MEEDCO.'
+                message: e.message || 'تعذر الحصول على رمز قارئ المنظومة الموحدة.'
             };
         }
 
@@ -1507,7 +1507,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                 finish({
                     success: false,
                     status: 'timeout',
-                    message: 'انتهت مهلة تحديث الكارت الفعلي عبر القارئ وMEEDCO.'
+                    message: 'انتهت مهلة تحديث الكارت الفعلي عبر القارئ والمنظومة.'
                 });
             }, 120000);
 
@@ -1859,7 +1859,7 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                             return finish({
                                 success: false,
                                 status: 'write_failed',
-                                message: 'استلمت MEEDCO طلب التجديد دون رمز عملية الكتابة؛ لم يتم تأكيد تحديث الشريحة.'
+                                message: 'استلمت المنظومة طلب التجديد دون رمز عملية الكتابة؛ لم يتم تأكيد تحديث الشريحة.'
                             });
                         }
 
@@ -1901,15 +1901,15 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                         success: false,
                         status: renewRes?.status === 401 ? 'permission_denied' : 'renew_failed',
                         message: renewRes?.status === 401
-                            ? (renewRes.message || 'حساب MEEDCO النشط لا يملك صلاحية تجديد كروت التحكم (401).')
-                            : extractMeedcoErrorMessage(renewRes, 'لم تؤكد MEEDCO تسجيل طلب تجديد الكارت، ولم تُكتب أي تحديثات على الشريحة.')
+                            ? (renewRes.message || 'حساب المنظومة النشط لا يملك صلاحية تجديد كروت التحكم (401).')
+                            : extractMeedcoErrorMessage(renewRes, 'لم تؤكد المنظومة تسجيل طلب تجديد الكارت، ولم تُكتب أي تحديثات على الشريحة.')
                     });
                 } catch(apiErr) {
                     console.error('[RenewControlCard] API call error:', apiErr.message);
                     finish({
                         success: false,
                         status: 'error',
-                        message: 'فشل استدعاء منظومة MEEDCO لتجديد الكارت: ' + apiErr.message
+                        message: 'فشل استدعاء المنظومة لتجديد الكارت: ' + apiErr.message
                     });
                 }
             }
@@ -2040,7 +2040,7 @@ async function readTechCollectCardLive() {
                     return resolve({
                         success: false,
                         status: 'read_failed',
-                        message: 'تعذر فك تشفير بيانات كارت التجميع الفني من سيرفر MEEDCO.'
+                        message: 'تعذر فك تشفير بيانات كارت التجميع الفني من خادم المنظومة.'
                     });
                 } else if (res.event === 'error') {
                     responded = true;
@@ -2195,7 +2195,7 @@ async function renewTechCollectCardLive(cardId = null, generationType = 'g1', ve
  */
 async function getControlCardDetailsLive(detailId) {
     if (!detailId) {
-        return { success: false, status: 400, message: 'معرف قراءة العداد غير متاح لجلب التفاصيل من MEEDCO.' };
+        return { success: false, status: 400, message: 'معرف قراءة العداد غير متاح لجلب التفاصيل من المنظومة.' };
     }
     try {
         if (!getActiveAuthToken()) {
@@ -2207,21 +2207,21 @@ async function getControlCardDetailsLive(detailId) {
                 success: true,
                 status: res.status || 200,
                 data: res.data,
-                message: res.message || 'تم جلب التفاصيل الكاملة للعداد من منظومة MEEDCO بنجاح.'
+                message: res.message || 'تم جلب التفاصيل الكاملة للعداد من المنظومة بنجاح.'
             };
         }
         return {
             success: false,
             status: res?.status || 404,
             data: null,
-            message: extractMeedcoErrorMessage(res, 'لم يتم العثور على تفاصيل إضافية لهذا العداد في منظومة MEEDCO.')
+            message: extractMeedcoErrorMessage(res, 'لم يتم العثور على تفاصيل إضافية لهذا العداد في المنظومة.')
         };
     } catch (e) {
         return {
             success: false,
             status: 500,
             data: null,
-            message: 'تعذر جلب تفاصيل قراءة العداد من MEEDCO: ' + (e.message || e)
+            message: 'تعذر جلب تفاصيل قراءة العداد من المنظومة: ' + (e.message || e)
         };
     }
 }
@@ -2332,7 +2332,7 @@ async function apiMeedcoRequest(apiPath, method = 'GET', body = null, isRetry = 
                             return resolve({
                                 status: 401,
                                 roleUnauthorized: true,
-                                message: `حساب MEEDCO النشط حالياً ("${jwtInfo.name || 'غير معروف'}" - صلاحية "${jwtInfo.role || 'غير محددة'}") لا يملك صلاحية تنفيذ هذه العملية على خادم MEEDCO (401).`
+                                message: `حساب المنظومة النشط حالياً ("${jwtInfo.name || 'غير معروف'}" - صلاحية "${jwtInfo.role || 'غير محددة'}") لا يملك صلاحية تنفيذ هذه العملية على خادم المنظومة (401).`
                             });
                         }
                     }
@@ -2346,7 +2346,7 @@ async function apiMeedcoRequest(apiPath, method = 'GET', body = null, isRetry = 
                             return resolve(retryRes);
                         } catch (_) {}
                     }
-                    return resolve({ status: 401, message: 'انتهت صلاحية جلسة MEEDCO (401).' });
+                    return resolve({ status: 401, message: 'انتهت صلاحية جلسة المنظومة (401).' });
                 }
 
                 try {
@@ -2766,7 +2766,7 @@ async function issueControlCardLive(params) {
 }
 
 /**
- * Read Customer Card (كارت المشترك) - Live genuine read via UnifiedCardService & MEEDCO Backend.
+ * Read Customer Card (كارت المشترك) - Live genuine read via UnifiedCardService & المنظومة الموحدة Backend.
  * Supports options = { mode: 'search' | 'charge', isCustomerInquiry: boolean, vendorCode?: number }.
  * When mode === 'search', calls MEEDCO Read with moduleId=9, isRead=false (matching Customer Inquiry & Meter Movements).
  */
@@ -4538,13 +4538,13 @@ async function getAccountStatementLive(param) {
                 success: true,
                 customerId,
                 data: res.data,
-                message: res.message || 'تم جلب كشف الحساب الفعلي من MEEDCO بنجاح'
+                message: res.message || 'تم جلب كشف الحساب الفعلي من المنظومة بنجاح'
             };
         }
         return {
             success: false,
             status: res?.status,
-            message: res?.message || 'لم ترجع MEEDCO بيانات كشف الحساب لهذا المشترك'
+            message: res?.message || 'لم ترجع المنظومة بيانات كشف الحساب لهذا المشترك'
         };
     } catch (err) {
         return { success: false, message: err.message };
@@ -4577,7 +4577,7 @@ async function getCustomerChargesByYearLive(customerId, year) {
  */
 async function getReceiptPaymentPDFLive(chargeId, isThermalReciept = false) {
     if (!chargeId) {
-        throw new Error('رقم الحركة (chargeId) مطلوب لتوليد إيصال MEEDCO');
+        throw new Error('رقم الحركة (chargeId) مطلوب لتوليد إيصال المنظومة');
     }
 
     const cleanChargeId = String(chargeId).trim();
@@ -4763,7 +4763,7 @@ async function resolveChargeIdForReceiptLive({ chargeId = '', customerId = '', r
         return { success: true, chargeId: lastRes.chargeId, isCharging: true };
     }
 
-    return { success: false, message: 'تعذر مطابقة رقم الإيصال بمعرف MEEDCO' };
+    return { success: false, message: 'تعذر مطابقة رقم الإيصال بمعرف المنظومة' };
 }
 
 /**
@@ -5369,7 +5369,7 @@ function buildMeedcoWriteOutcome(res, successDefaultMsg) {
         savedLocally: true,
         data: null,
         message: extracted || (roleUnauthorized
-            ? 'حساب MEEDCO المتصل حالياً لا يملك صلاحية تنفيذ هذا التعديل في التطبيق الأساسي (401).'
+            ? 'حساب المنظومة المتصل حالياً لا يملك صلاحية تنفيذ هذا التعديل في التطبيق الأساسي (401).'
             : 'تم الحفظ في المنظومة المحلية')
     };
 }
@@ -5400,7 +5400,7 @@ async function saveMeedcoUserLive(payload = {}) {
     }
 
     const res = await apiMeedcoRequest(isEdit ? '/Users/Update' : '/Users/Add', isEdit ? 'PUT' : 'POST', meedcoBody).catch(() => null);
-    const outcome = buildMeedcoWriteOutcome(res, 'تم حفظ الموظف في MEEDCO بنجاح');
+    const outcome = buildMeedcoWriteOutcome(res, 'تم حفظ الموظف في التطبيق الأساسي بنجاح');
     if (outcome.syncedWithMeedco) {
         const targetId = isEdit ? payload.id : (outcome.data?.id || outcome.data?.data?.id);
         if (targetId) {
@@ -5416,7 +5416,7 @@ async function deleteMeedcoUserLive(userId) {
         return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true };
     }
     const res = await apiMeedcoRequest('/Users/Delete/' + encodeURIComponent(userId), 'DELETE').catch(() => null);
-    const outcome = buildMeedcoWriteOutcome(res, 'تم حذف الموظف من MEEDCO بنجاح');
+    const outcome = buildMeedcoWriteOutcome(res, 'تم حذف الموظف من المنظومة بنجاح');
     if (outcome.syncedWithMeedco) {
         const cache = ensureUsersCacheLoaded();
         if (cache[userId]) {
@@ -5432,7 +5432,7 @@ async function assignMeedcoUserRolesLive(userId, rolesIds = []) {
         return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true };
     }
     const res = await apiMeedcoRequest('/Users/AssignRoles', 'POST', { userId, rolesIds }).catch(() => null);
-    const outcome = buildMeedcoWriteOutcome(res, 'تم حفظ أدوار الموظف في MEEDCO بنجاح');
+    const outcome = buildMeedcoWriteOutcome(res, 'تم حفظ أدوار الموظف في التطبيق الأساسي بنجاح');
     if (outcome.syncedWithMeedco) {
         await fetchAndCacheSingleUser(userId).catch(() => null);
         flushUsersDirectoryCache(true);
@@ -5455,7 +5455,7 @@ async function changeMeedcoUserPasswordLive(userId, newPassword, confirmNewPassw
             newPassword,
             confirmNewPassword: confirmNewPassword || newPassword
         }).catch(() => null);
-        return buildMeedcoWriteOutcome(selfRes, 'تم تغيير كلمة مرورك في MEEDCO بنجاح');
+        return buildMeedcoWriteOutcome(selfRes, 'تم تغيير كلمة مرورك في التطبيق الأساسي بنجاح');
     }
 
     const adminRes = await apiMeedcoRequest('/Users/ChangePassworForAdmin', 'POST', {
@@ -5463,7 +5463,7 @@ async function changeMeedcoUserPasswordLive(userId, newPassword, confirmNewPassw
         newPassword,
         confirmNewPassword: confirmNewPassword || newPassword
     }).catch(() => null);
-    return buildMeedcoWriteOutcome(adminRes, 'تم تغيير كلمة المرور في MEEDCO بنجاح');
+    return buildMeedcoWriteOutcome(adminRes, 'تم تغيير كلمة المرور في التطبيق الأساسي بنجاح');
 }
 
 async function updateMeedcoUserLogLevelLive(id, logLevel) {
@@ -5471,7 +5471,7 @@ async function updateMeedcoUserLogLevelLive(id, logLevel) {
         return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true };
     }
     const res = await apiMeedcoRequest('/Users/UpdateLogLevel', 'POST', { id, logLevel: Number(logLevel) }).catch(() => null);
-    const outcome = buildMeedcoWriteOutcome(res, 'تم تحديث مستوى السجل في MEEDCO بنجاح');
+    const outcome = buildMeedcoWriteOutcome(res, 'تم تحديث مستوى السجل في التطبيق الأساسي بنجاح');
     if (outcome.syncedWithMeedco) {
         await fetchAndCacheSingleUser(id).catch(() => null);
         flushUsersDirectoryCache(true);
@@ -5495,7 +5495,7 @@ async function saveMeedcoRoleLive(payload = {}) {
         return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true, data: null, message: '' };
     }
     const res = await apiMeedcoRequest(isEdit ? '/Roles/Update' : '/Roles/Add', isEdit ? 'PUT' : 'POST', payload).catch(() => null);
-    return buildMeedcoWriteOutcome(res, 'تم حفظ الدور وصلاحياته في MEEDCO بنجاح');
+    return buildMeedcoWriteOutcome(res, 'تم حفظ الدور وصلاحياته في التطبيق الأساسي بنجاح');
 }
 
 async function deleteMeedcoRoleLive(roleId) {
@@ -5503,7 +5503,7 @@ async function deleteMeedcoRoleLive(roleId) {
         return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true };
     }
     const res = await apiMeedcoRequest('/Roles/Delete/' + encodeURIComponent(roleId), 'DELETE').catch(() => null);
-    return buildMeedcoWriteOutcome(res, 'تم حذف الدور من MEEDCO بنجاح');
+    return buildMeedcoWriteOutcome(res, 'تم حذف الدور من المنظومة بنجاح');
 }
 
 module.exports = {

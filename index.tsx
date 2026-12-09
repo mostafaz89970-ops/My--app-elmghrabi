@@ -10178,7 +10178,7 @@ const handlePrintJudicialControlDetails = () => {
 
     // =========================================================================
 
-    // قسم حركات عداد (Meter Movements - مطابق تماماً لمنظومة MEEDCO)
+    // قسم حركات عداد (Meter Movements - مطابق تماماً لالمنظومة)
 
     // =========================================================================
 
@@ -10333,7 +10333,7 @@ const handlePrintJudicialControlDetails = () => {
 
                     <span style="display:inline-block; width:16px; height:16px; border:2px solid #1e40af; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
 
-                    <span>يتم تحميل البيانات الآن... جاري استدعاء سجل حركات العداد من المنظومة الأساسية (MEEDCO)</span>
+                    <span>يتم تحميل البيانات الآن... جاري استدعاء سجل حركات العداد من المنظومة الأساسية</span>
 
                 </div>
 
@@ -10521,7 +10521,7 @@ const handlePrintJudicialControlDetails = () => {
 
             if (!cust) {
 
-                const errMsg = `لم يتم العثور على أي حركات مسجلة للعداد بالمنظومة المركزية (MEEDCO). يرجى التأكد من صحة رقم العداد أو كود المشترك (${q}).`;
+                const errMsg = `لم يتم العثور على أي حركات مسجلة للعداد بالمنظومة المركزية. يرجى التأكد من صحة رقم العداد أو كود المشترك (${q}).`;
 
                 showToast(errMsg, 'error');
 
@@ -10825,7 +10825,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        // Attach listeners to row print buttons (مطابقة 1:1 لمنظومة MEEDCO: reciept(id, isCharging))
+        // Attach listeners to row print buttons (مطابقة 1:1 لالمنظومة: reciept(id, isCharging))
         initChargingReceiptModalListeners();
         tbody.querySelectorAll('.btn-print-move-rcpt').forEach(btn => {
             btn.addEventListener('click', async () => {
@@ -10840,7 +10840,7 @@ const handlePrintJudicialControlDetails = () => {
                 const isMeedcoId = typeof move.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(move.id.trim());
                 const isChargingMove = move.isCharging !== false;
 
-                // 1. إذا كانت شحنة مبدئية أو غير شحنة عادية (isCharging === false) -> طباعة تقرير الشحنة المبدئية الرسمي مباشرة مثل MEEDCO
+                // 1. إذا كانت شحنة مبدئية أو غير شحنة عادية (isCharging === false) -> طباعة تقرير الشحنة المبدئية الرسمي مباشرة مثل المنظومة الموحدة
                 if (!isChargingMove && (isMeedcoId || (typeof cust.id === 'string' && cust.id.length > 20))) {
                     const targetInitId = isMeedcoId ? move.id : cust.id;
                     let preWin: Window | null = null;
@@ -10862,7 +10862,7 @@ const handlePrintJudicialControlDetails = () => {
                                 for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
                                 const blob = new Blob([arr], { type: 'application/pdf' });
                                 hideMeedcoSpinner();
-                                await openPdfBlobSafely(blob, 'إيصال الشحنة المبدئية MEEDCO', preWin, false);
+                                await openPdfBlobSafely(blob, 'إيصال الشحنة المبدئية', preWin, false);
                                 return;
                             }
                         }
@@ -11039,7 +11039,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        // 1. Try to open the official MEEDCO PDF report first (مع شاشة التحميل مثل MEEDCO)
+        // 1. Try to open the official المنظومة الموحدة PDF report first (مع شاشة التحميل مثل المنظومة الموحدة)
         if (isMeedcoCustomer) {
             const preWin = preOpenMeedcoPrintWindow('يتم تحميل الملف الآن .......');
             showMeedcoSpinner('يتم تحميل الملف الآن .......');
@@ -11050,7 +11050,7 @@ const handlePrintJudicialControlDetails = () => {
                         if (pdfRes && pdfRes.success && pdfRes.buffer) {
                             const blob = new Blob([new Uint8Array(pdfRes.buffer)], { type: 'application/pdf' });
                             hideMeedcoSpinner();
-                            await openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO', preWin, false);
+                            await openPdfBlobSafely(blob, 'تقرير حركات العداد الرسمي', preWin, false);
                             return;
                         }
                     } catch (ipcErr) {
@@ -11068,7 +11068,7 @@ const handlePrintJudicialControlDetails = () => {
                         for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
                         const blob = new Blob([arr], { type: 'application/pdf' });
                         hideMeedcoSpinner();
-                        await openPdfBlobSafely(blob, 'تقرير حركات العداد MEEDCO', preWin, false);
+                        await openPdfBlobSafely(blob, 'تقرير حركات العداد الرسمي', preWin, false);
                         return;
                     }
                 }
@@ -11196,7 +11196,7 @@ const handlePrintJudicialControlDetails = () => {
 
                                 <div style="font-size: 11.5px; font-weight: 700; color: #065f46;">${headerInfo.branchName}</div>
 
-                                <div style="font-size: 10.5px; color: #64748b;">منظومة الشحن الموحد MEEDCO</div>
+                                <div style="font-size: 10.5px; color: #64748b;">منظومة الشحن الموحد</div>
 
                             </div>
 
@@ -11300,7 +11300,7 @@ const handlePrintJudicialControlDetails = () => {
 
                             <div style="font-size: 10px; color: #64748b;">
 
-                                هذا التقرير مستخرج آلياً ومعتمد من منظومة الشحن الموحد لشركة توزيع كهرباء مصر الوسطى (MEEDCO).
+                                هذا التقرير مستخرج آلياً ومعتمد من منظومة الشحن الموحد لشركة توزيع كهرباء مصر الوسطى.
 
                             </div>
 
@@ -11394,7 +11394,7 @@ const handlePrintJudicialControlDetails = () => {
     };
 
     // =========================================================================
-    // كشف حساب مشترك (Account Statement) — مطابق تماماً لمنظومة MEEDCO المركزية
+    // كشف حساب مشترك (Account Statement) — مطابق تماماً لالمنظومة المركزية
     // =========================================================================
     let accountStatementInitialized = false;
     let currentAccountStatementCustomer: any = null;
@@ -11533,7 +11533,7 @@ const handlePrintJudicialControlDetails = () => {
             banner.innerHTML = `
                 <div style="display:flex; align-items:center; gap:8px;">
                     <span style="display:inline-block; width:16px; height:16px; border:2px solid #1e40af; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
-                    <span>جاري استدعاء كشف الحساب الفعلي من منظومة MEEDCO وقاعدة البيانات...</span>
+                    <span>جاري استدعاء كشف الحساب الفعلي من المنظومة وقاعدة البيانات...</span>
                 </div>
             `;
         }
@@ -11751,7 +11751,7 @@ const handlePrintJudicialControlDetails = () => {
         const meterNum = cleanStr(cr.meterNumber || cust.meterNumber || cr.codeNumber || cust.codeNumber, '-');
         const accRef = cleanStr(cr.accountNumber || cust.accountNumberReferenceCustomer || cust.accountNumberCustomerFormatted, '-');
 
-        // 1. بيانات المشترك (22 حقل بنفس ترتيب MEEDCO P2)
+        // 1. بيانات المشترك (22 حقل بنفس ترتيب المنظومة الموحدة P2)
         setVal('astat-cust-code', cr.code ?? cust.code);
         setVal('astat-cust-name', cr.name ?? cust.name);
         setVal('astat-public-admin', cr.publicAdministrationName ?? cust.publicAdministrationName);
@@ -11829,7 +11829,7 @@ const handlePrintJudicialControlDetails = () => {
             }
         }
 
-        // 4. بيانات آخر قراءة للعداد (MEEDCO meterMainData 1:1)
+        // 4. بيانات آخر قراءة للعداد (المنظومة الموحدة meterMainData 1:1)
         const moves: any[] = Array.isArray(cust.meterMoves) ? cust.meterMoves : [];
         const chargingMoves = moves.filter((m: any) => m && (m.isCharging || Number(m.chargeValue || 0) > 0));
         const lastMove = chargingMoves.length > 0 ? chargingMoves[0] : (moves.length > 0 ? moves[0] : null);
@@ -11921,7 +11921,7 @@ const handlePrintJudicialControlDetails = () => {
         setText('astat-last-charge-channel', cleanStr(lcVia));
         setText('astat-last-charge-balance', lcBalAfter != null ? `${Number(lcBalAfter).toFixed(2)} ج.م` : '-');
 
-        // 6. قسم أرصدة وسجل قراءات عداد المعصرة (يظهر فقط لعدادات المعصرة ولا يمس عدادات MEEDCO)
+        // 6. قسم أرصدة وسجل قراءات عداد المعصرة (يظهر فقط لعدادات المعصرة ولا يمس عدادات المنظومة الموحدة)
         const msCard = document.getElementById('astat-maasara-readings-card');
         const msGrid = document.getElementById('astat-maasara-summary-grid');
         const msTbody = document.getElementById('astat-maasara-readings-tbody');
@@ -11976,7 +11976,7 @@ const handlePrintJudicialControlDetails = () => {
             }
         }
 
-        // ================= TAB 2: بيانات الدفع (9 جداول MEEDCO 1:1) =================
+        // ================= TAB 2: بيانات الدفع (9 جداول المنظومة الموحدة 1:1) =================
         // 1. شحنات المشترك (السنوية)
         const yrSel = document.getElementById('astat-charges-year') as HTMLSelectElement | null;
         if (yrSel) yrSel.value = String(new Date().getFullYear());
@@ -12368,7 +12368,7 @@ const handlePrintJudicialControlDetails = () => {
                                 <h2 style="margin: 0; font-size: 15px; font-weight: 900;">${headerInfo.company}</h2>
                                 <div style="font-size: 12px; font-weight: 800; color: #1e40af;">${headerInfo.sector}</div>
                                 <div style="font-size: 11px; font-weight: 700; color: #065f46;">${headerInfo.branchName}</div>
-                                <div style="font-size: 10px; color: #64748b;">منظومة الشحن الموحد MEEDCO</div>
+                                <div style="font-size: 10px; color: #64748b;">منظومة الشحن الموحد</div>
                             </div>
                             <div style="text-align: center;">
                                 ${logoHTML}
@@ -12423,7 +12423,7 @@ const handlePrintJudicialControlDetails = () => {
 
                         <div class="footer-grid">
                             <div style="font-size: 10px; color: #64748b;">
-                                هذا المستند مستخرج رسمياً من منظومة الشحن الموحد MEEDCO ويُعد كشف حساب معتمد.
+                                هذا المستند مستخرج رسمياً من منظومة الشحن الموحد ويُعد كشف حساب معتمد.
                             </div>
                             <div style="text-align: center; font-size: 11px; font-weight: bold;">
                                 <div>توقيع المشغل / الصراف</div>
@@ -12519,7 +12519,7 @@ const handlePrintJudicialControlDetails = () => {
                 users = res.data;
             } else {
                 users = [
-                    { name: 'سناء عبدالستار عبدالعزيز', source: 'المنظومة الموحدة (MEEDCO)' },
+                    { name: 'سناء عبدالستار عبدالعزيز', source: 'المنظومة الموحدة' },
                     { name: 'محمود سعيد محمود شرق', source: 'محصل معتمد' },
                     { name: 'مصطفى المغربي', source: 'مدير المنظومة' }
                 ];
@@ -12535,8 +12535,8 @@ const handlePrintJudicialControlDetails = () => {
 
             supplyPortfolioUsersList = users;
 
-            const meedcoUsers = users.filter(u => u.source && u.source.includes('MEEDCO'));
-            const otherUsers = users.filter(u => !u.source || !u.source.includes('MEEDCO'));
+            const meedcoUsers = users.filter(u => u.source && (u.source.includes('المنظومة الموحدة') || u.source.includes('المستخدم الحالي') || u.source.includes('MEEDCO')));
+            const otherUsers = users.filter(u => !u.source || (!u.source.includes('المنظومة الموحدة') && !u.source.includes('المستخدم الحالي') && !u.source.includes('MEEDCO')));
 
             let html = '<option value="" disabled>-- اختر اسم المستخدم / المحصل من البرامج --</option>';
 
@@ -13236,7 +13236,7 @@ const handlePrintJudicialControlDetails = () => {
             <div>
                 <h4 style="margin: 0 0 8px; font-size: 0.95rem; font-weight: 800; color: #0f172a;">إيرادات المنظومات والتسوية</h4>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 10px;">
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">الموحد MEEDCO</span><strong style="font-family: monospace; color:#0369a1;">${Number(sys.unified || 0).toFixed(2)} ج.م</strong></div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">المنظومة الموحدة</span><strong style="font-family: monospace; color:#0369a1;">${Number(sys.unified || 0).toFixed(2)} ج.م</strong></div>
                     <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">إسكرا Iskra</span><strong style="font-family: monospace; color:#d97706;">${Number(sys.iskra || 0).toFixed(2)} ج.م</strong></div>
                     <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">المعصرة Maasara</span><strong style="font-family: monospace; color:#7c3aed;">${Number(sys.maasara || 0).toFixed(2)} ج.م</strong></div>
                     <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">أخرى / إضافية</span><strong style="font-family: monospace;">${Number(sys.other || 0).toFixed(2)} ج.م</strong></div>
@@ -13377,7 +13377,7 @@ const handlePrintJudicialControlDetails = () => {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr><td style="padding: 5px 8px; font-weight: 700; color: #0369a1;">البرنامج الموحد (MEEDCO)</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.unified || 0).toFixed(2)} ج.م</td></tr>
+                                        <tr><td style="padding: 5px 8px; font-weight: 700; color: #0369a1;">البرنامج الموحد</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.unified || 0).toFixed(2)} ج.م</td></tr>
                                         <tr><td style="padding: 5px 8px; font-weight: 700; color: #d97706;">منظومة إسكرا (Iskra)</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.iskra || 0).toFixed(2)} ج.م</td></tr>
                                         <tr><td style="padding: 5px 8px; font-weight: 700; color: #7c3aed;">منظومة المعصرة (El Maasara)</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.maasara || 0).toFixed(2)} ج.م</td></tr>
                                         <tr><td style="padding: 5px 8px; font-weight: 700; color: #475569;">إيرادات أخرى / برامج إضافية</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.other || 0).toFixed(2)} ج.م</td></tr>
@@ -13859,7 +13859,7 @@ const handlePrintJudicialControlDetails = () => {
     };
 
     // =========================================================================
-    // التقرير المالي والتفصيلي الشامل لكافة البرامج والمستخدمين (MEEDCO, معصرة, إسكرا)
+    // التقرير المالي والتفصيلي الشامل لكافة البرامج والمستخدمين (المنظومة الموحدة، معصرة, إسكرا)
     // =========================================================================
 
     let currentComprehensiveReportData: any = null;
@@ -13970,13 +13970,13 @@ const handlePrintJudicialControlDetails = () => {
 
                 if (relevantWarnings.length > 0) {
                     const esc = (s: any) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                    const detailsText = relevantWarnings.map((item: any) => `${esc(item.source)}: ${esc(item.message)}`).join(' | ');
+                    const detailsText = relevantWarnings.map((item: any) => `${esc(item.source === 'MEEDCO' ? 'المنظومة الموحدة' : item.source)}: ${esc(item.message)}`).join(' | ');
                     const needsMeedcoLogin = relevantWarnings.some((w: any) => w.source === 'MEEDCO' && /كلمة المرور|جلسة|تسجيل الدخول|401/.test(String(w.message || '')));
                     renderSpStatusAlert(
                         'warning',
                         `<span>⚠️ <strong>تنبيه جلب البيانات:</strong> ${detailsText}</span>` +
                         (needsMeedcoLogin
-                            ? `<button type="button" id="btn-sp-open-meedco-login" style="background:#0284c7;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:800;font-size:0.78rem;cursor:pointer;">🔐 تسجيل الدخول للمنظومة (MEEDCO)</button>`
+                            ? `<button type="button" id="btn-sp-open-meedco-login" style="background:#0284c7;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:800;font-size:0.78rem;cursor:pointer;">🔐 تسجيل الدخول للمنظومة</button>`
                             : '')
                     );
                     document.getElementById('btn-sp-open-meedco-login')?.addEventListener('click', () => {
@@ -14157,7 +14157,7 @@ const handlePrintJudicialControlDetails = () => {
                     <td colspan="11" style="text-align: center; padding: 40px; color: #0284c7; font-weight: 700;">
                         <div style="display: flex; align-items: center; justify-content: center; gap: 10px;">
                             <span style="display: inline-block; width: 20px; height: 20px; border: 3px solid #0284c7; border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite;"></span>
-                            <span>جارِ فحص ومزامنة تقارير المنظومات (MEEDCO، معصرة، إسكرا) للفترة [${fromDate} إلى ${toDate}]...</span>
+                            <span>جارِ فحص ومزامنة تقارير المنظومات (المنظومة الموحدة، معصرة، إسكرا) للفترة [${fromDate} إلى ${toDate}]...</span>
                         </div>
                     </td>
                 </tr>
@@ -14487,7 +14487,7 @@ const handlePrintJudicialControlDetails = () => {
         const tbody = document.getElementById('sp-tx-modal-tbody');
         if (!tbody) return;
 
-        const meedcoItems = (user.meedco?.items || []).map((it: any) => ({ ...it, sysKey: 'meedco', sysName: 'الموحد MEEDCO', sysColor: '#0369a1', sysBg: '#e0f2fe' }));
+        const meedcoItems = (user.meedco?.items || []).map((it: any) => ({ ...it, sysKey: 'meedco', sysName: 'المنظومة الموحدة', sysColor: '#0369a1', sysBg: '#e0f2fe' }));
         const maasaraItems = (user.maasara?.items || []).map((it: any) => ({ ...it, sysKey: 'maasara', sysName: 'المعصرة', sysColor: '#7c3aed', sysBg: '#faf5ff' }));
         const iskraItems = (user.iskra?.items || []).map((it: any) => ({ ...it, sysKey: 'iskra', sysName: 'إسكرا Iskra', sysColor: '#d97706', sysBg: '#fef3c7' }));
         const allItems = [...meedcoItems, ...maasaraItems, ...iskraItems];
@@ -14548,7 +14548,7 @@ const handlePrintJudicialControlDetails = () => {
         const totalItemsAmount = (user.meedco?.amount || 0) + (user.maasara?.amount || 0) + (user.iskra?.amount || 0);
 
         if (nameEl) nameEl.textContent = `كشف الشحنات التفصيلي للمحصل: ${user.userName}`;
-        if (metaEl) metaEl.textContent = `تاريخ العمليات: ${date} | تفاصيل العمليات لكافة المنظومات (الموحد MEEDCO + المعصرة + إسكرا)`;
+        if (metaEl) metaEl.textContent = `تاريخ العمليات: ${date} | تفاصيل العمليات لكافة المنظومات (المنظومة الموحدة + المعصرة + إسكرا)`;
         if (amtEl) amtEl.textContent = Number(totalItemsAmount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ج.م';
         if (countEl) countEl.textContent = `${allItemsCount} شحنة`;
 
@@ -14580,16 +14580,16 @@ const handlePrintJudicialControlDetails = () => {
     const printCurrentCashierTransactions = () => {
         if (!currentSelectedCashierForModal) return;
         const user = currentSelectedCashierForModal;
-        const meedcoItems = (user.meedco?.items || []).map((it: any) => ({ ...it, sysName: 'الموحد MEEDCO' }));
+        const meedcoItems = (user.meedco?.items || []).map((it: any) => ({ ...it, sysName: 'المنظومة الموحدة' }));
         const maasaraItems = (user.maasara?.items || []).map((it: any) => ({ ...it, sysName: 'المعصرة' }));
         const iskraItems = (user.iskra?.items || []).map((it: any) => ({ ...it, sysName: 'إسكرا Iskra' }));
         
         let items: any[] = [...meedcoItems, ...maasaraItems, ...iskraItems];
-        let sysSubtitle = 'شامل العمليات (الموحد MEEDCO + المعصرة + إسكرا Iskra)';
+        let sysSubtitle = 'شامل العمليات (المنظومة الموحدة + المعصرة + إسكرا Iskra)';
 
         if (currentModalTxFilter === 'meedco') {
             items = meedcoItems;
-            sysSubtitle = 'منظومة الموحد MEEDCO فقط';
+            sysSubtitle = 'منظومة المنظومة الموحدة فقط';
         } else if (currentModalTxFilter === 'maasara') {
             items = maasaraItems;
             sysSubtitle = 'منظومة المعصرة فقط';
@@ -14649,7 +14649,7 @@ const handlePrintJudicialControlDetails = () => {
                     <div>المنظومات: <span>${sysSubtitle}</span></div>
                 </div>
                 <div class="summary-box">
-                    <div class="summary-item">الموحد MEEDCO: ${Number(user.meedco?.amount || 0).toFixed(2)} ج.م (${(user.meedco?.items || []).length} شحنة)</div>
+                    <div class="summary-item">المنظومة الموحدة: ${Number(user.meedco?.amount || 0).toFixed(2)} ج.م (${(user.meedco?.items || []).length} شحنة)</div>
                     <div class="summary-item">المعصرة: ${Number(user.maasara?.amount || 0).toFixed(2)} ج.م (${(user.maasara?.items || []).length} شحنة)</div>
                     <div class="summary-item">إسكرا Iskra: ${Number(user.iskra?.amount || 0).toFixed(2)} ج.م (${(user.iskra?.items || []).length} شحنة)</div>
                 </div>
@@ -30946,7 +30946,7 @@ const handlePrintJudicialControlDetails = () => {
                         if (result.customer && result.customer.id) {
                             matchAlertEl.style.backgroundColor = '#dcfce7';
                             matchAlertEl.style.color = '#166534';
-                            matchAlertEl.innerHTML = `<strong>تم التعرف على المشترك من MEEDCO بنجاح!</strong> الاسم: ${result.customer.name || '-'} | العداد: ${meterChassis || '-'} | الكود: ${subscriptionCode || '-'}`;
+                            matchAlertEl.innerHTML = `<strong>تم التعرف على المشترك من المنظومة بنجاح!</strong> الاسم: ${result.customer.name || '-'} | العداد: ${meterChassis || '-'} | الكود: ${subscriptionCode || '-'}`;
                         } else {
                             matchAlertEl.innerHTML = `<strong>تمت قراءة بيانات الكارت بنجاح:</strong> لكن لم يتم العثور على سجلات مسجلة مسبقاً بهذا الشاسية في المنظومة المحلية.`;
                         }
@@ -30967,7 +30967,7 @@ const handlePrintJudicialControlDetails = () => {
                         resultsContainer.innerHTML = `
                             <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:1.25rem; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
                                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
-                                    <h4 style="margin:0; color:#0f172a; font-weight:800;">نتيجة البحث بالكارت (MEEDCO): ${c.name || '-'}</h4>
+                                    <h4 style="margin:0; color:#0f172a; font-weight:800;">نتيجة البحث بالكارت: ${c.name || '-'}</h4>
                                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
                                         <button type="button" class="btn primary" style="padding:6px 12px; font-size:0.85rem;" onclick="document.querySelector('.sidebar-nav .nav-link[data-target=\\'meter-movements\\']')?.click()">حركات العداد</button>
                                         <button type="button" class="btn" style="background:#059669; color:#fff; padding:6px 12px; font-size:0.85rem;" onclick="(window as any).openChargingForCustomer ? (window as any).openChargingForCustomer('${String(c.id || meterChassis || '').replace(/'/g, '')}') : document.querySelector('.sidebar-nav .nav-link[data-target=\\'charging-card\\']')?.click()">شحن كارت</button>
@@ -31047,8 +31047,8 @@ const handlePrintJudicialControlDetails = () => {
         if (status === 'permission_denied' && detail) {
             return detail;
         }
-        if (status === 'auth_error' || /accessToken|جلسة.*MEEDCO|رمز.*MEEDCO|401/i.test(detail)) {
-            return `تعذر التحقق من جلسة MEEDCO لإتمام ${operationName}. سجّل الدخول إلى MEEDCO مجددًا ثم أعد المحاولة.`;
+        if (status === 'auth_error' || /accessToken|جلسة.*(?:المنظومة|MEEDCO)|رمز.*(?:المنظومة|MEEDCO)|401/i.test(detail)) {
+            return `تعذر التحقق من جلسة المنظومة لإتمام ${operationName}. سجّل الدخول إلى المنظومة مجددًا ثم أعد المحاولة.`;
         }
         if (/Failed to fetch|ERR_CONNECTION_(?:RESET|REFUSED)|NetworkError|Load failed/i.test(detail)) {
             return `تعذر الاتصال بخدمة الكروت المحلية لإتمام ${operationName}. افتح تطبيق المنظومة على الجهاز الذي يتصل به القارئ، وتأكد من تشغيل خدمة القارئ المحلية.`;
@@ -31056,7 +31056,7 @@ const handlePrintJudicialControlDetails = () => {
         if (isRead && status === 'read_failed') {
             return detail && detail !== 'حدث خطأ'
                 ? detail
-                : 'تم التعرف على الشريحة، لكن تعذر جلب بيانات الكارت من MEEDCO. تحقق من جلسة MEEDCO واتصال الإنترنت ثم أعد المحاولة.';
+                : 'تم التعرف على الشريحة، لكن تعذر جلب بيانات الكارت من المنظومة. تحقق من جلسة المنظومة واتصال الإنترنت ثم أعد المحاولة.';
         }
 
         const technicalDetail = !/[\u0600-\u06FF]/.test(detail) && /Exception|Error:|Parameter name:|ECONN|self-signed|Cannot |undefined|null/i.test(detail);
@@ -31064,8 +31064,8 @@ const handlePrintJudicialControlDetails = () => {
             ? ` التفاصيل: ${detail}`
             : '';
         const guidance = isRead
-            ? 'تحقق من ثبات الكارت في القارئ ومن تسجيل الدخول إلى MEEDCO واتصال الإنترنت.'
-            : 'تحقق من ثبات الكارت في القارئ ومن جلسة MEEDCO، ثم أعد المحاولة.';
+            ? 'تحقق من ثبات الكارت في القارئ ومن تسجيل الدخول إلى المنظومة واتصال الإنترنت.'
+            : 'تحقق من ثبات الكارت في القارئ ومن جلسة المنظومة، ثم أعد المحاولة.';
         const failureLabel = isRead ? 'تعذرت قراءة كارت التحكم.' : 'تعذر تجديد كارت التحكم.';
         return `${failureLabel}${explanation} ${guidance}`;
     };
@@ -31080,7 +31080,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const badge = document.getElementById('ctrl-card-status-badge');
         if (badge) {
-            badge.textContent = 'بانتظار القراءة من MEEDCO';
+            badge.textContent = 'بانتظار القراءة من المنظومة';
             badge.style.backgroundColor = '#e2e8f0';
             badge.style.color = '#475569';
             badge.style.border = 'none';
@@ -31091,7 +31091,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const tbody = document.getElementById('control-card-meters-tbody');
         if (tbody) {
-            tbody.innerHTML = '<tr><td colspan="8" style="padding: 2rem; text-align: center; color: #64748b;">اضغط على "قراءة الكارت" لجلب البيانات مباشرة من MEEDCO.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="8" style="padding: 2rem; text-align: center; color: #64748b;">اضغط على "قراءة الكارت" لجلب البيانات مباشرة من المنظومة.</td></tr>';
         }
 
         const printButton = document.getElementById('btn-print-control-card') as HTMLButtonElement | null;
@@ -33179,8 +33179,8 @@ const handlePrintJudicialControlDetails = () => {
 
         if (meterSelect) {
             meterSelect.innerHTML = currentControlCardData
-                ? '<option value="">اختر عداداً من بيانات MEEDCO...</option>'
-                : '<option value="">اقرأ كارت التحكم أولاً من MEEDCO...</option>';
+                ? '<option value="">اختر عداداً من بيانات المنظومة الموحدة...</option>'
+                : '<option value="">اقرأ كارت التحكم أولاً من المنظومة...</option>';
             availableMeters.forEach((am: any) => {
                 const opt = document.createElement('option');
                 const mNum = am.meterNumber || am.meterId || am.chassisNumber || am.meterChassisNumber || '-';
@@ -34260,7 +34260,7 @@ const handlePrintJudicialControlDetails = () => {
 
                             <span style="display:inline-block; width:24px; height:24px; border:3px solid #0284c7; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
 
-                            <span>جاري تحميل بيانات المشتركين من منظومة MEEDCO...</span>
+                            <span>جاري تحميل بيانات المشتركين من المنظومة...</span>
 
                         </div>
 
@@ -35151,7 +35151,7 @@ const handlePrintJudicialControlDetails = () => {
 
             case 'meter-check-result': {
 
-                titleEl.textContent = 'تسجيل نتيجة المرور الفني للعداد (نموذج MEEDCO)';
+                titleEl.textContent = 'تسجيل نتيجة المرور الفني للعداد (النموذج الرسمي)';
 
                 contentEl.innerHTML = `
 
@@ -35269,7 +35269,7 @@ const handlePrintJudicialControlDetails = () => {
 
             case 'abuses': {
 
-                titleEl.textContent = 'سجل التلاعبات والمخالفات للعداد (شاشة التلاعبات في MEEDCO)';
+                titleEl.textContent = 'سجل التلاعبات والمخالفات للعداد (شاشة التلاعبات)';
 
                 contentEl.innerHTML = `
 
@@ -35357,7 +35357,7 @@ const handlePrintJudicialControlDetails = () => {
 
             case 'liquidation': {
 
-                titleEl.textContent = 'تصفية وإلغاء اشتراك العداد (شاشة التصفية في MEEDCO)';
+                titleEl.textContent = 'تصفية وإلغاء اشتراك العداد (شاشة التصفية)';
 
                 contentEl.innerHTML = `
 
@@ -35452,7 +35452,7 @@ const handlePrintJudicialControlDetails = () => {
             case 'replace-card-no-charge': {
 
                 const withCharge = action === 'replace-card-charge';
-                titleEl.textContent = withCharge ? 'إصدار كارت بديل مع شحن (MEEDCO)' : 'إصدار كارت بديل بدون شحن (MEEDCO)';
+                titleEl.textContent = withCharge ? 'إصدار كارت بديل مع شحن' : 'إصدار كارت بديل بدون شحن';
 
                 const actualMeterSeq = Number(customer.meterChargeSequence || customer.sequenceOnMeter || customer.chargeSequenceOnMeter || customer.chargeSequence || 1);
                 const targetCardSeq = withCharge ? (actualMeterSeq + 1) : actualMeterSeq;
@@ -35754,7 +35754,7 @@ const handlePrintJudicialControlDetails = () => {
 
             case 'assignment': {
 
-                titleEl.textContent = 'تنازل ونقل ملكية الاشتراك (شاشة jk في MEEDCO)';
+                titleEl.textContent = 'تنازل ونقل ملكية الاشتراك ';
 
                 contentEl.innerHTML = `
 
@@ -35906,7 +35906,7 @@ const handlePrintJudicialControlDetails = () => {
 
             case 'account-statement': {
 
-                titleEl.textContent = 'كشف الحساب - مطابق تماماً لشاشة MEEDCO app-prod.meedco.cyuni.net/accountstatement';
+                titleEl.textContent = 'كشف الحساب - ';
 
                 if (printBtn) printBtn.style.display = 'inline-flex';
 
@@ -36188,7 +36188,7 @@ const handlePrintJudicialControlDetails = () => {
 
             case 'meter-movements': {
 
-                titleEl.textContent = 'حركات العداد (شاشة p7 في MEEDCO)';
+                titleEl.textContent = 'حركات العداد ';
 
                 if (printBtn) printBtn.style.display = 'inline-flex';
 
@@ -36302,7 +36302,7 @@ const handlePrintJudicialControlDetails = () => {
 
             case 'meter-readings': {
 
-                titleEl.textContent = 'قراءات العداد وسجل الاستهلاك (شاشة s7 في MEEDCO)';
+                titleEl.textContent = 'قراءات العداد وسجل الاستهلاك ';
 
                 if (printBtn) printBtn.style.display = 'inline-flex';
 
@@ -36422,7 +36422,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 const isAdmin = action === 'admin-cert';
 
-                titleEl.textContent = isAdmin ? 'شهادة إدارية معتمدة (شاشة u1 في MEEDCO)' : 'شهادة بيان استهلاك سنوي معتمد (شاشة u1 في MEEDCO)';
+                titleEl.textContent = isAdmin ? 'شهادة إدارية معتمدة ' : 'شهادة بيان استهلاك سنوي معتمد ';
 
                 if (printBtn) printBtn.style.display = 'inline-flex';
 
@@ -36438,7 +36438,7 @@ const handlePrintJudicialControlDetails = () => {
 
                                 <div style="font-weight: 700;">الشركة القابضة لكهرباء مصر</div>
 
-                                <div style="font-weight: 700; color: #0284c7;">شركة مصر الوسطى لتوزيع الكهرباء (MEEDCO)</div>
+                                <div style="font-weight: 700; color: #0284c7;">شركة مصر الوسطى لتوزيع الكهرباء</div>
 
                                 <div style="font-size: 0.9rem;">قطاع: ${customer.sectorName || 'المنيا شمال'} - فرع ${customer.subAdministrationName || 'بنى مزار شرق'}</div>
 
@@ -36532,7 +36532,7 @@ const handlePrintJudicialControlDetails = () => {
 
                                 <div style="margin-top: 15px; border: 2px dashed #0284c7; width: 90px; height: 90px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; color: #0284c7; font-weight: 800;">
 
-                                    MEEDCO<br>معتمد
+                                    معتمد<br>رسمياً
 
                                 </div>
 
@@ -36860,7 +36860,7 @@ const handlePrintJudicialControlDetails = () => {
 
                         <div style="text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px;">
 
-                            <div style="font-weight: 800; font-size: 1.05rem;">شركة مصر الوسطى لتوزيع الكهرباء (MEEDCO)</div>
+                            <div style="font-weight: 800; font-size: 1.05rem;">شركة مصر الوسطى لتوزيع الكهرباء</div>
 
                             <div style="font-weight: 700; color: #0284c7;">${titleEl.textContent}</div>
 
@@ -38172,7 +38172,7 @@ const handlePrintJudicialControlDetails = () => {
 
     // =========================================================================
 
-    // منظومة شحن كروت المشتركين المتطابقة مع MEEDCO والبطاقات الذكية
+    // منظومة شحن كروت المشتركين المتطابقة مع المنظومة والبطاقات الذكية
 
     // =========================================================================
 
@@ -38535,7 +38535,7 @@ const handlePrintJudicialControlDetails = () => {
 
                     <span style="display:inline-block; width:16px; height:16px; border:2px solid #1d4ed8; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
 
-                    <span>جاري جلب الملف المالي والتعاقدي للمشترك من MEEDCO...</span>
+                    <span>جاري جلب الملف المالي والتعاقدي للمشترك من المنظومة...</span>
 
                 </div>
 
@@ -39047,7 +39047,7 @@ const handlePrintJudicialControlDetails = () => {
 
         if (noticeEl) {
 
-            noticeEl.textContent = `أقصى تاريخ مسموح بالتأجيل طبقاً لـ MEEDCO: ${new Date(maxDate).toLocaleDateString('ar-EG')}`;
+            noticeEl.textContent = `أقصى تاريخ مسموح بالتأجيل طبقاً للمنظومة: ${new Date(maxDate).toLocaleDateString('ar-EG')}`;
 
         }
 
@@ -39839,7 +39839,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 <span style="display:inline-block; width:18px; height:18px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-left:8px;"></span>
 
-                <span>جاري الكتابة على الكارت وتأكيد الشحنة في MEEDCO...</span>
+                <span>جاري الكتابة على الكارت وتأكيد الشحنة في التطبيق الأساسي...</span>
 
             `;
 
@@ -40542,7 +40542,7 @@ const handlePrintJudicialControlDetails = () => {
         }
     };
 
-    const openMeedcoPdfPagesModal = (pageImages: string[], title: string = 'معاينة وطباعة مستند MEEDCO الرسمي', isThermal: boolean = false, singlePage: boolean = false) => {
+    const openMeedcoPdfPagesModal = (pageImages: string[], title: string = 'معاينة وطباعة المستند الرسمي', isThermal: boolean = false, singlePage: boolean = false) => {
         initChargingReceiptModalListeners();
         const modal = document.getElementById('meedco-pdf-viewer-modal');
         const pagesEl = document.getElementById('meedco-pdf-viewer-pages');
@@ -40572,7 +40572,7 @@ const handlePrintJudicialControlDetails = () => {
         return false;
     };
 
-    const openPdfBlobSafely = async (blob: Blob, title: string = 'إيصال السداد الرسمي MEEDCO', preOpenedWin?: Window | null, isThermal: boolean = false, singlePageReceipt: boolean = false) => {
+    const openPdfBlobSafely = async (blob: Blob, title: string = 'إيصال السداد الرسمي', preOpenedWin?: Window | null, isThermal: boolean = false, singlePageReceipt: boolean = false) => {
         // Render PDF pages to inline JPEG images so browsers/IDM/Electron NEVER trigger file download popups
         const pageImages = await renderPdfBlobToImages(blob, isThermal ? 2.0 : 1.7, singlePageReceipt);
         if (pageImages.length > 0) {
@@ -40722,7 +40722,7 @@ const handlePrintJudicialControlDetails = () => {
     const fetchOfficialMeedcoReceiptPrintHtml = async (data: any, isThermal: boolean): Promise<{ html: string | null; fallbackBlob?: Blob }> => {
         const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const hasGuid = data?.chargeId && guidRe.test(String(data.chargeId).trim());
-        const docTitle = isThermal ? 'إيصال السداد الحراري MEEDCO' : 'إيصال السداد الرسمي MEEDCO';
+        const docTitle = isThermal ? 'إيصال السداد الحراري' : 'إيصال السداد الرسمي';
         const cacheKey = getReceiptCacheKey(data, isThermal);
 
         const cachedHtml = getCachedReceiptPrintHtml(data, isThermal);
@@ -40817,7 +40817,7 @@ const handlePrintJudicialControlDetails = () => {
     const openOfficialMeedcoReceiptPDF = async (data: any, isThermal: boolean, preOpenedWin?: Window | null): Promise<boolean> => {
         const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const hasGuid = data?.chargeId && guidRe.test(String(data.chargeId).trim());
-        const docTitle = isThermal ? 'إيصال السداد الحراري MEEDCO' : 'إيصال السداد الرسمي MEEDCO';
+        const docTitle = isThermal ? 'إيصال السداد الحراري' : 'إيصال السداد الرسمي';
 
         if (!hasGuid && !data?.customerId) return false;
 
@@ -40870,7 +40870,7 @@ const handlePrintJudicialControlDetails = () => {
             if (writePrintHtmlToWindow(cachedHtml, null, false)) return;
         }
 
-        const preWin = preOpenMeedcoPrintWindow('جاري تحميل إيصال السداد الرسمي من MEEDCO...', false);
+        const preWin = preOpenMeedcoPrintWindow('جاري تحميل إيصال السداد الرسمي...', false);
         if (await openOfficialMeedcoReceiptPDF(data, false, preWin)) return;
 
         const html = generateStandardChargingReceiptHTML(data);
@@ -40898,7 +40898,7 @@ const handlePrintJudicialControlDetails = () => {
             if (writePrintHtmlToWindow(cachedHtml, null, true)) return;
         }
 
-        const preWin = preOpenMeedcoPrintWindow('جاري تحميل الإيصال الحراري الرسمي من MEEDCO...', true);
+        const preWin = preOpenMeedcoPrintWindow('جاري تحميل الإيصال الحراري الرسمي من المنظومة...', true);
         if (await openOfficialMeedcoReceiptPDF(data, true, preWin)) return;
 
         const savedWidth = Number(localStorage.getItem('preferred_thermal_paper_width')) || 80;
@@ -41197,7 +41197,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        // Print last receipt button (مطابقة MEEDCO viewRecieptPayment via GetLastCharge)
+        // Print last receipt button (مطابقة المنظومة الموحدة viewRecieptPayment via GetLastCharge)
         document.getElementById('btn-chg-print-last')?.addEventListener('click', async () => {
             if (currentChargingCustomer?.id) {
                 let resolvedChargeId = lastChargingReceiptData?.chargeId || null;
@@ -41610,7 +41610,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
     // =========================================================================
-    // قسم كارت بديل بدون شحن + كارت بديل بشحن (MEEDCO Replacement Pages 1:1)
+    // قسم كارت بديل بدون شحن + كارت بديل بشحن (المنظومة الموحدة Replacement Pages 1:1)
     // =========================================================================
     let newCardNoChargeInitialized = false;
     let currentNewCardCustomer: any = null;
@@ -43342,7 +43342,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-    // Helper: Open Debt Payoff Modal (سداد دين - مطابق لمنظومة MEEDCO وفيديو الديون)
+    // Helper: Open Debt Payoff Modal (سداد دين - مطابق لالمنظومة وفيديو الديون)
 
     let currentPayoffDebtId: string | null = null;
 
@@ -45090,7 +45090,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
             }
 
-        }, 'استدعاء فوري مطابق لمنظومة MEEDCO', '🔍');
+        }, 'استدعاء فوري مطابق لالمنظومة', '🔍');
 
 
 
@@ -45152,7 +45152,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-        // Read Card Button (بحث بالكارت — مطابق لـ MEEDCO)
+        // Read Card Button (بحث بالكارت — مطابق للمنظومة)
 
         document.getElementById('btn-meedco-read-card')?.addEventListener('click', async () => {
 
@@ -45544,7 +45544,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
             recalcModalDebtFields();
 
-            showToast('تمت إعادة حساب الفائدة والأقساط طبقاً لمعايير MEEDCO', 'info');
+            showToast('تمت إعادة حساب الفائدة والأقساط طبقاً لمعايير المنظومة', 'info');
 
         });
 
@@ -71475,7 +71475,7 @@ if (document.readyState === 'loading') {
 
     // =========================================================================
 
-    // منظومة إدارة الموظفين والصلاحيات والأدوار الموحدة (MEEDCO Staff & Permissions)
+    // منظومة إدارة الموظفين والصلاحيات والأدوار الموحدة (المنظومة الموحدة Staff & Permissions)
 
     // =========================================================================
 
@@ -71736,7 +71736,7 @@ if (document.readyState === 'loading') {
                 synced: false,
                 unauthorized: false,
                 remoteMsg: '',
-                errorMsg: apiRes.message || `رفض خادم MEEDCO تنفيذ (${actionLabel}).`
+                errorMsg: apiRes.message || `رفض خادم المنظومة تنفيذ (${actionLabel}).`
             };
         }
         if (apiRes && (apiRes.syncedWithMeedco || apiRes.remoteSynced)) {
@@ -71744,7 +71744,7 @@ if (document.readyState === 'loading') {
                 aborted: false,
                 synced: true,
                 unauthorized: false,
-                remoteMsg: ' (تم التحديث في التطبيق الأساسي MEEDCO)',
+                remoteMsg: ' (تم التحديث في التطبيق الأساسي)',
                 errorMsg: ''
             };
         }
@@ -71754,8 +71754,8 @@ if (document.readyState === 'loading') {
                 aborted: false,
                 synced: false,
                 unauthorized: true,
-                remoteMsg: ' (محلياً فقط — 401 في MEEDCO)',
-                errorMsg: `تم الحفظ محلياً فقط، لكن حساب MEEDCO المتصل (${who}) لا يملك صلاحية (${actionLabel}) في التطبيق الأساسي (401). اضغط «تغيير حساب MEEDCO / الدخول كمدير» للتسجيل بحساب مدير نظام.`
+                remoteMsg: ' (محلياً فقط — 401 في التطبيق الأساسي)',
+                errorMsg: `تم الحفظ محلياً فقط، لكن حساب المنظومة المتصل (${who}) لا يملك صلاحية (${actionLabel}) في التطبيق الأساسي (401). اضغط «تغيير حساب المنظومة / الدخول كمدير» للتسجيل بحساب مدير نظام.`
             };
         }
         return { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
@@ -71803,10 +71803,10 @@ if (document.readyState === 'loading') {
                 knownIds.add(pid);
                 const parts = pid.split('.');
                 const grpKey = parts[2] || 'Other';
-                const grpTitle = PERM_GROUP_LABELS[grpKey] || `صلاحيات MEEDCO (${grpKey})`;
+                const grpTitle = PERM_GROUP_LABELS[grpKey] || `صلاحيات المنظومة (${grpKey})`;
                 const existingCat = cats.find(c => c.category === grpTitle);
                 const friendlyName = parts.slice(2).join(' / ');
-                const item = { id: pid, name: friendlyName, desc: `صلاحية MEEDCO رقم #${lp.permissionId ?? '-'}` };
+                const item = { id: pid, name: friendlyName, desc: `صلاحية المنظومة رقم #${lp.permissionId ?? '-'}` };
                 if (existingCat) {
                     existingCat.perms.push(item);
                 } else {
@@ -71848,12 +71848,12 @@ if (document.readyState === 'loading') {
                 ? ` • مفهرس (${techHydrationState.hydrated.toLocaleString('en-US')})`
                 : '');
         if (connected && adminAccess) {
-            badge.textContent = `متصل بـ MEEDCO (إدارة كاملة: ${liveUsersCount} موظف • ${liveRolesCount} دور)${hydText}`;
+            badge.textContent = `متصل بالمنظومة (إدارة كاملة: ${liveUsersCount} موظف • ${liveRolesCount} دور)${hydText}`;
             badge.style.background = '#dcfce7';
             badge.style.color = '#15803d';
             badge.style.borderColor = '#86efac';
         } else if (connected) {
-            badge.textContent = `متزامن مع MEEDCO (${liveUsersCount} مستخدم • ${liveRolesCount} دور)${hydText}`;
+            badge.textContent = `متزامن مع المنظومة (${liveUsersCount} مستخدم • ${liveRolesCount} دور)${hydText}`;
             badge.style.background = techHydrationState.inProgress ? '#fef3c7' : '#e0f2fe';
             badge.style.color = techHydrationState.inProgress ? '#b45309' : '#0369a1';
             badge.style.borderColor = techHydrationState.inProgress ? '#fcd34d' : '#7dd3fc';
@@ -72098,7 +72098,7 @@ if (document.readyState === 'loading') {
             .map(rid => meedcoRolesList.find(r => r.id === rid)?.nameAr || '')
             .filter(Boolean);
 
-        const cleanName = String(h?.nameAr || baseRow?.nameAr || baseRow?.name || prev?.nameAr || 'مستخدم MEEDCO').trim();
+        const cleanName = String(h?.nameAr || baseRow?.nameAr || baseRow?.name || prev?.nameAr || 'مستخدم المنظومة').trim();
         const isCurrentSessionUser = activeUserInfo?.user && cleanName === String(activeUserInfo.user).trim();
 
         const roleDisplayName = rolesNames.length > 0
@@ -72318,7 +72318,7 @@ if (document.readyState === 'loading') {
 
                 const mergedRoles: StaffRole[] = liveRolesRaw.map((lr: any) => {
                     const rid = String(lr.id);
-                    const rName = String(lr.name || lr.nameAr || 'دور MEEDCO').trim();
+                    const rName = String(lr.name || lr.nameAr || 'دور وظيفي').trim();
                     const prev = existingMap.get(rid) || meedcoRolesList.find(r => r.nameAr === rName);
                     const smartDefaults = mapRoleDefaultPermissions(rName, livePermsAllIds, activeSessionPerms);
                     const prevLooksMinimalFallback = Array.isArray(prev?.permissions) && prev.permissions.length <= 4;
@@ -72329,7 +72329,7 @@ if (document.readyState === 'loading') {
                         id: rid,
                         nameAr: rName,
                         nameEn: lr.nameEn || prev?.nameEn || '',
-                        desc: lr.notes || prev?.desc || `دور وظيفي في MEEDCO (${rName})`,
+                        desc: lr.notes || prev?.desc || `دور وظيفي في التطبيق الأساسي (${rName})`,
                         permissions: rolePerms
                     };
                 });
@@ -72379,7 +72379,7 @@ if (document.readyState === 'loading') {
             }
 
             if (showNotice) {
-                showToast(`تمت المزامنة مع MEEDCO بنجاح (${meedcoStaffList.length} موظف • ${meedcoRolesList.length} دور)`, 'success');
+                showToast(`تمت المزامنة مع المنظومة بنجاح (${meedcoStaffList.length} موظف • ${meedcoRolesList.length} دور)`, 'success');
             }
         } catch (err) {
             console.warn('[StaffSync] Notice:', err);
@@ -72692,7 +72692,7 @@ if (document.readyState === 'loading') {
 
                     target: 'كافة الأدوار الوظيفية',
 
-                    details: 'تحديث شجرة صلاحيات MEEDCO الإنتاجية وإسنادها للأدوار',
+                    details: 'تحديث شجرة صلاحيات المنظومة الإنتاجية وإسنادها للأدوار',
 
                     changedBy: 'النظام'
 
@@ -72962,7 +72962,7 @@ if (document.readyState === 'loading') {
         const pageSlice = filtered.slice(startIdx, startIdx + techStaffPageSize);
 
         const hydSuffix = techHydrationState.inProgress && techHydrationState.total > 0
-            ? ` (فهرسة MEEDCO: ${techHydrationState.hydrated}/${techHydrationState.total})`
+            ? ` (فهرسة المنظومة: ${techHydrationState.hydrated}/${techHydrationState.total})`
             : '';
 
         const infoEl = document.getElementById('tech-staff-pagination-info');
@@ -72978,7 +72978,7 @@ if (document.readyState === 'loading') {
 
         if (pageSlice.length === 0) {
             const emptyMsg = techHydrationState.inProgress && techHydrationState.total > 0
-                ? `جارٍ فهرسة موظفي MEEDCO وتوزيعهم على القطاعات والأدوار (${techHydrationState.hydrated} / ${techHydrationState.total})... ستظهر النتائج تباعاً.`
+                ? `جارٍ فهرسة موظفي المنظومة وتوزيعهم على القطاعات والأدوار (${techHydrationState.hydrated} / ${techHydrationState.total})... ستظهر النتائج تباعاً.`
                 : 'لا يوجد موظفون يطابقون معايير البحث.';
             tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px; color: #64748b; font-weight: 600;">${emptyMsg}</td></tr>`;
             return;
@@ -72998,7 +72998,7 @@ if (document.readyState === 'loading') {
                 .map(rn => `<span style="background: #e0f2fe; color: #0369a1; padding: 3px 9px; border-radius: 16px; font-size: 0.78rem; font-weight: 700; display: inline-block; margin: 1px 2px;">${rn}</span>`)
                 .join('');
             const permBadgeHtml = effPerms.length > 0
-                ? `<button type="button" class="btn-tech-inline-perms" data-id="${s.id}" title="عرض صلاحيات الموظف كما في MEEDCO" style="margin-top: 4px; background: #f0fdf4; color: #15803d; border: 1px solid #86efac; padding: 2px 8px; border-radius: 12px; font-size: 0.74rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">🛡️ ${effPerms.length} صلاحية مفعلة</button>`
+                ? `<button type="button" class="btn-tech-inline-perms" data-id="${s.id}" title="عرض صلاحيات الموظف كما في التطبيق الأساسي" style="margin-top: 4px; background: #f0fdf4; color: #15803d; border: 1px solid #86efac; padding: 2px 8px; border-radius: 12px; font-size: 0.74rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">🛡️ ${effPerms.length} صلاحية مفعلة</button>`
                 : (s.hydrated === false ? '' : '<div style="font-size:0.74rem;color:#94a3b8;margin-top:3px;">0 صلاحية</div>');
 
             return `
@@ -73409,7 +73409,7 @@ if (document.readyState === 'loading') {
         const monitorTypeSel = document.getElementById('tech-staff-monitor-type') as HTMLSelectElement | null;
         const passRow = document.getElementById('tech-staff-password-row');
 
-        if (titleEl) titleEl.textContent = 'تعديل بيانات الموظف (MEEDCO)';
+        if (titleEl) titleEl.textContent = 'تعديل بيانات الموظف';
         if (editIdInp) editIdInp.value = staff.id;
         if (nameArInp) nameArInp.value = staff.nameAr || '';
         if (nameEnInp) nameEnInp.value = staff.nameEn || '';
@@ -73479,7 +73479,7 @@ if (document.readyState === 'loading') {
 
         if (form) form.reset();
         if (editIdInp) editIdInp.value = '';
-        if (titleEl) titleEl.textContent = 'إضافة موظف / مستخدم جديد (MEEDCO)';
+        if (titleEl) titleEl.textContent = 'إضافة موظف / مستخدم جديد';
         if (passRow) passRow.style.display = 'grid';
 
         await setSelectAndCascade('', '', '', false);
@@ -73649,15 +73649,15 @@ if (document.readyState === 'loading') {
             if (isSelfUser) {
                 noticeEl.style.background = '#dcfce7';
                 noticeEl.style.color = '#166534';
-                noticeEl.textContent = '✅ هذا حسابك النشط في MEEDCO — سيتم تطبيق كلمة المرور الجديدة مباشرة في التطبيق الأساسي عند إدخال كلمة المرور الحالية.';
+                noticeEl.textContent = '✅ هذا حسابك النشط في التطبيق الأساسي — سيتم تطبيق كلمة المرور الجديدة مباشرة في التطبيق الأساسي عند إدخال كلمة المرور الحالية.';
             } else if (techHasAdminAccess) {
                 noticeEl.style.background = '#dcfce7';
                 noticeEl.style.color = '#166534';
-                noticeEl.textContent = '✅ حسابك يملك صلاحيات مدير النظام — سيتم تحديث كلمة مرور هذا الموظف مباشرة في MEEDCO.';
+                noticeEl.textContent = '✅ حسابك يملك صلاحيات مدير النظام — سيتم تحديث كلمة مرور هذا الموظف مباشرة في التطبيق الأساسي.';
             } else {
                 noticeEl.style.background = '#fef3c7';
                 noticeEl.style.color = '#92400e';
-                noticeEl.textContent = `⚠️ تنبيه: الحساب النشط (${techActiveSessionUserName || 'موظف شحن'}) لا يملك صلاحية ChangePassworForAdmin في MEEDCO لتعديل كلمة مرور موظف آخر. لتنفيذ التغيير في التطبيق الأساسي يُرجى الدخول بحساب مدير نظام.`;
+                noticeEl.textContent = `⚠️ تنبيه: الحساب النشط (${techActiveSessionUserName || 'موظف شحن'}) لا يملك صلاحية ChangePassworForAdmin في التطبيق الأساسي لتعديل كلمة مرور موظف آخر. لتنفيذ التغيير في التطبيق الأساسي يُرجى الدخول بحساب مدير نظام.`;
             }
         }
         if (modal) modal.style.display = 'flex';
@@ -73825,7 +73825,7 @@ if (document.readyState === 'loading') {
         if (rolesBox) {
             rolesBox.innerHTML = roleObjs.length > 0
                 ? roleObjs.map(r => `<span style="background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 3px 10px; border-radius: 14px; font-size: 0.78rem; font-weight: 700;">الدور: ${r.nameAr} (${r.permissions.length} صلاحية)</span>`).join('')
-                : '<span style="background: #fef2f2; color: #b91c1c; padding: 3px 10px; border-radius: 14px; font-size: 0.78rem; font-weight: 700;">لا توجد أدوار مسندة لهذا المستخدم في MEEDCO</span>';
+                : '<span style="background: #fef2f2; color: #b91c1c; padding: 3px 10px; border-radius: 14px; font-size: 0.78rem; font-weight: 700;">لا توجد أدوار مسندة لهذا المستخدم في التطبيق الأساسي</span>';
         }
 
         if (noteBox) {
@@ -73836,11 +73836,11 @@ if (document.readyState === 'loading') {
             if (isExactLiveRole) {
                 noteBox.style.background = '#dcfce7';
                 noteBox.style.color = '#166534';
-                noteBox.textContent = '✅ هذه الصلاحيات مستخرجة ومطابقة لبيانات الدور الحية من خادم MEEDCO.';
+                noteBox.textContent = '✅ هذه الصلاحيات مستخرجة ومطابقة لبيانات الدور الحية من خادم المنظومة.';
             } else {
                 noteBox.style.background = '#eff6ff';
                 noteBox.style.color = '#1e40af';
-                noteBox.textContent = 'ℹ️ تم جلب الأدوار المسندة لهذا الموظف مباشرة من MEEDCO وعرض مصفوفة الصلاحيات المفعلة الخاصة بأدواره.';
+                noteBox.textContent = 'ℹ️ تم جلب الأدوار المسندة لهذا الموظف مباشرة من المنظومة وعرض مصفوفة الصلاحيات المفعلة الخاصة بأدواره.';
             }
         }
     };
@@ -73995,7 +73995,7 @@ if (document.readyState === 'loading') {
 
                         <h2 style="margin: 0; color: #0f172a;">جمهورية مصر العربية - وزارة الكهرباء والطاقة المتجددة</h2>
 
-                        <h3 style="margin: 4px 0; color: #0284c7;">شركة مصر الوسطى لتوزيع الكهرباء (MEEDCO)</h3>
+                        <h3 style="margin: 4px 0; color: #0284c7;">شركة مصر الوسطى لتوزيع الكهرباء</h3>
 
                         <p style="margin: 0; color: #64748b; font-size: 10pt;">الإدارة العامة لنظم وتكنولوجيا المعلومات والعدادات الذكية</p>
 
@@ -74642,7 +74642,7 @@ if (document.readyState === 'loading') {
                                 permissions: selected
                             })
                         }).then(r => r.ok ? r.json() : null);
-                        out = interpretMeedcoWriteResult(apiRes, 'تحديث صلاحيات الدور في MEEDCO');
+                        out = interpretMeedcoWriteResult(apiRes, 'تحديث صلاحيات الدور في التطبيق الأساسي');
                         if (!out.aborted) {
                             role.permissions = selected;
                         }
@@ -74694,7 +74694,7 @@ if (document.readyState === 'loading') {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ userId, rolesIds: checkedIds })
                 }).then(r => r.ok ? r.json() : null);
-                out = interpretMeedcoWriteResult(apiRes, 'تعيين الأدوار في MEEDCO');
+                out = interpretMeedcoWriteResult(apiRes, 'تعيين الأدوار في التطبيق الأساسي');
             } catch (_) {}
 
             if (out.aborted) {
@@ -74752,7 +74752,7 @@ if (document.readyState === 'loading') {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ userId, oldPassword, newPassword, confirmNewPassword })
                 }).then(r => r.ok ? r.json() : null);
-                out = interpretMeedcoWriteResult(apiRes, 'تغيير كلمة المرور في MEEDCO');
+                out = interpretMeedcoWriteResult(apiRes, 'تغيير كلمة المرور في التطبيق الأساسي');
             } catch (_) {}
 
             if (out.aborted) {
@@ -74790,7 +74790,7 @@ if (document.readyState === 'loading') {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ id: userId, logLevel })
                 }).then(r => r.ok ? r.json() : null);
-                out = interpretMeedcoWriteResult(apiRes, 'تعديل مستوى السجل في MEEDCO');
+                out = interpretMeedcoWriteResult(apiRes, 'تعديل مستوى السجل في التطبيق الأساسي');
             } catch (_) {}
 
             if (out.aborted) {
@@ -74820,7 +74820,7 @@ if (document.readyState === 'loading') {
 
 // ============================================================================
 
-// MEEDCO Direct Live Gateway - تشغيل المنظومة وجلب البيانات فعلياً دون فتح المتصفح
+// المنظومة الموحدة Direct Live Gateway - تشغيل المنظومة وجلب البيانات فعلياً دون فتح المتصفح
 
 // ============================================================================
 
@@ -74933,7 +74933,7 @@ function initMeedcoGateway() {
 
                 btn.title = (st && st.sessionError)
                     ? st.sessionError
-                    : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية MEEDCO';
+                    : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية المنظومة الموحدة';
 
             }
 
@@ -75307,7 +75307,7 @@ function initMeedcoGateway() {
 
             alertBox.style.color = '#1e40af';
 
-            alertBox.textContent = 'جارٍ الاتصال المباشر والتحقق من حساب المنظومة المركزية MEEDCO...';
+            alertBox.textContent = 'جارٍ الاتصال المباشر والتحقق من حساب المنظومة المركزية...';
 
         }
 
