@@ -11056,9 +11056,10 @@
 
         <details style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px 12px; font-size: 0.8rem; color: #1e3a8a;">
           <summary style="cursor: pointer; font-weight: 700;">🔗 ربط بنفس جلسة جهاز آخر (لصق التوكن دون تسجيل خروج هناك)</summary>
-          <div style="margin-top: 8px; display: flex; gap: 6px;">
-            <input type="text" id="meedco-gw-token-input" class="form-control" style="flex: 1; padding: 6px 10px; border-radius: 6px; border: 1px solid #93c5fd; font-size: 0.78rem; font-family: monospace;" placeholder="الصق Bearer Token للجلسة المفتوحة...">
+          <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
+            <input type="text" id="meedco-gw-token-input" class="form-control" style="flex: 1; min-width: 180px; padding: 6px 10px; border-radius: 6px; border: 1px solid #93c5fd; font-size: 0.78rem; font-family: monospace;" placeholder="الصق Bearer Token للجلسة المفتوحة...">
             <button type="button" id="btn-meedco-connect-token" class="btn btn-secondary" style="padding: 6px 12px; border-radius: 6px; background: #1d4ed8; color: #fff; border: none; cursor: pointer; font-weight: 700; white-space: nowrap;">ربط بالتوكن</button>
+            <button type="button" id="btn-meedco-copy-token" class="btn btn-secondary" style="padding: 6px 12px; border-radius: 6px; background: #0f766e; color: #fff; border: none; cursor: pointer; font-weight: 700; white-space: nowrap;">📋 نسخ التوكن لجهاز آخر</button>
           </div>
           <p style="margin: 6px 0 0; font-size: 0.74rem; color: #475569; line-height: 1.4;">النظام الأساسي الأساسي يغلق الجلسة السابقة عند إرسال تسجيل دخول جديد بكلمة المرور؛ لذا مشاركة التوكن أو جلسة Chrome تبقي الجلستين كجلسة واحدة.</p>
         </details>

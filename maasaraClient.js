@@ -69,18 +69,20 @@ function getMaasaraConfig() {
 
     const mCfg = readMeedcoCfgSafe();
     const useUnified = saved.unified !== false;
-    if (useUnified && mCfg && mCfg.username) {
-        const cleanSector = String(mCfg.sectorName || '').replace(/^\d+\s*-->\s*/, '').trim() || saved.sectorName || 'المنيا شمال';
-        const deptCode = extractDeptCode(mCfg.subAdminName) || String(saved.departmentId || '526');
-        const cleanDept = String(mCfg.subAdminName || '').replace(/^\d+\s*-->\s*/, '').trim() || saved.departmentName || 'بنى مزار شرق';
+    const defaultUnifiedUser = (mCfg && mCfg.username) || saved.userId || 'امين عمر محمد';
+    const defaultMaasaraPwd = saved.password || '112233';
+    if (useUnified) {
+        const cleanSector = String((mCfg && mCfg.sectorName) || saved.sectorName || '').replace(/^\d+\s*-->\s*/, '').trim() || 'المنيا شمال';
+        const deptCode = extractDeptCode(mCfg && mCfg.subAdminName) || String(saved.departmentId || '526');
+        const cleanDept = String((mCfg && mCfg.subAdminName) || saved.departmentName || '').replace(/^\d+\s*-->\s*/, '').trim() || 'بنى مزار شرق';
         return {
             unified: true,
             sectorId: mapSectorNameToMaasaraId(cleanSector),
             sectorName: cleanSector,
             departmentId: deptCode,
             departmentName: cleanDept,
-            userId: mCfg.username,
-            password: saved.password || mCfg.password || '',
+            userId: defaultUnifiedUser,
+            password: defaultMaasaraPwd,
             lastLogin: saved.lastLogin || null
         };
     }
@@ -91,8 +93,8 @@ function getMaasaraConfig() {
         sectorName: saved.sectorName || 'المنيا شمال',
         departmentId: String(saved.departmentId || '526'),
         departmentName: saved.departmentName || 'بنى مزار شرق',
-        userId: saved.userId || '',
-        password: saved.password || '',
+        userId: saved.userId || defaultUnifiedUser,
+        password: defaultMaasaraPwd,
         lastLogin: saved.lastLogin || null
     };
 }

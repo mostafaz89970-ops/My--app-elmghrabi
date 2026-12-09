@@ -74885,20 +74885,14 @@ function initMeedcoGateway() {
             disconnectBrowserBtn.style.display = (st && st.sessionSource === 'chrome') ? 'inline-block' : 'none';
         }
         if (currentInfoBox) {
-            const mSt = st?.maasara;
-            const maasaraLine = mSt?.connected
-                ? `<div style="margin-top:4px;color:#047857;font-weight:700;">المعصرة (200.1.1.240:5050): متصل بنفس الحساب (${mSt.user})</div>`
-                : (mSt?.lastError
-                    ? `<div style="margin-top:4px;color:#b45309;font-size:0.78rem;">المعصرة (200.1.1.240:5050): ${mSt.lastError}</div>`
-                    : `<div style="margin-top:4px;color:#64748b;font-size:0.78rem;">المعصرة (200.1.1.240:5050): بانتظار تسجيل الدخول الموحد</div>`);
             if (st && st.connected) {
-                const srcLabel = st.sessionSource === 'app' ? 'جلسة التطبيق المستقلة' : 'منقولة من متصفح Chrome';
+                const srcLabel = st.sessionSource === 'app' ? 'جلسة التطبيق المستقلة' : 'منقولة من المتصفح';
                 const roleLabel = st.role ? ` — الصلاحية: ${st.role}` : '';
-                currentInfoBox.innerHTML = `<strong>الحساب النشط حالياً:</strong> ${st.user || 'غير محدد'}${roleLabel}<br><span style="color:${st.sessionSource === 'app' ? '#047857' : '#b45309'}; font-weight:700;">المصدر: ${srcLabel}</span>${maasaraLine}`;
+                currentInfoBox.innerHTML = `<strong>الحساب النشط حالياً:</strong> ${st.user || 'غير محدد'}${roleLabel}<br><span style="color:${st.sessionSource === 'app' ? '#047857' : '#b45309'}; font-weight:700;">المصدر: ${srcLabel}</span>`;
             } else {
-                currentInfoBox.innerHTML = (st?.standaloneOnly
+                currentInfoBox.innerHTML = st?.standaloneOnly
                     ? '<strong>وضع الاستقلال الكامل مفعل:</strong> أدخل بيانات حساب الشركة هنا للاتصال المباشر دون المتصفح.'
-                    : '<strong>غير متصل بالمنظومة المركزية:</strong> سجّل الدخول هنا للعمل بشكل مستقل دون فتح المتصفح.') + maasaraLine;
+                    : '<strong>غير متصل بالمنظومة المركزية:</strong> سجّل الدخول هنا للعمل بشكل مستقل دون فتح المتصفح.';
             }
         }
 
@@ -74908,8 +74902,7 @@ function initMeedcoGateway() {
 
             if (statusText) {
                 const roleSuffix = st.role ? ` [${st.role}]` : '';
-                const mTag = st.maasara?.connected ? ' + المعصرة' : '';
-                statusText.textContent = `المنظومة المركزية${mTag}: متصل (${st.user || 'نشط'}${roleSuffix})`;
+                statusText.textContent = `المنظومة المركزية: متصل (${st.user || 'نشط'}${roleSuffix})`;
             }
 
             if (btn) {
@@ -74942,7 +74935,7 @@ function initMeedcoGateway() {
 
                 btn.title = (st && st.sessionError)
                     ? st.sessionError
-                    : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية المنظومة الموحدة';
+                    : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية';
 
             }
 
@@ -75225,6 +75218,21 @@ function initMeedcoGateway() {
             showToast('تم فصل حساب المتصفح. يمكنك الآن تسجيل الدخول بحساب التطبيق المستقل مباشرة.', 'info');
         } catch (err: any) {
             showToast('تعذر تحديث وضع الاستقلال: ' + (err?.message || err), 'error');
+        }
+    });
+
+    document.getElementById('btn-meedco-copy-token')?.addEventListener('click', async () => {
+        try {
+            const res = await fetch('http://127.0.0.1:5002/api/meedco/current-token').then(r => r.json());
+            if (res && res.success && res.token) {
+                await navigator.clipboard.writeText(res.token).catch(() => null);
+                if (tokenPasteInput) tokenPasteInput.value = res.token;
+                showToast('تم نسخ توكن الجلسة الحالية! الصقه في الجهاز الآخر ثم اضغط «ربط بالتوكن» لتشغيل الجهازين معاً دون تسجيل خروج.', 'success');
+            } else {
+                showToast(res?.message || 'لا توجد جلسة نشطة لنسخها حالياً.', 'warning');
+            }
+        } catch (err: any) {
+            showToast('تعذر نسخ التوكن: ' + (err?.message || err), 'error');
         }
     });
 

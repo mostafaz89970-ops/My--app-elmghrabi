@@ -47813,6 +47813,7 @@ const initTechniciansSectionListeners = () => {
 // المنظومة الموحدة Direct Live Gateway - تشغيل المنظومة وجلب البيانات فعلياً دون فتح المتصفح
 // ============================================================================
 function initMeedcoGateway() {
+    var _a;
     const btn = document.getElementById('btn-meedco-gateway');
     const modal = document.getElementById('modal-meedco-gateway');
     const closeBtn = document.getElementById('close-meedco-gateway-btn');
@@ -47836,7 +47837,6 @@ function initMeedcoGateway() {
     const currentInfoBox = document.getElementById('meedco-gw-current-info');
     const disconnectBrowserBtn = document.getElementById('btn-meedco-disconnect-browser');
     const updateStatusUI = (st) => {
-        var _a;
         if (standaloneCheckbox && (st === null || st === void 0 ? void 0 : st.config) && typeof st.config.standaloneOnly === 'boolean') {
             standaloneCheckbox.checked = st.config.standaloneOnly;
         }
@@ -47844,21 +47844,15 @@ function initMeedcoGateway() {
             disconnectBrowserBtn.style.display = (st && st.sessionSource === 'chrome') ? 'inline-block' : 'none';
         }
         if (currentInfoBox) {
-            const mSt = st === null || st === void 0 ? void 0 : st.maasara;
-            const maasaraLine = (mSt === null || mSt === void 0 ? void 0 : mSt.connected)
-                ? `<div style="margin-top:4px;color:#047857;font-weight:700;">المعصرة (200.1.1.240:5050): متصل بنفس الحساب (${mSt.user})</div>`
-                : ((mSt === null || mSt === void 0 ? void 0 : mSt.lastError)
-                    ? `<div style="margin-top:4px;color:#b45309;font-size:0.78rem;">المعصرة (200.1.1.240:5050): ${mSt.lastError}</div>`
-                    : `<div style="margin-top:4px;color:#64748b;font-size:0.78rem;">المعصرة (200.1.1.240:5050): بانتظار تسجيل الدخول الموحد</div>`);
             if (st && st.connected) {
-                const srcLabel = st.sessionSource === 'app' ? 'جلسة التطبيق المستقلة' : 'منقولة من متصفح Chrome';
+                const srcLabel = st.sessionSource === 'app' ? 'جلسة التطبيق المستقلة' : 'منقولة من المتصفح';
                 const roleLabel = st.role ? ` — الصلاحية: ${st.role}` : '';
-                currentInfoBox.innerHTML = `<strong>الحساب النشط حالياً:</strong> ${st.user || 'غير محدد'}${roleLabel}<br><span style="color:${st.sessionSource === 'app' ? '#047857' : '#b45309'}; font-weight:700;">المصدر: ${srcLabel}</span>${maasaraLine}`;
+                currentInfoBox.innerHTML = `<strong>الحساب النشط حالياً:</strong> ${st.user || 'غير محدد'}${roleLabel}<br><span style="color:${st.sessionSource === 'app' ? '#047857' : '#b45309'}; font-weight:700;">المصدر: ${srcLabel}</span>`;
             }
             else {
-                currentInfoBox.innerHTML = ((st === null || st === void 0 ? void 0 : st.standaloneOnly)
+                currentInfoBox.innerHTML = (st === null || st === void 0 ? void 0 : st.standaloneOnly)
                     ? '<strong>وضع الاستقلال الكامل مفعل:</strong> أدخل بيانات حساب الشركة هنا للاتصال المباشر دون المتصفح.'
-                    : '<strong>غير متصل بالمنظومة المركزية:</strong> سجّل الدخول هنا للعمل بشكل مستقل دون فتح المتصفح.') + maasaraLine;
+                    : '<strong>غير متصل بالمنظومة المركزية:</strong> سجّل الدخول هنا للعمل بشكل مستقل دون فتح المتصفح.';
             }
         }
         if (st && st.connected) {
@@ -47866,8 +47860,7 @@ function initMeedcoGateway() {
                 dot.style.background = '#10b981';
             if (statusText) {
                 const roleSuffix = st.role ? ` [${st.role}]` : '';
-                const mTag = ((_a = st.maasara) === null || _a === void 0 ? void 0 : _a.connected) ? ' + المعصرة' : '';
-                statusText.textContent = `المنظومة المركزية${mTag}: متصل (${st.user || 'نشط'}${roleSuffix})`;
+                statusText.textContent = `المنظومة المركزية: متصل (${st.user || 'نشط'}${roleSuffix})`;
             }
             if (btn) {
                 btn.style.borderColor = '#10b981';
@@ -47889,7 +47882,7 @@ function initMeedcoGateway() {
                 btn.style.color = '#991b1b';
                 btn.title = (st && st.sessionError)
                     ? st.sessionError
-                    : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية المنظومة الموحدة';
+                    : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية';
             }
         }
     };
@@ -48055,6 +48048,23 @@ function initMeedcoGateway() {
         }
         catch (err) {
             showToast('تعذر تحديث وضع الاستقلال: ' + ((err === null || err === void 0 ? void 0 : err.message) || err), 'error');
+        }
+    });
+    (_a = document.getElementById('btn-meedco-copy-token')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', async () => {
+        try {
+            const res = await fetch('http://127.0.0.1:5002/api/meedco/current-token').then(r => r.json());
+            if (res && res.success && res.token) {
+                await navigator.clipboard.writeText(res.token).catch(() => null);
+                if (tokenPasteInput)
+                    tokenPasteInput.value = res.token;
+                showToast('تم نسخ توكن الجلسة الحالية! الصقه في الجهاز الآخر ثم اضغط «ربط بالتوكن» لتشغيل الجهازين معاً دون تسجيل خروج.', 'success');
+            }
+            else {
+                showToast((res === null || res === void 0 ? void 0 : res.message) || 'لا توجد جلسة نشطة لنسخها حالياً.', 'warning');
+            }
+        }
+        catch (err) {
+            showToast('تعذر نسخ التوكن: ' + ((err === null || err === void 0 ? void 0 : err.message) || err), 'error');
         }
     });
     connectTokenBtn === null || connectTokenBtn === void 0 ? void 0 : connectTokenBtn.addEventListener('click', async () => {

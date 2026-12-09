@@ -276,6 +276,12 @@ async function importExistingSessionToken(rawToken, standaloneOnly = false) {
     cfg.lastLogin = new Date().toISOString();
     saveMeedcoConfig(cfg);
 
+    syncAndLoginMaasaraQuietly({
+        username: name,
+        sectorName: cfg.sectorName,
+        subAdminName: cfg.subAdminName
+    }).catch(() => null);
+
     return {
         success: true,
         reusedSession: true,
@@ -364,7 +370,7 @@ async function loginMeedcoLive(credentials = {}) {
     }
 
     if (!username || !password) {
-        return { success: false, message: 'يرجى إدخال اسم المستخدم وكلمة المرور للمنظومة المركزية المنظومة الموحدة (أو لصق التوكن النشط)' };
+        return { success: false, message: 'يرجى إدخال اسم المستخدم وكلمة المرور للمنظومة المركزية (أو لصق التوكن النشط)' };
     }
 
     const payload = JSON.stringify({
@@ -460,7 +466,7 @@ async function loginMeedcoLive(credentials = {}) {
 
                         resolve({
                             success: true,
-                            message: 'تم تسجيل الدخول للمنظومة المركزية المنظومة الموحدة وتفعيل الربط الحي بنجاح.',
+                            message: 'تم تسجيل الدخول للمنظومة المركزية وتفعيل الربط الحي بنجاح.',
                             maasara: maasaraStatus,
                             data: {
                                 token: parsed.data.token,

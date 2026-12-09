@@ -1281,6 +1281,24 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            if (pathname === '/api/meedco/current-token' && req.method === 'GET') {
+                const unifiedClient = require('./unifiedCardClient');
+                let tok = typeof unifiedClient.getActiveAuthToken === 'function' ? unifiedClient.getActiveAuthToken() : null;
+                if (!tok) {
+                    try {
+                        const sess = JSON.parse(fs.readFileSync(path.join(__dirname, '.app_session.json'), 'utf8'));
+                        if (sess && sess.token) tok = sess.token;
+                    } catch (_) {}
+                }
+                res.writeHead(200);
+                res.end(JSON.stringify({
+                    success: Boolean(tok),
+                    token: tok || '',
+                    message: tok ? 'تم جلب التوكن النشط للمشاركة مع جهاز آخر' : 'لا توجد جلسة نشطة حالياً'
+                }));
+                return;
+            }
+
             if (pathname === '/api/meedco/report-login' && req.method === 'POST') {
                 // تم فك الربط بناءً على طلب المستخدم لمنع تداخل جلسات التقارير مع البرامج الأخرى
                 res.writeHead(200);
