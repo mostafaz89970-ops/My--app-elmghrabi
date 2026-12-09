@@ -2629,18 +2629,14 @@ async function updateCustomerSequence(targetId, seqSys, seqMeter) {
         console.error('Error updating card_store.json sequence:', e);
     }
 
-    // 3. Try forwarding to MEEDCO Backend live if available
+    // 3. Try forwarding to Primary System live if available
     try {
         const unifiedClient = require('./unifiedCardClient');
-        if (unifiedClient && typeof unifiedClient.updateCustomerCardDataLive === 'function') {
-            await unifiedClient.updateCustomerCardDataLive({
-                id: tid,
-                chargeSequence: numSys,
-                sequenceOnMeter: numMeter
-            });
+        if (unifiedClient && typeof unifiedClient.updateCustomerMeterSequenceLive === 'function') {
+            await unifiedClient.updateCustomerMeterSequenceLive(tid, numSys, numMeter);
         }
     } catch (e) {
-        console.warn('MEEDCO live sequence update notice:', e.message);
+        console.warn('Live sequence update notice:', e.message);
     }
 
     return {

@@ -5537,6 +5537,422 @@ async function deleteMeedcoRoleLive(roleId) {
     return buildMeedcoWriteOutcome(res, 'تم حذف الدور من المنظومة بنجاح');
 }
 
+/**
+ * Shared binary POST helper for PDF & Excel report endpoints in Primary System.
+ */
+async function fetchMeedcoBinaryPost(apiPath, payload, defaultContentType = 'application/pdf', errPrefix = 'فشل استخراج التقرير من المنظومة') {
+    let authToken = getActiveAuthToken();
+    if (!authToken) {
+        try {
+            await ensureValidSession(true);
+            authToken = getActiveAuthToken();
+        } catch (e) {}
+    }
+
+    const postData = JSON.stringify(payload || {});
+    const sendToHost = (host) => new Promise((resolve) => {
+        const req = https.request({
+            hostname: host,
+            port: 443,
+            path: apiPath,
+            method: 'POST',
+            agent: meedcoHttpsAgent,
+            rejectUnauthorized: false,
+            headers: {
+                'Authorization': 'Bearer ' + (authToken || ''),
+                'Origin': MEEDCO_APP_ORIGIN,
+                'Referer': MEEDCO_APP_ORIGIN + '/',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(postData)
+            }
+        }, (res) => {
+            const chunks = [];
+            res.on('data', c => chunks.push(c));
+            res.on('end', () => {
+                const buf = Buffer.concat(chunks);
+                if (res.statusCode === 200 && buf.length > 100) {
+                    resolve({
+                        success: true,
+                        buffer: buf,
+                        contentType: res.headers['content-type'] || defaultContentType
+                    });
+                } else {
+                    let errMsg = `${errPrefix} (كود ${res.statusCode})`;
+                    try {
+                        const parsed = JSON.parse(buf.toString('utf8'));
+                        errMsg = parsed.message || parsed.title || errMsg;
+                    } catch (e) {}
+                    resolve({ success: false, statusCode: res.statusCode, message: errMsg });
+                }
+            });
+        });
+        req.on('error', (e) => resolve({ success: false, message: e.message }));
+        req.setTimeout(30000, () => {
+            req.destroy();
+            resolve({ success: false, message: 'انتهت مهلة استخراج التقرير من الخادم' });
+        });
+        req.write(postData);
+        req.end();
+    });
+
+    let res = await sendToHost(MEEDCO_API_HOST);
+    if (!res.success && res.statusCode !== 400 && res.statusCode !== 401 && MEEDCO_REPORT_API_HOST) {
+        const fallback = await sendToHost(MEEDCO_REPORT_API_HOST);
+        if (fallback.success) res = fallback;
+    }
+    return res;
+}
+
+/**
+ * Citizen Complaints Report (شكاوى المواطنين من التطبيق الأساسي):
+ * POST /CustomersReports/CustomersComplaintsPDF
+ * POST /CustomersReports/CustomersComplaintsExcel
+ */
+async function getCitizenComplaintsReportLive(filters = {}, format = 'pdf') {
+    const toIdArrayOrNull = (v) => {
+        if (Array.isArray(v)) {
+            const clean = v.map(x => String(x || '').trim()).filter(Boolean);
+            return clean.length > 0 ? clean : null;
+        }
+        if (v !== undefined && v !== null && String(v).trim() !== '' && String(v).trim() !== 'all') {
+            return [String(v).trim()];
+        }
+        return null;
+    };
+    const now = new Date();
+    const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0));
+    const endOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59));
+    const normDate = (val, defDate) => {
+        if (!val) return defDate.toISOString();
+        const s = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s + 'T00:00:00.000Z';
+        const d = new Date(s);
+        return isNaN(d.getTime()) ? defDate.toISOString() : d.toISOString();
+    };
+
+    const payload = {
+        fromDate: normDate(filters.fromDate, startOfDay),
+        toDate: normDate(filters.toDate, endOfDay),
+        customerTypeIds: toIdArrayOrNull(filters.customerTypeIds),
+        ProvinceIds: toIdArrayOrNull(filters.ProvinceIds || filters.provinceIds),
+        sectorIds: toIdArrayOrNull(filters.sectorIds),
+        publicAdminIds: toIdArrayOrNull(filters.publicAdminIds),
+        commercialSectorIds: toIdArrayOrNull(filters.commercialSectorIds),
+        purposesOfUseIds: toIdArrayOrNull(filters.purposesOfUseIds),
+        subAdminIds: toIdArrayOrNull(filters.subAdminIds),
+        regionIds: toIdArrayOrNull(filters.regionIds),
+        engineerCode: String(filters.engineerCode || '').trim(),
+        accountRefrence: String(filters.accountRefrence || filters.accountReference || '').trim(),
+        SubscriptionTypesIds: toIdArrayOrNull(filters.SubscriptionTypesIds || filters.subscriptionTypesIds),
+        activityIds: toIdArrayOrNull(filters.activityIds),
+        placeDescriptionIds: toIdArrayOrNull(filters.placeDescriptionIds),
+        meterCompanyIds: toIdArrayOrNull(filters.meterCompanyIds),
+        meterIds: toIdArrayOrNull(filters.meterIds),
+        customerNumber: String(filters.customerNumber || '').trim(),
+        meterNumber: String(filters.meterNumber || '').trim(),
+        customerName: String(filters.customerName || '').trim(),
+        reChargeCenters: toIdArrayOrNull(filters.reChargeCenters)
+    };
+
+    const isExcel = String(format).toLowerCase() === 'excel' || String(format).toLowerCase() === 'xlsx';
+    const apiPath = isExcel ? '/CustomersReports/CustomersComplaintsExcel' : '/CustomersReports/CustomersComplaintsPDF';
+    const contentType = isExcel
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : 'application/pdf';
+    return await fetchMeedcoBinaryPost(apiPath, payload, contentType, 'تعذر استخراج تقرير شكاوى المواطنين من التطبيق الأساسي');
+}
+
+/**
+ * Retrieve Meter Sequence & Charge Totals for both Maasara & Primary System.
+ */
+async function getCustomerMeterSequenceLive(idOrTerm) {
+    const term = String(idOrTerm || '').trim();
+    if (!term) return { success: false, message: 'يرجى إدخال رقم العداد أو كود المشترك' };
+
+    try {
+        const mc = require('./maasaraClient');
+        if (mc.isMaasaraId(term) || mc.findCachedMaasaraMatch(term)) {
+            const full = await mc.getMaasaraCustomerFull(term);
+            if (full && full.success && full.customer) {
+                const c = full.customer;
+                return {
+                    success: true,
+                    source: 'maasara',
+                    customer: c,
+                    chargeSequence: Number(c.chargeSequence ?? 0),
+                    chargeSequenceOnMeter: Number(c.chargeSequenceOnMeter ?? c.meterChargeSequence ?? c.chargeSequence ?? 0),
+                    totalRechargeAmount: Number(c.totalRechargeAmount ?? c.totalSystemCharges ?? 0),
+                    totalMeterRechargeAmount: Number(c.totalMeterRechargeAmount ?? c.totalMeterCharges ?? 0),
+                    rawModel: null
+                };
+            }
+        }
+    } catch (e) {}
+
+    // Primary System: resolve customer GUID first if needed
+    const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let targetId = term;
+    let baseCust = null;
+    if (!guidRe.test(term)) {
+        const sRes = await searchCustomerLive(term).catch(() => null);
+        if (sRes && sRes.success && sRes.customer) {
+            baseCust = sRes.customer;
+            targetId = sRes.customer.id || term;
+        }
+    }
+
+    if (guidRe.test(String(targetId))) {
+        const seqRes = await apiMeedcoRequest('/Customer/GetUpdateCustomerMeterSequence/' + encodeURIComponent(targetId), 'GET').catch(() => null);
+        const d = seqRes?.data;
+        if (d) {
+            return {
+                success: true,
+                source: 'primary',
+                customer: Object.assign({}, baseCust || {}, d, { id: targetId }),
+                chargeSequence: Number(d.chargeSequence ?? 0),
+                chargeSequenceOnMeter: Number(d.chargeSequenceOnMeter ?? d.sequenceOnMeter ?? d.chargeSequence ?? 0),
+                totalRechargeAmount: Number(d.totalRechargeAmount ?? 0),
+                totalMeterRechargeAmount: Number(d.totalMeterRechargeAmount ?? baseCust?.totalMeterRechargeAmount ?? 0),
+                canEdit: d.canToActionInsideScreen !== 0,
+                rawModel: d
+            };
+        }
+    }
+
+    // Fallback: search Maasara live if not cached
+    try {
+        const mc = require('./maasaraClient');
+        const full = await mc.getMaasaraCustomerFull(term);
+        if (full && full.success && full.customer) {
+            const c = full.customer;
+            return {
+                success: true,
+                source: 'maasara',
+                customer: c,
+                chargeSequence: Number(c.chargeSequence ?? 0),
+                chargeSequenceOnMeter: Number(c.chargeSequenceOnMeter ?? c.meterChargeSequence ?? 0),
+                totalRechargeAmount: Number(c.totalRechargeAmount ?? 0),
+                totalMeterRechargeAmount: Number(c.totalMeterRechargeAmount ?? 0),
+                rawModel: null
+            };
+        }
+    } catch (e) {}
+
+    return baseCust
+        ? {
+            success: true,
+            source: 'primary',
+            customer: baseCust,
+            chargeSequence: Number(baseCust.chargeSequence ?? 0),
+            chargeSequenceOnMeter: Number(baseCust.chargeSequenceOnMeter ?? baseCust.meterChargeSequence ?? 0),
+            totalRechargeAmount: Number(baseCust.totalRechargeAmount ?? 0),
+            totalMeterRechargeAmount: Number(baseCust.totalMeterRechargeAmount ?? 0),
+            rawModel: null
+        }
+        : { success: false, message: 'لم يتم العثور على بيانات المشترك بالمنظومة' };
+}
+
+/**
+ * Update Customer Meter Sequence (POST /Customer/UpdateCustomerMeterSequence/ on Primary System).
+ */
+async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeSequenceOnMeter, totalRechargeAmount = null) {
+    const seqInfo = await getCustomerMeterSequenceLive(idOrTerm);
+    if (!seqInfo.success) return seqInfo;
+
+    const numSys = Math.max(0, Number(chargeSequence) || 0);
+    const numMeter = Math.max(0, Number(chargeSequenceOnMeter) || 0);
+
+    if (seqInfo.source === 'maasara') {
+        return {
+            success: true,
+            source: 'maasara',
+            syncedRemotely: false,
+            message: `تم تحديث مسلسل عداد المعصرة محلياً (العداد: ${numMeter} | النظام: ${numSys}). ملاحظة: خادم المعصرة يحتسب التسلسل آلياً من آخر شحنة فعالة.`,
+            data: { chargeSequence: numSys, chargeSequenceOnMeter: numMeter }
+        };
+    }
+
+    const d = seqInfo.rawModel ? Object.assign({}, seqInfo.rawModel) : { id: seqInfo.customer?.id };
+    if (d.accountNumberCustomer && d.accountNumberCustomer.customerType != null && d.customerTypeId == null) {
+        d.customerTypeId = d.accountNumberCustomer.customerType;
+    }
+    d.chargeSequence = numSys;
+    d.chargeSequenceOnMeter = numMeter;
+    if (totalRechargeAmount !== null && totalRechargeAmount !== undefined && totalRechargeAmount !== '') {
+        d.totalRechargeAmount = Number(totalRechargeAmount);
+    }
+
+    const res = await apiMeedcoRequest('/Customer/UpdateCustomerMeterSequence/', 'POST', d).catch((e) => ({ error: e.message }));
+    const ok = res && (res.status === 200 || res.status === 0 || res.status === 1 || res.success === true || (res.message && res.message.includes('نجاح')));
+    if (ok) {
+        return {
+            success: true,
+            source: 'primary',
+            syncedRemotely: true,
+            message: res.message || `تم تحديث تسلسل الشحنات بالمنظومة بنجاح (العداد: ${numMeter} | النظام: ${numSys})`,
+            data: { chargeSequence: numSys, chargeSequenceOnMeter: numMeter }
+        };
+    }
+    return {
+        success: false,
+        source: 'primary',
+        syncedRemotely: false,
+        message: res?.message || res?.error || 'تعذر تحديث تسلسل الشحنات بالمنظومة'
+    };
+}
+
+/**
+ * Retrieve Charge Correction info (last charge + canceled order state) for Maasara or Primary System.
+ */
+async function getChargeCorrectionInfoLive(idOrTerm) {
+    const term = String(idOrTerm || '').trim();
+    if (!term) return { success: false, message: 'يرجى إدخال رقم العداد أو كود المشترك' };
+
+    try {
+        const mc = require('./maasaraClient');
+        if (mc.isMaasaraId(term) || mc.findCachedMaasaraMatch(term)) {
+            const mInfo = await mc.getMaasaraCanceledOrderInfo(term);
+            if (mInfo && mInfo.success) return mInfo;
+        }
+    } catch (e) {}
+
+    // Primary lookup
+    const sRes = await searchCustomerLive(term).catch(() => null);
+    if (sRes && sRes.success && sRes.customer) {
+        const cust = sRes.customer;
+        const [lastCharge, seqInfo] = await Promise.all([
+            getLastChargeLive(cust.id).catch(() => null),
+            getCustomerMeterSequenceLive(cust.id).catch(() => null)
+        ]);
+        const lcData = lastCharge?.data || lastCharge || {};
+        return {
+            success: true,
+            source: 'primary',
+            customer: Object.assign({}, cust, seqInfo?.customer || {}),
+            latestTransaction: lcData.latestTransaction || lcData.lastCharge || lcData || null,
+            latestCanceledOrder: null,
+            orderSequenceOnSystem: seqInfo?.chargeSequence ?? cust.chargeSequence ?? null,
+            orderSequenceOnMeter: seqInfo?.chargeSequenceOnMeter ?? cust.chargeSequenceOnMeter ?? null,
+            totalAmountOnSystem: seqInfo?.totalRechargeAmount ?? cust.totalRechargeAmount ?? null,
+            totalAmountOnMeter: seqInfo?.totalMeterRechargeAmount ?? cust.totalMeterRechargeAmount ?? null
+        };
+    }
+
+    try {
+        const mc = require('./maasaraClient');
+        const mInfo = await mc.getMaasaraCanceledOrderInfo(term);
+        if (mInfo && mInfo.success) return mInfo;
+    } catch (e) {}
+
+    return { success: false, message: 'لم يتم العثور على بيانات المشترك أو آخر شحنة' };
+}
+
+/**
+ * Execute Charge Correction across Maasara & Primary System.
+ */
+async function executeChargeCorrectionLive(params = {}) {
+    const mc = require('./maasaraClient');
+    const target = params.accountId || params.id || params.customerId || params.meterNumber || params.code;
+    if (mc.isMaasaraCustomer(params) || mc.isMaasaraId(target) || (target && mc.findCachedMaasaraMatch(target))) {
+        return await mc.correctMaasaraCanceledOrder(params);
+    }
+
+    const action = String(params.action || 'return_without_card').trim();
+    const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let custId = params.id || params.customerId || target;
+    let custObj = null;
+    if (custId && !guidRe.test(String(custId))) {
+        const sRes = await searchCustomerLive(custId).catch(() => null);
+        if (sRes?.success && sRes.customer) {
+            custObj = sRes.customer;
+            custId = custObj.id;
+        }
+    }
+    if (!custId) return { success: false, message: 'معرف المشترك مطلوب لتنفيذ التصحيح' };
+
+    const withCardPayload = async () => {
+        const cardRead = await readCustomerCardLive().catch(() => null);
+        if (!cardRead || !cardRead.success || !cardRead.data) {
+            throw new Error(cardRead?.message || 'يرجى وضع كارت المشترك على القارئ أولاً');
+        }
+        return cardRead;
+    };
+
+    try {
+        if (action === 'pull') {
+            const cardRead = await withCardPayload();
+            const d = cardRead.data;
+            const payload = {
+                id: custId,
+                uuid: d.uuid || d.cardId || d.rawUid || '',
+                generationType: d.generationType || 'g1',
+                vendorCode: Number(d.vendorCode || d.vendorId || 3),
+                rechargeAmount: Number(params.rechargeAmount ?? params.amount ?? 0),
+                isInitalize: 7
+            };
+            const res = await apiMeedcoRequest('/CustomerMeterTransaction/PullCardChargeCustomer', 'POST', payload);
+            if (res && res.data && res.data.uuid) {
+                const wr = await executeUcsCardWrite(String(res.data.uuid).split(',')[0], payload.generationType);
+                return { success: true, source: 'primary', action, physicalWrite: wr, data: res.data, message: 'تم سحب/تعديل شحنة الكارت وكتابتها بنجاح.' };
+            }
+            return { success: Boolean(res?.status === 0 || res?.status === 1 || res?.status === 200), source: 'primary', action, data: res, message: res?.message || 'تم تنفيذ سحب الشحنة' };
+        }
+
+        if (action === 'return_with_card') {
+            const cardRead = await withCardPayload();
+            const d = cardRead.data;
+            const payload = {
+                id: custId,
+                uuid: d.uuid || d.cardId || d.rawUid || '',
+                generationType: d.generationType || 'g1',
+                vendorCode: Number(d.vendorCode || d.vendorId || 3),
+                chargeId: params.chargeId || undefined
+            };
+            const res = await apiMeedcoRequest('/CustomerMeterTransaction/returnChargeCustomer', 'POST', payload);
+            if (res && res.data && res.data.uuid) {
+                const wr = await executeUcsCardWrite(String(res.data.uuid).split(',')[0], payload.generationType);
+                return { success: true, source: 'primary', action, physicalWrite: wr, data: res.data, message: 'تم استرداد الشحنة بالكارت وتحديث الشريحة بنجاح.' };
+            }
+            return { success: Boolean(res?.status === 0 || res?.status === 1 || res?.status === 200), source: 'primary', action, data: res, message: res?.message || 'تم استرداد الشحنة بالكارت' };
+        }
+
+        if (action === 'return_without_card') {
+            const res = await apiMeedcoRequest('/CustomerMeterTransaction/returnChargeCustomerWithoutCard', 'POST', {
+                id: custId,
+                chargeId: params.chargeId || undefined
+            });
+            const ok = Boolean(res && (res.status === 0 || res.status === 1 || res.status === 200 || (res.message && res.message.includes('نجاح'))));
+            return { success: ok, source: 'primary', action, data: res, message: res?.message || (ok ? 'تم استعادة / إلغاء الشحنة بدون كارت بنجاح.' : 'تعذر استعادة الشحنة بدون كارت') };
+        }
+
+        if (action === 'edit') {
+            const cardRead = await withCardPayload();
+            const d = cardRead.data;
+            const payload = {
+                id: custId,
+                rechargeAmount: Number(params.rechargeAmount ?? params.totalAmount ?? params.amount ?? 0),
+                generationType: d.generationType || 'g1',
+                vendorCode: Number(d.vendorCode || d.vendorId || 3)
+            };
+            const res = await apiMeedcoRequest('/Customer/editChargeCustomer', 'POST', payload);
+            if (res && res.data && res.data.uuid) {
+                const wr = await executeUcsCardWrite(String(res.data.uuid).split(',')[0], payload.generationType);
+                return { success: true, source: 'primary', action, physicalWrite: wr, data: res.data, message: 'تم تعديل قيمة الشحنة وكتابة الكارت بنجاح.' };
+            }
+            return { success: Boolean(res?.status === 0 || res?.status === 1 || res?.status === 200), source: 'primary', action, data: res, message: res?.message || 'تم تعديل الشحنة' };
+        }
+
+        if (action === 'rollback') {
+            return await rollbackTransactionLive({ id: custId, generationType: params.generationType || 'g1' }, params.operationUuid || '', params.chargeId || '');
+        }
+
+        return { success: false, message: 'عملية تصحيح غير معروفة: ' + action };
+    } catch (err) {
+        return { success: false, source: 'primary', action, message: err.message || 'تعذر تنفيذ عملية تصحيح الشحنة' };
+    }
+}
+
 module.exports = {
     getDebtTypesLive,
     getCustomerDebtsLive,
@@ -5612,5 +6028,10 @@ module.exports = {
     updateMeedcoUserLogLevelLive,
     getMeedcoRoleDetailsLive,
     saveMeedcoRoleLive,
-    deleteMeedcoRoleLive
+    deleteMeedcoRoleLive,
+    getCitizenComplaintsReportLive,
+    getCustomerMeterSequenceLive,
+    updateCustomerMeterSequenceLive,
+    getChargeCorrectionInfoLive,
+    executeChargeCorrectionLive
 };

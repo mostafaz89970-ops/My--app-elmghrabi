@@ -1565,6 +1565,24 @@
                     </details>
                 </li>
 
+                <!-- قسم تصحيح الشحنات وتسلسل الشحنات وشكاوى المواطنين -->
+                <li class="nav-category" data-permission="manage_charging_card">
+                    <details open>
+                        <summary>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 20h9"></path>
+                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                            </svg>
+                            <span>التصحيح والتسلسل والشكاوى</span>
+                        </summary>
+                        <ul>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-charge-correction"><span>تصحيح الشحنات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-order-sequence"><span>تسلسل الشحنات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-citizen-complaints"><span>شكاوى المواطنين</span></a></li>
+                        </ul>
+                    </details>
+                </li>
+
                 <li class="nav-category" data-permission="view_transformer_management_section">
                     <details>
                         <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7v10l10 5 10-5V7L12 2z"/><polyline points="7 12 12 7 17 12"/><line x1="12" y1="22" x2="12" y2="7"/></svg><span>المحولات</span></summary>
@@ -9902,6 +9920,291 @@
                             </table>
                         </div>
                     </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- القسم الموحد: تصحيح الشحنات وتسلسل الشحنات وشكاوى المواطنين -->
+        <section id="charges-complaints-hub" class="content-section">
+            <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <h2>تصحيح الشحنات والتسلسل وشكاوى المواطنين</h2>
+                    <p style="margin:4px 0 0 0; font-size:0.88rem; color:#64748b;">إدارة موحدة لتصحيح ومعالجة الشحنات المعلقة والملغاة، ضبط وتقرير تسلسل الشحنات، واستخراج تقارير شكاوى المواطنين.</p>
+                </div>
+                <button type="button" class="btn secondary btn-back-page" data-target="dashboard">رجوع للرئيسية</button>
+            </div>
+
+            <!-- شريط التبويبات الرئيسي -->
+            <div class="hub-tabs-bar" style="display:flex; gap:10px; flex-wrap:wrap; background:#fff; padding:10px 14px; border-radius:12px; border:1px solid #e2e8f0; margin-bottom:1.25rem; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                <button type="button" class="hub-tab-btn active" data-hub-tab="tab-charge-correction" style="padding:10px 18px; border-radius:8px; border:1px solid #cbd5e1; background:#1e40af; color:#fff; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px;">
+                    <span>🛠️ تصحيح الشحنات</span>
+                </button>
+                <button type="button" class="hub-tab-btn" data-hub-tab="tab-order-sequence" style="padding:10px 18px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px;">
+                    <span>🔢 تسلسل الشحنات وتقريرها</span>
+                </button>
+                <button type="button" class="hub-tab-btn" data-hub-tab="tab-citizen-complaints" style="padding:10px 18px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px;">
+                    <span>📢 شكاوى المواطنين</span>
+                </button>
+            </div>
+
+            <!-- التبويب 1: تصحيح الشحنات -->
+            <div id="tab-charge-correction" class="hub-tab-panel" style="display:block;">
+                <div class="card" style="padding:1.25rem; margin-bottom:1.25rem;">
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+                        <div style="flex:1; min-width:260px;">
+                            <label for="cc-search-input" style="font-weight:700; display:block; margin-bottom:6px;">البحث برقم العداد / الشاسيه / كود المشترك:</label>
+                            <input type="text" id="cc-search-input" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك..." style="width:100%;">
+                        </div>
+                        <button type="button" id="btn-cc-search" class="btn primary" style="height:42px; padding:0 20px;">🔍 جلب بيانات آخر شحنة</button>
+                        <button type="button" id="btn-cc-read-card" class="btn secondary" style="height:42px; padding:0 18px; background:#0f766e; color:#fff; border:none;">💳 قراءة من الكارت</button>
+                    </div>
+                    <div id="cc-status-msg" style="margin-top:10px; font-size:0.9rem; font-weight:600; display:none;"></div>
+                </div>
+
+                <!-- ملخص بيانات المشترك وآخر شحنة -->
+                <div id="cc-result-card" style="display:none;">
+                    <div class="card" style="padding:1.25rem; margin-bottom:1.25rem;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
+                            <h3 style="margin:0; font-size:1.05rem;">بيانات المشترك وآخر عملية شحن</h3>
+                            <span id="cc-source-badge" style="padding:4px 12px; border-radius:20px; font-size:0.82rem; font-weight:700; background:#dbeafe; color:#1e40af;">-</span>
+                        </div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-bottom:14px;">
+                            <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                                <div style="font-size:0.78rem; color:#64748b;">اسم المشترك</div>
+                                <div id="cc-cust-name" style="font-weight:700; color:#0f172a;">-</div>
+                            </div>
+                            <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                                <div style="font-size:0.78rem; color:#64748b;">رقم العداد / الشاسيه</div>
+                                <div id="cc-meter-num" style="font-weight:700; color:#0f172a;">-</div>
+                            </div>
+                            <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                                <div style="font-size:0.78rem; color:#64748b;">كود المشترك</div>
+                                <div id="cc-cust-code" style="font-weight:700; color:#0f172a;">-</div>
+                            </div>
+                            <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                                <div style="font-size:0.78rem; color:#64748b;">تسلسل النظام / العداد</div>
+                                <div id="cc-seq-summary" style="font-weight:700; color:#1e40af;">-</div>
+                            </div>
+                            <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                                <div style="font-size:0.78rem; color:#64748b;">إجمالي النظام / العداد</div>
+                                <div id="cc-totals-summary" style="font-weight:700; color:#047857;">-</div>
+                            </div>
+                        </div>
+
+                        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px;">
+                            <div style="font-weight:800; color:#92400e; margin-bottom:8px;">تفاصيل آخر شحنة / شحنة ملغاة مسجلة:</div>
+                            <div id="cc-last-order-details" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px; font-size:0.88rem;"></div>
+                        </div>
+                    </div>
+
+                    <!-- أزرار وإجراءات التصحيح (قطاع المعصرة) -->
+                    <div id="cc-maasara-actions" class="card" style="padding:1.25rem; margin-bottom:1.25rem; display:none;">
+                        <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a;">إجراءات تصحيح شحنات قطاع المعصرة</h3>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
+                            <div>
+                                <label for="cc-ms-fcrn" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">الرقم المرجعي لفوري / POS (إن وجد):</label>
+                                <input type="text" id="cc-ms-fcrn" class="form-control" placeholder="اختياري للدفع الإلكتروني فقط">
+                            </div>
+                            <div>
+                                <label for="cc-ms-correct-amount" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">المبلغ الصحيح (لتصحيح القيمة):</label>
+                                <input type="number" step="0.01" id="cc-ms-correct-amount" class="form-control" placeholder="مثال: 100">
+                            </div>
+                            <div>
+                                <label for="cc-ms-deduction" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">إجمالي الاستقطاعات / الرسوم:</label>
+                                <input type="number" step="0.01" id="cc-ms-deduction" class="form-control" value="0">
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button type="button" class="btn primary cc-action-btn" data-cc-action="rollback" style="background:#0284c7;">♻️ استرجاع الشحنة الملغاة (RollBack)</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="fix_amount" style="background:#0f766e; color:#fff; border:none;">🔧 إصلاح قيمة الشحنة (Fix Amount)</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="correct_amount" style="background:#7c3aed; color:#fff; border:none;">✏️ تصحيح مبلغ الشحنة</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="not_cancel" style="background:#16a34a; color:#fff; border:none;">✅ اعتماد الشحنة كغير ملغاة</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="cancel_status" style="background:#d97706; color:#fff; border:none;">⚠️ تحويل حالة آخر شحنة لملغاة</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="reverse_invalid_write" style="background:#dc2626; color:#fff; border:none;">↩️ عكس كتابة غير صالحة</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="cancel_order" style="background:#475569; color:#fff; border:none;">🗑️ إلغاء الشحنة المعلقة</button>
+                        </div>
+                    </div>
+
+                    <!-- أزرار وإجراءات التصحيح (التطبيق الأساسي) -->
+                    <div id="cc-primary-actions" class="card" style="padding:1.25rem; margin-bottom:1.25rem; display:none;">
+                        <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a;">إجراءات تصحيح شحنات التطبيق الأساسي</h3>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
+                            <div>
+                                <label for="cc-pr-amount" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">المبلغ (عند السحب أو التعديل بالكارت):</label>
+                                <input type="number" step="0.01" id="cc-pr-amount" class="form-control" placeholder="أدخل المبلغ بالجنيه">
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button type="button" class="btn primary cc-action-btn" data-cc-action="return_without_card" style="background:#0284c7;">♻️ استعادة الشحنة بدون كارت</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="return_with_card" style="background:#0f766e; color:#fff; border:none;">💳 استرداد الشحنة بالكارت</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="pull" style="background:#d97706; color:#fff; border:none;">⬇️ سحب الشحنة من الكارت</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="edit" style="background:#7c3aed; color:#fff; border:none;">✏️ تعديل قيمة الشحنة بالكارت</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- التبويب 2: تسلسل الشحنات وتقرير التسلسلات -->
+            <div id="tab-order-sequence" class="hub-tab-panel" style="display:none;">
+                <div class="card" style="padding:1.25rem; margin-bottom:1.25rem;">
+                    <h3 style="margin:0 0 12px 0; font-size:1.05rem;">فحص وضبط تسلسل الشحنات لمشترك</h3>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin-bottom:14px;">
+                        <div style="flex:1; min-width:240px;">
+                            <label for="seq-hub-search" style="font-weight:700; display:block; margin-bottom:6px;">رقم العداد / كود المشترك:</label>
+                            <input type="text" id="seq-hub-search" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك...">
+                        </div>
+                        <button type="button" id="btn-seq-hub-fetch" class="btn primary" style="height:42px; padding:0 18px;">🔍 جلب التسلسل</button>
+                        <button type="button" id="btn-seq-hub-read-card" class="btn secondary" style="height:42px; padding:0 18px; background:#0f766e; color:#fff; border:none;">💳 قراءة التسلسل من الكارت</button>
+                    </div>
+
+                    <div id="seq-hub-editor" style="display:none; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
+                        <div id="seq-hub-mismatch-banner" style="padding:10px 14px; border-radius:8px; margin-bottom:12px; font-weight:700;"></div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:14px;">
+                            <div>
+                                <label style="font-size:0.8rem; color:#64748b;">المشترك</label>
+                                <div id="seq-hub-cust-name" style="font-weight:700;">-</div>
+                            </div>
+                            <div>
+                                <label style="font-size:0.8rem; color:#64748b;">رقم العداد / المصدر</label>
+                                <div id="seq-hub-cust-meter" style="font-weight:700;">-</div>
+                            </div>
+                            <div>
+                                <label for="seq-hub-sys" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">تسلسل الشحنة على النظام:</label>
+                                <input type="number" id="seq-hub-sys" class="form-control" min="0">
+                            </div>
+                            <div>
+                                <label for="seq-hub-meter" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">تسلسل الشحنة على العداد:</label>
+                                <input type="number" id="seq-hub-meter" class="form-control" min="0">
+                            </div>
+                            <div>
+                                <label for="seq-hub-total-sys" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">إجمالي الرصيد على النظام:</label>
+                                <input type="number" step="0.01" id="seq-hub-total-sys" class="form-control">
+                            </div>
+                            <div>
+                                <label style="font-size:0.8rem; color:#64748b;">إجمالي الشحنات على العداد</label>
+                                <div id="seq-hub-total-meter" style="font-weight:700; color:#047857; padding-top:6px;">0</div>
+                            </div>
+                        </div>
+                        <button type="button" id="btn-seq-hub-save" class="btn primary">💾 حفظ وتحديث التسلسل</button>
+                    </div>
+                </div>
+
+                <!-- تقرير تسلسل الشحنات (المعصرة: الشحنات الابتدائية / التسلسل) -->
+                <div class="card" style="padding:1.25rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                        <h3 style="margin:0; font-size:1.05rem;">تقرير تسلسل الشحنات (نظام المعصرة الموحد)</h3>
+                        <span id="seq-report-count-badge" style="font-size:0.85rem; font-weight:700; color:#475569;"></span>
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end; margin-bottom:14px;">
+                        <div>
+                            <label for="seq-rpt-q" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">بحث (كود / عداد / اسم):</label>
+                            <input type="text" id="seq-rpt-q" class="form-control" placeholder="اختياري...">
+                        </div>
+                        <div>
+                            <label for="seq-rpt-seq" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">رقم التسلسل:</label>
+                            <input type="number" id="seq-rpt-seq" class="form-control" value="1" min="0" placeholder="1 للشحنات الابتدائية">
+                        </div>
+                        <div>
+                            <label for="seq-rpt-from" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">من تاريخ:</label>
+                            <input type="date" id="seq-rpt-from" class="form-control">
+                        </div>
+                        <div>
+                            <label for="seq-rpt-to" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">إلى تاريخ:</label>
+                            <input type="date" id="seq-rpt-to" class="form-control">
+                        </div>
+                        <div>
+                            <label for="seq-rpt-limit" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">عدد السجلات:</label>
+                            <select id="seq-rpt-limit" class="form-control">
+                                <option value="25">25 سجل</option>
+                                <option value="50" selected>50 سجل</option>
+                                <option value="100">100 سجل</option>
+                                <option value="200">200 سجل</option>
+                            </select>
+                        </div>
+                        <button type="button" id="btn-seq-rpt-load" class="btn primary" style="height:40px;">📊 عرض التقرير</button>
+                    </div>
+                    <div class="responsive-table" style="max-height:460px; overflow:auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>كود المشترك</th>
+                                    <th>الاسم</th>
+                                    <th>رقم العداد</th>
+                                    <th>تاريخ الشحنة</th>
+                                    <th>التسلسل</th>
+                                    <th>الإجمالي</th>
+                                    <th>الصافي</th>
+                                    <th>النوع</th>
+                                    <th>الحالة</th>
+                                    <th>الموظف</th>
+                                    <th>إجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody id="seq-rpt-tbody">
+                                <tr><td colspan="11" style="text-align:center; padding:1.5rem; color:#94a3b8;">اضغط "عرض التقرير" لجلب سجل تسلسل الشحنات</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- التبويب 3: شكاوى المواطنين من التطبيق الأساسي -->
+            <div id="tab-citizen-complaints" class="hub-tab-panel" style="display:none;">
+                <div class="card" style="padding:1.25rem;">
+                    <h3 style="margin:0 0 12px 0; font-size:1.05rem;">تقرير شكاوى المواطنين (التطبيق الأساسي)</h3>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:16px;">
+                        <div>
+                            <label for="cmp-from-date" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">من تاريخ:</label>
+                            <input type="date" id="cmp-from-date" class="form-control">
+                        </div>
+                        <div>
+                            <label for="cmp-to-date" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">إلى تاريخ:</label>
+                            <input type="date" id="cmp-to-date" class="form-control">
+                        </div>
+                        <div>
+                            <label for="cmp-sector" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">القطاع:</label>
+                            <select id="cmp-sector" class="form-control"><option value="">الكل</option></select>
+                        </div>
+                        <div>
+                            <label for="cmp-public-admin" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">الإدارة العامة:</label>
+                            <select id="cmp-public-admin" class="form-control"><option value="">الكل</option></select>
+                        </div>
+                        <div>
+                            <label for="cmp-sub-admin" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">الإدارة الفرعية:</label>
+                            <select id="cmp-sub-admin" class="form-control"><option value="">الكل</option></select>
+                        </div>
+                        <div>
+                            <label for="cmp-customer-type" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">نوع المشترك:</label>
+                            <select id="cmp-customer-type" class="form-control"><option value="">الكل</option></select>
+                        </div>
+                        <div>
+                            <label for="cmp-place-desc" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">وصف المكان:</label>
+                            <select id="cmp-place-desc" class="form-control"><option value="">الكل</option></select>
+                        </div>
+                        <div>
+                            <label for="cmp-meter-number" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">رقم العداد:</label>
+                            <input type="text" id="cmp-meter-number" class="form-control" placeholder="اختياري...">
+                        </div>
+                        <div>
+                            <label for="cmp-customer-number" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">رقم المشترك:</label>
+                            <input type="text" id="cmp-customer-number" class="form-control" placeholder="اختياري...">
+                        </div>
+                        <div>
+                            <label for="cmp-customer-name" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">اسم المشترك:</label>
+                            <input type="text" id="cmp-customer-name" class="form-control" placeholder="اختياري...">
+                        </div>
+                        <div>
+                            <label for="cmp-account-ref" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">مرجع الحساب:</label>
+                            <input type="text" id="cmp-account-ref" class="form-control" placeholder="اختياري...">
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+                        <button type="button" id="btn-cmp-view-pdf" class="btn primary" style="padding:10px 22px; font-weight:700;">📄 عرض وطباعة تقرير شكاوى المواطنين (PDF)</button>
+                        <button type="button" id="btn-cmp-export-excel" class="btn secondary" style="padding:10px 22px; background:#15803d; color:#fff; border:none; font-weight:700;">📊 تصدير شكاوى المواطنين (Excel)</button>
+                        <button type="button" id="btn-cmp-reset" class="btn secondary">🔄 إعادة ضبط الفلاتر</button>
+                    </div>
+                    <div id="cmp-status-msg" style="margin-top:12px; font-size:0.9rem; font-weight:600; display:none;"></div>
                 </div>
             </div>
         </section>

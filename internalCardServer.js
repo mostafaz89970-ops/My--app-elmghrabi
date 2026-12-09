@@ -1343,15 +1343,113 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
-            // 11.9 Update Customer Sequence API (تسلسل العداد والنظام)
+            // 11.9 Customer Sequence APIs (تسلسل العداد والنظام وتقرير التسلسل)
+            if ((pathname === '/api/customer/sequence' || pathname === '/api/customer-sequence') && req.method === 'GET') {
+                const q = url.searchParams.get('q') || url.searchParams.get('id') || url.searchParams.get('meterNumber') || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getCustomerMeterSequenceLive(q);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
             if (pathname === '/api/customer/update-sequence' || pathname === '/api/customer-sequence/update') {
                 const body = await getBody();
                 const targetId = body.customerId || body.id || body.meterNumber || body.code || url.searchParams.get('id') || url.searchParams.get('meterNumber');
-                const seqSys = body.chargeSequence || body.sequence || body.seqSys;
-                const seqMeter = body.meterChargeSequence || body.sequenceOnMeter || body.seqMeter;
-                const result = await nativeEngine.updateCustomerSequence(targetId, seqSys, seqMeter);
+                const seqSys = body.chargeSequence ?? body.sequence ?? body.seqSys;
+                const seqMeter = body.meterChargeSequence ?? body.chargeSequenceOnMeter ?? body.sequenceOnMeter ?? body.seqMeter;
+                const totalAmt = body.totalRechargeAmount ?? null;
+                const unifiedClient = require('./unifiedCardClient');
+                const [localRes, liveRes] = await Promise.all([
+                    nativeEngine.updateCustomerSequence(targetId, seqSys, seqMeter).catch(() => null),
+                    unifiedClient.updateCustomerMeterSequenceLive(targetId, seqSys, seqMeter, totalAmt).catch((e) => ({ success: false, message: e.message }))
+                ]);
+                const finalRes = (liveRes && liveRes.success) ? liveRes : (localRes && localRes.success ? Object.assign({}, localRes, { liveNotice: liveRes?.message || '' }) : (liveRes || localRes));
+                res.writeHead(200);
+                res.end(JSON.stringify(finalRes));
+                return;
+            }
+
+            if (pathname === '/api/charges/sequence-report') {
+                const params = req.method === 'POST' ? await getBody() : {
+                    q: url.searchParams.get('q') || url.searchParams.get('searchText') || '',
+                    page: url.searchParams.get('page') || 1,
+                    itemsPerPage: url.searchParams.get('itemsPerPage') || 50,
+                    orderSequence: url.searchParams.get('orderSequence') || '',
+                    fromDate: url.searchParams.get('fromDate') || '',
+                    toDate: url.searchParams.get('toDate') || ''
+                };
+                const maasaraClient = require('./maasaraClient');
+                const result = await maasaraClient.getMaasaraOrderSequenceReport(params);
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
+                return;
+            }
+
+            // 11.95 Charge Correction APIs (تصحيح الشحنات الموحد: التطبيق الأساسي والمعصرة)
+            if (pathname === '/api/charges/last-order' && req.method === 'GET') {
+                const q = url.searchParams.get('q') || url.searchParams.get('id') || url.searchParams.get('meterNumber') || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getChargeCorrectionInfoLive(q);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/charges/correct' || pathname === '/api/charges/rollback' || pathname === '/api/charges/pull' || pathname === '/api/charges/return') {
+                const body = await getBody();
+                if (!body.action) {
+                    if (pathname === '/api/charges/pull') body.action = 'pull';
+                    else if (pathname === '/api/charges/return') body.action = 'return_without_card';
+                    else if (pathname === '/api/charges/rollback') body.action = 'rollback';
+                }
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.executeChargeCorrectionLive(body);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            // 11.96 Citizen Complaints Reports (شكاوى المواطنين من التطبيق الأساسي)
+            if (pathname === '/api/reports/complaints-dropdowns' && req.method === 'GET') {
+                const unifiedClient = require('./unifiedCardClient');
+                const [sectors, customerTypes, placeDescriptions] = await Promise.all([
+                    unifiedClient.getSectorsDropdownLive().catch(() => ({ data: [] })),
+                    unifiedClient.getCustomerTypesDropdownLive().catch(() => ({ data: [] })),
+                    unifiedClient.getPlaceDescsDropdownLive().catch(() => ({ data: [] }))
+                ]);
+                res.writeHead(200);
+                res.end(JSON.stringify({
+                    success: true,
+                    sectors: sectors?.data || [],
+                    customerTypes: customerTypes?.data || [],
+                    placeDescriptions: placeDescriptions?.data || []
+                }));
+                return;
+            }
+
+            if (pathname === '/api/reports/complaints-pdf' || pathname === '/api/reports/complaints-excel') {
+                const body = req.method === 'POST' ? await getBody() : Object.fromEntries(url.searchParams.entries());
+                const fmt = pathname.endsWith('excel') ? 'excel' : 'pdf';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getCitizenComplaintsReportLive(body, fmt);
+                if (result && result.success && result.buffer) {
+                    res.writeHead(200, {
+                        'Content-Type': result.contentType || (fmt === 'excel' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf'),
+                        'Content-Disposition': fmt === 'excel'
+                            ? 'attachment; filename="CitizenComplaints.xlsx"'
+                            : 'inline; filename="CitizenComplaints.pdf"',
+                        'Content-Length': result.buffer.length,
+                        'Access-Control-Allow-Origin': '*'
+                    });
+                    res.end(result.buffer);
+                    return;
+                }
+                res.writeHead(200);
+                res.end(JSON.stringify({
+                    success: false,
+                    message: (result && result.message) || 'تعذر استخراج تقرير شكاوى المواطنين من التطبيق الأساسي'
+                }));
                 return;
             }
 
