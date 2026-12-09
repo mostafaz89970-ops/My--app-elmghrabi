@@ -2065,19 +2065,15 @@ async function updateCustomerCardData(params) {
 }
 
 async function getControlCardDetails(detailId) {
-    return {
-        success: true,
-        data: {
-            id: detailId || 1,
-            meterNumber: "71310234",
-            totalActiveEnergy: "1540.25",
-            totalReactiveEnergy: "120.10",
-            maxDemand: "12.5",
-            tamperCount: 0,
-            batteryVoltage: "3.6V",
-            lastReadDate: new Date().toLocaleDateString('ar-EG')
+    try {
+        const unifiedClient = require('./unifiedCardClient');
+        if (unifiedClient && typeof unifiedClient.getControlCardDetailsLive === 'function') {
+            return await unifiedClient.getControlCardDetailsLive(detailId);
         }
-    };
+    } catch (e) {
+        return { success: false, status: 500, message: 'تعذر جلب تفاصيل قراءة العداد: ' + (e.message || e) };
+    }
+    return { success: false, status: 500, message: 'وحدة جلب تفاصيل كارت التحكم غير متاحة.' };
 }
 
 async function getSectorsDropdown() {

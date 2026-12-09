@@ -827,7 +827,7 @@
 
     <!-- Control Card Meter Details Dialog -->
     <div id="control-card-meter-details-dialog" class="dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="control-card-dialog-title" hidden>
-        <div class="dialog-box" style="max-width: 780px; width: 95%; max-height: 90vh; overflow-y: auto;">
+        <div class="dialog-box" style="max-width: 980px; width: 96%; max-height: 92vh; overflow-y: auto;">
             <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e5e7eb; padding-bottom: 12px; margin-bottom: 16px;">
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <div style="background: #e0e7ff; color: #4338ca; padding: 8px; border-radius: 8px; display: flex;">
@@ -838,25 +838,55 @@
                 <button type="button" id="control-card-meter-details-close-x" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b; line-height: 1;">&times;</button>
             </div>
 
+            <div id="cc-dlg-loading" style="display: none; background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-weight: 600; font-size: 0.9rem; align-items: center; gap: 8px;">
+                <span style="display:inline-block; width:15px; height:15px; border:2px solid #2563eb; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
+                <span>جاري جلب التفاصيل الكاملة للعداد من منظومة MEEDCO...</span>
+            </div>
+
             <div id="control-card-dialog-content" style="display: flex; flex-direction: column; gap: 16px;">
-                <!-- Meter Identification Card -->
+                <!-- Subscriber & Meter Identification Card (مطابق لـ MEEDCO) -->
                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px;">
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; font-size: 0.95rem;">
+                    <div style="font-weight: 700; color: #1e293b; margin-bottom: 10px; font-size: 0.95rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">بيانات المشترك والعداد</div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; font-size: 0.92rem;">
                         <div>
-                            <span style="color: #64748b; font-size: 0.85rem; display: block;">رقم العداد:</span>
-                            <strong id="cc-dlg-meter-number" style="font-family: monospace; font-size: 1.1rem; color: #0f172a;">-</strong>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">رقم المشترك:</span>
+                            <strong id="cc-dlg-customer-code" style="font-family: monospace; font-size: 1.02rem; color: #0284c7;">-</strong>
                         </div>
                         <div>
-                            <span style="color: #64748b; font-size: 0.85rem; display: block;">كود المشترك:</span>
-                            <strong id="cc-dlg-customer-code" style="font-family: monospace; font-size: 1.05rem; color: #0f172a;">-</strong>
-                        </div>
-                        <div>
-                            <span style="color: #64748b; font-size: 0.85rem; display: block;">اسم المشترك:</span>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">اسم المشترك:</span>
                             <strong id="cc-dlg-customer-name" style="color: #0f172a;">-</strong>
                         </div>
                         <div>
-                            <span style="color: #64748b; font-size: 0.85rem; display: block;">توقيت العداد المقروء:</span>
-                            <strong id="cc-dlg-meter-time" style="color: #0f172a;">-</strong>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">رقم العداد:</span>
+                            <strong id="cc-dlg-meter-number" style="font-family: monospace; font-size: 1.05rem; color: #0f172a;">-</strong>
+                        </div>
+                        <div>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">النشاط:</span>
+                            <strong id="cc-dlg-activity" style="color: #0f172a;">-</strong>
+                        </div>
+                        <div>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">مرجع الحساب:</span>
+                            <strong id="cc-dlg-account-number" style="font-family: monospace; color: #0f172a;">-</strong>
+                        </div>
+                        <div>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">شركة توريد العداد:</span>
+                            <strong id="cc-dlg-meter-company" style="color: #0f172a;">-</strong>
+                        </div>
+                        <div>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">نوع العداد:</span>
+                            <strong id="cc-dlg-meter-type" style="color: #0f172a;">-</strong>
+                        </div>
+                        <div>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">موديل العداد:</span>
+                            <strong id="cc-dlg-meter-model" style="color: #0f172a;">-</strong>
+                        </div>
+                        <div>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">تاريخ / توقيت العداد:</span>
+                            <strong id="cc-dlg-meter-time" style="font-family: monospace; color: #0f172a;">-</strong>
+                        </div>
+                        <div style="grid-column: 1 / -1;">
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">العنوان:</span>
+                            <strong id="cc-dlg-address" style="color: #0f172a;">-</strong>
                         </div>
                     </div>
                 </div>
@@ -869,44 +899,133 @@
                     <div id="cc-dlg-badge-tamper" style="padding: 10px; border-radius: 6px; text-align: center; font-size: 0.85rem; font-weight: bold; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;">التلاعب: آمن</div>
                 </div>
 
+                <!-- Complete Diagnostics Tables (26 MEEDCO Fields: Before & After Read) -->
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                    <div style="background: #f1f5f9; padding: 10px 14px; font-weight: bold; color: #334155;">بيانات وحالات العداد التفصيلية (قبل وبعد القراءة)</div>
+                    <div style="padding: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; border: 1px solid #e2e8f0;">
+                            <tbody id="cc-dlg-diag-tbody-1">
+                                <tr><td style="padding: 8px; color: #94a3b8; text-align: center;">لا توجد بيانات تشخيصية</td></tr>
+                            </tbody>
+                        </table>
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; border: 1px solid #e2e8f0;">
+                            <tbody id="cc-dlg-diag-tbody-2">
+                                <tr><td style="padding: 8px; color: #94a3b8; text-align: center;">لا توجد بيانات تشخيصية</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
                 <!-- Consumption & Balance Section -->
                 <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
-                    <div style="background: #f1f5f9; padding: 10px 14px; font-weight: bold; color: #334155;">بيانات الاستهلاك والرصيد</div>
+                    <div style="background: #f1f5f9; padding: 10px 14px; font-weight: bold; color: #334155;">بيانات الاستهلاك والرصيد والفحص الميداني</div>
                     <div style="padding: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; font-size: 0.9rem;">
                         <div>
                             <span style="color: #64748b; font-size: 0.8rem; display: block;">الرصيد المتبقي (جنيه):</span>
-                            <strong id="cc-dlg-balance" style="font-size: 1.1rem; color: #059669;">-</strong>
+                            <strong id="cc-dlg-balance" style="font-size: 1.05rem; color: #059669;">-</strong>
+                        </div>
+                        <div>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">الشحنة المتبقية (ك.و.س):</span>
+                            <strong id="cc-dlg-remaining-power" style="font-size: 1.05rem; color: #0284c7;">-</strong>
                         </div>
                         <div>
                             <span style="color: #64748b; font-size: 0.8rem; display: block;">إجمالي الاستهلاك التراكمي (ك.و.س):</span>
-                            <strong id="cc-dlg-total-kwh" style="font-size: 1.1rem; color: #0284c7;">-</strong>
+                            <strong id="cc-dlg-total-kwh" style="font-size: 1.05rem; color: #0284c7;">-</strong>
                         </div>
                         <div>
                             <span style="color: #64748b; font-size: 0.8rem; display: block;">استهلاك الشهر الحالي (ك.و.س):</span>
-                            <strong id="cc-dlg-current-month-kwh" style="font-size: 1.05rem; color: #475569;">-</strong>
+                            <strong id="cc-dlg-current-month-kwh" style="font-size: 1.02rem; color: #475569;">-</strong>
                         </div>
                         <div>
                             <span style="color: #64748b; font-size: 0.8rem; display: block;">أقصى حمل مسجل (ك.و):</span>
-                            <strong id="cc-dlg-max-demand" style="font-size: 1.05rem; color: #d97706;">-</strong>
+                            <strong id="cc-dlg-max-demand" style="font-size: 1.02rem; color: #d97706;">-</strong>
                         </div>
                         <div>
-                            <span style="color: #64748b; font-size: 0.8rem; display: block;">جهد البطارية:</span>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">حالة / جهد البطارية:</span>
                             <strong id="cc-dlg-battery" style="color: #475569;">-</strong>
                         </div>
                         <div>
-                            <span style="color: #64748b; font-size: 0.8rem; display: block;">حالة القاطع الداخلي:</span>
+                            <span style="color: #64748b; font-size: 0.8rem; display: block;">حالة القاطع / الموصل:</span>
                             <strong id="cc-dlg-relay-status" style="color: #475569;">-</strong>
                         </div>
                     </div>
                 </div>
 
-                <!-- Tampers & Events List -->
+                <!-- 1. تلاعبات العداد السابقة (MEEDCO previousMeterEvents) -->
                 <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                    <div style="background: #fef2f2; padding: 10px 14px; font-weight: bold; color: #991b1b; display: flex; justify-content: space-between; align-items: center;">
+                        <span>تلاعبات العداد السابقة</span>
+                        <span id="cc-dlg-prev-tampers-count" style="font-size: 0.8rem; background: #fee2e2; padding: 2px 8px; border-radius: 12px;">0</span>
+                    </div>
+                    <div style="max-height: 200px; overflow-y: auto;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: center;">
+                            <thead style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                                <tr>
+                                    <th style="padding: 8px;">كود التلاعب</th>
+                                    <th style="padding: 8px;">كود الفني</th>
+                                    <th style="padding: 8px;">وقت التلاعب</th>
+                                    <th style="padding: 8px;">وقت إزالة التلاعب</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cc-dlg-prev-tampers-tbody">
+                                <tr><td colspan="4" style="padding: 14px; color: #94a3b8;">لا توجد تلاعبات سابقة مسجلة</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 2. فنيين إزالة تلاعبات العداد (MEEDCO previousMeterRemovalEvents) -->
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                    <div style="background: #f0f9ff; padding: 10px 14px; font-weight: bold; color: #075985; display: flex; justify-content: space-between; align-items: center;">
+                        <span>فنيين إزالة تلاعبات العداد</span>
+                        <span id="cc-dlg-removal-events-count" style="font-size: 0.8rem; background: #e0f2fe; padding: 2px 8px; border-radius: 12px;">0</span>
+                    </div>
+                    <div style="max-height: 200px; overflow-y: auto;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: center;">
+                            <thead style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                                <tr>
+                                    <th style="padding: 8px;">رقم الكارت</th>
+                                    <th style="padding: 8px;">كود المسح</th>
+                                    <th style="padding: 8px;">تسلسل المسح</th>
+                                    <th style="padding: 8px;">وقت المسح</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cc-dlg-removal-events-tbody">
+                                <tr><td colspan="4" style="padding: 14px; color: #94a3b8;">لا توجد عمليات مسح مسجلة</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 3. إعداد الوقت للعداد (MEEDCO meterDateTimeAdjustments) -->
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                    <div style="background: #f8fafc; padding: 10px 14px; font-weight: bold; color: #334155; display: flex; justify-content: space-between; align-items: center;">
+                        <span>إعداد الوقت للعداد</span>
+                        <span id="cc-dlg-time-adj-count" style="font-size: 0.8rem; background: #e2e8f0; padding: 2px 8px; border-radius: 12px;">0</span>
+                    </div>
+                    <div style="max-height: 180px; overflow-y: auto;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: center;">
+                            <thead style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                                <tr>
+                                    <th style="padding: 8px;">رقم الكارت</th>
+                                    <th style="padding: 8px;">وقت الضبط</th>
+                                    <th style="padding: 8px;">تسلسل الضبط</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cc-dlg-time-adj-tbody">
+                                <tr><td colspan="3" style="padding: 14px; color: #94a3b8;">لا توجد عمليات ضبط وقت مسجلة</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Generic Events List (Fallback if card read returned raw events[]) -->
+                <div id="cc-dlg-generic-events-box" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
                     <div style="background: #f1f5f9; padding: 10px 14px; font-weight: bold; color: #334155; display: flex; justify-content: space-between; align-items: center;">
-                        <span>سجل الأحداث والتلاعبات المسجلة بالعداد</span>
+                        <span>سجل الأحداث العامة بالكارت</span>
                         <span id="cc-dlg-events-count" style="font-size: 0.8rem; background: #e2e8f0; padding: 2px 8px; border-radius: 12px;">0 حدث</span>
                     </div>
-                    <div style="max-height: 220px; overflow-y: auto;">
+                    <div style="max-height: 200px; overflow-y: auto;">
                         <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
                             <thead style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
                                 <tr>
@@ -926,7 +1045,8 @@
                 </div>
             </div>
 
-            <div class="dialog-actions" style="margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end;">
+            <div class="dialog-actions" style="margin-top: 20px; display: flex; gap: 10px; justify-content: space-between; align-items: center;">
+                <button type="button" id="btn-cc-dlg-open-full-page" class="btn" style="background: #0284c7; color: white;">فتح في صفحة التفاصيل الكاملة</button>
                 <button type="button" id="control-card-meter-details-close" class="btn secondary">إغلاق</button>
             </div>
         </div>
@@ -9159,6 +9279,26 @@
                             <strong id="ccd-meter-type" style="color: #0f172a;">-</strong>
                         </div>
                         <div class="control-info-item">
+                            <span style="color: #64748b; font-size: 0.85rem; display: block;">مرجع الحساب:</span>
+                            <strong id="ccd-account-number" style="font-family: monospace; color: #0f172a;">-</strong>
+                        </div>
+                        <div class="control-info-item">
+                            <span style="color: #64748b; font-size: 0.85rem; display: block;">شركة توريد العداد:</span>
+                            <strong id="ccd-meter-company" style="color: #0f172a;">-</strong>
+                        </div>
+                        <div class="control-info-item">
+                            <span style="color: #64748b; font-size: 0.85rem; display: block;">موديل العداد:</span>
+                            <strong id="ccd-single-triple" style="color: #0f172a;">-</strong>
+                        </div>
+                        <div class="control-info-item">
+                            <span style="color: #64748b; font-size: 0.85rem; display: block;">كود النشاط:</span>
+                            <strong id="ccd-activity-code" style="font-family: monospace; color: #0f172a;">-</strong>
+                        </div>
+                        <div class="control-info-item">
+                            <span style="color: #64748b; font-size: 0.85rem; display: block;">تاريخ العداد:</span>
+                            <strong id="ccd-meter-timestamp" style="font-family: monospace; color: #0f172a;">-</strong>
+                        </div>
+                        <div class="control-info-item">
                             <span style="color: #64748b; font-size: 0.85rem; display: block;">الرصيد المتبقي:</span>
                             <strong id="ccd-remaining-balance" style="color: #059669; font-size: 1.1rem;">-</strong>
                         </div>
@@ -9174,6 +9314,23 @@
                             <span style="color: #64748b; font-size: 0.85rem; display: block;">إجمالي الاستهلاك الفعلي:</span>
                             <strong id="ccd-total-consumption" style="color: #0f172a;">-</strong>
                         </div>
+                    </div>
+                </div>
+
+                <!-- جداول بيانات العداد التشخيصية الكاملة (مطابقة لـ MEEDCO) -->
+                <div class="form-container" style="margin-bottom: 1.5rem; background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--border-radius-lg); padding: 1.25rem;">
+                    <h4 style="margin: 0 0 1rem 0; font-size: 1.05rem; color: #1e293b; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.5rem;">بيانات وحالات العداد الكاملة (قبل وبعد القراءة)</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem; border: 1px solid #cbd5e1;">
+                            <tbody id="ccd-diag-tbody-1">
+                                <tr><td style="padding: 1rem; text-align: center; color: #94a3b8;">اقرأ الكارت واختر عداداً لعرض التفاصيل</td></tr>
+                            </tbody>
+                        </table>
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem; border: 1px solid #cbd5e1;">
+                            <tbody id="ccd-diag-tbody-2">
+                                <tr><td style="padding: 1rem; text-align: center; color: #94a3b8;">اقرأ الكارت واختر عداداً لعرض التفاصيل</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
 
@@ -9210,8 +9367,57 @@
                         </div>
                     </div>
 
-                    <!-- تبويب سجل التلاعبات والأحداث -->
+                    <!-- تبويب سجل التلاعبات والأحداث الكامل (جداول MEEDCO الثلاثة + السجل العام) -->
                     <div id="ccd-tab-events" class="tab-content" style="display: none;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 1.25rem;">
+                            <div class="responsive-table">
+                                <h5 style="margin: 0 0 8px 0; color: #991b1b;">تلاعبات العداد السابقة</h5>
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>كود التلاعب</th>
+                                            <th>كود الفني</th>
+                                            <th>وقت التلاعب</th>
+                                            <th>وقت إزالة التلاعب</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ccd-prev-tampers-tbody">
+                                        <tr><td colspan="4" style="text-align: center; padding: 1.25rem; color: #94a3b8;">لا توجد تلاعبات سابقة</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="responsive-table">
+                                <h5 style="margin: 0 0 8px 0; color: #075985;">فنيين إزالة تلاعبات العداد</h5>
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>رقم الكارت</th>
+                                            <th>كود المسح</th>
+                                            <th>تسلسل المسح</th>
+                                            <th>وقت المسح</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ccd-removal-events-tbody">
+                                        <tr><td colspan="4" style="text-align: center; padding: 1.25rem; color: #94a3b8;">لا توجد عمليات مسح</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="responsive-table">
+                                <h5 style="margin: 0 0 8px 0; color: #334155;">إعداد الوقت للعداد</h5>
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>رقم الكارت</th>
+                                            <th>وقت الضبط</th>
+                                            <th>تسلسل الضبط</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ccd-time-adj-tbody">
+                                        <tr><td colspan="3" style="text-align: center; padding: 1.25rem; color: #94a3b8;">لا توجد عمليات ضبط وقت</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                         <div class="responsive-table">
                             <table>
                                 <thead>

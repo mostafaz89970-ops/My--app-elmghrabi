@@ -2061,31 +2061,36 @@ async function renewTechCollectCardLive(cardId = null, generationType = 'g1', ve
  * Get Diagnostic Control Card Details from MEEDCO API
  */
 async function getControlCardDetailsLive(detailId) {
-    const authToken = getActiveAuthToken();
-    return new Promise((resolve) => {
-        const req = https.request(`https://${MEEDCO_API_HOST}/Customer/getControlCardDetails/${detailId}`, {
-            method: 'GET',
-            rejectUnauthorized: false,
-            headers: {
-                'Authorization': 'Bearer ' + (authToken || ''),
-                'Accept': 'application/json',
-                'Origin': MEEDCO_APP_ORIGIN
-            }
-        }, (res) => {
-            let body = '';
-            res.on('data', c => body += c);
-            res.on('end', () => {
-                try {
-                    const parsed = JSON.parse(body);
-                    resolve(parsed);
-                } catch(e) {
-                    resolve({ status: 500, message: 'استجابة غير صالحة من السيرفر' });
-                }
-            });
-        });
-        req.on('error', (e) => resolve({ status: 500, message: e.message }));
-        req.end();
-    });
+    if (!detailId) {
+        return { success: false, status: 400, message: 'معرف قراءة العداد غير متاح لجلب التفاصيل من MEEDCO.' };
+    }
+    try {
+        if (!getActiveAuthToken()) {
+            try { await ensureValidSession(true); } catch (_) {}
+        }
+        const res = await apiMeedcoRequest('/Customer/getControlCardDetails/' + encodeURIComponent(String(detailId).trim()), 'GET', null, false, 25000);
+        if (res && res.data) {
+            return {
+                success: true,
+                status: res.status || 200,
+                data: res.data,
+                message: res.message || 'تم جلب التفاصيل الكاملة للعداد من منظومة MEEDCO بنجاح.'
+            };
+        }
+        return {
+            success: false,
+            status: res?.status || 404,
+            data: null,
+            message: extractMeedcoErrorMessage(res, 'لم يتم العثور على تفاصيل إضافية لهذا العداد في منظومة MEEDCO.')
+        };
+    } catch (e) {
+        return {
+            success: false,
+            status: 500,
+            data: null,
+            message: 'تعذر جلب تفاصيل قراءة العداد من MEEDCO: ' + (e.message || e)
+        };
+    }
 }
 
 /**

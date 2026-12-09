@@ -60,6 +60,8 @@ interface Window {
 
     issueControlCard?: (params: any) => Promise<any>;
 
+    getControlCardDetails?: (detailId: string) => Promise<any>;
+
 }
 
 
@@ -31058,7 +31060,7 @@ const handlePrintJudicialControlDetails = () => {
 
             const batteryStatus = m.batteryStatus || m.batarryStatus || (m.batteryVoltage ? `${m.batteryVoltage} V` : '-');
 
-            const balanceText = m.balance != null ? `${m.balance} ج.م` : (m.remainingBalance != null ? `${m.remainingBalance} ج.م` : (m.totalActiveEnergy != null ? `${m.totalActiveEnergy} ك.و.س` : '-'));
+            const balanceText = m.balance != null ? `${m.balance} ج.م` : (m.remainingBalance != null ? `${m.remainingBalance} ج.م` : (m.totalActiveEnergy != null ? `${m.totalActiveEnergy} ك.و.س` : (m.relayStatus || m.openCoverStatus || '-')));
 
 
 
@@ -31672,201 +31674,295 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-    const showControlCardMeterDetails = (meter: any) => {
+    const formatControlCardTimestamp = (val: any): string => {
+        if (!val && val !== 0) return '-';
+        const s = String(val).trim();
+        if (!s || s === '-' || s === '0001-01-01T00:00:00') return '-';
+        const d = new Date(s);
+        if (!isNaN(d.getTime()) && /^\d{4}-\d{2}-\d{2}/.test(s)) {
+            const dd = String(d.getDate()).padStart(2, '0');
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const yyyy = d.getFullYear();
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mi = String(d.getMinutes()).padStart(2, '0');
+            const ss = String(d.getSeconds()).padStart(2, '0');
+            return `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`;
+        }
+        return s;
+    };
 
-        const meterNum = meter.meterNumber || meter.meterId || meter.chassisNumber || meter.meterChassis || '-';
+    const formatDiagBadgeCell = (val: any): string => {
+        if (val === null || val === undefined || String(val).trim() === '') return '-';
+        const text = String(val).trim();
+        const isDanger = /نعم|تلاعب|مفتوح|تالف|مرتفع|فقد|سقوط|مفصول|تحذير|خطأ|غير\s*سليم/i.test(text);
+        const isSafe = /سليم|طبيعي|آمن|مغلق|متصل|لا\s*يوجد|مقروء/i.test(text);
+        const style = isDanger
+            ? 'color:#b91c1c; font-weight:700; background:#fef2f2; padding:2px 8px; border-radius:6px; display:inline-block;'
+            : (isSafe ? 'color:#15803d; font-weight:600;' : 'color:#0f172a; font-weight:600;');
+        return `<span style="${style}">${text}</span>`;
+    };
 
-        const custCode = meter.customerCode || meter.customerId || meter.subscriptionCode || '-';
+    const buildControlCardDiagnosticRows = (d: any, custData: any) => {
+        const makeRow = (label: string, value: any, rawHtml = false) => `
+            <tr style="border-bottom: 1px solid #e2e8f0;">
+                <th style="background: #f8fafc; padding: 7px 10px; text-align: right; color: #475569; font-weight: 600; width: 52%; border-left: 1px solid #e2e8f0;">${label}</th>
+                <td style="padding: 7px 10px; text-align: right;">${rawHtml ? value : formatDiagBadgeCell(value)}</td>
+            </tr>
+        `;
+        const col1 = [
+            makeRow('رقم العداد', d.meterId || d.meterNumber || custData.meterNumber || '-', true),
+            makeRow('نوع العداد', d.meterType || d.meterTypeName || custData.meterId || currentControlCardData?.meterTypeName || '-', true),
+            makeRow('الشركة المصنعة', d.manufacturerId ?? d.meterCompanyName ?? custData.meterCompanyName ?? currentControlCardData?.companyName ?? '-', true),
+            makeRow('كود النشاط', custData.activityCode ?? d.activityCode ?? '-', true),
+            makeRow('حالة العداد قبل القراءة', d.beforeMeterStatus),
+            makeRow('حالة العداد', d.meterStatus),
+            makeRow('حالة البطارية قبل القراءة', d.beforeBatarryStatus ?? d.beforeBatteryStatus),
+            makeRow('حالة البطارية', d.batarryStatus ?? d.batteryStatus),
+            makeRow('حالة الموصل قبل القراءة', d.beforeRelayStatus),
+            makeRow('حالة الموصل', d.relayStatus),
+            makeRow('تلف الموصل قبل القراءة', d.beforeRelayCondition),
+            makeRow('تلف الموصل', d.relayCondition),
+            makeRow('حالة غطاء العداد قبل القراءة', d.beforeOpenCoverStatus),
+            makeRow('حالة غطاء العداد', d.openCoverStatus)
+        ].join('');
 
-        
+        const col2 = [
+            makeRow('حالة غطاء الروزتة قبل القراءة', d.beforeOpenTerminalCoverStatus),
+            makeRow('حالة غطاء الروزتة', d.openTerminalCoverStatus),
+            makeRow('حالة عدم الاتزان قبل القراءة', d.beforeunBalanceStatus ?? d.beforeUnbalanceStatus),
+            makeRow('حالة عدم الاتزان', d.unbalanceStatus),
+            makeRow('حالة التيار العكسي قبل القراءة', d.beforeReverseCurrentStatus),
+            makeRow('حالة التيار العكسي', d.reverseCurrentStatus),
+            makeRow('حمل زائد قبل القراءة', d.beforeOverloadStatus),
+            makeRow('حمل زائد', d.overloadStatus),
+            makeRow('حالة الوقت الصديق قبل القراءة', d.beforeFriendlyTimeStatus),
+            makeRow('مرحلة الفقد قبل القراءة', d.beforeLostPhaseStatus),
+            makeRow('دفعات مرتفعة قبل القراءة', d.beforeHighCreditStatus),
+            makeRow('ديون مرتفعة قبل القراءة', d.beforeHighDebitStatus),
+            makeRow('تاريخ العداد', `<span style="font-family:monospace;">${formatControlCardTimestamp(d.currentMeterTimestamp || d.meterDateTime || d.timestamp)}</span>`, true)
+        ].join('');
 
-        const custName = meter.customerName || meter.name || '-';
-        const meterTime = meter.meterDateTime || meter.timestamp || meter.readTime || '-';
+        return { col1, col2 };
+    };
 
+    const renderMeedcoMeterEventsTables = (
+        meterEvents: any,
+        targets: {
+            prevBody: HTMLElement | null;
+            prevCount?: HTMLElement | null;
+            remBody: HTMLElement | null;
+            remCount?: HTMLElement | null;
+            adjBody: HTMLElement | null;
+            adjCount?: HTMLElement | null;
+        }
+    ) => {
+        const prevList: any[] = meterEvents?.previousMeterEvents || [];
+        const remList: any[] = meterEvents?.previousMeterRemovalEvents || [];
+        const adjList: any[] = meterEvents?.meterDateTimeAdjustments || [];
 
+        if (targets.prevCount) targets.prevCount.textContent = String(prevList.length);
+        if (targets.remCount) targets.remCount.textContent = String(remList.length);
+        if (targets.adjCount) targets.adjCount.textContent = String(adjList.length);
 
-        const meterNumEl = document.getElementById('cc-dlg-meter-number');
+        if (targets.prevBody) {
+            targets.prevBody.innerHTML = prevList.length === 0
+                ? '<tr><td colspan="4" style="padding: 14px; color: #94a3b8; text-align: center;">لا توجد تلاعبات سابقة مسجلة</td></tr>'
+                : prevList.map((ev: any) => `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-weight: 700; color: #dc2626;">${ev.previousMeterEventCode ?? '-'}</td>
+                        <td style="padding: 8px; font-family: monospace;">${ev.previousMeterEventRemovalTechnicianCode ?? '-'}</td>
+                        <td style="padding: 8px; font-family: monospace;">${formatControlCardTimestamp(ev.previousMeterEventTime)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${formatControlCardTimestamp(ev.previousMeterEventRemovalTime)}</td>
+                    </tr>
+                `).join('');
+        }
 
-        const custCodeEl = document.getElementById('cc-dlg-customer-code');
+        if (targets.remBody) {
+            targets.remBody.innerHTML = remList.length === 0
+                ? '<tr><td colspan="4" style="padding: 14px; color: #94a3b8; text-align: center;">لا توجد عمليات مسح تلاعبات مسجلة</td></tr>'
+                : remList.map((ev: any) => `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-family: monospace; font-weight: 600;">${ev.cardNumber ?? '-'}</td>
+                        <td style="padding: 8px;">${ev.eventCode ?? '-'}</td>
+                        <td style="padding: 8px; font-family: monospace;">${ev.eventSequence ?? '-'}</td>
+                        <td style="padding: 8px; font-family: monospace;">${formatControlCardTimestamp(ev.eventDateTime)}</td>
+                    </tr>
+                `).join('');
+        }
 
-        const custNameEl = document.getElementById('cc-dlg-customer-name');
+        if (targets.adjBody) {
+            targets.adjBody.innerHTML = adjList.length === 0
+                ? '<tr><td colspan="3" style="padding: 14px; color: #94a3b8; text-align: center;">لا توجد عمليات ضبط وقت مسجلة</td></tr>'
+                : adjList.map((ev: any) => `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-family: monospace; font-weight: 600;">${ev.cardNumber ?? '-'}</td>
+                        <td style="padding: 8px; font-family: monospace;">${formatControlCardTimestamp(ev.eventDateTime)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${ev.eventSequence ?? '-'}</td>
+                    </tr>
+                `).join('');
+        }
+    };
 
-        const meterTimeEl = document.getElementById('cc-dlg-meter-time');
+    const fetchControlCardFullMeterDetail = async (meter: any): Promise<any> => {
+        if (!meter) return null;
+        if (meter._fullDetails) return meter._fullDetails;
+        const detailId = meter.id;
+        if (!detailId) return meter;
 
+        try {
+            let res: any = null;
+            if (window.getControlCardDetails) {
+                res = await window.getControlCardDetails(String(detailId));
+            } else {
+                const r = await fetch(`http://127.0.0.1:5002/api/control-card/details/${encodeURIComponent(String(detailId))}`);
+                if (r.ok) res = await r.json();
+            }
+            const payload = res?.data && typeof res.data === 'object' ? res.data : (res && (res.customerData || res.meterEvents || res.meterId) ? res : null);
+            if (payload) {
+                const merged = { ...meter, ...payload, _liveFetched: true };
+                meter._fullDetails = merged;
+                return merged;
+            }
+        } catch (err) {
+            console.warn('[ControlCardDetails] Could not fetch full meter details:', err);
+        }
+        return meter;
+    };
 
+    let activeModalControlMeter: any = null;
 
-        if (meterNumEl) meterNumEl.textContent = meterNum;
+    const populateControlCardDetailsDialog = (d: any) => {
+        const custData = d?.customerData || {};
+        const meterNum = d.meterNumber || d.meterId || custData.meterNumber || d.chassisNumber || d.meterChassis || '-';
+        const custCode = custData.code || d.customerCode || d.customerId || d.subscriptionCode || '-';
+        const custName = custData.name || d.customerName || d.name || '-';
+        const meterTime = formatControlCardTimestamp(d.currentMeterTimestamp || d.meterDateTime || d.timestamp || d.readTime);
 
-        if (custCodeEl) custCodeEl.textContent = custCode;
+        const setEl = (id: string, val: any) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = (val !== null && val !== undefined && String(val).trim() !== '') ? String(val) : '-';
+        };
 
-        if (custNameEl) custNameEl.textContent = custName;
-
-        if (meterTimeEl) meterTimeEl.textContent = meterTime;
-
-
+        setEl('cc-dlg-meter-number', meterNum);
+        setEl('cc-dlg-customer-code', custCode);
+        setEl('cc-dlg-customer-name', custName);
+        setEl('cc-dlg-meter-time', meterTime);
+        setEl('cc-dlg-activity', custData.activityName || d.activityName);
+        setEl('cc-dlg-account-number', custData.accountNumber || d.accountNumber);
+        setEl('cc-dlg-meter-company', custData.meterCompanyName || d.meterCompanyName || currentControlCardData?.companyName);
+        setEl('cc-dlg-meter-type', d.meterType || custData.meterId || d.meterTypeName || currentControlCardData?.meterTypeName);
+        setEl('cc-dlg-meter-model', custData.singleOrTipple || d.singleOrTipple);
+        setEl('cc-dlg-address', custData.address || d.address);
 
         // Badges
-
         const overloadEl = document.getElementById('cc-dlg-badge-overload');
-
         const friendlyEl = document.getElementById('cc-dlg-badge-friendly');
-
         const phaseEl = document.getElementById('cc-dlg-badge-phase');
-
         const tamperEl = document.getElementById('cc-dlg-badge-tamper');
 
-
-
+        const isOverload = Boolean(d.isOverload) || /نعم|زيادة|تجاوز/i.test(String(d.overloadStatus || d.beforeOverloadStatus || ''));
         if (overloadEl) {
-
-            const isOverload = Boolean(meter.isOverload);
-
-            overloadEl.textContent = isOverload ? 'زيادة الحمل: نعم (تجاوز)' : 'زيادة الحمل: طبيعي';
-
+            const ovText = d.overloadStatus || d.beforeOverloadStatus || (isOverload ? 'نعم (تجاوز)' : 'طبيعي');
+            overloadEl.textContent = `زيادة الحمل: ${ovText}`;
             overloadEl.style.backgroundColor = isOverload ? '#fee2e2' : '#f1f5f9';
-
             overloadEl.style.color = isOverload ? '#b91c1c' : '#475569';
-
             overloadEl.style.borderColor = isOverload ? '#fca5a5' : '#cbd5e1';
-
         }
 
-
-
+        const isFriendly = Boolean(d.isFriendlyTime) || /مفعل|نعم/i.test(String(d.beforeFriendlyTimeStatus || ''));
         if (friendlyEl) {
-
-            const isFriendly = Boolean(meter.isFriendlyTime);
-
-            friendlyEl.textContent = isFriendly ? 'الوقت الصديق: مفعل' : 'الوقت الصديق: غير مفعل';
-
+            const frText = d.beforeFriendlyTimeStatus || (isFriendly ? 'مفعل' : 'غير مفعل');
+            friendlyEl.textContent = `الوقت الصديق: ${frText}`;
             friendlyEl.style.backgroundColor = isFriendly ? '#e0f2fe' : '#f1f5f9';
-
             friendlyEl.style.color = isFriendly ? '#0369a1' : '#475569';
-
             friendlyEl.style.borderColor = isFriendly ? '#7dd3fc' : '#cbd5e1';
-
         }
 
-
-
+        const isPhaseLost = Boolean(d.isPhaseLost) || /نعم|فقد|سقوط/i.test(String(d.beforeLostPhaseStatus || ''));
         if (phaseEl) {
-
-            const isPhaseLost = Boolean(meter.isPhaseLost);
-
-            phaseEl.textContent = isPhaseLost ? 'سقوط فازة: نعم' : 'سقوط فازة: لا يوجد';
-
+            const phText = d.beforeLostPhaseStatus || (isPhaseLost ? 'نعم' : 'لا يوجد');
+            phaseEl.textContent = `سقوط فازة: ${phText}`;
             phaseEl.style.backgroundColor = isPhaseLost ? '#fee2e2' : '#f1f5f9';
-
             phaseEl.style.color = isPhaseLost ? '#b91c1c' : '#475569';
-
             phaseEl.style.borderColor = isPhaseLost ? '#fca5a5' : '#cbd5e1';
-
         }
 
-
-
+        const prevEvents = d?.meterEvents?.previousMeterEvents || [];
+        const hasTamper = Boolean(d.hasTamper) || prevEvents.length > 0 || /نعم|مفتوح|تلاعب/i.test(String(d.openCoverStatus || d.openTerminalCoverStatus || d.reverseCurrentStatus || ''));
         if (tamperEl) {
-
-            const hasTamper = Boolean(meter.hasTamper);
-
-            tamperEl.textContent = hasTamper ? 'تنبيه: يوجد تلاعب' : 'التلاعب: آمن';
-
+            tamperEl.textContent = hasTamper ? 'تنبيه: يوجد تلاعب / فتح غطاء' : 'التلاعب: آمن';
             tamperEl.style.backgroundColor = hasTamper ? '#fef2f2' : '#f0fdf4';
-
             tamperEl.style.color = hasTamper ? '#dc2626' : '#16a34a';
-
             tamperEl.style.borderColor = hasTamper ? '#f87171' : '#86efac';
-
         }
 
-
+        // Complete 26-field Diagnostic Tables (MEEDCO $et)
+        const { col1, col2 } = buildControlCardDiagnosticRows(d, custData);
+        const diag1 = document.getElementById('cc-dlg-diag-tbody-1');
+        const diag2 = document.getElementById('cc-dlg-diag-tbody-2');
+        if (diag1) diag1.innerHTML = col1;
+        if (diag2) diag2.innerHTML = col2;
 
         // Consumption & Balance
+        setEl('cc-dlg-balance', d.balance != null ? `${d.balance} ج.م` : (d.remainingBalance != null ? `${d.remainingBalance} ج.م` : '-'));
+        setEl('cc-dlg-remaining-power', d.remainingPower != null ? `${d.remainingPower} ك.و.س` : '-');
+        setEl('cc-dlg-total-kwh', d.totalActiveEnergy != null ? `${d.totalActiveEnergy} ك.و.س` : (d.totalKwh != null ? `${d.totalKwh} ك.و.س` : (d.totalPowerConsumption != null ? `${d.totalPowerConsumption} ك.و.س` : '-')));
+        setEl('cc-dlg-current-month-kwh', d.currentMonthEnergy != null ? `${d.currentMonthEnergy} ك.و.س` : '-');
+        setEl('cc-dlg-max-demand', d.maxDemand != null ? `${d.maxDemand} ك.و` : '-');
+        setEl('cc-dlg-battery', d.batteryVoltage ? `${d.batteryVoltage} V` : (d.batarryStatus || d.batteryStatus || '-'));
+        setEl('cc-dlg-relay-status', d.relayStatus || (d.isRelayClosed != null ? (d.isRelayClosed ? 'مغلق (متصل)' : 'مفتوح (مفصول)') : '-'));
 
-        const balEl = document.getElementById('cc-dlg-balance');
+        // MEEDCO 3 Events Tables
+        renderMeedcoMeterEventsTables(d.meterEvents, {
+            prevBody: document.getElementById('cc-dlg-prev-tampers-tbody'),
+            prevCount: document.getElementById('cc-dlg-prev-tampers-count'),
+            remBody: document.getElementById('cc-dlg-removal-events-tbody'),
+            remCount: document.getElementById('cc-dlg-removal-events-count'),
+            adjBody: document.getElementById('cc-dlg-time-adj-tbody'),
+            adjCount: document.getElementById('cc-dlg-time-adj-count')
+        });
 
-        const totalKwhEl = document.getElementById('cc-dlg-total-kwh');
-
-        const curKwhEl = document.getElementById('cc-dlg-current-month-kwh');
-
-        const maxDemEl = document.getElementById('cc-dlg-max-demand');
-
-        const batEl = document.getElementById('cc-dlg-battery');
-
-        const relayEl = document.getElementById('cc-dlg-relay-status');
-
-
-
-        if (balEl) balEl.textContent = meter.balance != null ? `${meter.balance} ج.م` : '-';
-
-        if (totalKwhEl) totalKwhEl.textContent = meter.totalActiveEnergy != null ? `${meter.totalActiveEnergy} ك.و.س` : (meter.totalKwh != null ? `${meter.totalKwh} ك.و.س` : '-');
-
-        if (curKwhEl) curKwhEl.textContent = meter.currentMonthEnergy != null ? `${meter.currentMonthEnergy} ك.و.س` : '-';
-
-        if (maxDemEl) maxDemEl.textContent = meter.maxDemand != null ? `${meter.maxDemand} ك.و` : '-';
-
-        if (batEl) batEl.textContent = meter.batteryVoltage ? `${meter.batteryVoltage} V` : (meter.batteryStatus || 'سليمة');
-
-        if (relayEl) relayEl.textContent = meter.relayStatus || (meter.isRelayClosed ? 'مغلق (متصل)' : 'مفتوح (مفصول)');
-
-
-
-        // Events
-
+        // Generic raw events (fallback)
         const eventsTbody = document.getElementById('cc-dlg-events-tbody');
-
         const eventsCountEl = document.getElementById('cc-dlg-events-count');
-
-        const events: any[] = meter.events || meter.tampers || [];
-
-
-
+        const eventsBox = document.getElementById('cc-dlg-generic-events-box');
+        const events: any[] = d.events || d.tampers || [];
         if (eventsCountEl) eventsCountEl.textContent = `${events.length} حدث`;
-
-
-
-        if (eventsTbody) {
-
-            if (events.length === 0) {
-
-                eventsTbody.innerHTML = `
-
-                    <tr>
-
-                        <td colspan="4" style="padding: 16px; text-align: center; color: #94a3b8;">لا توجد أحداث أو تلاعبات مسجلة بهذا العداد</td>
-
-                    </tr>
-
-                `;
-
-            } else {
-
-                eventsTbody.innerHTML = events.map((ev: any, i: number) => `
-
-                    <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                        <td style="padding: 8px;">${i + 1}</td>
-
-                        <td style="padding: 8px; font-weight: bold; color: #dc2626;">${ev.typeName || ev.type || 'تلاعب غير محدد'}</td>
-
-                        <td style="padding: 8px; font-family: monospace;">${ev.dateTime || ev.timestamp || '-'}</td>
-
-                        <td style="padding: 8px;">${ev.description || ev.details || '-'}</td>
-
-                    </tr>
-
-                `).join('');
-
-            }
-
+        if (eventsBox) {
+            eventsBox.style.display = events.length > 0 ? 'block' : 'none';
         }
+        if (eventsTbody && events.length > 0) {
+            eventsTbody.innerHTML = events.map((ev: any, i: number) => `
+                <tr style="border-bottom: 1px solid #f1f5f9;">
+                    <td style="padding: 8px;">${i + 1}</td>
+                    <td style="padding: 8px; font-weight: bold; color: #dc2626;">${ev.typeName || ev.type || ev.eventCode || 'تلاعب غير محدد'}</td>
+                    <td style="padding: 8px; font-family: monospace;">${formatControlCardTimestamp(ev.dateTime || ev.timestamp || ev.eventTime)}</td>
+                    <td style="padding: 8px;">${ev.description || ev.details || '-'}</td>
+                </tr>
+            `).join('');
+        }
+    };
 
+    const showControlCardMeterDetails = async (meter: any) => {
+        activeModalControlMeter = meter;
+        selectedControlMeterDetail = meter;
 
+        populateControlCardDetailsDialog(meter._fullDetails || meter);
 
         const dialog = document.getElementById('control-card-meter-details-dialog');
-
         if (dialog) dialog.hidden = false;
 
+        if (!meter?._fullDetails && meter?.id) {
+            const loadingEl = document.getElementById('cc-dlg-loading');
+            if (loadingEl) loadingEl.style.display = 'flex';
+            const full = await fetchControlCardFullMeterDetail(meter);
+            if (loadingEl) loadingEl.style.display = 'none';
+            if (full && activeModalControlMeter === meter) {
+                activeModalControlMeter = full;
+                selectedControlMeterDetail = full;
+                populateControlCardDetailsDialog(full);
+            }
+        }
     };
 
 
@@ -32911,7 +33007,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-    const renderControlCardDetailsSection = (meter: any = null) => {
+    const renderControlCardDetailsSection = async (meter: any = null) => {
         const meterSelect = document.getElementById('select-detail-meter') as HTMLSelectElement | null;
         const availableMeters: any[] = [];
 
@@ -32926,10 +33022,10 @@ const handlePrintJudicialControlDetails = () => {
             availableMeters.forEach((am: any) => {
                 const opt = document.createElement('option');
                 const mNum = am.meterNumber || am.meterId || am.chassisNumber || am.meterChassisNumber || '-';
-                const cName = am.customerName || am.name || am.subscriberName || '';
+                const cName = am.customerName || am.name || am.subscriberName || am.customerId || '';
                 const src = am._source ? (' [' + am._source + ']') : '';
                 opt.value = mNum;
-                opt.textContent = 'عداد رقم ' + mNum + ' - ' + cName + src;
+                opt.textContent = 'عداد رقم ' + mNum + (cName ? ' - ' + cName : '') + src;
                 meterSelect.appendChild(opt);
             });
         }
@@ -32945,192 +33041,129 @@ const handlePrintJudicialControlDetails = () => {
             meterSelect.value = currentMNum;
         }
 
-
-
-        const custCodeEl = document.getElementById('ccd-cust-code');
-
-        const meterNumEl = document.getElementById('ccd-meter-number');
-
-        const custNameEl = document.getElementById('ccd-cust-name');
-
-        const addressEl = document.getElementById('ccd-address');
-
-        const activityEl = document.getElementById('ccd-activity');
-
-        const meterTypeEl = document.getElementById('ccd-meter-type');
-
-        const remBalEl = document.getElementById('ccd-remaining-balance');
-
-        const remPowEl = document.getElementById('ccd-remaining-power');
-
-        const totRechargeEl = document.getElementById('ccd-total-recharge');
-
-        const totConsEl = document.getElementById('ccd-total-consumption');
+        const setField = (id: string, val: any) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = (val !== null && val !== undefined && String(val).trim() !== '') ? String(val) : '-';
+        };
 
         const badgeEl = document.getElementById('ccd-meter-status-badge');
 
-
-
         if (m) {
+            const d = m._fullDetails || m;
+            const custData = d.customerData || {};
+            const meterNum = custData.meterNumber || d.meterNumber || d.meterId || d.chassisNumber || '-';
+            const custCode = custData.code || d.customerCode || d.customerId || d.subscriptionCode || '-';
 
-            const meterNum = m.meterNumber || m.meterId || m.chassisNumber || '-';
+            setField('ccd-cust-code', custCode);
+            setField('ccd-meter-number', meterNum);
+            setField('ccd-cust-name', custData.name || d.customerName || d.name);
+            setField('ccd-address', custData.address || d.address);
+            setField('ccd-activity', custData.activityName || d.activityName);
+            setField('ccd-meter-type', d.meterType || custData.meterId || d.meterTypeName || currentControlCardData?.meterTypeName);
+            setField('ccd-account-number', custData.accountNumber || d.accountNumber);
+            setField('ccd-meter-company', custData.meterCompanyName || d.meterCompanyName || currentControlCardData?.companyName);
+            setField('ccd-single-triple', custData.singleOrTipple || d.singleOrTipple);
+            setField('ccd-activity-code', custData.activityCode ?? d.activityCode);
+            setField('ccd-meter-timestamp', formatControlCardTimestamp(d.currentMeterTimestamp || d.meterDateTime || d.timestamp));
 
-            const custCode = m.customerCode || m.customerId || m.subscriptionCode || '-';
+            setField('ccd-remaining-balance', d.remainingBalance != null ? `${d.remainingBalance} ج.م` : (d.balance != null ? `${d.balance} ج.م` : '-'));
+            setField('ccd-remaining-power', d.remainingPower != null ? `${d.remainingPower} ك.و.س` : '-');
+            setField('ccd-total-recharge', d.totalRechargeAmountOnMeter != null ? `${d.totalRechargeAmountOnMeter} ج.م` : '-');
+            setField('ccd-total-consumption', d.totalPowerConsumption != null ? `${d.totalPowerConsumption} ك.و.س` : (d.totalActiveEnergy != null ? `${d.totalActiveEnergy} ك.و.س` : '-'));
 
-            if (custCodeEl) custCodeEl.textContent = custCode;
-
-            if (meterNumEl) meterNumEl.textContent = meterNum;
-
-            if (custNameEl) custNameEl.textContent = m.customerName || m.name || '-';
-
-            if (addressEl) addressEl.textContent = m.address || '-';
-
-            if (activityEl) activityEl.textContent = m.activityName || '-';
-
-            if (meterTypeEl) meterTypeEl.textContent = m.meterTypeName || currentControlCardData?.meterTypeName || '-';
-
-            if (remBalEl) remBalEl.textContent = m.remainingBalance != null ? `${m.remainingBalance} ج.م` : (m.balance != null ? `${m.balance} ج.م` : '-');
-
-            if (remPowEl) remPowEl.textContent = m.remainingPower != null ? `${m.remainingPower} ك.و.س` : '-';
-
-            if (totRechargeEl) totRechargeEl.textContent = m.totalRechargeAmountOnMeter != null ? `${m.totalRechargeAmountOnMeter} ج.م` : '-';
-
-            if (totConsEl) totConsEl.textContent = m.totalPowerConsumption != null ? `${m.totalPowerConsumption} ك.و.س` : (m.totalActiveEnergy != null ? `${m.totalActiveEnergy} ك.و.س` : '-');
-
-
-
+            const prevEvents = d?.meterEvents?.previousMeterEvents || [];
+            const hasIssue = Boolean(d.hasTamper) || prevEvents.length > 0 || /تلاعب|نعم|مفتوح|تالف/i.test(String(d.meterStatus || ''));
             if (badgeEl) {
-
-                if (m.hasTamper) {
-
-                    badgeEl.textContent = 'يوجد تلاعب';
-
+                if (hasIssue) {
+                    badgeEl.textContent = d.meterStatus || 'يوجد تلاعب / تنبيه';
                     badgeEl.style.backgroundColor = '#fee2e2';
-
                     badgeEl.style.color = '#dc2626';
-
                 } else {
-
-                    badgeEl.textContent = 'حالة سليمة';
-
+                    badgeEl.textContent = d.meterStatus || 'حالة سليمة';
                     badgeEl.style.backgroundColor = '#dcfce7';
-
                     badgeEl.style.color = '#15803d';
-
                 }
-
             }
 
+            // Populate 26-field Diagnostic Tables
+            const { col1, col2 } = buildControlCardDiagnosticRows(d, custData);
+            const diag1 = document.getElementById('ccd-diag-tbody-1');
+            const diag2 = document.getElementById('ccd-diag-tbody-2');
+            if (diag1) diag1.innerHTML = col1;
+            if (diag2) diag2.innerHTML = col2;
 
+            // Populate MEEDCO 3 Events Tables
+            renderMeedcoMeterEventsTables(d.meterEvents, {
+                prevBody: document.getElementById('ccd-prev-tampers-tbody'),
+                remBody: document.getElementById('ccd-removal-events-tbody'),
+                adjBody: document.getElementById('ccd-time-adj-tbody')
+            });
 
             // Monthly consumption
-
             const monthlyTbody = document.getElementById('ccd-monthly-tbody');
-
-            const monthlyList: any[] = m.monthlyConsumption || m.previousMonthlyActiveConsumption || [];
-
+            const monthlyList: any[] = d.monthlyConsumption || d.previousMonthlyActiveConsumption || [];
             if (monthlyTbody) {
-
                 if (monthlyList.length === 0) {
-
                     monthlyTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 1.5rem; color: #94a3b8;">لا توجد سجلات استهلاك شهري على الكارت</td></tr>';
-
                 } else {
-
                     monthlyTbody.innerHTML = monthlyList.map((item: any) => `
-
                         <tr>
-
                             <td>${item.month || item.date || '-'}</td>
-
                             <td>${item.activeEnergy || item.power || '-'}</td>
-
                             <td>${item.reactiveEnergy || '-'}</td>
-
                             <td style="color: #059669; font-weight: 600;">${item.amount || item.value || '-'} ج.م</td>
-
                         </tr>
-
                     `).join('');
-
                 }
-
             }
 
-
-
-            // Events
-
+            // Events generic fallback
             const eventsTbody = document.getElementById('ccd-events-tbody');
-
-            const eventsList: any[] = m.events || m.tampers || m.meterEvents || [];
-
+            const eventsList: any[] = d.events || d.tampers || (Array.isArray(d.meterEvents) ? d.meterEvents : []) || [];
             if (eventsTbody) {
-
                 if (eventsList.length === 0) {
-
-                    eventsTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 1.5rem; color: #94a3b8;">لا توجد تلاعبات أو أحداث مسجلة</td></tr>';
-
+                    eventsTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 1.5rem; color: #94a3b8;">لا توجد تلاعبات أو أحداث عامة إضافية</td></tr>';
                 } else {
-
                     eventsTbody.innerHTML = eventsList.map((ev: any) => `
-
                         <tr>
-
                             <td style="font-weight: 600; color: #dc2626;">${ev.eventCode || ev.code || 'تلاعب روزتة / غطاء'}</td>
-
-                            <td>${ev.eventTime || ev.timestamp || '-'}</td>
-
+                            <td>${formatControlCardTimestamp(ev.eventTime || ev.timestamp)}</td>
                             <td>${ev.technicianCode || ev.removalTechnicianCode || '-'}</td>
-
-                            <td>${ev.removalTime || '-'}</td>
-
+                            <td>${formatControlCardTimestamp(ev.removalTime)}</td>
                         </tr>
-
                     `).join('');
-
                 }
-
             }
-
-
 
             // Cards log
-
             const cardsTbody = document.getElementById('ccd-cards-tbody');
-
-            const cardsList: any[] = m.cardTransactions || m.cardsHistory || [];
-
+            const cardsList: any[] = d.cardTransactions || d.cardsHistory || [];
             if (cardsTbody) {
-
                 if (cardsList.length === 0) {
-
                     cardsTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 1.5rem; color: #94a3b8;">لا توجد عمليات كروت سابقة على هذا العداد</td></tr>';
-
                 } else {
-
                     cardsTbody.innerHTML = cardsList.map((c: any) => `
-
                         <tr>
-
                             <td style="font-family: monospace;">${c.cardNumber || c.cardId || '-'}</td>
-
                             <td>${c.operationName || c.eventCode || 'شحن / قراءة'}</td>
-
                             <td>${c.sequence || c.eventSequence || '-'}</td>
-
-                            <td>${c.dateTime || c.eventDateTime || '-'}</td>
-
+                            <td>${formatControlCardTimestamp(c.dateTime || c.eventDateTime)}</td>
                         </tr>
-
                     `).join('');
-
                 }
-
             }
 
+            // Live fetch from MEEDCO if id exists and not yet loaded
+            if (m.id && !m._fullDetails && !m._fetchingDetails) {
+                m._fetchingDetails = true;
+                const full = await fetchControlCardFullMeterDetail(m);
+                m._fetchingDetails = false;
+                if (full && full !== m && selectedControlMeterDetail === m) {
+                    selectedControlMeterDetail = full;
+                    renderControlCardDetailsSection(full);
+                }
+            }
         }
-
     };
 
 
@@ -67775,6 +67808,15 @@ const setupOrgHierarchyEvents = () => {
 
             if (dlg) dlg.hidden = true;
 
+        });
+
+        document.getElementById('btn-cc-dlg-open-full-page')?.addEventListener('click', () => {
+            const dlg = document.getElementById('control-card-meter-details-dialog');
+            if (dlg) dlg.hidden = true;
+            if (activeModalControlMeter) {
+                selectedControlMeterDetail = activeModalControlMeter;
+            }
+            navigateToSection('control-card-details');
         });
 
         document.getElementById('control-card-meter-details-close-x')?.addEventListener('click', () => {

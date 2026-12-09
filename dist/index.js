@@ -19638,7 +19638,7 @@ const updateControlCardUI = (cardData) => {
         const custName = m.customerName || m.name || '-';
         const meterStatus = m.status || m.meterStatus || (m.hasTamper ? '<span style="color:#dc2626;">تلاعب</span>' : '<span style="color:#16a34a;">سليم</span>');
         const batteryStatus = m.batteryStatus || m.batarryStatus || (m.batteryVoltage ? `${m.batteryVoltage} V` : '-');
-        const balanceText = m.balance != null ? `${m.balance} ج.م` : (m.remainingBalance != null ? `${m.remainingBalance} ج.م` : (m.totalActiveEnergy != null ? `${m.totalActiveEnergy} ك.و.س` : '-'));
+        const balanceText = m.balance != null ? `${m.balance} ج.م` : (m.remainingBalance != null ? `${m.remainingBalance} ج.م` : (m.totalActiveEnergy != null ? `${m.totalActiveEnergy} ك.و.س` : (m.relayStatus || m.openCoverStatus || '-')));
         return `
 
                 <tr>
@@ -20116,114 +20116,287 @@ const handleRenewControlCard = async (explicitVendorCode) => {
         }
     }
 };
-const showControlCardMeterDetails = (meter) => {
-    const meterNum = meter.meterNumber || meter.meterId || meter.chassisNumber || meter.meterChassis || '-';
-    const custCode = meter.customerCode || meter.customerId || meter.subscriptionCode || '-';
-    const custName = meter.customerName || meter.name || '-';
-    const meterTime = meter.meterDateTime || meter.timestamp || meter.readTime || '-';
-    const meterNumEl = document.getElementById('cc-dlg-meter-number');
-    const custCodeEl = document.getElementById('cc-dlg-customer-code');
-    const custNameEl = document.getElementById('cc-dlg-customer-name');
-    const meterTimeEl = document.getElementById('cc-dlg-meter-time');
-    if (meterNumEl)
-        meterNumEl.textContent = meterNum;
-    if (custCodeEl)
-        custCodeEl.textContent = custCode;
-    if (custNameEl)
-        custNameEl.textContent = custName;
-    if (meterTimeEl)
-        meterTimeEl.textContent = meterTime;
+const formatControlCardTimestamp = (val) => {
+    if (!val && val !== 0)
+        return '-';
+    const s = String(val).trim();
+    if (!s || s === '-' || s === '0001-01-01T00:00:00')
+        return '-';
+    const d = new Date(s);
+    if (!isNaN(d.getTime()) && /^\d{4}-\d{2}-\d{2}/.test(s)) {
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mi = String(d.getMinutes()).padStart(2, '0');
+        const ss = String(d.getSeconds()).padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`;
+    }
+    return s;
+};
+const formatDiagBadgeCell = (val) => {
+    if (val === null || val === undefined || String(val).trim() === '')
+        return '-';
+    const text = String(val).trim();
+    const isDanger = /نعم|تلاعب|مفتوح|تالف|مرتفع|فقد|سقوط|مفصول|تحذير|خطأ|غير\s*سليم/i.test(text);
+    const isSafe = /سليم|طبيعي|آمن|مغلق|متصل|لا\s*يوجد|مقروء/i.test(text);
+    const style = isDanger
+        ? 'color:#b91c1c; font-weight:700; background:#fef2f2; padding:2px 8px; border-radius:6px; display:inline-block;'
+        : (isSafe ? 'color:#15803d; font-weight:600;' : 'color:#0f172a; font-weight:600;');
+    return `<span style="${style}">${text}</span>`;
+};
+const buildControlCardDiagnosticRows = (d, custData) => {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j;
+    const makeRow = (label, value, rawHtml = false) => `
+            <tr style="border-bottom: 1px solid #e2e8f0;">
+                <th style="background: #f8fafc; padding: 7px 10px; text-align: right; color: #475569; font-weight: 600; width: 52%; border-left: 1px solid #e2e8f0;">${label}</th>
+                <td style="padding: 7px 10px; text-align: right;">${rawHtml ? value : formatDiagBadgeCell(value)}</td>
+            </tr>
+        `;
+    const col1 = [
+        makeRow('رقم العداد', d.meterId || d.meterNumber || custData.meterNumber || '-', true),
+        makeRow('نوع العداد', d.meterType || d.meterTypeName || custData.meterId || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.meterTypeName) || '-', true),
+        makeRow('الشركة المصنعة', (_d = (_c = (_b = (_a = d.manufacturerId) !== null && _a !== void 0 ? _a : d.meterCompanyName) !== null && _b !== void 0 ? _b : custData.meterCompanyName) !== null && _c !== void 0 ? _c : currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.companyName) !== null && _d !== void 0 ? _d : '-', true),
+        makeRow('كود النشاط', (_f = (_e = custData.activityCode) !== null && _e !== void 0 ? _e : d.activityCode) !== null && _f !== void 0 ? _f : '-', true),
+        makeRow('حالة العداد قبل القراءة', d.beforeMeterStatus),
+        makeRow('حالة العداد', d.meterStatus),
+        makeRow('حالة البطارية قبل القراءة', (_g = d.beforeBatarryStatus) !== null && _g !== void 0 ? _g : d.beforeBatteryStatus),
+        makeRow('حالة البطارية', (_h = d.batarryStatus) !== null && _h !== void 0 ? _h : d.batteryStatus),
+        makeRow('حالة الموصل قبل القراءة', d.beforeRelayStatus),
+        makeRow('حالة الموصل', d.relayStatus),
+        makeRow('تلف الموصل قبل القراءة', d.beforeRelayCondition),
+        makeRow('تلف الموصل', d.relayCondition),
+        makeRow('حالة غطاء العداد قبل القراءة', d.beforeOpenCoverStatus),
+        makeRow('حالة غطاء العداد', d.openCoverStatus)
+    ].join('');
+    const col2 = [
+        makeRow('حالة غطاء الروزتة قبل القراءة', d.beforeOpenTerminalCoverStatus),
+        makeRow('حالة غطاء الروزتة', d.openTerminalCoverStatus),
+        makeRow('حالة عدم الاتزان قبل القراءة', (_j = d.beforeunBalanceStatus) !== null && _j !== void 0 ? _j : d.beforeUnbalanceStatus),
+        makeRow('حالة عدم الاتزان', d.unbalanceStatus),
+        makeRow('حالة التيار العكسي قبل القراءة', d.beforeReverseCurrentStatus),
+        makeRow('حالة التيار العكسي', d.reverseCurrentStatus),
+        makeRow('حمل زائد قبل القراءة', d.beforeOverloadStatus),
+        makeRow('حمل زائد', d.overloadStatus),
+        makeRow('حالة الوقت الصديق قبل القراءة', d.beforeFriendlyTimeStatus),
+        makeRow('مرحلة الفقد قبل القراءة', d.beforeLostPhaseStatus),
+        makeRow('دفعات مرتفعة قبل القراءة', d.beforeHighCreditStatus),
+        makeRow('ديون مرتفعة قبل القراءة', d.beforeHighDebitStatus),
+        makeRow('تاريخ العداد', `<span style="font-family:monospace;">${formatControlCardTimestamp(d.currentMeterTimestamp || d.meterDateTime || d.timestamp)}</span>`, true)
+    ].join('');
+    return { col1, col2 };
+};
+const renderMeedcoMeterEventsTables = (meterEvents, targets) => {
+    const prevList = (meterEvents === null || meterEvents === void 0 ? void 0 : meterEvents.previousMeterEvents) || [];
+    const remList = (meterEvents === null || meterEvents === void 0 ? void 0 : meterEvents.previousMeterRemovalEvents) || [];
+    const adjList = (meterEvents === null || meterEvents === void 0 ? void 0 : meterEvents.meterDateTimeAdjustments) || [];
+    if (targets.prevCount)
+        targets.prevCount.textContent = String(prevList.length);
+    if (targets.remCount)
+        targets.remCount.textContent = String(remList.length);
+    if (targets.adjCount)
+        targets.adjCount.textContent = String(adjList.length);
+    if (targets.prevBody) {
+        targets.prevBody.innerHTML = prevList.length === 0
+            ? '<tr><td colspan="4" style="padding: 14px; color: #94a3b8; text-align: center;">لا توجد تلاعبات سابقة مسجلة</td></tr>'
+            : prevList.map((ev) => {
+                var _a, _b;
+                return `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-weight: 700; color: #dc2626;">${(_a = ev.previousMeterEventCode) !== null && _a !== void 0 ? _a : '-'}</td>
+                        <td style="padding: 8px; font-family: monospace;">${(_b = ev.previousMeterEventRemovalTechnicianCode) !== null && _b !== void 0 ? _b : '-'}</td>
+                        <td style="padding: 8px; font-family: monospace;">${formatControlCardTimestamp(ev.previousMeterEventTime)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${formatControlCardTimestamp(ev.previousMeterEventRemovalTime)}</td>
+                    </tr>
+                `;
+            }).join('');
+    }
+    if (targets.remBody) {
+        targets.remBody.innerHTML = remList.length === 0
+            ? '<tr><td colspan="4" style="padding: 14px; color: #94a3b8; text-align: center;">لا توجد عمليات مسح تلاعبات مسجلة</td></tr>'
+            : remList.map((ev) => {
+                var _a, _b, _c;
+                return `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-family: monospace; font-weight: 600;">${(_a = ev.cardNumber) !== null && _a !== void 0 ? _a : '-'}</td>
+                        <td style="padding: 8px;">${(_b = ev.eventCode) !== null && _b !== void 0 ? _b : '-'}</td>
+                        <td style="padding: 8px; font-family: monospace;">${(_c = ev.eventSequence) !== null && _c !== void 0 ? _c : '-'}</td>
+                        <td style="padding: 8px; font-family: monospace;">${formatControlCardTimestamp(ev.eventDateTime)}</td>
+                    </tr>
+                `;
+            }).join('');
+    }
+    if (targets.adjBody) {
+        targets.adjBody.innerHTML = adjList.length === 0
+            ? '<tr><td colspan="3" style="padding: 14px; color: #94a3b8; text-align: center;">لا توجد عمليات ضبط وقت مسجلة</td></tr>'
+            : adjList.map((ev) => {
+                var _a, _b;
+                return `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 8px; font-family: monospace; font-weight: 600;">${(_a = ev.cardNumber) !== null && _a !== void 0 ? _a : '-'}</td>
+                        <td style="padding: 8px; font-family: monospace;">${formatControlCardTimestamp(ev.eventDateTime)}</td>
+                        <td style="padding: 8px; font-family: monospace;">${(_b = ev.eventSequence) !== null && _b !== void 0 ? _b : '-'}</td>
+                    </tr>
+                `;
+            }).join('');
+    }
+};
+const fetchControlCardFullMeterDetail = async (meter) => {
+    if (!meter)
+        return null;
+    if (meter._fullDetails)
+        return meter._fullDetails;
+    const detailId = meter.id;
+    if (!detailId)
+        return meter;
+    try {
+        let res = null;
+        if (window.getControlCardDetails) {
+            res = await window.getControlCardDetails(String(detailId));
+        }
+        else {
+            const r = await fetch(`http://127.0.0.1:5002/api/control-card/details/${encodeURIComponent(String(detailId))}`);
+            if (r.ok)
+                res = await r.json();
+        }
+        const payload = (res === null || res === void 0 ? void 0 : res.data) && typeof res.data === 'object' ? res.data : (res && (res.customerData || res.meterEvents || res.meterId) ? res : null);
+        if (payload) {
+            const merged = Object.assign(Object.assign(Object.assign({}, meter), payload), { _liveFetched: true });
+            meter._fullDetails = merged;
+            return merged;
+        }
+    }
+    catch (err) {
+        console.warn('[ControlCardDetails] Could not fetch full meter details:', err);
+    }
+    return meter;
+};
+let activeModalControlMeter = null;
+const populateControlCardDetailsDialog = (d) => {
+    var _a;
+    const custData = (d === null || d === void 0 ? void 0 : d.customerData) || {};
+    const meterNum = d.meterNumber || d.meterId || custData.meterNumber || d.chassisNumber || d.meterChassis || '-';
+    const custCode = custData.code || d.customerCode || d.customerId || d.subscriptionCode || '-';
+    const custName = custData.name || d.customerName || d.name || '-';
+    const meterTime = formatControlCardTimestamp(d.currentMeterTimestamp || d.meterDateTime || d.timestamp || d.readTime);
+    const setEl = (id, val) => {
+        const el = document.getElementById(id);
+        if (el)
+            el.textContent = (val !== null && val !== undefined && String(val).trim() !== '') ? String(val) : '-';
+    };
+    setEl('cc-dlg-meter-number', meterNum);
+    setEl('cc-dlg-customer-code', custCode);
+    setEl('cc-dlg-customer-name', custName);
+    setEl('cc-dlg-meter-time', meterTime);
+    setEl('cc-dlg-activity', custData.activityName || d.activityName);
+    setEl('cc-dlg-account-number', custData.accountNumber || d.accountNumber);
+    setEl('cc-dlg-meter-company', custData.meterCompanyName || d.meterCompanyName || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.companyName));
+    setEl('cc-dlg-meter-type', d.meterType || custData.meterId || d.meterTypeName || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.meterTypeName));
+    setEl('cc-dlg-meter-model', custData.singleOrTipple || d.singleOrTipple);
+    setEl('cc-dlg-address', custData.address || d.address);
     // Badges
     const overloadEl = document.getElementById('cc-dlg-badge-overload');
     const friendlyEl = document.getElementById('cc-dlg-badge-friendly');
     const phaseEl = document.getElementById('cc-dlg-badge-phase');
     const tamperEl = document.getElementById('cc-dlg-badge-tamper');
+    const isOverload = Boolean(d.isOverload) || /نعم|زيادة|تجاوز/i.test(String(d.overloadStatus || d.beforeOverloadStatus || ''));
     if (overloadEl) {
-        const isOverload = Boolean(meter.isOverload);
-        overloadEl.textContent = isOverload ? 'زيادة الحمل: نعم (تجاوز)' : 'زيادة الحمل: طبيعي';
+        const ovText = d.overloadStatus || d.beforeOverloadStatus || (isOverload ? 'نعم (تجاوز)' : 'طبيعي');
+        overloadEl.textContent = `زيادة الحمل: ${ovText}`;
         overloadEl.style.backgroundColor = isOverload ? '#fee2e2' : '#f1f5f9';
         overloadEl.style.color = isOverload ? '#b91c1c' : '#475569';
         overloadEl.style.borderColor = isOverload ? '#fca5a5' : '#cbd5e1';
     }
+    const isFriendly = Boolean(d.isFriendlyTime) || /مفعل|نعم/i.test(String(d.beforeFriendlyTimeStatus || ''));
     if (friendlyEl) {
-        const isFriendly = Boolean(meter.isFriendlyTime);
-        friendlyEl.textContent = isFriendly ? 'الوقت الصديق: مفعل' : 'الوقت الصديق: غير مفعل';
+        const frText = d.beforeFriendlyTimeStatus || (isFriendly ? 'مفعل' : 'غير مفعل');
+        friendlyEl.textContent = `الوقت الصديق: ${frText}`;
         friendlyEl.style.backgroundColor = isFriendly ? '#e0f2fe' : '#f1f5f9';
         friendlyEl.style.color = isFriendly ? '#0369a1' : '#475569';
         friendlyEl.style.borderColor = isFriendly ? '#7dd3fc' : '#cbd5e1';
     }
+    const isPhaseLost = Boolean(d.isPhaseLost) || /نعم|فقد|سقوط/i.test(String(d.beforeLostPhaseStatus || ''));
     if (phaseEl) {
-        const isPhaseLost = Boolean(meter.isPhaseLost);
-        phaseEl.textContent = isPhaseLost ? 'سقوط فازة: نعم' : 'سقوط فازة: لا يوجد';
+        const phText = d.beforeLostPhaseStatus || (isPhaseLost ? 'نعم' : 'لا يوجد');
+        phaseEl.textContent = `سقوط فازة: ${phText}`;
         phaseEl.style.backgroundColor = isPhaseLost ? '#fee2e2' : '#f1f5f9';
         phaseEl.style.color = isPhaseLost ? '#b91c1c' : '#475569';
         phaseEl.style.borderColor = isPhaseLost ? '#fca5a5' : '#cbd5e1';
     }
+    const prevEvents = ((_a = d === null || d === void 0 ? void 0 : d.meterEvents) === null || _a === void 0 ? void 0 : _a.previousMeterEvents) || [];
+    const hasTamper = Boolean(d.hasTamper) || prevEvents.length > 0 || /نعم|مفتوح|تلاعب/i.test(String(d.openCoverStatus || d.openTerminalCoverStatus || d.reverseCurrentStatus || ''));
     if (tamperEl) {
-        const hasTamper = Boolean(meter.hasTamper);
-        tamperEl.textContent = hasTamper ? 'تنبيه: يوجد تلاعب' : 'التلاعب: آمن';
+        tamperEl.textContent = hasTamper ? 'تنبيه: يوجد تلاعب / فتح غطاء' : 'التلاعب: آمن';
         tamperEl.style.backgroundColor = hasTamper ? '#fef2f2' : '#f0fdf4';
         tamperEl.style.color = hasTamper ? '#dc2626' : '#16a34a';
         tamperEl.style.borderColor = hasTamper ? '#f87171' : '#86efac';
     }
+    // Complete 26-field Diagnostic Tables (MEEDCO $et)
+    const { col1, col2 } = buildControlCardDiagnosticRows(d, custData);
+    const diag1 = document.getElementById('cc-dlg-diag-tbody-1');
+    const diag2 = document.getElementById('cc-dlg-diag-tbody-2');
+    if (diag1)
+        diag1.innerHTML = col1;
+    if (diag2)
+        diag2.innerHTML = col2;
     // Consumption & Balance
-    const balEl = document.getElementById('cc-dlg-balance');
-    const totalKwhEl = document.getElementById('cc-dlg-total-kwh');
-    const curKwhEl = document.getElementById('cc-dlg-current-month-kwh');
-    const maxDemEl = document.getElementById('cc-dlg-max-demand');
-    const batEl = document.getElementById('cc-dlg-battery');
-    const relayEl = document.getElementById('cc-dlg-relay-status');
-    if (balEl)
-        balEl.textContent = meter.balance != null ? `${meter.balance} ج.م` : '-';
-    if (totalKwhEl)
-        totalKwhEl.textContent = meter.totalActiveEnergy != null ? `${meter.totalActiveEnergy} ك.و.س` : (meter.totalKwh != null ? `${meter.totalKwh} ك.و.س` : '-');
-    if (curKwhEl)
-        curKwhEl.textContent = meter.currentMonthEnergy != null ? `${meter.currentMonthEnergy} ك.و.س` : '-';
-    if (maxDemEl)
-        maxDemEl.textContent = meter.maxDemand != null ? `${meter.maxDemand} ك.و` : '-';
-    if (batEl)
-        batEl.textContent = meter.batteryVoltage ? `${meter.batteryVoltage} V` : (meter.batteryStatus || 'سليمة');
-    if (relayEl)
-        relayEl.textContent = meter.relayStatus || (meter.isRelayClosed ? 'مغلق (متصل)' : 'مفتوح (مفصول)');
-    // Events
+    setEl('cc-dlg-balance', d.balance != null ? `${d.balance} ج.م` : (d.remainingBalance != null ? `${d.remainingBalance} ج.م` : '-'));
+    setEl('cc-dlg-remaining-power', d.remainingPower != null ? `${d.remainingPower} ك.و.س` : '-');
+    setEl('cc-dlg-total-kwh', d.totalActiveEnergy != null ? `${d.totalActiveEnergy} ك.و.س` : (d.totalKwh != null ? `${d.totalKwh} ك.و.س` : (d.totalPowerConsumption != null ? `${d.totalPowerConsumption} ك.و.س` : '-')));
+    setEl('cc-dlg-current-month-kwh', d.currentMonthEnergy != null ? `${d.currentMonthEnergy} ك.و.س` : '-');
+    setEl('cc-dlg-max-demand', d.maxDemand != null ? `${d.maxDemand} ك.و` : '-');
+    setEl('cc-dlg-battery', d.batteryVoltage ? `${d.batteryVoltage} V` : (d.batarryStatus || d.batteryStatus || '-'));
+    setEl('cc-dlg-relay-status', d.relayStatus || (d.isRelayClosed != null ? (d.isRelayClosed ? 'مغلق (متصل)' : 'مفتوح (مفصول)') : '-'));
+    // MEEDCO 3 Events Tables
+    renderMeedcoMeterEventsTables(d.meterEvents, {
+        prevBody: document.getElementById('cc-dlg-prev-tampers-tbody'),
+        prevCount: document.getElementById('cc-dlg-prev-tampers-count'),
+        remBody: document.getElementById('cc-dlg-removal-events-tbody'),
+        remCount: document.getElementById('cc-dlg-removal-events-count'),
+        adjBody: document.getElementById('cc-dlg-time-adj-tbody'),
+        adjCount: document.getElementById('cc-dlg-time-adj-count')
+    });
+    // Generic raw events (fallback)
     const eventsTbody = document.getElementById('cc-dlg-events-tbody');
     const eventsCountEl = document.getElementById('cc-dlg-events-count');
-    const events = meter.events || meter.tampers || [];
+    const eventsBox = document.getElementById('cc-dlg-generic-events-box');
+    const events = d.events || d.tampers || [];
     if (eventsCountEl)
         eventsCountEl.textContent = `${events.length} حدث`;
-    if (eventsTbody) {
-        if (events.length === 0) {
-            eventsTbody.innerHTML = `
-
-                    <tr>
-
-                        <td colspan="4" style="padding: 16px; text-align: center; color: #94a3b8;">لا توجد أحداث أو تلاعبات مسجلة بهذا العداد</td>
-
-                    </tr>
-
-                `;
-        }
-        else {
-            eventsTbody.innerHTML = events.map((ev, i) => `
-
-                    <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                        <td style="padding: 8px;">${i + 1}</td>
-
-                        <td style="padding: 8px; font-weight: bold; color: #dc2626;">${ev.typeName || ev.type || 'تلاعب غير محدد'}</td>
-
-                        <td style="padding: 8px; font-family: monospace;">${ev.dateTime || ev.timestamp || '-'}</td>
-
-                        <td style="padding: 8px;">${ev.description || ev.details || '-'}</td>
-
-                    </tr>
-
-                `).join('');
-        }
+    if (eventsBox) {
+        eventsBox.style.display = events.length > 0 ? 'block' : 'none';
     }
+    if (eventsTbody && events.length > 0) {
+        eventsTbody.innerHTML = events.map((ev, i) => `
+                <tr style="border-bottom: 1px solid #f1f5f9;">
+                    <td style="padding: 8px;">${i + 1}</td>
+                    <td style="padding: 8px; font-weight: bold; color: #dc2626;">${ev.typeName || ev.type || ev.eventCode || 'تلاعب غير محدد'}</td>
+                    <td style="padding: 8px; font-family: monospace;">${formatControlCardTimestamp(ev.dateTime || ev.timestamp || ev.eventTime)}</td>
+                    <td style="padding: 8px;">${ev.description || ev.details || '-'}</td>
+                </tr>
+            `).join('');
+    }
+};
+const showControlCardMeterDetails = async (meter) => {
+    activeModalControlMeter = meter;
+    selectedControlMeterDetail = meter;
+    populateControlCardDetailsDialog(meter._fullDetails || meter);
     const dialog = document.getElementById('control-card-meter-details-dialog');
     if (dialog)
         dialog.hidden = false;
+    if (!(meter === null || meter === void 0 ? void 0 : meter._fullDetails) && (meter === null || meter === void 0 ? void 0 : meter.id)) {
+        const loadingEl = document.getElementById('cc-dlg-loading');
+        if (loadingEl)
+            loadingEl.style.display = 'flex';
+        const full = await fetchControlCardFullMeterDetail(meter);
+        if (loadingEl)
+            loadingEl.style.display = 'none';
+        if (full && activeModalControlMeter === meter) {
+            activeModalControlMeter = full;
+            selectedControlMeterDetail = full;
+            populateControlCardDetailsDialog(full);
+        }
+    }
 };
 const handlePrintControlCardReport = () => {
     if (!currentControlCardData) {
@@ -20838,7 +21011,8 @@ const handleClearControlCard = async () => {
 };
 // --- تفاصيل قراءة كارت التحكم (Control Card Details) ---
 let selectedControlMeterDetail = null;
-const renderControlCardDetailsSection = (meter = null) => {
+const renderControlCardDetailsSection = async (meter = null) => {
+    var _a, _b;
     const meterSelect = document.getElementById('select-detail-meter');
     const availableMeters = [];
     if ((currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.meterData) && Array.isArray(currentControlCardData.meterData)) {
@@ -20851,10 +21025,10 @@ const renderControlCardDetailsSection = (meter = null) => {
         availableMeters.forEach((am) => {
             const opt = document.createElement('option');
             const mNum = am.meterNumber || am.meterId || am.chassisNumber || am.meterChassisNumber || '-';
-            const cName = am.customerName || am.name || am.subscriberName || '';
+            const cName = am.customerName || am.name || am.subscriberName || am.customerId || '';
             const src = am._source ? (' [' + am._source + ']') : '';
             opt.value = mNum;
-            opt.textContent = 'عداد رقم ' + mNum + ' - ' + cName + src;
+            opt.textContent = 'عداد رقم ' + mNum + (cName ? ' - ' + cName : '') + src;
             meterSelect.appendChild(opt);
         });
     }
@@ -20867,125 +21041,122 @@ const renderControlCardDetailsSection = (meter = null) => {
         const currentMNum = m.meterNumber || m.meterId || m.chassisNumber || m.meterChassisNumber || '';
         meterSelect.value = currentMNum;
     }
-    const custCodeEl = document.getElementById('ccd-cust-code');
-    const meterNumEl = document.getElementById('ccd-meter-number');
-    const custNameEl = document.getElementById('ccd-cust-name');
-    const addressEl = document.getElementById('ccd-address');
-    const activityEl = document.getElementById('ccd-activity');
-    const meterTypeEl = document.getElementById('ccd-meter-type');
-    const remBalEl = document.getElementById('ccd-remaining-balance');
-    const remPowEl = document.getElementById('ccd-remaining-power');
-    const totRechargeEl = document.getElementById('ccd-total-recharge');
-    const totConsEl = document.getElementById('ccd-total-consumption');
+    const setField = (id, val) => {
+        const el = document.getElementById(id);
+        if (el)
+            el.textContent = (val !== null && val !== undefined && String(val).trim() !== '') ? String(val) : '-';
+    };
     const badgeEl = document.getElementById('ccd-meter-status-badge');
     if (m) {
-        const meterNum = m.meterNumber || m.meterId || m.chassisNumber || '-';
-        const custCode = m.customerCode || m.customerId || m.subscriptionCode || '-';
-        if (custCodeEl)
-            custCodeEl.textContent = custCode;
-        if (meterNumEl)
-            meterNumEl.textContent = meterNum;
-        if (custNameEl)
-            custNameEl.textContent = m.customerName || m.name || '-';
-        if (addressEl)
-            addressEl.textContent = m.address || '-';
-        if (activityEl)
-            activityEl.textContent = m.activityName || '-';
-        if (meterTypeEl)
-            meterTypeEl.textContent = m.meterTypeName || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.meterTypeName) || '-';
-        if (remBalEl)
-            remBalEl.textContent = m.remainingBalance != null ? `${m.remainingBalance} ج.م` : (m.balance != null ? `${m.balance} ج.م` : '-');
-        if (remPowEl)
-            remPowEl.textContent = m.remainingPower != null ? `${m.remainingPower} ك.و.س` : '-';
-        if (totRechargeEl)
-            totRechargeEl.textContent = m.totalRechargeAmountOnMeter != null ? `${m.totalRechargeAmountOnMeter} ج.م` : '-';
-        if (totConsEl)
-            totConsEl.textContent = m.totalPowerConsumption != null ? `${m.totalPowerConsumption} ك.و.س` : (m.totalActiveEnergy != null ? `${m.totalActiveEnergy} ك.و.س` : '-');
+        const d = m._fullDetails || m;
+        const custData = d.customerData || {};
+        const meterNum = custData.meterNumber || d.meterNumber || d.meterId || d.chassisNumber || '-';
+        const custCode = custData.code || d.customerCode || d.customerId || d.subscriptionCode || '-';
+        setField('ccd-cust-code', custCode);
+        setField('ccd-meter-number', meterNum);
+        setField('ccd-cust-name', custData.name || d.customerName || d.name);
+        setField('ccd-address', custData.address || d.address);
+        setField('ccd-activity', custData.activityName || d.activityName);
+        setField('ccd-meter-type', d.meterType || custData.meterId || d.meterTypeName || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.meterTypeName));
+        setField('ccd-account-number', custData.accountNumber || d.accountNumber);
+        setField('ccd-meter-company', custData.meterCompanyName || d.meterCompanyName || (currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.companyName));
+        setField('ccd-single-triple', custData.singleOrTipple || d.singleOrTipple);
+        setField('ccd-activity-code', (_a = custData.activityCode) !== null && _a !== void 0 ? _a : d.activityCode);
+        setField('ccd-meter-timestamp', formatControlCardTimestamp(d.currentMeterTimestamp || d.meterDateTime || d.timestamp));
+        setField('ccd-remaining-balance', d.remainingBalance != null ? `${d.remainingBalance} ج.م` : (d.balance != null ? `${d.balance} ج.م` : '-'));
+        setField('ccd-remaining-power', d.remainingPower != null ? `${d.remainingPower} ك.و.س` : '-');
+        setField('ccd-total-recharge', d.totalRechargeAmountOnMeter != null ? `${d.totalRechargeAmountOnMeter} ج.م` : '-');
+        setField('ccd-total-consumption', d.totalPowerConsumption != null ? `${d.totalPowerConsumption} ك.و.س` : (d.totalActiveEnergy != null ? `${d.totalActiveEnergy} ك.و.س` : '-'));
+        const prevEvents = ((_b = d === null || d === void 0 ? void 0 : d.meterEvents) === null || _b === void 0 ? void 0 : _b.previousMeterEvents) || [];
+        const hasIssue = Boolean(d.hasTamper) || prevEvents.length > 0 || /تلاعب|نعم|مفتوح|تالف/i.test(String(d.meterStatus || ''));
         if (badgeEl) {
-            if (m.hasTamper) {
-                badgeEl.textContent = 'يوجد تلاعب';
+            if (hasIssue) {
+                badgeEl.textContent = d.meterStatus || 'يوجد تلاعب / تنبيه';
                 badgeEl.style.backgroundColor = '#fee2e2';
                 badgeEl.style.color = '#dc2626';
             }
             else {
-                badgeEl.textContent = 'حالة سليمة';
+                badgeEl.textContent = d.meterStatus || 'حالة سليمة';
                 badgeEl.style.backgroundColor = '#dcfce7';
                 badgeEl.style.color = '#15803d';
             }
         }
+        // Populate 26-field Diagnostic Tables
+        const { col1, col2 } = buildControlCardDiagnosticRows(d, custData);
+        const diag1 = document.getElementById('ccd-diag-tbody-1');
+        const diag2 = document.getElementById('ccd-diag-tbody-2');
+        if (diag1)
+            diag1.innerHTML = col1;
+        if (diag2)
+            diag2.innerHTML = col2;
+        // Populate MEEDCO 3 Events Tables
+        renderMeedcoMeterEventsTables(d.meterEvents, {
+            prevBody: document.getElementById('ccd-prev-tampers-tbody'),
+            remBody: document.getElementById('ccd-removal-events-tbody'),
+            adjBody: document.getElementById('ccd-time-adj-tbody')
+        });
         // Monthly consumption
         const monthlyTbody = document.getElementById('ccd-monthly-tbody');
-        const monthlyList = m.monthlyConsumption || m.previousMonthlyActiveConsumption || [];
+        const monthlyList = d.monthlyConsumption || d.previousMonthlyActiveConsumption || [];
         if (monthlyTbody) {
             if (monthlyList.length === 0) {
                 monthlyTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 1.5rem; color: #94a3b8;">لا توجد سجلات استهلاك شهري على الكارت</td></tr>';
             }
             else {
                 monthlyTbody.innerHTML = monthlyList.map((item) => `
-
                         <tr>
-
                             <td>${item.month || item.date || '-'}</td>
-
                             <td>${item.activeEnergy || item.power || '-'}</td>
-
                             <td>${item.reactiveEnergy || '-'}</td>
-
                             <td style="color: #059669; font-weight: 600;">${item.amount || item.value || '-'} ج.م</td>
-
                         </tr>
-
                     `).join('');
             }
         }
-        // Events
+        // Events generic fallback
         const eventsTbody = document.getElementById('ccd-events-tbody');
-        const eventsList = m.events || m.tampers || m.meterEvents || [];
+        const eventsList = d.events || d.tampers || (Array.isArray(d.meterEvents) ? d.meterEvents : []) || [];
         if (eventsTbody) {
             if (eventsList.length === 0) {
-                eventsTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 1.5rem; color: #94a3b8;">لا توجد تلاعبات أو أحداث مسجلة</td></tr>';
+                eventsTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 1.5rem; color: #94a3b8;">لا توجد تلاعبات أو أحداث عامة إضافية</td></tr>';
             }
             else {
                 eventsTbody.innerHTML = eventsList.map((ev) => `
-
                         <tr>
-
                             <td style="font-weight: 600; color: #dc2626;">${ev.eventCode || ev.code || 'تلاعب روزتة / غطاء'}</td>
-
-                            <td>${ev.eventTime || ev.timestamp || '-'}</td>
-
+                            <td>${formatControlCardTimestamp(ev.eventTime || ev.timestamp)}</td>
                             <td>${ev.technicianCode || ev.removalTechnicianCode || '-'}</td>
-
-                            <td>${ev.removalTime || '-'}</td>
-
+                            <td>${formatControlCardTimestamp(ev.removalTime)}</td>
                         </tr>
-
                     `).join('');
             }
         }
         // Cards log
         const cardsTbody = document.getElementById('ccd-cards-tbody');
-        const cardsList = m.cardTransactions || m.cardsHistory || [];
+        const cardsList = d.cardTransactions || d.cardsHistory || [];
         if (cardsTbody) {
             if (cardsList.length === 0) {
                 cardsTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 1.5rem; color: #94a3b8;">لا توجد عمليات كروت سابقة على هذا العداد</td></tr>';
             }
             else {
                 cardsTbody.innerHTML = cardsList.map((c) => `
-
                         <tr>
-
                             <td style="font-family: monospace;">${c.cardNumber || c.cardId || '-'}</td>
-
                             <td>${c.operationName || c.eventCode || 'شحن / قراءة'}</td>
-
                             <td>${c.sequence || c.eventSequence || '-'}</td>
-
-                            <td>${c.dateTime || c.eventDateTime || '-'}</td>
-
+                            <td>${formatControlCardTimestamp(c.dateTime || c.eventDateTime)}</td>
                         </tr>
-
                     `).join('');
+            }
+        }
+        // Live fetch from MEEDCO if id exists and not yet loaded
+        if (m.id && !m._fullDetails && !m._fetchingDetails) {
+            m._fetchingDetails = true;
+            const full = await fetchControlCardFullMeterDetail(m);
+            m._fetchingDetails = false;
+            if (full && full !== m && selectedControlMeterDetail === m) {
+                selectedControlMeterDetail = full;
+                renderControlCardDetailsSection(full);
             }
         }
     }
@@ -42101,7 +42272,7 @@ function handleNavigation(event) {
  */
 const setupEventListeners = () => {
     // Welcome Screen Listeners
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150;
     (_a = document.getElementById('start-new-btn')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', handleStartNew);
     (_b = document.getElementById('import-from-welcome-btn')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', handleImportFromWelcome);
     // ================= Treasury Event Listeners =================
@@ -42689,12 +42860,21 @@ const setupEventListeners = () => {
         if (dlg)
             dlg.hidden = true;
     });
-    (_74 = document.getElementById('control-card-meter-details-close-x')) === null || _74 === void 0 ? void 0 : _74.addEventListener('click', () => {
+    (_74 = document.getElementById('btn-cc-dlg-open-full-page')) === null || _74 === void 0 ? void 0 : _74.addEventListener('click', () => {
+        const dlg = document.getElementById('control-card-meter-details-dialog');
+        if (dlg)
+            dlg.hidden = true;
+        if (activeModalControlMeter) {
+            selectedControlMeterDetail = activeModalControlMeter;
+        }
+        navigateToSection('control-card-details');
+    });
+    (_75 = document.getElementById('control-card-meter-details-close-x')) === null || _75 === void 0 ? void 0 : _75.addEventListener('click', () => {
         const dlg = document.getElementById('control-card-meter-details-dialog');
         if (dlg)
             dlg.hidden = true;
     });
-    (_75 = document.getElementById('ctrl-meters-filter')) === null || _75 === void 0 ? void 0 : _75.addEventListener('input', (e) => {
+    (_76 = document.getElementById('ctrl-meters-filter')) === null || _76 === void 0 ? void 0 : _76.addEventListener('input', (e) => {
         const term = e.target.value.trim().toLowerCase();
         const rows = document.querySelectorAll('#control-card-meters-tbody tr');
         rows.forEach(r => {
@@ -42703,15 +42883,15 @@ const setupEventListeners = () => {
             r.style.display = text.includes(term) ? '' : 'none';
         });
     });
-    (_76 = document.getElementById('issue-control-card-form')) === null || _76 === void 0 ? void 0 : _76.addEventListener('submit', (e) => {
+    (_77 = document.getElementById('issue-control-card-form')) === null || _77 === void 0 ? void 0 : _77.addEventListener('submit', (e) => {
         e.preventDefault();
         handleIssueControlCard(e);
     });
-    (_77 = document.getElementById('issue-meter-company')) === null || _77 === void 0 ? void 0 : _77.addEventListener('change', (e) => {
+    (_78 = document.getElementById('issue-meter-company')) === null || _78 === void 0 ? void 0 : _78.addEventListener('change', (e) => {
         const val = e.target.value;
         handleCompanyChange(val);
     });
-    (_78 = document.getElementById('issue-technician')) === null || _78 === void 0 ? void 0 : _78.addEventListener('change', (e) => {
+    (_79 = document.getElementById('issue-technician')) === null || _79 === void 0 ? void 0 : _79.addEventListener('change', (e) => {
         const sel = e.target;
         const opt = sel.options[sel.selectedIndex];
         const codeInput = document.getElementById('issue-tech-code');
@@ -42719,7 +42899,7 @@ const setupEventListeners = () => {
             codeInput.value = (opt === null || opt === void 0 ? void 0 : opt.getAttribute('data-code')) || '';
         }
     });
-    (_79 = document.getElementById('issue-control-op-type')) === null || _79 === void 0 ? void 0 : _79.addEventListener('change', (e) => {
+    (_80 = document.getElementById('issue-control-op-type')) === null || _80 === void 0 ? void 0 : _80.addEventListener('change', (e) => {
         const val = e.target.value;
         const tampersWrap = document.getElementById('container-tampers');
         const manualDateWrap = document.getElementById('container-manual-date');
@@ -42728,7 +42908,7 @@ const setupEventListeners = () => {
         if (manualDateWrap)
             manualDateWrap.style.display = val === '0' ? 'block' : 'none';
     });
-    (_80 = document.getElementById('issue-control-type-meter')) === null || _80 === void 0 ? void 0 : _80.addEventListener('change', (e) => {
+    (_81 = document.getElementById('issue-control-type-meter')) === null || _81 === void 0 ? void 0 : _81.addEventListener('change', (e) => {
         const val = e.target.value;
         const singleWrap = document.getElementById('container-single-meter');
         const multiWrap = document.getElementById('container-multi-meters');
@@ -42740,7 +42920,7 @@ const setupEventListeners = () => {
         if (countWrap)
             countWrap.style.display = val === '2' ? 'block' : 'none';
     });
-    (_81 = document.getElementById('btn-add-meter-to-list')) === null || _81 === void 0 ? void 0 : _81.addEventListener('click', () => {
+    (_82 = document.getElementById('btn-add-meter-to-list')) === null || _82 === void 0 ? void 0 : _82.addEventListener('click', () => {
         const inp = document.getElementById('issue-multi-meter-input');
         const val = (inp === null || inp === void 0 ? void 0 : inp.value.trim()) || '';
         if (!val)
@@ -42754,16 +42934,16 @@ const setupEventListeners = () => {
             inp.value = '';
         renderIssuedMetersTags();
     });
-    (_82 = document.getElementById('issue-is-manual-date')) === null || _82 === void 0 ? void 0 : _82.addEventListener('change', (e) => {
+    (_83 = document.getElementById('issue-is-manual-date')) === null || _83 === void 0 ? void 0 : _83.addEventListener('change', (e) => {
         const wrap = document.getElementById('manual-date-picker-wrap');
         if (wrap)
             wrap.style.display = e.target.checked ? 'block' : 'none';
     });
-    (_83 = document.getElementById('btn-issue-card-reset')) === null || _83 === void 0 ? void 0 : _83.addEventListener('click', () => {
+    (_84 = document.getElementById('btn-issue-card-reset')) === null || _84 === void 0 ? void 0 : _84.addEventListener('click', () => {
         issuedMetersList = [];
         renderIssuedMetersTags();
     });
-    (_84 = document.getElementById('btn-close-issued-dialog')) === null || _84 === void 0 ? void 0 : _84.addEventListener('click', () => {
+    (_85 = document.getElementById('btn-close-issued-dialog')) === null || _85 === void 0 ? void 0 : _85.addEventListener('click', () => {
         const dlg = document.getElementById('dialog-issue-control-card-success');
         if (dlg) {
             if (typeof dlg.close === 'function')
@@ -42772,7 +42952,7 @@ const setupEventListeners = () => {
                 dlg.style.display = 'none';
         }
     });
-    (_85 = document.getElementById('btn-read-issued-card-now')) === null || _85 === void 0 ? void 0 : _85.addEventListener('click', () => {
+    (_86 = document.getElementById('btn-read-issued-card-now')) === null || _86 === void 0 ? void 0 : _86.addEventListener('click', () => {
         const dlg = document.getElementById('dialog-issue-control-card-success');
         if (dlg) {
             if (typeof dlg.close === 'function')
@@ -42807,21 +42987,21 @@ const setupEventListeners = () => {
         });
     });
     // Customer Management Listeners
-    (_86 = document.getElementById('cm-filters-form')) === null || _86 === void 0 ? void 0 : _86.addEventListener('submit', (e) => {
+    (_87 = document.getElementById('cm-filters-form')) === null || _87 === void 0 ? void 0 : _87.addEventListener('submit', (e) => {
         e.preventDefault();
         loadCustomers(1);
     });
-    (_87 = document.getElementById('btn-cm-reset')) === null || _87 === void 0 ? void 0 : _87.addEventListener('click', () => {
+    (_88 = document.getElementById('btn-cm-reset')) === null || _88 === void 0 ? void 0 : _88.addEventListener('click', () => {
         const form = document.getElementById('cm-filters-form');
         if (form)
             form.reset();
         loadCustomers(1);
     });
-    (_88 = document.getElementById('btn-cm-refresh')) === null || _88 === void 0 ? void 0 : _88.addEventListener('click', () => {
+    (_89 = document.getElementById('btn-cm-refresh')) === null || _89 === void 0 ? void 0 : _89.addEventListener('click', () => {
         loadCustomers(customerState.page);
     });
     // Open Add Customer Modal matching frame_025s
-    (_89 = document.getElementById('btn-cm-add-customer')) === null || _89 === void 0 ? void 0 : _89.addEventListener('click', () => {
+    (_90 = document.getElementById('btn-cm-add-customer')) === null || _90 === void 0 ? void 0 : _90.addEventListener('click', () => {
         const modal = document.getElementById('modal-add-customer');
         if (modal) {
             const dateInp = document.getElementById('add-cust-contract-date');
@@ -42831,7 +43011,7 @@ const setupEventListeners = () => {
         }
     });
     // Open Add Project Modal matching frame_033s
-    (_90 = document.getElementById('btn-cm-add-project')) === null || _90 === void 0 ? void 0 : _90.addEventListener('click', () => {
+    (_91 = document.getElementById('btn-cm-add-project')) === null || _91 === void 0 ? void 0 : _91.addEventListener('click', () => {
         const modal = document.getElementById('modal-add-project');
         if (modal) {
             const dateInp = document.getElementById('add-proj-date');
@@ -42841,11 +43021,11 @@ const setupEventListeners = () => {
         }
     });
     // Open Add Assay
-    (_91 = document.getElementById('btn-cm-add-assay')) === null || _91 === void 0 ? void 0 : _91.addEventListener('click', () => {
+    (_92 = document.getElementById('btn-cm-add-assay')) === null || _92 === void 0 ? void 0 : _92.addEventListener('click', () => {
         showToast('فتح شاشة تسجيل وإضافة مقايسة جديدة...');
     });
     // Check National ID button
-    (_92 = document.getElementById('btn-cust-check-id')) === null || _92 === void 0 ? void 0 : _92.addEventListener('click', () => {
+    (_93 = document.getElementById('btn-cust-check-id')) === null || _93 === void 0 ? void 0 : _93.addEventListener('click', () => {
         var _a;
         const nid = (_a = document.getElementById('add-cust-national-id')) === null || _a === void 0 ? void 0 : _a.value.trim();
         if (!nid || nid.length !== 14) {
@@ -42855,7 +43035,7 @@ const setupEventListeners = () => {
         showToast(`تم فحص الرقم القومي (${nid}) بنجاح: الرقم سليم وصالح للتسجيل ✓`, 'success');
     });
     // Save New Customer
-    (_93 = document.getElementById('btn-save-new-customer')) === null || _93 === void 0 ? void 0 : _93.addEventListener('click', async () => {
+    (_94 = document.getElementById('btn-save-new-customer')) === null || _94 === void 0 ? void 0 : _94.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
         const name = (_a = document.getElementById('add-cust-name')) === null || _a === void 0 ? void 0 : _a.value.trim();
         const meter = (_b = document.getElementById('add-cust-meter-no')) === null || _b === void 0 ? void 0 : _b.value.trim();
@@ -42905,7 +43085,7 @@ const setupEventListeners = () => {
         loadCustomers(1);
     });
     // Save New Project
-    (_94 = document.getElementById('btn-save-new-project')) === null || _94 === void 0 ? void 0 : _94.addEventListener('click', () => {
+    (_95 = document.getElementById('btn-save-new-project')) === null || _95 === void 0 ? void 0 : _95.addEventListener('click', () => {
         var _a;
         const projName = (_a = document.getElementById('add-proj-name')) === null || _a === void 0 ? void 0 : _a.value.trim();
         if (!projName) {
@@ -42917,27 +43097,27 @@ const setupEventListeners = () => {
         if (modal)
             modal.style.display = 'none';
     });
-    (_95 = document.getElementById('btn-cm-card-search')) === null || _95 === void 0 ? void 0 : _95.addEventListener('click', () => {
+    (_96 = document.getElementById('btn-cm-card-search')) === null || _96 === void 0 ? void 0 : _96.addEventListener('click', () => {
         handleCustomerCardSearch();
     });
-    (_96 = document.getElementById('cm-page-size')) === null || _96 === void 0 ? void 0 : _96.addEventListener('change', (e) => {
+    (_97 = document.getElementById('cm-page-size')) === null || _97 === void 0 ? void 0 : _97.addEventListener('change', (e) => {
         customerState.pageSize = Number(e.target.value) || 10;
         loadCustomers(1);
     });
-    (_97 = document.getElementById('cm-btn-first')) === null || _97 === void 0 ? void 0 : _97.addEventListener('click', () => {
+    (_98 = document.getElementById('cm-btn-first')) === null || _98 === void 0 ? void 0 : _98.addEventListener('click', () => {
         if (customerState.page > 1)
             loadCustomers(1);
     });
-    (_98 = document.getElementById('cm-btn-prev')) === null || _98 === void 0 ? void 0 : _98.addEventListener('click', () => {
+    (_99 = document.getElementById('cm-btn-prev')) === null || _99 === void 0 ? void 0 : _99.addEventListener('click', () => {
         if (customerState.page > 1)
             loadCustomers(customerState.page - 1);
     });
-    (_99 = document.getElementById('cm-btn-next')) === null || _99 === void 0 ? void 0 : _99.addEventListener('click', () => {
+    (_100 = document.getElementById('cm-btn-next')) === null || _100 === void 0 ? void 0 : _100.addEventListener('click', () => {
         const totalPages = Math.ceil(customerState.total / customerState.pageSize);
         if (customerState.page < totalPages)
             loadCustomers(customerState.page + 1);
     });
-    (_100 = document.getElementById('cm-btn-last')) === null || _100 === void 0 ? void 0 : _100.addEventListener('click', () => {
+    (_101 = document.getElementById('cm-btn-last')) === null || _101 === void 0 ? void 0 : _101.addEventListener('click', () => {
         const totalPages = Math.ceil(customerState.total / customerState.pageSize);
         if (customerState.page < totalPages)
             loadCustomers(totalPages);
@@ -43058,10 +43238,10 @@ const setupEventListeners = () => {
             }
         }
     });
-    (_101 = document.getElementById('save-details-btn')) === null || _101 === void 0 ? void 0 : _101.addEventListener('click', handleSaveDetails);
-    (_102 = document.getElementById('delete-subscriber-btn')) === null || _102 === void 0 ? void 0 : _102.addEventListener('click', handleDeleteSubscriber);
-    (_103 = document.getElementById('details-meterType')) === null || _103 === void 0 ? void 0 : _103.addEventListener('change', () => updateMeterFormVisibility('details-'));
-    (_104 = document.getElementById('details-subscriberType')) === null || _104 === void 0 ? void 0 : _104.addEventListener('change', () => updateMeterFormVisibility('details-'));
+    (_102 = document.getElementById('save-details-btn')) === null || _102 === void 0 ? void 0 : _102.addEventListener('click', handleSaveDetails);
+    (_103 = document.getElementById('delete-subscriber-btn')) === null || _103 === void 0 ? void 0 : _103.addEventListener('click', handleDeleteSubscriber);
+    (_104 = document.getElementById('details-meterType')) === null || _104 === void 0 ? void 0 : _104.addEventListener('change', () => updateMeterFormVisibility('details-'));
+    (_105 = document.getElementById('details-subscriberType')) === null || _105 === void 0 ? void 0 : _105.addEventListener('change', () => updateMeterFormVisibility('details-'));
     document.body.addEventListener('click', (event) => {
         const target = event.target;
         if (target.id === 'delete-selected-meters') {
@@ -43074,13 +43254,13 @@ const setupEventListeners = () => {
             checkboxes.forEach(checkbox => checkbox.checked = selectAllCheckbox.checked);
         }
     });
-    (_105 = document.getElementById('select-all-meters')) === null || _105 === void 0 ? void 0 : _105.addEventListener('click', (event) => {
+    (_106 = document.getElementById('select-all-meters')) === null || _106 === void 0 ? void 0 : _106.addEventListener('click', (event) => {
         const isChecked = event.target.checked;
         document.querySelectorAll('#meters-table tbody input[type="checkbox"].select-row').forEach((checkbox) => {
             checkbox.checked = isChecked;
         });
     });
-    (_106 = document.getElementById('btn-delete-by-status')) === null || _106 === void 0 ? void 0 : _106.addEventListener('click', () => {
+    (_107 = document.getElementById('btn-delete-by-status')) === null || _107 === void 0 ? void 0 : _107.addEventListener('click', () => {
         const dialog = document.getElementById('delete-by-status-dialog');
         const select = document.getElementById('delete-status-select');
         if (dialog && select) {
@@ -43089,12 +43269,12 @@ const setupEventListeners = () => {
             dialog.hidden = false;
         }
     });
-    (_107 = document.getElementById('delete-by-status-cancel')) === null || _107 === void 0 ? void 0 : _107.addEventListener('click', () => {
+    (_108 = document.getElementById('delete-by-status-cancel')) === null || _108 === void 0 ? void 0 : _108.addEventListener('click', () => {
         const dialog = document.getElementById('delete-by-status-dialog');
         if (dialog)
             dialog.hidden = true;
     });
-    (_108 = document.getElementById('delete-by-status-confirm')) === null || _108 === void 0 ? void 0 : _108.addEventListener('click', () => {
+    (_109 = document.getElementById('delete-by-status-confirm')) === null || _109 === void 0 ? void 0 : _109.addEventListener('click', () => {
         const select = document.getElementById('delete-status-select');
         const status = select.value;
         if (!status) {
@@ -43127,13 +43307,13 @@ const setupEventListeners = () => {
         showConfirmationDialog('تأكيد الحذف الجماعي', `هل أنت متأكد من حذف جميع المشتركين (${count}) الذين حالتهم "${status}"؟ لا يمكن التراجع عن هذا الإجراء.`, onConfirm);
     });
     // Repaired Meters Listeners
-    (_109 = document.getElementById('repair-search-form')) === null || _109 === void 0 ? void 0 : _109.addEventListener('submit', handleFaultyMeterSearch);
-    (_110 = document.getElementById('repair-form')) === null || _110 === void 0 ? void 0 : _110.addEventListener('submit', handleRepairFormSubmit);
-    (_111 = document.getElementById('repairStatus')) === null || _111 === void 0 ? void 0 : _111.addEventListener('change', updateRepairFormVisibility);
+    (_110 = document.getElementById('repair-search-form')) === null || _110 === void 0 ? void 0 : _110.addEventListener('submit', handleFaultyMeterSearch);
+    (_111 = document.getElementById('repair-form')) === null || _111 === void 0 ? void 0 : _111.addEventListener('submit', handleRepairFormSubmit);
+    (_112 = document.getElementById('repairStatus')) === null || _112 === void 0 ? void 0 : _112.addEventListener('change', updateRepairFormVisibility);
     // Reports Listeners
-    (_112 = document.getElementById('report-type')) === null || _112 === void 0 ? void 0 : _112.addEventListener('change', updateReportFilters);
-    (_113 = document.getElementById('report-generation-form')) === null || _113 === void 0 ? void 0 : _113.addEventListener('submit', handleGenerateReport);
-    (_114 = document.getElementById('print-report-btn')) === null || _114 === void 0 ? void 0 : _114.addEventListener('click', handlePrintReport);
+    (_113 = document.getElementById('report-type')) === null || _113 === void 0 ? void 0 : _113.addEventListener('change', updateReportFilters);
+    (_114 = document.getElementById('report-generation-form')) === null || _114 === void 0 ? void 0 : _114.addEventListener('submit', handleGenerateReport);
+    (_115 = document.getElementById('print-report-btn')) === null || _115 === void 0 ? void 0 : _115.addEventListener('click', handlePrintReport);
     // Custom multiselect listener
     document.body.addEventListener('click', (e) => {
         const btn = e.target.closest('.multiselect-btn');
@@ -43184,11 +43364,11 @@ const setupEventListeners = () => {
         }
     });
     // Activity Log Listener
-    (_115 = document.getElementById('print-activity-log-btn')) === null || _115 === void 0 ? void 0 : _115.addEventListener('click', handlePrintActivityLog);
+    (_116 = document.getElementById('print-activity-log-btn')) === null || _116 === void 0 ? void 0 : _116.addEventListener('click', handlePrintActivityLog);
     // User Management Listeners
-    (_116 = document.getElementById('user-form')) === null || _116 === void 0 ? void 0 : _116.addEventListener('submit', handleUserFormSubmit);
+    (_117 = document.getElementById('user-form')) === null || _117 === void 0 ? void 0 : _117.addEventListener('submit', handleUserFormSubmit);
     // Permissions Listeners (delegated inside render function)
-    (_117 = document.getElementById('permissions')) === null || _117 === void 0 ? void 0 : _117.addEventListener('change', (event) => {
+    (_118 = document.getElementById('permissions')) === null || _118 === void 0 ? void 0 : _118.addEventListener('change', (event) => {
         const target = event.target;
         if (!target.matches('input[type="checkbox"]'))
             return;
@@ -43202,32 +43382,32 @@ const setupEventListeners = () => {
             handlePermissionChange(event);
     });
     // Settings Listeners
-    (_118 = document.getElementById('export-backup-btn')) === null || _118 === void 0 ? void 0 : _118.addEventListener('click', handleExportBackup);
-    (_119 = document.getElementById('import-backup-btn')) === null || _119 === void 0 ? void 0 : _119.addEventListener('click', () => handleImportBackup());
-    (_120 = document.getElementById('export-csv-btn')) === null || _120 === void 0 ? void 0 : _120.addEventListener('click', handleExportCSV);
-    (_121 = document.getElementById('save-report-settings-btn')) === null || _121 === void 0 ? void 0 : _121.addEventListener('click', handleSaveReportSettings);
-    (_122 = document.getElementById('form-lifting-unit-delivery')) === null || _122 === void 0 ? void 0 : _122.addEventListener('submit', handleLiftingDeliverySubmit);
-    (_123 = document.getElementById('btn-cancel-lifting-delivery')) === null || _123 === void 0 ? void 0 : _123.addEventListener('click', handleCancelLiftingDelivery);
-    (_124 = document.getElementById('save-company-report-settings-btn')) === null || _124 === void 0 ? void 0 : _124.addEventListener('click', handleSaveCompanyReportSettings);
+    (_119 = document.getElementById('export-backup-btn')) === null || _119 === void 0 ? void 0 : _119.addEventListener('click', handleExportBackup);
+    (_120 = document.getElementById('import-backup-btn')) === null || _120 === void 0 ? void 0 : _120.addEventListener('click', () => handleImportBackup());
+    (_121 = document.getElementById('export-csv-btn')) === null || _121 === void 0 ? void 0 : _121.addEventListener('click', handleExportCSV);
+    (_122 = document.getElementById('save-report-settings-btn')) === null || _122 === void 0 ? void 0 : _122.addEventListener('click', handleSaveReportSettings);
+    (_123 = document.getElementById('form-lifting-unit-delivery')) === null || _123 === void 0 ? void 0 : _123.addEventListener('submit', handleLiftingDeliverySubmit);
+    (_124 = document.getElementById('btn-cancel-lifting-delivery')) === null || _124 === void 0 ? void 0 : _124.addEventListener('click', handleCancelLiftingDelivery);
+    (_125 = document.getElementById('save-company-report-settings-btn')) === null || _125 === void 0 ? void 0 : _125.addEventListener('click', handleSaveCompanyReportSettings);
     // مستمعات أحداث الطلبات قيد الانتظار
-    (_125 = document.getElementById('add-area-dialog-confirm-btn')) === null || _125 === void 0 ? void 0 : _125.addEventListener('click', confirmAddPendingArea);
-    (_126 = document.getElementById('add-area-dialog-cancel-btn')) === null || _126 === void 0 ? void 0 : _126.addEventListener('click', hideAddPendingAreaDialog);
-    (_127 = document.getElementById('add-pending-area-dialog')) === null || _127 === void 0 ? void 0 : _127.addEventListener('click', (event) => {
+    (_126 = document.getElementById('add-area-dialog-confirm-btn')) === null || _126 === void 0 ? void 0 : _126.addEventListener('click', confirmAddPendingArea);
+    (_127 = document.getElementById('add-area-dialog-cancel-btn')) === null || _127 === void 0 ? void 0 : _127.addEventListener('click', hideAddPendingAreaDialog);
+    (_128 = document.getElementById('add-pending-area-dialog')) === null || _128 === void 0 ? void 0 : _128.addEventListener('click', (event) => {
         if (event.target === document.getElementById('add-pending-area-dialog')) {
             hideAddPendingAreaDialog();
         }
     });
-    (_128 = document.getElementById('import-pending-excel-trigger-btn')) === null || _128 === void 0 ? void 0 : _128.addEventListener('click', () => { var _a; return (_a = document.getElementById('pending-excel-upload')) === null || _a === void 0 ? void 0 : _a.click(); });
-    (_129 = document.getElementById('pending-excel-upload')) === null || _129 === void 0 ? void 0 : _129.addEventListener('change', handleImportPendingExcel);
-    (_130 = document.getElementById('print-pending-requests-btn')) === null || _130 === void 0 ? void 0 : _130.addEventListener('click', handlePrintPendingRequests);
-    (_131 = document.getElementById('export-pending-excel-btn')) === null || _131 === void 0 ? void 0 : _131.addEventListener('click', handleExportPendingRequestsToExcel);
+    (_129 = document.getElementById('import-pending-excel-trigger-btn')) === null || _129 === void 0 ? void 0 : _129.addEventListener('click', () => { var _a; return (_a = document.getElementById('pending-excel-upload')) === null || _a === void 0 ? void 0 : _a.click(); });
+    (_130 = document.getElementById('pending-excel-upload')) === null || _130 === void 0 ? void 0 : _130.addEventListener('change', handleImportPendingExcel);
+    (_131 = document.getElementById('print-pending-requests-btn')) === null || _131 === void 0 ? void 0 : _131.addEventListener('click', handlePrintPendingRequests);
+    (_132 = document.getElementById('export-pending-excel-btn')) === null || _132 === void 0 ? void 0 : _132.addEventListener('click', handleExportPendingRequestsToExcel);
     // ربط أزرار العمليات الجماعية في صفحة الانتظار
-    (_132 = document.getElementById('assign-pending-requests-btn')) === null || _132 === void 0 ? void 0 : _132.addEventListener('click', handleAssignSelectedPendingRequests);
-    (_133 = document.getElementById('move-to-mukayasat-btn')) === null || _133 === void 0 ? void 0 : _133.addEventListener('click', handleMovePendingToMukayasat);
-    (_134 = document.getElementById('mark-pending-inspected-btn')) === null || _134 === void 0 ? void 0 : _134.addEventListener('click', handleMarkSelectedPendingInspected);
-    (_135 = document.getElementById('print-pending-inspection-btn')) === null || _135 === void 0 ? void 0 : _135.addEventListener('click', handlePrintSelectedPendingInspections);
-    (_136 = document.getElementById('delete-selected-pending-btn')) === null || _136 === void 0 ? void 0 : _136.addEventListener('click', handleDeleteSelectedPendingRequests);
-    (_137 = document.getElementById('add-pending-address-tab-btn')) === null || _137 === void 0 ? void 0 : _137.addEventListener('click', handleAddNewPendingAddressTab);
+    (_133 = document.getElementById('assign-pending-requests-btn')) === null || _133 === void 0 ? void 0 : _133.addEventListener('click', handleAssignSelectedPendingRequests);
+    (_134 = document.getElementById('move-to-mukayasat-btn')) === null || _134 === void 0 ? void 0 : _134.addEventListener('click', handleMovePendingToMukayasat);
+    (_135 = document.getElementById('mark-pending-inspected-btn')) === null || _135 === void 0 ? void 0 : _135.addEventListener('click', handleMarkSelectedPendingInspected);
+    (_136 = document.getElementById('print-pending-inspection-btn')) === null || _136 === void 0 ? void 0 : _136.addEventListener('click', handlePrintSelectedPendingInspections);
+    (_137 = document.getElementById('delete-selected-pending-btn')) === null || _137 === void 0 ? void 0 : _137.addEventListener('click', handleDeleteSelectedPendingRequests);
+    (_138 = document.getElementById('add-pending-address-tab-btn')) === null || _138 === void 0 ? void 0 : _138.addEventListener('click', handleAddNewPendingAddressTab);
     const pendingFilters = document.getElementById('pending-filters');
     if (pendingFilters) {
         const resetPending = () => { currentPendingPage = 1; pendingSelectedRequests = []; renderPendingRequestsSection(); };
@@ -43467,7 +43647,7 @@ const setupEventListeners = () => {
         });
     }
     // Company Logo Settings Listeners
-    (_138 = document.getElementById('developer-image-password-cancel')) === null || _138 === void 0 ? void 0 : _138.addEventListener('click', () => {
+    (_139 = document.getElementById('developer-image-password-cancel')) === null || _139 === void 0 ? void 0 : _139.addEventListener('click', () => {
         const dialog = document.getElementById('developer-image-password-dialog');
         const input = document.getElementById('developer-image-password');
         dialog === null || dialog === void 0 ? void 0 : dialog.setAttribute('hidden', '');
@@ -43475,7 +43655,7 @@ const setupEventListeners = () => {
             input.value = '';
         developerImagePasswordCallback = null;
     });
-    (_139 = document.getElementById('developer-image-password-confirm')) === null || _139 === void 0 ? void 0 : _139.addEventListener('click', () => {
+    (_140 = document.getElementById('developer-image-password-confirm')) === null || _140 === void 0 ? void 0 : _140.addEventListener('click', () => {
         const input = document.getElementById('developer-image-password');
         const error = document.getElementById('developer-image-password-error');
         const dialog = document.getElementById('developer-image-password-dialog');
@@ -43491,18 +43671,18 @@ const setupEventListeners = () => {
         input.value = '';
         callback === null || callback === void 0 ? void 0 : callback();
     });
-    (_140 = document.getElementById('upload-logo-btn')) === null || _140 === void 0 ? void 0 : _140.addEventListener('click', () => {
+    (_141 = document.getElementById('upload-logo-btn')) === null || _141 === void 0 ? void 0 : _141.addEventListener('click', () => {
         var _a;
         (_a = document.getElementById('logo-upload-input')) === null || _a === void 0 ? void 0 : _a.click();
     });
-    (_141 = document.getElementById('remove-logo-btn')) === null || _141 === void 0 ? void 0 : _141.addEventListener('click', () => {
+    (_142 = document.getElementById('remove-logo-btn')) === null || _142 === void 0 ? void 0 : _142.addEventListener('click', () => {
         state.settings.companyLogo = null;
         saveState();
         updateUI();
         renderSettingsSection(); // To update the preview
         showToast('تمت إزالة الشعار بنجاح.');
     });
-    (_142 = document.getElementById('logo-upload-input')) === null || _142 === void 0 ? void 0 : _142.addEventListener('change', (event) => {
+    (_143 = document.getElementById('logo-upload-input')) === null || _143 === void 0 ? void 0 : _143.addEventListener('change', (event) => {
         var _a;
         const file = (_a = event.target.files) === null || _a === void 0 ? void 0 : _a[0];
         if (!file)
@@ -43526,10 +43706,10 @@ const setupEventListeners = () => {
         };
         reader.readAsDataURL(file);
     });
-    (_143 = document.getElementById('upload-developer-image-btn')) === null || _143 === void 0 ? void 0 : _143.addEventListener('click', () => {
+    (_144 = document.getElementById('upload-developer-image-btn')) === null || _144 === void 0 ? void 0 : _144.addEventListener('click', () => {
         requestDeveloperImagePassword(() => { var _a; return (_a = document.getElementById('developer-image-upload-input')) === null || _a === void 0 ? void 0 : _a.click(); });
     });
-    (_144 = document.getElementById('remove-developer-image-btn')) === null || _144 === void 0 ? void 0 : _144.addEventListener('click', () => {
+    (_145 = document.getElementById('remove-developer-image-btn')) === null || _145 === void 0 ? void 0 : _145.addEventListener('click', () => {
         requestDeveloperImagePassword(() => {
             state.settings.developerImage = null;
             saveState();
@@ -43538,7 +43718,7 @@ const setupEventListeners = () => {
             showToast('تمت إزالة صورة المطور بنجاح.');
         });
     });
-    (_145 = document.getElementById('developer-image-upload-input')) === null || _145 === void 0 ? void 0 : _145.addEventListener('change', (event) => {
+    (_146 = document.getElementById('developer-image-upload-input')) === null || _146 === void 0 ? void 0 : _146.addEventListener('change', (event) => {
         var _a;
         const file = (_a = event.target.files) === null || _a === void 0 ? void 0 : _a[0];
         if (!file)
@@ -43559,7 +43739,7 @@ const setupEventListeners = () => {
         reader.onerror = () => showToast('حدث خطأ أثناء قراءة صورة المطور.', 'error');
         reader.readAsDataURL(file);
     });
-    (_146 = document.getElementById('logo-size-slider')) === null || _146 === void 0 ? void 0 : _146.addEventListener('input', (event) => {
+    (_147 = document.getElementById('logo-size-slider')) === null || _147 === void 0 ? void 0 : _147.addEventListener('input', (event) => {
         const slider = event.target;
         const newSize = parseInt(slider.value, 10);
         const valueDisplay = document.getElementById('logo-size-value');
@@ -43584,12 +43764,12 @@ const setupEventListeners = () => {
 
         `;
         addressContainer.insertBefore(bulkActions, addressContainer.querySelector('ul'));
-        (_147 = document.getElementById('btn-select-all-addresses')) === null || _147 === void 0 ? void 0 : _147.addEventListener('click', () => {
+        (_148 = document.getElementById('btn-select-all-addresses')) === null || _148 === void 0 ? void 0 : _148.addEventListener('click', () => {
             const cbs = document.querySelectorAll('.address-bulk-checkbox');
             const allSelected = Array.from(cbs).every(cb => cb.checked);
             cbs.forEach(cb => cb.checked = !allSelected);
         });
-        (_148 = document.getElementById('btn-delete-selected-addresses')) === null || _148 === void 0 ? void 0 : _148.addEventListener('click', () => {
+        (_149 = document.getElementById('btn-delete-selected-addresses')) === null || _149 === void 0 ? void 0 : _149.addEventListener('click', () => {
             const selected = Array.from(document.querySelectorAll('.address-bulk-checkbox:checked'));
             if (selected.length === 0)
                 return showToast('يرجى تحديد عناوين أولاً', 'error');
@@ -43674,7 +43854,7 @@ const setupEventListeners = () => {
         }, { passive: true });
     };
     initMobileAdaptation();
-    (_149 = document.getElementById('sidebar-toggle')) === null || _149 === void 0 ? void 0 : _149.addEventListener('click', () => {
+    (_150 = document.getElementById('sidebar-toggle')) === null || _150 === void 0 ? void 0 : _150.addEventListener('click', () => {
         document.body.classList.toggle('sidebar-collapsed');
     });
     // Accordion behavior for sidebar categories: when one <details> opens, close the others

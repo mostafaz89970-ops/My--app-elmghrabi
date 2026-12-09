@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('renewControlCard', (cardId, generationType, ven
 contextBridge.exposeInMainWorld('getControlCardMetadata', () => ipcRenderer.invoke('control-card:metadata'));
 contextBridge.exposeInMainWorld('getMeterTypesByCompany', (companyId) => ipcRenderer.invoke('control-card:meter-types', companyId));
 contextBridge.exposeInMainWorld('issueControlCard', (params) => ipcRenderer.invoke('control-card:issue', params));
+contextBridge.exposeInMainWorld('getControlCardDetails', (detailId) => ipcRenderer.invoke('control-card:details', detailId));
 contextBridge.exposeInMainWorld('readCustomerCard', (params) => ipcRenderer.invoke('customer-card:read', params));
 contextBridge.exposeInMainWorld('writeCustomerCard', (params) => ipcRenderer.invoke('customer-card:write', params));
 contextBridge.exposeInMainWorld('clearSmartCard', (params) => ipcRenderer.invoke('customer-card:clear', params));

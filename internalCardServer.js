@@ -781,7 +781,9 @@ function startInternalServer(port = 5002) {
             }
 
             if (pathname.startsWith('/api/control-card/details/')) {
-                const detailId = pathname.replace('/api/control-card/details/', '');
+                const rawId = pathname.slice('/api/control-card/details/'.length);
+                let detailId = rawId;
+                try { detailId = decodeURIComponent(rawId); } catch (_) {}
                 const unifiedClient = require('./unifiedCardClient');
                 const result = await unifiedClient.getControlCardDetailsLive(detailId);
                 res.writeHead(200);
