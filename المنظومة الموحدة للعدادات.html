@@ -1570,12 +1570,12 @@
                             <li><a href="#" class="nav-link" data-target="clear-card" data-permission="manage_clear_card"><span>مسح كارت</span></a></li>
                             <li><a href="#" class="nav-link" data-target="new-card-no-charge" data-permission="manage_replacement_cards"><span>كارت بديل بدون شحن</span></a></li>
                             <li><a href="#" class="nav-link" data-target="new-card-with-charge" data-permission="manage_replacement_cards"><span>كارت بديل بشحن</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="cancel-charge-with-card" data-permission="manage_charging_card"><span>إلغاء شحنة بكارت</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="cancel-charge-without-card" data-permission="manage_charging_card"><span>إلغاء شحنة بدون كارت</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="lost-charges" data-permission="manage_charging_card"><span>شكاوى المواطنين شحنات مفقودة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="cancel-charge-with-card" data-permission="manage_cancel_charge_with_card"><span>إلغاء شحنة بكارت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="cancel-charge-without-card" data-permission="manage_cancel_charge_without_card"><span>إلغاء شحنة بدون كارت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="lost-charges" data-permission="manage_lost_charges"><span>شكاوى المواطنين شحنات مفقودة</span></a></li>
                             <li><a href="#" class="nav-link" data-target="reports" data-report-type="charging-report" data-permission="view_reports"><span>تقارير الشحن والكروت</span></a></li>
                             <li><a href="#" class="nav-link" data-target="meter-movements" data-permission="view_meter_movements"><span>حركات عداد</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="account-statement"><span>كشف حساب مشترك</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="account-statement" data-permission="view_account_statement"><span>كشف حساب مشترك</span></a></li>
                             <li><a href="#" class="nav-link" data-target="subscribers-all" data-permission="view_subscribers_all"><span>جميع المشتركين</span></a></li>
                             <li><a href="#" class="nav-link" data-target="subscriber-statement" data-permission="view_subscriber_statement"><span>الاستعلام عن مشترك</span></a></li>
                             <li><a href="#" class="nav-link" data-target="subscribers-new" data-permission="view_subscribers_new"><span>جديد</span></a></li>
@@ -1700,7 +1700,7 @@
                 </li>
 
                 <!-- قسم تصحيح الشحنات وتسلسل الشحنات وشكاوى المواطنين -->
-                <li class="nav-category" data-permission="manage_charging_card">
+                <li class="nav-category" data-permission="view_charges_complaints_hub">
                     <details open>
                         <summary>
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1710,10 +1710,10 @@
                             <span>التصحيح والتسلسل والشكاوى</span>
                         </summary>
                         <ul>
-                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-charge-correction"><span>تصحيح الشحنات</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-order-sequence"><span>تسلسل الشحنات</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-citizen-complaints"><span>تقرير شكاوى المواطنين</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="lost-charges" data-permission="manage_charging_card"><span>الشحنات المفقودة (خدمة العملاء)</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-charge-correction" data-permission="manage_charge_correction"><span>تصحيح الشحنات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-order-sequence" data-permission="manage_order_sequence"><span>تسلسل الشحنات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-citizen-complaints" data-permission="view_citizen_complaints"><span>تقرير شكاوى المواطنين</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="lost-charges" data-permission="manage_lost_charges"><span>الشحنات المفقودة (خدمة العملاء)</span></a></li>
                         </ul>
                     </details>
                 </li>
@@ -1789,7 +1789,7 @@
             <div>
                 <h2>لوحة التحكم</h2>
             </div>
-            <button type="button" id="header-quick-charging-btn" class="header-quick-link" data-target="charging-card" data-permission="manage_charging_card" title="الانتقال السريع إلى صفحة شحن الكارت">
+            <button type="button" id="header-quick-charging-btn" class="header-quick-link" data-target="charging-card" data-permission="manage_charging_card" data-button-permission="quick_header_charging_btn" title="الانتقال السريع إلى صفحة شحن الكارت">
                 <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                 <span>شحن كارت</span>
             </button>
@@ -3011,7 +3011,7 @@
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                             <span>بحث</span>
                         </button>
-                        <button type="button" id="statement-read-card-btn" class="btn" style="background-color: #f59e0b; color: white; font-weight: 700; display: inline-flex; align-items: center; gap: 8px;">
+                        <button type="button" id="statement-read-card-btn" data-button-permission="search_by_card_btn" class="btn" style="background-color: #f59e0b; color: white; font-weight: 700; display: inline-flex; align-items: center; gap: 8px;">
                             <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><circle cx="7" cy="15" r="1.5"/></svg>
                             <span>بحث بالكارت</span>
                         </button>
@@ -4698,6 +4698,30 @@
             <div class="section-header"><h2>إدارة الصلاحيات</h2></div>
             <div class="card"><div class="card-header"><h4>صلاحيات الأدوار الوظيفية</h4></div>
                 <div class="card-body"><p>حدد الصلاحيات المتاحة لكل دور وظيفي في النظام. (صلاحيات "مدير النظام" ثابتة ولا يمكن تغييرها).</p><div id="permissions-container" class="responsive-table"></div></div></div>
+
+            <div class="card" id="per-user-permissions-card" style="margin-top: 2rem; border-right: 4px solid #1e40af;">
+                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <h4>👤 تخصيص الصلاحيات لكل مستخدم (بطاقات وأزرار وشاشات وتقارير)</h4>
+                    <span id="perm-user-role-badge" style="font-size:0.84rem; font-weight:700; background:#e0f2fe; color:#0369a1; padding:4px 12px; border-radius:20px;">-</span>
+                </div>
+                <div class="card-body">
+                    <p style="margin-bottom:14px;">اختر أي مستخدم لتمنحه أو تمنع عنه صلاحيات مخصصة بشكل مستقل (الأقسام والبطاقات والأزرار الجديدة والحالية والتقارير).</p>
+                    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:16px;">
+                        <div style="flex:1; min-width:240px;">
+                            <label for="perm-user-select" style="font-weight:700; display:block; margin-bottom:4px;">اختر المستخدم:</label>
+                            <select id="perm-user-select" class="form-control"></select>
+                        </div>
+                        <div style="flex:1; min-width:220px;">
+                            <label for="perm-user-search" style="font-weight:700; display:block; margin-bottom:4px;">بحث في الصلاحيات:</label>
+                            <input type="text" id="perm-user-search" class="form-control" placeholder="اكتب اسم بطاقة أو زر أو قسم...">
+                        </div>
+                        <button type="button" id="btn-perm-user-grant-all" class="btn primary" style="height:42px; padding:0 16px; background:#15803d;">✅ منح الكل</button>
+                        <button type="button" id="btn-perm-user-grant-new" class="btn secondary" style="height:42px; padding:0 16px; background:#0284c7; color:#fff; border:none;">🆕 منح البطاقات والأزرار الجديدة</button>
+                        <button type="button" id="btn-perm-user-reset" class="btn secondary" style="height:42px; padding:0 16px;">🔄 استعادة صلاحيات الدور</button>
+                    </div>
+                    <div id="user-direct-permissions-container"></div>
+                </div>
+            </div>
             
             <div id="dashboard-permissions-wrapper">
                 <div id="dashboard-permissions-card" class="card" style="margin-top: 2rem;">
@@ -4841,7 +4865,7 @@
                             <span style="font-size: 1.15rem; font-weight: 900; line-height: 1;">+</span>
                             <span>اضافه مقايسه</span>
                         </button>
-                        <button type="button" id="btn-cm-card-search" class="btn" style="background-color: #f59e0b; color: white; border: none; padding: 7px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(245,158,11,0.2);" title="قراءة كارت المشترك على القارئ والبحث عنه فوراً">
+                        <button type="button" id="btn-cm-card-search" data-button-permission="search_by_card_btn" class="btn" style="background-color: #f59e0b; color: white; border: none; padding: 7px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(245,158,11,0.2);" title="قراءة كارت المشترك على القارئ والبحث عنه فوراً">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
                             <span>بحث بالكارت</span>
                         </button>
@@ -5906,7 +5930,7 @@
                                 <input type="radio" name="nc-card-mode" id="nc-mode-same-card" value="1" checked style="width: 17px; height: 17px; accent-color: #2563eb;">
                                 <span>على نفس الكارت</span>
                             </label>
-                            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+                            <label data-button-permission="new_replacement_card_btn" style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
                                 <input type="radio" name="nc-card-mode" id="nc-mode-new-card" value="0" style="width: 17px; height: 17px; accent-color: #2563eb;">
                                 <span>كارت جديد</span>
                             </label>
@@ -6148,7 +6172,7 @@
                                             <input type="radio" name="ncc-card-mode" id="ncc-mode-same-card" value="1" checked style="width: 17px; height: 17px; accent-color: #059669;">
                                             <span>على نفس الكارت</span>
                                         </label>
-                                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+                                        <label data-button-permission="new_replacement_card_btn" style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
                                             <input type="radio" name="ncc-card-mode" id="ncc-mode-new-card" value="0" style="width: 17px; height: 17px; accent-color: #059669;">
                                             <span>كارت جديد</span>
                                         </label>
@@ -6213,7 +6237,7 @@
 
                     <!-- Action Toolbar: بحث بالكارت / طباعة / رجوع -->
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <button type="button" id="btn-mm-read-card" class="btn" style="background: #f59e0b; color: #ffffff; padding: 9px 16px; font-weight: 800; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);">
+                        <button type="button" id="btn-mm-read-card" data-button-permission="search_by_card_btn" class="btn" style="background: #f59e0b; color: #ffffff; padding: 9px 16px; font-weight: 800; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                             <span>بحث بالكارت</span>
                         </button>
@@ -6387,7 +6411,7 @@
 
                     <!-- Action Toolbar -->
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <button type="button" id="btn-astat-read-card" class="btn" style="background: #f59e0b; color: #ffffff; padding: 9px 16px; font-weight: 800; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);">
+                        <button type="button" id="btn-astat-read-card" data-button-permission="search_by_card_btn" class="btn" style="background: #f59e0b; color: #ffffff; padding: 9px 16px; font-weight: 800; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                             <span>بحث بالكارت</span>
                         </button>
@@ -7861,7 +7885,7 @@
                         </h3>
                     </div>
                     <div class="card-toolbar" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <button type="button" id="btn-meedco-read-card" class="btn" style="background-color: #1bc5bd; border-color: #1bc5bd; color: #ffffff; font-weight: 600; padding: 0.65rem 1.25rem; font-size: 0.95rem; border-radius: 0.42rem; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                        <button type="button" id="btn-meedco-read-card" data-button-permission="search_by_card_btn" class="btn" style="background-color: #1bc5bd; border-color: #1bc5bd; color: #ffffff; font-weight: 600; padding: 0.65rem 1.25rem; font-size: 0.95rem; border-radius: 0.42rem; display: flex; align-items: center; gap: 6px; cursor: pointer;">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
                             <span>بحث بالكارت</span>
                         </button>
@@ -10071,13 +10095,13 @@
 
             <!-- شريط التبويبات الرئيسي -->
             <div class="hub-tabs-bar" style="display:flex; gap:10px; flex-wrap:wrap; background:#fff; padding:10px 14px; border-radius:12px; border:1px solid #e2e8f0; margin-bottom:1.25rem; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
-                <button type="button" class="hub-tab-btn active" data-hub-tab="tab-charge-correction" style="padding:10px 18px; border-radius:8px; border:1px solid #cbd5e1; background:#1e40af; color:#fff; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px;">
+                <button type="button" class="hub-tab-btn active" data-hub-tab="tab-charge-correction" data-permission="manage_charge_correction" style="padding:10px 18px; border-radius:8px; border:1px solid #cbd5e1; background:#1e40af; color:#fff; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px;">
                     <span>🛠️ تصحيح الشحنات</span>
                 </button>
-                <button type="button" class="hub-tab-btn" data-hub-tab="tab-order-sequence" style="padding:10px 18px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px;">
+                <button type="button" class="hub-tab-btn" data-hub-tab="tab-order-sequence" data-permission="manage_order_sequence" style="padding:10px 18px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px;">
                     <span>🔢 تسلسل الشحنات وتقريرها</span>
                 </button>
-                <button type="button" class="hub-tab-btn" data-hub-tab="tab-citizen-complaints" style="padding:10px 18px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px;">
+                <button type="button" class="hub-tab-btn" data-hub-tab="tab-citizen-complaints" data-permission="view_citizen_complaints" style="padding:10px 18px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px;">
                     <span>📢 شكاوى المواطنين</span>
                 </button>
             </div>
@@ -10092,7 +10116,7 @@
                             <input type="text" id="cc-search-input" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك..." style="width:100%;">
                         </div>
                         <button type="button" id="btn-cc-search" class="btn primary" style="height:42px; padding:0 20px;">🔍 جلب بيانات آخر شحنة</button>
-                        <button type="button" id="btn-cc-read-card" class="btn secondary" style="height:42px; padding:0 18px; background:#0f766e; color:#fff; border:none;">💳 قراءة من الكارت</button>
+                        <button type="button" id="btn-cc-read-card" data-button-permission="execute_charge_correction_btn" class="btn secondary" style="height:42px; padding:0 18px; background:#0f766e; color:#fff; border:none;">💳 قراءة من الكارت</button>
                     </div>
                     <div id="cc-status-msg" style="margin-top:10px; font-size:0.9rem; font-weight:600; display:none;"></div>
                 </div>
@@ -10210,7 +10234,7 @@
                             <input type="text" id="seq-hub-search" class="form-control seq-field-input" placeholder="أدخل رقم العداد أو كود المشترك...">
                         </div>
                         <button type="button" id="btn-seq-hub-fetch" class="btn primary" style="height:56px; padding:0 22px; font-size:1rem;">🔍 جلب التسلسل</button>
-                        <button type="button" id="btn-seq-hub-read-card" class="btn secondary" style="height:56px; padding:0 20px; font-size:1rem; background:#0f766e; color:#fff; border:none;">💳 قراءة التسلسل من الكارت</button>
+                        <button type="button" id="btn-seq-hub-read-card" data-button-permission="save_order_sequence_btn" class="btn secondary" style="height:56px; padding:0 20px; font-size:1rem; background:#0f766e; color:#fff; border:none;">💳 قراءة التسلسل من الكارت</button>
                     </div>
 
                     <div id="seq-hub-editor" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:18px;">
@@ -10241,7 +10265,7 @@
                                 <input type="number" step="0.01" id="seq-hub-total-sys" class="form-control seq-field-input" style="border-color:#475569;">
                             </div>
                         </div>
-                        <button type="button" id="btn-seq-hub-save" class="btn primary" style="padding:12px 26px; font-size:1.05rem; font-weight:800;">💾 حفظ وتحديث التسلسل</button>
+                        <button type="button" id="btn-seq-hub-save" data-button-permission="save_order_sequence_btn" class="btn primary" style="padding:12px 26px; font-size:1.05rem; font-weight:800;">💾 حفظ وتحديث التسلسل</button>
                     </div>
                 </div>
 
@@ -10309,7 +10333,7 @@
                 <div class="card" style="padding:1.25rem;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
                         <h3 style="margin:0; font-size:1.08rem;">تقرير شكاوى المواطنين (التطبيق الأساسي — 21 حقل بحث)</h3>
-                        <button type="button" class="btn secondary nav-shortcut-lost-charges" data-target="lost-charges" style="font-size:0.86rem; font-weight:700;">⚡ فتح شاشة الشحنات المفقودة (خدمة العملاء)</button>
+                        <button type="button" class="btn secondary nav-shortcut-lost-charges" data-target="lost-charges" data-permission="manage_lost_charges" style="font-size:0.86rem; font-weight:700;">⚡ فتح شاشة الشحنات المفقودة (خدمة العملاء)</button>
                     </div>
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:16px;">
                         <div>
@@ -10399,8 +10423,8 @@
                     </div>
 
                     <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
-                        <button type="button" id="btn-cmp-view-pdf" class="btn primary" style="padding:10px 22px; font-weight:700;">📄 عرض وطباعة تقرير شكاوى المواطنين (PDF)</button>
-                        <button type="button" id="btn-cmp-export-excel" class="btn secondary" style="padding:10px 22px; background:#15803d; color:#fff; border:none; font-weight:700;">📊 تصدير شكاوى المواطنين (Excel)</button>
+                        <button type="button" id="btn-cmp-view-pdf" data-button-permission="export_citizen_complaints_btn" class="btn primary" style="padding:10px 22px; font-weight:700;">📄 عرض وطباعة تقرير شكاوى المواطنين (PDF)</button>
+                        <button type="button" id="btn-cmp-export-excel" data-button-permission="export_citizen_complaints_btn" class="btn secondary" style="padding:10px 22px; background:#15803d; color:#fff; border:none; font-weight:700;">📊 تصدير شكاوى المواطنين (Excel)</button>
                         <button type="button" id="btn-cmp-reset" class="btn secondary">🔄 إعادة ضبط الفلاتر</button>
                     </div>
                     <div id="cmp-status-msg" style="margin-top:12px; font-size:0.9rem; font-weight:600; display:none;"></div>
@@ -10420,7 +10444,7 @@
 
             <div class="card" style="padding:1.25rem; margin-bottom:1.25rem; border-right:4px solid #b91c1c;">
                 <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:end;">
-                    <button type="button" id="btn-ccw-read-card" class="btn primary" style="height:48px; padding:0 22px; background:#0f766e; border:none; font-size:1rem;">💳 قراءة الكارت من القارئ الآن</button>
+                    <button type="button" id="btn-ccw-read-card" data-button-permission="execute_cancel_charge_with_card_btn" class="btn primary" style="height:48px; padding:0 22px; background:#0f766e; border:none; font-size:1rem;">💳 قراءة الكارت من القارئ الآن</button>
                     <div style="flex:1; min-width:240px;">
                         <label for="ccw-search-input" style="font-weight:700; display:block; margin-bottom:6px;">أو ابحث برقم العداد / كود المشترك:</label>
                         <input type="text" id="ccw-search-input" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك...">
@@ -10475,7 +10499,7 @@
                             <input type="text" id="ccw-reason" class="form-control" placeholder="أدخل سبب الإلغاء...">
                         </div>
                     </div>
-                    <button type="button" id="btn-ccw-submit" class="btn primary" style="background:#b91c1c; padding:12px 26px; font-size:1.05rem; font-weight:800;">❌ تأكيد إلغاء الشحنة بالكارت (قراءة وكتابة الشريحة)</button>
+                    <button type="button" id="btn-ccw-submit" data-button-permission="execute_cancel_charge_with_card_btn" class="btn primary" style="background:#b91c1c; padding:12px 26px; font-size:1.05rem; font-weight:800;">❌ تأكيد إلغاء الشحنة بالكارت (قراءة وكتابة الشريحة)</button>
                 </div>
             </div>
         </section>
@@ -10546,7 +10570,7 @@
                             <input type="text" id="ccn-reason" class="form-control" placeholder="أدخل سبب الإلغاء...">
                         </div>
                     </div>
-                    <button type="button" id="btn-ccn-submit" class="btn primary" style="background:#0284c7; padding:12px 26px; font-size:1.05rem; font-weight:800;">♻️ تأكيد إلغاء / استعادة الشحنة بدون كارت</button>
+                    <button type="button" id="btn-ccn-submit" data-button-permission="execute_cancel_charge_without_card_btn" class="btn primary" style="background:#0284c7; padding:12px 26px; font-size:1.05rem; font-weight:800;">♻️ تأكيد إلغاء / استعادة الشحنة بدون كارت</button>
                 </div>
             </div>
         </section>
@@ -10559,7 +10583,7 @@
                     <p style="margin:4px 0 0 0; font-size:0.88rem; color:#64748b;">شكاوى المواطنين والشحنات المفقودة المستحقة للعميل (فروق الشحن بين النظام والعداد)، اعتماد المبلغ المستحق، وكتابة الشحنة المعتمدة على كارت المشترك.</p>
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <button type="button" id="btn-lc-read-card" class="btn primary" style="background:#d97706; padding:10px 20px; font-weight:800;">💳 قراءة كارت المشترك</button>
+                    <button type="button" id="btn-lc-read-card" data-button-permission="approve_lost_charge_btn" class="btn primary" style="background:#d97706; padding:10px 20px; font-weight:800;">💳 قراءة كارت المشترك</button>
                     <button type="button" class="btn secondary btn-back-page" data-target="dashboard">رجوع للرئيسية</button>
                 </div>
             </div>

@@ -777,7 +777,23 @@ let state = {
 
             'view_meter_movements': { name: 'عرض وسجل حركات العداد', roles: ['admin', 'supervisor', 'user', 'فني'] },
 
+            'view_account_statement': { name: 'عرض كشف حساب مشترك', roles: ['admin', 'supervisor', 'user'] },
+
             'manage_replacement_cards': { name: 'إصدار كروت بديلة (بشحن/بدون شحن)', roles: ['admin', 'supervisor'] },
+
+            'view_charges_complaints_hub': { name: 'عرض قسم التصحيح والتسلسل والشكاوى', roles: ['admin', 'supervisor'] },
+
+            'manage_charge_correction': { name: 'تصحيح الشحنات ومعالجة المعلقة', roles: ['admin', 'supervisor'] },
+
+            'manage_order_sequence': { name: 'تسلسل الشحنات وتقرير التسلسلات', roles: ['admin', 'supervisor'] },
+
+            'view_citizen_complaints': { name: 'تقرير شكاوى المواطنين (21 حقل)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'manage_cancel_charge_with_card': { name: 'إلغاء شحنة بكارت', roles: ['admin', 'supervisor'] },
+
+            'manage_cancel_charge_without_card': { name: 'إلغاء شحنة بدون كارت', roles: ['admin', 'supervisor'] },
+
+            'manage_lost_charges': { name: 'الشحنات المفقودة (خدمة العملاء)', roles: ['admin', 'supervisor'] },
 
             'view_mukayasat_section': { name: 'عرض قسم المقايسات', roles: ['admin', 'supervisor', 'معاينات'] },
 
@@ -916,6 +932,22 @@ let state = {
 
             'show_users_card': { name: 'عرض بطاقة المستخدمين', roles: ['admin', 'supervisor'] },
 
+            'show_charging_card_shortcut': { name: 'عرض بطاقة شحن كارت طاقة', roles: ['admin', 'supervisor', 'user'] },
+
+            'show_account_statement_card': { name: 'عرض بطاقة كشف حساب مشترك', roles: ['admin', 'supervisor', 'user'] },
+
+            'show_charges_complaints_hub_card': { name: 'عرض بطاقة تصحيح الشحنات والتسلسل والشكاوى', roles: ['admin', 'supervisor'] },
+
+            'show_cancel_charge_with_card': { name: 'عرض بطاقة إلغاء شحنة بكارت', roles: ['admin', 'supervisor'] },
+
+            'show_cancel_charge_without_card': { name: 'عرض بطاقة إلغاء شحنة بدون كارت', roles: ['admin', 'supervisor'] },
+
+            'show_lost_charges_card': { name: 'عرض بطاقة الشحنات المفقودة (خدمة العملاء)', roles: ['admin', 'supervisor'] },
+
+            'show_citizen_complaints_card': { name: 'عرض بطاقة تقرير شكاوى المواطنين', roles: ['admin', 'supervisor', 'reports'] },
+
+            'show_supply_portfolio_card': { name: 'عرض بطاقات حافظات التوريد والتقرير المالي', roles: ['admin', 'supervisor'] },
+
         },
 
         buttonPermissions: {
@@ -945,6 +977,26 @@ let state = {
             'bulk_delete_transformers_scope': { name: 'زر حذف محولات مجلس كامل أو إدارة كاملة', roles: ['admin'] },
 
             'charging_card_access': { name: 'شحن كروت المشتركين (Charging Card)', roles: ['admin', 'supervisor', 'user'] },
+
+            'quick_header_charging_btn': { name: 'زر "شحن كارت" السريع في الشريط العلوي', roles: ['admin', 'supervisor', 'user'] },
+
+            'search_by_card_btn': { name: 'زر "بحث بالكارت" (الاستعلام/الحركة/كشف الحساب/الديون)', roles: ['admin', 'supervisor', 'user'] },
+
+            'new_replacement_card_btn': { name: 'خيار "كارت جديد" (بديل بشحن / بديل بدون شحن)', roles: ['admin', 'supervisor'] },
+
+            'execute_charge_correction_btn': { name: 'أزرار تنفيذ تصحيح الشحنات وقراءة الكارت بالتصحيح', roles: ['admin', 'supervisor'] },
+
+            'save_order_sequence_btn': { name: 'أزرار حفظ/تعديل تسلسل الشحنات وقراءة المسلسل', roles: ['admin', 'supervisor'] },
+
+            'export_citizen_complaints_btn': { name: 'أزرار عرض وطباعة شكاوى المواطنين (PDF / Excel)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'execute_cancel_charge_with_card_btn': { name: 'أزرار إلغاء شحنة بكارت (قراءة الكارت / تنفيذ الإلغاء)', roles: ['admin', 'supervisor'] },
+
+            'execute_cancel_charge_without_card_btn': { name: 'زر تأكيد إلغاء شحنة بدون كارت', roles: ['admin', 'supervisor'] },
+
+            'approve_lost_charge_btn': { name: 'أزرار قراءة/موافقة/إلغاء الشحنات المفقودة', roles: ['admin', 'supervisor'] },
+
+            'write_lost_charge_card_btn': { name: 'زر "شحن المعتمد" على الكارت (الشحنات المفقودة)', roles: ['admin', 'supervisor'] },
 
             'delay_charge_debts': { name: 'تأجيل ديون وأقساط الشحن (Delay Charge Debt)', roles: ['admin', 'supervisor'] },
 
@@ -987,6 +1039,8 @@ let state = {
             'all-card-operations': { name: 'تقرير حركة الشحن والكروت البديلة الشامل', roles: ['admin', 'supervisor', 'user', 'reports'] },
 
             'transformers': { name: 'تقرير بيانات المحولات', roles: ['admin', 'supervisor', 'reports'] },
+
+            'citizen-complaints': { name: 'تقرير شكاوى المواطنين (التطبيق الأساسي)', roles: ['admin', 'supervisor', 'reports'] },
 
         },
 
@@ -4440,13 +4494,18 @@ const updateUI = () => {
 
         const showForButton = (permissionKey: keyof typeof state.settings.buttonPermissions, element: HTMLElement) => {
 
-            // If element is already hidden by specific permission, don't unhide it
-
-            if (element.style.display === 'none') return;
-
+            const pagePerm = element.dataset.permission as keyof typeof state.settings.permissions | undefined;
+            if (pagePerm && !hasPermission(pagePerm)) {
+                element.style.display = 'none';
+                return;
+            }
             element.style.display = hasButtonPermission(permissionKey) ? '' : 'none';
 
         };
+
+        document.querySelectorAll<HTMLElement>('#charges-complaints-hub .cc-action-btn').forEach(btn => {
+            btn.setAttribute('data-button-permission', 'execute_charge_correction_btn');
+        });
 
 
 
@@ -4769,86 +4828,51 @@ const showScreen = (screenId: 'welcome-screen' | 'login-screen' | 'app-container
 
 
 
-const hasPermission = (permissionKey: keyof typeof state.settings.permissions): boolean => {
+type PermissionCategory = 'permissions' | 'dashboardPermissions' | 'buttonPermissions' | 'reportPermissions';
 
-    if (!loggedInUser) return false;
+const USER_PERM_FIELDS: Record<PermissionCategory, { allow: string; deny: string }> = {
+    permissions: { allow: 'permissions', deny: 'deniedPermissions' },
+    dashboardPermissions: { allow: 'dashboardPermissions', deny: 'deniedDashboardPermissions' },
+    buttonPermissions: { allow: 'buttonPermissions', deny: 'deniedButtonPermissions' },
+    reportPermissions: { allow: 'reportPermissions', deny: 'deniedReportPermissions' }
+};
 
-    // Super admin has all permissions
+const getLiveCurrentUserRecord = () => {
+    if (!loggedInUser) return null;
+    const liu: any = loggedInUser;
+    return state.users.find(u => (liu.id !== undefined && u.id === liu.id) || (liu.username && u.username === liu.username)) || liu;
+};
 
-    if (isSystemAdmin(loggedInUser)) return true;
-
-    // فحص الاستثناءات والحظر الصريح على مستوى المستخدم
-    if (Array.isArray((loggedInUser as any).deniedPermissions) && (loggedInUser as any).deniedPermissions.includes(permissionKey)) {
+const resolveUserPermissionFor = (user: any, category: PermissionCategory, permissionKey: string, defaultWhenMissing = false): boolean => {
+    if (!user) return false;
+    if (isSystemAdmin(user)) return true;
+    const fields = USER_PERM_FIELDS[category];
+    if (Array.isArray(user[fields.deny]) && user[fields.deny].includes(permissionKey)) {
         return false;
     }
-
-    // فحص الصلاحيات الممنوحة صراحة لهذا المستخدم الفردي
-    if (Array.isArray((loggedInUser as any).permissions) && (loggedInUser as any).permissions.includes(permissionKey)) {
+    if (Array.isArray(user[fields.allow]) && user[fields.allow].includes(permissionKey)) {
         return true;
     }
-
-    const permission = state.settings.permissions[permissionKey];
-
-    return !!(permission && Array.isArray(permission.roles) && permission.roles.includes(loggedInUser.role));
-
+    const dict: any = state.settings[category];
+    const permission = dict ? dict[permissionKey] : null;
+    if (!permission) return defaultWhenMissing;
+    return !!(Array.isArray(permission.roles) && permission.roles.includes(user.role));
 };
 
-
+const hasPermission = (permissionKey: keyof typeof state.settings.permissions): boolean => {
+    return resolveUserPermissionFor(getLiveCurrentUserRecord(), 'permissions', String(permissionKey), false);
+};
 
 const hasDashboardPermission = (permissionKey: keyof typeof state.settings.dashboardPermissions): boolean => {
-
-    if (!loggedInUser) return false;
-
-    // Super admin has all permissions
-
-    if (isSystemAdmin(loggedInUser)) return true;
-
-
-
-    const permission = state.settings.dashboardPermissions[permissionKey];
-
-    // If permission doesn't exist in settings, default to showing the card for backward compatibility
-
-    return !permission || permission.roles.includes(loggedInUser.role);
-
+    return resolveUserPermissionFor(getLiveCurrentUserRecord(), 'dashboardPermissions', String(permissionKey), true);
 };
-
-
 
 const hasButtonPermission = (permissionKey: keyof typeof state.settings.buttonPermissions): boolean => {
-
-    if (!loggedInUser) return false;
-
-    // Super admin has all permissions
-
-    if (isSystemAdmin(loggedInUser)) return true;
-
-
-
-    const permission = state.settings.buttonPermissions[permissionKey];
-
-    return permission && permission.roles.includes(loggedInUser.role);
-
+    return resolveUserPermissionFor(getLiveCurrentUserRecord(), 'buttonPermissions', String(permissionKey), false);
 };
 
-
-
 const hasReportPermission = (permissionKey: keyof typeof state.settings.reportPermissions): boolean => {
-
-    if (!loggedInUser) return false;
-
-    // Super admin has all permissions
-
-    if (isSystemAdmin(loggedInUser)) return true;
-
-
-
-    const permission = state.settings.reportPermissions[permissionKey];
-
-    // If permission doesn't exist in settings, default to allowing for backward compatibility
-
-    return !permission || permission.roles.includes(loggedInUser.role);
-
+    return resolveUserPermissionFor(getLiveCurrentUserRecord(), 'reportPermissions', String(permissionKey), true);
 };
 
 
@@ -5386,6 +5410,8 @@ const renderDashboard = () => {
 
         permission: keyof typeof state.settings.permissions;
 
+        dashboardPermission?: keyof typeof state.settings.dashboardPermissions;
+
         icon: string;
 
         tileColor: string;
@@ -5484,29 +5510,29 @@ const renderDashboard = () => {
 
                 { id: 'subscribers-new', title: 'مشترك جديد', permission: 'view_subscribers_new', filter: 'جديد', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>', tileColor: 'tile-emerald', count: scopedMeters.filter(m => m.subscriberType === 'جديد').length },
 
-                { id: 'charging-card', title: 'شحن كارت طاقة', permission: 'manage_charging_card', icon: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', tileColor: 'tile-amber' },
-                { id: 'charges-complaints-hub', title: 'تصحيح الشحنات والتسلسل والشكاوى', permission: 'manage_charging_card', icon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>', tileColor: 'tile-indigo' },
+                { id: 'charging-card', title: 'شحن كارت طاقة', permission: 'manage_charging_card', dashboardPermission: 'show_charging_card_shortcut', icon: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', tileColor: 'tile-amber' },
+                { id: 'charges-complaints-hub', title: 'تصحيح الشحنات والتسلسل والشكاوى', permission: 'view_charges_complaints_hub', dashboardPermission: 'show_charges_complaints_hub_card', icon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>', tileColor: 'tile-indigo' },
 
                 { id: 'clear-card', title: 'مسح كارت', permission: 'manage_clear_card', icon: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>', tileColor: 'tile-purple' },
 
                 { id: 'meter-movements', title: 'حركات عداد', permission: 'view_meter_movements', icon: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', tileColor: 'tile-sky' },
 
-                { id: 'account-statement', title: 'كشف حساب مشترك', permission: 'view_meter_movements', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>', tileColor: 'tile-cyan' },
-                { id: 'supply-portfolio-new', title: 'تسجيل حافظة توريد', permission: 'view_supply_portfolio', icon: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>', tileColor: 'tile-emerald' },
-                { id: 'supply-portfolio-archive', title: 'سجل وأرشيف الحافظات', permission: 'view_supply_portfolio', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tileColor: 'tile-indigo' },
+                { id: 'account-statement', title: 'كشف حساب مشترك', permission: 'view_account_statement', dashboardPermission: 'show_account_statement_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>', tileColor: 'tile-cyan' },
+                { id: 'supply-portfolio-new', title: 'تسجيل حافظة توريد', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_portfolio_card', icon: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>', tileColor: 'tile-emerald' },
+                { id: 'supply-portfolio-archive', title: 'سجل وأرشيف الحافظات', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_portfolio_card', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tileColor: 'tile-indigo' },
 
                 { id: 'new-card-with-charge', title: 'كارت بديل بشحن', permission: 'manage_replacement_cards', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/><path d="M12 14v4M10 16h4"/>', tileColor: 'tile-teal' },
 
 
                 { id: 'new-card-no-charge', title: 'بديل بدون شحن', permission: 'manage_replacement_cards', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>', tileColor: 'tile-slate' },
 
-                { id: 'cancel-charge-with-card', title: 'إلغاء شحنة بكارت', permission: 'manage_charging_card', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/><line x1="9" y1="14" x2="15" y2="18"/><line x1="15" y1="14" x2="9" y2="18"/>', tileColor: 'tile-red' },
+                { id: 'cancel-charge-with-card', title: 'إلغاء شحنة بكارت', permission: 'manage_cancel_charge_with_card', dashboardPermission: 'show_cancel_charge_with_card', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/><line x1="9" y1="14" x2="15" y2="18"/><line x1="15" y1="14" x2="9" y2="18"/>', tileColor: 'tile-red' },
 
-                { id: 'cancel-charge-without-card', title: 'إلغاء شحنة بدون كارت', permission: 'manage_charging_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9.5" y1="12.5" x2="14.5" y2="17.5"/><line x1="14.5" y1="12.5" x2="9.5" y2="17.5"/>', tileColor: 'tile-amber' },
+                { id: 'cancel-charge-without-card', title: 'إلغاء شحنة بدون كارت', permission: 'manage_cancel_charge_without_card', dashboardPermission: 'show_cancel_charge_without_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9.5" y1="12.5" x2="14.5" y2="17.5"/><line x1="14.5" y1="12.5" x2="9.5" y2="17.5"/>', tileColor: 'tile-amber' },
 
-                { id: 'lost-charges', title: 'الشحنات المفقودة (خدمة العملاء)', permission: 'manage_charging_card', icon: '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>', tileColor: 'tile-amber' },
+                { id: 'lost-charges', title: 'الشحنات المفقودة (خدمة العملاء)', permission: 'manage_lost_charges', dashboardPermission: 'show_lost_charges_card', icon: '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>', tileColor: 'tile-amber' },
 
-                { id: 'citizen-complaints', title: 'تقرير شكاوى المواطنين', permission: 'view_reports', icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>', tileColor: 'tile-blue' },
+                { id: 'citizen-complaints', title: 'تقرير شكاوى المواطنين', permission: 'view_citizen_complaints', dashboardPermission: 'show_citizen_complaints_card', icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>', tileColor: 'tile-blue' },
 
                 { id: 'subscribers-faults', title: 'مرفوع أعطال', permission: 'view_subscribers_faults', filter: 'مرفوع أعطال', icon: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>', tileColor: 'tile-amber', count: scopedMeters.filter(m => m.subscriberType === 'مرفوع أعطال').length },
 
@@ -5819,9 +5845,9 @@ const renderDashboard = () => {
 
 
 
-            // Check page permission
-
+            // Check page permission & optional dashboard card permission
             if (action.permission && !hasPermission(action.permission)) return false;
+            if (action.dashboardPermission && !hasDashboardPermission(action.dashboardPermission)) return false;
 
 
 
@@ -29501,8 +29527,23 @@ const handlePrintJudicialControlDetails = () => {
 
                     'view_subscribers_replacement', 'view_subscribers_substituted', 'view_subscribers_scrapped',
 
-                    'view_subscribers_demolition', 'manage_charging_card', 'manage_clear_card', 'manage_replacement_cards', 'view_meter_movements'
+                    'view_subscribers_demolition', 'manage_charging_card', 'manage_clear_card', 'manage_replacement_cards',
+                    'view_meter_movements', 'view_account_statement'
 
+                ]
+
+            },
+
+            {
+
+                title: 'التصحيح والتسلسل وإلغاء الشحن والشكاوى والشحنات المفقودة',
+
+                icon: '🛠️',
+
+                keys: [
+                    'view_charges_complaints_hub', 'manage_charge_correction', 'manage_order_sequence',
+                    'view_citizen_complaints', 'manage_cancel_charge_with_card', 'manage_cancel_charge_without_card',
+                    'manage_lost_charges'
                 ]
 
             },
@@ -29754,6 +29795,208 @@ const handlePrintJudicialControlDetails = () => {
 
         renderReportPermissionsSection();
 
+        renderPerUserPermissionsSection();
+
+    };
+
+    let selectedPermUserId: number | null = null;
+
+    const NEW_CARD_AND_BUTTON_KEYS: { cat: PermissionCategory; key: string }[] = [
+        { cat: 'permissions', key: 'view_account_statement' },
+        { cat: 'permissions', key: 'view_charges_complaints_hub' },
+        { cat: 'permissions', key: 'manage_charge_correction' },
+        { cat: 'permissions', key: 'manage_order_sequence' },
+        { cat: 'permissions', key: 'view_citizen_complaints' },
+        { cat: 'permissions', key: 'manage_cancel_charge_with_card' },
+        { cat: 'permissions', key: 'manage_cancel_charge_without_card' },
+        { cat: 'permissions', key: 'manage_lost_charges' },
+        { cat: 'dashboardPermissions', key: 'show_charging_card_shortcut' },
+        { cat: 'dashboardPermissions', key: 'show_account_statement_card' },
+        { cat: 'dashboardPermissions', key: 'show_charges_complaints_hub_card' },
+        { cat: 'dashboardPermissions', key: 'show_cancel_charge_with_card' },
+        { cat: 'dashboardPermissions', key: 'show_cancel_charge_without_card' },
+        { cat: 'dashboardPermissions', key: 'show_lost_charges_card' },
+        { cat: 'dashboardPermissions', key: 'show_citizen_complaints_card' },
+        { cat: 'dashboardPermissions', key: 'show_supply_portfolio_card' },
+        { cat: 'buttonPermissions', key: 'quick_header_charging_btn' },
+        { cat: 'buttonPermissions', key: 'search_by_card_btn' },
+        { cat: 'buttonPermissions', key: 'new_replacement_card_btn' },
+        { cat: 'buttonPermissions', key: 'execute_charge_correction_btn' },
+        { cat: 'buttonPermissions', key: 'save_order_sequence_btn' },
+        { cat: 'buttonPermissions', key: 'export_citizen_complaints_btn' },
+        { cat: 'buttonPermissions', key: 'execute_cancel_charge_with_card_btn' },
+        { cat: 'buttonPermissions', key: 'execute_cancel_charge_without_card_btn' },
+        { cat: 'buttonPermissions', key: 'approve_lost_charge_btn' },
+        { cat: 'buttonPermissions', key: 'write_lost_charge_card_btn' },
+        { cat: 'reportPermissions', key: 'citizen-complaints' }
+    ];
+
+    const renderPerUserPermissionsSection = () => {
+        const userSelect = document.getElementById('perm-user-select') as HTMLSelectElement | null;
+        const container = document.getElementById('user-direct-permissions-container');
+        const badge = document.getElementById('perm-user-role-badge');
+        const searchInp = document.getElementById('perm-user-search') as HTMLInputElement | null;
+        if (!userSelect || !container) return;
+
+        const users = state.users || [];
+        if (users.length === 0) {
+            container.innerHTML = '<p style="color:#64748b;">لا يوجد مستخدمون مسجلون.</p>';
+            return;
+        }
+        if (selectedPermUserId === null || !users.some(u => u.id === selectedPermUserId)) {
+            const firstNonAdmin = users.find(u => !isSystemAdmin(u)) || users[0];
+            selectedPermUserId = firstNonAdmin.id;
+        }
+
+        userSelect.innerHTML = users.map(u => {
+            const roleObj = state.settings.roles.find(r => r.key === u.role);
+            const rName = roleObj ? roleObj.name : u.role;
+            return `<option value="${u.id}" ${u.id === selectedPermUserId ? 'selected' : ''}>${u.fullName} (@${u.username}) — ${rName}</option>`;
+        }).join('');
+
+        const activeUser: any = users.find(u => u.id === selectedPermUserId);
+        if (!activeUser) return;
+        const isTargetAdmin = isSystemAdmin(activeUser);
+        const roleObj = state.settings.roles.find(r => r.key === activeUser.role);
+        if (badge) {
+            badge.textContent = isTargetAdmin
+                ? `👑 ${activeUser.fullName} (مدير نظام — صلاحيات كاملة دائماً)`
+                : `الدور: ${roleObj ? roleObj.name : activeUser.role}`;
+        }
+
+        const q = (searchInp?.value || '').trim().toLowerCase();
+        const cats: { cat: PermissionCategory; title: string }[] = [
+            { cat: 'permissions', title: '🗂️ صلاحيات الأقسام والشاشات والتبويبات' },
+            { cat: 'dashboardPermissions', title: '📊 صلاحيات بطاقات لوحة التحكم' },
+            { cat: 'buttonPermissions', title: '🔘 صلاحيات الأزرار والعمليات' },
+            { cat: 'reportPermissions', title: '📄 صلاحيات التقارير' }
+        ];
+
+        const syncUserOverride = (cat: PermissionCategory, permKey: string, allow: boolean) => {
+            if (isTargetAdmin) return;
+            const fields = USER_PERM_FIELDS[cat];
+            if (!Array.isArray(activeUser[fields.allow])) activeUser[fields.allow] = [];
+            if (!Array.isArray(activeUser[fields.deny])) activeUser[fields.deny] = [];
+            activeUser[fields.allow] = activeUser[fields.allow].filter((k: string) => k !== permKey);
+            activeUser[fields.deny] = activeUser[fields.deny].filter((k: string) => k !== permKey);
+
+            const roleHasIt = !!(state.settings[cat] as any)?.[permKey]?.roles?.includes(activeUser.role);
+            if (allow && !roleHasIt) activeUser[fields.allow].push(permKey);
+            if (!allow && roleHasIt) activeUser[fields.deny].push(permKey);
+        };
+
+        const commitUserPerms = () => {
+            const liu: any = loggedInUser;
+            if (liu && ((liu.id !== undefined && liu.id === activeUser.id) || liu.username === activeUser.username)) {
+                Object.assign(loggedInUser as any, {
+                    permissions: activeUser.permissions || [],
+                    deniedPermissions: activeUser.deniedPermissions || [],
+                    dashboardPermissions: activeUser.dashboardPermissions || [],
+                    deniedDashboardPermissions: activeUser.deniedDashboardPermissions || [],
+                    buttonPermissions: activeUser.buttonPermissions || [],
+                    deniedButtonPermissions: activeUser.deniedButtonPermissions || [],
+                    reportPermissions: activeUser.reportPermissions || [],
+                    deniedReportPermissions: activeUser.deniedReportPermissions || []
+                });
+            }
+            saveState();
+            updateUI();
+            if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+        };
+
+        const newKeySet = new Set(NEW_CARD_AND_BUTTON_KEYS.map(x => `${x.cat}:${x.key}`));
+
+        container.innerHTML = cats.map(({ cat, title }) => {
+            const dict: any = state.settings[cat] || {};
+            const fields = USER_PERM_FIELDS[cat];
+            const entries = Object.entries(dict).filter(([k, v]: [string, any]) => {
+                if (!q) return true;
+                return String(v?.name || k).toLowerCase().includes(q) || k.toLowerCase().includes(q);
+            });
+            if (entries.length === 0) return '';
+            return `
+                <div style="margin-bottom:1.25rem; border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; background:#fff;">
+                    <div style="background:#f1f5f9; padding:10px 14px; font-weight:800; color:#0f172a; border-bottom:1px solid #cbd5e1;">${title} (${entries.length})</div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:8px; padding:12px;">
+                        ${entries.map(([key, val]: [string, any]) => {
+                            const checked = resolveUserPermissionFor(activeUser, cat, key, cat === 'dashboardPermissions' || cat === 'reportPermissions');
+                            const isAllow = Array.isArray(activeUser[fields.allow]) && activeUser[fields.allow].includes(key);
+                            const isDeny = Array.isArray(activeUser[fields.deny]) && activeUser[fields.deny].includes(key);
+                            const isNew = newKeySet.has(`${cat}:${key}`);
+                            const tag = isAllow
+                                ? '<span style="font-size:0.72rem;background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:10px;font-weight:700;">ممنوح فردياً</span>'
+                                : (isDeny ? '<span style="font-size:0.72rem;background:#fee2e2;color:#b91c1c;padding:1px 6px;border-radius:10px;font-weight:700;">محظور فردياً</span>' : '');
+                            const newTag = isNew ? '<span style="font-size:0.7rem;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:10px;font-weight:700;">جديد</span>' : '';
+                            return `
+                                <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; cursor:${isTargetAdmin ? 'not-allowed' : 'pointer'}; background:#f8fafc;">
+                                    <span style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:0.86rem; font-weight:600; color:#1e293b;">
+                                        <input type="checkbox" class="cb-user-direct-perm" data-cat="${cat}" data-key="${key}" ${checked ? 'checked' : ''} ${isTargetAdmin ? 'disabled' : ''} style="width:17px; height:17px; accent-color:#1e40af;">
+                                        <span>${val?.name || key}</span>
+                                        ${newTag}
+                                    </span>
+                                    ${tag}
+                                </label>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        userSelect.onchange = () => {
+            selectedPermUserId = Number(userSelect.value);
+            renderPerUserPermissionsSection();
+        };
+        if (searchInp) {
+            searchInp.oninput = () => renderPerUserPermissionsSection();
+        }
+        container.querySelectorAll('.cb-user-direct-perm').forEach(cb => {
+            cb.addEventListener('change', (ev) => {
+                const el = ev.target as HTMLInputElement;
+                const cat = el.dataset.cat as PermissionCategory;
+                const key = el.dataset.key || '';
+                syncUserOverride(cat, key, el.checked);
+                commitUserPerms();
+                renderPerUserPermissionsSection();
+                showToast(`تم تحديث صلاحية "${activeUser.fullName}" بنجاح.`);
+            });
+        });
+
+        const grantAllBtn = document.getElementById('btn-perm-user-grant-all');
+        const grantNewBtn = document.getElementById('btn-perm-user-grant-new');
+        const resetBtn = document.getElementById('btn-perm-user-reset');
+        if (grantAllBtn) {
+            grantAllBtn.onclick = () => {
+                if (isTargetAdmin) return;
+                cats.forEach(({ cat }) => {
+                    Object.keys((state.settings[cat] as any) || {}).forEach(k => syncUserOverride(cat, k, true));
+                });
+                commitUserPerms();
+                renderPerUserPermissionsSection();
+                showToast(`تم منح جميع الصلاحيات للمستخدم "${activeUser.fullName}".`);
+            };
+        }
+        if (grantNewBtn) {
+            grantNewBtn.onclick = () => {
+                if (isTargetAdmin) return;
+                NEW_CARD_AND_BUTTON_KEYS.forEach(({ cat, key }) => syncUserOverride(cat, key, true));
+                commitUserPerms();
+                renderPerUserPermissionsSection();
+                showToast(`تم منح جميع البطاقات والأزرار الجديدة للمستخدم "${activeUser.fullName}".`);
+            };
+        }
+        if (resetBtn) {
+            resetBtn.onclick = () => {
+                if (isTargetAdmin) return;
+                Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
+                    activeUser[allow] = [];
+                    activeUser[deny] = [];
+                });
+                commitUserPerms();
+                renderPerUserPermissionsSection();
+                showToast(`تمت استعادة صلاحيات الدور الافتراضية للمستخدم "${activeUser.fullName}".`);
+            };
+        }
     };
 
 
@@ -34881,7 +35124,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const writeBtn = document.getElementById('btn-lc-write-card');
         if (writeBtn) {
-            writeBtn.style.display = res?.chargeBtnDisplay ? 'inline-flex' : 'none';
+            writeBtn.style.display = (res?.chargeBtnDisplay && hasButtonPermission('write_lost_charge_card_btn')) ? 'inline-flex' : 'none';
         }
 
         const tbody = document.getElementById('lc-diff-tbody');
@@ -34904,8 +35147,9 @@ const handlePrintJudicialControlDetails = () => {
             const mi = String(d.getMinutes()).padStart(2, '0');
             return `${yyyy}-${mm}-${dd} ${String(h).padStart(2, '0')}:${mi} ${ampm}`;
         };
+        const canApproveOrCancel = hasButtonPermission('approve_lost_charge_btn');
         tbody.innerHTML = rows.map((row) => {
-            const canAct = !row.isApproved && !row.isCancelled;
+            const canAct = canApproveOrCancel && !row.isApproved && !row.isCancelled;
             const actionsHtml = canAct
                 ? `<div style="display:flex; gap:6px; justify-content:center;">
                         <button type="button" class="btn primary btn-lc-approve" data-id="${row.id}" style="padding:5px 12px; font-size:0.82rem;">موافقة</button>
@@ -63558,6 +63802,8 @@ const setupOrgHierarchyEvents = () => {
 
             <td class="actions-cell">
 
+                ${(loggedInUser?.username === 'admin' || loggedInUser?.role === 'admin') ? `<button class="btn btn-user-perms-shortcut" data-id="${user.id}" style="background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;">🔑 الصلاحيات</button>` : ''}
+
                 ${(loggedInUser?.username === 'admin' || loggedInUser?.role === 'admin') ? `<button class="btn btn-edit-details" data-id="${user.id}">تعديل</button>` : ''}
 
                 ${user.username !== 'admin' && (loggedInUser?.username === 'admin' || loggedInUser?.role === 'admin') ? `<button class="btn btn-delete" data-id="${user.id}">حذف</button>` : ''}
@@ -63568,6 +63814,16 @@ const setupOrgHierarchyEvents = () => {
 
             tableBody.appendChild(row);
 
+        });
+
+        tableBody.querySelectorAll('.btn-user-perms-shortcut').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedPermUserId = Number((btn as HTMLElement).dataset.id || 0) || null;
+                (document.querySelector('.sidebar-nav .nav-link[data-target="permissions"]') as HTMLElement)?.click();
+                setTimeout(() => {
+                    document.getElementById('per-user-permissions-card')?.scrollIntoView({ behavior: 'smooth' });
+                }, 80);
+            });
         });
 
 
