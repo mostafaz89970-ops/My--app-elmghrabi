@@ -22941,14 +22941,14 @@ const openCustomerOperationModal = (action, customer) => {
                                         <label style="font-size: 0.85rem; font-weight: 800; color: #0284c7;">تسلسل الشحنة (بالنظام الفعلي) *</label>
                                         <span style="font-size:0.75rem; color:#64748b;">قاعدة بيانات المنظومة</span>
                                     </div>
-                                    <input type="number" id="op-seq-system" value="${customer.chargeSequence != null ? customer.chargeSequence : (customer.meterChargeSequence || 1)}" min="0" style="width: 100%; padding: 9px 12px; border: 2px solid #0284c7; border-radius: 6px; font-weight: 800; font-family: monospace; font-size: 1.05rem; box-sizing: border-box;">
+                                    <input type="number" id="op-seq-system" value="${customer.chargeSequence != null ? customer.chargeSequence : (customer.meterChargeSequence || 1)}" min="0" style="width: 100%; min-height: 52px; padding: 12px 16px; border: 2px solid #0284c7; border-radius: 8px; font-weight: 800; font-family: monospace; font-size: 1.3rem; box-sizing: border-box;">
                                 </div>
                                 <div>
                                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 5px;">
-                                        <label style="font-size: 0.85rem; font-weight: 800; color: #059669;">تسلسل الشحنة على العداد (الفعلي) *</label>
+                                        <label style="font-size: 0.9rem; font-weight: 800; color: #059669;">تسلسل الشحنة على العداد (الفعلي) *</label>
                                         <span style="font-size:0.75rem; color:#059669; font-weight:700;">المسجل على العداد الفعلي</span>
                                     </div>
-                                    <input type="number" id="op-seq-meter" value="${customer.chargeSequenceOnMeter != null ? customer.chargeSequenceOnMeter : (customer.meterChargeSequence != null ? customer.meterChargeSequence : (customer.sequenceOnMeter != null ? customer.sequenceOnMeter : (customer.chargeSequence || 1)))}" min="0" style="width: 100%; padding: 9px 12px; border: 2px solid #059669; border-radius: 6px; font-weight: 800; font-family: monospace; font-size: 1.05rem; box-sizing: border-box;">
+                                    <input type="number" id="op-seq-meter" value="${customer.chargeSequenceOnMeter != null ? customer.chargeSequenceOnMeter : (customer.meterChargeSequence != null ? customer.meterChargeSequence : (customer.sequenceOnMeter != null ? customer.sequenceOnMeter : (customer.chargeSequence || 1)))}" min="0" style="width: 100%; min-height: 52px; padding: 12px 16px; border: 2px solid #059669; border-radius: 8px; font-weight: 800; font-family: monospace; font-size: 1.3rem; box-sizing: border-box;">
                                 </div>
                             </div>
 

@@ -432,6 +432,40 @@
             border-radius: 50%;
             animation: loaderSpinReverse 0.85s linear infinite;
         }
+        #charges-complaints-hub .form-control {
+            width: 100%;
+            min-height: 46px;
+            padding: 10px 14px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #0f172a;
+            box-sizing: border-box;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        #charges-complaints-hub .form-control:focus {
+            outline: none;
+            border-color: #1e40af;
+            box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.14);
+        }
+        #tab-order-sequence .seq-field-input {
+            width: 100%;
+            min-height: 56px;
+            padding: 12px 16px;
+            font-size: 1.3rem;
+            font-weight: 800;
+            border: 2px solid #0284c7;
+            border-radius: 10px;
+            background: #ffffff;
+            color: #0f172a;
+            box-sizing: border-box;
+        }
+        #tab-order-sequence .seq-field-input:focus {
+            border-color: #1e40af;
+            box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.18);
+        }
     </style>
 
     <div id="global-app-loader" class="global-loader-overlay">
@@ -10048,44 +10082,44 @@
             <div id="tab-order-sequence" class="hub-tab-panel" style="display:none;">
                 <div class="card" style="padding:1.25rem; margin-bottom:1.25rem;">
                     <h3 style="margin:0 0 12px 0; font-size:1.05rem;">فحص وضبط تسلسل الشحنات لمشترك</h3>
-                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin-bottom:14px;">
-                        <div style="flex:1; min-width:240px;">
-                            <label for="seq-hub-search" style="font-weight:700; display:block; margin-bottom:6px;">رقم العداد / كود المشترك:</label>
-                            <input type="text" id="seq-hub-search" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك...">
+                    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:16px;">
+                        <div style="flex:1; min-width:280px;">
+                            <label for="seq-hub-search" style="font-weight:700; font-size:0.95rem; display:block; margin-bottom:6px;">رقم العداد / كود المشترك:</label>
+                            <input type="text" id="seq-hub-search" class="form-control seq-field-input" placeholder="أدخل رقم العداد أو كود المشترك...">
                         </div>
-                        <button type="button" id="btn-seq-hub-fetch" class="btn primary" style="height:42px; padding:0 18px;">🔍 جلب التسلسل</button>
-                        <button type="button" id="btn-seq-hub-read-card" class="btn secondary" style="height:42px; padding:0 18px; background:#0f766e; color:#fff; border:none;">💳 قراءة التسلسل من الكارت</button>
+                        <button type="button" id="btn-seq-hub-fetch" class="btn primary" style="height:56px; padding:0 22px; font-size:1rem;">🔍 جلب التسلسل</button>
+                        <button type="button" id="btn-seq-hub-read-card" class="btn secondary" style="height:56px; padding:0 20px; font-size:1rem; background:#0f766e; color:#fff; border:none;">💳 قراءة التسلسل من الكارت</button>
                     </div>
 
-                    <div id="seq-hub-editor" style="display:none; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
-                        <div id="seq-hub-mismatch-banner" style="padding:10px 14px; border-radius:8px; margin-bottom:12px; font-weight:700;"></div>
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:14px;">
-                            <div>
-                                <label style="font-size:0.8rem; color:#64748b;">المشترك</label>
-                                <div id="seq-hub-cust-name" style="font-weight:700;">-</div>
+                    <div id="seq-hub-editor" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:18px;">
+                        <div id="seq-hub-mismatch-banner" style="padding:12px 16px; border-radius:8px; margin-bottom:14px; font-weight:700; font-size:1rem;"></div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin-bottom:18px;">
+                            <div style="background:#fff; padding:12px 14px; border-radius:8px; border:1px solid #e2e8f0;">
+                                <label style="font-size:0.85rem; color:#64748b; display:block; margin-bottom:4px;">المشترك</label>
+                                <div id="seq-hub-cust-name" style="font-weight:800; font-size:1.05rem;">-</div>
+                            </div>
+                            <div style="background:#fff; padding:12px 14px; border-radius:8px; border:1px solid #e2e8f0;">
+                                <label style="font-size:0.85rem; color:#64748b; display:block; margin-bottom:4px;">رقم العداد / المصدر</label>
+                                <div id="seq-hub-cust-meter" style="font-weight:800; font-size:1.05rem;">-</div>
+                            </div>
+                            <div style="background:#fff; padding:12px 14px; border-radius:8px; border:1px solid #e2e8f0;">
+                                <label style="font-size:0.85rem; color:#64748b; display:block; margin-bottom:4px;">إجمالي الشحنات على العداد</label>
+                                <div id="seq-hub-total-meter" style="font-weight:800; font-size:1.2rem; color:#047857; padding-top:4px;">0</div>
                             </div>
                             <div>
-                                <label style="font-size:0.8rem; color:#64748b;">رقم العداد / المصدر</label>
-                                <div id="seq-hub-cust-meter" style="font-weight:700;">-</div>
+                                <label for="seq-hub-sys" style="font-size:0.95rem; font-weight:800; color:#0369a1; display:block; margin-bottom:6px;">تسلسل الشحنة على النظام:</label>
+                                <input type="number" id="seq-hub-sys" class="form-control seq-field-input" min="0">
                             </div>
                             <div>
-                                <label for="seq-hub-sys" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">تسلسل الشحنة على النظام:</label>
-                                <input type="number" id="seq-hub-sys" class="form-control" min="0">
+                                <label for="seq-hub-meter" style="font-size:0.95rem; font-weight:800; color:#047857; display:block; margin-bottom:6px;">تسلسل الشحنة على العداد:</label>
+                                <input type="number" id="seq-hub-meter" class="form-control seq-field-input" min="0" style="border-color:#059669;">
                             </div>
                             <div>
-                                <label for="seq-hub-meter" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">تسلسل الشحنة على العداد:</label>
-                                <input type="number" id="seq-hub-meter" class="form-control" min="0">
-                            </div>
-                            <div>
-                                <label for="seq-hub-total-sys" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">إجمالي الرصيد على النظام:</label>
-                                <input type="number" step="0.01" id="seq-hub-total-sys" class="form-control">
-                            </div>
-                            <div>
-                                <label style="font-size:0.8rem; color:#64748b;">إجمالي الشحنات على العداد</label>
-                                <div id="seq-hub-total-meter" style="font-weight:700; color:#047857; padding-top:6px;">0</div>
+                                <label for="seq-hub-total-sys" style="font-size:0.95rem; font-weight:800; color:#334155; display:block; margin-bottom:6px;">إجمالي الرصيد على النظام:</label>
+                                <input type="number" step="0.01" id="seq-hub-total-sys" class="form-control seq-field-input" style="border-color:#475569;">
                             </div>
                         </div>
-                        <button type="button" id="btn-seq-hub-save" class="btn primary">💾 حفظ وتحديث التسلسل</button>
+                        <button type="button" id="btn-seq-hub-save" class="btn primary" style="padding:12px 26px; font-size:1.05rem; font-weight:800;">💾 حفظ وتحديث التسلسل</button>
                     </div>
                 </div>
 
@@ -10093,35 +10127,35 @@
                 <div class="card" style="padding:1.25rem;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
                         <h3 style="margin:0; font-size:1.05rem;">تقرير تسلسل الشحنات (نظام المعصرة الموحد)</h3>
-                        <span id="seq-report-count-badge" style="font-size:0.85rem; font-weight:700; color:#475569;"></span>
+                        <span id="seq-report-count-badge" style="font-size:0.9rem; font-weight:700; color:#475569;"></span>
                     </div>
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end; margin-bottom:14px;">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; align-items:end; margin-bottom:16px;">
                         <div>
-                            <label for="seq-rpt-q" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">بحث (كود / عداد / اسم):</label>
-                            <input type="text" id="seq-rpt-q" class="form-control" placeholder="اختياري...">
+                            <label for="seq-rpt-q" style="font-size:0.9rem; font-weight:700; display:block; margin-bottom:6px;">بحث (كود / عداد / اسم):</label>
+                            <input type="text" id="seq-rpt-q" class="form-control" style="min-height:50px; font-size:1.05rem;" placeholder="اختياري...">
                         </div>
                         <div>
-                            <label for="seq-rpt-seq" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">رقم التسلسل:</label>
-                            <input type="number" id="seq-rpt-seq" class="form-control" value="1" min="0" placeholder="1 للشحنات الابتدائية">
+                            <label for="seq-rpt-seq" style="font-size:0.9rem; font-weight:800; color:#0369a1; display:block; margin-bottom:6px;">رقم التسلسل:</label>
+                            <input type="number" id="seq-rpt-seq" class="form-control seq-field-input" style="min-height:50px;" value="1" min="0" placeholder="1 للشحنات الابتدائية">
                         </div>
                         <div>
-                            <label for="seq-rpt-from" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">من تاريخ:</label>
-                            <input type="date" id="seq-rpt-from" class="form-control">
+                            <label for="seq-rpt-from" style="font-size:0.9rem; font-weight:700; display:block; margin-bottom:6px;">من تاريخ:</label>
+                            <input type="date" id="seq-rpt-from" class="form-control" style="min-height:50px; font-size:1rem;">
                         </div>
                         <div>
-                            <label for="seq-rpt-to" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">إلى تاريخ:</label>
-                            <input type="date" id="seq-rpt-to" class="form-control">
+                            <label for="seq-rpt-to" style="font-size:0.9rem; font-weight:700; display:block; margin-bottom:6px;">إلى تاريخ:</label>
+                            <input type="date" id="seq-rpt-to" class="form-control" style="min-height:50px; font-size:1rem;">
                         </div>
                         <div>
-                            <label for="seq-rpt-limit" style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">عدد السجلات:</label>
-                            <select id="seq-rpt-limit" class="form-control">
+                            <label for="seq-rpt-limit" style="font-size:0.9rem; font-weight:700; display:block; margin-bottom:6px;">عدد السجلات:</label>
+                            <select id="seq-rpt-limit" class="form-control" style="min-height:50px; font-size:1rem;">
                                 <option value="25">25 سجل</option>
                                 <option value="50" selected>50 سجل</option>
                                 <option value="100">100 سجل</option>
                                 <option value="200">200 سجل</option>
                             </select>
                         </div>
-                        <button type="button" id="btn-seq-rpt-load" class="btn primary" style="height:40px;">📊 عرض التقرير</button>
+                        <button type="button" id="btn-seq-rpt-load" class="btn primary" style="height:50px; font-size:1rem; font-weight:700;">📊 عرض التقرير</button>
                     </div>
                     <div class="responsive-table" style="max-height:460px; overflow:auto;">
                         <table>
