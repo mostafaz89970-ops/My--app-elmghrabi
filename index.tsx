@@ -5500,9 +5500,9 @@ const renderDashboard = () => {
 
                 { id: 'new-card-no-charge', title: 'بديل بدون شحن', permission: 'manage_replacement_cards', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>', tileColor: 'tile-slate' },
 
-                { id: 'cancel-charge-with-card', targetId: 'charges-complaints-hub', hubTab: 'tab-charge-correction', cancelMode: 'card', title: 'إلغاء شحنة بكارت', permission: 'manage_charging_card', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/><line x1="9" y1="14" x2="15" y2="18"/><line x1="15" y1="14" x2="9" y2="18"/>', tileColor: 'tile-red' },
+                { id: 'cancel-charge-with-card', title: 'إلغاء شحنة بكارت', permission: 'manage_charging_card', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/><line x1="9" y1="14" x2="15" y2="18"/><line x1="15" y1="14" x2="9" y2="18"/>', tileColor: 'tile-red' },
 
-                { id: 'cancel-charge-without-card', targetId: 'charges-complaints-hub', hubTab: 'tab-charge-correction', cancelMode: 'nocard', title: 'إلغاء شحنة بدون كارت', permission: 'manage_charging_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9.5" y1="12.5" x2="14.5" y2="17.5"/><line x1="14.5" y1="12.5" x2="9.5" y2="17.5"/>', tileColor: 'tile-amber' },
+                { id: 'cancel-charge-without-card', title: 'إلغاء شحنة بدون كارت', permission: 'manage_charging_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9.5" y1="12.5" x2="14.5" y2="17.5"/><line x1="14.5" y1="12.5" x2="9.5" y2="17.5"/>', tileColor: 'tile-amber' },
 
                 { id: 'subscribers-faults', title: 'مرفوع أعطال', permission: 'view_subscribers_faults', filter: 'مرفوع أعطال', icon: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>', tileColor: 'tile-amber', count: scopedMeters.filter(m => m.subscriberType === 'مرفوع أعطال').length },
 
@@ -34396,6 +34396,220 @@ const handlePrintJudicialControlDetails = () => {
         if (fInp && !fInp.value) fInp.value = todayStr;
         if (tInp && !tInp.value) tInp.value = todayStr;
         if (!complaintsDropdownsLoaded) loadComplaintsDropdowns();
+    };
+
+    // --- الصفحتان المنفصلتان: إلغاء شحنة بكارت & إلغاء شحنة بدون كارت ---
+    const dedicatedCancelState: Record<'ccw' | 'ccn', { bound: boolean; data: any }> = {
+        ccw: { bound: false, data: null },
+        ccn: { bound: false, data: null }
+    };
+
+    const bindDedicatedCancelPage = (prefix: 'ccw' | 'ccn', withCard: boolean) => {
+        const st = dedicatedCancelState[prefix];
+        if (st.bound) return;
+        st.bound = true;
+
+        const el = (id: string) => document.getElementById(`${prefix}-${id}`);
+        const loadCustomer = async (q: string) => {
+            const cleanQ = String(q || '').trim();
+            if (!cleanQ) {
+                showToast('يرجى إدخال رقم العداد أو كود المشترك أولاً.', 'warning');
+                return;
+            }
+            const statusEl = el('status-msg');
+            if (statusEl) {
+                statusEl.style.display = 'block';
+                statusEl.style.color = '#1e40af';
+                statusEl.textContent = 'جاري فحص وجلب بيانات آخر شحنة...';
+            }
+            try {
+                const res = await fetch(`http://127.0.0.1:5002/api/customer/cancel-charge/check?q=${encodeURIComponent(cleanQ)}`).then(r => r.json());
+                if (!res || !res.success) {
+                    if (statusEl) {
+                        statusEl.style.color = '#b91c1c';
+                        statusEl.textContent = res?.message || 'لم يتم العثور على بيانات المشترك.';
+                    }
+                    return;
+                }
+                st.data = res;
+                if (statusEl) {
+                    statusEl.style.color = '#15803d';
+                    statusEl.textContent = 'تم جلب البيانات وفحص الأهلية بنجاح.';
+                }
+                const resultCard = el('result-card');
+                if (resultCard) resultCard.style.display = 'block';
+
+                const c = res.customer || {};
+                const isMaasara = res.source === 'maasara';
+                const badgeEl = el('source-badge');
+                if (badgeEl) {
+                    badgeEl.textContent = isMaasara ? 'قطاع المعصرة الموحد' : 'التطبيق الأساسي الموحد';
+                    badgeEl.style.background = isMaasara ? '#fef3c7' : '#dbeafe';
+                    badgeEl.style.color = isMaasara ? '#92400e' : '#1e40af';
+                }
+                const setTxt = (sId: string, txt: string) => {
+                    const node = el(sId);
+                    if (node) node.textContent = txt || '-';
+                };
+                setTxt('cust-name', c.name || c.customerName || '-');
+                setTxt('meter-num', c.meterNumber || '-');
+                setTxt('cust-code', c.code || c.customerCode || '-');
+                setTxt('seq-summary', `النظام: ${res.orderSequenceOnSystem ?? c.chargeSequence ?? '-'} | العداد: ${res.orderSequenceOnMeter ?? c.chargeSequenceOnMeter ?? '-'}`);
+
+                const tx = res.latestCanceledOrder || res.latestTransaction || {};
+                const rc = res.returnCheck || null;
+                const checkBanner = el('check-banner');
+                if (checkBanner) {
+                    if (!isMaasara && rc) {
+                        checkBanner.style.display = 'block';
+                        checkBanner.style.background = rc.success ? (rc.requiresAttachment ? '#fef3c7' : '#dcfce7') : '#fef2f2';
+                        checkBanner.style.color = rc.success ? (rc.requiresAttachment ? '#92400e' : '#166534') : '#991b1b';
+                        checkBanner.textContent = rc.success
+                            ? `✅ ${rc.message} (قيمة الشحنة: ${rc.data?.chargeValue ?? '-'} ج.م | النوع: ${rc.data?.chargeType ?? '-'})${rc.requiresAttachment ? ' — تنبيه: تتطلب الشحنة مرفقاً بالنظام لتجاوز 48 ساعة أو شحن خارجي.' : ''}`
+                            : `⚠️ ${rc.message}`;
+                    } else if (isMaasara) {
+                        checkBanner.style.display = 'block';
+                        checkBanner.style.background = withCard ? '#eff6ff' : '#fef3c7';
+                        checkBanner.style.color = withCard ? '#1e40af' : '#92400e';
+                        checkBanner.textContent = withCard
+                            ? '💳 نظام المعصرة: تأكد من وضع كارت المشترك على القارئ ثم اضغط تأكيد الإلغاء بالكارت للكتابة على الشريحة وتثبيت الإلغاء بالسيرفر.'
+                            : '📄 نظام المعصرة: الإلغاء بدون كارت متاح فقط للشحنات المعلقة التي لم تُكتب على الشريحة بعد.';
+                    } else {
+                        checkBanner.style.display = 'none';
+                    }
+                }
+
+                const orderBox = el('last-order');
+                if (orderBox) {
+                    const orderId = tx.Id || tx.OrderId || tx.chargeId || tx.id || '-';
+                    const amt = rc?.data?.chargeValue ?? tx.TotalAmount ?? tx.totalAmount ?? tx.chargeValue ?? 0;
+                    const netAmt = tx.NetAmount ?? tx.netAmount ?? amt;
+                    const seqVal = tx.OrderSequence ?? tx.orderSequence ?? tx.chargeNumber ?? res.orderSequenceOnSystem ?? '-';
+                    const txDate = formatHubDate(rc?.data?.chargeDate || tx.TransactionDate || tx.chargeDate || '');
+                    const stateTxt = tx.IsDeleted
+                        ? 'ملغاة / معلقة'
+                        : (rc?.data?.chargeType || tx.OrderStatus || tx.status || (tx.IsWrittenOnCard === false ? 'غير مكتوبة على الكارت' : 'شحنة مكتوبة'));
+                    orderBox.innerHTML = `
+                        <div><span style="color:#64748b;">رقم العملية:</span> <strong>${orderId}</strong></div>
+                        <div><span style="color:#64748b;">التسلسل:</span> <strong>${seqVal}</strong></div>
+                        <div><span style="color:#64748b;">الإجمالي:</span> <strong>${Number(amt).toLocaleString()} ج.م</strong></div>
+                        <div><span style="color:#64748b;">الصافي:</span> <strong>${Number(netAmt).toLocaleString()} ج.م</strong></div>
+                        <div><span style="color:#64748b;">التاريخ:</span> <strong>${txDate}</strong></div>
+                        <div><span style="color:#64748b;">النوع / الحالة:</span> <strong>${stateTxt}</strong></div>
+                    `;
+                }
+
+                const amtInp = el('amount') as HTMLInputElement | null;
+                if (amtInp) amtInp.value = String(rc?.data?.chargeValue ?? tx.TotalAmount ?? tx.totalAmount ?? tx.chargeValue ?? 0);
+                const phoneInp = el('phone') as HTMLInputElement | null;
+                if (phoneInp) phoneInp.value = String(c.phone || c.mobile || c.phoneNumber || '');
+                const nidInp = el('nid') as HTMLInputElement | null;
+                if (nidInp) nidInp.value = String(c.nationalId || c.identityNumber || '');
+            } catch (e: any) {
+                if (statusEl) {
+                    statusEl.style.color = '#b91c1c';
+                    statusEl.textContent = 'تعذر الاتصال بالخادم: ' + e.message;
+                }
+            }
+        };
+
+        document.getElementById(`btn-${prefix}-search`)?.addEventListener('click', () => {
+            const val = (el('search-input') as HTMLInputElement | null)?.value || '';
+            loadCustomer(val);
+        });
+        el('search-input')?.addEventListener('keydown', (e) => {
+            if ((e as KeyboardEvent).key === 'Enter') loadCustomer((e.target as HTMLInputElement).value);
+        });
+
+        if (withCard) {
+            document.getElementById(`btn-${prefix}-read-card`)?.addEventListener('click', async () => {
+                showToast('جاري قراءة كارت المشترك من القارئ...', 'info');
+                try {
+                    const res = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json());
+                    const mNum = res?.data?.meterNumber || res?.customer?.meterNumber || res?.data?.subscriptionCode || res?.customer?.code || '';
+                    if (res?.success && mNum) {
+                        const sInp = el('search-input') as HTMLInputElement | null;
+                        if (sInp) sInp.value = String(mNum);
+                        await loadCustomer(String(mNum));
+                    } else {
+                        showToast(res?.message || 'يرجى وضع كارت المشترك على القارئ.', 'warning');
+                    }
+                } catch (e: any) {
+                    showToast('تعذر قراءة الكارت: ' + e.message, 'error');
+                }
+            });
+        }
+
+        document.getElementById(`btn-${prefix}-submit`)?.addEventListener('click', async () => {
+            const d = st.data;
+            if (!d || !d.customer) {
+                showToast('يرجى البحث عن المشترك أو قراءة الكارت أولاً.', 'warning');
+                return;
+            }
+            const c = d.customer;
+            const tx = d.latestCanceledOrder || d.latestTransaction || {};
+            const submitBtn = document.getElementById(`btn-${prefix}-submit`) as HTMLButtonElement | null;
+            const origText = submitBtn?.innerHTML || '';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'جاري تنفيذ إلغاء الشحنة...';
+            }
+            try {
+                const amt = Number((el('amount') as HTMLInputElement | null)?.value || 0);
+                const phoneNumber = (el('phone') as HTMLInputElement | null)?.value?.trim() || c.phone || '';
+                const identityNumber = (el('nid') as HTMLInputElement | null)?.value?.trim() || c.nationalId || '';
+                const reason = (el('reason') as HTMLInputElement | null)?.value?.trim() || (withCard ? 'إلغاء شحنة بالكارت' : 'إلغاء شحنة بدون كارت');
+
+                const res = await fetch('http://127.0.0.1:5002/api/customer/refund-charge', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        customerId: c.id || d.accountId,
+                        id: c.id || d.accountId,
+                        accountId: d.accountId || c.maasaraAccountId,
+                        meterNumber: c.meterNumber,
+                        code: c.code,
+                        source: d.source,
+                        orderId: tx.Id || tx.OrderId || tx.chargeId || tx.id || '',
+                        chargeId: tx.Id || tx.OrderId || tx.chargeId || tx.id || '',
+                        refundAmount: amt,
+                        chargeValue: amt,
+                        chargeSequence: d.orderSequenceOnSystem ?? c.chargeSequence ?? 1,
+                        chargeType: d.returnCheck?.data?.chargeType || '',
+                        customerMeterXMin: d.returnCheck?.data?.customerMeterXMin ?? '',
+                        phoneNumber,
+                        identityNumber,
+                        reason,
+                        notes: reason,
+                        withCard,
+                        action: withCard ? 'cancel_with_card' : 'cancel_without_card'
+                    })
+                }).then(r => r.json());
+
+                if (res && res.success) {
+                    const seqTxt = res.newChargeSequence != null ? ` (المسلسل الجديد: #${res.newChargeSequence})` : '';
+                    showToast((res.message || 'تم إلغاء الشحنة بنجاح.') + seqTxt, 'success');
+                    await loadCustomer(c.meterNumber || c.code || d.accountId);
+                } else {
+                    showToast(res?.message || 'تعذر تنفيذ إلغاء الشحنة.', 'error');
+                }
+            } catch (e: any) {
+                showToast('خطأ في تنفيذ الإلغاء: ' + e.message, 'error');
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = origText;
+                }
+            }
+        });
+    };
+
+    const renderCancelChargeWithCardSection = () => {
+        bindDedicatedCancelPage('ccw', true);
+    };
+
+    const renderCancelChargeWithoutCardSection = () => {
+        bindDedicatedCancelPage('ccn', false);
     };
 
     // --- تفاصيل كارت التجميع الفني ---
@@ -67287,6 +67501,14 @@ const setupOrgHierarchyEvents = () => {
         } else if (targetId === 'charges-complaints-hub') {
 
             renderChargesComplaintsHubSection(hubTab, cancelMode);
+
+        } else if (targetId === 'cancel-charge-with-card') {
+
+            renderCancelChargeWithCardSection();
+
+        } else if (targetId === 'cancel-charge-without-card') {
+
+            renderCancelChargeWithoutCardSection();
 
         } else if (targetId === 'supply-portfolio-new') {
 

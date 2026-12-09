@@ -3007,8 +3007,8 @@ const renderDashboard = () => {
                 { id: 'supply-portfolio-archive', title: 'سجل وأرشيف الحافظات', permission: 'view_supply_portfolio', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tileColor: 'tile-indigo' },
                 { id: 'new-card-with-charge', title: 'كارت بديل بشحن', permission: 'manage_replacement_cards', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/><path d="M12 14v4M10 16h4"/>', tileColor: 'tile-teal' },
                 { id: 'new-card-no-charge', title: 'بديل بدون شحن', permission: 'manage_replacement_cards', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>', tileColor: 'tile-slate' },
-                { id: 'cancel-charge-with-card', targetId: 'charges-complaints-hub', hubTab: 'tab-charge-correction', cancelMode: 'card', title: 'إلغاء شحنة بكارت', permission: 'manage_charging_card', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/><line x1="9" y1="14" x2="15" y2="18"/><line x1="15" y1="14" x2="9" y2="18"/>', tileColor: 'tile-red' },
-                { id: 'cancel-charge-without-card', targetId: 'charges-complaints-hub', hubTab: 'tab-charge-correction', cancelMode: 'nocard', title: 'إلغاء شحنة بدون كارت', permission: 'manage_charging_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9.5" y1="12.5" x2="14.5" y2="17.5"/><line x1="14.5" y1="12.5" x2="9.5" y2="17.5"/>', tileColor: 'tile-amber' },
+                { id: 'cancel-charge-with-card', title: 'إلغاء شحنة بكارت', permission: 'manage_charging_card', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/><line x1="9" y1="14" x2="15" y2="18"/><line x1="15" y1="14" x2="9" y2="18"/>', tileColor: 'tile-red' },
+                { id: 'cancel-charge-without-card', title: 'إلغاء شحنة بدون كارت', permission: 'manage_charging_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9.5" y1="12.5" x2="14.5" y2="17.5"/><line x1="14.5" y1="12.5" x2="9.5" y2="17.5"/>', tileColor: 'tile-amber' },
                 { id: 'subscribers-faults', title: 'مرفوع أعطال', permission: 'view_subscribers_faults', filter: 'مرفوع أعطال', icon: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>', tileColor: 'tile-amber', count: scopedMeters.filter(m => m.subscriberType === 'مرفوع أعطال').length },
                 { id: 'subscribers-replacement', title: 'إحلال وتجديد', permission: 'view_subscribers_replacement', filter: 'مرفوع إحلال', icon: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>', tileColor: 'tile-blue', count: scopedMeters.filter(m => m.subscriberType === 'مرفوع إحلال').length },
                 { id: 'subscribers-substituted', title: 'استبدال عداد', permission: 'view_subscribers_substituted', filter: 'استبدال', icon: '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>', tileColor: 'tile-indigo', count: scopedMeters.filter(m => m.subscriberType === 'استبدال').length },
@@ -22238,6 +22238,227 @@ const renderChargesComplaintsHubSection = (initialTab, cancelMode) => {
         tInp.value = todayStr;
     if (!complaintsDropdownsLoaded)
         loadComplaintsDropdowns();
+};
+// --- الصفحتان المنفصلتان: إلغاء شحنة بكارت & إلغاء شحنة بدون كارت ---
+const dedicatedCancelState = {
+    ccw: { bound: false, data: null },
+    ccn: { bound: false, data: null }
+};
+const bindDedicatedCancelPage = (prefix, withCard) => {
+    var _a, _b, _c, _d;
+    const st = dedicatedCancelState[prefix];
+    if (st.bound)
+        return;
+    st.bound = true;
+    const el = (id) => document.getElementById(`${prefix}-${id}`);
+    const loadCustomer = async (q) => {
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1;
+        const cleanQ = String(q || '').trim();
+        if (!cleanQ) {
+            showToast('يرجى إدخال رقم العداد أو كود المشترك أولاً.', 'warning');
+            return;
+        }
+        const statusEl = el('status-msg');
+        if (statusEl) {
+            statusEl.style.display = 'block';
+            statusEl.style.color = '#1e40af';
+            statusEl.textContent = 'جاري فحص وجلب بيانات آخر شحنة...';
+        }
+        try {
+            const res = await fetch(`http://127.0.0.1:5002/api/customer/cancel-charge/check?q=${encodeURIComponent(cleanQ)}`).then(r => r.json());
+            if (!res || !res.success) {
+                if (statusEl) {
+                    statusEl.style.color = '#b91c1c';
+                    statusEl.textContent = (res === null || res === void 0 ? void 0 : res.message) || 'لم يتم العثور على بيانات المشترك.';
+                }
+                return;
+            }
+            st.data = res;
+            if (statusEl) {
+                statusEl.style.color = '#15803d';
+                statusEl.textContent = 'تم جلب البيانات وفحص الأهلية بنجاح.';
+            }
+            const resultCard = el('result-card');
+            if (resultCard)
+                resultCard.style.display = 'block';
+            const c = res.customer || {};
+            const isMaasara = res.source === 'maasara';
+            const badgeEl = el('source-badge');
+            if (badgeEl) {
+                badgeEl.textContent = isMaasara ? 'قطاع المعصرة الموحد' : 'التطبيق الأساسي الموحد';
+                badgeEl.style.background = isMaasara ? '#fef3c7' : '#dbeafe';
+                badgeEl.style.color = isMaasara ? '#92400e' : '#1e40af';
+            }
+            const setTxt = (sId, txt) => {
+                const node = el(sId);
+                if (node)
+                    node.textContent = txt || '-';
+            };
+            setTxt('cust-name', c.name || c.customerName || '-');
+            setTxt('meter-num', c.meterNumber || '-');
+            setTxt('cust-code', c.code || c.customerCode || '-');
+            setTxt('seq-summary', `النظام: ${(_b = (_a = res.orderSequenceOnSystem) !== null && _a !== void 0 ? _a : c.chargeSequence) !== null && _b !== void 0 ? _b : '-'} | العداد: ${(_d = (_c = res.orderSequenceOnMeter) !== null && _c !== void 0 ? _c : c.chargeSequenceOnMeter) !== null && _d !== void 0 ? _d : '-'}`);
+            const tx = res.latestCanceledOrder || res.latestTransaction || {};
+            const rc = res.returnCheck || null;
+            const checkBanner = el('check-banner');
+            if (checkBanner) {
+                if (!isMaasara && rc) {
+                    checkBanner.style.display = 'block';
+                    checkBanner.style.background = rc.success ? (rc.requiresAttachment ? '#fef3c7' : '#dcfce7') : '#fef2f2';
+                    checkBanner.style.color = rc.success ? (rc.requiresAttachment ? '#92400e' : '#166534') : '#991b1b';
+                    checkBanner.textContent = rc.success
+                        ? `✅ ${rc.message} (قيمة الشحنة: ${(_f = (_e = rc.data) === null || _e === void 0 ? void 0 : _e.chargeValue) !== null && _f !== void 0 ? _f : '-'} ج.م | النوع: ${(_h = (_g = rc.data) === null || _g === void 0 ? void 0 : _g.chargeType) !== null && _h !== void 0 ? _h : '-'})${rc.requiresAttachment ? ' — تنبيه: تتطلب الشحنة مرفقاً بالنظام لتجاوز 48 ساعة أو شحن خارجي.' : ''}`
+                        : `⚠️ ${rc.message}`;
+                }
+                else if (isMaasara) {
+                    checkBanner.style.display = 'block';
+                    checkBanner.style.background = withCard ? '#eff6ff' : '#fef3c7';
+                    checkBanner.style.color = withCard ? '#1e40af' : '#92400e';
+                    checkBanner.textContent = withCard
+                        ? '💳 نظام المعصرة: تأكد من وضع كارت المشترك على القارئ ثم اضغط تأكيد الإلغاء بالكارت للكتابة على الشريحة وتثبيت الإلغاء بالسيرفر.'
+                        : '📄 نظام المعصرة: الإلغاء بدون كارت متاح فقط للشحنات المعلقة التي لم تُكتب على الشريحة بعد.';
+                }
+                else {
+                    checkBanner.style.display = 'none';
+                }
+            }
+            const orderBox = el('last-order');
+            if (orderBox) {
+                const orderId = tx.Id || tx.OrderId || tx.chargeId || tx.id || '-';
+                const amt = (_o = (_m = (_l = (_k = (_j = rc === null || rc === void 0 ? void 0 : rc.data) === null || _j === void 0 ? void 0 : _j.chargeValue) !== null && _k !== void 0 ? _k : tx.TotalAmount) !== null && _l !== void 0 ? _l : tx.totalAmount) !== null && _m !== void 0 ? _m : tx.chargeValue) !== null && _o !== void 0 ? _o : 0;
+                const netAmt = (_q = (_p = tx.NetAmount) !== null && _p !== void 0 ? _p : tx.netAmount) !== null && _q !== void 0 ? _q : amt;
+                const seqVal = (_u = (_t = (_s = (_r = tx.OrderSequence) !== null && _r !== void 0 ? _r : tx.orderSequence) !== null && _s !== void 0 ? _s : tx.chargeNumber) !== null && _t !== void 0 ? _t : res.orderSequenceOnSystem) !== null && _u !== void 0 ? _u : '-';
+                const txDate = formatHubDate(((_v = rc === null || rc === void 0 ? void 0 : rc.data) === null || _v === void 0 ? void 0 : _v.chargeDate) || tx.TransactionDate || tx.chargeDate || '');
+                const stateTxt = tx.IsDeleted
+                    ? 'ملغاة / معلقة'
+                    : (((_w = rc === null || rc === void 0 ? void 0 : rc.data) === null || _w === void 0 ? void 0 : _w.chargeType) || tx.OrderStatus || tx.status || (tx.IsWrittenOnCard === false ? 'غير مكتوبة على الكارت' : 'شحنة مكتوبة'));
+                orderBox.innerHTML = `
+                        <div><span style="color:#64748b;">رقم العملية:</span> <strong>${orderId}</strong></div>
+                        <div><span style="color:#64748b;">التسلسل:</span> <strong>${seqVal}</strong></div>
+                        <div><span style="color:#64748b;">الإجمالي:</span> <strong>${Number(amt).toLocaleString()} ج.م</strong></div>
+                        <div><span style="color:#64748b;">الصافي:</span> <strong>${Number(netAmt).toLocaleString()} ج.م</strong></div>
+                        <div><span style="color:#64748b;">التاريخ:</span> <strong>${txDate}</strong></div>
+                        <div><span style="color:#64748b;">النوع / الحالة:</span> <strong>${stateTxt}</strong></div>
+                    `;
+            }
+            const amtInp = el('amount');
+            if (amtInp)
+                amtInp.value = String((_1 = (_0 = (_z = (_y = (_x = rc === null || rc === void 0 ? void 0 : rc.data) === null || _x === void 0 ? void 0 : _x.chargeValue) !== null && _y !== void 0 ? _y : tx.TotalAmount) !== null && _z !== void 0 ? _z : tx.totalAmount) !== null && _0 !== void 0 ? _0 : tx.chargeValue) !== null && _1 !== void 0 ? _1 : 0);
+            const phoneInp = el('phone');
+            if (phoneInp)
+                phoneInp.value = String(c.phone || c.mobile || c.phoneNumber || '');
+            const nidInp = el('nid');
+            if (nidInp)
+                nidInp.value = String(c.nationalId || c.identityNumber || '');
+        }
+        catch (e) {
+            if (statusEl) {
+                statusEl.style.color = '#b91c1c';
+                statusEl.textContent = 'تعذر الاتصال بالخادم: ' + e.message;
+            }
+        }
+    };
+    (_a = document.getElementById(`btn-${prefix}-search`)) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => {
+        var _a;
+        const val = ((_a = el('search-input')) === null || _a === void 0 ? void 0 : _a.value) || '';
+        loadCustomer(val);
+    });
+    (_b = el('search-input')) === null || _b === void 0 ? void 0 : _b.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter')
+            loadCustomer(e.target.value);
+    });
+    if (withCard) {
+        (_c = document.getElementById(`btn-${prefix}-read-card`)) === null || _c === void 0 ? void 0 : _c.addEventListener('click', async () => {
+            var _a, _b, _c, _d;
+            showToast('جاري قراءة كارت المشترك من القارئ...', 'info');
+            try {
+                const res = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json());
+                const mNum = ((_a = res === null || res === void 0 ? void 0 : res.data) === null || _a === void 0 ? void 0 : _a.meterNumber) || ((_b = res === null || res === void 0 ? void 0 : res.customer) === null || _b === void 0 ? void 0 : _b.meterNumber) || ((_c = res === null || res === void 0 ? void 0 : res.data) === null || _c === void 0 ? void 0 : _c.subscriptionCode) || ((_d = res === null || res === void 0 ? void 0 : res.customer) === null || _d === void 0 ? void 0 : _d.code) || '';
+                if ((res === null || res === void 0 ? void 0 : res.success) && mNum) {
+                    const sInp = el('search-input');
+                    if (sInp)
+                        sInp.value = String(mNum);
+                    await loadCustomer(String(mNum));
+                }
+                else {
+                    showToast((res === null || res === void 0 ? void 0 : res.message) || 'يرجى وضع كارت المشترك على القارئ.', 'warning');
+                }
+            }
+            catch (e) {
+                showToast('تعذر قراءة الكارت: ' + e.message, 'error');
+            }
+        });
+    }
+    (_d = document.getElementById(`btn-${prefix}-submit`)) === null || _d === void 0 ? void 0 : _d.addEventListener('click', async () => {
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
+        const d = st.data;
+        if (!d || !d.customer) {
+            showToast('يرجى البحث عن المشترك أو قراءة الكارت أولاً.', 'warning');
+            return;
+        }
+        const c = d.customer;
+        const tx = d.latestCanceledOrder || d.latestTransaction || {};
+        const submitBtn = document.getElementById(`btn-${prefix}-submit`);
+        const origText = (submitBtn === null || submitBtn === void 0 ? void 0 : submitBtn.innerHTML) || '';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'جاري تنفيذ إلغاء الشحنة...';
+        }
+        try {
+            const amt = Number(((_a = el('amount')) === null || _a === void 0 ? void 0 : _a.value) || 0);
+            const phoneNumber = ((_c = (_b = el('phone')) === null || _b === void 0 ? void 0 : _b.value) === null || _c === void 0 ? void 0 : _c.trim()) || c.phone || '';
+            const identityNumber = ((_e = (_d = el('nid')) === null || _d === void 0 ? void 0 : _d.value) === null || _e === void 0 ? void 0 : _e.trim()) || c.nationalId || '';
+            const reason = ((_g = (_f = el('reason')) === null || _f === void 0 ? void 0 : _f.value) === null || _g === void 0 ? void 0 : _g.trim()) || (withCard ? 'إلغاء شحنة بالكارت' : 'إلغاء شحنة بدون كارت');
+            const res = await fetch('http://127.0.0.1:5002/api/customer/refund-charge', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customerId: c.id || d.accountId,
+                    id: c.id || d.accountId,
+                    accountId: d.accountId || c.maasaraAccountId,
+                    meterNumber: c.meterNumber,
+                    code: c.code,
+                    source: d.source,
+                    orderId: tx.Id || tx.OrderId || tx.chargeId || tx.id || '',
+                    chargeId: tx.Id || tx.OrderId || tx.chargeId || tx.id || '',
+                    refundAmount: amt,
+                    chargeValue: amt,
+                    chargeSequence: (_j = (_h = d.orderSequenceOnSystem) !== null && _h !== void 0 ? _h : c.chargeSequence) !== null && _j !== void 0 ? _j : 1,
+                    chargeType: ((_l = (_k = d.returnCheck) === null || _k === void 0 ? void 0 : _k.data) === null || _l === void 0 ? void 0 : _l.chargeType) || '',
+                    customerMeterXMin: (_p = (_o = (_m = d.returnCheck) === null || _m === void 0 ? void 0 : _m.data) === null || _o === void 0 ? void 0 : _o.customerMeterXMin) !== null && _p !== void 0 ? _p : '',
+                    phoneNumber,
+                    identityNumber,
+                    reason,
+                    notes: reason,
+                    withCard,
+                    action: withCard ? 'cancel_with_card' : 'cancel_without_card'
+                })
+            }).then(r => r.json());
+            if (res && res.success) {
+                const seqTxt = res.newChargeSequence != null ? ` (المسلسل الجديد: #${res.newChargeSequence})` : '';
+                showToast((res.message || 'تم إلغاء الشحنة بنجاح.') + seqTxt, 'success');
+                await loadCustomer(c.meterNumber || c.code || d.accountId);
+            }
+            else {
+                showToast((res === null || res === void 0 ? void 0 : res.message) || 'تعذر تنفيذ إلغاء الشحنة.', 'error');
+            }
+        }
+        catch (e) {
+            showToast('خطأ في تنفيذ الإلغاء: ' + e.message, 'error');
+        }
+        finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = origText;
+            }
+        }
+    });
+};
+const renderCancelChargeWithCardSection = () => {
+    bindDedicatedCancelPage('ccw', true);
+};
+const renderCancelChargeWithoutCardSection = () => {
+    bindDedicatedCancelPage('ccn', false);
 };
 // --- تفاصيل كارت التجميع الفني ---
 const renderTechCollectCardDetailsSection = (meter = null) => {
@@ -43097,6 +43318,12 @@ function handleNavigation(event) {
     }
     else if (targetId === 'charges-complaints-hub') {
         renderChargesComplaintsHubSection(hubTab, cancelMode);
+    }
+    else if (targetId === 'cancel-charge-with-card') {
+        renderCancelChargeWithCardSection();
+    }
+    else if (targetId === 'cancel-charge-without-card') {
+        renderCancelChargeWithoutCardSection();
     }
     else if (targetId === 'supply-portfolio-new') {
         renderSupplyPortfolioNewSection();

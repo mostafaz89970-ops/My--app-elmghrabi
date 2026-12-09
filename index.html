@@ -432,7 +432,9 @@
             border-radius: 50%;
             animation: loaderSpinReverse 0.85s linear infinite;
         }
-        #charges-complaints-hub .form-control {
+        #charges-complaints-hub .form-control,
+        #cancel-charge-with-card .form-control,
+        #cancel-charge-without-card .form-control {
             width: 100%;
             min-height: 46px;
             padding: 10px 14px;
@@ -445,7 +447,9 @@
             box-sizing: border-box;
             transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
-        #charges-complaints-hub .form-control:focus {
+        #charges-complaints-hub .form-control:focus,
+        #cancel-charge-with-card .form-control:focus,
+        #cancel-charge-without-card .form-control:focus {
             outline: none;
             border-color: #1e40af;
             box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.14);
@@ -1473,8 +1477,8 @@
                             <li><a href="#" class="nav-link" data-target="clear-card" data-permission="manage_clear_card"><span>مسح كارت</span></a></li>
                             <li><a href="#" class="nav-link" data-target="new-card-no-charge" data-permission="manage_replacement_cards"><span>كارت بديل بدون شحن</span></a></li>
                             <li><a href="#" class="nav-link" data-target="new-card-with-charge" data-permission="manage_replacement_cards"><span>كارت بديل بشحن</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-charge-correction" data-cancel-mode="card" data-permission="manage_charging_card"><span>إلغاء شحنة بكارت</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-charge-correction" data-cancel-mode="nocard" data-permission="manage_charging_card"><span>إلغاء شحنة بدون كارت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="cancel-charge-with-card" data-permission="manage_charging_card"><span>إلغاء شحنة بكارت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="cancel-charge-without-card" data-permission="manage_charging_card"><span>إلغاء شحنة بدون كارت</span></a></li>
                             <li><a href="#" class="nav-link" data-target="reports" data-report-type="charging-report" data-permission="view_reports"><span>تقارير الشحن والكروت</span></a></li>
                             <li><a href="#" class="nav-link" data-target="meter-movements" data-permission="view_meter_movements"><span>حركات عداد</span></a></li>
                             <li><a href="#" class="nav-link" data-target="account-statement"><span>كشف حساب مشترك</span></a></li>
@@ -10262,6 +10266,149 @@
                         <button type="button" id="btn-cmp-reset" class="btn secondary">🔄 إعادة ضبط الفلاتر</button>
                     </div>
                     <div id="cmp-status-msg" style="margin-top:12px; font-size:0.9rem; font-weight:600; display:none;"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- صفحة مستقلة 1: إلغاء شحنة بكارت -->
+        <section id="cancel-charge-with-card" class="content-section">
+            <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <h2>💳 إلغاء شحنة بكارت</h2>
+                    <p style="margin:4px 0 0 0; font-size:0.88rem; color:#64748b;">قراءة الكارت من القارئ، التحقق من أهلية الإلغاء، كتابة بيانات الإلغاء على الشريحة الذكية واعتمادها بالسيرفر.</p>
+                </div>
+                <button type="button" class="btn secondary btn-back-page" data-target="dashboard">رجوع للرئيسية</button>
+            </div>
+
+            <div class="card" style="padding:1.25rem; margin-bottom:1.25rem; border-right:4px solid #b91c1c;">
+                <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:end;">
+                    <button type="button" id="btn-ccw-read-card" class="btn primary" style="height:48px; padding:0 22px; background:#0f766e; border:none; font-size:1rem;">💳 قراءة الكارت من القارئ الآن</button>
+                    <div style="flex:1; min-width:240px;">
+                        <label for="ccw-search-input" style="font-weight:700; display:block; margin-bottom:6px;">أو ابحث برقم العداد / كود المشترك:</label>
+                        <input type="text" id="ccw-search-input" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك...">
+                    </div>
+                    <button type="button" id="btn-ccw-search" class="btn secondary" style="height:48px; padding:0 20px;">🔍 جلب بيانات الشحنة</button>
+                </div>
+                <div id="ccw-status-msg" style="margin-top:10px; font-size:0.9rem; font-weight:600; display:none;"></div>
+            </div>
+
+            <div id="ccw-result-card" style="display:none;">
+                <div class="card" style="padding:1.25rem; margin-bottom:1.25rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
+                        <h3 style="margin:0; font-size:1.05rem;">بيانات المشترك وآخر شحنة (لإلغاء الكارت)</h3>
+                        <span id="ccw-source-badge" style="padding:4px 12px; border-radius:20px; font-size:0.82rem; font-weight:700; background:#dbeafe; color:#1e40af;">-</span>
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-bottom:14px;">
+                        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                            <div style="font-size:0.78rem; color:#64748b;">اسم المشترك</div>
+                            <div id="ccw-cust-name" style="font-weight:700; color:#0f172a;">-</div>
+                        </div>
+                        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                            <div style="font-size:0.78rem; color:#64748b;">رقم العداد / الشاسيه</div>
+                            <div id="ccw-meter-num" style="font-weight:700; color:#0f172a;">-</div>
+                        </div>
+                        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                            <div style="font-size:0.78rem; color:#64748b;">كود المشترك</div>
+                            <div id="ccw-cust-code" style="font-weight:700; color:#0f172a;">-</div>
+                        </div>
+                        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                            <div style="font-size:0.78rem; color:#64748b;">التسلسل الحالي</div>
+                            <div id="ccw-seq-summary" style="font-weight:700; color:#1e40af;">-</div>
+                        </div>
+                    </div>
+                    <div id="ccw-check-banner" style="display:none; padding:10px 14px; border-radius:8px; font-size:0.88rem; font-weight:700; margin-bottom:12px;"></div>
+                    <div id="ccw-last-order" style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px; display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px; font-size:0.88rem; margin-bottom:16px;"></div>
+
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:16px;">
+                        <div>
+                            <label for="ccw-amount" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">قيمة الشحنة (ج.م):</label>
+                            <input type="number" step="0.01" id="ccw-amount" class="form-control">
+                        </div>
+                        <div>
+                            <label for="ccw-phone" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">رقم الهاتف:</label>
+                            <input type="text" id="ccw-phone" class="form-control" placeholder="01xxxxxxxxx">
+                        </div>
+                        <div>
+                            <label for="ccw-nid" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">الرقم القومي (14 رقم):</label>
+                            <input type="text" id="ccw-nid" class="form-control" maxlength="14" placeholder="14 رقم">
+                        </div>
+                        <div>
+                            <label for="ccw-reason" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">سبب إلغاء الشحنة بالكارت:</label>
+                            <input type="text" id="ccw-reason" class="form-control" placeholder="أدخل سبب الإلغاء...">
+                        </div>
+                    </div>
+                    <button type="button" id="btn-ccw-submit" class="btn primary" style="background:#b91c1c; padding:12px 26px; font-size:1.05rem; font-weight:800;">❌ تأكيد إلغاء الشحنة بالكارت (قراءة وكتابة الشريحة)</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- صفحة مستقلة 2: إلغاء شحنة بدون كارت -->
+        <section id="cancel-charge-without-card" class="content-section">
+            <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <h2>📄 إلغاء شحنة بدون كارت</h2>
+                    <p style="margin:4px 0 0 0; font-size:0.88rem; color:#64748b;">إلغاء واستعادة آخر شحنة بدون الحاجة لوضع الكارت على القارئ (متاح للشحنات المصرّح بها أو المعلقة بالسيرفر).</p>
+                </div>
+                <button type="button" class="btn secondary btn-back-page" data-target="dashboard">رجوع للرئيسية</button>
+            </div>
+
+            <div class="card" style="padding:1.25rem; margin-bottom:1.25rem; border-right:4px solid #0284c7;">
+                <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:end;">
+                    <div style="flex:1; min-width:260px;">
+                        <label for="ccn-search-input" style="font-weight:700; display:block; margin-bottom:6px;">البحث برقم العداد / الشاسيه / كود المشترك:</label>
+                        <input type="text" id="ccn-search-input" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك...">
+                    </div>
+                    <button type="button" id="btn-ccn-search" class="btn primary" style="height:48px; padding:0 22px;">🔍 فحص وجلب بيانات الشحنة</button>
+                </div>
+                <div id="ccn-status-msg" style="margin-top:10px; font-size:0.9rem; font-weight:600; display:none;"></div>
+            </div>
+
+            <div id="ccn-result-card" style="display:none;">
+                <div class="card" style="padding:1.25rem; margin-bottom:1.25rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
+                        <h3 style="margin:0; font-size:1.05rem;">بيانات المشترك وآخر شحنة (إلغاء بدون كارت)</h3>
+                        <span id="ccn-source-badge" style="padding:4px 12px; border-radius:20px; font-size:0.82rem; font-weight:700; background:#dbeafe; color:#1e40af;">-</span>
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-bottom:14px;">
+                        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                            <div style="font-size:0.78rem; color:#64748b;">اسم المشترك</div>
+                            <div id="ccn-cust-name" style="font-weight:700; color:#0f172a;">-</div>
+                        </div>
+                        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                            <div style="font-size:0.78rem; color:#64748b;">رقم العداد / الشاسيه</div>
+                            <div id="ccn-meter-num" style="font-weight:700; color:#0f172a;">-</div>
+                        </div>
+                        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                            <div style="font-size:0.78rem; color:#64748b;">كود المشترك</div>
+                            <div id="ccn-cust-code" style="font-weight:700; color:#0f172a;">-</div>
+                        </div>
+                        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                            <div style="font-size:0.78rem; color:#64748b;">التسلسل الحالي</div>
+                            <div id="ccn-seq-summary" style="font-weight:700; color:#1e40af;">-</div>
+                        </div>
+                    </div>
+                    <div id="ccn-check-banner" style="display:none; padding:10px 14px; border-radius:8px; font-size:0.88rem; font-weight:700; margin-bottom:12px;"></div>
+                    <div id="ccn-last-order" style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px; display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px; font-size:0.88rem; margin-bottom:16px;"></div>
+
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:16px;">
+                        <div>
+                            <label for="ccn-amount" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">قيمة الشحنة المراد إلغاؤها (ج.م):</label>
+                            <input type="number" step="0.01" id="ccn-amount" class="form-control">
+                        </div>
+                        <div>
+                            <label for="ccn-phone" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">رقم الهاتف:</label>
+                            <input type="text" id="ccn-phone" class="form-control" placeholder="01xxxxxxxxx">
+                        </div>
+                        <div>
+                            <label for="ccn-nid" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">الرقم القومي (14 رقم):</label>
+                            <input type="text" id="ccn-nid" class="form-control" maxlength="14" placeholder="14 رقم">
+                        </div>
+                        <div>
+                            <label for="ccn-reason" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">سبب إلغاء الشحنة بدون كارت:</label>
+                            <input type="text" id="ccn-reason" class="form-control" placeholder="أدخل سبب الإلغاء...">
+                        </div>
+                    </div>
+                    <button type="button" id="btn-ccn-submit" class="btn primary" style="background:#0284c7; padding:12px 26px; font-size:1.05rem; font-weight:800;">♻️ تأكيد إلغاء / استعادة الشحنة بدون كارت</button>
                 </div>
             </div>
         </section>
