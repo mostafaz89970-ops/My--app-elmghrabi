@@ -29258,33 +29258,33 @@ const executeDebtsCustomerRetrieval = async (overrideTerm, fallbackCardCust) => 
                         id: String((custObj === null || custObj === void 0 ? void 0 : custObj.id) || (custObj === null || custObj === void 0 ? void 0 : custObj.customerId) || (fallbackCardCust === null || fallbackCardCust === void 0 ? void 0 : fallbackCardCust.id) || term),
                         name: (custObj === null || custObj === void 0 ? void 0 : custObj.name) || (custObj === null || custObj === void 0 ? void 0 : custObj.subscriberName) || (fallbackCardCust === null || fallbackCardCust === void 0 ? void 0 : fallbackCardCust.name) || 'مشترك مسجل',
                         code: (custObj === null || custObj === void 0 ? void 0 : custObj.code) || (custObj === null || custObj === void 0 ? void 0 : custObj.subscriptionCode) || (fallbackCardCust === null || fallbackCardCust === void 0 ? void 0 : fallbackCardCust.code) || term,
-                        meterNumber: (custObj === null || custObj === void 0 ? void 0 : custObj.meterNumber) || (custObj === null || custObj === void 0 ? void 0 : custObj.meterChassisNumber) || (fallbackCardCust === null || fallbackCardCust === void 0 ? void 0 : fallbackCardCust.meterNumber) || term
+                        meterNumber: (custObj === null || custObj === void 0 ? void 0 : custObj.meterNumber) || (custObj === null || custObj === void 0 ? void 0 : custObj.meterChassisNumber) || (fallbackCardCust === null || fallbackCardCust === void 0 ? void 0 : fallbackCardCust.meterNumber) || term,
+                        meterCompanyName: (custObj === null || custObj === void 0 ? void 0 : custObj.meterCompanyName) || (fallbackCardCust === null || fallbackCardCust === void 0 ? void 0 : fallbackCardCust.meterCompanyName) || '',
+                        sourceSystem: (custObj === null || custObj === void 0 ? void 0 : custObj.sourceSystem) || resJson.sourceSystem || ''
                     };
                     const debtList = Array.isArray(rawData.debts) ? rawData.debts : (Array.isArray(resJson.debts) ? resJson.debts : []);
-                    if (debtList.length > 0) {
-                        liveDebts = debtList.map((d) => ({
-                            id: d.id || 'DEBT-' + Math.random().toString(36).slice(2, 8),
-                            customerId: foundCust.id,
-                            customerName: foundCust.name,
-                            meterNumber: foundCust.meterNumber,
-                            subscriptionCode: foundCust.code,
-                            debtTypeId: d.debtTypeId,
-                            debtTypeName: d.debtTypeName || 'دين',
-                            totalDebtAmount: Number(d.totalDebtAmount || d.debtAmount || 0),
-                            debtAmount: Number(d.debtAmount || d.totalDebtAmount || 0),
-                            paidAmount: Number(d.paidAmount || 0),
-                            remainingAmount: Number(d.remainingAmount !== undefined ? d.remainingAmount : (d.totalDebtAmount - (d.paidAmount || 0))),
-                            installmentsCount: Number(d.installmentsCount || 1),
-                            installmentAmount: Number(d.installmentAmount || (d.totalDebtAmount / (d.installmentsCount || 1))),
-                            startDate: d.startDate ? d.startDate.split('T')[0] : (d.createdDate ? d.createdDate.split('T')[0] : '2026-01-01'),
-                            receiptNumber: d.receiptNumber || '-',
-                            createdUser: d.createdUser || 'المشغل',
-                            status: (d.isComplete || Number(d.remainingAmount) <= 0) ? 'Completed' : 'PaymentInProgress',
-                            statusName: (d.isComplete || Number(d.remainingAmount) <= 0) ? 'مسدد بالكامل' : 'قيد التسديد',
-                            deductWay: 'charge',
-                            deductWayName: 'خصم مع الشحن'
-                        }));
-                    }
+                    liveDebts = debtList.map((d) => ({
+                        id: d.id || 'DEBT-' + Math.random().toString(36).slice(2, 8),
+                        customerId: foundCust.id,
+                        customerName: foundCust.name,
+                        meterNumber: foundCust.meterNumber,
+                        subscriptionCode: foundCust.code,
+                        debtTypeId: d.debtTypeId,
+                        debtTypeName: d.debtTypeName || 'دين',
+                        totalDebtAmount: Number(d.totalDebtAmount || d.debtAmount || 0),
+                        debtAmount: Number(d.debtAmount || d.totalDebtAmount || 0),
+                        paidAmount: Number(d.paidAmount || 0),
+                        remainingAmount: Number(d.remainingAmount !== undefined ? d.remainingAmount : (d.totalDebtAmount - (d.paidAmount || 0))),
+                        installmentsCount: Number(d.installmentsCount || 1),
+                        installmentAmount: Number(d.installmentAmount || (d.totalDebtAmount / (d.installmentsCount || 1))),
+                        startDate: d.startDate ? d.startDate.split('T')[0] : (d.createdDate ? d.createdDate.split('T')[0] : '2026-01-01'),
+                        receiptNumber: d.receiptNumber || '-',
+                        createdUser: d.createdUser || 'المشغل',
+                        status: (d.isComplete || Number(d.remainingAmount) <= 0) ? 'Completed' : 'PaymentInProgress',
+                        statusName: (d.isComplete || Number(d.remainingAmount) <= 0) ? 'مسدد بالكامل' : 'قيد التسديد',
+                        deductWay: 'charge',
+                        deductWayName: 'خصم مع الشحن'
+                    }));
                 }
             }
         }

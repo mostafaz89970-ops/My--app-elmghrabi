@@ -2343,6 +2343,22 @@ async function getMaasaraCustomerProfileInfo(idOrTerm, year = null) {
     };
 }
 
+function findCachedMaasaraMatch(term) {
+    ensureCustomersCacheLoaded();
+    const raw = String(term || '').trim();
+    if (!raw) return null;
+    if (isMaasaraId(raw)) {
+        const acc = extractMaasaraAccountId(raw);
+        if (acc && _customersCache.byAccountId.has(acc)) return _customersCache.byAccountId.get(acc);
+    }
+    if (_customersCache.byMeter.has(raw)) return _customersCache.byMeter.get(raw);
+    if (_customersCache.byCode.has(raw)) return _customersCache.byCode.get(raw);
+    const unpadded = raw.replace(/^0+/, '');
+    if (unpadded && _customersCache.byCode.has(unpadded)) return _customersCache.byCode.get(unpadded);
+    if (_customersCache.byAccountId.has(raw)) return _customersCache.byAccountId.get(raw);
+    return null;
+}
+
 module.exports = {
     getMaasaraConfig,
     saveMaasaraConfig,
@@ -2371,5 +2387,6 @@ module.exports = {
     readMaasaraControlCard,
     renewMaasaraControlCard,
     getMaasaraCustomerProfileInfo,
-    getMaasaraChargesByYear
+    getMaasaraChargesByYear,
+    findCachedMaasaraMatch
 };

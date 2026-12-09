@@ -4140,6 +4140,22 @@ async function searchCustomerLive(term) {
         }
     }
 
+    // 1.5 Fast-path cached Maasara exact match before slow sequential MEEDCO GetAll scans
+    if (!customer) {
+        const cachedMs = mc.findCachedMaasaraMatch(q);
+        if (cachedMs && cachedMs.id) {
+            const mFull = await mc.getMaasaraCustomerFull(cachedMs.id).catch(() => null);
+            if (mFull && mFull.success && mFull.customer) {
+                return {
+                    success: true,
+                    customer: mFull.customer,
+                    financials: mFull.financials,
+                    message: `تم جلب بيانات مشترك المعصرة بنجاح: ${mFull.customer.name}`
+                };
+            }
+        }
+    }
+
     // 2. Fast searchTerm lookup then specific strategies in MEEDCO
     if (!customer) {
         const searchStrategies = [
@@ -4312,6 +4328,15 @@ async function getCustomerMeterMovementsLive(param) {
                 console.warn('[MEEDCO] GetCustomerByMeterNumber check notice:', e.message);
             }
 
+            // 1.5 Fast-path cached Maasara exact match before slow MEEDCO GetAll
+            if (!customerId) {
+                const cachedMs = mc.findCachedMaasaraMatch(q);
+                if (cachedMs && cachedMs.id) {
+                    const mMov = await mc.getMaasaraMeterMovements(cachedMs.id).catch(() => null);
+                    if (mMov && mMov.success && mMov.data) return mMov;
+                }
+            }
+
             // 2. If not found by meter number, try /Customer/GetAll to resolve customer
             if (!customerId) {
                 try {
@@ -4435,6 +4460,15 @@ async function getAccountStatementLive(param) {
                 customerId = mRes.data.customerId || mRes.data.id;
             }
         } catch (_) {}
+    }
+
+    // 2.5 Fast-path cached Maasara exact match before 5 sequential MEEDCO GetAll scans
+    if (!customerId) {
+        const cachedMs = mc.findCachedMaasaraMatch(q);
+        if (cachedMs && cachedMs.id) {
+            const msStmt = await tryBuildMaasaraStatement(cachedMs.id);
+            if (msStmt) return msStmt;
+        }
     }
 
     // 3. البحث في GetAll بالـ searchTerm ثم بالكود/الاسم/رقم العداد/الرقم القومي

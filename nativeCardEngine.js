@@ -2423,6 +2423,7 @@ async function getCustomerDebts(term) {
     if (unifiedClient) {
         try {
             let customerId = null;
+            let resolvedCustomer = null;
             // Check if term is already a UUID customerId
             if (q.includes('-') && q.length > 20) {
                 customerId = q;
@@ -2430,13 +2431,20 @@ async function getCustomerDebts(term) {
                 const custRes = await unifiedClient.searchCustomerLive(q);
                 if (custRes.success && custRes.customer && custRes.customer.id) {
                     customerId = custRes.customer.id;
+                    resolvedCustomer = custRes.customer;
                 }
             }
 
             if (customerId) {
                 const liveDebts = await unifiedClient.getCustomerDebtsLive(customerId);
                 if (liveDebts.success && liveDebts.data) {
-                    return { success: true, live: true, sourceSystem: liveDebts.sourceSystem || 'meedco', data: liveDebts.data };
+                    return {
+                        success: true,
+                        live: true,
+                        sourceSystem: liveDebts.sourceSystem || resolvedCustomer?.sourceSystem || 'meedco',
+                        customer: liveDebts.customer || resolvedCustomer || null,
+                        data: liveDebts.data
+                    };
                 }
             }
         } catch (e) {

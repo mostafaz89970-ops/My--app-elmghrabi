@@ -44834,15 +44834,17 @@ const openDebtPayoffModal = (debtId: string) => {
 
                             code: custObj?.code || custObj?.subscriptionCode || fallbackCardCust?.code || term,
 
-                            meterNumber: custObj?.meterNumber || custObj?.meterChassisNumber || fallbackCardCust?.meterNumber || term
+                            meterNumber: custObj?.meterNumber || custObj?.meterChassisNumber || fallbackCardCust?.meterNumber || term,
+
+                            meterCompanyName: custObj?.meterCompanyName || fallbackCardCust?.meterCompanyName || '',
+
+                            sourceSystem: custObj?.sourceSystem || resJson.sourceSystem || ''
 
                         };
 
                         const debtList = Array.isArray(rawData.debts) ? rawData.debts : (Array.isArray(resJson.debts) ? resJson.debts : []);
 
-                        if (debtList.length > 0) {
-
-                            liveDebts = debtList.map((d: any) => ({
+                        liveDebts = debtList.map((d: any) => ({
 
                                 id: d.id || 'DEBT-' + Math.random().toString(36).slice(2, 8),
 
@@ -44885,8 +44887,6 @@ const openDebtPayoffModal = (debtId: string) => {
                                 deductWayName: 'خصم مع الشحن'
 
                             }));
-
-                        }
 
                     }
 
