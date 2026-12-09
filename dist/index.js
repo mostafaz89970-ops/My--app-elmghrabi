@@ -44690,6 +44690,11 @@ let techMeedcoLivePerms = [];
 let techHasAdminAccess = false;
 let techBootstrapInFlight = false;
 let techHierarchySectors = [];
+let techHierarchyMap = null;
+let techHydrationState = { inProgress: false, total: 0, hydrated: 0 };
+let techHydrationPollTimer = null;
+let pendingVisibleHydrateKey = '';
+let activeUserDirectPermsIsLiveExact = false;
 const LOG_LEVEL_LABELS = {
     0: 'Trace',
     1: 'Debug',
@@ -44781,17 +44786,22 @@ const updateMeedcoStaffSyncBadge = (connected, adminAccess, liveUsersCount, live
     const badge = document.getElementById('tech-meedco-sync-badge');
     if (!badge)
         return;
+    const hydText = techHydrationState.inProgress && techHydrationState.total > 0
+        ? ` • فهرسة القطاعات والصلاحيات (${techHydrationState.hydrated.toLocaleString('en-US')} / ${techHydrationState.total.toLocaleString('en-US')})`
+        : (techHydrationState.hydrated > 0 && techHydrationState.total > 0
+            ? ` • مفهرس (${techHydrationState.hydrated.toLocaleString('en-US')})`
+            : '');
     if (connected && adminAccess) {
-        badge.textContent = `متصل بـ MEEDCO (إدارة كاملة: ${liveUsersCount} موظف • ${liveRolesCount} دور)`;
+        badge.textContent = `متصل بـ MEEDCO (إدارة كاملة: ${liveUsersCount} موظف • ${liveRolesCount} دور)${hydText}`;
         badge.style.background = '#dcfce7';
         badge.style.color = '#15803d';
         badge.style.borderColor = '#86efac';
     }
     else if (connected) {
-        badge.textContent = `متزامن مع MEEDCO (${liveUsersCount} مستخدم • ${liveRolesCount} دور) + حفظ تفاعلي`;
-        badge.style.background = '#e0f2fe';
-        badge.style.color = '#0369a1';
-        badge.style.borderColor = '#7dd3fc';
+        badge.textContent = `متزامن مع MEEDCO (${liveUsersCount} مستخدم • ${liveRolesCount} دور)${hydText}`;
+        badge.style.background = techHydrationState.inProgress ? '#fef3c7' : '#e0f2fe';
+        badge.style.color = techHydrationState.inProgress ? '#b45309' : '#0369a1';
+        badge.style.borderColor = techHydrationState.inProgress ? '#fcd34d' : '#7dd3fc';
     }
     else {
         badge.textContent = `الوضع المحلي التفاعلي (${meedcoStaffList.length} موظف)`;
@@ -44799,6 +44809,359 @@ const updateMeedcoStaffSyncBadge = (connected, adminAccess, liveUsersCount, live
         badge.style.color = '#b45309';
         badge.style.borderColor = '#fcd34d';
     }
+};
+const mapRoleDefaultPermissions = (roleName, allPermIds, activeSessionPerms) => {
+    const n = String(roleName || '').trim();
+    const pick = (prefixes) => allPermIds.filter(id => prefixes.some(p => id === p || id.startsWith(p + '.') || id.includes(p)));
+    // If the role matches the currently active MEEDCO session user's exact role (when livePermissions returned from MEEDCO)
+    if (activeSessionPerms.length > 0 && (n === 'الشحن و التهيئة' || n === 'الشحن والتهيئة')) {
+        return [...activeSessionPerms];
+    }
+    if (n.includes('Admin') || n.includes('صلاحيات مدير مسبق الدفع') || n === 'المستخدمين') {
+        return [...allPermIds];
+    }
+    if (n.includes('Read Only') || n.includes('مراقب')) {
+        return pick([
+            'Elec.Permissions.Dashboard',
+            'Elec.Permissions.Reports',
+            'Elec.Permissions.Main.Customers.List',
+            'Elec.Permissions.Main.CustomersInquiry',
+            'Elec.Permissions.AuditLog'
+        ]);
+    }
+    if (n.includes('الشحن') && n.includes('التهيئة')) {
+        return activeSessionPerms.length > 0 ? [...activeSessionPerms] : pick([
+            'Elec.Permissions.Dashboard',
+            'Elec.Permissions.Cards',
+            'Elec.Permissions.CustomerActions',
+            'Elec.Permissions.Main.Customers',
+            'Elec.Permissions.Financials.Debts',
+            'Elec.Permissions.Financials.Credits',
+            'Elec.Permissions.Financials.Fees',
+            'Elec.Permissions.Reports'
+        ]);
+    }
+    if (n.includes('شحن بدون تعديل')) {
+        return pick([
+            'Elec.Permissions.Dashboard',
+            'Elec.Permissions.Cards.Charges',
+            'Elec.Permissions.Cards.ReadCard',
+            'Elec.Permissions.Cards.WriteCard',
+            'Elec.Permissions.CustomerActions.BasicInformation',
+            'Elec.Permissions.CustomerActions.RecieptPayment',
+            'Elec.Permissions.CustomerActions.ThermalRecieptPayment',
+            'Elec.Permissions.Financials.Debts.Pay',
+            'Elec.Permissions.Financials.Debts.List',
+            'Elec.Permissions.Main.CustomersInquiry',
+            'Elec.Permissions.Reports.Charge'
+        ]);
+    }
+    if (n.includes('الشحن') || n.includes('مشرف مركز')) {
+        return pick([
+            'Elec.Permissions.Dashboard',
+            'Elec.Permissions.Cards.Charges',
+            'Elec.Permissions.Cards.ReadCard',
+            'Elec.Permissions.Cards.WriteCard',
+            'Elec.Permissions.Cards.Reuses',
+            'Elec.Permissions.CustomerActions.NewCardWithCharge',
+            'Elec.Permissions.CustomerActions.NewCardWithoutCharge',
+            'Elec.Permissions.CustomerActions.BasicInformation',
+            'Elec.Permissions.CustomerActions.RecieptPayment',
+            'Elec.Permissions.CustomerActions.ThermalRecieptPayment',
+            'Elec.Permissions.CustomerActions.CancelCharge',
+            'Elec.Permissions.Financials.Debts',
+            'Elec.Permissions.Financials.Credits',
+            'Elec.Permissions.Financials.Fees',
+            'Elec.Permissions.Main.CustomersInquiry',
+            'Elec.Permissions.Reports.Charge'
+        ]);
+    }
+    if (n.includes('التهيئة')) {
+        return pick([
+            'Elec.Permissions.Dashboard',
+            'Elec.Permissions.Cards.ReadCard',
+            'Elec.Permissions.Cards.WriteCard',
+            'Elec.Permissions.Cards.ReadControlCard',
+            'Elec.Permissions.Cards.Controls',
+            'Elec.Permissions.Cards.Update',
+            'Elec.Permissions.Cards.UgradeToG1',
+            'Elec.Permissions.Main.Customers',
+            'Elec.Permissions.CustomerActions.BasicInformation',
+            'Elec.Permissions.CustomerActions.IssueCard',
+            'Elec.Permissions.CustomerActions.ChangeMeter',
+            'Elec.Permissions.CustomerActions.ChangeMeterNumber',
+            'Elec.Permissions.CustomerActions.MeterMovements',
+            'Elec.Permissions.CustomerActions.AddMeterInstallationDate',
+            'Elec.Permissions.Reports.Customers'
+        ]);
+    }
+    if (n.includes('الفنيين')) {
+        return pick([
+            'Elec.Permissions.Dashboard',
+            'Elec.Permissions.Cards.ReadCard',
+            'Elec.Permissions.Cards.ReadControlCard',
+            'Elec.Permissions.Cards.Controls',
+            'Elec.Permissions.Meters',
+            'Elec.Permissions.CustomizeAbuses',
+            'Elec.Permissions.TechnicalSettings',
+            'Elec.Permissions.CustomerActions.MeterMovements',
+            'Elec.Permissions.CustomerActions.ChangeMeter',
+            'Elec.Permissions.CustomerActions.MeterCheckResult',
+            'Elec.Permissions.CustomerActions.Abuses',
+            'Elec.Permissions.Reports.Technicians',
+            'Elec.Permissions.Reports.Meter'
+        ]);
+    }
+    if (n.includes('ايرادات') || n.includes('إيرادات') || n.includes('الإيردات')) {
+        return pick([
+            'Elec.Permissions.Dashboard',
+            'Elec.Permissions.Financials',
+            'Elec.Permissions.Reports.Charge',
+            'Elec.Permissions.Reports.Calculations',
+            'Elec.Permissions.Reports.Statistics',
+            'Elec.Permissions.Reports.Monitor',
+            'Elec.Permissions.Main.CustomersInquiry',
+            'Elec.Permissions.CustomerActions.AccountStatement',
+            'Elec.Permissions.AuditLog'
+        ]);
+    }
+    if (n.includes('حذف ديون') || n.includes('مديونيات')) {
+        return pick([
+            'Elec.Permissions.Dashboard',
+            'Elec.Permissions.Financials.Debts',
+            'Elec.Permissions.CustomerActions.Debts',
+            'Elec.Permissions.CustomerActions.CancelDebtTransaction',
+            'Elec.Permissions.Reports.Calculations',
+            'Elec.Permissions.Main.CustomersInquiry'
+        ]);
+    }
+    if (n.includes('دعم فنى') || n.includes('المتابعه')) {
+        return pick([
+            'Elec.Permissions.Dashboard',
+            'Elec.Permissions.Main.CustomersInquiry',
+            'Elec.Permissions.CustomerActions.BasicInformation',
+            'Elec.Permissions.CustomerActions.MeterMovements',
+            'Elec.Permissions.CustomerActions.AccountStatement',
+            'Elec.Permissions.Reports.Monitor',
+            'Elec.Permissions.Reports.Customers',
+            'Elec.Permissions.Main.Help'
+        ]);
+    }
+    if (n.includes('الاصدار') || n.includes('المعامل')) {
+        return pick([
+            'Elec.Permissions.Dashboard',
+            'Elec.Permissions.Cards.ReadCard',
+            'Elec.Permissions.Cards.WriteCard',
+            'Elec.Permissions.Cards.ReadControlCard',
+            'Elec.Permissions.CustomerActions.IssueCard',
+            'Elec.Permissions.CustomerActions.MeterCheckResult',
+            'Elec.Permissions.Reports.Meter',
+            'Elec.Permissions.Reports.Customers'
+        ]);
+    }
+    return pick([
+        'Elec.Permissions.Dashboard',
+        'Elec.Permissions.Cards.ReadCard',
+        'Elec.Permissions.CustomerActions.BasicInformation',
+        'Elec.Permissions.Main.CustomersInquiry'
+    ]);
+};
+const resolveHierarchyFieldsFromMap = (rawSectorIds, rawPubIds, rawSubIds, hierMap) => {
+    const sectorSet = new Set(rawSectorIds.filter(Boolean).map(String));
+    const pubSet = new Set(rawPubIds.filter(Boolean).map(String));
+    const subSet = new Set(rawSubIds.filter(Boolean).map(String));
+    if (hierMap) {
+        subSet.forEach(sid => {
+            var _a;
+            const subObj = (_a = hierMap.subAdminById) === null || _a === void 0 ? void 0 : _a[sid];
+            if (subObj) {
+                if (subObj.publicAdminId)
+                    pubSet.add(String(subObj.publicAdminId));
+                if (subObj.sectorId)
+                    sectorSet.add(String(subObj.sectorId));
+            }
+        });
+        pubSet.forEach(pid => {
+            var _a;
+            const pubObj = (_a = hierMap.pubAdminById) === null || _a === void 0 ? void 0 : _a[pid];
+            if (pubObj === null || pubObj === void 0 ? void 0 : pubObj.sectorId)
+                sectorSet.add(String(pubObj.sectorId));
+        });
+    }
+    const sectorIds = Array.from(sectorSet);
+    const publicAdminIds = Array.from(pubSet);
+    const subAdminIds = Array.from(subSet);
+    const sectorName = sectorIds
+        .map(id => { var _a, _b; return (_b = (_a = hierMap === null || hierMap === void 0 ? void 0 : hierMap.sectorById) === null || _a === void 0 ? void 0 : _a[id]) === null || _b === void 0 ? void 0 : _b.name; })
+        .filter(Boolean)
+        .join('، ');
+    const publicAdmin = publicAdminIds
+        .map(id => { var _a, _b; return (_b = (_a = hierMap === null || hierMap === void 0 ? void 0 : hierMap.pubAdminById) === null || _a === void 0 ? void 0 : _a[id]) === null || _b === void 0 ? void 0 : _b.name; })
+        .filter(Boolean)
+        .join('، ');
+    const subAdmin = subAdminIds
+        .map(id => { var _a, _b; return (_b = (_a = hierMap === null || hierMap === void 0 ? void 0 : hierMap.subAdminById) === null || _a === void 0 ? void 0 : _a[id]) === null || _b === void 0 ? void 0 : _b.name; })
+        .filter(Boolean)
+        .join('، ');
+    return { sectorIds, publicAdminIds, subAdminIds, sectorName, publicAdmin, subAdmin };
+};
+const buildStaffEntryFromMeedcoSources = (baseRow, hydObj, prev, activeUserInfo) => {
+    var _a, _b, _c, _d, _e, _f;
+    const uid = String((baseRow === null || baseRow === void 0 ? void 0 : baseRow.id) || (hydObj === null || hydObj === void 0 ? void 0 : hydObj.id) || (prev === null || prev === void 0 ? void 0 : prev.id));
+    const h = hydObj || ((prev === null || prev === void 0 ? void 0 : prev.hydrated) ? prev : null);
+    const isHydrated = Boolean(hydObj || (Array.isArray(baseRow === null || baseRow === void 0 ? void 0 : baseRow.sectorIds) && baseRow.sectorIds.length > 0) || (prev === null || prev === void 0 ? void 0 : prev.hydrated));
+    const rawSecIds = Array.isArray(h === null || h === void 0 ? void 0 : h.sectorIds) ? h.sectorIds
+        : (Array.isArray(baseRow === null || baseRow === void 0 ? void 0 : baseRow.sectorIds) ? baseRow.sectorIds : ((prev === null || prev === void 0 ? void 0 : prev.hydrated) && prev.sectorId ? [prev.sectorId] : []));
+    const rawPubIds = Array.isArray(h === null || h === void 0 ? void 0 : h.publicAdministrationIds) ? h.publicAdministrationIds
+        : (Array.isArray(h === null || h === void 0 ? void 0 : h.publicAdminIds) ? h.publicAdminIds
+            : (Array.isArray(baseRow === null || baseRow === void 0 ? void 0 : baseRow.publicAdministrationIds) ? baseRow.publicAdministrationIds : ((prev === null || prev === void 0 ? void 0 : prev.hydrated) && prev.publicAdminId ? [prev.publicAdminId] : [])));
+    const rawSubIds = Array.isArray(h === null || h === void 0 ? void 0 : h.subAdministrationIds) ? h.subAdministrationIds
+        : (Array.isArray(h === null || h === void 0 ? void 0 : h.subAdminIds) ? h.subAdminIds
+            : (Array.isArray(baseRow === null || baseRow === void 0 ? void 0 : baseRow.subAdministrationIds) ? baseRow.subAdministrationIds : ((prev === null || prev === void 0 ? void 0 : prev.hydrated) && prev.subAdminId ? [prev.subAdminId] : [])));
+    const resolved = resolveHierarchyFieldsFromMap(rawSecIds, rawPubIds, rawSubIds, techHierarchyMap);
+    const rawRolesIds = Array.isArray(h === null || h === void 0 ? void 0 : h.rolesIds) && h.rolesIds.length > 0
+        ? h.rolesIds.map(String)
+        : (Array.isArray(baseRow === null || baseRow === void 0 ? void 0 : baseRow.rolesIds) && baseRow.rolesIds.length > 0
+            ? baseRow.rolesIds.map(String)
+            : ((prev === null || prev === void 0 ? void 0 : prev.hydrated) && Array.isArray(prev.rolesIds) ? prev.rolesIds : []));
+    const rolesNames = rawRolesIds
+        .map(rid => { var _a; return ((_a = meedcoRolesList.find(r => r.id === rid)) === null || _a === void 0 ? void 0 : _a.nameAr) || ''; })
+        .filter(Boolean);
+    const cleanName = String((h === null || h === void 0 ? void 0 : h.nameAr) || (baseRow === null || baseRow === void 0 ? void 0 : baseRow.nameAr) || (baseRow === null || baseRow === void 0 ? void 0 : baseRow.name) || (prev === null || prev === void 0 ? void 0 : prev.nameAr) || 'مستخدم MEEDCO').trim();
+    const isCurrentSessionUser = (activeUserInfo === null || activeUserInfo === void 0 ? void 0 : activeUserInfo.user) && cleanName === String(activeUserInfo.user).trim();
+    const roleDisplayName = rolesNames.length > 0
+        ? rolesNames.join('، ')
+        : (isCurrentSessionUser && (activeUserInfo === null || activeUserInfo === void 0 ? void 0 : activeUserInfo.role)
+            ? String(activeUserInfo.role)
+            : (isHydrated ? 'بدون دور مسند' : 'جارٍ التحميل...'));
+    return {
+        id: uid,
+        nameAr: cleanName,
+        nameEn: (h === null || h === void 0 ? void 0 : h.nameEn) || (baseRow === null || baseRow === void 0 ? void 0 : baseRow.nameEn) || (prev === null || prev === void 0 ? void 0 : prev.nameEn) || '',
+        username: (h === null || h === void 0 ? void 0 : h.userName) || (baseRow === null || baseRow === void 0 ? void 0 : baseRow.userName) || (baseRow === null || baseRow === void 0 ? void 0 : baseRow.username) || ((prev === null || prev === void 0 ? void 0 : prev.hydrated) ? prev.username : '') || cleanName,
+        nationalId: (h === null || h === void 0 ? void 0 : h.nationalId) || (baseRow === null || baseRow === void 0 ? void 0 : baseRow.nationalId) || ((prev === null || prev === void 0 ? void 0 : prev.hydrated) ? prev.nationalId : '') || '',
+        email: (h === null || h === void 0 ? void 0 : h.email) || (baseRow === null || baseRow === void 0 ? void 0 : baseRow.email) || ((prev === null || prev === void 0 ? void 0 : prev.hydrated) ? prev.email : '') || '',
+        phone: (h === null || h === void 0 ? void 0 : h.phone) || (baseRow === null || baseRow === void 0 ? void 0 : baseRow.phone) || ((prev === null || prev === void 0 ? void 0 : prev.hydrated) ? prev.phone : '') || '',
+        roleId: rawRolesIds[0] || ((prev === null || prev === void 0 ? void 0 : prev.hydrated) ? prev.roleId : '') || '',
+        roleName: roleDisplayName,
+        rolesIds: rawRolesIds,
+        rolesNames,
+        sectorId: resolved.sectorIds[0] || '',
+        sectorIds: resolved.sectorIds,
+        sectorName: resolved.sectorName || ((h === null || h === void 0 ? void 0 : h.isCompany) ? 'على مستوى الشركة' : ''),
+        publicAdminId: resolved.publicAdminIds[0] || '',
+        publicAdminIds: resolved.publicAdminIds,
+        publicAdmin: resolved.publicAdmin || ((h === null || h === void 0 ? void 0 : h.isCompany) ? 'على مستوى الشركة بالكامل' : ''),
+        subAdminId: resolved.subAdminIds[0] || '',
+        subAdminIds: resolved.subAdminIds,
+        subAdmin: resolved.subAdmin || '',
+        rechargeCenterId: (baseRow === null || baseRow === void 0 ? void 0 : baseRow.rechargeCenterId) || (prev === null || prev === void 0 ? void 0 : prev.rechargeCenterId) || '',
+        rechargeCenter: (baseRow === null || baseRow === void 0 ? void 0 : baseRow.rechargeCenterName) || (prev === null || prev === void 0 ? void 0 : prev.rechargeCenter) || '',
+        isActive: (h === null || h === void 0 ? void 0 : h.isActive) !== undefined ? Boolean(h.isActive) : ((baseRow === null || baseRow === void 0 ? void 0 : baseRow.isActive) !== undefined ? Boolean(baseRow.isActive) : true),
+        isCompany: (h === null || h === void 0 ? void 0 : h.isCompany) !== undefined ? Boolean(h.isCompany) : Boolean(baseRow === null || baseRow === void 0 ? void 0 : baseRow.isCompany),
+        hasAuthorityToMonitorCompanyFlag: ((_b = (_a = h === null || h === void 0 ? void 0 : h.authorityToMonitorCompanyType) !== null && _a !== void 0 ? _a : baseRow === null || baseRow === void 0 ? void 0 : baseRow.authorityToMonitorCompanyType) !== null && _b !== void 0 ? _b : 0) > 0,
+        authorityToMonitorCompanyType: (_d = (_c = h === null || h === void 0 ? void 0 : h.authorityToMonitorCompanyType) !== null && _c !== void 0 ? _c : baseRow === null || baseRow === void 0 ? void 0 : baseRow.authorityToMonitorCompanyType) !== null && _d !== void 0 ? _d : 0,
+        logLevel: (_f = (_e = h === null || h === void 0 ? void 0 : h.logLevel) !== null && _e !== void 0 ? _e : baseRow === null || baseRow === void 0 ? void 0 : baseRow.logLevel) !== null && _f !== void 0 ? _f : 2,
+        customPermissions: prev === null || prev === void 0 ? void 0 : prev.customPermissions,
+        fromMeedco: true,
+        hydrated: isHydrated,
+        createdAt: (baseRow === null || baseRow === void 0 ? void 0 : baseRow.createdAt) || (prev === null || prev === void 0 ? void 0 : prev.createdAt) || new Date().toISOString().slice(0, 10)
+    };
+};
+const startHydrationPolling = () => {
+    if (techHydrationPollTimer || !techHydrationState.inProgress)
+        return;
+    techHydrationPollTimer = setInterval(async () => {
+        try {
+            const st = await fetch('http://127.0.0.1:5002/api/staff/hydration-status?includeUsers=1').then(r => r.ok ? r.json() : null);
+            if (!st)
+                return;
+            if (st.hierarchyMap) {
+                techHierarchyMap = st.hierarchyMap;
+                if (Array.isArray(st.hierarchyMap.sectors))
+                    techHierarchySectors = st.hierarchyMap.sectors;
+            }
+            if (st.hydration) {
+                techHydrationState = {
+                    inProgress: Boolean(st.hydration.inProgress),
+                    total: Number(st.hydration.total || meedcoStaffList.length),
+                    hydrated: Number(st.hydration.hydrated || 0)
+                };
+            }
+            if (st.hydratedUsers && typeof st.hydratedUsers === 'object') {
+                const prevById = new Map();
+                meedcoStaffList.forEach(s => prevById.set(s.id, s));
+                let changed = false;
+                meedcoStaffList = meedcoStaffList.map(s => {
+                    const hydObj = st.hydratedUsers[s.id];
+                    if (!hydObj)
+                        return s;
+                    if (!s.hydrated || hydObj.updatedAt) {
+                        changed = true;
+                        return buildStaffEntryFromMeedcoSources(s, hydObj, prevById.get(s.id), null);
+                    }
+                    return s;
+                });
+                if (changed) {
+                    updateTechniciansKPIs();
+                    renderStaffTable();
+                }
+            }
+            updateMeedcoStaffSyncBadge(true, techHasAdminAccess, meedcoStaffList.length, meedcoRolesList.length);
+            if (!techHydrationState.inProgress) {
+                clearInterval(techHydrationPollTimer);
+                techHydrationPollTimer = null;
+                await persistStaffRolesState();
+                renderStaffTable();
+            }
+        }
+        catch (_) { }
+    }, 2500);
+};
+const hydrateVisibleStaffSlice = (pageSlice) => {
+    const missingIds = pageSlice.filter(s => s.fromMeedco && !s.hydrated && isMeedcoUuid(s.id)).map(s => s.id);
+    if (missingIds.length === 0)
+        return;
+    const key = missingIds.join(',');
+    if (key === pendingVisibleHydrateKey)
+        return;
+    pendingVisibleHydrateKey = key;
+    fetch('http://127.0.0.1:5002/api/staff/hydrate-ids', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: missingIds })
+    })
+        .then(r => r.ok ? r.json() : null)
+        .then(res => {
+        if (!(res === null || res === void 0 ? void 0 : res.users))
+            return;
+        let updated = false;
+        meedcoStaffList = meedcoStaffList.map(s => {
+            const hydObj = res.users[s.id];
+            if (!hydObj)
+                return s;
+            updated = true;
+            return buildStaffEntryFromMeedcoSources(s, hydObj, s, null);
+        });
+        if (res.hydration) {
+            techHydrationState = {
+                inProgress: Boolean(res.hydration.inProgress),
+                total: Number(res.hydration.total || meedcoStaffList.length),
+                hydrated: Number(res.hydration.hydrated || 0)
+            };
+        }
+        if (updated) {
+            updateTechniciansKPIs();
+            renderStaffTable();
+        }
+    })
+        .catch(() => { })
+        .finally(() => {
+        setTimeout(() => {
+            if (pendingVisibleHydrateKey === key)
+                pendingVisibleHydrateKey = '';
+        }, 800);
+    });
 };
 const loadHierarchyDropdown = async (sectorId = '', publicAdminId = '') => {
     try {
@@ -44841,7 +45204,8 @@ const syncStaffAndRolesFromMeedco = async (showNotice = false) => {
         return;
     techBootstrapInFlight = true;
     try {
-        const res = await fetch('http://127.0.0.1:5002/api/staff/bootstrap').then(r => r.ok ? r.json() : null).catch(() => null);
+        const url = 'http://127.0.0.1:5002/api/staff/bootstrap' + (showNotice ? '?refresh=1' : '');
+        const res = await fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
         if (!res) {
             updateMeedcoStaffSyncBadge(false, false, meedcoStaffList.length, meedcoRolesList.length);
             return;
@@ -44849,6 +45213,20 @@ const syncStaffAndRolesFromMeedco = async (showNotice = false) => {
         techHasAdminAccess = Boolean(res.hasAdminAccess);
         if (Array.isArray(res.livePermissions) && res.livePermissions.length > 0) {
             techMeedcoLivePerms = res.livePermissions;
+        }
+        if (res.hierarchyMap) {
+            techHierarchyMap = res.hierarchyMap;
+            if (Array.isArray(res.hierarchyMap.sectors) && res.hierarchyMap.sectors.length > 0) {
+                techHierarchySectors = res.hierarchyMap.sectors;
+                await populateTechFilterHierarchy();
+            }
+        }
+        if (res.hydration) {
+            techHydrationState = {
+                inProgress: Boolean(res.hydration.inProgress),
+                total: Number(res.hydration.total || 0),
+                hydrated: Number(res.hydration.hydrated || 0)
+            };
         }
         // 1. Apply server store baseline if present
         if (Array.isArray((_a = res.store) === null || _a === void 0 ? void 0 : _a.roles) && res.store.roles.length > 0) {
@@ -44864,6 +45242,7 @@ const syncStaffAndRolesFromMeedco = async (showNotice = false) => {
         const liveRolesRaw = (Array.isArray(res.rolesAll) && res.rolesAll.length > 0)
             ? res.rolesAll
             : (Array.isArray(res.rolesDropdown) ? res.rolesDropdown : []);
+        const activeSessionPerms = techMeedcoLivePerms.map(p => String(p.permissionName || '').trim()).filter(Boolean);
         if (liveRolesRaw.length > 0) {
             const livePermsAllIds = getMergedPermissionCategories().flatMap(c => c.perms.map(p => p.id));
             const existingMap = new Map();
@@ -44872,14 +45251,11 @@ const syncStaffAndRolesFromMeedco = async (showNotice = false) => {
                 const rid = String(lr.id);
                 const rName = String(lr.name || lr.nameAr || 'دور MEEDCO').trim();
                 const prev = existingMap.get(rid) || meedcoRolesList.find(r => r.nameAr === rName);
-                const defaultPerms = rName.includes('مدير') || rName.includes('صلاحيات') || rName.includes('المستخدمين')
-                    ? livePermsAllIds
-                    : (rName.includes('شحن')
-                        ? ['Elec.Permissions.Cards.Charges', 'Elec.Permissions.Cards.ReadCard', 'Elec.Permissions.Cards.WriteCard', 'Elec.Permissions.CustomerActions.BasicInformation']
-                        : ['Elec.Permissions.Cards.ReadCard', 'Elec.Permissions.CustomerActions.BasicInformation']);
+                const smartDefaults = mapRoleDefaultPermissions(rName, livePermsAllIds, activeSessionPerms);
+                const prevLooksMinimalFallback = Array.isArray(prev === null || prev === void 0 ? void 0 : prev.permissions) && prev.permissions.length <= 4;
                 const rolePerms = Array.isArray(lr.permissions) && lr.permissions.length > 0
                     ? lr.permissions.map((p) => typeof p === 'string' ? p : p.permissionName || p.name).filter(Boolean)
-                    : ((prev === null || prev === void 0 ? void 0 : prev.permissions) || defaultPerms);
+                    : ((prev && !prevLooksMinimalFallback && prev.permissions.length > 0) ? prev.permissions : smartDefaults);
                 return {
                     id: rid,
                     nameAr: rName,
@@ -44896,54 +45272,18 @@ const syncStaffAndRolesFromMeedco = async (showNotice = false) => {
                 activeSelectedRoleId = meedcoRolesList[0].id;
             }
         }
-        // 3. Merge real MEEDCO users (from Users/GetPaged or Users/GetDropDown)
+        // 3. Merge real MEEDCO users + server hydrated cache (Sector / PublicAdmin / SubAdmin / Roles)
         const livePaged = Array.isArray(res.pagedUsers) ? res.pagedUsers : [];
         const liveDrop = Array.isArray(res.dropdownUsers) ? res.dropdownUsers : [];
+        const hydratedMap = (res.hydratedUsers && typeof res.hydratedUsers === 'object') ? res.hydratedUsers : {};
         const activeUserInfo = res.activeUser || {};
         if (livePaged.length > 0 || liveDrop.length > 0) {
             const storedStaffById = new Map();
             meedcoStaffList.forEach(s => storedStaffById.set(String(s.id), s));
             const sourceRows = livePaged.length > 0 ? livePaged : liveDrop;
             const mappedMeedcoStaff = sourceRows.map((u) => {
-                var _a, _b, _c, _d, _e;
                 const uid = String(u.id);
-                const prev = storedStaffById.get(uid);
-                const cleanName = String(u.nameAr || u.name || (prev === null || prev === void 0 ? void 0 : prev.nameAr) || 'مستخدم MEEDCO').trim();
-                const uRolesIds = Array.isArray(u.rolesIds) && u.rolesIds.length > 0
-                    ? u.rolesIds.map(String)
-                    : ((prev === null || prev === void 0 ? void 0 : prev.rolesIds) || ((prev === null || prev === void 0 ? void 0 : prev.roleId) ? [prev.roleId] : (meedcoRolesList[0] ? [meedcoRolesList[0].id] : [])));
-                const uRolesNames = uRolesIds.map(rid => { var _a; return ((_a = meedcoRolesList.find(r => r.id === rid)) === null || _a === void 0 ? void 0 : _a.nameAr) || ''; }).filter(Boolean);
-                const primaryRoleId = uRolesIds[0] || (prev === null || prev === void 0 ? void 0 : prev.roleId) || (((_a = meedcoRolesList[0]) === null || _a === void 0 ? void 0 : _a.id) || 'role-charging');
-                const primaryRoleName = uRolesNames[0] || (prev === null || prev === void 0 ? void 0 : prev.roleName) || activeUserInfo.role || 'مستخدم MEEDCO';
-                return {
-                    id: uid,
-                    nameAr: cleanName,
-                    nameEn: u.nameEn || (prev === null || prev === void 0 ? void 0 : prev.nameEn) || '',
-                    username: u.userName || u.username || (prev === null || prev === void 0 ? void 0 : prev.username) || (cleanName === activeUserInfo.user ? activeUserInfo.user : `user_${uid.slice(0, 6)}`),
-                    nationalId: u.nationalId || (prev === null || prev === void 0 ? void 0 : prev.nationalId) || '',
-                    email: u.email || (prev === null || prev === void 0 ? void 0 : prev.email) || '',
-                    phone: u.phone || (prev === null || prev === void 0 ? void 0 : prev.phone) || '',
-                    roleId: primaryRoleId,
-                    roleName: uRolesNames.length > 1 ? uRolesNames.join('، ') : primaryRoleName,
-                    rolesIds: uRolesIds,
-                    rolesNames: uRolesNames,
-                    sectorId: (Array.isArray(u.sectorIds) && u.sectorIds[0]) ? String(u.sectorIds[0]) : ((prev === null || prev === void 0 ? void 0 : prev.sectorId) || ''),
-                    sectorName: u.sectorName || (prev === null || prev === void 0 ? void 0 : prev.sectorName) || activeUserInfo.sectorName || '',
-                    publicAdminId: (Array.isArray(u.publicAdministrationIds) && u.publicAdministrationIds[0]) ? String(u.publicAdministrationIds[0]) : ((prev === null || prev === void 0 ? void 0 : prev.publicAdminId) || ''),
-                    publicAdmin: u.publicAdminName || (prev === null || prev === void 0 ? void 0 : prev.publicAdmin) || activeUserInfo.publicAdminName || 'شركة مصر الوسطى (MEEDCO)',
-                    subAdminId: (Array.isArray(u.subAdministrationIds) && u.subAdministrationIds[0]) ? String(u.subAdministrationIds[0]) : ((prev === null || prev === void 0 ? void 0 : prev.subAdminId) || ''),
-                    subAdmin: u.subAdminName || (prev === null || prev === void 0 ? void 0 : prev.subAdmin) || activeUserInfo.subAdminName || '',
-                    rechargeCenterId: u.rechargeCenterId || (prev === null || prev === void 0 ? void 0 : prev.rechargeCenterId) || '',
-                    rechargeCenter: u.rechargeCenterName || (prev === null || prev === void 0 ? void 0 : prev.rechargeCenter) || activeUserInfo.rechargeCenterName || '',
-                    isActive: u.isActive !== undefined ? Boolean(u.isActive) : ((prev === null || prev === void 0 ? void 0 : prev.isActive) !== undefined ? prev.isActive : true),
-                    isCompany: u.isCompany !== undefined ? Boolean(u.isCompany) : Boolean(prev === null || prev === void 0 ? void 0 : prev.isCompany),
-                    hasAuthorityToMonitorCompanyFlag: u.authorityToMonitorCompanyType > 0 || Boolean(prev === null || prev === void 0 ? void 0 : prev.hasAuthorityToMonitorCompanyFlag),
-                    authorityToMonitorCompanyType: (_c = (_b = u.authorityToMonitorCompanyType) !== null && _b !== void 0 ? _b : prev === null || prev === void 0 ? void 0 : prev.authorityToMonitorCompanyType) !== null && _c !== void 0 ? _c : 0,
-                    logLevel: (_e = (_d = u.logLevel) !== null && _d !== void 0 ? _d : prev === null || prev === void 0 ? void 0 : prev.logLevel) !== null && _e !== void 0 ? _e : 2,
-                    customPermissions: prev === null || prev === void 0 ? void 0 : prev.customPermissions,
-                    fromMeedco: true,
-                    createdAt: u.createdAt || (prev === null || prev === void 0 ? void 0 : prev.createdAt) || new Date().toISOString().slice(0, 10)
-                };
+                return buildStaffEntryFromMeedcoSources(u, hydratedMap[uid] || null, storedStaffById.get(uid), activeUserInfo);
             });
             const meedcoIds = new Set(mappedMeedcoStaff.map(s => s.id));
             const localCreated = meedcoStaffList.filter(s => !s.fromMeedco && !['staff-1', 'staff-2', 'staff-3'].includes(s.id) && !meedcoIds.has(s.id));
@@ -44957,6 +45297,9 @@ const syncStaffAndRolesFromMeedco = async (showNotice = false) => {
         renderRolesCards();
         renderPermissionsTreeForActiveRole();
         renderStaffAuditLogTable();
+        if (techHydrationState.inProgress) {
+            startHydrationPolling();
+        }
         if (showNotice) {
             showToast(`تمت المزامنة مع MEEDCO بنجاح (${meedcoStaffList.length} موظف • ${meedcoRolesList.length} دور)`, 'success');
         }
@@ -45241,12 +45584,28 @@ const getFilteredStaffList = () => {
     return meedcoStaffList.filter(s => {
         if (roleVal && s.roleId !== roleVal && !(s.rolesIds || []).includes(roleVal))
             return false;
-        if (sectorVal && s.sectorId !== sectorVal && s.sectorName !== sectorName)
-            return false;
-        if (pubAdminVal && s.publicAdminId !== pubAdminVal && s.publicAdmin !== pubAdminName)
-            return false;
-        if (branchVal && s.subAdminId !== branchVal && s.subAdmin !== branchVal && s.subAdmin !== branchName)
-            return false;
+        if (sectorVal) {
+            const secMatch = (Array.isArray(s.sectorIds) && s.sectorIds.includes(sectorVal)) ||
+                s.sectorId === sectorVal ||
+                (sectorName && s.sectorName && s.sectorName.includes(sectorName));
+            if (!secMatch)
+                return false;
+        }
+        if (pubAdminVal) {
+            const pubMatch = (Array.isArray(s.publicAdminIds) && s.publicAdminIds.includes(pubAdminVal)) ||
+                s.publicAdminId === pubAdminVal ||
+                (pubAdminName && s.publicAdmin && s.publicAdmin.includes(pubAdminName));
+            if (!pubMatch)
+                return false;
+        }
+        if (branchVal) {
+            const subMatch = (Array.isArray(s.subAdminIds) && s.subAdminIds.includes(branchVal)) ||
+                s.subAdminId === branchVal ||
+                s.subAdmin === branchVal ||
+                (branchName && s.subAdmin && s.subAdmin.includes(branchName));
+            if (!subMatch)
+                return false;
+        }
         if (natIdVal && !(s.nationalId || '').includes(natIdVal))
             return false;
         if (statusVal === 'active' && !s.isActive)
@@ -45261,12 +45620,25 @@ const getFilteredStaffList = () => {
                 (s.username && s.username.toLowerCase().includes(searchVal)) ||
                 (s.nationalId && s.nationalId.includes(searchVal)) ||
                 (s.phone && s.phone.includes(searchVal)) ||
-                (s.roleName && s.roleName.toLowerCase().includes(searchVal));
+                (s.roleName && s.roleName.toLowerCase().includes(searchVal)) ||
+                (s.sectorName && s.sectorName.toLowerCase().includes(searchVal)) ||
+                (s.publicAdmin && s.publicAdmin.toLowerCase().includes(searchVal)) ||
+                (s.subAdmin && s.subAdmin.toLowerCase().includes(searchVal));
             if (!matches)
                 return false;
         }
         return true;
     });
+};
+const getEffectivePermsForStaff = (s) => {
+    if (Array.isArray(s.customPermissions))
+        return s.customPermissions;
+    const rIds = Array.isArray(s.rolesIds) && s.rolesIds.length > 0 ? s.rolesIds : (s.roleId ? [s.roleId] : []);
+    const permSet = new Set();
+    meedcoRolesList.filter(r => rIds.includes(r.id)).forEach(r => {
+        (r.permissions || []).forEach(p => permSet.add(p));
+    });
+    return Array.from(permSet);
 };
 const renderStaffTable = () => {
     const tbody = document.getElementById('tech-staff-tbody');
@@ -45281,14 +45653,17 @@ const renderStaffTable = () => {
         techStaffCurrentPage = 1;
     const startIdx = (techStaffCurrentPage - 1) * techStaffPageSize;
     const pageSlice = filtered.slice(startIdx, startIdx + techStaffPageSize);
+    const hydSuffix = techHydrationState.inProgress && techHydrationState.total > 0
+        ? ` (فهرسة MEEDCO: ${techHydrationState.hydrated}/${techHydrationState.total})`
+        : '';
     const infoEl = document.getElementById('tech-staff-pagination-info');
     const pageLabelEl = document.getElementById('tech-staff-page-label');
     const prevBtn = document.getElementById('btn-tech-prev-page');
     const nextBtn = document.getElementById('btn-tech-next-page');
     if (infoEl)
-        infoEl.textContent = totalCount === 0
+        infoEl.textContent = (totalCount === 0
             ? 'عرض 0 من 0 موظف'
-            : `عرض ${startIdx + 1}-${Math.min(startIdx + techStaffPageSize, totalCount)} من أصل ${totalCount} موظف`;
+            : `عرض ${startIdx + 1}-${Math.min(startIdx + techStaffPageSize, totalCount)} من أصل ${totalCount} موظف`) + hydSuffix;
     if (pageLabelEl)
         pageLabelEl.textContent = `${techStaffCurrentPage} / ${totalPages}`;
     if (prevBtn)
@@ -45296,89 +45671,74 @@ const renderStaffTable = () => {
     if (nextBtn)
         nextBtn.disabled = techStaffCurrentPage >= totalPages;
     if (pageSlice.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 24px; color: #64748b;">لا يوجد موظفون يطابقون معايير البحث.</td></tr>';
+        const emptyMsg = techHydrationState.inProgress && techHydrationState.total > 0
+            ? `جارٍ فهرسة موظفي MEEDCO وتوزيعهم على القطاعات والأدوار (${techHydrationState.hydrated} / ${techHydrationState.total})... ستظهر النتائج تباعاً.`
+            : 'لا يوجد موظفون يطابقون معايير البحث.';
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px; color: #64748b; font-weight: 600;">${emptyMsg}</td></tr>`;
         return;
     }
+    hydrateVisibleStaffSlice(pageSlice);
     tbody.innerHTML = pageSlice.map(s => {
         var _a;
+        const effPerms = getEffectivePermsForStaff(s);
+        const locMain = s.isCompany
+            ? '<span style="color:#7c3aed;font-weight:700;">على مستوى الشركة بالكامل</span>'
+            : (s.subAdmin || s.publicAdmin || s.sectorName || (s.hydrated === false ? '<span style="color:#94a3b8;">جارٍ جلب القطاع...</span>' : '-'));
+        const locSub = s.isCompany
+            ? 'صلاحية شاملة لجميع القطاعات'
+            : ([s.sectorName, s.publicAdmin !== s.subAdmin ? s.publicAdmin : '', s.rechargeCenter].filter(Boolean).join(' • ') || '');
+        const rolesBadges = (Array.isArray(s.rolesNames) && s.rolesNames.length > 0 ? s.rolesNames : [s.roleName || '-'])
+            .map(rn => `<span style="background: #e0f2fe; color: #0369a1; padding: 3px 9px; border-radius: 16px; font-size: 0.78rem; font-weight: 700; display: inline-block; margin: 1px 2px;">${rn}</span>`)
+            .join('');
+        const permBadgeHtml = effPerms.length > 0
+            ? `<button type="button" class="btn-tech-inline-perms" data-id="${s.id}" title="عرض صلاحيات الموظف كما في MEEDCO" style="margin-top: 4px; background: #f0fdf4; color: #15803d; border: 1px solid #86efac; padding: 2px 8px; border-radius: 12px; font-size: 0.74rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">🛡️ ${effPerms.length} صلاحية مفعلة</button>`
+            : (s.hydrated === false ? '' : '<div style="font-size:0.74rem;color:#94a3b8;margin-top:3px;">0 صلاحية</div>');
         return `
-
             <tr style="border-bottom: 1px solid #f1f5f9;">
-
                 <td style="padding: 12px 16px;">
-
                     <div style="font-weight: 700; color: #0f172a;">${s.nameAr}</div>
-
                     <div style="font-size: 0.78rem; color: #64748b;">${s.nameEn || (s.isCompany ? 'صلاحية على مستوى الشركة' : '')}</div>
-
                 </td>
-
                 <td style="padding: 12px 16px;">
-
                     <span style="font-family: monospace; background: #f1f5f9; padding: 4px 8px; border-radius: 6px; font-weight: 600; color: #0284c7;">${s.username}</span>
-
                     <div style="font-size: 0.74rem; color: #64748b; margin-top: 2px;">Log: ${LOG_LEVEL_LABELS[Number((_a = s.logLevel) !== null && _a !== void 0 ? _a : 2)] || 'Info'}</div>
-
                 </td>
-
                 <td style="padding: 12px 16px;">
-
                     <div style="font-family: monospace; color: #334155;">${s.nationalId || '-'}</div>
-
                     <div style="font-size: 0.8rem; color: #64748b;">${s.phone || s.email || '-'}</div>
-
                 </td>
-
                 <td style="padding: 12px 16px;">
-
-                    <div style="font-weight: 600; color: #334155;">${s.isCompany ? 'على مستوى الشركة بالكامل' : (s.subAdmin || s.publicAdmin || '-')}</div>
-
-                    <div style="font-size: 0.78rem; color: #64748b;">${s.sectorName ? s.sectorName + ' • ' : ''}${s.rechargeCenter || s.publicAdmin || ''}</div>
-
+                    <div style="font-weight: 600; color: #334155;">${locMain}</div>
+                    <div style="font-size: 0.77rem; color: #64748b;">${locSub}</div>
                 </td>
-
                 <td style="padding: 12px 16px;">
-
-                    <span style="background: #e0f2fe; color: #0369a1; padding: 4px 10px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; display: inline-block;">${s.roleName || '-'}</span>
-
+                    <div>${rolesBadges}</div>
+                    <div>${permBadgeHtml}</div>
                 </td>
-
                 <td style="padding: 12px 16px; text-align: center;">
-
                     <span style="padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 700; ${s.isActive ? 'background: #dcfce7; color: #166534;' : 'background: #fee2e2; color: #991b1b;'}">
-
                         ${s.isActive ? 'نشط' : 'معطل'}
-
                     </span>
-
                 </td>
-
                 <td style="padding: 10px 12px; text-align: center;">
-
                     <div style="display: flex; gap: 5px; justify-content: center; align-items: center; flex-wrap: wrap;">
-
                         <button type="button" class="btn-tech-edit-staff" data-id="${s.id}" title="تعديل بيانات الموظف" style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 5px 9px; border-radius: 6px; cursor: pointer; color: #0284c7; font-weight: 600; font-size: 0.78rem;">تعديل</button>
-
                         <button type="button" class="btn-tech-assign-roles" data-id="${s.id}" title="تعيين الأدوار الوظيفية" style="background: #eff6ff; border: 1px solid #93c5fd; padding: 5px 9px; border-radius: 6px; cursor: pointer; color: #1d4ed8; font-weight: 600; font-size: 0.78rem;">الأدوار</button>
-
-                        <button type="button" class="btn-tech-user-perms" data-id="${s.id}" title="تخصيص الصلاحيات المباشرة" style="background: #f0fdf4; border: 1px solid #86efac; padding: 5px 9px; border-radius: 6px; cursor: pointer; color: #16a34a; font-weight: 600; font-size: 0.78rem;">الصلاحيات</button>
-
+                        <button type="button" class="btn-tech-user-perms" data-id="${s.id}" title="عرض وتخصيص صلاحيات الموظف" style="background: #f0fdf4; border: 1px solid #86efac; padding: 5px 9px; border-radius: 6px; cursor: pointer; color: #16a34a; font-weight: 600; font-size: 0.78rem;">الصلاحيات</button>
                         <button type="button" class="btn-tech-change-pass" data-id="${s.id}" title="تغيير كلمة المرور" style="background: #faf5ff; border: 1px solid #d8b4fe; padding: 5px 8px; border-radius: 6px; cursor: pointer; color: #7e22ce; font-weight: 600; font-size: 0.78rem;">كلمة المرور</button>
-
                         <button type="button" class="btn-tech-log-level" data-id="${s.id}" title="تغيير مستوى الدخول والسجل" style="background: #f1f5f9; border: 1px solid #cbd5e1; padding: 5px 8px; border-radius: 6px; cursor: pointer; color: #475569; font-weight: 600; font-size: 0.78rem;">المستوى</button>
-
                         <button type="button" class="btn-tech-toggle-status" data-id="${s.id}" title="${s.isActive ? 'تعطيل الحساب' : 'تفعيل الحساب'}" style="background: #fff7ed; border: 1px solid #fed7aa; padding: 5px 9px; border-radius: 6px; cursor: pointer; color: #c2410c; font-weight: 600; font-size: 0.78rem;">${s.isActive ? 'تعطيل' : 'تفعيل'}</button>
-
                         <button type="button" class="btn-tech-delete-staff" data-id="${s.id}" title="حذف الموظف" style="background: #fef2f2; border: 1px solid #fecaca; padding: 5px 8px; border-radius: 6px; cursor: pointer; color: #dc2626; font-weight: 700; font-size: 0.82rem;">&times;</button>
-
                     </div>
-
                 </td>
-
             </tr>
-
-        `;
+            `;
     }).join('');
+    tbody.querySelectorAll('.btn-tech-inline-perms').forEach(btn => btn.addEventListener('click', (e) => {
+        const id = e.currentTarget.getAttribute('data-id');
+        if (id)
+            openUserDirectPermsModal(id);
+    }));
     tbody.querySelectorAll('.btn-tech-edit-staff').forEach(btn => btn.addEventListener('click', (e) => {
         const id = e.currentTarget.getAttribute('data-id');
         if (id)
@@ -45440,12 +45800,18 @@ const setSelectAndCascade = async (sectorId, pubAdminId = '', subAdminId = '', i
         }
         return;
     }
-    const pubRes = await loadHierarchyDropdown(sectorId);
+    const pubRes = ((techHierarchyMap === null || techHierarchyMap === void 0 ? void 0 : techHierarchyMap.pubAdminById) && Object.keys(techHierarchyMap.pubAdminById).length > 0)
+        ? { data: Object.values(techHierarchyMap.pubAdminById).filter(p => p.sectorId === sectorId) }
+        : await loadHierarchyDropdown(sectorId);
     const pubList = Array.isArray(pubRes === null || pubRes === void 0 ? void 0 : pubRes.data) ? pubRes.data : [];
     syncHierarchySelectOptions(pubSel, pubList, isFilterBar ? 'كل الإدارات العامة...' : 'اختر الإدارة العامة...', pubAdminId);
     if (pubAdminId) {
-        const subRes = await loadHierarchyDropdown(sectorId, pubAdminId);
-        const subList = Array.isArray(subRes === null || subRes === void 0 ? void 0 : subRes.data) ? subRes.data : [];
+        const subListFromMap = ((techHierarchyMap === null || techHierarchyMap === void 0 ? void 0 : techHierarchyMap.subAdminById) && Object.keys(techHierarchyMap.subAdminById).length > 0)
+            ? Object.values(techHierarchyMap.subAdminById).filter(sub => sub.publicAdminId === pubAdminId)
+            : null;
+        const subList = (subListFromMap && subListFromMap.length > 0)
+            ? subListFromMap
+            : await loadHierarchyDropdown(sectorId, pubAdminId).then(subRes => Array.isArray(subRes === null || subRes === void 0 ? void 0 : subRes.subAdmins) ? subRes.subAdmins : (Array.isArray(subRes === null || subRes === void 0 ? void 0 : subRes.data) ? subRes.data : []));
         if (isFilterBar && subSel)
             subSel.setAttribute('data-hierarchy-locked', '1');
         syncHierarchySelectOptions(subSel, subList, isFilterBar ? 'كل الإدارات الفرعية / الهندسات...' : 'اختر الإدارة الفرعية...', subAdminId);
@@ -45701,7 +46067,7 @@ const renderStaffAuditLogTable = () => {
         `).join('');
 };
 const openEditStaffModal = async (staffId) => {
-    var _a;
+    var _a, _b;
     const staff = meedcoStaffList.find(s => s.id === staffId);
     if (!staff)
         return;
@@ -45767,10 +46133,10 @@ const openEditStaffModal = async (staffId) => {
     if (!staff.isCompany && staff.sectorId) {
         await setSelectAndCascade(staff.sectorId, staff.publicAdminId || '', staff.subAdminId || '', false);
     }
-    if (isMeedcoUuid(staffId) && techHasAdminAccess) {
+    if (isMeedcoUuid(staffId)) {
         try {
             const res = await fetch(`http://127.0.0.1:5002/api/staff/user/${encodeURIComponent(staffId)}`).then(r => r.ok ? r.json() : null);
-            const u = res === null || res === void 0 ? void 0 : res.user;
+            const u = (res === null || res === void 0 ? void 0 : res.data) || (res === null || res === void 0 ? void 0 : res.user);
             if ((res === null || res === void 0 ? void 0 : res.success) && u) {
                 if (nameArInp && u.nameAr)
                     nameArInp.value = u.nameAr;
@@ -45799,8 +46165,11 @@ const openEditStaffModal = async (staffId) => {
                     sectorSel.value = sId;
                     await setSelectAndCascade(sId, pId, subId, false);
                 }
-                if (roleSelect && Array.isArray(res.roles) && res.roles.length > 0) {
-                    roleSelect.value = String(res.roles[0].id || res.roles[0]);
+                const fetchedRoles = Array.isArray((_b = res.roles) === null || _b === void 0 ? void 0 : _b.rolesIds)
+                    ? res.roles.rolesIds
+                    : (Array.isArray(res.roles) ? res.roles.map((r) => String(r.id || r)) : []);
+                if (roleSelect && fetchedRoles.length > 0) {
+                    roleSelect.value = String(fetchedRoles[0]);
                 }
                 updateStaffModalDynamicFields();
             }
@@ -45892,6 +46261,7 @@ const deleteStaffMember = async (staffId) => {
     showToast(`تم حذف الموظف بنجاح${remoteMessage}!`, 'success');
 };
 const openAssignRolesModal = async (staffId) => {
+    var _a;
     const staff = meedcoStaffList.find(s => s.id === staffId);
     if (!staff)
         return;
@@ -45909,11 +46279,14 @@ const openAssignRolesModal = async (staffId) => {
     let assignedIds = new Set(Array.isArray(staff.rolesIds) && staff.rolesIds.length > 0
         ? staff.rolesIds
         : (staff.roleId ? [staff.roleId] : []));
-    if (isMeedcoUuid(staffId) && techHasAdminAccess) {
+    if (isMeedcoUuid(staffId)) {
         try {
             const res = await fetch(`http://127.0.0.1:5002/api/staff/user/${encodeURIComponent(staffId)}`).then(r => r.ok ? r.json() : null);
-            if ((res === null || res === void 0 ? void 0 : res.success) && Array.isArray(res.roles) && res.roles.length > 0) {
-                assignedIds = new Set(res.roles.map((r) => String(r.id || r)));
+            const fetchedRoles = Array.isArray((_a = res === null || res === void 0 ? void 0 : res.roles) === null || _a === void 0 ? void 0 : _a.rolesIds)
+                ? res.roles.rolesIds.map(String)
+                : (Array.isArray(res === null || res === void 0 ? void 0 : res.roles) ? res.roles.map((r) => String(r.id || r)) : []);
+            if ((res === null || res === void 0 ? void 0 : res.success) && fetchedRoles.length > 0) {
+                assignedIds = new Set(fetchedRoles);
             }
         }
         catch (_) { }
@@ -46043,7 +46416,7 @@ const deleteRoleItem = async (roleId) => {
     showToast(`تم حذف الدور الوظيفي بنجاح${remoteMsg}!`, 'success');
 };
 const renderUserDirectPermsTree = () => {
-    var _a;
+    var _a, _b;
     const treeContainer = document.getElementById('tech-user-perms-tree');
     const countBadge = document.getElementById('tech-user-perms-count-badge');
     if (countBadge)
@@ -46051,24 +46424,31 @@ const renderUserDirectPermsTree = () => {
     if (!treeContainer)
         return;
     const searchQ = (((_a = document.getElementById('tech-user-perms-search')) === null || _a === void 0 ? void 0 : _a.value) || '').toLowerCase().trim();
+    const grantedOnly = !!((_b = document.getElementById('tech-user-perms-granted-only')) === null || _b === void 0 ? void 0 : _b.checked);
     const cats = getMergedPermissionCategories().map(cat => {
+        let perms = cat.perms;
+        if (grantedOnly) {
+            perms = perms.filter(p => activeUserDirectPermsSet.has(p.id));
+        }
         const matched = !searchQ
-            ? cat.perms
+            ? perms
             : (cat.category.toLowerCase().includes(searchQ)
-                ? cat.perms
-                : cat.perms.filter(p => p.name.toLowerCase().includes(searchQ) ||
+                ? perms
+                : perms.filter(p => p.name.toLowerCase().includes(searchQ) ||
                     p.id.toLowerCase().includes(searchQ)));
         return { category: cat.category, perms: matched };
     }).filter(c => c.perms.length > 0);
     if (cats.length === 0) {
-        treeContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #64748b;">لا توجد صلاحيات مطابقة للبحث.</div>';
+        treeContainer.innerHTML = grantedOnly
+            ? '<div style="text-align: center; padding: 20px; color: #64748b;">لا توجد صلاحيات ممنوحة مسجلة لهذا الموظف أو مطابقة للبحث. قم بإلغاء تحديد "عرض الممنوحة فقط" لعرض كافة الصلاحيات.</div>'
+            : '<div style="text-align: center; padding: 20px; color: #64748b;">لا توجد صلاحيات مطابقة للبحث.</div>';
         return;
     }
     treeContainer.innerHTML = cats.map(cat => {
         const permsHtml = cat.perms.map(p => {
             const isChecked = activeUserDirectPermsSet.has(p.id);
             return `
-                    <label style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; cursor: pointer;">
+                    <label style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: ${isChecked ? '#f0fdf4' : '#fff'}; border: 1px solid ${isChecked ? '#86efac' : '#e2e8f0'}; border-radius: 6px; cursor: pointer;">
                         <input type="checkbox" class="cb-user-direct-perm" value="${p.id}" ${isChecked ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #0284c7;">
                         <div>
                             <span style="font-weight: 700; font-size: 0.85rem; color: #0f172a;">${p.name}</span>
@@ -46099,30 +46479,78 @@ const renderUserDirectPermsTree = () => {
         });
     });
 };
-const openUserDirectPermsModal = (staffId) => {
-    const staff = meedcoStaffList.find(s => s.id === staffId);
+const populateUserPermsModalHeader = (staff) => {
+    const titleEl = document.getElementById('tech-user-perms-modal-title');
+    const subEl = document.getElementById('tech-user-perms-modal-sub');
+    const rolesBox = document.getElementById('tech-user-perms-roles-badges');
+    const noteBox = document.getElementById('tech-user-perms-source-note');
+    if (titleEl)
+        titleEl.textContent = `صلاحيات الموظف: ${staff.nameAr}`;
+    if (subEl)
+        subEl.textContent = `اسم المستخدم: ${staff.username} | القطاع/النطاق: ${staff.isCompany ? 'على مستوى الشركة' : (staff.sectorName || staff.publicAdmin || 'غير محدد')}`;
+    const rIds = Array.isArray(staff.rolesIds) && staff.rolesIds.length > 0 ? staff.rolesIds : (staff.roleId ? [staff.roleId] : []);
+    const roleObjs = meedcoRolesList.filter(r => rIds.includes(r.id));
+    if (rolesBox) {
+        rolesBox.innerHTML = roleObjs.length > 0
+            ? roleObjs.map(r => `<span style="background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 3px 10px; border-radius: 14px; font-size: 0.78rem; font-weight: 700;">الدور: ${r.nameAr} (${r.permissions.length} صلاحية)</span>`).join('')
+            : '<span style="background: #fef2f2; color: #b91c1c; padding: 3px 10px; border-radius: 14px; font-size: 0.78rem; font-weight: 700;">لا توجد أدوار مسندة لهذا المستخدم في MEEDCO</span>';
+    }
+    if (noteBox) {
+        const isExactLiveRole = techHasAdminAccess || (techMeedcoLivePerms.length > 0 && roleObjs.some(r => r.nameAr.includes('الشحن و التهيئة') || r.nameAr.includes('الشحن والتهيئة')));
+        noteBox.style.display = 'block';
+        if (isExactLiveRole) {
+            noteBox.style.background = '#dcfce7';
+            noteBox.style.color = '#166534';
+            noteBox.textContent = '✅ هذه الصلاحيات مستخرجة ومطابقة لبيانات الدور الحية من خادم MEEDCO.';
+        }
+        else {
+            noteBox.style.background = '#eff6ff';
+            noteBox.style.color = '#1e40af';
+            noteBox.textContent = 'ℹ️ تم جلب الأدوار المسندة لهذا الموظف مباشرة من MEEDCO وعرض مصفوفة الصلاحيات المفعلة الخاصة بأدواره.';
+        }
+    }
+};
+const openUserDirectPermsModal = async (staffId) => {
+    let staff = meedcoStaffList.find(s => s.id === staffId);
     if (!staff)
         return;
     activeEditingUserPermsId = staffId;
     const modal = document.getElementById('modal-tech-user-perms');
-    const titleEl = document.getElementById('tech-user-perms-modal-title');
-    const subEl = document.getElementById('tech-user-perms-modal-sub');
     const searchEl = document.getElementById('tech-user-perms-search');
-    if (titleEl)
-        titleEl.textContent = `صلاحيات الموظف: ${staff.nameAr}`;
-    if (subEl)
-        subEl.textContent = `الدور الأساسي: ${staff.roleName} | اسم المستخدم: ${staff.username}`;
+    const grantedOnlyCb = document.getElementById('tech-user-perms-granted-only');
     if (searchEl)
         searchEl.value = '';
     const roleIds = Array.isArray(staff.rolesIds) && staff.rolesIds.length > 0 ? staff.rolesIds : (staff.roleId ? [staff.roleId] : []);
-    const rolePerms = meedcoRolesList
-        .filter(r => roleIds.includes(r.id))
-        .flatMap(r => r.permissions || []);
+    const rolePerms = meedcoRolesList.filter(r => roleIds.includes(r.id)).flatMap(r => r.permissions || []);
     const userPerms = Array.isArray(staff.customPermissions) ? staff.customPermissions : rolePerms;
     activeUserDirectPermsSet = new Set(userPerms);
+    if (grantedOnlyCb)
+        grantedOnlyCb.checked = userPerms.length > 0;
+    populateUserPermsModalHeader(staff);
     renderUserDirectPermsTree();
     if (modal)
         modal.style.display = 'flex';
+    // Always fetch live MEEDCO user profile + user roles so permissions match main app 100%
+    if (isMeedcoUuid(staffId)) {
+        try {
+            const res = await fetch(`http://127.0.0.1:5002/api/staff/user/${encodeURIComponent(staffId)}`).then(r => r.ok ? r.json() : null);
+            if ((res === null || res === void 0 ? void 0 : res.success) && res.entry) {
+                const updated = buildStaffEntryFromMeedcoSources(staff, res.entry, staff, null);
+                meedcoStaffList = meedcoStaffList.map(item => item.id === staffId ? updated : item);
+                staff = updated;
+                const newRoleIds = Array.isArray(staff.rolesIds) ? staff.rolesIds : [];
+                const newRolePerms = meedcoRolesList.filter(r => newRoleIds.includes(r.id)).flatMap(r => r.permissions || []);
+                const nextPerms = Array.isArray(staff.customPermissions) ? staff.customPermissions : newRolePerms;
+                activeUserDirectPermsSet = new Set(nextPerms);
+                if (grantedOnlyCb)
+                    grantedOnlyCb.checked = nextPerms.length > 0;
+                populateUserPermsModalHeader(staff);
+                renderUserDirectPermsTree();
+                renderStaffTable();
+            }
+        }
+        catch (_) { }
+    }
 };
 const exportStaffExcel = () => {
     const list = getFilteredStaffList();
@@ -46328,7 +46756,7 @@ const printPermissionsAuditReport = () => {
     }, 400);
 };
 const initTechniciansSectionListeners = () => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7;
     // Tab Switching
     document.querySelectorAll('.tab-btn-tech').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -46370,8 +46798,12 @@ const initTechniciansSectionListeners = () => {
         const sectorId = ((_a = document.getElementById('tech-filter-sector')) === null || _a === void 0 ? void 0 : _a.value) || '';
         techStaffCurrentPage = 1;
         if (sectorId && pubId) {
-            const subRes = await loadHierarchyDropdown(sectorId, pubId);
-            const subList = Array.isArray(subRes === null || subRes === void 0 ? void 0 : subRes.data) ? subRes.data : [];
+            const subListFromMap = ((techHierarchyMap === null || techHierarchyMap === void 0 ? void 0 : techHierarchyMap.subAdminById) && Object.keys(techHierarchyMap.subAdminById).length > 0)
+                ? Object.values(techHierarchyMap.subAdminById).filter(sub => sub.publicAdminId === pubId)
+                : null;
+            const subList = (subListFromMap && subListFromMap.length > 0)
+                ? subListFromMap
+                : await loadHierarchyDropdown(sectorId, pubId).then(subRes => Array.isArray(subRes === null || subRes === void 0 ? void 0 : subRes.subAdmins) ? subRes.subAdmins : (Array.isArray(subRes === null || subRes === void 0 ? void 0 : subRes.data) ? subRes.data : []));
             const branchSel = document.getElementById('tech-filter-branch');
             if (branchSel)
                 branchSel.setAttribute('data-hierarchy-locked', '1');
@@ -46438,7 +46870,7 @@ const initTechniciansSectionListeners = () => {
         const sectorId = ((_c = document.getElementById('tech-staff-sector-select')) === null || _c === void 0 ? void 0 : _c.value) || '';
         if (sectorId && pubId) {
             const subRes = await loadHierarchyDropdown(sectorId, pubId);
-            syncHierarchySelectOptions(document.getElementById('tech-staff-subadmin-select'), Array.isArray(subRes === null || subRes === void 0 ? void 0 : subRes.data) ? subRes.data : [], 'اختر الإدارة الفرعية...');
+            syncHierarchySelectOptions(document.getElementById('tech-staff-subadmin-select'), Array.isArray(subRes === null || subRes === void 0 ? void 0 : subRes.subAdmins) ? subRes.subAdmins : (Array.isArray(subRes === null || subRes === void 0 ? void 0 : subRes.data) ? subRes.data : []), 'اختر الإدارة الفرعية...');
         }
         else {
             syncHierarchySelectOptions(document.getElementById('tech-staff-subadmin-select'), [], 'اختر الإدارة الفرعية...');
@@ -46556,16 +46988,21 @@ const initTechniciansSectionListeners = () => {
                 s.phone = phone;
                 s.roleId = roleId;
                 s.rolesIds = Array.from(new Set([...(s.rolesIds || []).filter(id => id !== s.roleId), roleId]));
-                s.roleName = roleName;
+                s.rolesNames = s.rolesIds.map(id => { var _a; return ((_a = meedcoRolesList.find(r => r.id === id)) === null || _a === void 0 ? void 0 : _a.nameAr) || ''; }).filter(Boolean);
+                s.roleName = s.rolesNames.join('، ') || roleName;
                 s.sectorId = isCompany ? '' : sectorId;
+                s.sectorIds = (!isCompany && sectorId) ? [sectorId] : [];
                 s.sectorName = isCompany ? '' : sectorName;
                 s.publicAdminId = isCompany ? '' : pubAdminId;
+                s.publicAdminIds = (!isCompany && pubAdminId) ? [pubAdminId] : [];
                 s.publicAdmin = isCompany ? 'على مستوى الشركة' : pubAdmin;
                 s.subAdminId = isCompany ? '' : subAdminId;
+                s.subAdminIds = (!isCompany && subAdminId) ? [subAdminId] : [];
                 s.subAdmin = isCompany ? '' : subAdmin;
                 s.rechargeCenter = center;
                 s.isActive = isActive;
                 s.isCompany = isCompany;
+                s.hydrated = true;
                 s.hasAuthorityToMonitorCompanyFlag = monitorFlag;
                 s.authorityToMonitorCompanyType = monitorFlag ? monitorType : 0;
                 if (password)
@@ -46586,16 +47023,21 @@ const initTechniciansSectionListeners = () => {
                 password,
                 roleId,
                 rolesIds: [roleId],
+                rolesNames: [roleName],
                 roleName,
                 sectorId: isCompany ? '' : sectorId,
+                sectorIds: (!isCompany && sectorId) ? [sectorId] : [],
                 sectorName: isCompany ? '' : sectorName,
                 publicAdminId: isCompany ? '' : pubAdminId,
+                publicAdminIds: (!isCompany && pubAdminId) ? [pubAdminId] : [],
                 publicAdmin: isCompany ? 'على مستوى الشركة' : pubAdmin,
                 subAdminId: isCompany ? '' : subAdminId,
+                subAdminIds: (!isCompany && subAdminId) ? [subAdminId] : [],
                 subAdmin: isCompany ? '' : subAdmin,
                 rechargeCenter: center,
                 isActive,
                 isCompany,
+                hydrated: true,
                 hasAuthorityToMonitorCompanyFlag: monitorFlag,
                 authorityToMonitorCompanyType: monitorFlag ? monitorType : 0,
                 logLevel: 2,
@@ -46745,9 +47187,10 @@ const initTechniciansSectionListeners = () => {
         updateTechniciansKPIs();
         showToast(`تم حفظ صلاحيات الدور "${role.nameAr}" بنجاح! (${selectedPerms.length} صلاحية)${remoteMsg}`, 'success');
     });
-    // User Direct Perms Search, Select All, Close & Save
+    // User Direct Perms Search, Granted Only Filter, Select All, Close & Save
     (_y = document.getElementById('tech-user-perms-search')) === null || _y === void 0 ? void 0 : _y.addEventListener('input', () => renderUserDirectPermsTree());
-    (_z = document.getElementById('btn-user-select-all-perms')) === null || _z === void 0 ? void 0 : _z.addEventListener('click', () => {
+    (_z = document.getElementById('tech-user-perms-granted-only')) === null || _z === void 0 ? void 0 : _z.addEventListener('change', () => renderUserDirectPermsTree());
+    (_0 = document.getElementById('btn-user-select-all-perms')) === null || _0 === void 0 ? void 0 : _0.addEventListener('click', () => {
         document.querySelectorAll('.cb-user-direct-perm').forEach(cb => {
             cb.checked = true;
             activeUserDirectPermsSet.add(cb.value);
@@ -46756,7 +47199,7 @@ const initTechniciansSectionListeners = () => {
         if (badge)
             badge.textContent = `${activeUserDirectPermsSet.size} صلاحية مفعلة`;
     });
-    (_0 = document.getElementById('btn-user-deselect-all-perms')) === null || _0 === void 0 ? void 0 : _0.addEventListener('click', () => {
+    (_1 = document.getElementById('btn-user-deselect-all-perms')) === null || _1 === void 0 ? void 0 : _1.addEventListener('click', () => {
         document.querySelectorAll('.cb-user-direct-perm').forEach(cb => {
             cb.checked = false;
             activeUserDirectPermsSet.delete(cb.value);
@@ -46773,7 +47216,7 @@ const initTechniciansSectionListeners = () => {
                 m.style.display = 'none';
         });
     });
-    (_1 = document.getElementById('btn-save-user-direct-perms')) === null || _1 === void 0 ? void 0 : _1.addEventListener('click', () => {
+    (_2 = document.getElementById('btn-save-user-direct-perms')) === null || _2 === void 0 ? void 0 : _2.addEventListener('click', () => {
         if (!activeEditingUserPermsId)
             return;
         const staff = meedcoStaffList.find(s => s.id === activeEditingUserPermsId);
@@ -46796,7 +47239,7 @@ const initTechniciansSectionListeners = () => {
                 m.style.display = 'none';
         });
     });
-    (_2 = document.getElementById('btn-save-assign-roles')) === null || _2 === void 0 ? void 0 : _2.addEventListener('click', async () => {
+    (_3 = document.getElementById('btn-save-assign-roles')) === null || _3 === void 0 ? void 0 : _3.addEventListener('click', async () => {
         var _a;
         const userId = ((_a = document.getElementById('assign-roles-user-id')) === null || _a === void 0 ? void 0 : _a.value) || '';
         const staff = meedcoStaffList.find(s => s.id === userId);
@@ -46821,7 +47264,9 @@ const initTechniciansSectionListeners = () => {
         staff.rolesIds = checkedIds;
         staff.roleId = checkedIds[0];
         const names = checkedIds.map(id => { var _a; return (_a = meedcoRolesList.find(r => r.id === id)) === null || _a === void 0 ? void 0 : _a.nameAr; }).filter(Boolean);
-        staff.roleName = names.join(' + ') || staff.roleName;
+        staff.rolesNames = names;
+        staff.roleName = names.join('، ') || staff.roleName;
+        staff.hydrated = true;
         recordStaffAudit('تعيين أدوار وظيفية للموظف', staff.nameAr, `تم إسناد الأدوار [${staff.roleName}] للموظف ${staff.nameAr}${remoteMsg}`);
         const m = document.getElementById('modal-tech-assign-roles');
         if (m)
@@ -46839,7 +47284,7 @@ const initTechniciansSectionListeners = () => {
                 m.style.display = 'none';
         });
     });
-    (_3 = document.getElementById('btn-save-tech-cp')) === null || _3 === void 0 ? void 0 : _3.addEventListener('click', async () => {
+    (_4 = document.getElementById('btn-save-tech-cp')) === null || _4 === void 0 ? void 0 : _4.addEventListener('click', async () => {
         var _a, _b, _c;
         const userId = ((_a = document.getElementById('cp-user-id')) === null || _a === void 0 ? void 0 : _a.value) || '';
         const newPassword = ((_b = document.getElementById('cp-new-password')) === null || _b === void 0 ? void 0 : _b.value) || '';
@@ -46882,7 +47327,7 @@ const initTechniciansSectionListeners = () => {
                 m.style.display = 'none';
         });
     });
-    (_4 = document.getElementById('btn-save-tech-ll')) === null || _4 === void 0 ? void 0 : _4.addEventListener('click', async () => {
+    (_5 = document.getElementById('btn-save-tech-ll')) === null || _5 === void 0 ? void 0 : _5.addEventListener('click', async () => {
         var _a, _b, _c;
         const userId = ((_a = document.getElementById('ll-user-id')) === null || _a === void 0 ? void 0 : _a.value) || '';
         const logLevel = Number((_c = (_b = document.getElementById('ll-select')) === null || _b === void 0 ? void 0 : _b.value) !== null && _c !== void 0 ? _c : 2);
@@ -46910,8 +47355,8 @@ const initTechniciansSectionListeners = () => {
         showToast(`تم تحديث مستوى السجل إلى ${lvlName} بنجاح${remoteMsg}!`, 'success');
     });
     // Print Audit Reports
-    (_5 = document.getElementById('btn-print-tech-audit-report')) === null || _5 === void 0 ? void 0 : _5.addEventListener('click', () => printPermissionsAuditReport());
-    (_6 = document.getElementById('btn-print-audit-table')) === null || _6 === void 0 ? void 0 : _6.addEventListener('click', () => printPermissionsAuditReport());
+    (_6 = document.getElementById('btn-print-tech-audit-report')) === null || _6 === void 0 ? void 0 : _6.addEventListener('click', () => printPermissionsAuditReport());
+    (_7 = document.getElementById('btn-print-audit-table')) === null || _7 === void 0 ? void 0 : _7.addEventListener('click', () => printPermissionsAuditReport());
 };
 // ============================================================================
 // MEEDCO Direct Live Gateway - تشغيل المنظومة وجلب البيانات فعلياً دون فتح المتصفح

@@ -849,7 +849,26 @@ function startInternalServer(port = 5002) {
             // 9B. MEEDCO Employees, Roles & Permissions Interactive APIs
             if (pathname === '/api/staff/bootstrap') {
                 const unifiedClient = require('./unifiedCardClient');
-                const result = await unifiedClient.getMeedcoUsersRolesBootstrapLive();
+                const forceRefresh = url.searchParams.get('refresh') === '1';
+                const result = await unifiedClient.getMeedcoUsersRolesBootstrapLive(forceRefresh);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/staff/hydration-status') {
+                const unifiedClient = require('./unifiedCardClient');
+                const includeUsers = url.searchParams.get('includeUsers') === '1';
+                const result = await unifiedClient.getUsersHydrationStatusLive(includeUsers);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/staff/hydrate-ids' && req.method === 'POST') {
+                const unifiedClient = require('./unifiedCardClient');
+                const body = await getBody();
+                const result = await unifiedClient.hydrateSpecificUserIdsLive(body?.ids || []);
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
                 return;

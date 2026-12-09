@@ -10791,13 +10791,19 @@
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 14px;">
                 <div>
                     <h3 id="tech-user-perms-modal-title" style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #0f172a;">صلاحيات المستخدم المباشرة</h3>
-                    <small id="tech-user-perms-modal-sub" style="color: #64748b;">تخصيص صلاحيات استثنائية لهذا الموظف</small>
+                    <small id="tech-user-perms-modal-sub" style="color: #64748b; display: block; margin-top: 2px;">تخصيص صلاحيات استثنائية لهذا الموظف</small>
+                    <div id="tech-user-perms-roles-badges" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;"></div>
+                    <div id="tech-user-perms-source-note" style="display: none; margin-top: 6px; font-size: 0.8rem; padding: 5px 10px; border-radius: 6px;"></div>
                 </div>
                 <button type="button" class="close-modal" id="btn-close-tech-user-perms" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b;">&times;</button>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: #f8fafc; padding: 8px 12px; border-radius: 8px; flex-wrap: wrap; gap: 8px;">
                 <span id="tech-user-perms-count-badge" style="font-weight: 700; color: #0284c7; font-size: 0.9rem;">0 صلاحية مفعلة</span>
-                <input type="text" id="tech-user-perms-search" placeholder="بحث في الصلاحيات..." style="flex: 1; min-width: 180px; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
+                <input type="text" id="tech-user-perms-search" placeholder="بحث في الصلاحيات..." style="flex: 1; min-width: 170px; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
+                <label style="display: flex; align-items: center; gap: 5px; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer; background: #fff; border: 1px solid #cbd5e1; padding: 4px 10px; border-radius: 6px;">
+                    <input type="checkbox" id="tech-user-perms-granted-only" style="accent-color: #16a34a;">
+                    <span>عرض الممنوحة فقط</span>
+                </label>
                 <div style="display: flex; gap: 8px;">
                     <button type="button" id="btn-user-select-all-perms" class="btn" style="background: #fff; border: 1px solid #cbd5e1; padding: 4px 10px; border-radius: 4px; font-size: 0.8rem; cursor: pointer;">تحديد الكل</button>
                     <button type="button" id="btn-user-deselect-all-perms" class="btn" style="background: #fff; border: 1px solid #cbd5e1; padding: 4px 10px; border-radius: 4px; font-size: 0.8rem; cursor: pointer;">إلغاء التحديد</button>

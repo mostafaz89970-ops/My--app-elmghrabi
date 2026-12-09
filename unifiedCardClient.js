@@ -4605,6 +4605,18 @@ async function calculateConsumptionPoundsLive(customerId, consumeAmount, consume
  * ============================================================================
  */
 const STAFF_ROLES_STORE_FILE = path.join(__dirname, 'staff_roles_store.json');
+const HIERARCHY_CACHE_FILE = path.join(__dirname, 'meedco_hierarchy_cache.json');
+const USERS_CACHE_FILE = path.join(__dirname, 'meedco_users_cache.json');
+
+let cachedFullHierarchyMap = null;
+let cachedUsersById = null;
+let usersHydrationState = {
+    inProgress: false,
+    total: 0,
+    hydrated: 0,
+    lastUpdatedAt: null
+};
+let usersCacheDirtyCount = 0;
 
 function loadStaffRolesStore() {
     try {
@@ -4637,7 +4649,264 @@ function saveStaffRolesStore(patch = {}) {
     return { success: true, ...next };
 }
 
-async function getMeedcoUsersRolesBootstrapLive() {
+function ensureUsersCacheLoaded() {
+    if (cachedUsersById) return cachedUsersById;
+    cachedUsersById = {};
+    try {
+        if (fs.existsSync(USERS_CACHE_FILE)) {
+            const parsed = JSON.parse(fs.readFileSync(USERS_CACHE_FILE, 'utf8'));
+            if (parsed && parsed.users && typeof parsed.users === 'object') {
+                cachedUsersById = parsed.users;
+            }
+        }
+    } catch (_) {
+        cachedUsersById = {};
+    }
+    return cachedUsersById;
+}
+
+function flushUsersDirectoryCache(force = false) {
+    if (!cachedUsersById) return;
+    if (!force && usersCacheDirtyCount < 120) return;
+    usersCacheDirtyCount = 0;
+    try {
+        fs.writeFileSync(USERS_CACHE_FILE, JSON.stringify({
+            updatedAt: new Date().toISOString(),
+            users: cachedUsersById
+        }), 'utf8');
+    } catch (e) {
+        console.warn('[UsersCache] Write warning:', e.message);
+    }
+}
+
+async function runWithConcurrency(items, concurrency, fn) {
+    let idx = 0;
+    const workers = new Array(Math.min(concurrency, items.length)).fill(0).map(async () => {
+        while (idx < items.length) {
+            const cur = items[idx++];
+            try { await fn(cur); } catch (_) {}
+        }
+    });
+    await Promise.all(workers);
+}
+
+async function getMeedcoFullHierarchyMapLive(force = false) {
+    if (!force && cachedFullHierarchyMap && cachedFullHierarchyMap.sectors?.length > 0) {
+        return cachedFullHierarchyMap;
+    }
+    if (!force) {
+        try {
+            if (fs.existsSync(HIERARCHY_CACHE_FILE)) {
+                const parsed = JSON.parse(fs.readFileSync(HIERARCHY_CACHE_FILE, 'utf8'));
+                const ageMs = parsed?.updatedAt ? (Date.now() - new Date(parsed.updatedAt).getTime()) : Infinity;
+                if (parsed?.sectors?.length > 0 && ageMs < 24 * 60 * 60 * 1000) {
+                    cachedFullHierarchyMap = parsed;
+                    return cachedFullHierarchyMap;
+                }
+            }
+        } catch (_) {}
+    }
+
+    const secRes = await getMeedcoHierarchyLive().catch(() => null);
+    const sectors = Array.isArray(secRes?.data) ? secRes.data : [];
+    const sectorById = {};
+    const pubAdminById = {};
+    const subAdminById = {};
+
+    sectors.forEach(s => {
+        if (!s?.id) return;
+        sectorById[String(s.id)] = { id: String(s.id), name: String(s.name || '').trim() };
+    });
+
+    const pubPairs = [];
+    await runWithConcurrency(sectors, 15, async (s) => {
+        const pRes = await getMeedcoHierarchyLive(s.id).catch(() => null);
+        const pubs = Array.isArray(pRes?.data) ? pRes.data : [];
+        pubs.forEach(p => {
+            if (!p?.id) return;
+            const pid = String(p.id);
+            pubAdminById[pid] = {
+                id: pid,
+                name: String(p.name || '').trim(),
+                sectorId: String(s.id),
+                sectorName: String(s.name || '').trim()
+            };
+            pubPairs.push({ pid, s });
+        });
+    });
+
+    await runWithConcurrency(pubPairs, 20, async ({ pid, s }) => {
+        const subRes = await getMeedcoHierarchyLive(s.id, pid).catch(() => null);
+        const subs = Array.isArray(subRes?.subAdmins) ? subRes.subAdmins : (Array.isArray(subRes?.data) ? subRes.data : []);
+        subs.forEach(sub => {
+            if (!sub?.id) return;
+            const sid = String(sub.id);
+            subAdminById[sid] = {
+                id: sid,
+                name: String(sub.name || '').trim(),
+                publicAdminId: pid,
+                publicAdminName: pubAdminById[pid]?.name || '',
+                sectorId: String(s.id),
+                sectorName: String(s.name || '').trim()
+            };
+        });
+    });
+
+    const mapObj = {
+        updatedAt: new Date().toISOString(),
+        sectors,
+        sectorById,
+        pubAdminById,
+        subAdminById
+    };
+    if (sectors.length > 0) {
+        cachedFullHierarchyMap = mapObj;
+        try {
+            fs.writeFileSync(HIERARCHY_CACHE_FILE, JSON.stringify(mapObj), 'utf8');
+        } catch (_) {}
+    }
+    return mapObj;
+}
+
+function buildCompactUserEntry(userData, rolesData) {
+    if (!userData || !userData.id) return null;
+    const rawRolesIds = Array.isArray(rolesData?.rolesIds)
+        ? rolesData.rolesIds
+        : (Array.isArray(userData.rolesIds) ? userData.rolesIds : []);
+    return {
+        id: String(userData.id),
+        nameAr: String(userData.nameAr || userData.name || '').trim(),
+        nameEn: String(userData.nameEn || '').trim(),
+        userName: String(userData.userName || userData.username || '').trim(),
+        nationalId: userData.nationalId ? String(userData.nationalId).trim() : '',
+        email: userData.email ? String(userData.email).trim() : '',
+        phone: userData.phone ? String(userData.phone).trim() : '',
+        isActive: userData.isActive !== false,
+        isCompany: Boolean(userData.isCompany),
+        logLevel: userData.logLevel ?? 2,
+        authorityToMonitorCompanyType: userData.authorityToMonitorCompanyType ?? 0,
+        sectorIds: Array.isArray(userData.sectorIds) ? userData.sectorIds.map(String) : [],
+        publicAdministrationIds: Array.isArray(userData.publicAdministrationIds) ? userData.publicAdministrationIds.map(String) : [],
+        subAdministrationIds: Array.isArray(userData.subAdministrationIds) ? userData.subAdministrationIds.map(String) : [],
+        rolesIds: rawRolesIds.map(String),
+        updatedAt: new Date().toISOString()
+    };
+}
+
+async function fetchAndCacheSingleUser(userId) {
+    if (!userId || !getActiveAuthToken()) return null;
+    const cache = ensureUsersCacheLoaded();
+    const [userRes, rolesRes] = await Promise.all([
+        apiMeedcoRequest('/Users/Get/' + encodeURIComponent(userId), 'GET', null, false, 9000).catch(() => null),
+        apiMeedcoRequest('/Users/GetUserRoles?id=' + encodeURIComponent(userId), 'GET', null, false, 9000).catch(() => null)
+    ]);
+    if (userRes?.data) {
+        const entry = buildCompactUserEntry(userRes.data, rolesRes?.data);
+        if (entry) {
+            cache[entry.id] = entry;
+            usersCacheDirtyCount++;
+            flushUsersDirectoryCache(false);
+        }
+        return { userRes, rolesRes, entry };
+    }
+    return { userRes, rolesRes, entry: null };
+}
+
+function getHydrationProgressSnapshot(totalDropdown = null) {
+    const cache = ensureUsersCacheLoaded();
+    const hydrated = Object.keys(cache).length;
+    const total = totalDropdown || usersHydrationState.total || hydrated;
+    return {
+        inProgress: Boolean(usersHydrationState.inProgress),
+        total,
+        hydrated: Math.min(hydrated, total || hydrated),
+        cachedTotal: hydrated,
+        lastUpdatedAt: usersHydrationState.lastUpdatedAt
+    };
+}
+
+function startUsersDirectoryHydration(dropdownUsers = [], priorityIds = [], forceRefresh = false) {
+    const cache = ensureUsersCacheLoaded();
+    const allIds = dropdownUsers.map(u => String(u.id)).filter(Boolean);
+    usersHydrationState.total = allIds.length || Object.keys(cache).length;
+    usersHydrationState.hydrated = Object.keys(cache).length;
+
+    if (usersHydrationState.inProgress || !getActiveAuthToken() || allIds.length === 0) {
+        return;
+    }
+
+    const prioritySet = new Set((priorityIds || []).map(String));
+    const missingPriority = [];
+    const missingRest = [];
+    for (const id of allIds) {
+        if (!forceRefresh && cache[id]) continue;
+        if (prioritySet.has(id)) missingPriority.push(id);
+        else missingRest.push(id);
+    }
+    const queue = [...missingPriority, ...missingRest];
+    if (queue.length === 0) {
+        usersHydrationState.inProgress = false;
+        usersHydrationState.hydrated = allIds.length;
+        return;
+    }
+
+    usersHydrationState.inProgress = true;
+    (async () => {
+        let consecutiveFails = 0;
+        try {
+            await runWithConcurrency(queue, 20, async (uid) => {
+                if (!getActiveAuthToken() || consecutiveFails > 40) return;
+                const r = await fetchAndCacheSingleUser(uid);
+                if (r?.entry) {
+                    consecutiveFails = 0;
+                } else {
+                    consecutiveFails++;
+                }
+                usersHydrationState.hydrated = Object.keys(cache).length;
+                usersHydrationState.lastUpdatedAt = new Date().toISOString();
+            });
+        } finally {
+            flushUsersDirectoryCache(true);
+            usersHydrationState.hydrated = Object.keys(cache).length;
+            usersHydrationState.inProgress = false;
+            usersHydrationState.lastUpdatedAt = new Date().toISOString();
+        }
+    })();
+}
+
+async function hydrateSpecificUserIdsLive(ids = []) {
+    const uniqueIds = Array.from(new Set((Array.isArray(ids) ? ids : []).map(String))).filter(Boolean).slice(0, 30);
+    const cache = ensureUsersCacheLoaded();
+    const toFetch = uniqueIds.filter(id => !cache[id]);
+    if (toFetch.length > 0 && getActiveAuthToken()) {
+        await runWithConcurrency(toFetch, 15, async (uid) => {
+            await fetchAndCacheSingleUser(uid);
+        });
+        flushUsersDirectoryCache(true);
+    }
+    const users = {};
+    uniqueIds.forEach(id => {
+        if (cache[id]) users[id] = cache[id];
+    });
+    return {
+        success: true,
+        users,
+        hydration: getHydrationProgressSnapshot()
+    };
+}
+
+async function getUsersHydrationStatusLive(includeUsers = false) {
+    const cache = ensureUsersCacheLoaded();
+    const hierMap = await getMeedcoFullHierarchyMapLive(false).catch(() => null);
+    return {
+        success: true,
+        hydration: getHydrationProgressSnapshot(),
+        hierarchyMap: hierMap,
+        ...(includeUsers ? { hydratedUsers: cache } : {})
+    };
+}
+
+async function getMeedcoUsersRolesBootstrapLive(forceRefresh = false) {
     try {
         if (!getActiveAuthToken()) {
             try { await ensureValidSession(true); } catch (_) {}
@@ -4646,6 +4915,8 @@ async function getMeedcoUsersRolesBootstrapLive() {
 
     const store = loadStaffRolesStore();
     const status = getMeedcoStatus();
+    const cache = ensureUsersCacheLoaded();
+
     if (!getActiveAuthToken()) {
         return {
             success: true,
@@ -4657,14 +4928,17 @@ async function getMeedcoUsersRolesBootstrapLive() {
             rolesAll: [],
             rolesDropdown: [],
             livePermissions: [],
+            hierarchyMap: cachedFullHierarchyMap,
+            hydratedUsers: cache,
+            hydration: getHydrationProgressSnapshot(),
             store
         };
     }
 
-    const [pagedRes, dropUsersRes, rolesAllRes, rolesDropRes, permsRes] = await Promise.all([
+    const [pagedRes, dropUsersRes, rolesAllRes, rolesDropRes, permsRes, hierarchyMap] = await Promise.all([
         apiMeedcoRequest('/Users/GetPaged', 'POST', {
             filter: {},
-            paginator: { page: 1, pageSize: 300 },
+            paginator: { page: 1, pageSize: 500 },
             sorting: { column: 'id', direction: 'desc' },
             searchTerm: ''
         }, false, 10000).catch(() => null),
@@ -4676,7 +4950,8 @@ async function getMeedcoUsersRolesBootstrapLive() {
         }, false, 10000).catch(() => null),
         apiMeedcoRequest('/Roles/GetAll', 'GET', null, false, 10000).catch(() => null),
         apiMeedcoRequest('/Roles/DropDown', 'GET', null, false, 10000).catch(() => null),
-        apiMeedcoRequest('/Roles/GetPermissions/', 'GET', null, false, 10000).catch(() => null)
+        apiMeedcoRequest('/Roles/GetPermissions/', 'GET', null, false, 10000).catch(() => null),
+        getMeedcoFullHierarchyMapLive(forceRefresh).catch(() => null)
     ]);
 
     const pagedUsers = Array.isArray(pagedRes?.data?.result) ? pagedRes.data.result : [];
@@ -4691,6 +4966,31 @@ async function getMeedcoUsersRolesBootstrapLive() {
         pagedRes && pagedRes.status !== 401 && !pagedRes.roleUnauthorized && Array.isArray(pagedRes?.data?.result)
     );
 
+    if (hasAdminAccess && rolesAll.length > 0) {
+        await runWithConcurrency(rolesAll, 8, async (role) => {
+            if (!role?.id || Array.isArray(role.permissions)) return;
+            const rDet = await apiMeedcoRequest('/Roles/Get/' + encodeURIComponent(role.id), 'GET', null, false, 8000).catch(() => null);
+            if (rDet?.data && Array.isArray(rDet.data.permissions)) {
+                role.permissions = rDet.data.permissions;
+            }
+        });
+    }
+
+    if (pagedUsers.length > 0) {
+        pagedUsers.forEach(u => {
+            const entry = buildCompactUserEntry(u, null);
+            if (entry) cache[entry.id] = entry;
+        });
+        flushUsersDirectoryCache(true);
+    }
+
+    const activeUserMatches = dropdownUsers
+        .filter(u => String(u.name || '').trim() === String(status?.user || '').trim())
+        .map(u => u.id);
+    if (dropdownUsers.length > 0) {
+        startUsersDirectoryHydration(dropdownUsers, activeUserMatches, forceRefresh);
+    }
+
     return {
         success: true,
         connected: Boolean(getActiveAuthToken()),
@@ -4701,21 +5001,23 @@ async function getMeedcoUsersRolesBootstrapLive() {
         rolesAll,
         rolesDropdown,
         livePermissions,
+        hierarchyMap,
+        hydratedUsers: cache,
+        hydration: getHydrationProgressSnapshot(dropdownUsers.length),
         store
     };
 }
 
 async function getMeedcoUserByIdLive(userId) {
     if (!userId) return { success: false, message: 'معرف المستخدم مطلوب' };
-    const [userRes, rolesRes] = await Promise.all([
-        apiMeedcoRequest('/Users/Get/' + encodeURIComponent(userId), 'GET').catch(() => null),
-        apiMeedcoRequest('/Users/GetUserRoles?id=' + encodeURIComponent(userId), 'GET').catch(() => null)
-    ]);
+    const fetched = await fetchAndCacheSingleUser(userId);
+    flushUsersDirectoryCache(true);
     return {
-        success: Boolean(userRes?.data || rolesRes?.data),
-        data: userRes?.data || null,
-        roles: rolesRes?.data || null,
-        roleUnauthorized: Boolean(userRes?.roleUnauthorized || userRes?.status === 401)
+        success: Boolean(fetched?.userRes?.data || fetched?.rolesRes?.data),
+        data: fetched?.userRes?.data || null,
+        roles: fetched?.rolesRes?.data || null,
+        entry: fetched?.entry || null,
+        roleUnauthorized: Boolean(fetched?.userRes?.roleUnauthorized || fetched?.userRes?.status === 401)
     };
 }
 
@@ -4949,6 +5251,9 @@ module.exports = {
     saveStaffRolesStore,
     getMeedcoUsersRolesBootstrapLive,
     getMeedcoUserByIdLive,
+    hydrateSpecificUserIdsLive,
+    getUsersHydrationStatusLive,
+    getMeedcoFullHierarchyMapLive,
     saveMeedcoUserLive,
     deleteMeedcoUserLive,
     assignMeedcoUserRolesLive,
