@@ -7142,6 +7142,62 @@ const updateAccountStatementUI = (cust) => {
     setText('astat-last-charge-date', fmtDateTime(lcDate));
     setText('astat-last-charge-channel', cleanStr(lcVia));
     setText('astat-last-charge-balance', lcBalAfter != null ? `${Number(lcBalAfter).toFixed(2)} ج.م` : '-');
+    // 6. قسم أرصدة وسجل قراءات عداد المعصرة (يظهر فقط لعدادات المعصرة ولا يمس عدادات MEEDCO)
+    const msCard = document.getElementById('astat-maasara-readings-card');
+    const msGrid = document.getElementById('astat-maasara-summary-grid');
+    const msTbody = document.getElementById('astat-maasara-readings-tbody');
+    const msReadings = Array.isArray(md.maasaraMeterReadings) ? md.maasaraMeterReadings : [];
+    const msSummary = md.maasaraSummary || null;
+    if (msCard) {
+        if (msSummary || msReadings.length > 0) {
+            msCard.style.display = 'block';
+            if (msGrid && msSummary) {
+                const cards = [
+                    { label: 'إجمالي الشحنات بالعداد', val: `${fmtNum(msSummary.totalAmountOnMeter)} ج.م`, color: '#1d4ed8', bg: '#eff6ff' },
+                    { label: 'الرصيد المتبقي', val: `${fmtNum(msSummary.remainingBalance)} ج.م`, color: '#047857', bg: '#ecfdf5' },
+                    { label: 'الرصيد بالكيلووات', val: `${fmtNum(msSummary.remainingPower)} ك.و.س`, color: '#0369a1', bg: '#f0f9ff' },
+                    { label: 'الاستهلاك الحالي', val: `${cleanStr(msSummary.currentConsumption, '0')}`, color: '#7c3aed', bg: '#f5f3ff' },
+                    { label: 'إجمالي الاستهلاك', val: `${cleanStr(msSummary.totalPowerConsumption, '0')}`, color: '#4338ca', bg: '#eef2ff' },
+                    { label: 'رصيد الدفعات المقدمة', val: `${fmtNum(msSummary.advancePaymentBalance)} ج.م`, color: '#0f766e', bg: '#f0fdfa' },
+                    { label: 'إجمالي المديونيات', val: `${fmtNum(msSummary.totalDebitAmount)} ج.م`, color: '#dc2626', bg: '#fef2f2' },
+                    { label: 'حالة العداد / البطارية', val: `${cleanStr(msSummary.meterStatus, 'جيد')} / ${cleanStr(msSummary.batteryStatus, 'سليمة')}`, color: '#334155', bg: '#f8fafc' }
+                ];
+                msGrid.innerHTML = cards.map(it => `
+                        <div style="background:${it.bg};border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;text-align:center;">
+                            <div style="font-size:0.75rem;color:#475569;font-weight:700;margin-bottom:3px;">${it.label}</div>
+                            <div style="font-size:0.92rem;font-weight:900;font-family:monospace;color:${it.color};">${it.val}</div>
+                        </div>
+                    `).join('');
+            }
+            if (msTbody) {
+                if (msReadings.length > 0) {
+                    msTbody.innerHTML = msReadings.map((r, idx) => `
+                            <tr style="border-bottom: 1px solid #f1f5f9;">
+                                <td style="padding: 7px; font-weight: 700;">${idx + 1}</td>
+                                <td style="padding: 7px; font-family: monospace; white-space: nowrap;">${fmtDateTime(r.meterDate)}</td>
+                                <td style="padding: 7px; font-family: monospace; white-space: nowrap;">${fmtDateTime(r.creationTime)}</td>
+                                <td style="padding: 7px; font-family: monospace; font-weight: 800; color: #047857;">${fmtNum(r.remainingBalance)}</td>
+                                <td style="padding: 7px; font-family: monospace;">${fmtNum(r.remainingPower)}</td>
+                                <td style="padding: 7px; font-family: monospace; font-weight: 700;">${cleanStr(r.currentConsumption, '0')}</td>
+                                <td style="padding: 7px; font-family: monospace;">${cleanStr(r.totalPowerConsumption, '0')}</td>
+                                <td style="padding: 7px; font-family: monospace; font-weight: 800; color: #1d4ed8;">${fmtNum(r.totalRechargeAmount)}</td>
+                                <td style="padding: 7px; font-family: monospace; color: #dc2626;">${fmtNum(r.totalDebtAmount)}</td>
+                                <td style="padding: 7px; font-family: monospace;">${cleanStr(r.maxDemandInInAmpere, '-')} A / ${cleanStr(r.maxDemandInKW, '-')} KW</td>
+                                <td style="padding: 7px; font-family: monospace; font-weight: 700; color: #0284c7;">${cleanStr(r.orderSequence)}</td>
+                                <td style="padding: 7px;">${cleanStr(r.batteryStatus, 'سليمة')}</td>
+                                <td style="padding: 7px;">${cleanStr(r.creatorBy, '-')}</td>
+                            </tr>
+                        `).join('');
+                }
+                else {
+                    msTbody.innerHTML = '<tr><td colspan="13" style="padding: 14px; color: #64748b;">لا توجد قراءات مسجلة بالعداد</td></tr>';
+                }
+            }
+        }
+        else {
+            msCard.style.display = 'none';
+        }
+    }
     // ================= TAB 2: بيانات الدفع (9 جداول MEEDCO 1:1) =================
     // 1. شحنات المشترك (السنوية)
     const yrSel = document.getElementById('astat-charges-year');

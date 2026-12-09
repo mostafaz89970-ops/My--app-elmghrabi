@@ -6504,6 +6504,40 @@
                         </div>
                     </div>
 
+                    <!-- 6. أرصدة وسجل قراءات عداد المعصرة (يظهر تلقائياً لعدادات المعصرة فقط) -->
+                    <div id="astat-maasara-readings-card" style="display: none; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                            <div style="display: inline-block; background: #f3e8ff; color: #6b21a8; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.92rem;">
+                                ملخص الأرصدة وسجل قراءات العداد (المعصرة)
+                            </div>
+                        </div>
+                        <div id="astat-maasara-summary-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px;"></div>
+                        <div class="table-responsive" style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: center;">
+                                <thead>
+                                    <tr style="background: #f8fafc; font-weight: 800; border-bottom: 2px solid #cbd5e1; color: #1e293b;">
+                                        <th style="padding: 8px;">م</th>
+                                        <th style="padding: 8px;">تاريخ العداد</th>
+                                        <th style="padding: 8px;">تاريخ التسجيل</th>
+                                        <th style="padding: 8px;">الرصيد المتبقي (ج.م)</th>
+                                        <th style="padding: 8px;">المتبقي (ك.و.س)</th>
+                                        <th style="padding: 8px;">الاستهلاك الحالي</th>
+                                        <th style="padding: 8px;">إجمالي الاستهلاك</th>
+                                        <th style="padding: 8px;">إجمالي الشحنات بالعداد</th>
+                                        <th style="padding: 8px;">إجمالي الدين</th>
+                                        <th style="padding: 8px;">أقصى حمل (أمبير / ك.و)</th>
+                                        <th style="padding: 8px;">المسلسل</th>
+                                        <th style="padding: 8px;">البطارية</th>
+                                        <th style="padding: 8px;">بواسطة</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="astat-maasara-readings-tbody">
+                                    <tr><td colspan="13" style="padding: 14px; color: #64748b;">لا توجد قراءات مسجلة</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
                 </div>
 
                 <!-- ================= TAB 2: بيانات الدفع (MEEDCO Y2 1:1 - 9 جداول) ================= -->
@@ -6748,6 +6782,40 @@
                                 </thead>
                                 <tbody id="astat-debt-adjusting-tbody">
                                     <tr><td colspan="7" style="padding: 16px; color: #64748b;">لا توجد تسويات مسجلة</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 6. أرصدة وسجل قراءات عداد المعصرة (يظهر تلقائياً لعدادات المعصرة فقط) -->
+                    <div id="astat-maasara-readings-card" style="display: none; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                            <div style="display: inline-block; background: #f3e8ff; color: #6b21a8; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 0.92rem;">
+                                ملخص الأرصدة وسجل قراءات العداد (المعصرة)
+                            </div>
+                        </div>
+                        <div id="astat-maasara-summary-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px;"></div>
+                        <div class="table-responsive" style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: center;">
+                                <thead>
+                                    <tr style="background: #f8fafc; font-weight: 800; border-bottom: 2px solid #cbd5e1; color: #1e293b;">
+                                        <th style="padding: 8px;">م</th>
+                                        <th style="padding: 8px;">تاريخ العداد</th>
+                                        <th style="padding: 8px;">تاريخ التسجيل</th>
+                                        <th style="padding: 8px;">الرصيد المتبقي (ج.م)</th>
+                                        <th style="padding: 8px;">المتبقي (ك.و.س)</th>
+                                        <th style="padding: 8px;">الاستهلاك الحالي</th>
+                                        <th style="padding: 8px;">إجمالي الاستهلاك</th>
+                                        <th style="padding: 8px;">إجمالي الشحنات بالعداد</th>
+                                        <th style="padding: 8px;">إجمالي الدين</th>
+                                        <th style="padding: 8px;">أقصى حمل (أمبير / ك.و)</th>
+                                        <th style="padding: 8px;">المسلسل</th>
+                                        <th style="padding: 8px;">البطارية</th>
+                                        <th style="padding: 8px;">بواسطة</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="astat-maasara-readings-tbody">
+                                    <tr><td colspan="13" style="padding: 14px; color: #64748b;">لا توجد قراءات مسجلة</td></tr>
                                 </tbody>
                             </table>
                         </div>

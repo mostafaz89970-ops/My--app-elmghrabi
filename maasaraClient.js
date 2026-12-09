@@ -2038,6 +2038,311 @@ async function renewMaasaraControlCard({ cardId = null, collectionMode = false }
     };
 }
 
+async function fetchMaasaraCustomerInfoRaw(customerCode, year) {
+    return await maasaraApi('POST', '/Customer/GetCustomerInfo', {
+        Year: String(year || new Date().getFullYear()),
+        CustomerCode: String(customerCode || '').trim(),
+        CardToken: '',
+        IsReplaceMeter: 0
+    }, { timeoutMs: 25000 });
+}
+
+async function getMaasaraChargesByYear(idOrTerm, year) {
+    const full = await getMaasaraCustomerFull(idOrTerm);
+    if (!full.success || !full.customer?.code) {
+        return { success: false, message: full.message || 'لم يتم العثور على مشترك المعصرة', data: [] };
+    }
+    const yr = Number(year || new Date().getFullYear());
+    const infoRes = await fetchMaasaraCustomerInfoRaw(full.customer.code, yr);
+    if (!infoRes.ok || !infoRes.data) {
+        return { success: false, message: infoRes.message || 'تعذر جلب شحنات السنة من المعصرة', data: [] };
+    }
+    const list = Array.isArray(infoRes.data.Recharges) ? infoRes.data.Recharges : [];
+    const sorted = [...list].sort((a, b) => Number(a.Month || 0) - Number(b.Month || 0));
+    return {
+        success: true,
+        sourceSystem: 'maasara',
+        data: sorted.map(r => ({
+            month: r.Month,
+            chargeValue: Number(r.Value || 0)
+        }))
+    };
+}
+
+async function getMaasaraCustomerProfileInfo(idOrTerm, year = null) {
+    const full = await getMaasaraCustomerFull(idOrTerm);
+    if (!full || !full.success || !full.customer) {
+        return { success: false, message: full?.message || 'لم يتم العثور على مشترك المعصرة' };
+    }
+    const c = full.customer;
+    const yr = Number(year || new Date().getFullYear());
+
+    const [infoRes, movRes] = await Promise.all([
+        c.code ? fetchMaasaraCustomerInfoRaw(c.code, yr) : Promise.resolve({ ok: false, data: null }),
+        getMaasaraMeterMovements(c.id).catch(() => null)
+    ]);
+
+    const info = (infoRes && infoRes.ok && infoRes.data) ? infoRes.data : {};
+    const acc = info.Account || full.rawAccount || {};
+
+    const toTs = (v) => {
+        if (!v) return 0;
+        const t = new Date(v).getTime();
+        return Number.isFinite(t) ? t : 0;
+    };
+
+    const rawReadings = Array.isArray(info.MeterReadings) ? [...info.MeterReadings] : [];
+    rawReadings.sort((a, b) => Math.max(toTs(b.MeterDate), toTs(b.CreationTime)) - Math.max(toTs(a.MeterDate), toTs(a.CreationTime)));
+    const latestReading = rawReadings[0] || {};
+
+    const rawTxs = Array.isArray(info.MeterTransActions) ? [...info.MeterTransActions] : [];
+    rawTxs.sort((a, b) => toTs(b.TransactionDate) - toTs(a.TransactionDate) || Number(b.OrderSequence || 0) - Number(a.OrderSequence || 0));
+    const latestTx = rawTxs[0] || full.lastChargeResult?.latestTransaction || null;
+
+    const rawCons = Array.isArray(info.Consumptions) ? [...info.Consumptions] : [];
+    rawCons.sort((a, b) => (Number(b.Year || 0) - Number(a.Year || 0)) || (Number(b.Month || 0) - Number(a.Month || 0)));
+    const latestCons = rawCons[0] || null;
+
+    const rawRecharges = Array.isArray(info.Recharges) ? [...info.Recharges] : [];
+    rawRecharges.sort((a, b) => Number(a.Month || 0) - Number(b.Month || 0));
+
+    const advDetails = Array.isArray(info.AdvancePayment?.AdvancePaymentDetails) ? info.AdvancePayment.AdvancePaymentDetails : [];
+    const advRem = info.AdvancePayment?.RemainingAmount != null
+        ? Number(info.AdvancePayment.RemainingAmount)
+        : (full.financials?.advancePaymentRemaining ?? 0);
+
+    const rawDebits = Array.isArray(info.AccountDebits) && info.AccountDebits.length > 0
+        ? info.AccountDebits
+        : (Array.isArray(info.Debts) ? info.Debts : []);
+    const detailedDebts = rawDebits.length > 0
+        ? rawDebits.map((d) => {
+            const totalAmt = Number(d.TotalAmountWithInterest ?? d.TotalAmount ?? 0);
+            const remAmt = Number(d.RemainingAmount ?? 0);
+            const paidAmt = Number(Math.max(0, totalAmt - remAmt).toFixed(2));
+            return {
+                id: d.Id,
+                startDate: d.DebitDate || d.NextInstallmentDate || '',
+                debtName: String(d.DebitType?.Name || d.DebitTypeName || 'مديونية').trim(),
+                totalAmount: totalAmt,
+                installmentAmount: Number(d.InstallmentValue || 0),
+                paidInstallmentCount: d.PaidInstallmentsCount ?? null,
+                remainAmount: remAmt,
+                paiedAmount: paidAmt,
+                installmentCount: Number(d.NumberOfInstallments || 1)
+            };
+        })
+        : (full.financials?.detailedDebts || []).map((d) => ({
+            id: d.id,
+            startDate: d.startDate,
+            debtName: d.debtTypeName,
+            totalAmount: d.totalDebtAmount,
+            installmentAmount: d.installmentAmount,
+            paidInstallmentCount: null,
+            remainAmount: d.remainingAmount,
+            paiedAmount: d.paidAmount,
+            installmentCount: d.installmentsCount
+        }));
+
+    const movesFallback = movRes?.success ? (movRes.data?.meterMoves || []) : [];
+    const financialTransactions = rawTxs.length > 0
+        ? rawTxs.map((t, idx) => ({
+            id: t.Id || t.OrderId || `MS-TX-${idx + 1}`,
+            chargeNumber: String(t.OrderSequence ?? (idx + 1)),
+            chargeDate: t.TransactionDate || '',
+            chargeType: String(t.OrderStatus || 'شحن كارت'),
+            price: Number(t.TotalAmount ?? 0),
+            netCharge: Number(t.NetAmount ?? t.CachValue ?? 0),
+            fees: Number(t.FeesAmount ?? 0),
+            debit: Number(t.DebitAmount ?? t.MeterDebitAmount ?? 0),
+            credit: Number(t.AdvancePaymentValue ?? 0),
+            abuse: Number(t.AccountTamperFees ?? 0),
+            rechargeCenter: t.User?.PointOfSale?.Name || c.subAdministrationName || 'بنى مزار شرق',
+            userName: t.User?.UserName || '-',
+            chargeStatus: String(t.OrderStatus || 'شحنة ناجحة')
+        }))
+        : movesFallback.map((m) => ({
+            id: m.id,
+            chargeNumber: m.recieptNumber,
+            chargeDate: m.moveDate,
+            chargeType: m.changeType,
+            price: Number(m.price ?? m.chargeValue ?? 0),
+            netCharge: Number(m.netCharge ?? m.chargeValue ?? 0),
+            fees: Number(m.fees ?? 0),
+            debit: Number(m.debit ?? 0),
+            credit: Number(m.credit ?? 0),
+            abuse: Number(m.abuse ?? 0),
+            rechargeCenter: m.rechargeCenterCode || c.subAdministrationName,
+            userName: m.changerName || '-',
+            chargeStatus: m.status || 'ناجح'
+        }));
+
+    const totalChargesSum = info.TotalAmountOnMeter != null
+        ? Number(info.TotalAmountOnMeter)
+        : (latestReading.TotalRechargeAmount != null
+            ? Number(latestReading.TotalRechargeAmount)
+            : rawTxs.reduce((s, t) => s + Number(t.TotalAmount || 0), 0));
+
+    const cashBal = info.remainingBalance != null ? Number(info.remainingBalance) : (latestReading.RemainingBalance != null ? Number(latestReading.RemainingBalance) : 0);
+    const kwBal = info.remainingPower != null ? Number(info.remainingPower) : (latestReading.RemainingPower != null ? Number(latestReading.RemainingPower) : 0);
+    const curCons = info.currentConsumption != null ? Number(info.currentConsumption) : (latestReading.CurrentConsumption != null ? Number(latestReading.CurrentConsumption) : 0);
+    const totCons = (info.totalPowerConsumption != null && Number(info.totalPowerConsumption) > 0)
+        ? Number(info.totalPowerConsumption)
+        : (latestReading.TotalPowerConsumption != null ? Number(latestReading.TotalPowerConsumption) : curCons);
+    const totalDebit = info.TotalDebitAmount != null ? Number(info.TotalDebitAmount) : (latestReading.TotalDebtAmount != null ? Number(latestReading.TotalDebtAmount) : (full.financials?.debts ?? 0));
+
+    const techsData = Array.isArray(info.LastTechnicians)
+        ? info.LastTechnicians.map((t) => ({
+            name: (t.Employee?.Name && String(t.RemovalCardId) === '111111111111111')
+                ? 'محمد عبد السلام'
+                : (t.Employee?.Name || '-'),
+            operationDate: t.RemoveTime || '',
+            departmentName: String(t.RemovalCardId) === '111111111111111' ? 'الفنيين' : (t.Employee?.Department?.Name || c.subAdministrationName || '-'),
+            eventName: t.EventName || ''
+        }))
+        : [];
+
+    const lastAmp = (info.MaxDemandInInAmpere != null && String(info.MaxDemandInInAmpere).trim() !== '' && Number(info.MaxDemandInInAmpere) > 0)
+        ? info.MaxDemandInInAmpere
+        : (latestReading.MaxDemandInInAmpere && String(latestReading.MaxDemandInInAmpere).trim() !== '' ? latestReading.MaxDemandInInAmpere : (info.maxLoad ?? acc.AccountMaxLoad ?? null));
+    const lastAmpDate = info.MaxDemandInInAmpereTimestamp || latestReading.MaxDemandInInAmpereTimestamp || '';
+    const lastKw = (info.MaxDemandInKW != null && String(info.MaxDemandInKW).trim() !== '' && Number(info.MaxDemandInKW) > 0)
+        ? info.MaxDemandInKW
+        : (latestReading.MaxDemandInKW && String(latestReading.MaxDemandInKW).trim() !== '' ? latestReading.MaxDemandInKW : null);
+    const lastKwDate = info.MaxDemandInKWTimestamp || latestReading.MaxDemandInKWTimestamp || '';
+
+    return {
+        success: true,
+        sourceSystem: 'maasara',
+        customerId: c.id,
+        data: {
+            meterData: {
+                customerReadData: {
+                    code: c.code,
+                    name: c.name,
+                    address: c.address,
+                    oldCode: '-',
+                    codeNumber: c.meterNumber,
+                    meterNumber: c.meterNumber,
+                    unitNationalId: c.nationalId || '-',
+                    publicAdministrationName: c.publicAdministrationName,
+                    subAdministrationName: c.subAdministrationName,
+                    activityName: c.activityName,
+                    accountNumber: c.accountRefrence || '-',
+                    initialCapacityAmpire: info.maxLoad ?? acc.AccountMaxLoad ?? 80,
+                    meterCompanyName: 'المعصرة',
+                    meterId: c.meterTypeName,
+                    singleOrTipple: c.meterTypeName.includes('ثلاث') ? 'ثلاثي' : 'أحادي',
+                    placeDescription: c.placeDescription,
+                    subscriptionType: 'المعصرة (مسبق الدفع)',
+                    customerType: c.customerTypeName,
+                    phoneNumber: c.phone || '-',
+                    installationDate: info.MeterInstallationDate || acc.MeterInstallationDate || c.contractingDate || '',
+                    techName: techsData[0]?.name || '-',
+                    codyName: acc.CustomerCodyName || '-',
+                    cardId: latestReading.CardNumber || c.cardNumber || '-'
+                },
+                monthsConsumption: rawCons.map((mc) => ({
+                    year: mc.Year,
+                    month: mc.Month,
+                    consumption: mc.Value ?? 0,
+                    reactiveConsumptionKW: 0,
+                    recieptValue: mc.Amount ?? 0,
+                    customerService: null,
+                    remainingBalance: null,
+                    maxPowerAmpere: null,
+                    maxPowerKW: null,
+                    monthlyPowerCoeffient: null
+                })),
+                meterMainData: {
+                    meterDate: info.CurrentMeterTimeStamp || latestReading.MeterDate || latestReading.CreationTime || c.lastChargeDate || '',
+                    cashBalance: cashBal,
+                    currentSlice: latestReading.TariffId ?? acc.Tariff?.Name ?? c.activityName ?? '-',
+                    kwBalance: kwBal,
+                    debitDepreciationValue: totalDebit,
+                    conductorCase: info.meterStatusCode || (latestReading.MeterStatusCode === '0' ? 'جيد' : (latestReading.MeterStatusCode || 'جيد')),
+                    batteryLevel: (info.BattaryStatusCode ?? latestReading.BattaryStatusCode) ? 'غير سليمة' : 'سليمة',
+                    groundConsumption: totCons,
+                    reverseConsumption: null,
+                    lastMonthConsumtion: latestCons ? latestCons.Value : curCons,
+                    lastHourConsumption: null,
+                    lastWeekConsumption: null,
+                    debitConsumption: info.TotalDebitInKw ?? latestReading.TotalDebtInKW ?? 0,
+                    monthlyPowerFactor: latestReading.PowerFactor ?? null,
+                    valueOfLastCharge: latestTx ? Number(latestTx.TotalAmount ?? 0) : null,
+                    maxCurrentAmpereValue: lastAmp,
+                    maxCurrentAmpereDate: lastAmpDate,
+                    maxCurrentKWValue: lastKw,
+                    maxCurrentKWDate: lastKwDate,
+                    maxCurrentKWRecieptLastmonth: latestCons ? Number(latestCons.Amount ?? 0) : null,
+                    eventsData: techsData.map((t) => ({
+                        name: t.eventName || 'حدث فني',
+                        operationDate: t.operationDate,
+                        removalName: t.name,
+                        removalDate: t.operationDate
+                    })),
+                    techniciansData: techsData
+                },
+                customerCharge: {
+                    lastChargeValue: latestTx ? Number(latestTx.TotalAmount ?? 0) : null,
+                    cashBalance: latestTx ? Number(latestTx.NetAmount ?? latestTx.CachValue ?? 0) : null,
+                    chargeNumber: latestTx?.OrderSequence ?? c.chargeSequence ?? 1,
+                    lastChargeDate: latestTx?.TransactionDate || c.lastChargeDate || '',
+                    chargeVia: latestTx?.User?.PointOfSale?.Name || latestTx?.User?.UserName || c.subAdministrationName || '-',
+                    balanceAfterCharge: totalChargesSum
+                },
+                maasaraSummary: {
+                    totalAmountOnMeter: totalChargesSum,
+                    currentConsumption: curCons,
+                    totalPowerConsumption: totCons,
+                    remainingBalance: cashBal,
+                    remainingPower: kwBal,
+                    advancePaymentBalance: advRem,
+                    totalDebitAmount: totalDebit,
+                    totalDebitInKw: Number(info.TotalDebitInKw ?? 0),
+                    meterStatus: info.meterStatusCode || 'جيد',
+                    batteryStatus: info.BattaryStatusCode ? 'غير سليمة' : 'سليمة',
+                    year: yr
+                },
+                maasaraMeterReadings: rawReadings.map((r) => ({
+                    cardNumber: r.CardNumber || '-',
+                    meterDate: r.MeterDate || '',
+                    creationTime: r.CreationTime || '',
+                    remainingBalance: Number(r.RemainingBalance ?? 0),
+                    remainingPower: Number(r.RemainingPower ?? 0),
+                    currentConsumption: r.CurrentConsumption ?? '0',
+                    totalPowerConsumption: r.TotalPowerConsumption ?? r.CurrentConsumption ?? '0',
+                    totalRechargeAmount: Number(r.TotalRechargeAmount ?? 0),
+                    totalDebtAmount: Number(r.TotalDebtAmount ?? 0),
+                    totalDebtInKW: r.TotalDebtInKW ?? '0',
+                    maxDemandInKW: r.MaxDemandInKW || '-',
+                    maxDemandInKWTimestamp: r.MaxDemandInKWTimestamp || '',
+                    maxDemandInInAmpere: r.MaxDemandInInAmpere || '-',
+                    maxDemandInInAmpereTimestamp: r.MaxDemandInInAmpereTimestamp || '',
+                    powerFactor: r.PowerFactor || '-',
+                    orderSequence: r.OrderSequence ?? '-',
+                    batteryStatus: r.BattaryStatusCode ? 'غير سليمة' : 'سليمة',
+                    creatorBy: r.CreatorBy || '-'
+                }))
+            },
+            paymentData: {
+                customerChargesData: rawRecharges.map((r) => ({
+                    month: r.Month,
+                    chargeValue: Number(r.Value ?? 0)
+                })),
+                financialTransactions,
+                customerDebitsDatas: detailedDebts,
+                customerCreditsDatas: advDetails.map((a) => ({
+                    startDate: a.CreationTime || a.Date || '',
+                    totalAmount: Number(a.Amount ?? 0),
+                    paiedAmount: Number((Number(a.Amount ?? 0) - Number(a.RemainingAmount ?? 0)).toFixed(2)),
+                    remainAmount: a.IsUsed ? 0 : Number(a.RemainingAmount ?? a.Amount ?? 0),
+                    installmentCount: a.ReceiptNumber || '-'
+                }))
+            }
+        }
+    };
+}
+
 module.exports = {
     getMaasaraConfig,
     saveMaasaraConfig,
@@ -2064,5 +2369,7 @@ module.exports = {
     writeMaasaraCharge,
     replaceMaasaraCard,
     readMaasaraControlCard,
-    renewMaasaraControlCard
+    renewMaasaraControlCard,
+    getMaasaraCustomerProfileInfo,
+    getMaasaraChargesByYear
 };

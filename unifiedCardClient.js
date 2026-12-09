@@ -4407,79 +4407,9 @@ async function getAccountStatementLive(param) {
         try {
             const cfg = mc.getMaasaraConfig();
             if (!cfg || !cfg.userId || !cfg.password) return null;
-            const [fullRes, movRes] = await Promise.all([
-                mc.getMaasaraCustomerFull(term),
-                mc.getMaasaraMeterMovements(term)
-            ]);
-            if (!fullRes || !fullRes.success || !fullRes.customer) return null;
-            const c = fullRes.customer;
-            const moves = movRes?.success ? (movRes.data?.meterMoves || []) : [];
-            const debts = fullRes.financials?.detailedDebts || [];
-            return {
-                success: true,
-                sourceSystem: 'maasara',
-                customerId: c.id,
-                data: {
-                    meterData: {
-                        customerReadData: {
-                            code: c.code,
-                            name: c.name,
-                            address: c.address,
-                            oldCode: '-',
-                            codeNumber: c.meterNumber,
-                            meterNumber: c.meterNumber,
-                            unitNationalId: c.nationalId || '-',
-                            publicAdministrationName: c.publicAdministrationName,
-                            subAdministrationName: c.subAdministrationName,
-                            activityName: c.activityName,
-                            accountNumber: c.accountRefrence || '-',
-                            initialCapacityAmpire: fullRes.rawAccount?.AccountMaxLoad ?? 80,
-                            meterCompanyName: 'المعصرة',
-                            meterId: c.meterTypeName,
-                            singleOrTipple: c.meterTypeName.includes('ثلاث') ? 'ثلاثي' : 'أحادي',
-                            placeDescription: c.placeDescription,
-                            subscriptionType: 'المعصرة (مسبق الدفع)',
-                            customerType: c.customerTypeName,
-                            phoneNumber: c.phone || '-',
-                            installationDate: fullRes.rawAccount?.MeterInstallationDate || c.contractingDate || '',
-                            techName: '-',
-                            codyName: '-',
-                            cardId: c.cardNumber || '-'
-                        },
-                        meterMainData: {
-                            meterDate: c.lastChargeDate || '',
-                            cashBalance: fullRes.lastChargeResult?.MeterBalance ?? 0
-                        },
-                        customerCharge: {
-                            chargeNumber: c.chargeSequence || 1,
-                            balanceAfterCharge: movRes?.data?.totalRechargeAmountOnMeter ?? 0
-                        }
-                    },
-                    paymentData: {
-                        financialTransactions: moves.map((m) => ({
-                            chargeNumber: m.recieptNumber,
-                            chargeDate: m.moveDate,
-                            chargeType: m.changeType,
-                            price: Number(m.price ?? m.chargeValue ?? 0),
-                            netCharge: Number(m.netCharge ?? m.chargeValue ?? 0),
-                            fees: Number(m.fees ?? 0),
-                            debit: Number(m.debit ?? 0),
-                            credit: Number(m.credit ?? 0),
-                            abuse: Number(m.abuse ?? 0),
-                            rechargeCenter: m.rechargeCenterCode || c.subAdministrationName,
-                            userName: m.changerName || '-',
-                            chargeStatus: m.status || 'ناجح'
-                        })),
-                        customerDebitsDatas: debts.map((d) => ({
-                            id: d.id,
-                            debitTypeName: d.debtTypeName,
-                            amount: d.totalDebtAmount,
-                            remainAmount: d.remainingAmount,
-                            paidAmount: d.paidAmount
-                        }))
-                    }
-                }
-            };
+            const res = await mc.getMaasaraCustomerProfileInfo(term);
+            if (!res || !res.success || !res.data) return null;
+            return res;
         } catch (_) {
             return null;
         }
@@ -4570,6 +4500,10 @@ async function getAccountStatementLive(param) {
 async function getCustomerChargesByYearLive(customerId, year) {
     if (!customerId) return { success: false, message: 'معرف المشترك مطلوب', data: [] };
     try {
+        const mc = require('./maasaraClient');
+        if (mc.isMaasaraId(customerId)) {
+            return await mc.getMaasaraChargesByYear(customerId, year);
+        }
         const res = await apiMeedcoRequest('/Customer/GetCustomerChargesByYear/', 'POST', {
             id: customerId,
             year: Number(year || new Date().getFullYear())
