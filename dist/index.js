@@ -1514,7 +1514,7 @@ const loadFromIndexedDB = async (key) => {
     });
 };
 const mergeMaasaraCustomersIntoMemory = (items) => {
-    var _a, _b, _c;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3;
     if (!Array.isArray(items) || items.length === 0)
         return 0;
     const byMeter = new Map();
@@ -1584,8 +1584,17 @@ const mergeMaasaraCustomersIntoMemory = (items) => {
             meterCapacity: c.initialCapacityAndMethod || '80 أمبير',
             installationDate: c.installationDate || '',
             chargeSequence: Number(c.chargeSequence || 1),
-            currentBalance: Number((_c = (_b = c.currentBalance) !== null && _b !== void 0 ? _b : c.balance) !== null && _c !== void 0 ? _c : 0),
-            totalRechargeAmount: Number(c.totalRechargeAmount || 0),
+            chargeSequenceOnMeter: Number((_e = (_d = (_c = (_b = c.chargeSequenceOnMeter) !== null && _b !== void 0 ? _b : c.meterChargeSequence) !== null && _c !== void 0 ? _c : c.sequenceOnMeter) !== null && _d !== void 0 ? _d : c.chargeSequence) !== null && _e !== void 0 ? _e : 1),
+            meterChargeSequence: Number((_j = (_h = (_g = (_f = c.meterChargeSequence) !== null && _f !== void 0 ? _f : c.chargeSequenceOnMeter) !== null && _g !== void 0 ? _g : c.sequenceOnMeter) !== null && _h !== void 0 ? _h : c.chargeSequence) !== null && _j !== void 0 ? _j : 1),
+            sequenceOnMeter: Number((_o = (_m = (_l = (_k = c.sequenceOnMeter) !== null && _k !== void 0 ? _k : c.chargeSequenceOnMeter) !== null && _l !== void 0 ? _l : c.meterChargeSequence) !== null && _m !== void 0 ? _m : c.chargeSequence) !== null && _o !== void 0 ? _o : 1),
+            currentBalance: Number((_q = (_p = c.currentBalance) !== null && _p !== void 0 ? _p : c.balance) !== null && _q !== void 0 ? _q : 0),
+            totalRechargeAmount: Number((_s = (_r = c.totalRechargeAmount) !== null && _r !== void 0 ? _r : c.totalSystemCharges) !== null && _s !== void 0 ? _s : 0),
+            totalSystemCharges: Number((_u = (_t = c.totalSystemCharges) !== null && _t !== void 0 ? _t : c.totalRechargeAmount) !== null && _u !== void 0 ? _u : 0),
+            totalMeterRechargeAmount: Number((_x = (_w = (_v = c.totalMeterRechargeAmount) !== null && _v !== void 0 ? _v : c.totalMeterCharges) !== null && _w !== void 0 ? _w : c.totalRechargeAmountOnMeter) !== null && _x !== void 0 ? _x : 0),
+            totalMeterCharges: Number((_0 = (_z = (_y = c.totalMeterCharges) !== null && _y !== void 0 ? _y : c.totalMeterRechargeAmount) !== null && _z !== void 0 ? _z : c.totalRechargeAmountOnMeter) !== null && _0 !== void 0 ? _0 : 0),
+            totalRechargeAmountOnMeter: Number((_3 = (_2 = (_1 = c.totalRechargeAmountOnMeter) !== null && _1 !== void 0 ? _1 : c.totalMeterRechargeAmount) !== null && _2 !== void 0 ? _2 : c.totalMeterCharges) !== null && _3 !== void 0 ? _3 : 0),
+            lastChargeDate: c.lastChargeDate || '',
+            lastReadDate: c.lastReadDate || '',
             sourceSystem: 'maasara',
             _isMaasaraLiveSync: true
         });

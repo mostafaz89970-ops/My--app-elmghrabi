@@ -3236,8 +3236,17 @@ const mergeMaasaraCustomersIntoMemory = (items: any[]) => {
             meterCapacity: c.initialCapacityAndMethod || '80 أمبير',
             installationDate: c.installationDate || '',
             chargeSequence: Number(c.chargeSequence || 1),
+            chargeSequenceOnMeter: Number(c.chargeSequenceOnMeter ?? c.meterChargeSequence ?? c.sequenceOnMeter ?? c.chargeSequence ?? 1),
+            meterChargeSequence: Number(c.meterChargeSequence ?? c.chargeSequenceOnMeter ?? c.sequenceOnMeter ?? c.chargeSequence ?? 1),
+            sequenceOnMeter: Number(c.sequenceOnMeter ?? c.chargeSequenceOnMeter ?? c.meterChargeSequence ?? c.chargeSequence ?? 1),
             currentBalance: Number(c.currentBalance ?? c.balance ?? 0),
-            totalRechargeAmount: Number(c.totalRechargeAmount || 0),
+            totalRechargeAmount: Number(c.totalRechargeAmount ?? c.totalSystemCharges ?? 0),
+            totalSystemCharges: Number(c.totalSystemCharges ?? c.totalRechargeAmount ?? 0),
+            totalMeterRechargeAmount: Number(c.totalMeterRechargeAmount ?? c.totalMeterCharges ?? c.totalRechargeAmountOnMeter ?? 0),
+            totalMeterCharges: Number(c.totalMeterCharges ?? c.totalMeterRechargeAmount ?? c.totalRechargeAmountOnMeter ?? 0),
+            totalRechargeAmountOnMeter: Number(c.totalRechargeAmountOnMeter ?? c.totalMeterRechargeAmount ?? c.totalMeterCharges ?? 0),
+            lastChargeDate: c.lastChargeDate || '',
+            lastReadDate: c.lastReadDate || '',
             sourceSystem: 'maasara',
             _isMaasaraLiveSync: true
         });

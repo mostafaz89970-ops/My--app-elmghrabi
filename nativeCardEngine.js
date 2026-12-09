@@ -1611,10 +1611,11 @@ async function getCustomerChargingDetails(customerId) {
                         chargeSequenceOnMeter: meterSeq,
                         meterChargeSequence: meterSeq,
                         sequenceOnMeter: meterSeq,
-                        totalSystemCharges: Number(liveCust.totalRechargeAmount || 0),
-                        totalMeterCharges: Number(liveCust.totalMeterRechargeAmount || 0),
-                        totalRechargeAmount: Number(liveCust.totalRechargeAmount || 0),
-                        totalMeterRechargeAmount: Number(liveCust.totalMeterRechargeAmount || 0)
+                        totalSystemCharges: Number(liveCust.totalRechargeAmount ?? liveCust.totalSystemCharges ?? 0),
+                        totalMeterCharges: Number(liveCust.totalMeterRechargeAmount ?? liveCust.totalMeterCharges ?? liveCust.totalRechargeAmountOnMeter ?? 0),
+                        totalRechargeAmount: Number(liveCust.totalRechargeAmount ?? liveCust.totalSystemCharges ?? 0),
+                        totalMeterRechargeAmount: Number(liveCust.totalMeterRechargeAmount ?? liveCust.totalMeterCharges ?? liveCust.totalRechargeAmountOnMeter ?? 0),
+                        totalRechargeAmountOnMeter: Number(liveCust.totalMeterRechargeAmount ?? liveCust.totalRechargeAmountOnMeter ?? liveCust.totalMeterCharges ?? 0)
                     },
                     financials: liveRes.financials || {
                         debts: 0,
@@ -1950,14 +1951,18 @@ async function getAllCustomers(tableState = {}) {
                 }
             }
 
-            // Normal live MEEDCO query + Maasara merge
+            // Normal live primary query + Maasara merge (capped to avoid long stalls)
+            const withTimeout = (p, ms = 7500) => Promise.race([
+                p,
+                new Promise((resolve) => setTimeout(() => resolve(null), ms))
+            ]);
             const [liveRes, msRes] = await Promise.all([
-                unifiedClient.getAllCustomersLive({
+                withTimeout(unifiedClient.getAllCustomersLive({
                     filter: filter,
                     paginator: { page, pageSize },
                     sorting: tableState.sorting || { column: 'id', direction: 'desc' },
                     searchTerm: filter.customerName ? '' : searchTerm
-                }).catch(() => null),
+                }).catch(() => null), 7500),
                 fetchMaasaraSafe()
             ]);
 

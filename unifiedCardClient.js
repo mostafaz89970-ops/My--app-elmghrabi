@@ -3055,6 +3055,10 @@ async function getCustomerChargingDetailsLive(customerId) {
         if (mc.isMaasaraId(customerId)) {
             return await mc.getMaasaraCustomerFull(customerId);
         }
+        const cachedMs = mc.findCachedMaasaraMatch(customerId);
+        if (cachedMs && cachedMs.id) {
+            return await mc.getMaasaraCustomerFull(cachedMs.id);
+        }
         let custRes = await getCustomerDetailsLive(customerId);
         if (!custRes || !custRes.success || !custRes.data) {
             // customerId might be meter number, subscription code, or nationalId
@@ -3962,7 +3966,7 @@ async function getAllCustomersLive(tableState = {}) {
     };
 
     try {
-        const res = await apiMeedcoRequest('/Customer/GetAll', 'POST', payload);
+        const res = await apiMeedcoRequest('/Customer/GetAll', 'POST', payload, false, 7000);
         if (res && res.data) {
             return {
                 success: true,
@@ -3989,7 +3993,14 @@ async function getCustomerDetailsLive(id) {
             }
             return { success: false, message: full?.message || 'تعذر العثور على بيانات المشترك.' };
         }
-        const res = await apiMeedcoRequest('/Customer/Get/' + encodeURIComponent(id), 'GET');
+        const cachedMs = mc.findCachedMaasaraMatch(id);
+        if (cachedMs && cachedMs.id) {
+            const full = await mc.getMaasaraCustomerFull(cachedMs.id);
+            if (full && full.success && full.customer) {
+                return { success: true, data: full.customer };
+            }
+        }
+        const res = await apiMeedcoRequest('/Customer/Get/' + encodeURIComponent(id), 'GET', null, false, 7000);
         if (res && res.data) {
             return { success: true, data: res.data };
         }
@@ -4141,7 +4152,7 @@ async function searchCustomerLive(term) {
     // 1. Search by Meter Chassis Number (/Customer/GetCustomerByMeterNumber/{q})
     if (!customer) {
         try {
-            const mRes = await apiMeedcoRequest('/Customer/GetCustomerByMeterNumber/' + encodeURIComponent(q), 'GET');
+            const mRes = await apiMeedcoRequest('/Customer/GetCustomerByMeterNumber/' + encodeURIComponent(q), 'GET', null, false, 6000);
             if (mRes && mRes.data && (mRes.data.customerId || mRes.data.id)) {
                 customerId = mRes.data.customerId || mRes.data.id;
                 const chg = await getCustomerChargingDetailsLive(customerId);
@@ -4176,7 +4187,7 @@ async function searchCustomerLive(term) {
         }
     }
 
-    // 2. Fast searchTerm lookup then specific strategies in MEEDCO
+    // 2. Fast parallel searchTerm & specific strategies lookup in primary system
     if (!customer) {
         const searchStrategies = [
             { searchTerm: q },
@@ -4186,39 +4197,39 @@ async function searchCustomerLive(term) {
             { contractNumber: q }
         ];
 
-        for (let i = 0; i < searchStrategies.length; i++) {
-            const f = searchStrategies[i];
+        const stratResults = await Promise.all(searchStrategies.map(async (f) => {
             try {
                 const payload = f.searchTerm
                     ? { searchTerm: q, filter: {}, paginator: { page: 1, pageSize: 5 }, sorting: { column: 'id', direction: 'desc' }, grouping: {} }
                     : { filter: f, paginator: { page: 1, pageSize: 5 }, sorting: { column: 'id', direction: 'desc' }, grouping: {} };
-                const allRes = await apiMeedcoRequest('/Customer/GetAll', 'POST', payload);
+                const allRes = await apiMeedcoRequest('/Customer/GetAll', 'POST', payload, false, 7000);
                 if (allRes && allRes.data && Array.isArray(allRes.data.result) && allRes.data.result.length > 0) {
-                    const match = allRes.data.result.find(x =>
+                    return allRes.data.result.find(x =>
                         String(x.code || '').trim() === q ||
                         String(x.meterNumber || '').trim() === q ||
                         String(x.oldCode || '').trim() === q ||
                         String(x.nationalId || '').trim() === q ||
                         String(x.codeNumber || '').trim() === q
                     ) || allRes.data.result[0];
-                    customerId = match.id || match.customerId;
-                    if (customerId) {
-                        const chg = await getCustomerChargingDetailsLive(customerId);
-                        if (chg && chg.success && chg.customer) {
-                            return {
-                                success: true,
-                                customer: chg.customer,
-                                financials: chg.financials,
-                                message: `تم جلب بيانات المشترك بنجاح: ${chg.customer.name || chg.customer.customerName}`
-                            };
-                        }
-                    }
-                    customer = match;
-                    break;
                 }
-            } catch (e) {
-                console.warn('Live search strategy notice:', e.message);
+            } catch (_) {}
+            return null;
+        }));
+        const match = stratResults.find(Boolean);
+        if (match) {
+            customerId = match.id || match.customerId;
+            if (customerId) {
+                const chg = await getCustomerChargingDetailsLive(customerId);
+                if (chg && chg.success && chg.customer) {
+                    return {
+                        success: true,
+                        customer: chg.customer,
+                        financials: chg.financials,
+                        message: `تم جلب بيانات المشترك بنجاح: ${chg.customer.name || chg.customer.customerName}`
+                    };
+                }
             }
+            customer = match;
         }
     }
 
@@ -4321,6 +4332,10 @@ async function getCustomerMeterMovementsLive(param) {
     const rawTerm = typeof param === 'object' ? (param.customerId || param.code || param.meterNumber || '') : String(param).trim();
     if (mc.isMaasaraId(rawTerm) || (typeof param === 'object' && mc.isMaasaraCustomer(param))) {
         return await mc.getMaasaraMeterMovements(rawTerm);
+    }
+    const cachedMsMove = mc.findCachedMaasaraMatch(rawTerm);
+    if (cachedMsMove && cachedMsMove.id) {
+        return await mc.getMaasaraMeterMovements(cachedMsMove.id);
     }
 
     let customerId = null;
@@ -4462,6 +4477,12 @@ async function getAccountStatementLive(param) {
 
     if (mc.isMaasaraId(q)) {
         const msStmt = await tryBuildMaasaraStatement(q);
+        if (msStmt) return msStmt;
+    }
+
+    const cachedMsEarly = mc.findCachedMaasaraMatch(q);
+    if (cachedMsEarly && cachedMsEarly.id) {
+        const msStmt = await tryBuildMaasaraStatement(cachedMsEarly.id);
         if (msStmt) return msStmt;
     }
 
@@ -4873,7 +4894,11 @@ async function getCustomerDebtsLive(customerId) {
         if (mc.isMaasaraId(customerId)) {
             return await mc.getMaasaraDebts(customerId);
         }
-        const res = await apiMeedcoRequest('/Debt/GetAll/' + encodeURIComponent(customerId), 'GET');
+        const cachedMsDebt = mc.findCachedMaasaraMatch(customerId);
+        if (cachedMsDebt && cachedMsDebt.id) {
+            return await mc.getMaasaraDebts(cachedMsDebt.id);
+        }
+        const res = await apiMeedcoRequest('/Debt/GetAll/' + encodeURIComponent(customerId), 'GET', null, false, 7000);
         if (res && res.data) {
             return { success: true, data: res.data };
         }
