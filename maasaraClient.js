@@ -2495,6 +2495,8 @@ async function getMaasaraCustomerProfileInfo(idOrTerm, year = null) {
         ? info.MaxDemandInKW
         : (latestReading.MaxDemandInKW && String(latestReading.MaxDemandInKW).trim() !== '' ? latestReading.MaxDemandInKW : null);
     const lastKwDate = info.MaxDemandInKWTimestamp || latestReading.MaxDemandInKWTimestamp || '';
+    const tariffMap = await getMaasaraTariffsMap().catch(() => null);
+    const resolvedCurrentSlice = computeMaasaraSliceNumber(acc, latestReading, latestCons, tariffMap);
 
     const profOut = {
         success: true,
@@ -2542,7 +2544,7 @@ async function getMaasaraCustomerProfileInfo(idOrTerm, year = null) {
                 meterMainData: {
                     meterDate: info.CurrentMeterTimeStamp || latestReading.MeterDate || latestReading.CreationTime || c.lastChargeDate || '',
                     cashBalance: cashBal,
-                    currentSlice: latestReading.TariffId ?? acc.Tariff?.Name ?? c.activityName ?? '-',
+                    currentSlice: resolvedCurrentSlice,
                     kwBalance: kwBal,
                     debitDepreciationValue: totalDebit,
                     conductorCase: info.meterStatusCode || (latestReading.MeterStatusCode === '0' ? 'جيد' : (latestReading.MeterStatusCode || 'جيد')),
@@ -2660,6 +2662,78 @@ function findCachedMaasaraMatch(term) {
         );
     });
     return found || null;
+}
+
+let _tariffsMapCache = { ts: 0, byId: new Map(), byTypeId: new Map(), inFlight: null };
+const MAASARA_TARIFFS_TTL_MS = 60 * 60 * 1000;
+
+async function getMaasaraTariffsMap() {
+    if (_tariffsMapCache.byId.size > 0 && (Date.now() - _tariffsMapCache.ts) < MAASARA_TARIFFS_TTL_MS) {
+        return _tariffsMapCache;
+    }
+    if (_tariffsMapCache.inFlight) return await _tariffsMapCache.inFlight;
+
+    _tariffsMapCache.inFlight = (async () => {
+        try {
+            const res = await maasaraApi('POST', '/Tariff/GetAllTariffByTariffType', { Page: 1, ItemsPerPage: '200' }, { timeoutMs: 12000 });
+            const items = Array.isArray(res?.data?.Items) ? res.data.Items : [];
+            if (items.length > 0) {
+                const byId = new Map();
+                const byTypeId = new Map();
+                for (const t of items) {
+                    if (!t) continue;
+                    if (t.Id != null) byId.set(Number(t.Id), t);
+                    if (t.TariffTypeId != null) byTypeId.set(Number(t.TariffTypeId), t);
+                }
+                _tariffsMapCache = { ts: Date.now(), byId, byTypeId, inFlight: null };
+            }
+        } catch (e) {}
+        _tariffsMapCache.inFlight = null;
+        return _tariffsMapCache;
+    })();
+
+    return await _tariffsMapCache.inFlight;
+}
+
+/**
+ * Compute numeric electricity consumption slice (1..7) from Maasara TariffSteps + monthly consumption.
+ * Replaces raw latestReading.TariffId DB PK (e.g. 49/93) which was wrongly shown as slice number.
+ */
+function computeMaasaraSliceNumber(acc, latestReading, latestCons, tariffCache) {
+    const explicitSlice = latestReading?.SliceNo ?? latestReading?.CurrentSlice ?? latestReading?.SliceNumber;
+    if (explicitSlice != null && Number(explicitSlice) >= 1 && Number(explicitSlice) <= 10) {
+        return Number(explicitSlice);
+    }
+
+    const tariffObj = (acc?.Tariff && Array.isArray(acc.Tariff.TariffSteps) && acc.Tariff.TariffSteps.length > 0)
+        ? acc.Tariff
+        : (tariffCache?.byId?.get(Number(acc?.TariffId || acc?.Tariff?.Id || 0))
+            || tariffCache?.byTypeId?.get(Number(acc?.TariffTypeId || acc?.Tariff?.TariffTypeId || 0))
+            || tariffCache?.byId?.get(Number(latestReading?.TariffId || 0))
+            || null);
+
+    const rawSteps = Array.isArray(tariffObj?.TariffSteps) ? tariffObj.TariffSteps : [];
+    if (rawSteps.length === 0) {
+        return 1;
+    }
+
+    const steps = [...rawSteps].sort((a, b) => Number(a.From ?? 0) - Number(b.From ?? 0));
+    const monthlyKwh = Number(latestCons?.Value ?? 0);
+    if (!Number.isFinite(monthlyKwh) || monthlyKwh <= 0 || steps.length === 1) {
+        return 1;
+    }
+
+    for (let i = 0; i < steps.length; i++) {
+        const from = Number(steps[i].From ?? 0);
+        const to = Number(steps[i].To ?? 99999999);
+        if (monthlyKwh <= to && monthlyKwh >= from) {
+            return i + 1;
+        }
+        if (monthlyKwh < from) {
+            return Math.max(1, i + 1);
+        }
+    }
+    return steps.length;
 }
 
 function getMaasaraCustomersCached() {
