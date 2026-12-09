@@ -5798,7 +5798,7 @@ async function getCustomerServiceDataLive(idOrTerm) {
 
 async function readCardForCustomerServiceLive(options = {}) {
     try {
-        const cardRes = await readSmartCardLive({
+        const cardRes = await readCustomerCardLive({
             mode: 'charge',
             isCustomerInquiry: true,
             vendorCode: options?.vendorCode
