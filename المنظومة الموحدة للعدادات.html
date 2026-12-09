@@ -2954,9 +2954,18 @@
                         </span>
                         <h2 style="margin: 0; font-size: 1.4rem; font-weight: 800; color: #0f172a;">إدارة الموظفين والصلاحيات والأدوار (MEEDCO)</h2>
                     </div>
-                    <small style="color: #64748b; font-size: 0.9rem;">التحكم الكامل في حسابات الموظفين، إسناد الأدوار، شجرة الصلاحيات، وسجل تدقيق التغييرات</small>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <small style="color: #64748b; font-size: 0.9rem;">التحكم الكامل في حسابات الموظفين، إسناد الأدوار، شجرة الصلاحيات، وسجل تدقيق التغييرات</small>
+                        <span id="tech-meedco-sync-badge" style="padding: 3px 10px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;">جاري المزامنة مع MEEDCO...</span>
+                    </div>
                 </div>
-                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <button type="button" id="btn-sync-tech-meedco" class="btn" style="background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; font-weight: 700; padding: 8px 14px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                        <span>🔄 مزامنة حية</span>
+                    </button>
+                    <button type="button" id="btn-export-tech-excel" class="btn" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 700; padding: 8px 14px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                        <span>📥 تصدير Excel</span>
+                    </button>
                     <button type="button" id="btn-open-tech-staff-modal" class="btn" style="background: #0284c7; color: #fff; font-weight: 700; padding: 8px 18px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 4px rgba(2,132,199,0.3);">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span>إضافة موظف / مستخدم</span>
@@ -3022,27 +3031,49 @@
 
             <!-- TAB 1: Staff & Users List -->
             <div id="tab-content-tech-staff" class="tech-tab-pane" style="display: block;">
-                <!-- Filter Bar -->
-                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 1.25rem; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-                    <div style="flex: 1; min-width: 220px;">
-                        <input type="text" id="tech-search-input" class="form-control" placeholder="بحث بالاسم، اسم المستخدم، الرقم القومي أو الهاتف..." style="width: 100%; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem;">
+                <!-- Filter Bar (MEEDCO Cascading Filters) -->
+                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 1.25rem; display: flex; flex-direction: column; gap: 10px;">
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                        <div style="flex: 2; min-width: 220px;">
+                            <input type="text" id="tech-search-input" class="form-control" placeholder="بحث بالاسم، اسم المستخدم، الرقم القومي أو الهاتف..." style="width: 100%; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem;">
+                        </div>
+                        <div style="width: 170px;">
+                            <input type="text" id="tech-filter-national-id" maxlength="14" class="form-control" placeholder="الرقم القومي (14 رقم)..." style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; font-family: monospace;">
+                        </div>
+                        <div style="width: 170px;">
+                            <select id="tech-filter-role" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem;">
+                                <option value="">كل الأدوار</option>
+                            </select>
+                        </div>
+                        <div style="width: 135px;">
+                            <select id="tech-filter-status" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem;">
+                                <option value="">كل الحالات</option>
+                                <option value="active">نشط فقط</option>
+                                <option value="inactive">معطل فقط</option>
+                            </select>
+                        </div>
                     </div>
-                    <div style="width: 180px;">
-                        <select id="tech-filter-role" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem;">
-                            <option value="">كل الأدوار</option>
-                        </select>
-                    </div>
-                    <div style="width: 180px;">
-                        <select id="tech-filter-branch" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem;">
-                            <option value="">كل الإدارات والفروع</option>
-                        </select>
-                    </div>
-                    <div style="width: 140px;">
-                        <select id="tech-filter-status" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem;">
-                            <option value="">كل الحالات</option>
-                            <option value="active">نشط فقط</option>
-                            <option value="inactive">معطل فقط</option>
-                        </select>
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-top: 1px dashed #e2e8f0; padding-top: 10px;">
+                        <div style="min-width: 170px; flex: 1;">
+                            <select id="tech-filter-sector" class="form-control" style="width: 100%; padding: 7px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
+                                <option value="">كل القطاعات...</option>
+                            </select>
+                        </div>
+                        <div style="min-width: 180px; flex: 1;">
+                            <select id="tech-filter-pub-admin" class="form-control" style="width: 100%; padding: 7px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
+                                <option value="">كل الإدارات العامة...</option>
+                            </select>
+                        </div>
+                        <div style="min-width: 180px; flex: 1;">
+                            <select id="tech-filter-branch" class="form-control" style="width: 100%; padding: 7px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
+                                <option value="">كل الإدارات الفرعية / الهندسات...</option>
+                            </select>
+                        </div>
+                        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; font-weight: 600; color: #334155; cursor: pointer; padding: 0 6px;">
+                            <input type="checkbox" id="tech-filter-is-company" style="width: 16px; height: 16px; accent-color: #0284c7;">
+                            <span>على مستوى الشركة</span>
+                        </label>
+                        <button type="button" id="btn-reset-tech-filters" class="btn" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer;">إعادة تعيين</button>
                     </div>
                 </div>
 
@@ -3055,7 +3086,7 @@
                                 <th style="padding: 12px 16px;">اسم الدخول (Username)</th>
                                 <th style="padding: 12px 16px;">الرقم القومي / الهاتف</th>
                                 <th style="padding: 12px 16px;">الإدارة / الهندسة</th>
-                                <th style="padding: 12px 16px;">الدور الوظيفي</th>
+                                <th style="padding: 12px 16px;">الأدوار الوظيفية</th>
                                 <th style="padding: 12px 16px; text-align: center;">الحالة</th>
                                 <th style="padding: 12px 16px; text-align: center;">الإجراءات</th>
                             </tr>
@@ -3064,6 +3095,21 @@
                             <!-- Populated dynamically -->
                         </tbody>
                     </table>
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: #f8fafc; border-top: 1px solid #e2e8f0; flex-wrap: wrap; gap: 10px;">
+                        <div id="tech-staff-pagination-info" style="font-size: 0.85rem; color: #475569; font-weight: 600;">عرض 0 من 0 موظف</div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <label for="tech-staff-page-size" style="font-size: 0.82rem; color: #64748b;">عرض:</label>
+                            <select id="tech-staff-page-size" style="padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
+                                <option value="10">10</option>
+                                <option value="25" selected>25</option>
+                                <option value="50">50</option>
+                                <option value="500">الكل</option>
+                            </select>
+                            <button type="button" id="btn-tech-prev-page" class="btn" style="background: #fff; border: 1px solid #cbd5e1; padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 0.82rem;">السابق</button>
+                            <span id="tech-staff-page-label" style="font-size: 0.85rem; font-weight: 700; color: #0f172a;">1 / 1</span>
+                            <button type="button" id="btn-tech-next-page" class="btn" style="background: #fff; border: 1px solid #cbd5e1; padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 0.82rem;">التالي</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -3087,12 +3133,17 @@
                             <div>
                                 <h3 id="tech-active-role-title" style="margin: 0; font-size: 1.2rem; font-weight: 800; color: #0f172a;">صلاحيات الدور: مدير النظام</h3>
                                 <small id="tech-active-role-desc" style="color: #64748b;">تحكم كامل في كافة وظائف المنظومة والبطاقات والماليات</small>
+                                <span id="tech-role-active-perms-count" style="display: inline-block; margin-right: 8px; background: #e0f2fe; color: #0369a1; padding: 2px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: 700;">0 صلاحية</span>
                             </div>
-                            <div style="display: flex; gap: 8px;">
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                                 <button type="button" id="btn-select-all-tech-perms" class="btn" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 6px 14px; border-radius: 6px; font-weight: 600; font-size: 0.85rem; cursor: pointer;">تحديد الكل</button>
                                 <button type="button" id="btn-deselect-all-tech-perms" class="btn" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 6px 14px; border-radius: 6px; font-weight: 600; font-size: 0.85rem; cursor: pointer;">إلغاء التحديد</button>
                                 <button type="button" id="btn-save-role-perms" class="btn" style="background: #16a34a; color: #fff; border: none; padding: 6px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; box-shadow: 0 2px 4px rgba(22,163,74,0.3);">💾 حفظ الصلاحيات</button>
                             </div>
+                        </div>
+
+                        <div style="margin-bottom: 12px;">
+                            <input type="text" id="tech-perms-search-input" class="form-control" placeholder="ابحث في شجرة الصلاحيات بالاسم أو كود الصلاحية (مثال: Debts أو شحن)..." style="width: 100%; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem;">
                         </div>
 
                         <!-- Categorized Tree -->
@@ -10638,8 +10689,9 @@
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                     <div>
-                        <label style="display: block; font-weight: 700; margin-bottom: 4px; color: #334155; font-size: 0.85rem;">الدور الوظيفي (Role) <span style="color: red;">*</span></label>
-                        <select id="tech-staff-role-select" class="form-control" required style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 600;">
+                        <label style="display: block; font-weight: 700; margin-bottom: 4px; color: #334155; font-size: 0.85rem;">القطاع (MEEDCO)</label>
+                        <select id="tech-staff-sector-select" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
+                            <option value="">اختر القطاع...</option>
                         </select>
                     </div>
                     <div>
@@ -10651,22 +10703,48 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                     <div>
                         <label style="display: block; font-weight: 700; margin-bottom: 4px; color: #334155; font-size: 0.85rem;">الإدارة العامة</label>
-                        <input type="text" id="tech-staff-general-admin" class="form-control" placeholder="قطاع توزيع جنوب المنيا" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
+                        <select id="tech-staff-pubadmin-select" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 4px;">
+                            <option value="">اختر الإدارة العامة...</option>
+                        </select>
+                        <input type="text" id="tech-staff-general-admin" class="form-control" placeholder="أو اكتب الإدارة العامة..." style="width: 100%; padding: 6px 10px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.84rem;">
                     </div>
                     <div>
                         <label style="display: block; font-weight: 700; margin-bottom: 4px; color: #334155; font-size: 0.85rem;">الإدارة الفرعية / الهندسة</label>
-                        <input type="text" id="tech-staff-sub-admin" class="form-control" placeholder="هندسة ملوي" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
+                        <select id="tech-staff-subadmin-select" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 4px;">
+                            <option value="">اختر الإدارة الفرعية...</option>
+                        </select>
+                        <input type="text" id="tech-staff-sub-admin" class="form-control" placeholder="أو اكتب الإدارة الفرعية..." style="width: 100%; padding: 6px 10px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.84rem;">
                     </div>
                 </div>
 
-                <div style="display: flex; gap: 20px; align-items: center; background: #f8fafc; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center;">
+                    <div>
+                        <label style="display: block; font-weight: 700; margin-bottom: 4px; color: #334155; font-size: 0.85rem;">الدور الوظيفي الرئيسي (Role) <span style="color: red;">*</span></label>
+                        <select id="tech-staff-role-select" class="form-control" required style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 600;">
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; font-weight: 700; margin-bottom: 4px; color: #334155; font-size: 0.85rem;">نطاق المراقبة (عند التفعيل)</label>
+                        <select id="tech-staff-monitor-type" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
+                            <option value="0">غير مفعل</option>
+                            <option value="1">مراقبة كاملة على مستوى الشركة</option>
+                            <option value="2">مراقبة تقارير قطاع محدد</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 18px; align-items: center; flex-wrap: wrap; background: #f8fafc; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
                     <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; color: #334155;">
                         <input type="checkbox" id="tech-staff-is-active" checked style="width: 18px; height: 18px; accent-color: #16a34a;">
                         <span>تفعيل الحساب (Active)</span>
                     </label>
                     <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; color: #334155;">
+                        <input type="checkbox" id="tech-staff-is-company" style="width: 18px; height: 18px; accent-color: #7c3aed;">
+                        <span>على مستوى الشركة بالكامل (Is Company)</span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; color: #334155;">
                         <input type="checkbox" id="tech-staff-monitor-flag" style="width: 18px; height: 18px; accent-color: #0284c7;">
-                        <span>صلاحية مراقبة أداء الشركة والتقارير الوزارية</span>
+                        <span>صلاحية مراقبة أداء الشركة والتقارير</span>
                     </label>
                 </div>
 
@@ -10686,6 +10764,7 @@
                 <button type="button" class="close-modal" id="btn-close-tech-role-modal" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b;">&times;</button>
             </div>
             <form id="tech-role-form" style="display: flex; flex-direction: column; gap: 14px;">
+                <input type="hidden" id="tech-role-edit-id" value="">
                 <div>
                     <label style="display: block; font-weight: 700; margin-bottom: 4px; color: #334155; font-size: 0.85rem;">اسم الدور بالعربية <span style="color: red;">*</span></label>
                     <input type="text" id="tech-role-name-ar" class="form-control" required placeholder="مثال: مسؤول شحن كروت متقدم" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
@@ -10716,8 +10795,9 @@
                 </div>
                 <button type="button" class="close-modal" id="btn-close-tech-user-perms" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b;">&times;</button>
             </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: #f8fafc; padding: 8px 12px; border-radius: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: #f8fafc; padding: 8px 12px; border-radius: 8px; flex-wrap: wrap; gap: 8px;">
                 <span id="tech-user-perms-count-badge" style="font-weight: 700; color: #0284c7; font-size: 0.9rem;">0 صلاحية مفعلة</span>
+                <input type="text" id="tech-user-perms-search" placeholder="بحث في الصلاحيات..." style="flex: 1; min-width: 180px; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
                 <div style="display: flex; gap: 8px;">
                     <button type="button" id="btn-user-select-all-perms" class="btn" style="background: #fff; border: 1px solid #cbd5e1; padding: 4px 10px; border-radius: 4px; font-size: 0.8rem; cursor: pointer;">تحديد الكل</button>
                     <button type="button" id="btn-user-deselect-all-perms" class="btn" style="background: #fff; border: 1px solid #cbd5e1; padding: 4px 10px; border-radius: 4px; font-size: 0.8rem; cursor: pointer;">إلغاء التحديد</button>
@@ -10728,6 +10808,81 @@
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
                 <button type="button" class="btn close-modal" id="btn-cancel-tech-user-perms" style="background: #f1f5f9; color: #475569; padding: 8px 18px; border-radius: 8px; border: 1px solid #cbd5e1; font-weight: 600; cursor: pointer;">إلغاء</button>
                 <button type="button" id="btn-save-user-direct-perms" class="btn" style="background: #0284c7; color: #fff; padding: 8px 24px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer;">حفظ وتطبيق الصلاحيات</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Assign Roles to User (MEEDCO /users/assignroles) -->
+    <div id="modal-tech-assign-roles" class="modal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.7); z-index: 99999; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+        <div class="modal-content" style="background: #ffffff; border-radius: 14px; max-width: 560px; width: 92%; max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); padding: 24px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px;">
+                <div>
+                    <h3 style="margin: 0; font-size: 1.2rem; font-weight: 800; color: #0f172a;">تعيين الأدوار الوظيفية للمستخدم</h3>
+                    <small id="assign-roles-user-sub" style="color: #64748b;">اختر دوراً واحداً أو عدة أدوار لإسنادها للموظف</small>
+                </div>
+                <button type="button" id="btn-close-assign-roles" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b;">&times;</button>
+            </div>
+            <input type="hidden" id="assign-roles-user-id" value="">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; padding: 12px; border-radius: 8px; margin-bottom: 14px;">
+                <div><small style="color:#64748b;display:block;">الاسم:</small><strong id="assign-roles-user-name">-</strong></div>
+                <div><small style="color:#64748b;display:block;">اسم المستخدم:</small><strong id="assign-roles-username" style="font-family:monospace;color:#0284c7;">-</strong></div>
+            </div>
+            <div id="assign-roles-list-container" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; max-height: 45vh; overflow-y: auto;"></div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+                <button type="button" id="btn-cancel-assign-roles" class="btn secondary" style="padding: 8px 18px;">إلغاء</button>
+                <button type="button" id="btn-save-assign-roles" class="btn" style="background: #0284c7; color: #fff; padding: 8px 22px; font-weight: 700;">حفظ الأدوار المسندة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Change User Password (MEEDCO Admin Reset) -->
+    <div id="modal-tech-change-password" class="modal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.7); z-index: 99999; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+        <div class="modal-content" style="background: #ffffff; border-radius: 14px; max-width: 440px; width: 92%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); padding: 24px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px;">
+                <h3 style="margin: 0; font-size: 1.2rem; font-weight: 800; color: #0f172a;">تغيير كلمة المرور للمستخدم</h3>
+                <button type="button" id="btn-close-tech-cp" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b;">&times;</button>
+            </div>
+            <input type="hidden" id="cp-user-id" value="">
+            <div id="cp-user-label" style="background: #f0f9ff; color: #0369a1; padding: 10px 12px; border-radius: 8px; font-weight: 700; margin-bottom: 14px;">-</div>
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <div>
+                    <label style="display: block; font-weight: 700; margin-bottom: 4px; font-size: 0.85rem;">كلمة المرور الجديدة:</label>
+                    <input type="password" id="cp-new-password" class="form-control" placeholder="••••••••" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 700; margin-bottom: 4px; font-size: 0.85rem;">تأكيد كلمة المرور الجديدة:</label>
+                    <input type="password" id="cp-confirm-password" class="form-control" placeholder="••••••••" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
+                </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+                <button type="button" id="btn-cancel-tech-cp" class="btn secondary" style="padding: 8px 18px;">إلغاء</button>
+                <button type="button" id="btn-save-tech-cp" class="btn" style="background: #16a34a; color: #fff; padding: 8px 22px; font-weight: 700;">حفظ كلمة المرور</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Change User Log Level (MEEDCO UpdateLogLevel) -->
+    <div id="modal-tech-log-level" class="modal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.7); z-index: 99999; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+        <div class="modal-content" style="background: #ffffff; border-radius: 14px; max-width: 420px; width: 92%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); padding: 24px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px;">
+                <h3 style="margin: 0; font-size: 1.2rem; font-weight: 800; color: #0f172a;">تغيير مستوى المستخدم (Log Level)</h3>
+                <button type="button" id="btn-close-tech-ll" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b;">&times;</button>
+            </div>
+            <input type="hidden" id="ll-user-id" value="">
+            <div id="ll-user-label" style="background: #f8fafc; color: #334155; padding: 10px 12px; border-radius: 8px; font-weight: 700; margin-bottom: 14px;">-</div>
+            <div>
+                <label style="display: block; font-weight: 700; margin-bottom: 6px; font-size: 0.85rem;">المستوى (Log Level):</label>
+                <select id="ll-select" class="form-control" style="width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
+                    <option value="0">0 - Trace (تتبع تفصيلي)</option>
+                    <option value="1">1 - Debug (تشخيص)</option>
+                    <option value="2">2 - Information (معلومات قياسية)</option>
+                    <option value="3">3 - Warning (تحذيرات)</option>
+                    <option value="4">4 - Error (أخطاء فقط)</option>
+                </select>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+                <button type="button" id="btn-cancel-tech-ll" class="btn secondary" style="padding: 8px 18px;">إلغاء</button>
+                <button type="button" id="btn-save-tech-ll" class="btn" style="background: #0284c7; color: #fff; padding: 8px 22px; font-weight: 700;">حفظ المستوى</button>
             </div>
         </div>
     </div>

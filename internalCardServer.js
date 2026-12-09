@@ -846,6 +846,111 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            // 9B. MEEDCO Employees, Roles & Permissions Interactive APIs
+            if (pathname === '/api/staff/bootstrap') {
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getMeedcoUsersRolesBootstrapLive();
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/staff/state') {
+                const unifiedClient = require('./unifiedCardClient');
+                if (req.method === 'POST') {
+                    const body = await getBody();
+                    const saved = unifiedClient.saveStaffRolesStore(body || {});
+                    res.writeHead(200);
+                    res.end(JSON.stringify(saved));
+                    return;
+                }
+                const store = unifiedClient.loadStaffRolesStore();
+                res.writeHead(200);
+                res.end(JSON.stringify({ success: true, ...store }));
+                return;
+            }
+
+            if (pathname.startsWith('/api/staff/user/')) {
+                const userId = decodeURIComponent(pathname.slice('/api/staff/user/'.length));
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getMeedcoUserByIdLive(userId);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/staff/save-user' && req.method === 'POST') {
+                const unifiedClient = require('./unifiedCardClient');
+                const body = await getBody();
+                const result = await unifiedClient.saveMeedcoUserLive(body || {});
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/staff/delete-user' && req.method === 'POST') {
+                const unifiedClient = require('./unifiedCardClient');
+                const body = await getBody();
+                const result = await unifiedClient.deleteMeedcoUserLive(body?.id);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/staff/assign-roles' && req.method === 'POST') {
+                const unifiedClient = require('./unifiedCardClient');
+                const body = await getBody();
+                const result = await unifiedClient.assignMeedcoUserRolesLive(body?.userId, body?.rolesIds || []);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/staff/change-password' && req.method === 'POST') {
+                const unifiedClient = require('./unifiedCardClient');
+                const body = await getBody();
+                const result = await unifiedClient.changeMeedcoUserPasswordLive(body?.userId, body?.newPassword, body?.confirmNewPassword);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/staff/update-log-level' && req.method === 'POST') {
+                const unifiedClient = require('./unifiedCardClient');
+                const body = await getBody();
+                const result = await unifiedClient.updateMeedcoUserLogLevelLive(body?.id, body?.logLevel);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname.startsWith('/api/staff/role/')) {
+                const roleId = decodeURIComponent(pathname.slice('/api/staff/role/'.length));
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getMeedcoRoleDetailsLive(roleId);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/staff/save-role' && req.method === 'POST') {
+                const unifiedClient = require('./unifiedCardClient');
+                const body = await getBody();
+                const result = await unifiedClient.saveMeedcoRoleLive(body || {});
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/staff/delete-role' && req.method === 'POST') {
+                const unifiedClient = require('./unifiedCardClient');
+                const body = await getBody();
+                const result = await unifiedClient.deleteMeedcoRoleLive(body?.id);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
             // 10. Debts & Fees APIs
             if (pathname === '/api/debts') {
                 const store = getDebtsStore();
