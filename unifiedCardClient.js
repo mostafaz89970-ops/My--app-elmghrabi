@@ -600,9 +600,12 @@ async function getMeedcoStatus() {
     let roleInfo = '';
     let validTo = cfg.lastLogin || null;
 
+    let userId = null;
+
     if (token) {
         const payload = parseJwtClaims(token);
         if (payload) {
+            userId = payload.u || payload.sub || null;
             userInfo = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || cfg.username;
             roleInfo = payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || '';
             const exp = payload.exp ? new Date(payload.exp * 1000) : null;
@@ -613,6 +616,7 @@ async function getMeedcoStatus() {
 
     return {
         connected: Boolean(token && isLiveValid),
+        userId,
         user: userInfo,
         role: roleInfo,
         sessionSource: (token && isLiveValid) ? (activeTokenSource || 'app') : 'none',
@@ -5021,6 +5025,45 @@ async function getMeedcoUserByIdLive(userId) {
     };
 }
 
+function buildMeedcoWriteOutcome(res, successDefaultMsg) {
+    if (res && (res.status === 200 || res.status === 201 || res.status === 202)) {
+        return {
+            success: true,
+            syncedWithMeedco: true,
+            remoteSynced: true,
+            roleUnauthorized: false,
+            savedLocally: true,
+            data: res.data || null,
+            message: res.message || successDefaultMsg
+        };
+    }
+    const roleUnauthorized = Boolean(res?.roleUnauthorized || res?.status === 401);
+    const valList = Array.isArray(res?.data) ? res.data.map(String).filter(Boolean) : [];
+    const extracted = extractMeedcoErrorMessage(res, '') || valList.join(' | ');
+    if (res && res.status === 400 && extracted) {
+        return {
+            success: false,
+            status: 400,
+            syncedWithMeedco: false,
+            remoteSynced: false,
+            roleUnauthorized: false,
+            validationErrors: valList,
+            message: extracted
+        };
+    }
+    return {
+        success: true,
+        syncedWithMeedco: false,
+        remoteSynced: false,
+        roleUnauthorized,
+        savedLocally: true,
+        data: null,
+        message: extracted || (roleUnauthorized
+            ? 'حساب MEEDCO المتصل حالياً لا يملك صلاحية تنفيذ هذا التعديل في التطبيق الأساسي (401).'
+            : 'تم الحفظ في المنظومة المحلية')
+    };
+}
+
 async function saveMeedcoUserLive(payload = {}) {
     const isEdit = Boolean(payload.id && !String(payload.id).startsWith('staff-'));
     const meedcoBody = {
@@ -5042,103 +5085,88 @@ async function saveMeedcoUserLive(payload = {}) {
         ...(isEdit ? {} : { password: payload.password || '', confirmPassword: payload.confirmPassword || payload.password || '' })
     };
 
-    let syncedWithMeedco = false;
-    let roleUnauthorized = false;
-    let meedcoMessage = '';
-    let meedcoData = null;
-
-    if (getActiveAuthToken()) {
-        const res = await apiMeedcoRequest(isEdit ? '/Users/Update' : '/Users/Add', isEdit ? 'PUT' : 'POST', meedcoBody).catch(() => null);
-        if (res && (res.status === 200 || res.status === 201 || res.status === 202)) {
-            syncedWithMeedco = true;
-            meedcoData = res.data || null;
-            meedcoMessage = res.message || 'تم حفظ الموظف في MEEDCO بنجاح';
-        } else {
-            roleUnauthorized = Boolean(res?.roleUnauthorized || res?.status === 401);
-            meedcoMessage = extractMeedcoErrorMessage(res, '');
-            if (res && res.status === 400 && meedcoMessage) {
-                return { success: false, syncedWithMeedco: false, status: 400, message: meedcoMessage };
-            }
-        }
+    if (!getActiveAuthToken()) {
+        return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true, data: null, message: 'تم الحفظ في المنظومة المحلية بنجاح' };
     }
 
-    return {
-        success: true,
-        syncedWithMeedco,
-        roleUnauthorized,
-        savedLocally: true,
-        data: meedcoData,
-        message: syncedWithMeedco ? meedcoMessage : 'تم الحفظ في المنظومة المحلية بنجاح'
-    };
+    const res = await apiMeedcoRequest(isEdit ? '/Users/Update' : '/Users/Add', isEdit ? 'PUT' : 'POST', meedcoBody).catch(() => null);
+    const outcome = buildMeedcoWriteOutcome(res, 'تم حفظ الموظف في MEEDCO بنجاح');
+    if (outcome.syncedWithMeedco) {
+        const targetId = isEdit ? payload.id : (outcome.data?.id || outcome.data?.data?.id);
+        if (targetId) {
+            await fetchAndCacheSingleUser(targetId).catch(() => null);
+            flushUsersDirectoryCache(true);
+        }
+    }
+    return outcome;
 }
 
 async function deleteMeedcoUserLive(userId) {
-    let syncedWithMeedco = false;
-    let roleUnauthorized = false;
-    if (getActiveAuthToken() && userId && !String(userId).startsWith('staff-')) {
-        const res = await apiMeedcoRequest('/Users/Delete/' + encodeURIComponent(userId), 'DELETE').catch(() => null);
-        if (res && (res.status === 200 || res.status === 201 || res.status === 202)) {
-            syncedWithMeedco = true;
-        } else {
-            roleUnauthorized = Boolean(res?.roleUnauthorized || res?.status === 401);
+    if (!getActiveAuthToken() || !userId || String(userId).startsWith('staff-')) {
+        return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true };
+    }
+    const res = await apiMeedcoRequest('/Users/Delete/' + encodeURIComponent(userId), 'DELETE').catch(() => null);
+    const outcome = buildMeedcoWriteOutcome(res, 'تم حذف الموظف من MEEDCO بنجاح');
+    if (outcome.syncedWithMeedco) {
+        const cache = ensureUsersCacheLoaded();
+        if (cache[userId]) {
+            delete cache[userId];
+            flushUsersDirectoryCache(true);
         }
     }
-    return { success: true, syncedWithMeedco, roleUnauthorized, savedLocally: true };
+    return outcome;
 }
 
 async function assignMeedcoUserRolesLive(userId, rolesIds = []) {
-    let syncedWithMeedco = false;
-    let roleUnauthorized = false;
-    let meedcoMessage = '';
-    if (getActiveAuthToken() && userId && !String(userId).startsWith('staff-')) {
-        const res = await apiMeedcoRequest('/Users/AssignRoles', 'POST', { userId, rolesIds }).catch(() => null);
-        if (res && (res.status === 200 || res.status === 201 || res.status === 202)) {
-            syncedWithMeedco = true;
-            meedcoMessage = res.message || '';
-        } else {
-            roleUnauthorized = Boolean(res?.roleUnauthorized || res?.status === 401);
-            meedcoMessage = extractMeedcoErrorMessage(res, '');
-        }
+    if (!getActiveAuthToken() || !userId || String(userId).startsWith('staff-')) {
+        return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true };
     }
-    return { success: true, syncedWithMeedco, roleUnauthorized, savedLocally: true, message: meedcoMessage };
+    const res = await apiMeedcoRequest('/Users/AssignRoles', 'POST', { userId, rolesIds }).catch(() => null);
+    const outcome = buildMeedcoWriteOutcome(res, 'تم حفظ أدوار الموظف في MEEDCO بنجاح');
+    if (outcome.syncedWithMeedco) {
+        await fetchAndCacheSingleUser(userId).catch(() => null);
+        flushUsersDirectoryCache(true);
+    }
+    return outcome;
 }
 
-async function changeMeedcoUserPasswordLive(userId, newPassword, confirmNewPassword) {
-    let syncedWithMeedco = false;
-    let roleUnauthorized = false;
-    let meedcoMessage = '';
-    if (getActiveAuthToken() && userId && !String(userId).startsWith('staff-')) {
-        const res = await apiMeedcoRequest('/Users/ChangePassworForAdmin', 'POST', {
+async function changeMeedcoUserPasswordLive(userId, newPassword, confirmNewPassword, oldPassword = '') {
+    const token = getActiveAuthToken();
+    if (!token || !userId || String(userId).startsWith('staff-')) {
+        return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true, message: 'تم الحفظ في المنظومة المحلية' };
+    }
+    const currentUserId = parseJwtClaims(token)?.u || '';
+    const isSelfUser = Boolean(currentUserId && String(userId).toLowerCase() === String(currentUserId).toLowerCase());
+
+    if (isSelfUser && oldPassword) {
+        const selfRes = await apiMeedcoRequest('/Users/ChangePassword', 'POST', {
             userId,
+            oldPassword,
             newPassword,
             confirmNewPassword: confirmNewPassword || newPassword
         }).catch(() => null);
-        if (res && (res.status === 200 || res.status === 201)) {
-            syncedWithMeedco = true;
-            meedcoMessage = res.message || 'تم تغيير كلمة المرور في MEEDCO بنجاح';
-        } else {
-            roleUnauthorized = Boolean(res?.roleUnauthorized || res?.status === 401);
-            meedcoMessage = extractMeedcoErrorMessage(res, '');
-            if (res && res.status === 400 && meedcoMessage) {
-                return { success: false, status: 400, syncedWithMeedco: false, message: meedcoMessage };
-            }
-        }
+        return buildMeedcoWriteOutcome(selfRes, 'تم تغيير كلمة مرورك في MEEDCO بنجاح');
     }
-    return { success: true, syncedWithMeedco, roleUnauthorized, savedLocally: true, message: meedcoMessage };
+
+    const adminRes = await apiMeedcoRequest('/Users/ChangePassworForAdmin', 'POST', {
+        userId,
+        newPassword,
+        confirmNewPassword: confirmNewPassword || newPassword
+    }).catch(() => null);
+    return buildMeedcoWriteOutcome(adminRes, 'تم تغيير كلمة المرور في MEEDCO بنجاح');
 }
 
 async function updateMeedcoUserLogLevelLive(id, logLevel) {
-    let syncedWithMeedco = false;
-    let roleUnauthorized = false;
-    if (getActiveAuthToken() && id && !String(id).startsWith('staff-')) {
-        const res = await apiMeedcoRequest('/Users/UpdateLogLevel', 'POST', { id, logLevel: Number(logLevel) }).catch(() => null);
-        if (res && (res.status === 200 || res.status === 201)) {
-            syncedWithMeedco = true;
-        } else {
-            roleUnauthorized = Boolean(res?.roleUnauthorized || res?.status === 401);
-        }
+    if (!getActiveAuthToken() || !id || String(id).startsWith('staff-')) {
+        return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true };
     }
-    return { success: true, syncedWithMeedco, roleUnauthorized, savedLocally: true };
+    const res = await apiMeedcoRequest('/Users/UpdateLogLevel', 'POST', { id, logLevel: Number(logLevel) }).catch(() => null);
+    const outcome = buildMeedcoWriteOutcome(res, 'تم تحديث مستوى السجل في MEEDCO بنجاح');
+    if (outcome.syncedWithMeedco) {
+        await fetchAndCacheSingleUser(id).catch(() => null);
+        flushUsersDirectoryCache(true);
+    }
+    return outcome;
 }
 
 async function getMeedcoRoleDetailsLive(roleId) {
@@ -5153,37 +5181,19 @@ async function getMeedcoRoleDetailsLive(roleId) {
 
 async function saveMeedcoRoleLive(payload = {}) {
     const isEdit = Boolean(payload.id && !String(payload.id).startsWith('role-'));
-    let syncedWithMeedco = false;
-    let roleUnauthorized = false;
-    let meedcoMessage = '';
-    let meedcoData = null;
-
-    if (getActiveAuthToken()) {
-        const res = await apiMeedcoRequest(isEdit ? '/Roles/Update' : '/Roles/Add', isEdit ? 'PUT' : 'POST', payload).catch(() => null);
-        if (res && (res.status === 200 || res.status === 201 || res.status === 202)) {
-            syncedWithMeedco = true;
-            meedcoData = res.data || null;
-            meedcoMessage = res.message || '';
-        } else {
-            roleUnauthorized = Boolean(res?.roleUnauthorized || res?.status === 401);
-            meedcoMessage = extractMeedcoErrorMessage(res, '');
-        }
+    if (!getActiveAuthToken()) {
+        return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true, data: null, message: '' };
     }
-    return { success: true, syncedWithMeedco, roleUnauthorized, savedLocally: true, data: meedcoData, message: meedcoMessage };
+    const res = await apiMeedcoRequest(isEdit ? '/Roles/Update' : '/Roles/Add', isEdit ? 'PUT' : 'POST', payload).catch(() => null);
+    return buildMeedcoWriteOutcome(res, 'تم حفظ الدور وصلاحياته في MEEDCO بنجاح');
 }
 
 async function deleteMeedcoRoleLive(roleId) {
-    let syncedWithMeedco = false;
-    let roleUnauthorized = false;
-    if (getActiveAuthToken() && roleId && !String(roleId).startsWith('role-')) {
-        const res = await apiMeedcoRequest('/Roles/Delete/' + encodeURIComponent(roleId), 'DELETE').catch(() => null);
-        if (res && (res.status === 200 || res.status === 201 || res.status === 202)) {
-            syncedWithMeedco = true;
-        } else {
-            roleUnauthorized = Boolean(res?.roleUnauthorized || res?.status === 401);
-        }
+    if (!getActiveAuthToken() || !roleId || String(roleId).startsWith('role-')) {
+        return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true };
     }
-    return { success: true, syncedWithMeedco, roleUnauthorized, savedLocally: true };
+    const res = await apiMeedcoRequest('/Roles/Delete/' + encodeURIComponent(roleId), 'DELETE').catch(() => null);
+    return buildMeedcoWriteOutcome(res, 'تم حذف الدور من MEEDCO بنجاح');
 }
 
 module.exports = {

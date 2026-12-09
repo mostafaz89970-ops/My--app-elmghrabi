@@ -71465,7 +71465,40 @@ if (document.readyState === 'loading') {
     let techHydrationState: { inProgress: boolean; total: number; hydrated: number } = { inProgress: false, total: 0, hydrated: 0 };
     let techHydrationPollTimer: any = null;
     let pendingVisibleHydrateKey = '';
-    let activeUserDirectPermsIsLiveExact = false;
+    let techActiveSessionUserId = '';
+    let techActiveSessionUserName = '';
+
+    const interpretMeedcoWriteResult = (apiRes: any, actionLabel: string) => {
+        if (apiRes && apiRes.success === false) {
+            return {
+                aborted: true,
+                synced: false,
+                unauthorized: false,
+                remoteMsg: '',
+                errorMsg: apiRes.message || `رفض خادم MEEDCO تنفيذ (${actionLabel}).`
+            };
+        }
+        if (apiRes && (apiRes.syncedWithMeedco || apiRes.remoteSynced)) {
+            return {
+                aborted: false,
+                synced: true,
+                unauthorized: false,
+                remoteMsg: ' (تم التحديث في التطبيق الأساسي MEEDCO)',
+                errorMsg: ''
+            };
+        }
+        if (apiRes && apiRes.roleUnauthorized) {
+            const who = techActiveSessionUserName ? `"${techActiveSessionUserName}"` : 'الحالي';
+            return {
+                aborted: false,
+                synced: false,
+                unauthorized: true,
+                remoteMsg: ' (محلياً فقط — 401 في MEEDCO)',
+                errorMsg: `تم الحفظ محلياً فقط، لكن حساب MEEDCO المتصل (${who}) لا يملك صلاحية (${actionLabel}) في التطبيق الأساسي (401). اضغط «تغيير حساب MEEDCO / الدخول كمدير» للتسجيل بحساب مدير نظام.`
+            };
+        }
+        return { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
+    };
 
     const LOG_LEVEL_LABELS: Record<number, string> = {
         0: 'Trace',
@@ -71979,6 +72012,8 @@ if (document.readyState === 'loading') {
             }
 
             techHasAdminAccess = Boolean(res.hasAdminAccess);
+            techActiveSessionUserId = String(res.activeUser?.userId || '').trim();
+            techActiveSessionUserName = String(res.activeUser?.user || '').trim();
             if (Array.isArray(res.livePermissions) && res.livePermissions.length > 0) {
                 techMeedcoLivePerms = res.livePermissions;
             }
@@ -73196,12 +73231,14 @@ if (document.readyState === 'loading') {
         const staff = meedcoStaffList.find(s => s.id === staffId);
         if (!staff) return;
 
+        const prevActive = staff.isActive;
         const nextActive = !staff.isActive;
         staff.isActive = nextActive;
 
-        if (isMeedcoUuid(staffId) && techHasAdminAccess) {
+        let out = { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
+        if (isMeedcoUuid(staffId)) {
             try {
-                await fetch('http://127.0.0.1:5002/api/staff/save-user', {
+                const apiRes = await fetch('http://127.0.0.1:5002/api/staff/save-user', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -73214,22 +73251,30 @@ if (document.readyState === 'loading') {
                         nationalId: staff.nationalId,
                         isActive: nextActive,
                         isCompany: !!staff.isCompany,
-                        sectorIds: staff.sectorId ? [staff.sectorId] : [],
-                        publicAdministrationIds: staff.publicAdminId ? [staff.publicAdminId] : [],
-                        subAdministrationIds: staff.subAdminId ? [staff.subAdminId] : [],
+                        sectorIds: (staff.sectorIds && staff.sectorIds.length > 0) ? staff.sectorIds : (staff.sectorId ? [staff.sectorId] : []),
+                        publicAdministrationIds: (staff.publicAdminIds && staff.publicAdminIds.length > 0) ? staff.publicAdminIds : (staff.publicAdminId ? [staff.publicAdminId] : []),
+                        subAdministrationIds: (staff.subAdminIds && staff.subAdminIds.length > 0) ? staff.subAdminIds : (staff.subAdminId ? [staff.subAdminId] : []),
                         rolesIds: staff.rolesIds && staff.rolesIds.length > 0 ? staff.rolesIds : (staff.roleId ? [staff.roleId] : []),
                         hasAuthorityToMonitorCompanyFlag: !!staff.hasAuthorityToMonitorCompanyFlag,
                         authorityToMonitorCompanyType: staff.authorityToMonitorCompanyType ?? 0
                     })
-                });
+                }).then(r => r.ok ? r.json() : null);
+                out = interpretMeedcoWriteResult(apiRes, nextActive ? 'تفعيل المستخدم' : 'تعطيل المستخدم');
             } catch (_) {}
         }
 
+        if (out.aborted) {
+            staff.isActive = prevActive;
+            showToast(out.errorMsg, 'error');
+            return;
+        }
+
         const actionText = nextActive ? 'تفعيل حساب موظف' : 'تعطيل حساب موظف';
-        recordStaffAudit(actionText, staff.nameAr, `تم تغيير حالة الموظف ${staff.nameAr} (${staff.username}) إلى ${nextActive ? 'نشط' : 'معطل'}`);
+        recordStaffAudit(actionText, staff.nameAr, `تم تغيير حالة الموظف ${staff.nameAr} (${staff.username}) إلى ${nextActive ? 'نشط' : 'معطل'}${out.remoteMsg}`);
         updateTechniciansKPIs();
         renderStaffTable();
-        showToast(`تم ${nextActive ? 'تفعيل' : 'تعطيل'} حساب الموظف بنجاح!`, 'success');
+        if (out.unauthorized) showToast(out.errorMsg, 'error');
+        else showToast(`تم ${nextActive ? 'تفعيل' : 'تعطيل'} حساب الموظف بنجاح${out.remoteMsg}!`, 'success');
     };
 
     const deleteStaffMember = async (staffId: string) => {
@@ -73238,23 +73283,29 @@ if (document.readyState === 'loading') {
 
         if (!confirm(`هل أنت متأكد من حذف الموظف "${staff.nameAr}" نهائياً من المنظومة؟`)) return;
 
-        let remoteMessage = '';
+        let out = { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
         try {
             const res = await fetch('http://127.0.0.1:5002/api/staff/delete-user', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: staffId })
             }).then(r => r.ok ? r.json() : null);
-            if (res?.remoteSynced) remoteMessage = ' (ومزامنة الحذف مع MEEDCO)';
+            out = interpretMeedcoWriteResult(res, 'حذف المستخدم');
         } catch (_) {}
 
+        if (out.aborted) {
+            showToast(out.errorMsg, 'error');
+            return;
+        }
+
         meedcoStaffList = meedcoStaffList.filter(s => s.id !== staffId);
-        recordStaffAudit('حذف موظف', staff.nameAr, `تم حذف الموظف ${staff.nameAr} (${staff.username}) من قاعدة البيانات${remoteMessage}`);
+        recordStaffAudit('حذف موظف', staff.nameAr, `تم حذف الموظف ${staff.nameAr} (${staff.username}) من قاعدة البيانات${out.remoteMsg}`);
 
         updateTechniciansKPIs();
         renderStaffTable();
         populateStaffRoleDropdowns();
-        showToast(`تم حذف الموظف بنجاح${remoteMessage}!`, 'success');
+        if (out.unauthorized) showToast(out.errorMsg, 'error');
+        else showToast(`تم حذف الموظف بنجاح${out.remoteMsg}!`, 'success');
     };
 
     const openAssignRolesModal = async (staffId: string) => {
@@ -73314,13 +73365,40 @@ if (document.readyState === 'loading') {
         const modal = document.getElementById('modal-tech-change-password');
         const idInp = document.getElementById('cp-user-id') as HTMLInputElement | null;
         const labelEl = document.getElementById('cp-user-label');
+        const noticeEl = document.getElementById('cp-auth-notice');
+        const oldRow = document.getElementById('cp-old-password-row');
+        const oldInp = document.getElementById('cp-old-password') as HTMLInputElement | null;
         const npInp = document.getElementById('cp-new-password') as HTMLInputElement | null;
         const cpInp = document.getElementById('cp-confirm-password') as HTMLInputElement | null;
 
+        const isSelfUser = Boolean(
+            (techActiveSessionUserId && String(staffId).toLowerCase() === techActiveSessionUserId.toLowerCase()) ||
+            (techActiveSessionUserName && staff.nameAr.trim() === techActiveSessionUserName.trim())
+        );
+
         if (idInp) idInp.value = staffId;
         if (labelEl) labelEl.textContent = `${staff.nameAr} (${staff.username})`;
+        if (oldRow) oldRow.style.display = isSelfUser ? 'block' : 'none';
+        if (oldInp) oldInp.value = '';
         if (npInp) npInp.value = '';
         if (cpInp) cpInp.value = '';
+
+        if (noticeEl) {
+            noticeEl.style.display = 'block';
+            if (isSelfUser) {
+                noticeEl.style.background = '#dcfce7';
+                noticeEl.style.color = '#166534';
+                noticeEl.textContent = '✅ هذا حسابك النشط في MEEDCO — سيتم تطبيق كلمة المرور الجديدة مباشرة في التطبيق الأساسي عند إدخال كلمة المرور الحالية.';
+            } else if (techHasAdminAccess) {
+                noticeEl.style.background = '#dcfce7';
+                noticeEl.style.color = '#166534';
+                noticeEl.textContent = '✅ حسابك يملك صلاحيات مدير النظام — سيتم تحديث كلمة مرور هذا الموظف مباشرة في MEEDCO.';
+            } else {
+                noticeEl.style.background = '#fef3c7';
+                noticeEl.style.color = '#92400e';
+                noticeEl.textContent = `⚠️ تنبيه: الحساب النشط (${techActiveSessionUserName || 'موظف شحن'}) لا يملك صلاحية ChangePassworForAdmin في MEEDCO لتعديل كلمة مرور موظف آخر. لتنفيذ التغيير في التطبيق الأساسي يُرجى الدخول بحساب مدير نظام.`;
+            }
+        }
         if (modal) modal.style.display = 'flex';
     };
 
@@ -73377,27 +73455,33 @@ if (document.readyState === 'loading') {
         }
         if (!confirm(`هل أنت متأكد من حذف الدور الوظيفي "${role.nameAr}"؟`)) return;
 
-        let remoteMsg = '';
+        let out = { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
         try {
             const res = await fetch('http://127.0.0.1:5002/api/staff/delete-role', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: roleId })
             }).then(r => r.ok ? r.json() : null);
-            if (res?.remoteSynced) remoteMsg = ' (ومزامنة الحذف مع MEEDCO)';
+            out = interpretMeedcoWriteResult(res, 'حذف الدور الوظيفي');
         } catch (_) {}
+
+        if (out.aborted) {
+            showToast(out.errorMsg, 'error');
+            return;
+        }
 
         meedcoRolesList = meedcoRolesList.filter(r => r.id !== roleId);
         if (activeSelectedRoleId === roleId && meedcoRolesList.length > 0) {
             activeSelectedRoleId = meedcoRolesList[0].id;
         }
 
-        recordStaffAudit('حذف دور وظيفي', role.nameAr, `تم حذف الدور الوظيفي "${role.nameAr}"${remoteMsg}`);
+        recordStaffAudit('حذف دور وظيفي', role.nameAr, `تم حذف الدور الوظيفي "${role.nameAr}"${out.remoteMsg}`);
         updateTechniciansKPIs();
         renderRolesCards();
         renderPermissionsTreeForActiveRole();
         populateStaffRoleDropdowns();
-        showToast(`تم حذف الدور الوظيفي بنجاح${remoteMsg}!`, 'success');
+        if (out.unauthorized) showToast(out.errorMsg, 'error');
+        else showToast(`تم حذف الدور الوظيفي بنجاح${out.remoteMsg}!`, 'success');
     };
 
     const renderUserDirectPermsTree = () => {
@@ -73863,8 +73947,11 @@ if (document.readyState === 'loading') {
             }
         });
 
-        // MEEDCO Live Sync & Excel Export
+        // MEEDCO Live Sync, Gateway Account Switch & Excel Export
         document.getElementById('btn-sync-tech-meedco')?.addEventListener('click', () => syncStaffAndRolesFromMeedco(true));
+        document.getElementById('btn-tech-switch-admin-gw')?.addEventListener('click', () => {
+            document.getElementById('btn-meedco-gateway')?.click();
+        });
         document.getElementById('btn-export-tech-excel')?.addEventListener('click', () => exportStaffExcel());
 
         // Modal Staff Dynamic Hierarchy & Checkboxes
@@ -73959,7 +74046,7 @@ if (document.readyState === 'loading') {
             const roleName = roleObj ? roleObj.nameAr : 'موظف شحن';
 
             let remoteId = editId;
-            let remoteMsg = '';
+            let out = { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
             try {
                 const payload: any = {
                     id: editId || undefined,
@@ -73988,12 +74075,18 @@ if (document.readyState === 'loading') {
                     body: JSON.stringify(payload)
                 }).then(r => r.ok ? r.json() : null);
 
-                if (apiRes?.remoteSynced) {
-                    remoteMsg = ' (تمت المزامنة الحية مع MEEDCO)';
-                    const returnedId = apiRes.data?.data?.id || apiRes.data?.id;
+                out = interpretMeedcoWriteResult(apiRes, editId ? 'تعديل بيانات المستخدم' : 'إضافة مستخدم جديد');
+                if (out.synced) {
+                    const returnedId = apiRes?.data?.data?.id || apiRes?.data?.id;
                     if (!editId && returnedId) remoteId = String(returnedId);
                 }
             } catch (_) {}
+
+            if (out.aborted) {
+                showToast(out.errorMsg, 'error');
+                return;
+            }
+            const remoteMsg = out.remoteMsg;
 
             if (editId) {
                 const s = meedcoStaffList.find(item => item.id === editId);
@@ -74026,7 +74119,8 @@ if (document.readyState === 'loading') {
                     if (password) s.password = password;
 
                     recordStaffAudit('تعديل بيانات موظف', nameAr, `تم تحديث بيانات الموظف ${nameAr} (${username}) وتحديث الدور إلى ${roleName}${remoteMsg}`);
-                    showToast(`تم تحديث بيانات الموظف بنجاح${remoteMsg}!`, 'success');
+                    if (out.unauthorized) showToast(out.errorMsg, 'error');
+                    else showToast(`تم تحديث بيانات الموظف بنجاح${remoteMsg}!`, 'success');
                 }
             } else {
                 const newStaff: StaffMember = {
@@ -74062,7 +74156,8 @@ if (document.readyState === 'loading') {
                 };
                 meedcoStaffList.push(newStaff);
                 recordStaffAudit('إضافة موظف جديد', nameAr, `تم إنشاء حساب الموظف ${nameAr} باسم مستخدم ${username} وإسناد دور ${roleName}${remoteMsg}`);
-                showToast(`تمت إضافة الموظف الجديد بنجاح${remoteMsg}!`, 'success');
+                if (out.unauthorized) showToast(out.errorMsg, 'error');
+                else showToast(`تمت إضافة الموظف الجديد بنجاح${remoteMsg}!`, 'success');
             }
 
             const m = document.getElementById('modal-tech-staff-form');
@@ -74104,7 +74199,7 @@ if (document.readyState === 'loading') {
             ];
 
             let remoteId = editRoleId;
-            let remoteMsg = '';
+            let out = { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
             try {
                 const apiRes = await fetch('http://127.0.0.1:5002/api/staff/save-role', {
                     method: 'POST',
@@ -74118,12 +74213,18 @@ if (document.readyState === 'loading') {
                     })
                 }).then(r => r.ok ? r.json() : null);
 
-                if (apiRes?.remoteSynced) {
-                    remoteMsg = ' (تمت المزامنة مع MEEDCO)';
-                    const retId = apiRes.data?.data?.id || apiRes.data?.id;
+                out = interpretMeedcoWriteResult(apiRes, editRoleId ? 'تعديل الدور الوظيفي' : 'إنشاء دور وظيفي');
+                if (out.synced) {
+                    const retId = apiRes?.data?.data?.id || apiRes?.data?.id;
                     if (!editRoleId && retId) remoteId = String(retId);
                 }
             } catch (_) {}
+
+            if (out.aborted) {
+                showToast(out.errorMsg, 'error');
+                return;
+            }
+            const remoteMsg = out.remoteMsg;
 
             if (existingRole) {
                 existingRole.nameAr = nameAr;
@@ -74134,7 +74235,8 @@ if (document.readyState === 'loading') {
                 });
                 recordStaffAudit('تعديل دور وظيفي', nameAr, `تم تعديل الدور "${nameAr}"${remoteMsg}`);
                 activeSelectedRoleId = existingRole.id;
-                showToast(`تم تعديل الدور "${nameAr}" بنجاح${remoteMsg}!`, 'success');
+                if (out.unauthorized) showToast(out.errorMsg, 'error');
+                else showToast(`تم تعديل الدور "${nameAr}" بنجاح${remoteMsg}!`, 'success');
             } else {
                 const newRole: StaffRole = {
                     id: remoteId || ('role-' + Date.now()),
@@ -74146,7 +74248,8 @@ if (document.readyState === 'loading') {
                 meedcoRolesList.push(newRole);
                 activeSelectedRoleId = newRole.id;
                 recordStaffAudit('إنشاء دور وظيفي جديد', nameAr, `تم إنشاء دور جديد: "${nameAr}"${remoteMsg}`);
-                showToast(`تم إنشاء الدور الوظيفي بنجاح${remoteMsg}!`, 'success');
+                if (out.unauthorized) showToast(out.errorMsg, 'error');
+                else showToast(`تم إنشاء الدور الوظيفي بنجاح${remoteMsg}!`, 'success');
             }
 
             updateTechniciansKPIs();
@@ -74187,9 +74290,7 @@ if (document.readyState === 'loading') {
             if (!role) return;
 
             const selectedPerms = Array.from(activeRoleDraftPermsSet);
-            role.permissions = selectedPerms;
-
-            let remoteMsg = '';
+            let out = { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
             try {
                 const apiRes = await fetch('http://127.0.0.1:5002/api/staff/save-role', {
                     method: 'POST',
@@ -74202,19 +74303,34 @@ if (document.readyState === 'loading') {
                         permissions: selectedPerms
                     })
                 }).then(r => r.ok ? r.json() : null);
-                if (apiRes?.remoteSynced) remoteMsg = ' (ومزامنة MEEDCO)';
+                out = interpretMeedcoWriteResult(apiRes, 'تحديث صلاحيات الدور');
             } catch (_) {}
 
-            recordStaffAudit('تحديث صلاحيات الدور', role.nameAr, `تم تعديل وحفظ صلاحيات الدور "${role.nameAr}". إجمالي الصلاحيات المفعلة: ${selectedPerms.length}${remoteMsg}`);
+            if (out.aborted) {
+                showToast(out.errorMsg, 'error');
+                return;
+            }
+
+            role.permissions = selectedPerms;
+            recordStaffAudit('تحديث صلاحيات الدور', role.nameAr, `تم تعديل وحفظ صلاحيات الدور "${role.nameAr}". إجمالي الصلاحيات المفعلة: ${selectedPerms.length}${out.remoteMsg}`);
 
             renderRolesCards();
             updateTechniciansKPIs();
-            showToast(`تم حفظ صلاحيات الدور "${role.nameAr}" بنجاح! (${selectedPerms.length} صلاحية)${remoteMsg}`, 'success');
+            if (out.unauthorized) showToast(out.errorMsg, 'error');
+            else showToast(`تم حفظ صلاحيات الدور "${role.nameAr}" بنجاح! (${selectedPerms.length} صلاحية)${out.remoteMsg}`, 'success');
         });
 
         // User Direct Perms Search, Granted Only Filter, Select All, Close & Save
         document.getElementById('tech-user-perms-search')?.addEventListener('input', () => renderUserDirectPermsTree());
         document.getElementById('tech-user-perms-granted-only')?.addEventListener('change', () => renderUserDirectPermsTree());
+
+        document.getElementById('btn-user-perms-open-assign-roles')?.addEventListener('click', () => {
+            if (!activeEditingUserPermsId) return;
+            const uid = activeEditingUserPermsId;
+            const m = document.getElementById('modal-tech-user-perms');
+            if (m) m.style.display = 'none';
+            openAssignRolesModal(uid);
+        });
 
         document.getElementById('btn-user-select-all-perms')?.addEventListener('click', () => {
             document.querySelectorAll<HTMLInputElement>('.cb-user-direct-perm').forEach(cb => {
@@ -74241,19 +74357,54 @@ if (document.readyState === 'loading') {
             });
         });
 
-        document.getElementById('btn-save-user-direct-perms')?.addEventListener('click', () => {
+        document.getElementById('btn-save-user-direct-perms')?.addEventListener('click', async () => {
             if (!activeEditingUserPermsId) return;
             const staff = meedcoStaffList.find(s => s.id === activeEditingUserPermsId);
             if (!staff) return;
 
             const selected = Array.from(activeUserDirectPermsSet);
-            staff.customPermissions = selected;
+            const syncToRole = !!(document.getElementById('cb-user-perms-sync-role') as HTMLInputElement | null)?.checked;
+            let out = { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
 
-            recordStaffAudit('تخصيص صلاحيات استثنائية لموظف', staff.nameAr, `تم حفظ ${selected.length} صلاحية مخصصة ومباشرة للموظف ${staff.nameAr}`);
+            if (syncToRole && staff.roleId) {
+                const role = meedcoRolesList.find(r => r.id === staff.roleId);
+                if (role) {
+                    try {
+                        const apiRes = await fetch('http://127.0.0.1:5002/api/staff/save-role', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                id: role.id,
+                                name: role.nameAr,
+                                nameEn: role.nameEn,
+                                notes: role.desc,
+                                permissions: selected
+                            })
+                        }).then(r => r.ok ? r.json() : null);
+                        out = interpretMeedcoWriteResult(apiRes, 'تحديث صلاحيات الدور في MEEDCO');
+                        if (!out.aborted) {
+                            role.permissions = selected;
+                        }
+                    } catch (_) {}
+                }
+            }
+
+            if (out.aborted) {
+                showToast(out.errorMsg, 'error');
+                return;
+            }
+
+            staff.customPermissions = selected;
+            recordStaffAudit('تخصيص صلاحيات موظف', staff.nameAr, `تم حفظ ${selected.length} صلاحية للموظف ${staff.nameAr}${out.remoteMsg}`);
 
             const m = document.getElementById('modal-tech-user-perms');
             if (m) m.style.display = 'none';
-            showToast(`تم حفظ الصلاحيات المباشرة للموظف "${staff.nameAr}" بنجاح!`, 'success');
+            renderRolesCards();
+            renderStaffTable();
+            updateTechniciansKPIs();
+
+            if (out.unauthorized) showToast(out.errorMsg, 'error');
+            else showToast(`تم حفظ الصلاحيات للموظف "${staff.nameAr}" بنجاح!${out.remoteMsg}`, 'success');
         });
 
         // Assign Roles Modal listeners
@@ -74275,30 +74426,37 @@ if (document.readyState === 'loading') {
                 return;
             }
 
-            let remoteMsg = '';
+            let out = { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
             try {
                 const apiRes = await fetch('http://127.0.0.1:5002/api/staff/assign-roles', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ userId, rolesIds: checkedIds })
                 }).then(r => r.ok ? r.json() : null);
-                if (apiRes?.remoteSynced) remoteMsg = ' (تمت المزامنة مع MEEDCO)';
+                out = interpretMeedcoWriteResult(apiRes, 'تعيين الأدوار في MEEDCO');
             } catch (_) {}
+
+            if (out.aborted) {
+                showToast(out.errorMsg, 'error');
+                return;
+            }
 
             staff.rolesIds = checkedIds;
             staff.roleId = checkedIds[0];
             const names = checkedIds.map(id => meedcoRolesList.find(r => r.id === id)?.nameAr).filter(Boolean) as string[];
             staff.rolesNames = names;
             staff.roleName = names.join('، ') || staff.roleName;
+            staff.customPermissions = undefined;
             staff.hydrated = true;
 
-            recordStaffAudit('تعيين أدوار وظيفية للموظف', staff.nameAr, `تم إسناد الأدوار [${staff.roleName}] للموظف ${staff.nameAr}${remoteMsg}`);
+            recordStaffAudit('تعيين أدوار وظيفية للموظف', staff.nameAr, `تم إسناد الأدوار [${staff.roleName}] للموظف ${staff.nameAr}${out.remoteMsg}`);
 
             const m = document.getElementById('modal-tech-assign-roles');
             if (m) m.style.display = 'none';
             renderStaffTable();
             updateTechniciansKPIs();
-            showToast(`تم حفظ الأدوار للموظف "${staff.nameAr}" بنجاح${remoteMsg}!`, 'success');
+            if (out.unauthorized) showToast(out.errorMsg, 'error');
+            else showToast(`تم حفظ الأدوار للموظف "${staff.nameAr}" بنجاح${out.remoteMsg}!`, 'success');
         });
 
         // Change Password Modal listeners
@@ -74311,6 +74469,7 @@ if (document.readyState === 'loading') {
 
         document.getElementById('btn-save-tech-cp')?.addEventListener('click', async () => {
             const userId = (document.getElementById('cp-user-id') as HTMLInputElement | null)?.value || '';
+            const oldPassword = (document.getElementById('cp-old-password') as HTMLInputElement | null)?.value || '';
             const newPassword = (document.getElementById('cp-new-password') as HTMLInputElement | null)?.value || '';
             const confirmNewPassword = (document.getElementById('cp-confirm-password') as HTMLInputElement | null)?.value || '';
             const staff = meedcoStaffList.find(s => s.id === userId);
@@ -74325,22 +74484,28 @@ if (document.readyState === 'loading') {
                 return;
             }
 
-            let remoteMsg = '';
+            let out = { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
             try {
                 const apiRes = await fetch('http://127.0.0.1:5002/api/staff/change-password', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ userId, newPassword, confirmNewPassword })
+                    body: JSON.stringify({ userId, oldPassword, newPassword, confirmNewPassword })
                 }).then(r => r.ok ? r.json() : null);
-                if (apiRes?.remoteSynced) remoteMsg = ' (تم التحديث في MEEDCO)';
+                out = interpretMeedcoWriteResult(apiRes, 'تغيير كلمة المرور في MEEDCO');
             } catch (_) {}
 
+            if (out.aborted) {
+                showToast(out.errorMsg, 'error');
+                return;
+            }
+
             staff.password = newPassword;
-            recordStaffAudit('تغيير كلمة مرور موظف', staff.nameAr, `تم تعيين كلمة مرور جديدة لحساب ${staff.nameAr} (${staff.username})${remoteMsg}`);
+            recordStaffAudit('تغيير كلمة مرور موظف', staff.nameAr, `تم تعيين كلمة مرور جديدة لحساب ${staff.nameAr} (${staff.username})${out.remoteMsg}`);
 
             const m = document.getElementById('modal-tech-change-password');
             if (m) m.style.display = 'none';
-            showToast(`تم تغيير كلمة مرور الموظف بنجاح${remoteMsg}!`, 'success');
+            if (out.unauthorized) showToast(out.errorMsg, 'error');
+            else showToast(`تم تغيير كلمة مرور الموظف بنجاح${out.remoteMsg}!`, 'success');
         });
 
         // Log Level Modal listeners
@@ -74357,24 +74522,30 @@ if (document.readyState === 'loading') {
             const staff = meedcoStaffList.find(s => s.id === userId);
             if (!staff) return;
 
-            let remoteMsg = '';
+            let out = { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
             try {
                 const apiRes = await fetch('http://127.0.0.1:5002/api/staff/update-log-level', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ id: userId, logLevel })
                 }).then(r => r.ok ? r.json() : null);
-                if (apiRes?.remoteSynced) remoteMsg = ' (تمت المزامنة مع MEEDCO)';
+                out = interpretMeedcoWriteResult(apiRes, 'تعديل مستوى السجل في MEEDCO');
             } catch (_) {}
+
+            if (out.aborted) {
+                showToast(out.errorMsg, 'error');
+                return;
+            }
 
             staff.logLevel = logLevel;
             const lvlName = LOG_LEVEL_LABELS[logLevel] || String(logLevel);
-            recordStaffAudit('تعديل مستوى سجل المستخدم', staff.nameAr, `تم تغيير مستوى السجل (Log Level) إلى ${logLevel} (${lvlName})${remoteMsg}`);
+            recordStaffAudit('تعديل مستوى سجل المستخدم', staff.nameAr, `تم تغيير مستوى السجل (Log Level) إلى ${logLevel} (${lvlName})${out.remoteMsg}`);
 
             const m = document.getElementById('modal-tech-log-level');
             if (m) m.style.display = 'none';
             renderStaffTable();
-            showToast(`تم تحديث مستوى السجل إلى ${lvlName} بنجاح${remoteMsg}!`, 'success');
+            if (out.unauthorized) showToast(out.errorMsg, 'error');
+            else showToast(`تم تحديث مستوى السجل إلى ${lvlName} بنجاح${out.remoteMsg}!`, 'success');
         });
 
         // Print Audit Reports

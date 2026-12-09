@@ -928,7 +928,12 @@ function startInternalServer(port = 5002) {
             if (pathname === '/api/staff/change-password' && req.method === 'POST') {
                 const unifiedClient = require('./unifiedCardClient');
                 const body = await getBody();
-                const result = await unifiedClient.changeMeedcoUserPasswordLive(body?.userId, body?.newPassword, body?.confirmNewPassword);
+                const result = await unifiedClient.changeMeedcoUserPasswordLive(
+                    body?.userId,
+                    body?.newPassword,
+                    body?.confirmNewPassword,
+                    body?.oldPassword || ''
+                );
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
                 return;
