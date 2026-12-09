@@ -938,6 +938,40 @@ async function searchMaasaraCustomersLive({ filter = {}, searchTerm = '', page =
         };
     }
 
+    // Fallback for cross-department Maasara meters (GetAllCustomers filters to user's primary dept only)
+    if (q) {
+        const serialRes = await maasaraApi('GET', `/Customer/GetLastChargeTransactionByMeterSerial/${encodeURIComponent(q)}`, null, { timeoutMs: 10000 }).catch(() => null);
+        const acc = serialRes?.ok ? (serialRes.data?.account || serialRes.data?.Account) : null;
+        if (acc && acc.Id) {
+            const norm = normalizeMaasaraCustomer(acc.Customer || {}, acc);
+            mergeIntoCache([norm]);
+            return {
+                success: true,
+                sourceSystem: 'maasara',
+                total: 1,
+                items: [norm],
+                page: 1,
+                pageSize: Number(pageSize || 10)
+            };
+        }
+        if (q.includes('/')) {
+            const refRes = await maasaraApi('GET', `/Customer/GetCustomerByRefferenceAddress/${encodeURIComponent(q)}`, null, { timeoutMs: 10000 }).catch(() => null);
+            const rAcc = refRes?.ok ? (refRes.data?.Account || refRes.data) : null;
+            if (rAcc && rAcc.Id) {
+                const norm = normalizeMaasaraCustomer(rAcc.Customer || {}, rAcc);
+                mergeIntoCache([norm]);
+                return {
+                    success: true,
+                    sourceSystem: 'maasara',
+                    total: 1,
+                    items: [norm],
+                    page: 1,
+                    pageSize: Number(pageSize || 10)
+                };
+            }
+        }
+    }
+
     return { success: false, sourceSystem: 'maasara', total: 0, items: [], page: Number(page || 1), pageSize: Number(pageSize || 10) };
 }
 
@@ -949,22 +983,33 @@ async function resolveMaasaraAccountId(idOrTerm) {
         if (acc) return acc;
     }
 
-    ensureCustomersCacheLoaded();
-    if (_customersCache.byAccountId.has(raw)) return raw;
-    if (_customersCache.byMeter.has(raw)) return String(_customersCache.byMeter.get(raw).maasaraAccountId);
-    if (_customersCache.byCode.has(raw)) return String(_customersCache.byCode.get(raw).maasaraAccountId);
-    const unpadded = raw.replace(/^0+/, '');
-    if (unpadded && _customersCache.byCode.has(unpadded)) return String(_customersCache.byCode.get(unpadded).maasaraAccountId);
+    const cachedMatch = findCachedMaasaraMatch(raw);
+    if (cachedMatch && cachedMatch.maasaraAccountId) {
+        return String(cachedMatch.maasaraAccountId);
+    }
 
     const searchRes = await searchMaasaraCustomersLive({ searchTerm: raw, page: 1, pageSize: 10 });
+    const unpadded = raw.replace(/^0+/, '');
     const exact = (searchRes.items || []).find(it =>
-        String(it.meterNumber) === raw ||
-        String(it.code) === raw ||
-        String(it.maasaraAccountId) === raw ||
-        String(it.code).replace(/^0+/, '') === unpadded
+        String(it.meterNumber || '').trim() === raw ||
+        (unpadded && String(it.meterNumber || '').trim().replace(/^0+/, '') === unpadded) ||
+        String(it.code || '').trim() === raw ||
+        String(it.maasaraAccountId || '').trim() === raw ||
+        (unpadded && String(it.code || '').trim().replace(/^0+/, '') === unpadded)
     ) || searchRes.items?.[0];
 
-    return exact?.maasaraAccountId ? String(exact.maasaraAccountId) : null;
+    if (exact?.maasaraAccountId) return String(exact.maasaraAccountId);
+
+    // Direct cross-department meter serial lookup
+    const serialRes = await maasaraApi('GET', `/Customer/GetLastChargeTransactionByMeterSerial/${encodeURIComponent(raw)}`, null, { timeoutMs: 10000 }).catch(() => null);
+    const acc = serialRes?.ok ? (serialRes.data?.account || serialRes.data?.Account) : null;
+    if (acc && acc.Id) {
+        const norm = normalizeMaasaraCustomer(acc.Customer || {}, acc);
+        mergeIntoCache([norm]);
+        return String(acc.Id);
+    }
+
+    return null;
 }
 
 function mapMaasaraDebitsToUnified(rawAcc = {}, customerNorm = {}, payLogs = []) {
@@ -1613,9 +1658,24 @@ async function readMaasaraCustomerCard(options = {}) {
     const rRes = await maasaraApi('POST', '/Recharge/ReadCard', { Data: ucsRead.meterPayload }, { timeoutMs: 20000 });
     let raw = rRes.ok ? rRes.data : null;
 
-    if (!raw && options.mode === 'search') {
-        const sRes = await maasaraApi('POST', '/Search/SearchByReadCard', { Data: ucsRead.meterPayload }, { timeoutMs: 20000 });
-        if (sRes.ok && sRes.data) raw = sRes.data;
+    if (!raw || !raw.Account) {
+        const sRes = await maasaraApi('POST', '/Search/SearchByReadCard', { Data: ucsRead.meterPayload }, { timeoutMs: 20000 }).catch(() => null);
+        if (sRes?.ok && sRes.data) raw = sRes.data;
+    }
+    if (!raw || !raw.Account) {
+        const sRes2 = await maasaraApi('POST', '/Search/ReadCard', { Data: ucsRead.meterPayload }, { timeoutMs: 20000 }).catch(() => null);
+        if (sRes2?.ok && sRes2.data) raw = sRes2.data;
+    }
+
+    // If backend read returned meter/customer identifiers without full Account object, resolve Account live
+    if (raw && !raw.Account && (raw.MeterSerialNumber || raw.MeterNumber || raw.CustomerCode || raw.AccountId)) {
+        const fallbackAccId = await resolveMaasaraAccountId(raw.AccountId || raw.MeterSerialNumber || raw.MeterNumber || raw.CustomerCode).catch(() => null);
+        if (fallbackAccId) {
+            const fullFallback = await getMaasaraCustomerFull(`MAASARA-${fallbackAccId}`).catch(() => null);
+            if (fullFallback?.success && fullFallback.raw) {
+                raw.Account = fullFallback.raw;
+            }
+        }
     }
 
     if (!raw || !raw.Account) {
@@ -2394,9 +2454,33 @@ function findCachedMaasaraMatch(term) {
     if (_customersCache.byMeter.has(raw)) return _customersCache.byMeter.get(raw);
     if (_customersCache.byCode.has(raw)) return _customersCache.byCode.get(raw);
     const unpadded = raw.replace(/^0+/, '');
+    if (unpadded && _customersCache.byMeter.has(unpadded)) return _customersCache.byMeter.get(unpadded);
     if (unpadded && _customersCache.byCode.has(unpadded)) return _customersCache.byCode.get(unpadded);
     if (_customersCache.byAccountId.has(raw)) return _customersCache.byAccountId.get(raw);
-    return null;
+    const found = _customersCache.items.find((it) => {
+        const m = String(it.meterNumber || '').trim();
+        const c = String(it.code || '').trim();
+        const nid = String(it.nationalId || '').trim();
+        const ref = String(it.accountNumberReferenceCustomer || it.accountRefrence || '').trim();
+        return (
+            m === raw ||
+            (unpadded && m.replace(/^0+/, '') === unpadded) ||
+            c === raw ||
+            (unpadded && c.replace(/^0+/, '') === unpadded) ||
+            (nid && nid !== '-' && nid === raw) ||
+            (ref && ref === raw)
+        );
+    });
+    return found || null;
+}
+
+function getMaasaraCustomersCached() {
+    ensureCustomersCacheLoaded();
+    return {
+        total: _customersCache.items.length,
+        syncedAt: _customersCache.syncedAt || null,
+        items: _customersCache.items
+    };
 }
 
 module.exports = {
@@ -2428,5 +2512,6 @@ module.exports = {
     renewMaasaraControlCard,
     getMaasaraCustomerProfileInfo,
     getMaasaraChargesByYear,
-    findCachedMaasaraMatch
+    findCachedMaasaraMatch,
+    getMaasaraCustomersCached
 };

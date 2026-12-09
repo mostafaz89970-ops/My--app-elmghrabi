@@ -95,7 +95,7 @@ function startInternalServer(port = 5002) {
             }
 
             // 5. Replacement without charge (كارت بديل بدون شحن)
-            if (pathname === '/api/customer-card/replacement-no-charge' || pathname === '/api/issue-replacement-without-charge') {
+            if (pathname === '/api/customer-card/replacement-no-charge' || pathname === '/api/customer-card/replace-without-charge' || pathname === '/api/issue-replacement-without-charge') {
                 const body = await getBody();
                 const result = await nativeEngine.issueReplacementWithoutCharge(body);
                 res.writeHead(200);
@@ -104,7 +104,7 @@ function startInternalServer(port = 5002) {
             }
 
             // 6. Replacement with charge (كارت بديل بشحن)
-            if (pathname === '/api/customer-card/replacement-with-charge' || pathname === '/api/issue-replacement-with-charge') {
+            if (pathname === '/api/customer-card/replacement-with-charge' || pathname === '/api/customer-card/replace-with-charge' || pathname === '/api/issue-replacement-with-charge') {
                 const body = await getBody();
                 const result = await nativeEngine.issueReplacementWithCharge(body);
                 res.writeHead(200);
@@ -1220,6 +1220,16 @@ function startInternalServer(port = 5002) {
                     ...maasaraClient.getMaasaraStatus(),
                     customersSync: maasaraClient.getMaasaraSyncStatus()
                 }));
+                return;
+            }
+
+            if (pathname === '/api/maasara/customers') {
+                const maasaraClient = require('./maasaraClient');
+                const cached = typeof maasaraClient.getMaasaraCustomersCached === 'function'
+                    ? maasaraClient.getMaasaraCustomersCached()
+                    : { total: 0, syncedAt: null, items: [] };
+                res.writeHead(200);
+                res.end(JSON.stringify({ success: true, ...cached }));
                 return;
             }
 

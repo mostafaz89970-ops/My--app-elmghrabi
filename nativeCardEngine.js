@@ -790,7 +790,30 @@ async function searchCustomer(term) {
         console.warn('Live searchCustomer notice:', e.message);
     }
 
-    // 2. Search Local Verified Store (customers_store.json)
+    // 2. Search Cached / Live Maasara Store (maasara_customers_cache.json)
+    try {
+        const mc = require('./maasaraClient');
+        const mCached = typeof mc.findCachedMaasaraMatch === 'function' ? mc.findCachedMaasaraMatch(q) : null;
+        if (mCached) {
+            const mFull = await mc.getMaasaraCustomerFull(mCached.id || mCached.maasaraAccountId).catch(() => null);
+            if (mFull && mFull.success && mFull.customer) {
+                return {
+                    success: true,
+                    customer: mFull.customer,
+                    financials: mFull.financials,
+                    message: `تم جلب بيانات مشترك المعصرة بنجاح: ${mFull.customer.name}`
+                };
+            }
+            return {
+                success: true,
+                customer: mCached,
+                financials: { debts: 0, monthlyInstallment: 0, fees: 0, credits: 0, abuses: 0, minCharge: 20, maxCharge: 10000, cardPrice: 30 },
+                message: `تم جلب بيانات مشترك المعصرة من الذاكرة المحلية: ${mCached.name}`
+            };
+        }
+    } catch (e) {}
+
+    // 3. Search Local Verified Store (customers_store.json)
     try {
         const custFile = path.join(__dirname, 'customers_store.json');
         if (fs.existsSync(custFile)) {

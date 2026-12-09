@@ -3173,17 +3173,124 @@ const loadFromIndexedDB = async (key: string): Promise<any> => {
 
 
 
+const mergeMaasaraCustomersIntoMemory = (items: any[]) => {
+    if (!Array.isArray(items) || items.length === 0) return 0;
+    const byMeter = new Map<string, any>();
+    const byCode = new Map<string, any>();
+    const byId = new Map<string, any>();
+    items.forEach((c: any) => {
+        if (!c) return;
+        const mNum = String(c.meterNumber || c.meterChassisNumber || '').trim();
+        const code = String(c.code || c.codeNumber || c.subscriptionCode || '').trim();
+        const id = String(c.id || '').trim();
+        if (mNum) {
+            byMeter.set(mNum, c);
+            const mUnp = mNum.replace(/^0+/, '');
+            if (mUnp) byMeter.set(mUnp, c);
+        }
+        if (code) {
+            byCode.set(code, c);
+            const cUnp = code.replace(/^0+/, '');
+            if (cUnp) byCode.set(cUnp, c);
+        }
+        if (id) byId.set(id, c);
+    });
+    (window as any).__maasaraCustomers = items;
+    (window as any).__maasaraByMeter = byMeter;
+    (window as any).__maasaraByCode = byCode;
+    (window as any).__maasaraById = byId;
+
+    const deletedIds = new Set<string>(Array.isArray(state._deletedIds?.meters) ? state._deletedIds.meters.map(String) : []);
+    const existingLocal = (state.meters || []).filter((m: any) => m && !(m as any)._isMaasaraLiveSync);
+    const localIds = new Set<string>();
+    const localChassis = new Set<string>();
+    existingLocal.forEach((m: any) => {
+        if (m.id) localIds.add(String(m.id));
+        if (m.meterChassisNumber) localChassis.add(String(m.meterChassisNumber).trim());
+    });
+
+    const maasaraAsMeters: any[] = [];
+    for (const c of items) {
+        const id = String(c.id || '').trim();
+        const chassis = String(c.meterNumber || '').trim();
+        if (!id || deletedIds.has(id) || localIds.has(id)) continue;
+        if (chassis && localChassis.has(chassis)) continue;
+        maasaraAsMeters.push({
+            id,
+            subscriberName: c.name || c.customerName || c.code || '-',
+            codeName: c.code || '',
+            subscriptionCode: c.code || '-',
+            meterChassisNumber: chassis || '-',
+            chassisNumber: chassis || '-',
+            address: c.address || '-',
+            accountReference: c.accountNumberReferenceCustomer || c.accountRefrence || '-',
+            sector: c.sectorName || 'المنيا شمال',
+            generalAdmin: c.publicAdministrationName || 'بنى مزار شرق',
+            subAdmin: c.subAdministrationName || 'بنى مزار شرق',
+            region: c.regionName || '-',
+            subscriberType: 'مركب',
+            meterType: 'مسبق الدفع',
+            meterSupplyCompany: 'المعصرة',
+            meterCompanyName: 'المعصرة',
+            activityType: c.activityName || 'استخدامات منزلية',
+            meterCapacity: c.initialCapacityAndMethod || '80 أمبير',
+            installationDate: c.installationDate || '',
+            chargeSequence: Number(c.chargeSequence || 1),
+            currentBalance: Number(c.currentBalance ?? c.balance ?? 0),
+            totalRechargeAmount: Number(c.totalRechargeAmount || 0),
+            sourceSystem: 'maasara',
+            _isMaasaraLiveSync: true
+        });
+    }
+
+    state.meters = [...existingLocal, ...maasaraAsMeters];
+    return maasaraAsMeters.length;
+};
+
+let _maasaraPreloadPromise: Promise<number> | null = null;
+const preloadMaasaraCustomersIntoApp = async (force = false): Promise<number> => {
+    if (_maasaraPreloadPromise && !force) return _maasaraPreloadPromise;
+    _maasaraPreloadPromise = (async () => {
+        try {
+            const res = await fetch('http://127.0.0.1:5002/api/maasara/customers').then(r => r.json()).catch(() => null);
+            if (res && res.success && Array.isArray(res.items) && res.items.length > 0) {
+                const added = mergeMaasaraCustomersIntoMemory(res.items);
+                console.log(`✅ [Maasara] تم تحميل ${res.items.length} مشترك معصرة لجميع الصفحات (${added} سجل عداد مدمج)`);
+                try {
+                    const activeId = document.querySelector('.content-section.active')?.id;
+                    if (activeId === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
+                    else if ((activeId === 'subscribers-all' || activeId === 'meters-list') && typeof updateUI === 'function') updateUI();
+                } catch (_) {}
+                return res.items.length;
+            }
+        } catch (e) {
+            console.warn('Maasara preload warning:', e);
+        }
+        return 0;
+    })();
+    const count = await _maasaraPreloadPromise;
+    if (count === 0) _maasaraPreloadPromise = null;
+    return count;
+};
+(window as any).preloadMaasaraCustomersIntoApp = preloadMaasaraCustomersIntoApp;
+
 const saveState = async (): Promise<boolean> => {
 
     try {
 
+        // Keep synced Maasara live cache out of persistent storage/cloud snapshot to avoid bloat & overwriting edits
+        const persistentState = {
+            ...state,
+            meters: Array.isArray(state.meters) ? state.meters.filter((m: any) => !(m as any)._isMaasaraLiveSync) : []
+        };
+
         // Save to IndexedDB (Primary, large storage capable of handling millions of records)
 
-        await saveToIndexedDB('appState', state);
+        await saveToIndexedDB('appState', persistentState);
 
         if (typeof cloudSyncManager !== 'undefined' && cloudSyncManager) {
 
-            cloudSyncManager.pushState(state);
+            cloudSyncManager.pushState(persistentState);
 
         }
 
@@ -30863,7 +30970,7 @@ const handlePrintJudicialControlDetails = () => {
                                     <h4 style="margin:0; color:#0f172a; font-weight:800;">نتيجة البحث بالكارت (MEEDCO): ${c.name || '-'}</h4>
                                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
                                         <button type="button" class="btn primary" style="padding:6px 12px; font-size:0.85rem;" onclick="document.querySelector('.sidebar-nav .nav-link[data-target=\\'meter-movements\\']')?.click()">حركات العداد</button>
-                                        <button type="button" class="btn" style="background:#059669; color:#fff; padding:6px 12px; font-size:0.85rem;" onclick="document.querySelector('.sidebar-nav .nav-link[data-target=\\'charging-card\\']')?.click()">شحن كارت</button>
+                                        <button type="button" class="btn" style="background:#059669; color:#fff; padding:6px 12px; font-size:0.85rem;" onclick="(window as any).openChargingForCustomer ? (window as any).openChargingForCustomer('${String(c.id || meterChassis || '').replace(/'/g, '')}') : document.querySelector('.sidebar-nav .nav-link[data-target=\\'charging-card\\']')?.click()">شحن كارت</button>
                                     </div>
                                 </div>
                                 <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; font-size:0.9rem;">
@@ -35425,7 +35532,7 @@ const handlePrintJudicialControlDetails = () => {
                                 res = await (window as any).issueReplacementWithCharge(payload).catch(() => null);
                             }
                             if (!res || !res.success) {
-                                res = await fetch('http://127.0.0.1:5002/api/customer-card/replace-with-charge', {
+                                res = await fetch('http://127.0.0.1:5002/api/customer-card/replacement-with-charge', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify(payload)
@@ -35436,12 +35543,17 @@ const handlePrintJudicialControlDetails = () => {
                                 res = await (window as any).issueReplacementWithoutCharge(payload).catch(() => null);
                             }
                             if (!res || !res.success) {
-                                res = await fetch('http://127.0.0.1:5002/api/customer-card/replace-without-charge', {
+                                res = await fetch('http://127.0.0.1:5002/api/customer-card/replacement-no-charge', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify(payload)
                                 }).then(r => r.json()).catch(() => null);
                             }
+                        }
+
+                        if (!res || !res.success) {
+                            showToast(res?.message || 'تعذر إصدار وكتابة الكارت البديل. تأكد من وضع الكارت وثباته في القارئ.', 'error');
+                            return;
                         }
 
                         // Update sequence in memory & local store
@@ -38048,6 +38160,14 @@ const handlePrintJudicialControlDetails = () => {
 
     };
 
+    (window as any).openChargingForCustomer = (customerId?: string) => {
+        const chargingLink = document.querySelector('.sidebar-nav .nav-link[data-target="charging-card"]') as HTMLElement | null;
+        if (chargingLink) chargingLink.click();
+        if (customerId) {
+            setTimeout(() => renderChargingCardSection(customerId), 150);
+        }
+    };
+
 
 
     // =========================================================================
@@ -39481,13 +39601,25 @@ const handlePrintJudicialControlDetails = () => {
 
             const card = res.data || {};
 
-            const cust = res.customer || {};
+            let cust = res.customer || {};
 
             const fin = res.financials || {};
 
 
 
-            const meterNumber = card.meterNumber || cust.meterNumber || '';
+            let meterNumber = card.meterNumber || cust.meterNumber || '';
+            if ((!cust || !cust.id || !cust.name) && meterNumber) {
+                const msC = (window as any).__maasaraByMeter?.get(String(meterNumber).trim())
+                    || (window as any).__maasaraByCode?.get(String(card.meterCode || card.code || '').trim());
+                if (msC) cust = { ...msC, ...cust, id: cust.id || msC.id, name: cust.name || msC.name, meterCompanyName: cust.meterCompanyName || 'المعصرة' };
+            }
+            if ((!cust || !cust.id) && meterNumber) {
+                const sEnrich = await fetch('http://127.0.0.1:5002/api/customer/search?term=' + encodeURIComponent(meterNumber)).then(r => r.json()).catch(() => null);
+                if (sEnrich?.success && sEnrich.customer) {
+                    cust = { ...sEnrich.customer, ...cust, id: cust.id || sEnrich.customer.id };
+                }
+            }
+            meterNumber = card.meterNumber || cust.meterNumber || '';
             const remainingBalance = card.remainingBalance != null ? Number(card.remainingBalance) : (cust.currentBalance != null ? Number(cust.currentBalance) : (cust.balance != null ? Number(cust.balance) : 0));
             const seqOnMeter = card.sequenceOnMeter != null ? Number(card.sequenceOnMeter) : (cust.chargeSequenceOnMeter != null ? Number(cust.chargeSequenceOnMeter) : (cust.meterChargeSequence != null ? Number(cust.meterChargeSequence) : (cust.sequenceOnMeter != null ? Number(cust.sequenceOnMeter) : (Number(cust.chargeSequence) || 1))));
             const sysSeq = cust.chargeSequence != null ? Number(cust.chargeSequence) : (card.totalSystemCharges != null ? Number(card.totalSystemCharges) : seqOnMeter);
@@ -44288,6 +44420,19 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
+        // 3. Check in preloaded Maasara memory map
+        const msMapM = (window as any).__maasaraByMeter;
+        const msMapC = (window as any).__maasaraByCode;
+        const msMatch = msMapM?.get(term.trim()) || msMapC?.get(term.trim()) || msMapC?.get(term.trim().replace(/^0+/, ''));
+        if (msMatch) {
+            return {
+                id: String(msMatch.id || msMatch.code),
+                name: msMatch.name || msMatch.customerName || 'مشترك المعصرة',
+                code: msMatch.code || '-',
+                meterNumber: msMatch.meterNumber || '-'
+            };
+        }
+
         return null;
 
     };
@@ -46505,7 +46650,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-    const executeCeSearch = (term: string) => {
+    const executeCeSearch = async (term: string) => {
 
         const resultsBox = document.getElementById('modal-ce-search-results-box');
 
@@ -46656,6 +46801,20 @@ const openDebtPayoffModal = (debtId: string) => {
         }
 
 
+
+        if (matches.length === 0) {
+            const srv = await fetch('http://127.0.0.1:5002/api/customer/search?term=' + encodeURIComponent(term.trim())).then(r => r.json()).catch(() => null);
+            const c = srv?.customer || srv?.data;
+            if (srv?.success && c) {
+                matches.push({
+                    id: c.id || c.code || c.meterNumber,
+                    subscriberName: c.name || c.subscriberName || '-',
+                    subscriptionCode: c.code || c.subscriptionCode || '-',
+                    meterChassisNumber: c.meterNumber || term.trim(),
+                    address: c.address || '-'
+                });
+            }
+        }
 
         if (matches.length === 0) {
 
@@ -67666,7 +67825,7 @@ const setupOrgHierarchyEvents = () => {
 
         // كارت تحكم متقدم
 
-        document.getElementById('btn-adv-ctrl-search')?.addEventListener('click', () => {
+        document.getElementById('btn-adv-ctrl-search')?.addEventListener('click', async () => {
 
             const query = (document.getElementById('adv-ctrl-search-input') as HTMLInputElement)?.value.trim();
 
@@ -67678,13 +67837,25 @@ const setupOrgHierarchyEvents = () => {
 
             }
 
-            const match = state.meters.find(m => 
+            let match: any = state.meters.find(m => 
 
                 (m.subscriptionCode && String(m.subscriptionCode).trim() === query) ||
 
                 (m.meterChassisNumber && String(m.meterChassisNumber).trim() === query)
 
             );
+
+            if (!match) {
+                const srv = await fetch('http://127.0.0.1:5002/api/customer/search?term=' + encodeURIComponent(query)).then(r => r.json()).catch(() => null);
+                const c = srv?.customer || srv?.data;
+                if (srv?.success && c) {
+                    match = {
+                        subscriptionCode: c.code || c.subscriptionCode || '-',
+                        subscriberName: c.name || c.subscriberName || '-',
+                        meterChassisNumber: c.meterNumber || c.meterChassisNumber || query
+                    };
+                }
+            }
 
             if (match) {
 
@@ -71027,6 +71198,13 @@ const initMobileAdaptation = () => {
         await loadState(); // Always load state first (now async)
 
         cloudSyncManager.init(); // تفعيل المزامنة السحابية واللحظية
+
+        preloadMaasaraCustomersIntoApp().catch(() => null);
+        setTimeout(() => {
+            if (!Array.isArray((window as any).__maasaraCustomers) || (window as any).__maasaraCustomers.length === 0) {
+                preloadMaasaraCustomersIntoApp(true).catch(() => null);
+            }
+        }, 4000);
 
 
 

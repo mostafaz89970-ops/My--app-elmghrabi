@@ -4118,6 +4118,26 @@ async function searchCustomerLive(term) {
         }
     }
 
+    // 0.5 Fast-path cached Maasara exact match before slow MEEDCO lookups
+    const cachedMsExact = mc.findCachedMaasaraMatch(q);
+    if (cachedMsExact && cachedMsExact.id) {
+        const mFull = await mc.getMaasaraCustomerFull(cachedMsExact.id).catch(() => null);
+        if (mFull && mFull.success && mFull.customer) {
+            return {
+                success: true,
+                customer: mFull.customer,
+                financials: mFull.financials,
+                message: `تم جلب بيانات مشترك المعصرة بنجاح: ${mFull.customer.name}`
+            };
+        }
+        return {
+            success: true,
+            customer: cachedMsExact,
+            financials: { debts: 0, monthlyInstallment: 0, fees: 0, credits: 0, abuses: 0, minCharge: 20, maxCharge: 10000, cardPrice: 30 },
+            message: `تم جلب بيانات مشترك المعصرة بنجاح: ${cachedMsExact.name}`
+        };
+    }
+
     // 1. Search by Meter Chassis Number (/Customer/GetCustomerByMeterNumber/{q})
     if (!customer) {
         try {
