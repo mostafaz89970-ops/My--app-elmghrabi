@@ -1016,7 +1016,22 @@ function startInternalServer(port = 5002) {
             }
 
             if (pathname === '/api/debts/pay-installment' && req.method === 'POST') {
-                const { debtId, amount, seq, receiptNumber } = await getBody();
+                const { debtId, amount, seq, receiptNumber, debitPayType, advancePaymentType, noOfInstallments } = await getBody();
+                try {
+                    const mc = require('./maasaraClient');
+                    if (mc.isMaasaraId(debtId)) {
+                        const msPay = await mc.payMaasaraDebt({
+                            debitId: debtId,
+                            paidAmt: Number(amount) || 0,
+                            debitPayType: debitPayType || 1,
+                            advancePaymentType: advancePaymentType || 0,
+                            noOfInstallments: noOfInstallments || 1
+                        });
+                        res.writeHead(200);
+                        res.end(JSON.stringify(msPay));
+                        return;
+                    }
+                } catch (_) {}
                 const store = getDebtsStore();
                 const debt = store.debts.find(d => String(d.id) === String(debtId));
                 if (debt) {
@@ -1058,7 +1073,20 @@ function startInternalServer(port = 5002) {
             }
 
             if (pathname === '/api/debts/delay' && req.method === 'POST') {
-                const { debtId, newDueDate } = await getBody();
+                const { debtId, newDueDate, numberOfDelayInMonths, notes } = await getBody();
+                try {
+                    const mc = require('./maasaraClient');
+                    if (mc.isMaasaraId(debtId)) {
+                        const msDelay = await mc.delayMaasaraDebt({
+                            debitId: debtId,
+                            numberOfDelayInMonths: Number(numberOfDelayInMonths) || 1,
+                            notes: notes || ''
+                        });
+                        res.writeHead(200);
+                        res.end(JSON.stringify(msDelay));
+                        return;
+                    }
+                } catch (_) {}
                 const store = getDebtsStore();
                 const debt = store.debts.find(d => String(d.id) === String(debtId));
                 if (debt) {
@@ -1187,7 +1215,20 @@ function startInternalServer(port = 5002) {
             if (pathname === '/api/maasara/status') {
                 const maasaraClient = require('./maasaraClient');
                 res.writeHead(200);
-                res.end(JSON.stringify({ success: true, ...maasaraClient.getMaasaraStatus() }));
+                res.end(JSON.stringify({
+                    success: true,
+                    ...maasaraClient.getMaasaraStatus(),
+                    customersSync: maasaraClient.getMaasaraSyncStatus()
+                }));
+                return;
+            }
+
+            if (pathname === '/api/maasara/sync-customers') {
+                const maasaraClient = require('./maasaraClient');
+                const forceSync = req.method === 'POST' || url.searchParams.get('force') === '1';
+                const status = maasaraClient.startMaasaraCustomersSync(forceSync);
+                res.writeHead(200);
+                res.end(JSON.stringify({ success: true, ...status }));
                 return;
             }
 
@@ -1897,6 +1938,20 @@ function startInternalServer(port = 5002) {
             } catch (sessionErr) {
                 console.warn('[InternalServer] تحقق الجلسة عند البدء:', sessionErr.message);
             }
+
+            // مزامنة قاعدة مشتركي وعدادات المعصرة تلقائياً في الخلفية لدمجها داخل المنظومة الموحدة
+            try {
+                const maasaraClient = require('./maasaraClient');
+                const mCfg = maasaraClient.getMaasaraConfig();
+                if (mCfg && mCfg.userId && mCfg.password) {
+                    maasaraClient.ensureSession(false)
+                        .then(() => {
+                            const st = maasaraClient.startMaasaraCustomersSync(false);
+                            console.log(`[InternalServer] Maasara customer cache: ${st.count} records (syncing: ${st.syncing}).`);
+                        })
+                        .catch((mErr) => console.warn('[InternalServer] Maasara background startup sync notice:', mErr.message));
+                }
+            } catch (_) {}
 
         }, 2000);
     });

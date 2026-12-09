@@ -25581,6 +25581,10 @@ const executeChargingProcess = async () => {
         const nextSeq = (actualMeterSeq > 0 ? actualMeterSeq : 1) + 1;
         const payload = {
             id: currentChargingCustomer.id,
+            maasaraAccountId: currentChargingCustomer.maasaraAccountId || null,
+            sourceSystem: currentChargingCustomer.sourceSystem || null,
+            meterCompanyCode: currentChargingCustomer.meterCompanyCode || null,
+            meterCompanyName: currentChargingCustomer.meterCompanyName || null,
             meterNumber: currentChargingCustomer.meterNumber,
             customerCode: currentChargingCustomer.code,
             customerName: currentChargingCustomer.name,
@@ -25607,6 +25611,14 @@ const executeChargingProcess = async () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             }).then(r => r.json()).catch(() => null);
+        }
+        if (writeRes && writeRes.success === false) {
+            showToast(writeRes.message || 'تعذر تنفيذ الشحنة على الكارت', 'error');
+            if (execBtn) {
+                execBtn.disabled = false;
+                execBtn.innerHTML = origBtnHtml;
+            }
+            return;
         }
         showToast(`تمت كتابة الشحنة بنجاح على الكارت برقم المسلسل (${nextSeq}) وحفظ الإيصال!`, 'success');
         // Update balance on UI
@@ -27465,6 +27477,8 @@ const executeNewCardNoChargeProcess = async () => {
         const payload = {
             cardType: 1,
             id: currentNewCardCustomer.id,
+            maasaraAccountId: currentNewCardCustomer.maasaraAccountId || null,
+            sourceSystem: currentNewCardCustomer.sourceSystem || null,
             isInitalize: 4,
             onSameCard: onSameCard,
             recieptNumber: receiptNumber,
@@ -27806,6 +27820,8 @@ const executeNewCardWithChargeProcess = async () => {
             DebtsXmin: isDebitsDelay ? [] : currentNewChargeDebtsXmin,
             CreditsXmin: currentNewChargeCreditsXmin,
             customerMeterXmin: currentNewChargeCustomer.xminCustomerMeter || currentNewChargeCustomer.xmin || null,
+            maasaraAccountId: currentNewChargeCustomer.maasaraAccountId || null,
+            sourceSystem: currentNewChargeCustomer.sourceSystem || null,
             meterCompanyCode: currentNewChargeCustomer.meterCompanyCode || null,
             meterTypeName: formatMeterPersonalizeLabel(currentNewChargeCustomer),
             notes: notesText,
@@ -29180,7 +29196,7 @@ const executeDebtsCustomerRetrieval = async (overrideTerm, fallbackCardCust) => 
             if (resp.ok) {
                 const resJson = await resp.json();
                 const rawData = resJson.data || resJson;
-                const custObj = rawData.customer || rawData;
+                const custObj = resJson.customer || rawData.customer || rawData;
                 if ((custObj && (custObj.code || custObj.meterNumber || custObj.name)) || (fallbackCardCust && resJson.success)) {
                     foundCust = {
                         id: String((custObj === null || custObj === void 0 ? void 0 : custObj.id) || (custObj === null || custObj === void 0 ? void 0 : custObj.customerId) || (fallbackCardCust === null || fallbackCardCust === void 0 ? void 0 : fallbackCardCust.id) || term),

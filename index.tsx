@@ -39671,6 +39671,10 @@ const handlePrintJudicialControlDetails = () => {
 
             const payload = {
                 id: currentChargingCustomer.id,
+                maasaraAccountId: currentChargingCustomer.maasaraAccountId || null,
+                sourceSystem: currentChargingCustomer.sourceSystem || null,
+                meterCompanyCode: currentChargingCustomer.meterCompanyCode || null,
+                meterCompanyName: currentChargingCustomer.meterCompanyName || null,
                 meterNumber: currentChargingCustomer.meterNumber,
                 customerCode: currentChargingCustomer.code,
                 customerName: currentChargingCustomer.name,
@@ -39697,6 +39701,15 @@ const handlePrintJudicialControlDetails = () => {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 }).then(r => r.json()).catch(() => null);
+            }
+
+            if (writeRes && writeRes.success === false) {
+                showToast(writeRes.message || 'تعذر تنفيذ الشحنة على الكارت', 'error');
+                if (execBtn) {
+                    execBtn.disabled = false;
+                    execBtn.innerHTML = origBtnHtml;
+                }
+                return;
             }
 
             showToast(`تمت كتابة الشحنة بنجاح على الكارت برقم المسلسل (${nextSeq}) وحفظ الإيصال!`, 'success');
@@ -41871,6 +41884,8 @@ const handlePrintJudicialControlDetails = () => {
             const payload = {
                 cardType: 1,
                 id: currentNewCardCustomer.id,
+                maasaraAccountId: currentNewCardCustomer.maasaraAccountId || null,
+                sourceSystem: currentNewCardCustomer.sourceSystem || null,
                 isInitalize: 4,
                 onSameCard: onSameCard,
                 recieptNumber: receiptNumber,
@@ -42222,6 +42237,8 @@ const handlePrintJudicialControlDetails = () => {
                 DebtsXmin: isDebitsDelay ? [] : currentNewChargeDebtsXmin,
                 CreditsXmin: currentNewChargeCreditsXmin,
                 customerMeterXmin: currentNewChargeCustomer.xminCustomerMeter || currentNewChargeCustomer.xmin || null,
+                maasaraAccountId: currentNewChargeCustomer.maasaraAccountId || null,
+                sourceSystem: currentNewChargeCustomer.sourceSystem || null,
                 meterCompanyCode: currentNewChargeCustomer.meterCompanyCode || null,
                 meterTypeName: formatMeterPersonalizeLabel(currentNewChargeCustomer),
                 notes: notesText,
@@ -44750,7 +44767,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
                     const rawData = resJson.data || resJson;
 
-                    const custObj = rawData.customer || rawData;
+                    const custObj = resJson.customer || rawData.customer || rawData;
 
                     if ((custObj && (custObj.code || custObj.meterNumber || custObj.name)) || (fallbackCardCust && resJson.success)) {
 

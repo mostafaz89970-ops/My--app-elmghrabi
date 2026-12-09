@@ -405,7 +405,7 @@ async function writeCustomerCard(params = {}) {
         const unifiedClient = require('./unifiedCardClient');
         if (unifiedClient && typeof unifiedClient.writeCustomerCardLive === 'function') {
             const liveRes = await unifiedClient.writeCustomerCardLive(params);
-            if (liveRes && liveRes.success) {
+            if (liveRes && (liveRes.success || liveRes.sourceSystem === 'maasara')) {
                 return liveRes;
             }
         }
@@ -1364,6 +1364,9 @@ async function getControlCardMetadata() {
         if (!meta.data.technicians || meta.data.technicians.length === 0) {
             meta.data.technicians = knownTechs;
         }
+        if (Array.isArray(meta.data.companies) && !meta.data.companies.some(c => String(c.code || c.id) === '5' || String(c.name || '').includes('المعصرة'))) {
+            meta.data.companies.push({ id: '5', name: '5  -->  المعصرة', code: '5' });
+        }
         return meta;
     }
 
@@ -1375,6 +1378,7 @@ async function getControlCardMetadata() {
                 { id: '87d26e03-36ff-40b6-b750-80b6bfee53fd', name: '3  -->  السويدي', code: '3' },
                 { id: '56ee24ba-a161-4578-a412-882b54bec422', name: '2  -->  اسكرا', code: '2' },
                 { id: '59445293-90dc-463f-adc1-247ed3697c25', name: '4  -->  المصرية', code: '4' },
+                { id: '5', name: '5  -->  المعصرة', code: '5' },
                 { id: 'b90a54b3-c0ce-4db4-8d3b-d9c2c4c0e330', name: '6  -->  جيزة باور', code: '6' }
             ],
             technicians: knownTechs,
@@ -1816,29 +1820,72 @@ function saveToCustomersStoreAsync(newItems) {
 
 async function getAllCustomers(tableState = {}) {
     const unifiedClient = require('./unifiedCardClient');
+    const maasaraClient = (() => { try { return require('./maasaraClient'); } catch (_) { return null; } })();
     const searchTerm = String(tableState.searchTerm || '').trim();
     const filter = Object.assign({}, tableState.filter || {});
     const page = Number(tableState.paginator?.page || 1);
     const pageSize = Number(tableState.paginator?.pageSize || 10);
 
-    // 1. Try Live MEEDCO Server
+    const hasMaasaraConfig = Boolean(maasaraClient && maasaraClient.getMaasaraConfig().userId && maasaraClient.getMaasaraConfig().password);
+    const isMaasaraFilterOnly = String(filter.meterCompanyCode || '') === '5'
+        || String(filter.meterCompanyId || '') === '5'
+        || String(filter.sourceSystem || '').toLowerCase() === 'maasara'
+        || String(filter.meterCompanyName || '').includes('المعصرة')
+        || String(filter.meterCompanyId || '').includes('المعصرة');
+
+    if (isMaasaraFilterOnly && hasMaasaraConfig) {
+        const msOnly = await maasaraClient.searchMaasaraCustomersLive({ filter, searchTerm, page, pageSize });
+        return {
+            success: true,
+            total: msOnly.total || 0,
+            items: (msOnly.items || []).map(normalizeCustomerRecord),
+            page,
+            pageSize
+        };
+    }
+
+    const fetchMaasaraSafe = async () => {
+        if (!hasMaasaraConfig) return { total: 0, items: [] };
+        try {
+            return await maasaraClient.searchMaasaraCustomersLive({ filter, searchTerm, page, pageSize });
+        } catch (_) {
+            return { total: 0, items: [] };
+        }
+    };
+
+    const hasExplicitSearch = Boolean(searchTerm || filter.meterNumber || filter.customerName || filter.customerCode || filter.contractNumber || filter.identityNumber || filter.accountRefrence);
+
+    // 1. Try Live MEEDCO Server (+ Maasara merge seamlessly)
     if (unifiedClient && typeof unifiedClient.getAllCustomersLive === 'function') {
         try {
             // Smart Search Resolution if user entered searchTerm
             if (searchTerm && !filter.meterNumber && !filter.customerName && !filter.customerCode) {
                 const isNumeric = /^\d+$/.test(searchTerm);
                 if (isNumeric) {
-                    // Try meter lookup live
-                    try {
-                        const mRes = await unifiedClient.apiMeedcoRequest('/Customer/GetCustomerByMeterNumber/' + encodeURIComponent(searchTerm), 'GET');
-                        if (mRes && mRes.data && (mRes.data.customerId || mRes.data.id)) {
-                            const full = await unifiedClient.getCustomerDetailsLive(mRes.data.customerId || mRes.data.id);
-                            const cust = full?.data || mRes.data;
-                            const norm = normalizeCustomerRecord(cust);
-                            saveToCustomersStoreAsync([norm]);
-                            return { success: true, total: 1, items: [norm], page: 1, pageSize };
-                        }
-                    } catch (e) {}
+                    const [mRes, msSearch] = await Promise.all([
+                        unifiedClient.apiMeedcoRequest('/Customer/GetCustomerByMeterNumber/' + encodeURIComponent(searchTerm), 'GET').catch(() => null),
+                        fetchMaasaraSafe()
+                    ]);
+                    if (mRes && mRes.data && (mRes.data.customerId || mRes.data.id)) {
+                        const full = await unifiedClient.getCustomerDetailsLive(mRes.data.customerId || mRes.data.id);
+                        const cust = full?.data || mRes.data;
+                        const norm = normalizeCustomerRecord(cust);
+                        saveToCustomersStoreAsync([norm]);
+                        const combined = [norm, ...(msSearch.items || []).map(normalizeCustomerRecord)];
+                        return { success: true, total: combined.length, items: combined, page: 1, pageSize };
+                    }
+                    if ((msSearch.items || []).length > 0) {
+                        const normMs = msSearch.items.map(normalizeCustomerRecord);
+                        // Also check MEEDCO code/meter/contract before returning purely Maasara
+                        const [codeRes, meterRes] = await Promise.all([
+                            unifiedClient.getAllCustomersLive({ filter: { ...filter, customerCode: searchTerm }, paginator: { page: 1, pageSize }, sorting: tableState.sorting || { column: 'id', direction: 'desc' } }).catch(() => null),
+                            unifiedClient.getAllCustomersLive({ filter: { ...filter, meterNumber: searchTerm }, paginator: { page: 1, pageSize }, sorting: tableState.sorting || { column: 'id', direction: 'desc' } }).catch(() => null)
+                        ]);
+                        const meedcoHits = [...(codeRes?.items || []), ...(meterRes?.items || [])].map(normalizeCustomerRecord);
+                        const seen = new Set(meedcoHits.map(x => String(x.id)));
+                        const merged = [...meedcoHits, ...normMs.filter(x => !seen.has(String(x.id)))];
+                        return { success: true, total: Math.max(merged.length, msSearch.total || 0), items: merged.slice(0, pageSize), page, pageSize };
+                    }
 
                     // Try customerCode filter
                     const codeRes = await unifiedClient.getAllCustomersLive({
@@ -1880,27 +1927,75 @@ async function getAllCustomers(tableState = {}) {
                 }
             }
 
-            // Normal live MEEDCO query
-            const liveRes = await unifiedClient.getAllCustomersLive({
-                filter: filter,
-                paginator: { page, pageSize },
-                sorting: tableState.sorting || { column: 'id', direction: 'desc' },
-                searchTerm: filter.customerName ? '' : searchTerm
-            });
+            // Normal live MEEDCO query + Maasara merge
+            const [liveRes, msRes] = await Promise.all([
+                unifiedClient.getAllCustomersLive({
+                    filter: filter,
+                    paginator: { page, pageSize },
+                    sorting: tableState.sorting || { column: 'id', direction: 'desc' },
+                    searchTerm: filter.customerName ? '' : searchTerm
+                }).catch(() => null),
+                fetchMaasaraSafe()
+            ]);
 
-            if (liveRes && liveRes.success && Array.isArray(liveRes.items) && liveRes.items.length > 0) {
-                const normItems = liveRes.items.map(normalizeCustomerRecord);
-                saveToCustomersStoreAsync(normItems);
+            const meedcoItems = (liveRes && liveRes.success && Array.isArray(liveRes.items))
+                ? liveRes.items.map(normalizeCustomerRecord)
+                : [];
+            if (meedcoItems.length > 0) saveToCustomersStoreAsync(meedcoItems);
+
+            const msItems = (msRes && Array.isArray(msRes.items)) ? msRes.items.map(normalizeCustomerRecord) : [];
+            const msTotal = Number(msRes?.total || msItems.length || 0);
+            const meedcoTotal = Number(liveRes?.total || meedcoItems.length || 0);
+
+            if (hasExplicitSearch) {
+                const seen = new Set(meedcoItems.map(x => String(x.id)));
+                const merged = [...meedcoItems, ...msItems.filter(x => !seen.has(String(x.id)))];
+                if (merged.length > 0) {
+                    return {
+                        success: true,
+                        total: meedcoTotal + msTotal,
+                        items: merged.slice(0, pageSize),
+                        page,
+                        pageSize
+                    };
+                }
+            } else if (meedcoItems.length > 0 || msItems.length > 0) {
+                // Keep MEEDCO pages fast and seamlessly expose Maasara when paging beyond MEEDCO or when MEEDCO is empty
+                if (meedcoItems.length > 0) {
+                    return {
+                        success: true,
+                        total: meedcoTotal + msTotal,
+                        items: meedcoItems,
+                        page: liveRes?.page || page,
+                        pageSize
+                    };
+                }
+                const meedcoPages = Math.max(1, Math.ceil(meedcoTotal / pageSize));
+                const msPage = Math.max(1, page - meedcoPages);
+                const msPaged = await maasaraClient.searchMaasaraCustomersLive({ filter, searchTerm, page: msPage, pageSize });
                 return {
                     success: true,
-                    total: liveRes.total != null ? liveRes.total : normItems.length,
-                    items: normItems,
-                    page: liveRes.page || page,
-                    pageSize: liveRes.pageSize || pageSize
+                    total: meedcoTotal + Number(msPaged.total || msTotal),
+                    items: (msPaged.items || []).map(normalizeCustomerRecord),
+                    page,
+                    pageSize
                 };
             }
         } catch (err) {
             console.warn('MEEDCO getAllCustomers live notice:', err.message);
+        }
+    }
+
+    if (hasMaasaraConfig) {
+        const msFallback = await fetchMaasaraSafe();
+        if (msFallback && Array.isArray(msFallback.items) && msFallback.items.length > 0) {
+            return {
+                success: true,
+                total: Number(msFallback.total || msFallback.items.length),
+                items: msFallback.items.map(normalizeCustomerRecord),
+                page,
+                pageSize
+            };
         }
     }
 
@@ -2316,8 +2411,15 @@ async function getLiveDebtTypes() {
 async function getCustomerDebts(term) {
     const unifiedClient = require('./unifiedCardClient');
     const q = String(term || '').trim();
+    try {
+        const mc = require('./maasaraClient');
+        if (mc.isMaasaraId(q)) {
+            const msRes = await mc.getMaasaraDebts(q);
+            if (msRes && msRes.success) return msRes;
+        }
+    } catch (_) {}
 
-    // 1. Try Live MEEDCO Server
+    // 1. Try Live MEEDCO + Maasara unified lookup
     if (unifiedClient) {
         try {
             let customerId = null;
@@ -2334,7 +2436,7 @@ async function getCustomerDebts(term) {
             if (customerId) {
                 const liveDebts = await unifiedClient.getCustomerDebtsLive(customerId);
                 if (liveDebts.success && liveDebts.data) {
-                    return { success: true, live: true, data: liveDebts.data };
+                    return { success: true, live: true, sourceSystem: liveDebts.sourceSystem || 'meedco', data: liveDebts.data };
                 }
             }
         } catch (e) {

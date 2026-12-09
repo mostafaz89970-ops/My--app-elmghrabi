@@ -1020,6 +1020,7 @@ const DEFAULT_METER_COMPANIES_WITH_CODE = [
 ];
 
 async function getMeterCompaniesWithCodeLive() {
+    let companies = DEFAULT_METER_COMPANIES_WITH_CODE;
     try {
         if (!getActiveAuthToken()) {
             try { await ensureValidSession(true); } catch (_) {}
@@ -1032,14 +1033,16 @@ async function getMeterCompaniesWithCodeLive() {
         });
         const rows = res?.result?.data || res?.data || [];
         if (Array.isArray(rows) && rows.length > 0) {
-            return {
-                success: true,
-                companies: rows.map((item) => ({
-                    id: String(item.id ?? item.code ?? ''),
-                    name: String(item.name || getVendorNameById(item.id))
-                })).filter((c) => c.id)
-            };
+            companies = rows.map((item) => ({
+                id: String(item.id ?? item.code ?? ''),
+                name: String(item.name || getVendorNameById(item.id))
+            })).filter((c) => c.id);
         }
+        // Always include El Maasara (vendor 5) inside unified app
+        if (!companies.some((c) => String(c.id) === '5' || String(c.name || '').includes('المعصرة'))) {
+            companies.push({ id: '5', name: 'المعصرة' });
+        }
+        return { success: true, companies };
     } catch (e) {
         console.warn('[MEEDCO] GetDropDownWithCode fallback:', e.message);
     }
@@ -1055,6 +1058,12 @@ async function getMeterCompaniesWithCodeLive() {
  */
 async function readControlCardLive(options = {}) {
     const explicitVendor = Number(options?.vendorCode) || 0;
+    if (explicitVendor === 5) {
+        const mc = require('./maasaraClient');
+        const mRes = await mc.readMaasaraControlCard();
+        if (mRes && mRes.success && mRes.card) lastKnownControlCard = mRes.card;
+        return mRes;
+    }
     let token;
     try {
         token = await getUcsToken(false, false, true);
@@ -1225,6 +1234,18 @@ async function readControlCardLive(options = {}) {
                     }
 
                     detectedVendorId = explicitVendor || rawVendorId || 4;
+                    if (detectedVendorId === 5) {
+                        clearTimeout(timeoutHandle);
+                        try { ws && ws.close(); } catch (_) {}
+                        try {
+                            const mc = require('./maasaraClient');
+                            const mRes = await mc.readMaasaraControlCard();
+                            if (mRes && mRes.success && mRes.card) lastKnownControlCard = mRes.card;
+                            return finish(mRes);
+                        } catch (mErr) {
+                            return finish({ success: false, live: true, status: 'read_failed', message: mErr.message });
+                        }
+                    }
                     const payload = getDriverPayloadForVendor(detectedVendorId, 'control');
                     ws.send(JSON.stringify({
                         token: token || '',
@@ -1347,6 +1368,19 @@ async function readControlCardLive(options = {}) {
                         });
                     }
 
+                    // Fallback to El Maasara control card decoder before giving up
+                    try {
+                        const mc = require('./maasaraClient');
+                        const cfg = mc.getMaasaraConfig();
+                        if (cfg && cfg.userId && cfg.password) {
+                            const mRes = await mc.readMaasaraControlCard();
+                            if (mRes && mRes.success && mRes.card) {
+                                lastKnownControlCard = mRes.card;
+                                return finish(mRes);
+                            }
+                        }
+                    } catch (_) {}
+
                     return finish({
                         success: false,
                         live: true,
@@ -1413,6 +1447,15 @@ async function rollbackControlTransactionLive(dbCardId) {
 async function renewControlCardLive(cardId = null, generationType = 'g1', vendorCode = 0) {
     const explicitVendor = Number(vendorCode) || 0;
     try {
+        const mc = require('./maasaraClient');
+        const lastKnown = getLastKnownControlCard();
+        const isKnownMaasara = Boolean(lastKnown && lastKnown.sourceSystem === 'maasara' && (!cardId || String(lastKnown.cardId) === String(cardId)));
+        if (explicitVendor === 5 || isKnownMaasara) {
+            const mRes = await mc.renewMaasaraControlCard({ cardId });
+            if (mRes && mRes.success && mRes.card) lastKnownControlCard = mRes.card;
+            return mRes;
+        }
+
         let authToken = getActiveAuthToken();
         if (!authToken) {
             try { await ensureValidSession(true); authToken = getActiveAuthToken(); } catch (_) {}
@@ -1583,6 +1626,19 @@ async function renewControlCardLive(cardId = null, generationType = 'g1', vendor
                         actualVendor = (actualGen === 'native' && explicitVendor)
                             ? explicitVendor
                             : (rawDetectVendor || explicitVendor || actualVendor || 4);
+
+                        if (actualVendor === 5) {
+                            clearTimeout(timeout);
+                            try { ws && ws.close(); } catch (_) {}
+                            try {
+                                const mc = require('./maasaraClient');
+                                const mRes = await mc.renewMaasaraControlCard({ cardId: targetCardId });
+                                if (mRes && mRes.success && mRes.card) lastKnownControlCard = mRes.card;
+                                return finish(mRes);
+                            } catch (mErr) {
+                                return finish({ success: false, status: 'write_failed', message: mErr.message });
+                            }
+                        }
 
                         if (!targetCardId) {
                             const fallback = getLastKnownControlCard();
@@ -1929,6 +1985,19 @@ async function readTechCollectCardLive() {
                     detectedVendorId = detect.vendor_id || 4;
                     detectedGenType = detect.generation_type || 'g1';
 
+                    if (Number(detectedVendorId) === 5) {
+                        responded = true;
+                        try { ws.close(); } catch (_) {}
+                        try {
+                            const mc = require('./maasaraClient');
+                            const mRes = await mc.readMaasaraControlCard({ collectionMode: true });
+                            if (mRes && mRes.success && mRes.card) lastKnownControlCard = mRes.card;
+                            return resolve(mRes);
+                        } catch (mErr) {
+                            return resolve({ success: false, status: 'read_failed', message: mErr.message });
+                        }
+                    }
+
                     const payload = getDriverPayloadForVendor(detectedVendorId, 'collection');
                     ws.send(JSON.stringify({
                         token: token || '',
@@ -2021,6 +2090,13 @@ async function readTechCollectCardLive() {
  */
 async function renewTechCollectCardLive(cardId = null, generationType = 'g1', vendorCode = 4) {
     try {
+        const mc = require('./maasaraClient');
+        const lastKnown = getLastKnownControlCard();
+        if (Number(vendorCode) === 5 || (lastKnown && lastKnown.sourceSystem === 'maasara' && lastKnown.isCollection)) {
+            const mRes = await mc.renewMaasaraControlCard({ cardId, collectionMode: true });
+            if (mRes && mRes.success && mRes.card) lastKnownControlCard = mRes.card;
+            return mRes;
+        }
         let ucsToken;
         try { ucsToken = await getUcsToken(true); } catch(e) {}
         const authToken = getActiveAuthToken();
@@ -2049,6 +2125,18 @@ async function renewTechCollectCardLive(cardId = null, generationType = 'g1', ve
                     if (step === 'detect' && res.event === 'detect') {
                         actualVendor = res.detect?.vendor_id || actualVendor;
                         actualGen = res.detect?.generation_type || actualGen;
+                        if (Number(actualVendor) === 5) {
+                            finished = true;
+                            try { ws.close(); } catch (_) {}
+                            try {
+                                const mc = require('./maasaraClient');
+                                const mRes = await mc.renewMaasaraControlCard({ cardId, collectionMode: true });
+                                if (mRes && mRes.success && mRes.card) lastKnownControlCard = mRes.card;
+                                return resolve(mRes);
+                            } catch (mErr) {
+                                return resolve({ success: false, message: mErr.message });
+                            }
+                        }
                         const cardPayload = getDriverPayloadForVendor(actualVendor, 'collection');
 
                         step = 'read_for_clear';
@@ -2770,6 +2858,17 @@ async function readCustomerCardLive(options = {}) {
                             detectedVendorId = Number(options.vendorCode);
                         }
 
+                        if (Number(detectedVendorId) === 5) {
+                            clearTimeout(timeout);
+                            try { ws.close(); } catch (_) {}
+                            try {
+                                const mc = require('./maasaraClient');
+                                return finish(await mc.readMaasaraCustomerCard(options));
+                            } catch (mErr) {
+                                return finish({ success: false, live: true, status: 'backend_read_failed', message: mErr.message });
+                            }
+                        }
+
                         // Exact MEEDCO getDriverPayload for client cards (empty string for ElMasrya/GPower/etc.)
                         const driverPayload = getDriverPayloadForVendor(detectedVendorId, 'client');
 
@@ -2884,6 +2983,18 @@ async function readCustomerCardLive(options = {}) {
                                 });
                             }
 
+                            // Fallback to El Maasara if MEEDCO did not recognize this card
+                            try {
+                                const mc = require('./maasaraClient');
+                                const cfg = mc.getMaasaraConfig();
+                                if (cfg && cfg.userId && cfg.password) {
+                                    const mRes = await mc.readMaasaraCustomerCard(options);
+                                    if (mRes && mRes.success) {
+                                        return finish(mRes);
+                                    }
+                                }
+                            } catch (_) {}
+
                             return finish({
                                 success: false,
                                 live: true,
@@ -2940,6 +3051,10 @@ async function readCustomerCardLive(options = {}) {
 async function getCustomerChargingDetailsLive(customerId) {
     if (!customerId) return { success: false, message: 'معرف المشترك مطلوب' };
     try {
+        const mc = require('./maasaraClient');
+        if (mc.isMaasaraId(customerId)) {
+            return await mc.getMaasaraCustomerFull(customerId);
+        }
         let custRes = await getCustomerDetailsLive(customerId);
         if (!custRes || !custRes.success || !custRes.data) {
             // customerId might be meter number, subscription code, or nationalId
@@ -3229,6 +3344,10 @@ async function executeReplacementUuidSequence({ opUuids, genType, params, charge
 async function writeCustomerCardLive(params) {
     if (!params || !params.id) return { success: false, message: 'بيانات المشترك غير مكتملة للشحن' };
     try {
+        const mc = require('./maasaraClient');
+        if (mc.isMaasaraCustomer(params)) {
+            return await mc.writeMaasaraCharge(params);
+        }
         let pTypeId = Number(params.paymentTypeId) || 37;
         if (pTypeId === 1) pTypeId = 37; // monetary (37)
 
@@ -3641,6 +3760,10 @@ async function detectAndOptionalReadForWrite({ meterCompanyCode = null } = {}) {
 async function issueReplacementWithoutChargeLive(params) {
     if (!params || !params.id) return { success: false, live: true, message: 'معرف المشترك مطلوب لإصدار كارت بديل' };
     try {
+        const mc = require('./maasaraClient');
+        if (mc.isMaasaraCustomer(params)) {
+            return await mc.replaceMaasaraCard(params, false);
+        }
         const prep = await prepareReplacementOperation(params);
         if (!prep.ok) {
             return { success: false, live: prep.live, message: prep.message };
@@ -3714,6 +3837,10 @@ async function issueReplacementWithoutChargeLive(params) {
 async function issueReplacementWithChargeLive(params) {
     if (!params || !params.id) return { success: false, live: true, message: 'بيانات المشترك غير مكتملة' };
     try {
+        const mc = require('./maasaraClient');
+        if (mc.isMaasaraCustomer(params)) {
+            return await mc.replaceMaasaraCard(params, true);
+        }
         const prep = await prepareReplacementOperation(params);
         if (!prep.ok) {
             return { success: false, live: prep.live, message: prep.message };
@@ -3854,6 +3981,14 @@ async function getAllCustomersLive(tableState = {}) {
 async function getCustomerDetailsLive(id) {
     if (!id) return { success: false, message: 'معرف المشترك مطلوب' };
     try {
+        const mc = require('./maasaraClient');
+        if (mc.isMaasaraId(id)) {
+            const full = await mc.getMaasaraCustomerFull(id);
+            if (full && full.success && full.customer) {
+                return { success: true, data: full.customer };
+            }
+            return { success: false, message: full?.message || 'تعذر العثور على بيانات المشترك.' };
+        }
         const res = await apiMeedcoRequest('/Customer/Get/' + encodeURIComponent(id), 'GET');
         if (res && res.data) {
             return { success: true, data: res.data };
@@ -3955,6 +4090,18 @@ async function searchCustomerLive(term) {
         return { success: false, message: 'يرجى إدخال رقم الشاسيه أو كود المشترك للبحث' };
     }
     const q = String(term).trim();
+    const mc = require('./maasaraClient');
+    if (mc.isMaasaraId(q)) {
+        const full = await mc.getMaasaraCustomerFull(q);
+        if (full && full.success && full.customer) {
+            return {
+                success: true,
+                customer: full.customer,
+                financials: full.financials,
+                message: `تم جلب بيانات مشترك المعصرة بنجاح: ${full.customer.name}`
+            };
+        }
+    }
     let customer = null;
     let customerId = null;
 
@@ -4085,6 +4232,23 @@ async function searchCustomerLive(term) {
     }
 
     if (!customer) {
+        try {
+            const cfg = mc.getMaasaraConfig();
+            if (cfg && cfg.userId && cfg.password) {
+                const mFull = await mc.getMaasaraCustomerFull(q);
+                if (mFull && mFull.success && mFull.customer) {
+                    return {
+                        success: true,
+                        customer: mFull.customer,
+                        financials: mFull.financials,
+                        message: `تم جلب بيانات مشترك المعصرة بنجاح: ${mFull.customer.name}`
+                    };
+                }
+            }
+        } catch (_) {}
+    }
+
+    if (!customer) {
         return { success: false, message: `لم يتم العثور على أي مشترك مطابق لرقم الشاسيه أو الكود: ${q}` };
     }
 
@@ -4115,6 +4279,12 @@ async function searchCustomerLive(term) {
 async function getCustomerMeterMovementsLive(param) {
     if (!param) {
         return { success: false, message: 'يرجى تحديد المشترك أو رقم العداد' };
+    }
+
+    const mc = require('./maasaraClient');
+    const rawTerm = typeof param === 'object' ? (param.customerId || param.code || param.meterNumber || '') : String(param).trim();
+    if (mc.isMaasaraId(rawTerm) || (typeof param === 'object' && mc.isMaasaraCustomer(param))) {
+        return await mc.getMaasaraMeterMovements(rawTerm);
     }
 
     let customerId = null;
@@ -4202,8 +4372,22 @@ async function getCustomerMeterMovementsLive(param) {
 
             return { success: true, data: res.data };
         }
+        try {
+            const cfg = mc.getMaasaraConfig();
+            if (cfg && cfg.userId && cfg.password) {
+                const mMov = await mc.getMaasaraMeterMovements(rawTerm || customerCode);
+                if (mMov && mMov.success && mMov.data) return mMov;
+            }
+        } catch (_) {}
         return { success: false, message: res?.message || 'لم يتم العثور على حركات للعداد' };
     } catch (err) {
+        try {
+            const cfg = mc.getMaasaraConfig();
+            if (cfg && cfg.userId && cfg.password) {
+                const mMov = await mc.getMaasaraMeterMovements(rawTerm || customerCode);
+                if (mMov && mMov.success && mMov.data) return mMov;
+            }
+        } catch (_) {}
         return { success: false, message: err.message };
     }
 }
@@ -4217,6 +4401,95 @@ async function getAccountStatementLive(param) {
         return { success: false, message: 'يرجى إدخال رقم العداد أو كود المشترك' };
     }
     const q = String(param).trim();
+    const mc = require('./maasaraClient');
+
+    const tryBuildMaasaraStatement = async (term) => {
+        try {
+            const cfg = mc.getMaasaraConfig();
+            if (!cfg || !cfg.userId || !cfg.password) return null;
+            const [fullRes, movRes] = await Promise.all([
+                mc.getMaasaraCustomerFull(term),
+                mc.getMaasaraMeterMovements(term)
+            ]);
+            if (!fullRes || !fullRes.success || !fullRes.customer) return null;
+            const c = fullRes.customer;
+            const moves = movRes?.success ? (movRes.data?.meterMoves || []) : [];
+            const debts = fullRes.financials?.detailedDebts || [];
+            return {
+                success: true,
+                sourceSystem: 'maasara',
+                customerId: c.id,
+                data: {
+                    meterData: {
+                        customerReadData: {
+                            code: c.code,
+                            name: c.name,
+                            address: c.address,
+                            oldCode: '-',
+                            codeNumber: c.meterNumber,
+                            meterNumber: c.meterNumber,
+                            unitNationalId: c.nationalId || '-',
+                            publicAdministrationName: c.publicAdministrationName,
+                            subAdministrationName: c.subAdministrationName,
+                            activityName: c.activityName,
+                            accountNumber: c.accountRefrence || '-',
+                            initialCapacityAmpire: fullRes.rawAccount?.AccountMaxLoad ?? 80,
+                            meterCompanyName: 'المعصرة',
+                            meterId: c.meterTypeName,
+                            singleOrTipple: c.meterTypeName.includes('ثلاث') ? 'ثلاثي' : 'أحادي',
+                            placeDescription: c.placeDescription,
+                            subscriptionType: 'المعصرة (مسبق الدفع)',
+                            customerType: c.customerTypeName,
+                            phoneNumber: c.phone || '-',
+                            installationDate: fullRes.rawAccount?.MeterInstallationDate || c.contractingDate || '',
+                            techName: '-',
+                            codyName: '-',
+                            cardId: c.cardNumber || '-'
+                        },
+                        meterMainData: {
+                            meterDate: c.lastChargeDate || '',
+                            cashBalance: fullRes.lastChargeResult?.MeterBalance ?? 0
+                        },
+                        customerCharge: {
+                            chargeNumber: c.chargeSequence || 1,
+                            balanceAfterCharge: movRes?.data?.totalRechargeAmountOnMeter ?? 0
+                        }
+                    },
+                    paymentData: {
+                        financialTransactions: moves.map((m) => ({
+                            chargeNumber: m.recieptNumber,
+                            chargeDate: m.moveDate,
+                            chargeType: m.changeType,
+                            price: Number(m.price ?? m.chargeValue ?? 0),
+                            netCharge: Number(m.netCharge ?? m.chargeValue ?? 0),
+                            fees: Number(m.fees ?? 0),
+                            debit: Number(m.debit ?? 0),
+                            credit: Number(m.credit ?? 0),
+                            abuse: Number(m.abuse ?? 0),
+                            rechargeCenter: m.rechargeCenterCode || c.subAdministrationName,
+                            userName: m.changerName || '-',
+                            chargeStatus: m.status || 'ناجح'
+                        })),
+                        customerDebitsDatas: debts.map((d) => ({
+                            id: d.id,
+                            debitTypeName: d.debtTypeName,
+                            amount: d.totalDebtAmount,
+                            remainAmount: d.remainingAmount,
+                            paidAmount: d.paidAmount
+                        }))
+                    }
+                }
+            };
+        } catch (_) {
+            return null;
+        }
+    };
+
+    if (mc.isMaasaraId(q)) {
+        const msStmt = await tryBuildMaasaraStatement(q);
+        if (msStmt) return msStmt;
+    }
+
     let customerId = null;
 
     // 1. إذا كان المعرف UUID جاهزاً نستخدمه مباشرة
@@ -4261,7 +4534,9 @@ async function getAccountStatementLive(param) {
     }
 
     if (!customerId) {
-        return { success: false, message: 'لم يتم العثور على المشترك في منظومة MEEDCO: ' + q };
+        const msStmt = await tryBuildMaasaraStatement(q);
+        if (msStmt) return msStmt;
+        return { success: false, message: 'لم يتم العثور على المشترك في المنظومة: ' + q };
     }
 
     try {
@@ -4606,10 +4881,16 @@ async function getDebtTypesLive(force = false) {
 async function getCustomerDebtsLive(customerId) {
     if (!customerId) return { success: false, message: 'معرف المشترك مطلوب' };
     try {
+        const mc = require('./maasaraClient');
+        if (mc.isMaasaraId(customerId)) {
+            return await mc.getMaasaraDebts(customerId);
+        }
         const res = await apiMeedcoRequest('/Debt/GetAll/' + encodeURIComponent(customerId), 'GET');
         if (res && res.data) {
             return { success: true, data: res.data };
         }
+        const msDebts = await mc.getMaasaraDebts(customerId).catch(() => null);
+        if (msDebts && msDebts.success) return msDebts;
         return { success: false, message: res?.message || 'لم يتم العثور على ديون للمشترك' };
     } catch (e) {
         return { success: false, message: e.message };

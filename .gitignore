@@ -30,6 +30,9 @@ desktop.ini
 .zencoder/
 reports_cache/
 *.xlsx
+maasara_customers_cache.json
+maasara_config.json
+meedco_config.json
 
 # Editor directories and files
 .vscode/*
