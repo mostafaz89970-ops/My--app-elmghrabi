@@ -10029,11 +10029,30 @@
                             <div style="font-weight:800; color:#92400e; margin-bottom:8px;">تفاصيل آخر شحنة / شحنة ملغاة مسجلة:</div>
                             <div id="cc-last-order-details" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px; font-size:0.88rem;"></div>
                         </div>
+
+                        <div style="margin-top:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+                            <div style="font-weight:800; color:#0f172a; margin-bottom:8px;">بيانات طلب الإلغاء / الاسترداد:</div>
+                            <div id="cc-cancel-check-banner" style="display:none; padding:8px 12px; border-radius:8px; font-size:0.86rem; font-weight:700; margin-bottom:10px;"></div>
+                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+                                <div>
+                                    <label for="cc-phone" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">رقم الهاتف:</label>
+                                    <input type="text" id="cc-phone" class="form-control" placeholder="01xxxxxxxxx">
+                                </div>
+                                <div>
+                                    <label for="cc-nid" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">الرقم القومي (14 رقم):</label>
+                                    <input type="text" id="cc-nid" class="form-control" maxlength="14" placeholder="14 رقم">
+                                </div>
+                                <div>
+                                    <label for="cc-notes" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">سبب الإلغاء / ملاحظات:</label>
+                                    <input type="text" id="cc-notes" class="form-control" placeholder="سبب إلغاء الشحنة...">
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <!-- أزرار وإجراءات التصحيح (قطاع المعصرة) -->
+                    <!-- أزرار وإجراءات التصحيح وإلغاء الشحنة (قطاع المعصرة) -->
                     <div id="cc-maasara-actions" class="card" style="padding:1.25rem; margin-bottom:1.25rem; display:none;">
-                        <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a;">إجراءات تصحيح شحنات قطاع المعصرة</h3>
+                        <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a;">إجراءات إلغاء وتصحيح شحنات قطاع المعصرة</h3>
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
                             <div>
                                 <label for="cc-ms-fcrn" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">الرقم المرجعي لفوري / POS (إن وجد):</label>
@@ -10049,28 +10068,29 @@
                             </div>
                         </div>
                         <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button type="button" class="btn primary cc-action-btn" data-cc-action="cancel_with_card" style="background:#b91c1c;">❌ إلغاء آخر شحنة بالكارت (Validate + Write)</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="cancel_without_card" style="background:#475569; color:#fff; border:none;">🗑️ إلغاء الشحنة المعلقة بدون كارت</button>
                             <button type="button" class="btn primary cc-action-btn" data-cc-action="rollback" style="background:#0284c7;">♻️ استرجاع الشحنة الملغاة (RollBack)</button>
                             <button type="button" class="btn secondary cc-action-btn" data-cc-action="fix_amount" style="background:#0f766e; color:#fff; border:none;">🔧 إصلاح قيمة الشحنة (Fix Amount)</button>
                             <button type="button" class="btn secondary cc-action-btn" data-cc-action="correct_amount" style="background:#7c3aed; color:#fff; border:none;">✏️ تصحيح مبلغ الشحنة</button>
                             <button type="button" class="btn secondary cc-action-btn" data-cc-action="not_cancel" style="background:#16a34a; color:#fff; border:none;">✅ اعتماد الشحنة كغير ملغاة</button>
                             <button type="button" class="btn secondary cc-action-btn" data-cc-action="cancel_status" style="background:#d97706; color:#fff; border:none;">⚠️ تحويل حالة آخر شحنة لملغاة</button>
                             <button type="button" class="btn secondary cc-action-btn" data-cc-action="reverse_invalid_write" style="background:#dc2626; color:#fff; border:none;">↩️ عكس كتابة غير صالحة</button>
-                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="cancel_order" style="background:#475569; color:#fff; border:none;">🗑️ إلغاء الشحنة المعلقة</button>
                         </div>
                     </div>
 
-                    <!-- أزرار وإجراءات التصحيح (التطبيق الأساسي) -->
+                    <!-- أزرار وإجراءات التصحيح وإلغاء الشحنة (التطبيق الأساسي) -->
                     <div id="cc-primary-actions" class="card" style="padding:1.25rem; margin-bottom:1.25rem; display:none;">
-                        <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a;">إجراءات تصحيح شحنات التطبيق الأساسي</h3>
+                        <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a;">إجراءات إلغاء وتصحيح شحنات التطبيق الأساسي</h3>
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
                             <div>
-                                <label for="cc-pr-amount" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">المبلغ (عند السحب أو التعديل بالكارت):</label>
+                                <label for="cc-pr-amount" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">المبلغ (عند الإلغاء / السحب / التعديل):</label>
                                 <input type="number" step="0.01" id="cc-pr-amount" class="form-control" placeholder="أدخل المبلغ بالجنيه">
                             </div>
                         </div>
                         <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                            <button type="button" class="btn primary cc-action-btn" data-cc-action="return_without_card" style="background:#0284c7;">♻️ استعادة الشحنة بدون كارت</button>
-                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="return_with_card" style="background:#0f766e; color:#fff; border:none;">💳 استرداد الشحنة بالكارت</button>
+                            <button type="button" class="btn primary cc-action-btn" data-cc-action="cancel_with_card" style="background:#b91c1c;">💳 إلغاء / استرداد الشحنة بالكارت</button>
+                            <button type="button" class="btn primary cc-action-btn" data-cc-action="cancel_without_card" style="background:#0284c7;">♻️ إلغاء / استعادة الشحنة بدون كارت</button>
                             <button type="button" class="btn secondary cc-action-btn" data-cc-action="pull" style="background:#d97706; color:#fff; border:none;">⬇️ سحب الشحنة من الكارت</button>
                             <button type="button" class="btn secondary cc-action-btn" data-cc-action="edit" style="background:#7c3aed; color:#fff; border:none;">✏️ تعديل قيمة الشحنة بالكارت</button>
                         </div>

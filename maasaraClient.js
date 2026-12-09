@@ -2865,9 +2865,35 @@ async function correctMaasaraCanceledOrder(params = {}) {
         };
     }
 
-    if (action === 'cancel_order') {
+    if (action === 'cancel_with_card' || action === 'cancel_recharge') {
+        return await cancelMaasaraLastRecharge(Object.assign({}, params, { withCard: true, accountId: accId }));
+    }
+
+    if (action === 'cancel_without_card' || action === 'cancel_order') {
+        if (!params.orderId && !params.Id && accId) {
+            const txRes = await maasaraApi('GET', `/Customer/GetLastChargeTransaction/${encodeURIComponent(accId)}`).catch(() => null);
+            const lt = txRes?.data?.latestTransaction || null;
+            if (lt && (lt.Id || lt.OrderId)) {
+                if (lt.IsWrittenOnCard && action === 'cancel_without_card') {
+                    // For card-written charges, try UpdateLastOrderToCancel only if explicitly requested or cancel pending order
+                    const updRes = await maasaraApi('GET', `/Order/UpdateLastOrderToCancel/${encodeURIComponent(accId)}`);
+                    if (updRes.ok) {
+                        invalidateMaasaraAccountCache(accId);
+                        return {
+                            success: true,
+                            source: 'maasara',
+                            action,
+                            data: updRes.data,
+                            newChargeSequence: Math.max(0, Number(lt.OrderSequence || 1) - 1),
+                            message: 'تم تحويل حالة آخر شحنة إلى ملغاة بنجاح. لإلغاء الشحنة من الكارت الفعلي يرجى استخدام زر "إلغاء آخر شحنة بالكارت".'
+                        };
+                    }
+                }
+                params.orderId = lt.Id || lt.OrderId;
+            }
+        }
         const orderId = params.orderId || params.Id;
-        if (!orderId) return { success: false, message: 'رقم العملية (Order ID) مطلوب للإلغاء' };
+        if (!orderId) return { success: false, message: 'لا توجد شحنة معلقة (Order ID) قابلة للإلغاء بدون كارت؛ إذا كانت الشحنة مكتوبة على الكارت يرجى الإلغاء بالكارت.' };
         const res = await maasaraApi('GET', `/Recharge/CancelOrder/${encodeURIComponent(orderId)}`);
         if (accId) invalidateMaasaraAccountCache(accId);
         return {
@@ -2875,7 +2901,7 @@ async function correctMaasaraCanceledOrder(params = {}) {
             source: 'maasara',
             action,
             data: res.data,
-            message: res.ok ? 'تم إلغاء الشحنة المعلقة بنجاح.' : (res.error || 'تعذر إلغاء الشحنة')
+            message: res.ok ? 'تم إلغاء الشحنة بنجاح.' : (res.error || 'تعذر إلغاء الشحنة (تأكد من وضع الكارت إن كانت الشحنة مكتوبة على الشريحة)')
         };
     }
 
@@ -2973,6 +2999,128 @@ async function getMaasaraOrderSequenceReport(filters = {}) {
     };
 }
 
+/**
+ * Full Maasara Charge Cancellation matching CancelRechargeCtrl:
+ * 1) Read smart card via UCS (meterPayload, detectGenerationType)
+ * 2) Validate with POST /Recharge/ValidateCancelLastOrder
+ * 3) Fetch revert card cryptogram POST /Order/GetLastOrderEncryptedData
+ * 4) Write revert payload onto smart card via UCS
+ * 5) Confirm cancel on Maasara DB via POST /Recharge/CancelRecharge
+ */
+async function cancelMaasaraLastRecharge(params = {}) {
+    await ensureSession();
+    const target = params.accountId || params.id || params.customerId || params.meterNumber || params.code;
+    const resolvedId = target ? await resolveMaasaraAccountId(target) : null;
+    let accId = extractMaasaraAccountId(resolvedId || target) || null;
+
+    if (params.withCard === false) {
+        return await correctMaasaraCanceledOrder(Object.assign({}, params, { action: 'cancel_without_card', accountId: accId }));
+    }
+
+    // 1. Read physical card via UCS
+    const cardRead = await readMaasaraCardViaUcs({ expectedType: null, allowEmpty: false }).catch((e) => ({ success: false, message: e.message }));
+    if (!cardRead || !cardRead.success || !cardRead.meterPayload) {
+        return {
+            success: false,
+            source: 'maasara',
+            message: cardRead?.message || 'يرجى وضع كارت المشترك على القارئ أولاً لإتمام إلغاء الشحنة بالكارت.'
+        };
+    }
+
+    const meterPayload = cardRead.meterPayload;
+    const genType = cardRead.detectGenerationType || 'g1';
+
+    // Extract meterSerial from card payload to cross-check or resolve account
+    let cardMeterSerial = '';
+    try {
+        const tagRes = await maasaraApi('POST', '/Order/GetTagValueByName', { CardData: meterPayload, TagName: 'meterId' });
+        if (tagRes?.ok && tagRes.data) cardMeterSerial = String(tagRes.data).trim();
+    } catch (e) {}
+
+    if (!accId && cardMeterSerial) {
+        const resAcc = await resolveMaasaraAccountId(cardMeterSerial).catch(() => null);
+        accId = extractMaasaraAccountId(resAcc) || null;
+    }
+
+    if (params.meterNumber && cardMeterSerial && String(params.meterNumber).replace(/^0+/, '') !== cardMeterSerial.replace(/^0+/, '')) {
+        return {
+            success: false,
+            source: 'maasara',
+            message: `الكارت الموضوع على القارئ يخص عداد رقم (${cardMeterSerial}) وليس العداد المطلوب (${params.meterNumber}).`
+        };
+    }
+
+    const readerInput = { Data: meterPayload, IsEditCharge: 1 };
+
+    // 2. Validate Cancel Last Order eligibility
+    const valRes = await maasaraApi('POST', '/Recharge/ValidateCancelLastOrder', readerInput);
+    if (!valRes.ok) {
+        return {
+            success: false,
+            source: 'maasara',
+            message: valRes.error || 'لا يمكن إلغاء آخر شحنة لهذا المشترك وفق قواعد المنظومة (قد تكون الشحنة أُدخلت للعداد بالفعل أو مر الوقت المسموح).'
+        };
+    }
+
+    // 3. Get encrypted revert payload from Maasara
+    let encRes = await maasaraApi('POST', '/Order/GetLastOrderEncryptedData', readerInput);
+    if (!encRes.ok || !encRes.data) {
+        encRes = await maasaraApi('POST', '/Order/GetLastOrderEncryptedDataWithOutSkip', readerInput);
+    }
+    const cardToken = typeof encRes?.data === 'string'
+        ? encRes.data
+        : (encRes?.data?.CardData || encRes?.data?.CardToken || encRes?.data?.Result || '');
+    if (!encRes?.ok || !cardToken) {
+        return {
+            success: false,
+            source: 'maasara',
+            message: encRes?.error || 'تعذر الحصول على بيانات استرجاع الشحنة لكتابتها على الكارت.'
+        };
+    }
+
+    // 4. Write revert payload onto smart card via UCS
+    const phys = await writeMaasaraCardViaUcs({
+        cardData: cardToken,
+        cardType: 1,
+        detectGenerationType: genType,
+        isReplaceCard: false,
+        customerCode: params.code || ''
+    });
+    if (!phys || !phys.success) {
+        return {
+            success: false,
+            source: 'maasara',
+            message: 'تعذرت الكتابة على الشريحة لإلغاء الشحنة: ' + (phys?.message || 'تأكد من ثبات الكارت على القارئ')
+        };
+    }
+
+    // 5. Commit cancel on Maasara server
+    const cancelRes = await maasaraApi('POST', '/Recharge/CancelRecharge', Object.assign({}, readerInput, {
+        AccountId: accId || undefined,
+        Reason: params.reason || params.notes || 'إلغاء شحنة بالكارت'
+    }));
+    if (accId) invalidateMaasaraAccountCache(accId);
+
+    const afterTx = accId ? await maasaraApi('GET', `/Customer/GetLastChargeTransaction/${encodeURIComponent(accId)}`).catch(() => null) : null;
+    const newSeq = afterTx?.data?.OrderSequenceOnSystem ?? afterTx?.data?.latestTransaction?.OrderSequence ?? 1;
+
+    return {
+        success: !!cancelRes.ok,
+        source: 'maasara',
+        action: 'cancel_with_card',
+        newChargeSequence: Number(newSeq),
+        data: {
+            accountId: accId,
+            meterNumber: cardMeterSerial || params.meterNumber || '-',
+            newChargeSequence: Number(newSeq),
+            cancelResult: cancelRes.data
+        },
+        message: cancelRes.ok
+            ? 'تم إلغاء آخر شحنة وكتابة البيانات على الشريحة واعتماد الإلغاء بالمنظومة بنجاح ✓'
+            : (cancelRes.error || 'تمت الكتابة على الشريحة ولكن تعذر تأكيد الإلغاء على الخادم')
+    };
+}
+
 module.exports = {
     getMaasaraConfig,
     saveMaasaraConfig,
@@ -3006,5 +3154,6 @@ module.exports = {
     getMaasaraCustomersCached,
     getMaasaraCanceledOrderInfo,
     correctMaasaraCanceledOrder,
+    cancelMaasaraLastRecharge,
     getMaasaraOrderSequenceReport
 };

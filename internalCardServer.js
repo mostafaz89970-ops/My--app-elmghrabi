@@ -1465,9 +1465,41 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
-            // 11.11 Refund / Cancel Charge API (استرجاع وإلغاء الشحنة)
-            if (pathname === '/api/customer/refund-charge' || pathname === '/api/customer-refund-charge') {
+            // 11.11 Refund / Cancel Charge API (إلغاء واسترجاع الشحنة الموحد: المعصرة + التطبيق الأساسي)
+            if (pathname === '/api/customer/cancel-charge/check' && req.method === 'GET') {
+                const q = url.searchParams.get('q') || url.searchParams.get('id') || url.searchParams.get('meterNumber') || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getChargeCorrectionInfoLive(q);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer/refund-charge' || pathname === '/api/customer-refund-charge' || pathname === '/api/charges/cancel') {
                 const body = await getBody();
+                const unifiedClient = require('./unifiedCardClient');
+                const target = body.customerId || body.id || body.meterNumber || body.code || body.accountId || '';
+                const actionMode = body.action || (body.withCard ? 'cancel_with_card' : 'cancel_without_card');
+
+                let liveRes = null;
+                if (target && unifiedClient && typeof unifiedClient.executeChargeCorrectionLive === 'function') {
+                    liveRes = await unifiedClient.executeChargeCorrectionLive(Object.assign({}, body, {
+                        action: actionMode,
+                        reason: body.reason || body.notes || 'إلغاء شحنة بواسطة المستخدم'
+                    })).catch((e) => ({ success: false, message: e.message }));
+                }
+
+                // If resolved on a live server (Maasara or Primary), do not fall back silently on failure
+                if (liveRes && liveRes.source) {
+                    if (liveRes.success) {
+                        await nativeEngine.refundCustomerCharge(body).catch(() => null);
+                    }
+                    const outSeq = liveRes.newChargeSequence ?? liveRes.data?.newChargeSequence ?? Math.max(0, Number(body.chargeSequence || 1) - 1);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(Object.assign({}, liveRes, { newChargeSequence: outSeq })));
+                    return;
+                }
+
                 const result = await nativeEngine.refundCustomerCharge(body);
                 res.writeHead(200);
                 res.end(JSON.stringify(result));

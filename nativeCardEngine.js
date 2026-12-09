@@ -2782,15 +2782,18 @@ async function refundCustomerCharge(params = {}) {
         saveCardStore(store);
     } catch(e) {}
 
+    const newSeqVal = updatedCust?.chargeSequence ?? Math.max(0, Number(params.chargeSequence || 1) - 1);
     return {
         success: true,
+        newChargeSequence: newSeqVal,
         message: `تم إلغاء واسترجاع الشحنة بنجاح بمبلغ ${refundAmount.toFixed(2)} ج.م وتحديث مسلسل العداد والنظام ✓`,
         data: {
             meterNumber: updatedCust?.meterNumber || targetId,
             refundAmount: refundAmount,
             receiptNumber: receiptNo,
             newBalance: updatedCust?.balance || 0,
-            chargeSequence: updatedCust?.chargeSequence || 0,
+            newChargeSequence: newSeqVal,
+            chargeSequence: updatedCust?.chargeSequence || newSeqVal,
             meterChargeSequence: updatedCust?.chargeSequenceOnMeter || 0,
             reason: reason,
             refundDate: new Date().toLocaleDateString('ar-EG')

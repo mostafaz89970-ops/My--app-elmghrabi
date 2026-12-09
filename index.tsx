@@ -10926,12 +10926,12 @@ const handlePrintJudicialControlDetails = () => {
         // Attach listeners to row refund buttons
         tbody.querySelectorAll('.btn-refund-move-rcpt').forEach(btn => {
             btn.addEventListener('click', async () => {
-                const moveId = btn.getAttribute('data-move-id');
+                const moveId = btn.getAttribute('data-move-id') || '';
                 const val = Number(btn.getAttribute('data-charge-val')) || 0;
-                if (!confirm(`هل أنت متأكد من إلغاء واسترجاع الشحنة بمبلغ ${val} ج.م؟ سيتم خصم الرصيد وترجيع رقم مسلسل الشحنة.`)) {
-                    return;
-                }
-                const reason = prompt('يرجى كتابة سبب إلغاء الشحنة:', 'خطأ في عملية الشحن أو طلب المشترك') || 'إلغاء شحنة بواسطة المستخدم';
+                const withCard = confirm(`هل تريد إلغاء الشحنة بمبلغ ${val} ج.م باستخدام الكارت؟\n\n• موافق (OK) = إلغاء بالكارت (بعد قراءة وكتابة الشريحة كالنظام الموحد والمعصرة)\n• إلغاء (Cancel) = محاولة الإلغاء بدون كارت`);
+                const reason = prompt('يرجى كتابة سبب إلغاء الشحنة (اختياري):', 'خطأ في عملية الشحن أو طلب المشترك');
+                if (reason === null) return;
+                showToast(withCard ? 'جاري فحص الكارت وتنفيذ إلغاء الشحنة...' : 'جاري تنفيذ إلغاء الشحنة بدون كارت...', 'info');
                 try {
                     const res = await fetch('http://127.0.0.1:5002/api/customer/refund-charge', {
                         method: 'POST',
@@ -10939,14 +10939,23 @@ const handlePrintJudicialControlDetails = () => {
                         body: JSON.stringify({
                             customerId: cust.id || cust.code || cust.meterNumber,
                             meterNumber: cust.meterNumber || meterNum,
+                            code: cust.code,
+                            chargeId: moveId,
+                            orderId: moveId,
                             refundAmount: val,
-                            chargeSequence: cust.meterMoves?.length || 1,
-                            reason: reason
+                            chargeValue: val,
+                            chargeSequence: cust.chargeSequence || cust.meterMoves?.length || 1,
+                            phoneNumber: cust.phone || cust.mobile || '',
+                            identityNumber: cust.nationalId || cust.identityNumber || '',
+                            withCard,
+                            action: withCard ? 'cancel_with_card' : 'cancel_without_card',
+                            reason: reason.trim() || 'إلغاء شحنة بواسطة المستخدم'
                         })
                     });
                     const data = await res.json();
                     if (data && data.success) {
-                        showToast(`تم استرجاع وإلغاء الشحنة بنجاح! المسلسل الجديد: #${data.newChargeSequence}`, 'success');
+                        const seqTxt = data.newChargeSequence != null ? ` (المسلسل الحالي: #${data.newChargeSequence})` : '';
+                        showToast((data.message || 'تم إلغاء الشحنة بنجاح!') + seqTxt, 'success');
                         searchMeterMovements(cust.code || cust.meterNumber);
                     } else {
                         showToast('فشل إلغاء الشحنة: ' + (data?.message || 'خطأ غير معروف'), 'error');
@@ -33882,9 +33891,33 @@ const handlePrintJudicialControlDetails = () => {
         }
 
         const prAmt = document.getElementById('cc-pr-amount') as HTMLInputElement | null;
-        if (prAmt) prAmt.value = String(tx.TotalAmount ?? tx.totalAmount ?? tx.chargeValue ?? '');
+        if (prAmt) prAmt.value = String(res.returnCheck?.data?.chargeValue ?? tx.TotalAmount ?? tx.totalAmount ?? tx.chargeValue ?? '');
         const msAmt = document.getElementById('cc-ms-correct-amount') as HTMLInputElement | null;
         if (msAmt) msAmt.value = String(tx.TotalAmount ?? '');
+        const phoneInp = document.getElementById('cc-phone') as HTMLInputElement | null;
+        if (phoneInp) phoneInp.value = String(c.phone || c.mobile || c.phoneNumber || '');
+        const nidInp = document.getElementById('cc-nid') as HTMLInputElement | null;
+        if (nidInp) nidInp.value = String(c.nationalId || c.identityNumber || '');
+
+        const checkBanner = document.getElementById('cc-cancel-check-banner');
+        if (checkBanner) {
+            const rc = res.returnCheck;
+            if (!isMaasara && rc) {
+                checkBanner.style.display = 'block';
+                checkBanner.style.background = rc.success ? (rc.requiresAttachment ? '#fef3c7' : '#dcfce7') : '#fef2f2';
+                checkBanner.style.color = rc.success ? (rc.requiresAttachment ? '#92400e' : '#166534') : '#991b1b';
+                checkBanner.textContent = rc.success
+                    ? `✅ ${rc.message} (قيمة آخر شحنة: ${rc.data?.chargeValue ?? '-'} ج.م | النوع: ${rc.data?.chargeType ?? '-'})${rc.requiresAttachment ? ' — تنبيه: تتطلب مرفقاً بالنظام الأساسي (تجاوز 48 ساعة أو شحن خارجي).' : ''}`
+                    : `⚠️ ${rc.message}`;
+            } else if (isMaasara) {
+                checkBanner.style.display = 'block';
+                checkBanner.style.background = '#eff6ff';
+                checkBanner.style.color = '#1e40af';
+                checkBanner.textContent = 'ℹ️ لإلغاء آخر شحنة لعدادات المعصرة (مكتوبة على الكارت): ضع كارت المشترك على القارئ ثم اضغط "إلغاء آخر شحنة بالكارت".';
+            } else {
+                checkBanner.style.display = 'none';
+            }
+        }
 
         if (maasaraBox) maasaraBox.style.display = isMaasara ? 'block' : 'none';
         if (primaryBox) primaryBox.style.display = isMaasara ? 'none' : 'block';
@@ -34112,13 +34145,22 @@ const handlePrintJudicialControlDetails = () => {
                     accountId: activeCcData.accountId || c.maasaraAccountId,
                     meterNumber: c.meterNumber,
                     code: c.code,
+                    name: c.name || c.customerName,
                     orderId,
                     chargeId: orderId,
                     latestTransaction: activeCcData.latestCanceledOrder || activeCcData.latestTransaction || undefined,
                     fcrn: (document.getElementById('cc-ms-fcrn') as HTMLInputElement)?.value?.trim() || '',
                     totalAmount: Number((document.getElementById(isMaasara ? 'cc-ms-correct-amount' : 'cc-pr-amount') as HTMLInputElement)?.value || 0),
                     rechargeAmount: Number((document.getElementById('cc-pr-amount') as HTMLInputElement)?.value || 0),
-                    totalDeduction: Number((document.getElementById('cc-ms-deduction') as HTMLInputElement)?.value || 0)
+                    chargeValue: Number((document.getElementById('cc-pr-amount') as HTMLInputElement)?.value || activeCcData.returnCheck?.data?.chargeValue || tx.TotalAmount || 0),
+                    chargeType: activeCcData.returnCheck?.data?.chargeType || '',
+                    customerMeterXMin: activeCcData.returnCheck?.data?.customerMeterXMin ?? '',
+                    totalDeduction: Number((document.getElementById('cc-ms-deduction') as HTMLInputElement)?.value || 0),
+                    phoneNumber: (document.getElementById('cc-phone') as HTMLInputElement)?.value?.trim() || c.phone || '',
+                    identityNumber: (document.getElementById('cc-nid') as HTMLInputElement)?.value?.trim() || c.nationalId || '',
+                    reason: (document.getElementById('cc-notes') as HTMLInputElement)?.value?.trim() || 'إلغاء / تصحيح شحنة',
+                    notes: (document.getElementById('cc-notes') as HTMLInputElement)?.value?.trim() || 'إلغاء / تصحيح شحنة',
+                    withCard: action === 'cancel_with_card' || action === 'return_with_card'
                 };
 
                 const origText = (btn as HTMLButtonElement).innerHTML;
@@ -37314,81 +37356,164 @@ const handlePrintJudicialControlDetails = () => {
             }
 
             case 'refund-charge': {
-                titleEl.textContent = 'استرجاع شحنة / إلغاء شحنة (معتمدة)';
+                titleEl.textContent = 'إلغاء / استرجاع آخر شحنة (موحد)';
                 if (printBtn) printBtn.style.display = 'none';
 
-                const lastCharge = customer.lastChargeAmount || customer.lastCharge || 100;
+                const lastCharge = customer.lastChargeAmount || customer.lastCharge || 0;
                 const chargeSeq = customer.chargeSequence || customer.meterChargeSequence || 1;
+                const defPhone = customer.phone || customer.mobile || '';
+                const defNid = customer.nationalId || customer.identityNumber || '';
 
                 contentEl.innerHTML = `
-                    <div style="display:flex; flex-direction:column; gap:16px; font-size:0.9rem; padding:8px;">
+                    <div style="display:flex; flex-direction:column; gap:14px; font-size:0.9rem; padding:8px;">
                         <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px;">
                             <div style="font-weight:700; color:#b45309; margin-bottom:4px;">
-                                ⚠️ تحذير: إلغاء / استرجاع شحنة المشترك
+                                ⚠️ إلغاء واسترجاع شحنة المشترك (مطابق للتطبيق الأساسي والمعصرة)
                             </div>
                             <div style="color:#475569; font-size:0.84rem; line-height:1.5;">
                                 المشترك: <b>${customer.name || '-'}</b> | رقم العداد: <b>${customer.meterNumber || '-'}</b><br>
-                                آخر مبلغ شحن مسجل: <b style="color:#0284c7;">${lastCharge} ج.م</b> | مسلسل الشحنات الحالي: <b style="color:#0284c7;">#${chargeSeq}</b>
+                                آخر مبلغ شحن: <b id="cm-refund-live-val" style="color:#0284c7;">${lastCharge} ج.م</b> | مسلسل الشحنات الحالي: <b id="cm-refund-live-seq" style="color:#0284c7;">#${chargeSeq}</b>
                             </div>
+                            <div id="cm-refund-check-msg" style="margin-top:6px; font-size:0.82rem; font-weight:700; color:#1e40af;">جاري التحقق من حالة آخر شحنة بالسيرفر...</div>
+                        </div>
+
+                        <div style="display:flex; gap:14px; flex-wrap:wrap; background:#f8fafc; padding:10px 12px; border-radius:8px; border:1px solid #e2e8f0;">
+                            <label style="display:flex; align-items:center; gap:6px; font-weight:700; cursor:pointer;">
+                                <input type="radio" name="cm-refund-mode" value="card" checked> 💳 إلغاء بالكارت (قراءة + كتابة الشريحة ثم إلغاء)
+                            </label>
+                            <label style="display:flex; align-items:center; gap:6px; font-weight:700; cursor:pointer;">
+                                <input type="radio" name="cm-refund-mode" value="nocard"> 📄 إلغاء بدون كارت (للشحنات المعلقة / المصرّح بها)
+                            </label>
                         </div>
 
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
                             <div>
-                                <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">مبلغ الشحنة المراد استرجاعها (ج.م):</label>
-                                <input type="number" id="cm-refund-amount" value="${lastCharge}" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.9rem;" />
+                                <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">مبلغ الشحنة (ج.م):</label>
+                                <input type="number" id="cm-refund-amount" value="${lastCharge}" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.95rem;" />
                             </div>
                             <div>
-                                <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">مسلسل الشحنة الملغاة:</label>
-                                <input type="number" id="cm-refund-seq" value="${chargeSeq}" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.9rem;" />
+                                <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">مسلسل الشحنة الحالي:</label>
+                                <input type="number" id="cm-refund-seq" value="${chargeSeq}" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.95rem;" />
+                            </div>
+                            <div>
+                                <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">رقم الهاتف:</label>
+                                <input type="text" id="cm-refund-phone" value="${defPhone}" placeholder="01xxxxxxxxx" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.95rem;" />
+                            </div>
+                            <div>
+                                <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">الرقم القومي (14 رقم):</label>
+                                <input type="text" id="cm-refund-nid" value="${defNid}" maxlength="14" placeholder="14 رقم" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.95rem;" />
                             </div>
                         </div>
 
                         <div>
                             <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">سبب استرجاع أو إلغاء الشحنة:</label>
-                            <input type="text" id="cm-refund-reason" placeholder="مثال: خطأ في إدخال المبلغ / طلب المشترك إلغاء الشحنة الفورية" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.9rem;" />
+                            <input type="text" id="cm-refund-reason" placeholder="مثال: خطأ في إدخال المبلغ / طلب المشترك إلغاء الشحنة" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.95rem;" />
                         </div>
 
-                        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:10px;">
-                            <button type="button" id="btn-cancel-refund-charge" style="padding:8px 16px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:6px; font-weight:600; cursor:pointer;">إلغاء</button>
-                            <button type="button" id="btn-save-refund-charge" style="padding:8px 18px; border:none; background:#ea580c; color:#fff; border-radius:6px; font-weight:700; cursor:pointer;">
-                                تأكيد إلغاء واسترجاع الشحنة 🔄
+                        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
+                            <button type="button" id="btn-cancel-refund-charge" style="padding:8px 16px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:6px; font-weight:600; cursor:pointer;">إغلاق</button>
+                            <button type="button" id="btn-save-refund-charge" style="padding:8px 18px; border:none; background:#b91c1c; color:#fff; border-radius:6px; font-weight:700; cursor:pointer;">
+                                تأكيد إلغاء الشحنة 🔄
                             </button>
                         </div>
                     </div>
                 `;
+
+                let liveCancelCheckData: any = null;
+                fetch(`http://127.0.0.1:5002/api/customer/cancel-charge/check?q=${encodeURIComponent(customer.meterNumber || customer.code || customer.id)}`)
+                    .then(r => r.json())
+                    .then(chk => {
+                        liveCancelCheckData = chk;
+                        const msgEl = document.getElementById('cm-refund-check-msg');
+                        const amtInp = document.getElementById('cm-refund-amount') as HTMLInputElement | null;
+                        const seqInp = document.getElementById('cm-refund-seq') as HTMLInputElement | null;
+                        const liveValEl = document.getElementById('cm-refund-live-val');
+                        const liveSeqEl = document.getElementById('cm-refund-live-seq');
+                        const val = chk?.returnCheck?.data?.chargeValue ?? chk?.latestTransaction?.TotalAmount ?? lastCharge;
+                        const seq = chk?.orderSequenceOnSystem ?? chk?.latestTransaction?.OrderSequence ?? chargeSeq;
+                        if (amtInp && val) amtInp.value = String(val);
+                        if (seqInp && seq) seqInp.value = String(seq);
+                        if (liveValEl && val) liveValEl.textContent = `${val} ج.م`;
+                        if (liveSeqEl && seq) liveSeqEl.textContent = `#${seq}`;
+                        if (msgEl) {
+                            if (chk?.source === 'maasara') {
+                                msgEl.style.color = '#1e40af';
+                                msgEl.textContent = chk?.latestCanceledOrder
+                                    ? '✅ توجد شحنة معلقة/ملغاة على السيرفر — يمكنك الإلغاء بدون كارت أو الاسترجاع.'
+                                    : 'ℹ️ لإلغاء آخر شحنة لعداد المعصرة من الكارت، تأكد من وضع الكارت على القارئ واضغط تأكيد.';
+                            } else if (chk?.returnCheck?.success) {
+                                msgEl.style.color = '#15803d';
+                                msgEl.textContent = `✅ ${chk.returnCheck.message} (النوع: ${chk.returnCheck.data?.chargeType || '-'})`;
+                            } else if (chk?.returnCheck?.message) {
+                                msgEl.style.color = '#b91c1c';
+                                msgEl.textContent = `⚠️ ${chk.returnCheck.message}`;
+                            } else {
+                                msgEl.textContent = '';
+                            }
+                        }
+                    })
+                    .catch(() => {
+                        const msgEl = document.getElementById('cm-refund-check-msg');
+                        if (msgEl) msgEl.textContent = '';
+                    });
 
                 document.getElementById('btn-cancel-refund-charge')?.addEventListener('click', () => {
                     modal.style.display = 'none';
                 });
 
                 document.getElementById('btn-save-refund-charge')?.addEventListener('click', async () => {
+                    const saveBtn = document.getElementById('btn-save-refund-charge') as HTMLButtonElement | null;
+                    const modeEl = document.querySelector('input[name="cm-refund-mode"]:checked') as HTMLInputElement | null;
+                    const withCard = !modeEl || modeEl.value === 'card';
                     const refundAmt = Number((document.getElementById('cm-refund-amount') as HTMLInputElement)?.value) || lastCharge;
                     const refundSeq = Number((document.getElementById('cm-refund-seq') as HTMLInputElement)?.value) || chargeSeq;
+                    const phoneNumber = (document.getElementById('cm-refund-phone') as HTMLInputElement)?.value.trim() || defPhone;
+                    const identityNumber = (document.getElementById('cm-refund-nid') as HTMLInputElement)?.value.trim() || defNid;
                     const reason = (document.getElementById('cm-refund-reason') as HTMLInputElement)?.value.trim() || 'إلغاء شحنة بواسطة المستخدم';
 
+                    if (saveBtn) {
+                        saveBtn.disabled = true;
+                        saveBtn.textContent = 'جاري تنفيذ إلغاء الشحنة...';
+                    }
                     try {
                         const res = await fetch('http://127.0.0.1:5002/api/customer/refund-charge', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                                 customerId: customer.id || customer.code || customer.meterNumber,
+                                id: customer.id,
                                 meterNumber: customer.meterNumber,
+                                code: customer.code,
                                 refundAmount: refundAmt,
+                                chargeValue: refundAmt,
                                 chargeSequence: refundSeq,
-                                reason: reason
+                                chargeType: liveCancelCheckData?.returnCheck?.data?.chargeType || '',
+                                customerMeterXMin: liveCancelCheckData?.returnCheck?.data?.customerMeterXMin ?? '',
+                                orderId: liveCancelCheckData?.latestCanceledOrder?.Id || liveCancelCheckData?.latestTransaction?.Id || liveCancelCheckData?.latestTransaction?.OrderId || '',
+                                phoneNumber,
+                                identityNumber,
+                                withCard,
+                                action: withCard ? 'cancel_with_card' : 'cancel_without_card',
+                                reason
                             })
                         });
                         const data = await res.json();
                         if (data && data.success) {
-                            showToast(`تم استرجاع وإلغاء الشحنة بنجاح (المبلغ: ${refundAmt} ج.م، المسلسل الجديد: #${data.newChargeSequence})`, 'success');
+                            const seqStr = data.newChargeSequence != null ? ` (المسلسل الجديد: #${data.newChargeSequence})` : '';
+                            showToast((data.message || `تم إلغاء الشحنة بنجاح`) + seqStr, 'success');
                             modal.style.display = 'none';
                             const searchBtn = document.getElementById('cm-search-btn');
                             if (searchBtn) searchBtn.click();
                         } else {
-                            showToast('فشل استرجاع الشحنة: ' + (data?.message || 'خطأ غير معروف'), 'error');
+                            showToast('فشل إلغاء الشحنة: ' + (data?.message || 'خطأ غير معروف'), 'error');
                         }
                     } catch (e: any) {
-                        showToast('خطأ أثناء تنفيذ الاسترجاع: ' + (e.message || e), 'error');
+                        showToast('خطأ أثناء تنفيذ الإلغاء: ' + (e.message || e), 'error');
+                    } finally {
+                        if (saveBtn) {
+                            saveBtn.disabled = false;
+                            saveBtn.textContent = 'تأكيد إلغاء الشحنة 🔄';
+                        }
                     }
                 });
                 break;

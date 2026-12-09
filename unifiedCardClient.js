@@ -5803,6 +5803,100 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
 }
 
 /**
+ * Shared multipart/form-data POST helper matching Primary Angular FormData submissions.
+ */
+async function apiMeedcoFormDataPost(apiPath, fields = {}, timeoutMs = 20000) {
+    let authToken = getActiveAuthToken();
+    if (!authToken) {
+        try {
+            await ensureValidSession(true);
+            authToken = getActiveAuthToken();
+        } catch (e) {}
+    }
+
+    const boundary = '----UnifiedAppFormBoundary' + Date.now().toString(16);
+    const parts = [];
+    for (const [key, val] of Object.entries(fields || {})) {
+        if (val === undefined || val === null) continue;
+        parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${key}"\r\n\r\n${String(val)}\r\n`, 'utf8'));
+    }
+    parts.push(Buffer.from(`--${boundary}--\r\n`, 'utf8'));
+    const bodyBuf = Buffer.concat(parts);
+
+    return new Promise((resolve) => {
+        const req = https.request({
+            hostname: MEEDCO_API_HOST,
+            port: 443,
+            path: apiPath,
+            method: 'POST',
+            agent: meedcoHttpsAgent,
+            rejectUnauthorized: false,
+            headers: {
+                'Authorization': 'Bearer ' + (authToken || ''),
+                'Origin': MEEDCO_APP_ORIGIN,
+                'Referer': MEEDCO_APP_ORIGIN + '/',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+                'Accept': 'application/json',
+                'Content-Type': 'multipart/form-data; boundary=' + boundary,
+                'Content-Length': bodyBuf.length
+            }
+        }, (res) => {
+            let raw = '';
+            res.on('data', c => raw += c);
+            res.on('end', () => {
+                try {
+                    const parsed = JSON.parse(raw);
+                    resolve(parsed);
+                } catch (e) {
+                    resolve({ status: res.statusCode, message: raw || `HTTP ${res.statusCode}` });
+                }
+            });
+        });
+        req.on('error', (e) => resolve({ status: 500, message: e.message }));
+        req.setTimeout(timeoutMs, () => {
+            req.destroy();
+            resolve({ status: 408, message: 'انتهت مهلة تنفيذ الطلب من الخادم' });
+        });
+        req.write(bodyBuf);
+        req.end();
+    });
+}
+
+/**
+ * Check Return/Cancel Last Charge eligibility from Primary System:
+ * GET /CustomerMeterTransaction/CheckReturnCustomerLastChargeById/{customerId}
+ */
+async function checkPrimaryReturnLastChargeLive(idOrTerm) {
+    const guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let custId = String(idOrTerm || '').trim();
+    if (custId && !guidRe.test(custId)) {
+        const sRes = await searchCustomerLive(custId).catch(() => null);
+        if (sRes?.success && sRes.customer?.id) custId = sRes.customer.id;
+    }
+    if (!custId || !guidRe.test(custId)) {
+        return { success: false, message: 'معرف المشترك غير صالح لفحص آخر شحنة' };
+    }
+    const res = await apiMeedcoRequest('/CustomerMeterTransaction/CheckReturnCustomerLastChargeById/' + encodeURIComponent(custId), 'GET').catch(() => null);
+    const d = res?.data || null;
+    if (!d) {
+        return {
+            success: false,
+            customerId: custId,
+            message: res?.message || 'لا توجد شحنة قابلة للإلغاء لهذا المشترك.'
+        };
+    }
+    const hoursElapsed = d.chargeDate ? (Date.now() - new Date(d.chargeDate).getTime()) / (1000 * 60 * 60) : 0;
+    const requiresAttachment = Boolean(hoursElapsed > 48 || d.chargeType === 'شحن خارجى' || d.chargedWithNewCard);
+    return {
+        success: true,
+        customerId: custId,
+        data: d,
+        requiresAttachment,
+        message: res?.message || 'الشحنة متاحة للإلغاء'
+    };
+}
+
+/**
  * Retrieve Charge Correction info (last charge + canceled order state) for Maasara or Primary System.
  */
 async function getChargeCorrectionInfoLive(idOrTerm) {
@@ -5821,17 +5915,20 @@ async function getChargeCorrectionInfoLive(idOrTerm) {
     const sRes = await searchCustomerLive(term).catch(() => null);
     if (sRes && sRes.success && sRes.customer) {
         const cust = sRes.customer;
-        const [lastCharge, seqInfo] = await Promise.all([
+        const [lastCharge, seqInfo, returnCheck] = await Promise.all([
             getLastChargeLive(cust.id).catch(() => null),
-            getCustomerMeterSequenceLive(cust.id).catch(() => null)
+            getCustomerMeterSequenceLive(cust.id).catch(() => null),
+            checkPrimaryReturnLastChargeLive(cust.id).catch(() => null)
         ]);
         const lcData = lastCharge?.data || lastCharge || {};
+        const rcData = returnCheck?.data || null;
         return {
             success: true,
             source: 'primary',
             customer: Object.assign({}, cust, seqInfo?.customer || {}),
-            latestTransaction: lcData.latestTransaction || lcData.lastCharge || lcData || null,
+            latestTransaction: lcData.latestTransaction || lcData.lastCharge || lcData || rcData || null,
             latestCanceledOrder: null,
+            returnCheck: returnCheck || null,
             orderSequenceOnSystem: seqInfo?.chargeSequence ?? cust.chargeSequence ?? null,
             orderSequenceOnMeter: seqInfo?.chargeSequenceOnMeter ?? cust.chargeSequenceOnMeter ?? null,
             totalAmountOnSystem: seqInfo?.totalRechargeAmount ?? cust.totalRechargeAmount ?? null,
@@ -5853,8 +5950,14 @@ async function getChargeCorrectionInfoLive(idOrTerm) {
  */
 async function executeChargeCorrectionLive(params = {}) {
     const mc = require('./maasaraClient');
-    const target = params.accountId || params.id || params.customerId || params.meterNumber || params.code;
-    if (mc.isMaasaraCustomer(params) || mc.isMaasaraId(target) || (target && mc.findCachedMaasaraMatch(target))) {
+    const candidates = [params.accountId, params.id, params.customerId, params.meterNumber, params.code]
+        .map(v => String(v || '').trim())
+        .filter(Boolean);
+    const target = candidates[0] || '';
+    const isMaasaraTarget = params.source === 'maasara'
+        || mc.isMaasaraCustomer(params)
+        || candidates.some(c => /^MS-\d+/i.test(c) || mc.isMaasaraId(c) || Boolean(mc.findCachedMaasaraMatch(c)));
+    if (isMaasaraTarget) {
         return await mc.correctMaasaraCanceledOrder(params);
     }
 
@@ -5899,31 +6002,90 @@ async function executeChargeCorrectionLive(params = {}) {
             return { success: Boolean(res?.status === 0 || res?.status === 1 || res?.status === 200), source: 'primary', action, data: res, message: res?.message || 'تم تنفيذ سحب الشحنة' };
         }
 
-        if (action === 'return_with_card') {
-            const cardRead = await withCardPayload();
-            const d = cardRead.data;
-            const payload = {
-                id: custId,
-                uuid: d.uuid || d.cardId || d.rawUid || '',
-                generationType: d.generationType || 'g1',
-                vendorCode: Number(d.vendorCode || d.vendorId || 3),
-                chargeId: params.chargeId || undefined
-            };
-            const res = await apiMeedcoRequest('/CustomerMeterTransaction/returnChargeCustomer', 'POST', payload);
-            if (res && res.data && res.data.uuid) {
-                const wr = await executeUcsCardWrite(String(res.data.uuid).split(',')[0], payload.generationType);
-                return { success: true, source: 'primary', action, physicalWrite: wr, data: res.data, message: 'تم استرداد الشحنة بالكارت وتحديث الشريحة بنجاح.' };
+        if (action === 'return_with_card' || action === 'cancel_with_card') {
+            const [cardRead, checkRes, detailsRes] = await Promise.all([
+                withCardPayload(),
+                checkPrimaryReturnLastChargeLive(custId).catch(() => null),
+                getCustomerDetailsLive(custId).catch(() => null)
+            ]);
+            if (checkRes && !checkRes.success && !checkRes.data) {
+                return { success: false, source: 'primary', action, message: checkRes.message };
             }
-            return { success: Boolean(res?.status === 0 || res?.status === 1 || res?.status === 200), source: 'primary', action, data: res, message: res?.message || 'تم استرداد الشحنة بالكارت' };
+            const d = cardRead.data;
+            const c = detailsRes?.customer || detailsRes?.data || custObj || {};
+            const rc = checkRes?.data || {};
+            const genType = d.generationType || 'g1';
+            const formFields = {
+                id: custId,
+                code: c.code || params.code || '',
+                name: c.name || params.name || '',
+                meterNumber: c.meterNumber || params.meterNumber || '',
+                uuid: d.uuid || d.cardId || d.rawUid || '',
+                generationType: genType,
+                vendorCode: Number(d.vendorCode || d.vendorId || 3),
+                chargeValue: params.chargeValue ?? (rc.chargeValue != null ? Number(rc.chargeValue).toFixed(2) : (params.refundAmount ?? params.amount ?? 0)),
+                chargeType: params.chargeType || rc.chargeType || '',
+                customerMeterXMin: params.customerMeterXMin ?? rc.customerMeterXMin ?? '',
+                phoneNumber: String(params.phoneNumber || c.phone || c.mobile || '01000000000').trim(),
+                identityNumber: String(params.identityNumber || c.nationalId || c.identityNumber || '29001010100001').trim(),
+                notes: String(params.reason || params.notes || 'إلغاء شحنة بالكارت').trim(),
+                isInitalize: 7
+            };
+            const res = await apiMeedcoFormDataPost('/CustomerMeterTransaction/returnChargeCustomer', formFields);
+            const ok = Boolean(res && (res.status === 200 || res.status === 0 || res.status === 1 || res.data?.uuid));
+            if (ok && res?.data?.uuid) {
+                const opUuid = String(res.data.uuid).split(',')[0].trim();
+                const wr = await executeUcsCardWrite(opUuid, genType);
+                if (!wr || !wr.success) {
+                    await rollbackTransactionLive({ id: custId, generationType: genType }, opUuid, res.data?.chargeId || '').catch(() => {});
+                    return { success: false, source: 'primary', action, physicalWrite: wr, message: 'تعذرت كتابة استرداد الشحنة على الكارت، تم التراجع تلقائياً: ' + (wr?.error || '') };
+                }
+                return {
+                    success: true,
+                    source: 'primary',
+                    action,
+                    physicalWrite: wr,
+                    newChargeSequence: Math.max(0, Number(c.chargeSequence || 1) - 1),
+                    data: res.data,
+                    message: 'تم إلغاء واسترداد الشحنة بالكارت وتحديث الشريحة بنجاح ✓'
+                };
+            }
+            return { success: ok, source: 'primary', action, data: res, message: res?.message || (ok ? 'تم استرداد الشحنة بالكارت بنجاح.' : 'تعذر استرداد الشحنة بالكارت') };
         }
 
-        if (action === 'return_without_card') {
-            const res = await apiMeedcoRequest('/CustomerMeterTransaction/returnChargeCustomerWithoutCard', 'POST', {
+        if (action === 'return_without_card' || action === 'cancel_without_card') {
+            const [checkRes, detailsRes] = await Promise.all([
+                checkPrimaryReturnLastChargeLive(custId).catch(() => null),
+                getCustomerDetailsLive(custId).catch(() => null)
+            ]);
+            if (checkRes && !checkRes.success && !checkRes.data) {
+                return { success: false, source: 'primary', action, message: checkRes.message };
+            }
+            const c = detailsRes?.customer || detailsRes?.data || custObj || {};
+            const rc = checkRes?.data || {};
+            const formFields = {
                 id: custId,
-                chargeId: params.chargeId || undefined
-            });
-            const ok = Boolean(res && (res.status === 0 || res.status === 1 || res.status === 200 || (res.message && res.message.includes('نجاح'))));
-            return { success: ok, source: 'primary', action, data: res, message: res?.message || (ok ? 'تم استعادة / إلغاء الشحنة بدون كارت بنجاح.' : 'تعذر استعادة الشحنة بدون كارت') };
+                code: c.code || params.code || '',
+                name: c.name || params.name || '',
+                meterNumber: c.meterNumber || params.meterNumber || '',
+                chargeValue: params.chargeValue ?? (rc.chargeValue != null ? Number(rc.chargeValue).toFixed(2) : (params.refundAmount ?? params.amount ?? 0)),
+                chargeType: params.chargeType || rc.chargeType || '',
+                customerMeterXMin: params.customerMeterXMin ?? rc.customerMeterXMin ?? '',
+                phoneNumber: String(params.phoneNumber || c.phone || c.mobile || '01000000000').trim(),
+                identityNumber: String(params.identityNumber || c.nationalId || c.identityNumber || '29001010100001').trim(),
+                notes: String(params.reason || params.notes || 'إلغاء شحنة بدون كارت').trim(),
+                isInitalize: 7
+            };
+            const res = await apiMeedcoFormDataPost('/CustomerMeterTransaction/returnChargeCustomerWithoutCard', formFields);
+            const ok = Boolean(res && (res.status === 200 || res.status === 0 || res.status === 1 || (res.message && res.message.includes('نجاح'))));
+            return {
+                success: ok,
+                source: 'primary',
+                action,
+                newChargeSequence: Math.max(0, Number(c.chargeSequence || 1) - 1),
+                data: res,
+                message: res?.message || (ok ? 'تم إلغاء واستعادة الشحنة بدون كارت بنجاح ✓' : 'تعذر إلغاء الشحنة بدون كارت')
+            };
         }
 
         if (action === 'edit') {
@@ -6033,5 +6195,6 @@ module.exports = {
     getCustomerMeterSequenceLive,
     updateCustomerMeterSequenceLive,
     getChargeCorrectionInfoLive,
-    executeChargeCorrectionLive
+    executeChargeCorrectionLive,
+    checkPrimaryReturnLastChargeLive
 };
