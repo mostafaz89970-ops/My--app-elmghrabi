@@ -1473,6 +1473,8 @@
                             <li><a href="#" class="nav-link" data-target="clear-card" data-permission="manage_clear_card"><span>مسح كارت</span></a></li>
                             <li><a href="#" class="nav-link" data-target="new-card-no-charge" data-permission="manage_replacement_cards"><span>كارت بديل بدون شحن</span></a></li>
                             <li><a href="#" class="nav-link" data-target="new-card-with-charge" data-permission="manage_replacement_cards"><span>كارت بديل بشحن</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-charge-correction" data-cancel-mode="card" data-permission="manage_charging_card"><span>إلغاء شحنة بكارت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-charge-correction" data-cancel-mode="nocard" data-permission="manage_charging_card"><span>إلغاء شحنة بدون كارت</span></a></li>
                             <li><a href="#" class="nav-link" data-target="reports" data-report-type="charging-report" data-permission="view_reports"><span>تقارير الشحن والكروت</span></a></li>
                             <li><a href="#" class="nav-link" data-target="meter-movements" data-permission="view_meter_movements"><span>حركات عداد</span></a></li>
                             <li><a href="#" class="nav-link" data-target="account-statement"><span>كشف حساب مشترك</span></a></li>
@@ -9983,6 +9985,7 @@
 
             <!-- التبويب 1: تصحيح الشحنات -->
             <div id="tab-charge-correction" class="hub-tab-panel" style="display:block;">
+                <div id="cc-mode-banner" style="display:none; padding:12px 16px; border-radius:10px; margin-bottom:1rem; font-weight:700; font-size:0.95rem;"></div>
                 <div class="card" style="padding:1.25rem; margin-bottom:1.25rem;">
                     <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
                         <div style="flex:1; min-width:260px;">
