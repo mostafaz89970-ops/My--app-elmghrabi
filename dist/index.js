@@ -29085,7 +29085,10 @@ const renderDebtsTable = () => {
 
                     </td>
 
-                    <td style="padding: 12px 10px; white-space: nowrap; text-align: center; font-weight: 600;">${d.installmentsCount || 1}</td>
+                    <td style="padding: 12px 10px; white-space: nowrap; text-align: center; font-weight: 700;">
+                        <div>${d.installmentsCount || 1}</div>
+                        ${d.remainingInstallments !== undefined ? `<div style="font-size: 0.72rem; font-weight: 600; color: ${Number(d.remainingInstallments) > 0 ? '#d97706' : '#16a34a'};">متبقي ${d.remainingInstallments}</div>` : ''}
+                    </td>
 
                     <td style="padding: 12px 10px; white-space: nowrap; font-family: monospace; font-weight: 700; color: #1bc5bd;">${paidAmt}</td>
 
@@ -29276,6 +29279,10 @@ const executeDebtsCustomerRetrieval = async (overrideTerm, fallbackCardCust) => 
                         paidAmount: Number(d.paidAmount || 0),
                         remainingAmount: Number(d.remainingAmount !== undefined ? d.remainingAmount : (d.totalDebtAmount - (d.paidAmount || 0))),
                         installmentsCount: Number(d.installmentsCount || 1),
+                        paidInstallmentsCount: Number(d.paidInstallmentsCount || 0),
+                        remainingInstallments: d.remainingInstallments !== undefined ? Number(d.remainingInstallments) : undefined,
+                        installments: Array.isArray(d.installments) ? d.installments : undefined,
+                        sourceSystem: d.sourceSystem || resJson.sourceSystem || '',
                         installmentAmount: Number(d.installmentAmount || (d.totalDebtAmount / (d.installmentsCount || 1))),
                         startDate: d.startDate ? d.startDate.split('T')[0] : (d.createdDate ? d.createdDate.split('T')[0] : '2026-01-01'),
                         receiptNumber: d.receiptNumber || '-',

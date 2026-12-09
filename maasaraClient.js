@@ -967,11 +967,21 @@ async function resolveMaasaraAccountId(idOrTerm) {
     return exact?.maasaraAccountId ? String(exact.maasaraAccountId) : null;
 }
 
-function mapMaasaraDebitsToUnified(rawAcc = {}, customerNorm = {}) {
+function mapMaasaraDebitsToUnified(rawAcc = {}, customerNorm = {}, payLogs = []) {
     const rawList = [
         ...(Array.isArray(rawAcc.AccountDebits) ? rawAcc.AccountDebits : []),
         ...(Array.isArray(rawAcc.Debits) ? rawAcc.Debits : [])
     ];
+    const logsByDebit = new Map();
+    if (Array.isArray(payLogs)) {
+        for (const lg of payLogs) {
+            const did = lg.DebitId ?? lg.debitId;
+            if (!did) continue;
+            if (!logsByDebit.has(did)) logsByDebit.set(did, []);
+            logsByDebit.get(did).push(lg);
+        }
+    }
+
     const seen = new Set();
     const mapped = [];
     for (const d of rawList) {
@@ -982,6 +992,31 @@ function mapMaasaraDebitsToUnified(rawAcc = {}, customerNorm = {}) {
         const totalWithInt = Number(d.TotalAmountWithInterest ?? d.TotalAmount ?? 0);
         const rem = Number(d.RemainingAmount ?? 0);
         const paid = Number(Math.max(0, totalWithInt - rem).toFixed(2));
+        const remInst = Math.max(0, Number(d.NumberOfInstallments ?? 0));
+        const instVal = Number(d.InstallmentValue || 0);
+
+        const dLogs = (dId && logsByDebit.get(dId)) ? [...logsByDebit.get(dId)].sort((a, b) => new Date(a.CreationTime || 0) - new Date(b.CreationTime || 0)) : [];
+        const logTotalInst = dLogs.length > 0 ? Number(dLogs[0].PreviousNumberOfInstallment || 0) : 0;
+        const estTotalInst = instVal > 0 ? Math.round(totalWithInt / instVal) : 0;
+        const totalInst = Math.max(remInst, logTotalInst || estTotalInst || 1);
+        const paidInst = Math.max(0, totalInst - remInst);
+
+        const baseDate = new Date(d.DebitDate || d.NextInstallmentDate || Date.now());
+        const installments = Array.from({ length: totalInst }, (_, idx) => {
+            const seq = idx + 1;
+            const dueD = new Date(baseDate.getTime());
+            dueD.setMonth(dueD.getMonth() + idx);
+            const isPaid = rem <= 0 || seq <= paidInst;
+            return {
+                seq,
+                dueDate: dueD.toISOString().split('T')[0],
+                amount: instVal > 0 ? instVal : Number((totalWithInt / totalInst).toFixed(2)),
+                paidAmount: isPaid ? (instVal > 0 ? instVal : Number((totalWithInt / totalInst).toFixed(2))) : 0,
+                status: isPaid ? 'مسدد' : (seq === paidInst + 1 ? 'مستحق' : 'قادم'),
+                payDate: isPaid ? (d.LastPaidDate ? String(d.LastPaidDate).split('T')[0] : null) : null
+            };
+        });
+
         mapped.push({
             id: `MAASARA-DEBT-${dId}`,
             maasaraDebitId: dId,
@@ -991,10 +1026,13 @@ function mapMaasaraDebitsToUnified(rawAcc = {}, customerNorm = {}) {
             totalDebtAmount: totalWithInt,
             debtAmount: Number(d.TotalAmount ?? totalWithInt),
             interestTypeName: d.DebitType?.BenefitPercentage ? `${d.DebitType.BenefitPercentage}%` : 'بدون فائدة',
-            installmentsCount: Number(d.NumberOfInstallments || 1),
+            installmentsCount: totalInst,
+            paidInstallmentsCount: paidInst,
+            remainingInstallments: remInst,
+            installments,
             paidAmount: paid,
             remainingAmount: rem,
-            installmentAmount: Number(d.InstallmentValue || 0),
+            installmentAmount: instVal,
             nextDueDate: d.NextInstallmentDate || null,
             lastPaidDate: d.LastPaidDate || null,
             receiptNumber: String(d.Id || ''),
@@ -1182,14 +1220,16 @@ async function getMaasaraDebts(idOrTerm) {
     }
     const accId = full.customer.maasaraAccountId;
     const payLogRes = await maasaraApi('GET', `/Debit/GetPayDebitLogByAccountId/${accId}`);
+    const payLogs = payLogRes.ok && Array.isArray(payLogRes.data) ? payLogRes.data : [];
+    const enrichedDebts = mapMaasaraDebitsToUnified(full.rawAccount || {}, full.customer, payLogs);
     return {
         success: true,
         live: true,
         sourceSystem: 'maasara',
         customer: full.customer,
         data: {
-            debts: full.financials.detailedDebts,
-            payLogs: payLogRes.ok && Array.isArray(payLogRes.data) ? payLogRes.data : []
+            debts: enrichedDebts.length > 0 ? enrichedDebts : full.financials.detailedDebts,
+            payLogs
         }
     };
 }
