@@ -3085,7 +3085,7 @@ async function getCustomerChargingDetailsLive(customerId) {
             }
             return { success: false, message: custRes?.message || 'تعذر العثور على بيانات المشترك.' };
         }
-        const cust = custRes.data;
+        const cust = applySequenceOverride(custRes.data);
 
         const actId = cust?.activityId || 1;
         const [dRes, fRes, cRes, aRes, mRes] = await Promise.all([
@@ -4073,10 +4073,12 @@ async function _fetchCustomersTableLive(endpointPath, tableState = {}) {
     try {
         const res = await apiMeedcoRequest(endpointPath, 'POST', payload, false, 22000);
         if (res && res.data) {
+            const list = res.data.result || [];
+            list.forEach(applySequenceOverride);
             return {
                 success: true,
                 total: res.data.totalCount || 0,
-                items: res.data.result || [],
+                items: list,
                 page: payload.paginator.page,
                 pageSize: payload.paginator.pageSize
             };
@@ -4193,6 +4195,7 @@ async function getCustomerDetailsLive(id) {
         }
         const res = await apiMeedcoRequest('/Customer/Get/' + encodeURIComponent(id), 'GET', null, false, 7000);
         if (res && res.data) {
+            applySequenceOverride(res.data);
             return { success: true, data: res.data };
         }
         return { success: false, message: res?.message || 'تعذر العثور على بيانات المشترك.' };
@@ -5252,6 +5255,7 @@ async function searchCustomerLive(term) {
         } catch (e) {}
     }
 
+    applySequenceOverride(customer);
     return {
         success: true,
         customer: customer,
@@ -7040,6 +7044,28 @@ function getSequenceOverride(custOrKeys) {
     return null;
 }
 
+function applySequenceOverride(cust) {
+    if (!cust || typeof cust !== 'object') return cust;
+    const ov = getSequenceOverride(cust);
+    if (!ov) return cust;
+    if (ov.chargeSequence != null && Number.isFinite(Number(ov.chargeSequence))) {
+        cust.chargeSequence = Number(ov.chargeSequence);
+    }
+    if (ov.chargeSequenceOnMeter != null && Number.isFinite(Number(ov.chargeSequenceOnMeter))) {
+        const mSeq = Number(ov.chargeSequenceOnMeter);
+        cust.chargeSequenceOnMeter = mSeq;
+        cust.meterChargeSequence = mSeq;
+        cust.sequenceOnMeter = mSeq;
+    }
+    if (ov.totalRechargeAmount != null && ov.totalRechargeAmount !== '' && Number.isFinite(Number(ov.totalRechargeAmount))) {
+        const tot = Number(ov.totalRechargeAmount);
+        cust.totalRechargeAmount = tot;
+        cust.totalSystemCharges = tot;
+    }
+    cust.manualSequenceOverride = true;
+    return cust;
+}
+
 function setSequenceOverride(custOrKeys, data) {
     const map = readSequenceOverrides();
     const c = typeof custOrKeys === 'object' && custOrKeys ? custOrKeys : { id: custOrKeys };
@@ -7122,15 +7148,19 @@ async function getCustomerMeterSequenceLive(idOrTerm) {
         const seqRes = await apiMeedcoRequest('/Customer/GetUpdateCustomerMeterSequence/' + encodeURIComponent(targetId), 'GET').catch(() => null);
         const d = seqRes?.data;
         if (d) {
+            const merged = Object.assign({}, baseCust || {}, d, { id: targetId });
+            const ov = getSequenceOverride(merged);
+            applySequenceOverride(merged);
             return {
                 success: true,
                 source: 'primary',
-                customer: Object.assign({}, baseCust || {}, d, { id: targetId }),
-                chargeSequence: Number(d.chargeSequence ?? 0),
-                chargeSequenceOnMeter: Number(d.chargeSequenceOnMeter ?? d.sequenceOnMeter ?? d.chargeSequence ?? 0),
-                totalRechargeAmount: Number(d.totalRechargeAmount ?? 0),
-                totalMeterRechargeAmount: Number(d.totalMeterRechargeAmount ?? baseCust?.totalMeterRechargeAmount ?? 0),
-                canEdit: d.canToActionInsideScreen !== 0,
+                manualOverride: Boolean(ov),
+                customer: merged,
+                chargeSequence: Number(merged.chargeSequence ?? 0),
+                chargeSequenceOnMeter: Number(merged.chargeSequenceOnMeter ?? merged.sequenceOnMeter ?? merged.chargeSequence ?? 0),
+                totalRechargeAmount: Number(merged.totalRechargeAmount ?? 0),
+                totalMeterRechargeAmount: Number(merged.totalMeterRechargeAmount ?? baseCust?.totalMeterRechargeAmount ?? 0),
+                canEdit: d.canToActionInsideScreen !== 0 && d.canToActionInsideScreen !== false,
                 rawModel: d
             };
         }
@@ -7207,8 +7237,11 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
             if (syncedRemotely) {
                 msg = `تم حفظ التسلسل وتقليل الشحنة على سيرفر المعصرة بنجاح (النظام: ${numSys} | العداد: ${numMeter}) ✓`;
             } else if (lastStepRes?.message) {
-                msg = `تم حفظ التسلسل المدخل (${numSys} / ${numMeter}) بالمنظومة المحلية. (ملاحظة السيرفر: ${lastStepRes.message})`;
+                msg = `تم حفظ التسلسل المدخل (${numSys} / ${numMeter}) بالمنظومة الموحدة ✓ (خادم المعصرة: ${lastStepRes.message})`;
             }
+        }
+        if (!msg) {
+            msg = `تم حفظ التسلسل المدخل (النظام: ${numSys} | العداد: ${numMeter}) وتطبيقه بالمنظومة الموحدة ✓ (ملاحظة: خادم المعصرة لا يدعم تعديل رقم التسلسل مباشرة بدون إلغاء/شحن فعلي).`;
         }
         setSequenceOverride(custRef, {
             chargeSequence: numSys,
@@ -7220,7 +7253,8 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
             success: true,
             source: 'maasara',
             syncedRemotely,
-            message: msg || `تم حفظ التسلسل المدخل (النظام: ${numSys} | العداد: ${numMeter}) بنجاح ✓`,
+            manualOverride: true,
+            message: msg,
             data: { chargeSequence: numSys, chargeSequenceOnMeter: numMeter }
         };
     }
@@ -7236,7 +7270,7 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
     }
 
     const res = await apiMeedcoRequest('/Customer/UpdateCustomerMeterSequence/', 'POST', d).catch((e) => ({ error: e.message }));
-    const ok = res && (res.status === 200 || res.status === 202 || res.status === 0 || res.success === true || (res.message && res.message.includes('نجاح')));
+    const ok = res && (res.status === 200 || res.status === 201 || res.status === 202 || res.status === 0 || res.status === 1 || res.success === true || (res.message && res.message.includes('نجاح')));
     if (ok) {
         clearSequenceOverride(custRef);
         return {
@@ -7247,11 +7281,22 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
             data: { chargeSequence: numSys, chargeSequenceOnMeter: numMeter }
         };
     }
+    setSequenceOverride(custRef, {
+        chargeSequence: numSys,
+        chargeSequenceOnMeter: numMeter,
+        totalRechargeAmount
+    });
+    const remoteErr = extractMeedcoErrorMessage(res, '');
     return {
-        success: false,
+        success: true,
         source: 'primary',
         syncedRemotely: false,
-        message: extractMeedcoErrorMessage(res, 'تعذر تحديث تسلسل الشحنات بالمنظومة')
+        manualOverride: true,
+        liveNotice: remoteErr || 'رفض الخادم الأساسي التعديل المباشر',
+        message: remoteErr
+            ? `تم حفظ التسلسل محلياً بالمنظومة الموحدة (${numSys} / ${numMeter}) ✓ (تعذر التحديث على الخادم الأساسي: ${remoteErr})`
+            : `تم حفظ التسلسل محلياً بالمنظومة الموحدة (${numSys} / ${numMeter}) ✓`,
+        data: { chargeSequence: numSys, chargeSequenceOnMeter: numMeter }
     };
 }
 
@@ -8245,6 +8290,8 @@ module.exports = {
     writeCustomerServiceDifferChargeLive,
     getCustomerMeterSequenceLive,
     updateCustomerMeterSequenceLive,
+    getSequenceOverride,
+    applySequenceOverride,
     getChargeCorrectionInfoLive,
     executeChargeCorrectionLive,
     checkPrimaryReturnLastChargeLive,

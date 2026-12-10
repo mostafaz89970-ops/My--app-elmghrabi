@@ -34847,13 +34847,29 @@ const handlePrintJudicialControlDetails = () => {
             }
         });
         document.getElementById('btn-seq-hub-save')?.addEventListener('click', async () => {
-            if (!activeSeqHubData || !activeSeqHubData.customer) return;
+            if (!activeSeqHubData || !activeSeqHubData.customer) {
+                showToast('يرجى البحث عن العداد أو قراءة الكارت أولاً قبل الحفظ.', 'warning');
+                return;
+            }
             const c = activeSeqHubData.customer;
+            const saveBtn = document.getElementById('btn-seq-hub-save') as HTMLButtonElement | null;
             const rawSys = (document.getElementById('seq-hub-sys') as HTMLInputElement)?.value;
             const rawMeter = (document.getElementById('seq-hub-meter') as HTMLInputElement)?.value;
-            const seqSys = Math.max(0, Number(rawSys !== undefined && rawSys !== '' ? rawSys : 0));
-            const seqMeter = Math.max(0, Number(rawMeter !== undefined && rawMeter !== '' ? rawMeter : 0));
-            const totSys = (document.getElementById('seq-hub-total-sys') as HTMLInputElement)?.value;
+            const parsedSys = Number(rawSys !== undefined && rawSys !== '' ? rawSys : 0);
+            const parsedMeter = Number(rawMeter !== undefined && rawMeter !== '' ? rawMeter : 0);
+            if (!Number.isFinite(parsedSys) || parsedSys < 0 || !Number.isFinite(parsedMeter) || parsedMeter < 0) {
+                showToast('يرجى إدخال أرقام صحيحة للتسلسل (0 أو أكبر).', 'warning');
+                return;
+            }
+            const seqSys = Math.trunc(parsedSys);
+            const seqMeter = Math.trunc(parsedMeter);
+            const totRaw = (document.getElementById('seq-hub-total-sys') as HTMLInputElement)?.value;
+            const parsedTot = totRaw !== undefined && totRaw !== '' ? Number(totRaw) : undefined;
+            const origHtml = saveBtn ? saveBtn.innerHTML : '';
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.textContent = 'جاري الحفظ...';
+            }
             try {
                 const res = await fetch('http://127.0.0.1:5002/api/customer/update-sequence', {
                     method: 'POST',
@@ -34864,13 +34880,23 @@ const handlePrintJudicialControlDetails = () => {
                         chargeSequence: seqSys,
                         chargeSequenceOnMeter: seqMeter,
                         meterChargeSequence: seqMeter,
-                        totalRechargeAmount: totSys !== '' ? Number(totSys) : undefined
+                        totalRechargeAmount: (parsedTot !== undefined && Number.isFinite(parsedTot)) ? parsedTot : undefined
                     })
                 }).then(r => r.json());
                 showToast(res?.message || 'تم حفظ التسلسل بنجاح.', res?.success ? 'success' : 'error');
                 if (res?.success) {
                     const outSys = Number(res?.data?.chargeSequence ?? seqSys);
                     const outMeter = Number(res?.data?.chargeSequenceOnMeter ?? seqMeter);
+                    activeSeqHubData.chargeSequence = outSys;
+                    activeSeqHubData.chargeSequenceOnMeter = outMeter;
+                    c.chargeSequence = outSys;
+                    c.chargeSequenceOnMeter = outMeter;
+                    c.meterChargeSequence = outMeter;
+                    c.sequenceOnMeter = outMeter;
+                    if (parsedTot !== undefined && Number.isFinite(parsedTot)) {
+                        c.totalRechargeAmount = parsedTot;
+                        c.totalSystemCharges = parsedTot;
+                    }
                     const sysInp = document.getElementById('seq-hub-sys') as HTMLInputElement | null;
                     const mInp = document.getElementById('seq-hub-meter') as HTMLInputElement | null;
                     if (sysInp) sysInp.value = String(outSys);
@@ -34891,6 +34917,11 @@ const handlePrintJudicialControlDetails = () => {
                 }
             } catch (e: any) {
                 showToast('تعذر حفظ التسلسل: ' + e.message, 'error');
+            } finally {
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = origHtml || '💾 حفظ التسلسل';
+                }
             }
         });
         document.getElementById('btn-seq-rpt-load')?.addEventListener('click', () => loadMaasaraSequenceReport(1));

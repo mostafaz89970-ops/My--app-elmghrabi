@@ -1283,6 +1283,11 @@ async function getMaasaraCustomerFull(idOrTerm, options = {}) {
             detailedDebts
         };
 
+        try {
+            const uc = require('./unifiedCardClient');
+            if (typeof uc.applySequenceOverride === 'function') uc.applySequenceOverride(customer);
+        } catch (_) {}
+
         mergeIntoCache([customer]);
         const result = {
             success: true,
@@ -1981,6 +1986,11 @@ async function readMaasaraCustomerCard(options = {}) {
     normCustomer.lastReadDate = lastRead;
     normCustomer.lastChargeDate = raw.LatestTransactionDate || normCustomer.lastChargeDate || acc.LastRechargeDate || '';
 
+    try {
+        const uc = require('./unifiedCardClient');
+        if (typeof uc.applySequenceOverride === 'function') uc.applySequenceOverride(normCustomer);
+    } catch (_) {}
+
     const cardData = {
         id: normCustomer.id,
         maasaraAccountId: acc.Id,
@@ -1989,10 +1999,10 @@ async function readMaasaraCustomerCard(options = {}) {
         code: normCustomer.code,
         customerName: normCustomer.name,
         remainingBalance: meterBalance,
-        chargeSequence: sysSeq,
+        chargeSequence: normCustomer.chargeSequence,
         sequenceOnMeter: seqOnMeter,
-        totalSystemCharges: totalSysAmt,
-        totalRechargeAmount: totalSysAmt,
+        totalSystemCharges: normCustomer.totalSystemCharges ?? totalSysAmt,
+        totalRechargeAmount: normCustomer.totalRechargeAmount ?? totalSysAmt,
         totalMeterRechargeAmount: totalMeterAmt,
         totalRechargeAmountOnMeter: totalMeterAmt,
         consumptionSlice: Number(raw.SliceNo || 1),
@@ -2690,7 +2700,7 @@ async function getMaasaraCustomerProfileInfo(idOrTerm, year = null) {
                 customerCharge: {
                     lastChargeValue: latestTx ? Number(latestTx.TotalAmount ?? 0) : null,
                     cashBalance: latestTx ? Number(latestTx.NetAmount ?? latestTx.CachValue ?? 0) : null,
-                    chargeNumber: latestTx?.OrderSequence ?? c.chargeSequence ?? 1,
+                    chargeNumber: c.manualSequenceOverride ? c.chargeSequence : (latestTx?.OrderSequence ?? c.chargeSequence ?? 1),
                     lastChargeDate: latestTx?.TransactionDate || c.lastChargeDate || '',
                     chargeVia: latestTx?.User?.PointOfSale?.Name || latestTx?.User?.UserName || c.subAdministrationName || '-',
                     balanceAfterCharge: totalChargesSum
@@ -2889,6 +2899,7 @@ function updateCachedMaasaraSequence(idOrTerm, chargeSequence, chargeSequenceOnM
         rebuildCustomersIndex();
         flushCustomersCache();
     }
+    invalidateMaasaraAccountCache(accId || q);
     return updated;
 }
 

@@ -1611,7 +1611,7 @@ function startInternalServer(port = 5002) {
                 const totalAmt = body.totalRechargeAmount ?? null;
                 const unifiedClient = require('./unifiedCardClient');
                 const [localRes, liveRes] = await Promise.all([
-                    nativeEngine.updateCustomerSequence(targetId, seqSys, seqMeter).catch(() => null),
+                    nativeEngine.updateCustomerSequence(targetId, seqSys, seqMeter, { localOnly: true }).catch(() => null),
                     unifiedClient.updateCustomerMeterSequenceLive(targetId, seqSys, seqMeter, totalAmt).catch((e) => ({ success: false, message: e.message }))
                 ]);
                 const finalRes = (liveRes && liveRes.source === 'primary')

@@ -2613,7 +2613,7 @@ async function createCustomerDebt(debtModel) {
 }
 
 
-async function updateCustomerSequence(targetId, seqSys, seqMeter) {
+async function updateCustomerSequence(targetId, seqSys, seqMeter, opts = {}) {
     const tid = String(targetId || '').trim();
     if (!tid) return { success: false, message: 'معرف المشترك أو رقم العداد مطلوب' };
     const numSys = Math.max(0, Number(seqSys) || 0);
@@ -2662,14 +2662,16 @@ async function updateCustomerSequence(targetId, seqSys, seqMeter) {
         console.error('Error updating card_store.json sequence:', e);
     }
 
-    // 3. Try forwarding to Primary System live if available
-    try {
-        const unifiedClient = require('./unifiedCardClient');
-        if (unifiedClient && typeof unifiedClient.updateCustomerMeterSequenceLive === 'function') {
-            await unifiedClient.updateCustomerMeterSequenceLive(tid, numSys, numMeter);
+    // 3. Try forwarding to Primary System live if available (unless called alongside updateCustomerMeterSequenceLive)
+    if (!opts || !opts.localOnly) {
+        try {
+            const unifiedClient = require('./unifiedCardClient');
+            if (unifiedClient && typeof unifiedClient.updateCustomerMeterSequenceLive === 'function') {
+                await unifiedClient.updateCustomerMeterSequenceLive(tid, numSys, numMeter);
+            }
+        } catch (e) {
+            console.warn('Live sequence update notice:', e.message);
         }
-    } catch (e) {
-        console.warn('Live sequence update notice:', e.message);
     }
 
     return {
