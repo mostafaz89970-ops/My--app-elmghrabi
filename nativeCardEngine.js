@@ -405,7 +405,7 @@ async function writeCustomerCard(params = {}) {
         const unifiedClient = require('./unifiedCardClient');
         if (unifiedClient && typeof unifiedClient.writeCustomerCardLive === 'function') {
             const liveRes = await unifiedClient.writeCustomerCardLive(params);
-            if (liveRes && (liveRes.success || liveRes.sourceSystem === 'maasara')) {
+            if (liveRes && (liveRes.success || liveRes.live || liveRes.sourceSystem === 'maasara')) {
                 return liveRes;
             }
         }

@@ -800,6 +800,17 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            if (pathname === '/api/customer/check-status') {
+                const body = req.method === 'POST' ? await getBody() : {};
+                const customerId = url.searchParams.get('customerId') || url.searchParams.get('id') || body.customerId || body.id || '';
+                const permission = url.searchParams.get('permission') || body.permission || 'Elec.Permissions.Cards.Charges';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.checkCustomerStatusLive(customerId, permission);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
             // 8. General Read Smart Card
             if (pathname === '/api/read-smart-card' || pathname === '/api/read-card') {
                 const result = await nativeEngine.readSmartCard();
@@ -1102,7 +1113,8 @@ function startInternalServer(port = 5002) {
             }
 
             if (pathname === '/api/debts/pay-installment' && req.method === 'POST') {
-                const { debtId, amount, seq, receiptNumber, debitPayType, advancePaymentType, noOfInstallments } = await getBody();
+                const body = await getBody();
+                const { debtId, customerId, amount, seq, receiptNumber, payOffId, payAll, payFromCredit, paymentTypeId, directPaymentWayId, xmin, debitPayType, advancePaymentType, noOfInstallments } = body;
                 try {
                     const mc = require('./maasaraClient');
                     if (mc.isMaasaraId(debtId)) {
@@ -1118,6 +1130,28 @@ function startInternalServer(port = 5002) {
                         return;
                     }
                 } catch (_) {}
+
+                // Route live MEEDCO GUID debts directly to Primary MEEDCO /Debt/payDebts or /Debt/PayDebtPayOff
+                const isGuidDebt = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(debtId || ''));
+                if (isGuidDebt && unifiedClient && typeof unifiedClient.payCustomerDebtLive === 'function') {
+                    const livePayRes = await unifiedClient.payCustomerDebtLive({
+                        debtId,
+                        customerId,
+                        amount,
+                        seq,
+                        receiptNumber,
+                        payOffId,
+                        payAll,
+                        payFromCredit,
+                        paymentTypeId,
+                        directPaymentWayId,
+                        xmin
+                    });
+                    res.writeHead(200);
+                    res.end(JSON.stringify(livePayRes));
+                    return;
+                }
+
                 const store = getDebtsStore();
                 const debt = store.debts.find(d => String(d.id) === String(debtId));
                 if (debt) {
@@ -1148,6 +1182,14 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            if (pathname === '/api/debts/pay-payoff' && req.method === 'POST') {
+                const { payOffId } = await getBody();
+                const resData = await unifiedClient.payDebtPayOffLive(payOffId);
+                res.writeHead(200);
+                res.end(JSON.stringify(resData));
+                return;
+            }
+
             if (pathname.startsWith('/api/debts/') && req.method === 'DELETE') {
                 const debtId = decodeURIComponent(pathname.split('/').pop());
                 const store = getDebtsStore();
@@ -1159,7 +1201,7 @@ function startInternalServer(port = 5002) {
             }
 
             if (pathname === '/api/debts/delay' && req.method === 'POST') {
-                const { debtId, newDueDate, numberOfDelayInMonths, notes } = await getBody();
+                const { debtId, customerId, newDueDate, numberOfDelayInMonths, notes, payOffIds } = await getBody();
                 try {
                     const mc = require('./maasaraClient');
                     if (mc.isMaasaraId(debtId)) {
@@ -1173,6 +1215,21 @@ function startInternalServer(port = 5002) {
                         return;
                     }
                 } catch (_) {}
+
+                const isGuidDebt = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(debtId || ''));
+                if (isGuidDebt && unifiedClient && typeof unifiedClient.delayCustomerDebtLive === 'function') {
+                    const liveDelayRes = await unifiedClient.delayCustomerDebtLive({
+                        debtId,
+                        customerId,
+                        newDueDate,
+                        numberOfDelayInMonths,
+                        payOffIds
+                    });
+                    res.writeHead(200);
+                    res.end(JSON.stringify(liveDelayRes));
+                    return;
+                }
+
                 const store = getDebtsStore();
                 const debt = store.debts.find(d => String(d.id) === String(debtId));
                 if (debt) {

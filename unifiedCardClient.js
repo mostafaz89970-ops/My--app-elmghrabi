@@ -2974,6 +2974,9 @@ async function readCustomerCardLive(options = {}) {
                                     vendorName: getVendorNameByCode(detectedVendorId),
                                     generationType: detectedGenType,
                                     hasCharge: beRes.status === 423,
+                                    isNeedUpdate: Boolean(cardData.isNeedUpdate),
+                                    isNeedUpgrade: Boolean(cardData.isNeedUpgrade),
+                                    meterTotalDebit: Number(cardData.meterTotalDebit || 0),
                                     message: beRes.status === 423
                                         ? (beRes.errorSupport?.title || 'يوجد على الكارت شحنة، برجاء وضع الكارت بالعداد أولاً')
                                         : 'تمت قراءة الكارت بنجاح.',
@@ -2982,7 +2985,12 @@ async function readCustomerCardLive(options = {}) {
                                         ...cardData,
                                         id: customerId || customerDetails?.id || cardData.id || null,
                                         meterNumber: cardData.meterNumber || customerDetails?.meterNumber || null,
-                                        code: cardData.code || customerDetails?.code || null
+                                        code: cardData.code || customerDetails?.code || null,
+                                        generationType: detectedGenType,
+                                        vendorId: detectedVendorId,
+                                        vendorName: getVendorNameByCode(detectedVendorId),
+                                        isNeedUpdate: Boolean(cardData.isNeedUpdate),
+                                        isNeedUpgrade: Boolean(cardData.isNeedUpgrade)
                                     },
                                     customer: customerDetails,
                                     financials: customerFinancials
@@ -3352,12 +3360,42 @@ async function executeReplacementUuidSequence({ opUuids, genType, params, charge
 }
 
 async function writeCustomerCardLive(params) {
-    if (!params || !params.id) return { success: false, message: 'بيانات المشترك غير مكتملة للشحن' };
+    if (!params || !params.id) return { success: false, live: true, message: 'بيانات المشترك غير مكتملة للشحن' };
     try {
         const mc = require('./maasaraClient');
         if (mc.isMaasaraCustomer(params)) {
             return await mc.writeMaasaraCharge(params);
         }
+
+        await ensureValidSession().catch(() => {});
+        if (!getActiveAuthToken()) {
+            return { success: false, live: true, message: 'لا توجد جلسة نشطة بالمنظومة المركزية' };
+        }
+
+        const cardProbe = await detectCardOnlyLive();
+        if (!cardProbe || !cardProbe.success) {
+            return { success: false, live: true, message: cardProbe?.message || 'يرجى وضع كارت المشترك على قارئ الكروت.' };
+        }
+        if (cardProbe.cardType !== 'client' && cardProbe.cardType !== 'unknown') {
+            return { success: false, live: true, message: 'يجب إدخال كارت من نوع مشترك فقط.' };
+        }
+        if (Number(cardProbe.vendorId) === 5) {
+            return await mc.writeMaasaraCharge(params);
+        }
+
+        const genType = cardProbe.generationType || params.generationType || 'g1';
+        let rawXmin = params.CustomerMeterXmin ?? params.customerMeterXmin ?? params.xminCustomerMeter;
+        if (rawXmin === undefined || rawXmin === null || rawXmin === '') {
+            try {
+                const det = await getCustomerDetailsLive(params.id);
+                if (det && det.success && det.data) {
+                    rawXmin = det.data.xminCustomerMeter ?? det.data.xmin ?? 0;
+                }
+            } catch (_) {}
+        }
+        const numXmin = Number(rawXmin);
+        const safeXmin = Number.isFinite(numXmin) && numXmin >= 0 ? Math.trunc(numXmin) : 0;
+
         let pTypeId = Number(params.paymentTypeId) || 37;
         if (pTypeId === 1) pTypeId = 37; // monetary (37)
 
@@ -3370,24 +3408,37 @@ async function writeCustomerCardLive(params) {
             isDebitsDelay: Boolean(params.isDebitsDelay),
             isAddCardFireCharge: Boolean(params.isAddCardFireCharge),
             isAddCardTimeAdapt: Boolean(params.isAddCardTimeAdapt),
-            generationType: params.generationType || 'g1',
-            netPrice: Number(params.netPrice) || Number(params.rechargeAmount) || 0,
+            isNeedUpdate: Boolean(params.isNeedUpdate),
+            isNeedUpgrade: Boolean(params.isNeedUpgrade),
+            generationType: genType,
+            netPrice: Number(params.netPrice ?? params.rechargeAmount) || 0,
             paymentTypeChequeIds: params.paymentTypeChequeIds || [],
             ChequesXmin: params.ChequesXmin || [],
             DebtsXmin: params.DebtsXmin || [],
-            CreditsXmin: params.CreditsXmin || []
+            CreditsXmin: params.CreditsXmin || [],
+            CustomerMeterXmin: safeXmin
         };
 
         const res = await apiMeedcoRequest('/CustomerMeterTransaction/Write', 'POST', payload);
-        if (res && (res.data || res.status === 200 || res.status === 4)) {
+        const apiOk = Boolean(res && res.data && res.data.uuid && (!res.status || res.status === 200 || res.status === 202 || res.status === 4));
+        if (apiOk) {
             const rawUuid = res.data?.uuid || '';
-            const chargeId = res.data?.chargeId || ('CHG-' + Date.now());
-            const opUuid = String(rawUuid).split(',')[0].trim();
+            const chargeId = res.data?.chargeId || res.data?.id || ('CHG-' + Date.now());
+            const opUuids = String(rawUuid).split(',').map(s => s.trim()).filter(Boolean);
 
-            let physicalWriteRes = null;
-            if (opUuid) {
-                physicalWriteRes = await executeUcsCardWrite(opUuid, params.generationType || 'g1');
-                console.log('[writeCustomerCardLive] Physical card write result:', physicalWriteRes);
+            const writeSeq = await executeReplacementUuidSequence({
+                opUuids,
+                genType,
+                params: { ...params, isInitalize: 2, paymentTypeId: pTypeId },
+                chargeId,
+                rollbackOnFail: true
+            });
+            if (!writeSeq.success) {
+                return {
+                    success: false,
+                    live: true,
+                    message: 'تعذر كتابة الشحنة على الكارت عبر القارئ: ' + writeSeq.error
+                };
             }
 
             // Record receipt in MEEDCO
@@ -3400,18 +3451,45 @@ async function writeCustomerCardLive(params) {
 
             return {
                 success: true,
+                live: true,
                 message: 'تمت كتابة الشحنة بنجاح على الشريحة الذكية وحفظ إيصال الشحن الرسمي بالمنظومة.',
                 chargeId: chargeId,
-                physicalWrite: physicalWriteRes,
+                physicalWrite: writeSeq.physicalWrite,
                 data: res.data || res
             };
         }
         return {
             success: false,
-            message: res?.message || 'تعذر كتابة الشحنة على الكارت عبر خادم المنظومة'
+            live: true,
+            message: extractMeedcoErrorMessage(res, 'تعذر كتابة الشحنة على الكارت عبر خادم المنظومة')
         };
     } catch (err) {
-        return { success: false, message: err.message };
+        return { success: false, live: true, message: err.message };
+    }
+}
+
+async function checkCustomerStatusLive(customerId, permission) {
+    if (!customerId) return { success: false, allowed: false, message: 'معرف المشترك مطلوب' };
+    try {
+        const mc = require('./maasaraClient');
+        if (mc.isMaasaraId(customerId) || mc.findCachedMaasaraMatch(customerId)) {
+            return { success: true, allowed: true, data: true, sourceSystem: 'maasara' };
+        }
+        await ensureValidSession().catch(() => {});
+        const res = await apiMeedcoRequest('/Customer/CheckCustomerStatus', 'POST', {
+            customerId: String(customerId),
+            permission: String(permission || 'Elec.Permissions.Cards.Charges')
+        }, false, 12000);
+        const allowed = Boolean(res && res.data === true);
+        return {
+            success: true,
+            allowed,
+            data: res?.data,
+            status: res?.status,
+            message: allowed ? (res?.message || '') : extractMeedcoErrorMessage(res, 'لا يمكن تنفيذ هذه العملية لهذا المشترك')
+        };
+    } catch (err) {
+        return { success: false, allowed: true, message: err.message };
     }
 }
 
@@ -3792,7 +3870,7 @@ async function issueReplacementWithoutChargeLive(params) {
         };
 
         const res = await apiMeedcoRequest('/CustomerMeterTransaction/ReplacementWithoutCharge', 'POST', payload);
-        const apiOk = Boolean(res && res.data && (!res.status || res.status === 200 || res.status === 202));
+        const apiOk = Boolean(res && res.data && res.data.uuid && (!res.status || res.status === 200 || res.status === 202 || res.status === 4));
         if (apiOk) {
             const rawUuid = res.data?.uuid || '';
             const chargeId = res.data?.chargeId || res.data?.id || null;
@@ -3880,7 +3958,7 @@ async function issueReplacementWithChargeLive(params) {
         };
 
         const res = await apiMeedcoRequest('/CustomerMeterTransaction/Write', 'POST', payload);
-        const apiOk = Boolean(res && res.data && (!res.status || res.status === 200 || res.status === 4));
+        const apiOk = Boolean(res && res.data && res.data.uuid && (!res.status || res.status === 200 || res.status === 202 || res.status === 4));
         if (apiOk) {
             const rawUuid = res.data?.uuid || '';
             const chargeId = res.data?.chargeId || res.data?.id || ('REP-CHG-' + Date.now().toString().slice(-6));
@@ -4945,6 +5023,43 @@ async function issueInitialChargeCardLive(params = {}) {
 /**
  * Search Customer Live by Chassis / Meter Number or Customer Code or Search Term
  */
+async function _searchMeedcoAcrossCompanyLive(q) {
+    const query = String(q || '').trim();
+    if (!query) return null;
+    const isNum = /^\d+$/.test(query);
+    const searchStrategies = isNum
+        ? [{ searchTerm: query }, { meterNumber: query }, { customerCode: query }, { contractNumber: query }, { identityNumber: query }]
+        : [{ searchTerm: query }, { customerName: query }];
+    const endpoints = ['/Customer/GetAllCustomerInquiry', '/Customer/GetAll'];
+
+    const pickExact = (rows) => rows.find(x =>
+        String(x.code || '').trim() === query ||
+        String(x.meterNumber || '').trim() === query ||
+        String(x.oldCode || '').trim() === query ||
+        String(x.identityNumber || x.nationalId || '').trim() === query ||
+        String(x.codeNumber || '').trim() === query ||
+        String(x.contractNumber || '').trim() === query
+    ) || rows[0];
+
+    for (const ep of endpoints) {
+        const stratResults = await Promise.all(searchStrategies.map(async (f) => {
+            try {
+                const payload = f.searchTerm
+                    ? { searchTerm: query, filter: { status: '0', isInitCharge: false, isDebtDelayed: false }, paginator: { page: 1, pageSize: 8 }, sorting: { column: 'id', direction: 'desc' }, grouping: {} }
+                    : { filter: Object.assign({ status: '0', isInitCharge: false, isDebtDelayed: false }, f), paginator: { page: 1, pageSize: 8 }, sorting: { column: 'id', direction: 'desc' }, grouping: {} };
+                const res = await apiMeedcoRequest(ep, 'POST', payload, false, 10000);
+                if (res && res.data && Array.isArray(res.data.result) && res.data.result.length > 0) {
+                    return pickExact(res.data.result);
+                }
+            } catch (_) {}
+            return null;
+        }));
+        const hit = stratResults.find(Boolean);
+        if (hit) return hit;
+    }
+    return null;
+}
+
 async function searchCustomerLive(term) {
     if (!term || !String(term).trim()) {
         return { success: false, message: 'يرجى إدخال رقم الشاسيه أو كود المشترك للبحث' };
@@ -5036,35 +5151,9 @@ async function searchCustomerLive(term) {
         }
     }
 
-    // 2. Fast parallel searchTerm & specific strategies lookup in primary system
+    // 2. Fast parallel searchTerm & specific strategies across ALL of MEEDCO (Inquiry + GetAll)
     if (!customer) {
-        const searchStrategies = [
-            { searchTerm: q },
-            { customerCode: q },
-            { meterNumber: q },
-            { customerName: q },
-            { contractNumber: q }
-        ];
-
-        const stratResults = await Promise.all(searchStrategies.map(async (f) => {
-            try {
-                const payload = f.searchTerm
-                    ? { searchTerm: q, filter: {}, paginator: { page: 1, pageSize: 5 }, sorting: { column: 'id', direction: 'desc' }, grouping: {} }
-                    : { filter: f, paginator: { page: 1, pageSize: 5 }, sorting: { column: 'id', direction: 'desc' }, grouping: {} };
-                const allRes = await apiMeedcoRequest('/Customer/GetAll', 'POST', payload, false, 7000);
-                if (allRes && allRes.data && Array.isArray(allRes.data.result) && allRes.data.result.length > 0) {
-                    return allRes.data.result.find(x =>
-                        String(x.code || '').trim() === q ||
-                        String(x.meterNumber || '').trim() === q ||
-                        String(x.oldCode || '').trim() === q ||
-                        String(x.nationalId || '').trim() === q ||
-                        String(x.codeNumber || '').trim() === q
-                    ) || allRes.data.result[0];
-                }
-            } catch (_) {}
-            return null;
-        }));
-        const match = stratResults.find(Boolean);
+        const match = await _searchMeedcoAcrossCompanyLive(q);
         if (match) {
             customerId = match.id || match.customerId;
             if (customerId) {
@@ -5221,31 +5310,16 @@ async function getCustomerMeterMovementsLive(param) {
                 }
             }
 
-            // 2. If not found by meter number, try /Customer/GetAll to resolve customer
+            // 2. If not found by meter number, resolve across ALL of MEEDCO (Inquiry + GetAll)
             if (!customerId) {
                 try {
-                    const allRes = await apiMeedcoRequest('/Customer/GetAll', 'POST', {
-                        searchTerm: q,
-                        paginator: { page: 1, pageSize: 5 },
-                        filter: {},
-                        sorting: { column: 'id', direction: 'desc' },
-                        grouping: {}
-                    });
-                    if (allRes && allRes.data && Array.isArray(allRes.data.result) && allRes.data.result.length > 0) {
-                        const match = allRes.data.result.find(x =>
-                            String(x.code || '').trim() === q ||
-                            String(x.meterNumber || '').trim() === q ||
-                            String(x.codeNumber || '').trim() === q ||
-                            String(x.nationalId || '').trim() === q
-                        ) || allRes.data.result[0];
-
-                        if (match) {
-                            customerId = match.id || null;
-                            if (match.code) customerCode = match.code;
-                        }
+                    const match = await _searchMeedcoAcrossCompanyLive(q);
+                    if (match) {
+                        customerId = match.id || null;
+                        if (match.code) customerCode = match.code;
                     }
                 } catch (e) {
-                    console.warn('[MEEDCO] Search customer in GetAll notice:', e.message);
+                    console.warn('[MEEDCO] Search customer in Inquiry/GetAll notice:', e.message);
                 }
             }
         }
@@ -5368,30 +5442,14 @@ async function getAccountStatementLive(param) {
         }
     }
 
-    // 3. البحث في GetAll بالـ searchTerm ثم بالكود/الاسم/رقم العداد/الرقم القومي
+    // 3. البحث في كافة فروع المنظومة (GetAllCustomerInquiry + GetAll)
     if (!customerId) {
-        const filters = [{}, { customerCode: q }, { meterNumber: q }, { customerName: q }, { contractNumber: q }];
-        for (let i = 0; i < filters.length; i++) {
-            try {
-                const payload = i === 0
-                    ? { searchTerm: q, paginator: { page: 1, pageSize: 8 }, filter: {}, sorting: { column: 'id', direction: 'desc' }, grouping: {} }
-                    : { paginator: { page: 1, pageSize: 8 }, filter: filters[i], sorting: { column: 'id', direction: 'desc' }, grouping: {} };
-                const allRes = await apiMeedcoRequest('/Customer/GetAll', 'POST', payload, false, 7000);
-                if (allRes && allRes.data && Array.isArray(allRes.data.result) && allRes.data.result.length > 0) {
-                    const exact = allRes.data.result.find(x =>
-                        String(x.code || '').trim() === q ||
-                        String(x.meterNumber || '').trim() === q ||
-                        String(x.oldCode || '').trim() === q ||
-                        String(x.codeNumber || '').trim() === q ||
-                        String(x.nationalId || '').trim() === q
-                    ) || allRes.data.result[0];
-                    if (exact && (exact.id || exact.customerId)) {
-                        customerId = exact.id || exact.customerId;
-                        break;
-                    }
-                }
-            } catch (_) {}
-        }
+        try {
+            const match = await _searchMeedcoAcrossCompanyLive(q);
+            if (match && (match.id || match.customerId)) {
+                customerId = match.id || match.customerId;
+            }
+        } catch (_) {}
     }
 
     if (!customerId) {
@@ -5777,6 +5835,176 @@ async function createDebtLive(debtModel) {
         return { success: false, message: res?.message || 'فشل حفظ الدين في المنظومة' };
     } catch (e) {
         return { success: false, message: e.message };
+    }
+}
+
+async function payDebtPayOffLive(payOffId) {
+    if (!payOffId) return { success: false, message: 'معرف القسط مطلوب' };
+    try {
+        const res = await apiMeedcoRequest('/Debt/PayDebtPayOff/' + encodeURIComponent(payOffId), 'GET');
+        if (res && (res.status === 200 || res.status === 201 || res.status === 202)) {
+            return { success: true, live: true, data: res.data || res, message: res.message || 'تم دفع القسط بنجاح' };
+        }
+        return { success: false, live: true, message: res?.message || 'تعذر دفع القسط على المنظومة' };
+    } catch (e) {
+        return { success: false, live: true, message: e.message || 'خطأ أثناء دفع القسط' };
+    }
+}
+
+async function payCustomerDebtLive(opts = {}) {
+    const debtId = opts.debtId || opts.id;
+    if (!debtId) return { success: false, message: 'معرف الدين مطلوب' };
+    try {
+        // Explicit single-installment payoff by GUID
+        if (opts.useSinglePayOff && opts.payOffId) {
+            return await payDebtPayOffLive(opts.payOffId);
+        }
+
+        // Fetch fresh debt details (xmin, customerId, remainingAmount, debtPayOffDtos) from MEEDCO
+        const itemRes = await apiMeedcoRequest('/Debt/Get/' + encodeURIComponent(debtId), 'GET');
+        const debtData = itemRes?.data || {};
+        const custId = opts.customerId || debtData.customerId;
+        if (!custId) {
+            return { success: false, live: true, message: itemRes?.message || 'تعذر تحديد معرف المشترك للدين في المنظومة' };
+        }
+
+        // Fetch customer credits & xmin if needed
+        let creditsXmin = Array.isArray(opts.creditsXmin) ? opts.creditsXmin : [];
+        if (creditsXmin.length === 0) {
+            try {
+                const crRes = await apiMeedcoRequest('/Credit/GetCreditsTotalWithXmin/' + encodeURIComponent(custId), 'GET');
+                if (crRes?.data?.xmin) creditsXmin = crRes.data.xmin;
+            } catch (_) {}
+        }
+
+        const remAmt = Number(debtData.remainingAmount !== undefined ? debtData.remainingAmount : opts.remainingAmount || 0);
+        const amt = Number(opts.amount || opts.paidAmount) || remAmt;
+        const payAll = Boolean(opts.payAll || (remAmt > 0 && amt >= remAmt - 0.01));
+
+        // If seq is specified and debtData has debtPayOffDtos with GUIDs, select matching payoff if needed
+        let selectedIds = Array.isArray(opts.selectedIds) ? opts.selectedIds : [];
+        if (selectedIds.length === 0 && opts.payOffId) {
+            selectedIds = [opts.payOffId];
+        } else if (selectedIds.length === 0 && opts.seq && Array.isArray(debtData.debtPayOffDtos)) {
+            const matchIdx = Number(opts.seq) - 1;
+            const dto = debtData.debtPayOffDtos[matchIdx];
+            if (dto && dto.id) selectedIds = [dto.id];
+        }
+
+        const payload = {
+            id: debtId,
+            customerId: custId,
+            payAll,
+            payFromCredit: Boolean(opts.payFromCredit),
+            paidAmount: amt,
+            receiptNumber: opts.receiptNumber ? String(opts.receiptNumber) : null,
+            paymentTypeId: Number(opts.paymentTypeId) || 37,
+            selectedIds,
+            paymentTypeChequeIds: Array.isArray(opts.paymentTypeChequeIds) ? opts.paymentTypeChequeIds : [],
+            directPaymentWayId: Number(opts.directPaymentWayId) || 230,
+            xmin: debtData.xmin ?? opts.xmin ?? null,
+            creditsXmin,
+            chequesXmin: Array.isArray(opts.chequesXmin) ? opts.chequesXmin : []
+        };
+
+        const res = await apiMeedcoRequest('/Debt/payDebts', 'POST', payload);
+        if (res && (res.status === 200 || res.status === 201 || res.status === 202)) {
+            return {
+                success: true,
+                live: true,
+                data: res.data || res,
+                message: res.message || 'تم سداد الدين بنجاح على المنظومة'
+            };
+        }
+        return {
+            success: false,
+            live: true,
+            status: res?.status,
+            message: res?.message || 'تعذر سداد الدين على المنظومة'
+        };
+    } catch (e) {
+        return { success: false, live: true, message: e.message || 'خطأ أثناء سداد الدين' };
+    }
+}
+
+async function delayCustomerDebtLive(opts = {}) {
+    const debtId = opts.debtId || opts.id;
+    let custId = opts.customerId;
+    if (!debtId && !custId) return { success: false, message: 'معرف الدين أو المشترك مطلوب' };
+    try {
+        let debtItem = null;
+        if (debtId) {
+            const itemRes = await apiMeedcoRequest('/Debt/Get/' + encodeURIComponent(debtId), 'GET');
+            debtItem = itemRes?.data || null;
+            if (!custId && debtItem?.customerId) custId = debtItem.customerId;
+        }
+        if (!custId) {
+            return { success: false, live: true, message: 'تعذر تحديد معرف المشترك لتأجيل الدين' };
+        }
+
+        // Fetch unpaid payoffs via Debt/GetAll POST (same call as Primary Angular Ra component)
+        let payOffIds = Array.isArray(opts.payOffIds) ? opts.payOffIds.filter(Boolean) : [];
+        if (payOffIds.length === 0) {
+            const allRes = await apiMeedcoRequest('/Debt/GetAll', 'POST', {
+                customerId: custId,
+                isComplete: false,
+                isDelayed: null
+            });
+            const debts = Array.isArray(allRes?.data?.debts) ? allRes.data.debts : [];
+            const targetDebt = debtId ? (debts.find(d => String(d.id) === String(debtId)) || debts[0]) : debts[0];
+            const dtos = Array.isArray(targetDebt?.debtPayOffDtos)
+                ? targetDebt.debtPayOffDtos
+                : (Array.isArray(debtItem?.debtPayOffDtos) ? debtItem.debtPayOffDtos : []);
+            const unpaid = dtos.filter(p => !p.isPaid && !p.isComplete && p.id);
+            const firstPayoff = unpaid[0] || dtos.find(p => p && p.id);
+            if (firstPayoff) payOffIds = [firstPayoff.id];
+        }
+
+        if (payOffIds.length === 0) {
+            return { success: false, live: true, message: 'لا توجد أقساط مستحقة قابلة للتأجيل لهذا الدين' };
+        }
+
+        // Compute target delay date clamped by /Debt/getMaxDelayDate if available
+        let targetDate = opts.newDueDate ? new Date(opts.newDueDate) : null;
+        if (!targetDate || isNaN(targetDate.getTime())) {
+            const months = Number(opts.numberOfDelayInMonths) || 1;
+            targetDate = new Date(Date.now() + months * 30 * 86400000);
+        }
+        try {
+            const maxRes = await apiMeedcoRequest('/Debt/getMaxDelayDate', 'GET');
+            if (maxRes?.data) {
+                const maxDt = new Date(maxRes.data);
+                if (!isNaN(maxDt.getTime()) && targetDate > maxDt) {
+                    targetDate = maxDt;
+                }
+            }
+        } catch (_) {}
+
+        const isoDate = targetDate.toISOString();
+        const payload = {
+            id: custId,
+            selectedIds: payOffIds,
+            NewDateOfPayment: payOffIds.map(id => ({ id, date: isoDate }))
+        };
+
+        const res = await apiMeedcoRequest('/Debt/delayDebtPayments', 'POST', payload);
+        if (res && (res.status === 200 || res.status === 202 || res.status === 4)) {
+            return {
+                success: true,
+                live: true,
+                data: res.data || res,
+                newDueDate: isoDate,
+                message: res.message || 'تم تأجيل استحقاق الدين بنجاح على المنظومة'
+            };
+        }
+        return {
+            success: false,
+            live: true,
+            status: res?.status,
+            message: res?.message || 'تعذر تأجيل الدين على المنظومة'
+        };
+    } catch (e) {
+        return { success: false, live: true, message: e.message || 'خطأ أثناء تأجيل الدين' };
     }
 }
 
@@ -7808,6 +8036,9 @@ module.exports = {
     getDebtTypesLive,
     getCustomerDebtsLive,
     createDebtLive,
+    payDebtPayOffLive,
+    payCustomerDebtLive,
+    delayCustomerDebtLive,
     calculateConsumptionPoundsLive,
     loginMeedcoLive,
     refreshMeedcoSession,
@@ -7853,6 +8084,7 @@ module.exports = {
     getCustomerDetailsLive,
     getCustomerChargingDetailsLive,
     writeCustomerCardLive,
+    checkCustomerStatusLive,
     updateCustomerCardDataLive,
     clearSmartCardLive,
     issueReplacementWithoutChargeLive,

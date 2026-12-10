@@ -39701,7 +39701,11 @@ const handlePrintJudicialControlDetails = () => {
 
                 minCharge: Math.max(10, Number(fin.minCharge || 10)),
 
-                monthlyInstallment: Number(fin.monthlyInstallment || 0)
+                monthlyInstallment: Number(fin.monthlyInstallment || 0),
+
+                debtsDetails: Array.isArray(fin.debtsDetails) ? fin.debtsDetails : [],
+
+                creditsDetails: Array.isArray(fin.creditsDetails) ? fin.creditsDetails : []
 
             } as any;
 
@@ -40549,40 +40553,20 @@ const handlePrintJudicialControlDetails = () => {
 
             let res: any = null;
 
-
-
-            // 1. Electron IPC Bridge directly to live card reader
-
-            if (typeof (window as any).readCustomerCard === 'function') {
-
-                try {
-
-                    res = await (window as any).readCustomerCard();
-
-                } catch (e: any) {
-
-                    console.warn('Electron readCustomerCard error:', e);
-
-                }
-
+            // 1. Prefer Local HTTP Server (Port 5002) first for live cross-branch MEEDCO sync
+            try {
+                res = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
+            } catch (e: any) {
+                console.warn('Fetch port 5002 error:', e);
             }
 
-
-
-            // 2. Local HTTP Server (Port 5002)
-
-            if (!res || !res.success) {
-
+            // 2. Fallback to Electron IPC Bridge if port 5002 unreachable
+            if (!res && typeof (window as any).readCustomerCard === 'function') {
                 try {
-
-                    res = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
-
+                    res = await (window as any).readCustomerCard();
                 } catch (e: any) {
-
-                    console.warn('Fetch port 5002 error:', e);
-
+                    console.warn('Electron readCustomerCard error:', e);
                 }
-
             }
 
 
@@ -40696,7 +40680,13 @@ const handlePrintJudicialControlDetails = () => {
                 customerTypeName: cust.customerTypeName || 'أهالي',
                 address: cust.address || '-',
                 consumptionSlice: slice,
-                balance: remainingBalance
+                balance: remainingBalance,
+                generationType: res.generationType || card.generationType || 'g1',
+                vendorId: res.vendorId || card.vendorId || cust.meterCompanyCode || null,
+                isNeedUpdate: Boolean(res.isNeedUpdate || card.isNeedUpdate),
+                isNeedUpgrade: Boolean(res.isNeedUpgrade || card.isNeedUpgrade),
+                hasChargeOnCard: Boolean(res.hasCharge),
+                xminCustomerMeter: cust.xminCustomerMeter ?? cust.xmin ?? null
             };
 
 
@@ -40713,7 +40703,11 @@ const handlePrintJudicialControlDetails = () => {
 
                 minCharge: Math.max(10, Number(fin.minCharge || 10)),
 
-                monthlyInstallment: Number(fin.monthlyInstallment || 0)
+                monthlyInstallment: Number(fin.monthlyInstallment || 0),
+
+                debtsDetails: Array.isArray(fin.debtsDetails) ? fin.debtsDetails : [],
+
+                creditsDetails: Array.isArray(fin.creditsDetails) ? fin.creditsDetails : []
 
             } as any;
 
@@ -40735,23 +40729,22 @@ const handlePrintJudicialControlDetails = () => {
 
                 banner.style.display = 'block';
 
-                banner.style.backgroundColor = '#f0fdf4';
-
-                banner.style.color = '#166534';
-
-                banner.style.border = '1px solid #bbf7d0';
-
-                banner.innerHTML = `
-
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-
-                        <span>تمت قراءة كارت العداد الفعلي بنجاح (${currentChargingCustomer.name} - عداد: ${meterNumber}).</span>
-
-                        <span style="font-weight:bold; font-family:monospace; background:rgba(22,101,52,0.1); padding:2px 8px; border-radius:4px;">الرصيد بالعداد: ${remainingBalance.toFixed(2)} ج.م | تتابع: ${seqOnMeter} | ${slice}</span>
-
-                    </div>
-
-                `;
+                if (res.hasCharge) {
+                    banner.style.backgroundColor = '#fffbeb';
+                    banner.style.color = '#b45309';
+                    banner.style.border = '1px solid #fde68a';
+                    banner.innerHTML = `⚠️ <strong>تنبيه الشحنة:</strong> ${res.message || 'يوجد على الكارت شحنة، برجاء وضع الكارت بالعداد أولاً'} (${currentChargingCustomer.name} - عداد: ${meterNumber})`;
+                } else {
+                    banner.style.backgroundColor = '#f0fdf4';
+                    banner.style.color = '#166534';
+                    banner.style.border = '1px solid #bbf7d0';
+                    banner.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                            <span>تمت قراءة كارت العداد الفعلي بنجاح (${currentChargingCustomer.name} - عداد: ${meterNumber}).</span>
+                            <span style="font-weight:bold; font-family:monospace; background:rgba(22,101,52,0.1); padding:2px 8px; border-radius:4px;">الرصيد بالعداد: ${remainingBalance.toFixed(2)} ج.م | تتابع: ${seqOnMeter} | ${slice}</span>
+                        </div>
+                    `;
+                }
 
             }
 
@@ -40911,29 +40904,36 @@ const handlePrintJudicialControlDetails = () => {
                 meterNumber: currentChargingCustomer.meterNumber,
                 customerCode: currentChargingCustomer.code,
                 customerName: currentChargingCustomer.name,
+                generationType: currentChargingCustomer.generationType || 'g1',
+                isNeedUpdate: Boolean(currentChargingCustomer.isNeedUpdate),
+                isNeedUpgrade: Boolean(currentChargingCustomer.isNeedUpgrade),
+                customerMeterXmin: currentChargingCustomer.xminCustomerMeter ?? currentChargingCustomer.xmin ?? null,
+                DebtsXmin: isDebitsPostponedForCurrentSession ? [] : ((currentChargingFinancials as any)?.debtsDetails || []),
+                CreditsXmin: (currentChargingFinancials as any)?.creditsDetails || [],
                 chargeSequence: nextSeq,
                 sequence: String(nextSeq),
                 rechargeAmount: rechargeAmount,
-                paymentTypeId: Number(paymentTypeSelect?.value) || 1,
+                paymentTypeId: Number(paymentTypeSelect?.value) || 37,
                 isDebitsDelay: isDebitsPostponedForCurrentSession,
                 netPrice: netCollected,
                 notes: notesInp?.value || ''
             };
 
             let writeRes: any = null;
-            if (typeof (window as any).writeCustomerCard === 'function') {
-                try {
-                    writeRes = await (window as any).writeCustomerCard(payload);
-                } catch (e: any) {
-                    console.warn('Electron writeCustomerCard failed:', e);
-                }
-            }
-            if (!writeRes || !writeRes.success) {
+            try {
                 writeRes = await fetch('http://127.0.0.1:5002/api/customer-card/write', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 }).then(r => r.json()).catch(() => null);
+            } catch (_) {}
+
+            if (!writeRes && typeof (window as any).writeCustomerCard === 'function') {
+                try {
+                    writeRes = await (window as any).writeCustomerCard(payload);
+                } catch (e: any) {
+                    console.warn('Electron writeCustomerCard failed:', e);
+                }
             }
 
             if (writeRes && writeRes.success === false) {
@@ -42825,16 +42825,13 @@ const handlePrintJudicialControlDetails = () => {
     };
 
     const fetchCustomerForReplacement = async (q: string): Promise<{ cust: any; fin: any; errorMessage?: string }> => {
-        let res: any = null;
-        if (typeof (window as any).searchCustomer === 'function') {
+        let res: any = await fetch('http://127.0.0.1:5002/api/customer/search?term=' + encodeURIComponent(q)).then(r => r.json()).catch(() => null);
+        if (!res && typeof (window as any).searchCustomer === 'function') {
             try {
                 res = await (window as any).searchCustomer(q);
             } catch (e: any) {
                 console.warn('IPC searchCustomer error:', e);
             }
-        }
-        if (!res || !res.success) {
-            res = await fetch('http://127.0.0.1:5002/api/customer/search?term=' + encodeURIComponent(q)).then(r => r.json()).catch(() => null);
         }
 
         let cust: any = res?.customer || res?.data || null;
@@ -42882,16 +42879,13 @@ const handlePrintJudicialControlDetails = () => {
     };
 
     const readPhysicalCardForReplacement = async (): Promise<{ card: any; cust: any; fin: any; message?: string } | null> => {
-        let res: any = null;
-        if (typeof (window as any).readCustomerCard === 'function') {
+        let res: any = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
+        if (!res && typeof (window as any).readCustomerCard === 'function') {
             try {
                 res = await (window as any).readCustomerCard();
             } catch (e: any) {
                 console.warn('IPC readCustomerCard error:', e);
             }
-        }
-        if (!res || !res.success) {
-            res = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
         }
         if (!res || !res.success) {
             return { card: null, cust: null, fin: null, message: res?.message || 'لم يتم العثور على كارت في القارئ. يرجى وضع كارت العداد في قارئ البطاقات.' };
@@ -43139,16 +43133,13 @@ const handlePrintJudicialControlDetails = () => {
                 chargeSequence: currentNewCardCustomer.chargeSequence || 1
             };
 
-            let res: any = null;
-            if (typeof (window as any).issueReplacementWithoutCharge === 'function') {
+            let res: any = await fetch('http://127.0.0.1:5002/api/customer-card/replacement-no-charge', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(r => r.json()).catch(() => null);
+            if (!res && typeof (window as any).issueReplacementWithoutCharge === 'function') {
                 try { res = await (window as any).issueReplacementWithoutCharge(payload); } catch (e: any) { console.warn('IPC issueReplacementWithoutCharge error:', e); }
-            }
-            if (!res) {
-                res = await fetch('http://127.0.0.1:5002/api/customer-card/replacement-no-charge', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                }).then(r => r.json()).catch(() => null);
             }
 
             if (res && res.success) {
@@ -43344,6 +43335,20 @@ const handlePrintJudicialControlDetails = () => {
                     <span style="font-weight:bold; background:rgba(22,101,52,0.1); padding:2px 8px; border-radius:4px;">حدد قيمة الشحن وضع الكارت على القارئ للتخصيص التلقائي</span>
                 </div>
             `);
+            if (merged.id) {
+                fetch(`http://127.0.0.1:5002/api/customer/check-status?permission=Elec.Permissions.CustomerActions.NewCardWithCharge&customerId=${encodeURIComponent(merged.id)}`)
+                    .then(r => r.json())
+                    .then(chk => {
+                        if (chk && chk.allowed === false && currentNewChargeCustomer?.id === merged.id) {
+                            showStatusBanner('ncc-status-banner', '#fffbeb', '#92400e', '1px solid #fcd34d', `
+                                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                                    <span>⚠️ ${chk.message || 'لا يمكن عمل كارت بديل بشحن لهذا المشترك من هذه الإدارة'}</span>
+                                    <button type="button" class="btn" style="background:#0284c7; color:#fff; padding:4px 12px; font-size:0.82rem; border-radius:6px;" onclick="cmNavigateSectionWithCustomer('new-card-no-charge', () => renderNewCardNoChargeSection('${String(merged.id).replace(/'/g, '')}'))">تحويل لبديل بدون شحن</button>
+                                </div>
+                            `);
+                        }
+                    }).catch(() => {});
+            }
         }
     };
 
@@ -43489,16 +43494,13 @@ const handlePrintJudicialControlDetails = () => {
                 chargeSequence: nextSeq
             };
 
-            let res: any = null;
-            if (typeof (window as any).issueReplacementWithCharge === 'function') {
+            let res: any = await fetch('http://127.0.0.1:5002/api/customer-card/replacement-with-charge', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(r => r.json()).catch(() => null);
+            if (!res && typeof (window as any).issueReplacementWithCharge === 'function') {
                 try { res = await (window as any).issueReplacementWithCharge(payload); } catch (e: any) { console.warn('IPC issueReplacementWithCharge error:', e); }
-            }
-            if (!res) {
-                res = await fetch('http://127.0.0.1:5002/api/customer-card/replacement-with-charge', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                }).then(r => r.json()).catch(() => null);
             }
 
             if (res && res.success) {
@@ -44719,6 +44721,56 @@ const openDebtPayoffModal = (debtId: string) => {
 
             const nowTime = formatMeedcoDateTime(new Date());
 
+            const isLiveRemoteDebt = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(debt.id || '')) || String(debt.sourceSystem || '').toLowerCase() === 'maasara';
+
+            if (isLiveRemoteDebt) {
+
+                try {
+
+                    const bridgeRes = await fetch('http://127.0.0.1:5002/api/debts/pay-installment', {
+
+                        method: 'POST',
+
+                        headers: { 'Content-Type': 'application/json' },
+
+                        body: JSON.stringify({
+
+                            debtId: debt.id,
+
+                            customerId: debt.customerId,
+
+                            amount: amt,
+
+                            receiptNumber: rcptNo,
+
+                            payAll: amt >= rem - 0.01,
+
+                            xmin: debt.xmin
+
+                        })
+
+                    });
+
+                    const bridgeData = await bridgeRes.json().catch(() => null);
+
+                    if (!bridgeRes.ok || !bridgeData?.success) {
+
+                        showToast(bridgeData?.message || 'تعذر سداد الدين على المنظومة الأساسية', 'error');
+
+                        return;
+
+                    }
+
+                } catch (err: any) {
+
+                    showToast(err?.message || 'تعذر الاتصال بخادم المنظومة لسداد الدين', 'error');
+
+                    return;
+
+                }
+
+            }
+
 
 
             // Distribute payoff across installments
@@ -44815,17 +44867,19 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-            // Sync with backend bridge
+            if (!isLiveRemoteDebt) {
 
-            fetch('http://127.0.0.1:5002/api/debts/pay-installment', {
+                fetch('http://127.0.0.1:5002/api/debts/pay-installment', {
 
-                method: 'POST',
+                    method: 'POST',
 
-                headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json' },
 
-                body: JSON.stringify({ debtId: debt.id, amount: amt, receiptNumber: rcptNo })
+                    body: JSON.stringify({ debtId: debt.id, customerId: debt.customerId, amount: amt, receiptNumber: rcptNo })
 
-            }).catch(() => null);
+                }).catch(() => null);
+
+            }
 
 
 
@@ -45225,6 +45279,58 @@ const openDebtPayoffModal = (debtId: string) => {
 
         const payAmt = Number(inst.amount) || Number(debt.installmentAmount);
 
+        const isLiveRemoteDebt = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(debtId || '')) || String(debt.sourceSystem || '').toLowerCase() === 'maasara';
+
+        if (isLiveRemoteDebt) {
+
+            try {
+
+                const bridgeRes = await fetch('http://127.0.0.1:5002/api/debts/pay-installment', {
+
+                    method: 'POST',
+
+                    headers: { 'Content-Type': 'application/json' },
+
+                    body: JSON.stringify({
+
+                        debtId,
+
+                        customerId: debt.customerId,
+
+                        amount: payAmt,
+
+                        seq,
+
+                        payOffId: inst.id,
+
+                        useSinglePayOff: Boolean(inst.id),
+
+                        xmin: debt.xmin
+
+                    })
+
+                });
+
+                const bridgeData = await bridgeRes.json().catch(() => null);
+
+                if (!bridgeRes.ok || !bridgeData?.success) {
+
+                    showToast(bridgeData?.message || 'تعذر سداد القسط على المنظومة الأساسية', 'error');
+
+                    return;
+
+                }
+
+            } catch (err: any) {
+
+                showToast(err?.message || 'تعذر الاتصال بخادم المنظومة لسداد القسط', 'error');
+
+                return;
+
+            }
+
+        }
+
         inst.status = 'مسدد';
 
         inst.paidAmount = payAmt;
@@ -45259,17 +45365,19 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-        // Also sync with backend bridge if running
+        if (!isLiveRemoteDebt) {
 
-        fetch('http://127.0.0.1:5002/api/debts/pay-installment', {
+            fetch('http://127.0.0.1:5002/api/debts/pay-installment', {
 
-            method: 'POST',
+                method: 'POST',
 
-            headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json' },
 
-            body: JSON.stringify({ debtId, amount: payAmt, seq })
+                body: JSON.stringify({ debtId, amount: payAmt, seq })
 
-        }).catch(() => null);
+            }).catch(() => null);
+
+        }
 
     };
 
@@ -45284,6 +45392,46 @@ const openDebtPayoffModal = (debtId: string) => {
         if (!debt) return;
 
         if (!confirm(`هل تريد تأجيل استحقاق دين ${debt.debtTypeName} للمشترك ${debt.customerName} لمدة 30 يوماً؟`)) return;
+
+
+
+        const isLiveRemoteDebt = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(debtId || '')) || String(debt.sourceSystem || '').toLowerCase() === 'maasara';
+
+        const nextIsoDate = new Date(Date.now() + 30 * 86400000).toISOString();
+
+        if (isLiveRemoteDebt) {
+
+            try {
+
+                const bridgeRes = await fetch('http://127.0.0.1:5002/api/debts/delay', {
+
+                    method: 'POST',
+
+                    headers: { 'Content-Type': 'application/json' },
+
+                    body: JSON.stringify({ debtId, customerId: debt.customerId, newDueDate: nextIsoDate })
+
+                });
+
+                const bridgeData = await bridgeRes.json().catch(() => null);
+
+                if (!bridgeRes.ok || !bridgeData?.success) {
+
+                    showToast(bridgeData?.message || 'تعذر تأجيل الدين على المنظومة الأساسية', 'error');
+
+                    return;
+
+                }
+
+            } catch (err: any) {
+
+                showToast(err?.message || 'تعذر الاتصال بخادم المنظومة لتأجيل الدين', 'error');
+
+                return;
+
+            }
+
+        }
 
 
 
@@ -45307,15 +45455,19 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-        fetch('http://127.0.0.1:5002/api/debts/delay', {
+        if (!isLiveRemoteDebt) {
 
-            method: 'POST',
+            fetch('http://127.0.0.1:5002/api/debts/delay', {
 
-            headers: { 'Content-Type': 'application/json' },
+                method: 'POST',
 
-            body: JSON.stringify({ debtId, newDueDate: nextMonth })
+                headers: { 'Content-Type': 'application/json' },
 
-        }).catch(() => null);
+                body: JSON.stringify({ debtId, newDueDate: nextMonth })
+
+            }).catch(() => null);
+
+        }
 
     };
 
@@ -46045,7 +46197,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
                                 id: d.id || 'DEBT-' + Math.random().toString(36).slice(2, 8),
 
-                                customerId: foundCust.id,
+                                customerId: d.customerId || foundCust.id,
 
                                 customerName: foundCust.name,
 
@@ -46056,6 +46208,8 @@ const openDebtPayoffModal = (debtId: string) => {
                                 debtTypeId: d.debtTypeId,
 
                                 debtTypeName: d.debtTypeName || 'دين',
+
+                                xmin: d.xmin,
 
                                 totalDebtAmount: Number(d.totalDebtAmount || d.debtAmount || 0),
 
@@ -46071,7 +46225,35 @@ const openDebtPayoffModal = (debtId: string) => {
 
                                 remainingInstallments: d.remainingInstallments !== undefined ? Number(d.remainingInstallments) : undefined,
 
-                                installments: Array.isArray(d.installments) ? d.installments : undefined,
+                                installments: Array.isArray(d.installments)
+
+                                    ? d.installments
+
+                                    : (Array.isArray(d.debtPayOffDtos)
+
+                                        ? d.debtPayOffDtos.map((p: any, idx: number) => ({
+
+                                            id: p.id,
+
+                                            seq: idx + 1,
+
+                                            dueDate: p.createDate || p.dueDate,
+
+                                            amount: Number(p.amount || 0),
+
+                                            paidAmount: Number(p.payedAmount || p.paidAmount || 0),
+
+                                            status: (p.isPaid || p.isComplete) ? 'مسدد' : (p.isDelayed ? 'مؤجل' : 'مستحق'),
+
+                                            payDate: p.payDate || null,
+
+                                            isPostponed: Boolean(p.isDelayed),
+
+                                            postponeDate: p.delayDate || p.newPaymnetDate || null
+
+                                        }))
+
+                                        : undefined),
 
                                 sourceSystem: d.sourceSystem || resJson.sourceSystem || '',
 
@@ -47189,6 +47371,58 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
+            const isLiveRemoteDebt = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(dId || '')) || String(debt.sourceSystem || '').toLowerCase() === 'maasara';
+
+            if (isLiveRemoteDebt) {
+
+                try {
+
+                    const bridgeRes = await fetch('http://127.0.0.1:5002/api/debts/pay-installment', {
+
+                        method: 'POST',
+
+                        headers: { 'Content-Type': 'application/json' },
+
+                        body: JSON.stringify({
+
+                            debtId: dId,
+
+                            customerId: debt.customerId,
+
+                            amount: amt,
+
+                            receiptNumber: rcptNo,
+
+                            payAll: amt >= Number(debt.remainingAmount) - 0.01,
+
+                            xmin: debt.xmin
+
+                        })
+
+                    });
+
+                    const bridgeData = await bridgeRes.json().catch(() => null);
+
+                    if (!bridgeRes.ok || !bridgeData?.success) {
+
+                        showToast(bridgeData?.message || 'تعذر السداد النقدي على المنظومة الأساسية', 'error');
+
+                        return;
+
+                    }
+
+                } catch (err: any) {
+
+                    showToast(err?.message || 'تعذر الاتصال بخادم المنظومة للسداد النقدي', 'error');
+
+                    return;
+
+                }
+
+            }
+
+
+
             debt.paidAmount = Number(((debt.paidAmount || 0) + amt).toFixed(2));
 
             debt.remainingAmount = Number(Math.max(0, (debt.remainingAmount || 0) - amt).toFixed(2));
@@ -47267,15 +47501,19 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-            fetch('http://127.0.0.1:5002/api/debts/pay-installment', {
+            if (!isLiveRemoteDebt) {
 
-                method: 'POST',
+                fetch('http://127.0.0.1:5002/api/debts/pay-installment', {
 
-                headers: { 'Content-Type': 'application/json' },
+                    method: 'POST',
 
-                body: JSON.stringify({ debtId: dId, amount: amt, receiptNumber: rcptNo })
+                    headers: { 'Content-Type': 'application/json' },
 
-            }).catch(() => null);
+                    body: JSON.stringify({ debtId: dId, customerId: debt.customerId, amount: amt, receiptNumber: rcptNo })
+
+                }).catch(() => null);
+
+            }
 
 
 
