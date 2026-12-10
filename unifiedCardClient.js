@@ -3957,8 +3957,24 @@ async function getControlCardDetails(detailId) {
  * Customer Management - MEEDCO Backend APIs
  */
 async function getAllCustomersLive(tableState = {}) {
+    const rawFilter = Object.assign({}, tableState.filter || {});
+    const primaryFilter = Object.assign({
+        status: '0',
+        isInitCharge: false,
+        isDebtDelayed: false
+    }, rawFilter);
+    if (primaryFilter.customerTypeId !== undefined && primaryFilter.type === undefined) {
+        primaryFilter.type = primaryFilter.customerTypeId;
+    }
+    delete primaryFilter.customerTypeId;
+    if (primaryFilter.status === undefined || primaryFilter.status === null || primaryFilter.status === '') {
+        primaryFilter.status = '0';
+    } else {
+        primaryFilter.status = String(primaryFilter.status);
+    }
+
     const payload = {
-        filter: tableState.filter || {},
+        filter: primaryFilter,
         paginator: {
             page: tableState.paginator?.page || 1,
             pageSize: tableState.paginator?.pageSize || 10
@@ -3972,7 +3988,7 @@ async function getAllCustomersLive(tableState = {}) {
     };
 
     try {
-        const res = await apiMeedcoRequest('/Customer/GetAll', 'POST', payload, false, 7000);
+        const res = await apiMeedcoRequest('/Customer/GetAll', 'POST', payload, false, 20000);
         if (res && res.data) {
             return {
                 success: true,
@@ -4149,7 +4165,10 @@ const CUSTOMER_STATUS_OPTIONS = [
     { id: '0', name: 'الكل' },
     { id: '1', name: 'متعاقد' },
     { id: '2', name: 'مهيأ' },
+    { id: '7', name: 'تمت تهيئته' },
     { id: '11', name: 'مركب' },
+    { id: '9', name: 'اذن غيار' },
+    { id: '10', name: 'تغيير عداد' },
     { id: '3', name: 'عداد مسروق' },
     { id: '4', name: 'شحن موقوف' },
     { id: '5', name: 'تم التصفية' },

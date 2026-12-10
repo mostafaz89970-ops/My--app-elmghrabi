@@ -35680,7 +35680,10 @@ const handlePrintJudicialControlDetails = () => {
                 { id: '0', name: 'الكل' },
                 { id: '1', name: 'متعاقد' },
                 { id: '2', name: 'مهيأ' },
+                { id: '7', name: 'تمت تهيئته' },
                 { id: '11', name: 'مركب' },
+                { id: '9', name: 'اذن غيار' },
+                { id: '10', name: 'تغيير عداد' },
                 { id: '3', name: 'عداد مسروق' },
                 { id: '4', name: 'شحن موقوف' },
                 { id: '5', name: 'تم التصفية' },
@@ -35744,12 +35747,18 @@ const handlePrintJudicialControlDetails = () => {
     };
 
     const getCustomerStatusLabel = (status: number | string, installationDate: any) => {
+        const hasInst = installationDate !== undefined && installationDate !== null && String(installationDate).trim() !== '';
         const sNum = Number(status);
         if (!isNaN(sNum) && String(status).trim() !== '') {
             switch (sNum) {
                 case 1:
                     return { text: 'متعاقد', bg: '#dbeafe', color: '#1e40af', border: '#bfdbfe' };
+                case 7:
+                    return { text: 'تمت تهيئته', bg: '#e0e7ff', color: '#3730a3', border: '#c7d2fe' };
                 case 2:
+                    if (hasInst) {
+                        return { text: 'مركب', bg: '#dcfce7', color: '#166534', border: '#86efac' };
+                    }
                     return { text: 'مهيأ', bg: '#fef3c7', color: '#92400e', border: '#fde68a' };
                 case 3:
                     return { text: 'عداد مسروق', bg: '#fee2e2', color: '#991b1b', border: '#fca5a5' };
@@ -35759,15 +35768,29 @@ const handlePrintJudicialControlDetails = () => {
                     return { text: 'تم التصفية', bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' };
                 case 6:
                     return { text: 'اشتراك منتهي', bg: '#f1f5f9', color: '#64748b', border: '#cbd5e1' };
+                case 9:
+                    return { text: 'اذن غيار', bg: '#ede9fe', color: '#5b21b6', border: '#ddd6fe' };
+                case 10:
+                    return { text: 'تغيير عداد', bg: '#ffedd5', color: '#9a3412', border: '#fed7aa' };
                 case 11:
                 case 12:
                     return { text: 'مركب', bg: '#dcfce7', color: '#166534', border: '#86efac' };
                 default:
-                    if (installationDate) return { text: 'مركب', bg: '#dcfce7', color: '#166534', border: '#86efac' };
-                    return { text: 'نشط', bg: '#dcfce7', color: '#166534', border: '#86efac' };
+                    if (hasInst) return { text: 'مركب', bg: '#dcfce7', color: '#166534', border: '#86efac' };
+                    return { text: 'مهيأ', bg: '#fef3c7', color: '#92400e', border: '#fde68a' };
             }
         }
-        return { text: String(status || 'مركب'), bg: '#dcfce7', color: '#166534', border: '#86efac' };
+        const sTxt = String(status || '').trim();
+        if (sTxt === 'مهيأ') return { text: 'مهيأ', bg: '#fef3c7', color: '#92400e', border: '#fde68a' };
+        if (sTxt === 'متعاقد') return { text: 'متعاقد', bg: '#dbeafe', color: '#1e40af', border: '#bfdbfe' };
+        if (sTxt === 'شحن موقوف') return { text: 'شحن موقوف', bg: '#fee2e2', color: '#b91c1c', border: '#f87171' };
+        if (sTxt === 'عداد مسروق') return { text: 'عداد مسروق', bg: '#fee2e2', color: '#991b1b', border: '#fca5a5' };
+        if (sTxt === 'تم التصفية' || sTxt === 'تم تصفيتة') return { text: 'تم التصفية', bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' };
+        if (sTxt === 'اشتراك منتهي') return { text: 'اشتراك منتهي', bg: '#f1f5f9', color: '#64748b', border: '#cbd5e1' };
+        if (sTxt === 'اذن غيار') return { text: 'اذن غيار', bg: '#ede9fe', color: '#5b21b6', border: '#ddd6fe' };
+        if (sTxt === 'تغيير عداد') return { text: 'تغيير عداد', bg: '#ffedd5', color: '#9a3412', border: '#fed7aa' };
+        if (sTxt === 'تمت تهيئته') return { text: 'تمت تهيئته', bg: '#e0e7ff', color: '#3730a3', border: '#c7d2fe' };
+        return { text: sTxt || (hasInst ? 'مركب' : 'مهيأ'), bg: '#dcfce7', color: '#166534', border: '#86efac' };
     };
 
 
@@ -35876,9 +35899,9 @@ const handlePrintJudicialControlDetails = () => {
 
         if (daily) filter.dailyId = daily;
 
-        if (type && type !== '0') filter.customerTypeId = Number(type);
+        if (type && type !== '0') filter.type = Number(type);
         if (placeDesc) filter.placeDescriptionId = placeDesc;
-        if (status && status !== '0') filter.status = isNaN(Number(status)) ? status : Number(status);
+        filter.status = (status && status !== '') ? String(status) : '0';
         if (meterComp) filter.meterCompanyId = meterComp;
 
 
@@ -35905,9 +35928,9 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        if (isInitCharge) filter.isInitCharge = true;
+        filter.isInitCharge = Boolean(isInitCharge);
 
-        if (isDebtDelayed) filter.isDebtDelayed = true;
+        filter.isDebtDelayed = Boolean(isDebtDelayed);
 
         if (filterByCustomerId) {
             filter.id = filterByCustomerId;
@@ -35949,25 +35972,23 @@ const handlePrintJudicialControlDetails = () => {
 
             let res: any = null;
 
-            // 1. Try direct Electron IPC bridge first (same as meter-movements)
-            if (typeof (window as any).getAllCustomers === 'function') {
+            // 1. Prefer live local server bridge (port 5002) first so all updates reflect immediately
+            try {
+                res = await fetch('http://127.0.0.1:5002/api/customers', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }).then(r => r.json()).catch(() => null);
+            } catch (e) {
+                console.warn('Backend customers fetch notice:', e);
+            }
+
+            // 2. Fallback to Electron IPC bridge if server bridge was unavailable
+            if ((!res || !res.success) && typeof (window as any).getAllCustomers === 'function') {
                 try {
                     res = await (window as any).getAllCustomers(payload);
                 } catch (ipcErr: any) {
                     console.warn('IPC getAllCustomers notice:', ipcErr);
-                }
-            }
-
-            // 2. If IPC not available or returned no data, check local backend server bridge (port 5002)
-            if (!res || !res.success) {
-                try {
-                    res = await fetch('http://127.0.0.1:5002/api/customers', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    }).then(r => r.json()).catch(() => null);
-                } catch (e) {
-                    console.warn('Backend customers fetch notice:', e);
                 }
             }
 
@@ -37579,9 +37600,11 @@ const handlePrintJudicialControlDetails = () => {
         const totalPagesEl = document.getElementById('cm-total-pages');
 
         const totalPages = Math.max(1, Math.ceil(customerState.total / customerState.pageSize));
+        const startRow = customerState.total > 0 ? ((customerState.page - 1) * customerState.pageSize) + 1 : 0;
+        const endRow = Math.min(customerState.total, customerState.page * customerState.pageSize);
         if (totalCountEl) totalCountEl.textContent = String(customerState.total);
-        if (curPageEl) curPageEl.textContent = String(customerState.page);
-        if (totalPagesEl) totalPagesEl.textContent = String(Math.min(customerState.total, customerState.page * customerState.pageSize));
+        if (curPageEl) curPageEl.textContent = String(startRow);
+        if (totalPagesEl) totalPagesEl.textContent = String(endRow);
 
         if (!tbody) return;
 
@@ -37980,7 +38003,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        const st = getCustomerStatusLabel(cust.status, cust.installationDate);
+        const st = getCustomerStatusLabel(cust.statusCode !== undefined && cust.statusCode !== null ? cust.statusCode : cust.status, cust.installationDate);
 
         if (badgeEl) {
 
@@ -37998,11 +38021,11 @@ const handlePrintJudicialControlDetails = () => {
 
         if (meterNumEl) meterNumEl.textContent = cust.meterNumber || '-';
 
-        if (meterCompEl) meterCompEl.textContent = cust.meterCompanyName || 'السويدي';
+        if (meterCompEl) meterCompEl.textContent = cust.meterCompanyName || '-';
 
-        if (meterPhaseEl) meterPhaseEl.textContent = cust.meterSingleOrTripple || 'احادى';
+        if (meterPhaseEl) meterPhaseEl.textContent = cust.meterSingleOrTripple || '-';
 
-        if (capacityEl) capacityEl.textContent = cust.initialCapacityAndMethod || '80 أمبير';
+        if (capacityEl) capacityEl.textContent = cust.initialCapacityAndMethod || '-';
 
         if (initChargeEl) initChargeEl.textContent = cust.initialRechargeAmount != null ? `${cust.initialRechargeAmount} ج.م` : '-';
 
@@ -38013,7 +38036,7 @@ const handlePrintJudicialControlDetails = () => {
             if (cust.chargeSequence != null && mSeq != null && Number(cust.chargeSequence) !== Number(mSeq)) {
                 chargeSeqEl.innerHTML = `<span style="color:#0284c7;" title="تسلسل النظام">نظام: ${cust.chargeSequence}</span> / <span style="color:#b45309; font-weight:800;" title="تسلسل العداد الفعلي">عداد: ${mSeq} ⚠️</span>`;
             } else {
-                chargeSeqEl.textContent = String(mSeq || cust.chargeSequence || '1');
+                chargeSeqEl.textContent = String(mSeq ?? cust.chargeSequence ?? '-');
             }
         }
         if (chargeStatusEl) chargeStatusEl.textContent = cust.isChargeStop ? 'موقوف عن الشحن' : 'شحن طبيعي (نشط)';
@@ -38057,6 +38080,46 @@ const handlePrintJudicialControlDetails = () => {
                     if (d.meterNumber && meterNumEl) meterNumEl.textContent = d.meterNumber;
 
                     if (d.address && addressEl) addressEl.textContent = d.address;
+
+                    if (d.accountNumberReferenceCustomer && accRefEl) accRefEl.textContent = d.accountNumberReferenceCustomer;
+
+                    if (d.sectorName && sectorEl) sectorEl.textContent = d.sectorName;
+
+                    if (d.publicAdministrationName && pubAdminEl) pubAdminEl.textContent = d.publicAdministrationName;
+
+                    if (d.subAdministrationName && subAdminEl) subAdminEl.textContent = d.subAdministrationName;
+
+                    if (d.regionName && d.regionName !== '-' && regionEl) regionEl.textContent = d.regionName;
+
+                    if (d.placeDescriptionName && d.placeDescriptionName !== '-' && placeDescEl) placeDescEl.textContent = d.placeDescriptionName;
+
+                    if (d.activityName && activityEl) activityEl.textContent = d.activityName;
+
+                    if (d.meterCompanyName && d.meterCompanyName !== '-' && meterCompEl) meterCompEl.textContent = d.meterCompanyName;
+
+                    if (d.meterSingleOrTripple && d.meterSingleOrTripple !== '-' && meterPhaseEl) meterPhaseEl.textContent = d.meterSingleOrTripple;
+
+                    if (d.initialCapacityAndMethod && d.initialCapacityAndMethod !== '-' && capacityEl) capacityEl.textContent = d.initialCapacityAndMethod;
+
+                    if (d.totalRechargeAmount != null && totalRechargeEl) totalRechargeEl.textContent = `${d.totalRechargeAmount} ج.م`;
+
+                    if (d.initialRechargeAmount != null && initChargeEl) initChargeEl.textContent = `${d.initialRechargeAmount} ج.م`;
+
+                    if (chargeStatusEl) chargeStatusEl.textContent = d.isChargeStop ? 'موقوف عن الشحن' : 'شحن طبيعي (نشط)';
+
+                    const freshSt = getCustomerStatusLabel(d.statusCode !== undefined && d.statusCode !== null ? d.statusCode : d.status, d.installationDate ?? cust.installationDate);
+
+                    if (badgeEl) {
+
+                        badgeEl.textContent = freshSt.text;
+
+                        badgeEl.style.backgroundColor = freshSt.bg;
+
+                        badgeEl.style.color = freshSt.color;
+
+                        badgeEl.style.border = `1px solid ${freshSt.border}`;
+
+                    }
 
                 }
 
@@ -68769,6 +68832,9 @@ const setupOrgHierarchyEvents = () => {
             const form = document.getElementById('cm-filters-form') as HTMLFormElement | null;
 
             if (form) form.reset();
+
+            const stSel = document.getElementById('cm-filter-status') as HTMLSelectElement | null;
+            if (stSel) stSel.value = '0';
 
             loadCustomers(1);
 

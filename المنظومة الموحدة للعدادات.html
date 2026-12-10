@@ -4939,7 +4939,10 @@
                                     <option value="0">الكل</option>
                                     <option value="1">متعاقد</option>
                                     <option value="2">مهيأ</option>
+                                    <option value="7">تمت تهيئته</option>
                                     <option value="11">مركب</option>
+                                    <option value="9">اذن غيار</option>
+                                    <option value="10">تغيير عداد</option>
                                     <option value="3">عداد مسروق</option>
                                     <option value="4">شحن موقوف</option>
                                     <option value="5">تم التصفية</option>
@@ -5059,8 +5062,14 @@
 
                 <!-- Pagination Controls -->
                 <div id="cm-paginator-container" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.25rem; flex-wrap: wrap; gap: 10px;">
-                    <div style="color: #64748b; font-size: 0.88rem;">
-                        الصفوف الموضحة من <strong id="cm-current-page" style="color: #0f172a;">1</strong> إلى <strong id="cm-total-pages" style="color: #0f172a;">10</strong> من أصل <strong id="cm-total-count" style="color: #0284c7;">6</strong>
+                    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: #64748b; font-size: 0.88rem;">
+                        <span>الصفوف الموضحة من <strong id="cm-current-page" style="color: #0f172a;">1</strong> إلى <strong id="cm-total-pages" style="color: #0f172a;">10</strong> من أصل <strong id="cm-total-count" style="color: #0284c7;">0</strong></span>
+                        <select id="cm-page-size" style="padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem; background: #fff; color: #0f172a;">
+                            <option value="10" selected>10 صفوف</option>
+                            <option value="25">25 صف</option>
+                            <option value="50">50 صف</option>
+                            <option value="100">100 صف</option>
+                        </select>
                     </div>
                     <div style="display: flex; gap: 6px; align-items: center;">
                         <button type="button" id="cm-btn-first" class="btn secondary" style="padding: 5px 10px;" title="الصفحة الأولى">«</button>

@@ -1732,21 +1732,28 @@ function normalizeCustomerRecord(c) {
         ].filter(v => String(v) !== '').join('/');
     }
 
-    // Status mapping matching Primary CustomerStatus enum (a.g)
+    // Status mapping matching Primary CustomerStatus enum + installationDate rule (Ip template)
     const rawStatusNum = c.status !== undefined && c.status !== null && !isNaN(Number(c.status)) ? Number(c.status) : null;
-    let statusText = 'مركب';
-    if (c.isChargeStop || rawStatusNum === 4) {
+    const hasInst = c.installationDate !== undefined && c.installationDate !== null && String(c.installationDate).trim() !== '';
+    let statusText = hasInst ? 'مركب' : 'مهيأ';
+    if (rawStatusNum === 4 || (rawStatusNum === null && c.isChargeStop)) {
         statusText = 'شحن موقوف';
     } else if (rawStatusNum === 1 || c.status === 'متعاقد') {
         statusText = 'متعاقد';
-    } else if (rawStatusNum === 2 || c.status === 'مهيأ') {
-        statusText = 'مهيأ';
+    } else if (rawStatusNum === 7 || c.status === 'تمت تهيئته') {
+        statusText = 'تمت تهيئته';
+    } else if (rawStatusNum === 2) {
+        statusText = hasInst ? 'مركب' : 'مهيأ';
     } else if (rawStatusNum === 3 || c.status === 'عداد مسروق') {
         statusText = 'عداد مسروق';
-    } else if (rawStatusNum === 5 || c.status === 'تم التصفية') {
+    } else if (rawStatusNum === 5 || c.status === 'تم التصفية' || c.status === 'تم تصفيتة') {
         statusText = 'تم التصفية';
     } else if (rawStatusNum === 6 || c.status === 'اشتراك منتهي') {
         statusText = 'اشتراك منتهي';
+    } else if (rawStatusNum === 9 || c.status === 'اذن غيار') {
+        statusText = 'اذن غيار';
+    } else if (rawStatusNum === 10 || c.status === 'تغيير عداد') {
+        statusText = 'تغيير عداد';
     } else if (rawStatusNum === 11 || rawStatusNum === 12 || c.status === 'مركب') {
         statusText = 'مركب';
     } else if (typeof c.status === 'string' && c.status) {
@@ -1927,92 +1934,46 @@ async function getAllCustomers(tableState = {}) {
 
     const hasExplicitSearch = Boolean(searchTerm || filter.meterNumber || filter.customerName || filter.customerCode || filter.contractNumber || filter.identityNumber || filter.accountRefrence);
 
-    // 1. Try Live MEEDCO Server (+ Maasara merge seamlessly)
+    // 1. Try Live MEEDCO Server directly via /Customer/GetAll (+ Maasara merge seamlessly)
     if (unifiedClient && typeof unifiedClient.getAllCustomersLive === 'function') {
         try {
-            // Smart Search Resolution if user entered searchTerm
-            if (searchTerm && !filter.meterNumber && !filter.customerName && !filter.customerCode) {
-                const isNumeric = /^\d+$/.test(searchTerm);
-                if (isNumeric) {
-                    const [mRes, msSearch] = await Promise.all([
-                        unifiedClient.apiMeedcoRequest('/Customer/GetCustomerByMeterNumber/' + encodeURIComponent(searchTerm), 'GET').catch(() => null),
-                        fetchMaasaraSafe()
-                    ]);
-                    if (mRes && mRes.data && (mRes.data.customerId || mRes.data.id)) {
-                        const full = await unifiedClient.getCustomerDetailsLive(mRes.data.customerId || mRes.data.id);
-                        const cust = full?.data || mRes.data;
-                        const norm = normalizeCustomerRecord(cust);
-                        saveToCustomersStoreAsync([norm]);
-                        const combined = [norm, ...(msSearch.items || []).map(normalizeCustomerRecord)];
-                        return { success: true, total: combined.length, items: combined, page: 1, pageSize };
-                    }
-                    if ((msSearch.items || []).length > 0) {
-                        const normMs = msSearch.items.map(normalizeCustomerRecord);
-                        // Also check MEEDCO code/meter/contract before returning purely Maasara
-                        const [codeRes, meterRes] = await Promise.all([
-                            unifiedClient.getAllCustomersLive({ filter: { ...filter, customerCode: searchTerm }, paginator: { page: 1, pageSize }, sorting: tableState.sorting || { column: 'id', direction: 'desc' } }).catch(() => null),
-                            unifiedClient.getAllCustomersLive({ filter: { ...filter, meterNumber: searchTerm }, paginator: { page: 1, pageSize }, sorting: tableState.sorting || { column: 'id', direction: 'desc' } }).catch(() => null)
-                        ]);
-                        const meedcoHits = [...(codeRes?.items || []), ...(meterRes?.items || [])].map(normalizeCustomerRecord);
-                        const seen = new Set(meedcoHits.map(x => String(x.id)));
-                        const merged = [...meedcoHits, ...normMs.filter(x => !seen.has(String(x.id)))];
-                        return { success: true, total: Math.max(merged.length, msSearch.total || 0), items: merged.slice(0, pageSize), page, pageSize };
-                    }
-
-                    // Try customerCode filter
-                    const codeRes = await unifiedClient.getAllCustomersLive({
-                        filter: Object.assign({}, filter, { customerCode: searchTerm }),
-                        paginator: { page, pageSize },
-                        sorting: tableState.sorting || { column: 'id', direction: 'desc' }
-                    });
-                    if (codeRes && codeRes.success && codeRes.total > 0) {
-                        const normItems = (codeRes.items || []).map(normalizeCustomerRecord);
-                        saveToCustomersStoreAsync(normItems);
-                        return { success: true, total: codeRes.total, items: normItems, page, pageSize };
-                    }
-
-                    // Try meterNumber filter
-                    const meterRes = await unifiedClient.getAllCustomersLive({
-                        filter: Object.assign({}, filter, { meterNumber: searchTerm }),
-                        paginator: { page, pageSize },
-                        sorting: tableState.sorting || { column: 'id', direction: 'desc' }
-                    });
-                    if (meterRes && meterRes.success && meterRes.total > 0) {
-                        const normItems = (meterRes.items || []).map(normalizeCustomerRecord);
-                        saveToCustomersStoreAsync(normItems);
-                        return { success: true, total: meterRes.total, items: normItems, page, pageSize };
-                    }
-
-                    // Try contractNumber filter
-                    const contractRes = await unifiedClient.getAllCustomersLive({
-                        filter: Object.assign({}, filter, { contractNumber: searchTerm }),
-                        paginator: { page, pageSize },
-                        sorting: tableState.sorting || { column: 'id', direction: 'desc' }
-                    });
-                    if (contractRes && contractRes.success && contractRes.total > 0) {
-                        const normItems = (contractRes.items || []).map(normalizeCustomerRecord);
-                        saveToCustomersStoreAsync(normItems);
-                        return { success: true, total: contractRes.total, items: normItems, page, pageSize };
-                    }
-                } else {
-                    filter.customerName = searchTerm;
-                }
-            }
-
-            // Normal live primary query + Maasara merge (capped to avoid long stalls)
-            const withTimeout = (p, ms = 7500) => Promise.race([
+            const sorting = tableState.sorting || { column: 'id', direction: 'desc' };
+            const withTimeout = (p, ms = 22000) => Promise.race([
                 p,
                 new Promise((resolve) => setTimeout(() => resolve(null), ms))
             ]);
-            const [liveRes, msRes] = await Promise.all([
+
+            const [liveDirectRes, msRes] = await Promise.all([
                 withTimeout(unifiedClient.getAllCustomersLive({
-                    filter: filter,
+                    filter,
                     paginator: { page, pageSize },
-                    sorting: tableState.sorting || { column: 'id', direction: 'desc' },
-                    searchTerm: filter.customerName ? '' : searchTerm
-                }).catch(() => null), 7500),
+                    sorting,
+                    searchTerm
+                }).catch(() => null), 22000),
                 fetchMaasaraSafe()
             ]);
+
+            let liveRes = liveDirectRes;
+
+            // If user entered a searchTerm and Primary GetAll searchTerm didn't match, try specific field filters on /Customer/GetAll (preserves full row fields)
+            if (searchTerm && (!liveRes || !liveRes.success || (liveRes.items || []).length === 0)) {
+                const tryFields = /^\d+$/.test(searchTerm)
+                    ? ['meterNumber', 'customerCode', 'contractNumber', 'identityNumber']
+                    : ['customerName'];
+                for (const fk of tryFields) {
+                    if (filter[fk]) continue;
+                    const altRes = await withTimeout(unifiedClient.getAllCustomersLive({
+                        filter: Object.assign({}, filter, { [fk]: searchTerm }),
+                        paginator: { page, pageSize },
+                        sorting,
+                        searchTerm: ''
+                    }).catch(() => null), 15000);
+                    if (altRes && altRes.success && (altRes.items || []).length > 0) {
+                        liveRes = altRes;
+                        break;
+                    }
+                }
+            }
 
             const meedcoItems = (liveRes && liveRes.success && Array.isArray(liveRes.items))
                 ? liveRes.items.map(normalizeCustomerRecord)
@@ -2026,7 +1987,7 @@ async function getAllCustomers(tableState = {}) {
             if (hasExplicitSearch) {
                 const seen = new Set(meedcoItems.map(x => String(x.id)));
                 const merged = [...meedcoItems, ...msItems.filter(x => !seen.has(String(x.id)))];
-                if (merged.length > 0) {
+                if (merged.length > 0 || (liveRes && liveRes.success)) {
                     return {
                         success: true,
                         total: meedcoTotal + msTotal,
@@ -2035,27 +1996,31 @@ async function getAllCustomers(tableState = {}) {
                         pageSize
                     };
                 }
-            } else if (meedcoItems.length > 0 || msItems.length > 0) {
-                // Keep MEEDCO pages fast and seamlessly expose Maasara when paging beyond MEEDCO or when MEEDCO is empty
-                if (meedcoItems.length > 0) {
+            } else if (liveRes && liveRes.success) {
+                if (meedcoItems.length > 0 || meedcoTotal === 0) {
+                    if (meedcoItems.length > 0) {
+                        return {
+                            success: true,
+                            total: meedcoTotal + msTotal,
+                            items: meedcoItems,
+                            page: liveRes?.page || page,
+                            pageSize
+                        };
+                    }
+                }
+                if (msTotal > 0) {
+                    const meedcoPages = Math.max(1, Math.ceil(meedcoTotal / pageSize));
+                    const msPage = Math.max(1, page - meedcoPages);
+                    const msPaged = await maasaraClient.searchMaasaraCustomersLive({ filter, searchTerm, page: msPage, pageSize });
                     return {
                         success: true,
-                        total: meedcoTotal + msTotal,
-                        items: meedcoItems,
-                        page: liveRes?.page || page,
+                        total: meedcoTotal + Number(msPaged.total || msTotal),
+                        items: (msPaged.items || []).map(normalizeCustomerRecord),
+                        page,
                         pageSize
                     };
                 }
-                const meedcoPages = Math.max(1, Math.ceil(meedcoTotal / pageSize));
-                const msPage = Math.max(1, page - meedcoPages);
-                const msPaged = await maasaraClient.searchMaasaraCustomersLive({ filter, searchTerm, page: msPage, pageSize });
-                return {
-                    success: true,
-                    total: meedcoTotal + Number(msPaged.total || msTotal),
-                    items: (msPaged.items || []).map(normalizeCustomerRecord),
-                    page,
-                    pageSize
-                };
+                return { success: true, total: 0, items: [], page, pageSize };
             }
         } catch (err) {
             console.warn('MEEDCO getAllCustomers live notice:', err.message);
