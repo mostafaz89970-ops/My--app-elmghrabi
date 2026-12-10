@@ -7102,7 +7102,7 @@ async function getCustomerMeterSequenceLive(idOrTerm) {
 /**
  * Update Customer Meter Sequence (POST /Customer/UpdateCustomerMeterSequence/ on Primary System).
  */
-async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeSequenceOnMeter, totalRechargeAmount = null) {
+async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeSequenceOnMeter, totalRechargeAmount = null, options = {}) {
     const seqInfo = await getCustomerMeterSequenceLive(idOrTerm);
     if (!seqInfo.success) return seqInfo;
 
@@ -7110,11 +7110,15 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
     const numMeter = Math.max(0, Number(chargeSequenceOnMeter) || 0);
 
     if (seqInfo.source === 'maasara') {
+        if (options && options.decrementOne) {
+            const mc = require('./maasaraClient');
+            return await mc.decrementMaasaraOrderSequence(seqInfo.customer?.maasaraAccountId || seqInfo.customer?.id || idOrTerm, options);
+        }
         return {
             success: true,
             source: 'maasara',
             syncedRemotely: false,
-            message: `تم تحديث مسلسل عداد المعصرة محلياً (العداد: ${numMeter} | النظام: ${numSys}). ملاحظة: خادم المعصرة يحتسب التسلسل آلياً من آخر شحنة فعالة.`,
+            message: `تم تحديث مسلسل عداد المعصرة محلياً (العداد: ${numMeter} | النظام: ${numSys}). لتقليل شحنة فعلياً على سيرفر المعصرة استخدم زر "تقليل شحنة (-1)".`,
             data: { chargeSequence: numSys, chargeSequenceOnMeter: numMeter }
         };
     }
@@ -7130,7 +7134,7 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
     }
 
     const res = await apiMeedcoRequest('/Customer/UpdateCustomerMeterSequence/', 'POST', d).catch((e) => ({ error: e.message }));
-    const ok = res && (res.status === 200 || res.status === 0 || res.status === 1 || res.success === true || (res.message && res.message.includes('نجاح')));
+    const ok = res && (res.status === 200 || res.status === 202 || res.status === 0 || res.success === true || (res.message && res.message.includes('نجاح')));
     if (ok) {
         return {
             success: true,
@@ -7144,7 +7148,7 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
         success: false,
         source: 'primary',
         syncedRemotely: false,
-        message: res?.message || res?.error || 'تعذر تحديث تسلسل الشحنات بالمنظومة'
+        message: extractMeedcoErrorMessage(res, 'تعذر تحديث تسلسل الشحنات بالمنظومة')
     };
 }
 

@@ -34871,6 +34871,33 @@ const handlePrintJudicialControlDetails = () => {
                 showToast('تعذر حفظ التسلسل: ' + e.message, 'error');
             }
         });
+        const runSeqHubDecrement = async (targetMode: 'meter' | 'both') => {
+            if (!activeSeqHubData || !activeSeqHubData.customer) {
+                showToast('يرجى جلب بيانات المشترك أولاً.', 'warning');
+                return;
+            }
+            const c = activeSeqHubData.customer;
+            const label = targetMode === 'meter' ? 'تقليل شحنة واحدة (-1) من تسلسل العداد' : 'تقليل شحنة واحدة (-1) من النظام والعداد';
+            if (!confirm(`هل تريد ${label} للمشترك (${c.name || c.meterNumber})؟`)) return;
+            try {
+                const res = await fetch('http://127.0.0.1:5002/api/customer/decrement-sequence', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        customerId: c.id || c.code || c.meterNumber,
+                        meterNumber: c.meterNumber,
+                        code: c.code,
+                        target: targetMode
+                    })
+                }).then(r => r.json());
+                showToast(res?.message || (res?.success ? 'تم تقليل التسلسل بنجاح ✓' : 'تعذر تقليل التسلسل'), res?.success ? 'success' : 'error');
+                if (res?.success) await loadSequenceHubCustomer(c.meterNumber || c.code || c.id);
+            } catch (e: any) {
+                showToast('تعذر تقليل التسلسل: ' + e.message, 'error');
+            }
+        };
+        document.getElementById('btn-seq-hub-dec-meter')?.addEventListener('click', () => runSeqHubDecrement('meter'));
+        document.getElementById('btn-seq-hub-dec-both')?.addEventListener('click', () => runSeqHubDecrement('both'));
         document.getElementById('btn-seq-rpt-load')?.addEventListener('click', () => loadMaasaraSequenceReport(1));
         document.getElementById('btn-seq-rpt-prev')?.addEventListener('click', () => {
             if (seqCurrentPage > 1) loadMaasaraSequenceReport(seqCurrentPage - 1);
@@ -36562,9 +36589,10 @@ const handlePrintJudicialControlDetails = () => {
                     </div>
 
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                        <div style="display: flex; gap: 10px;">
-                            <button type="button" id="btn-save-meter-sequence" style="background: #0284c7; color: #fff; border: none; padding: 10px 24px; border-radius: 6px; font-weight: 800; cursor: pointer;">💾 حفظ وضبط المسلسل</button>
-                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background: #cbd5e1; color: #1e293b; border: none; padding: 10px 24px; border-radius: 6px; font-weight: 800; cursor: pointer;">إلغاء</button>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button type="button" id="btn-save-meter-sequence" style="background: #0284c7; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 800; cursor: pointer;">💾 حفظ وضبط المسلسل</button>
+                            <button type="button" id="btn-save-meter-dec" style="background: #d97706; color: #fff; border: none; padding: 10px 18px; border-radius: 6px; font-weight: 800; cursor: pointer;">➖ تقليل شحنة (-1) وحفظ</button>
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background: #cbd5e1; color: #1e293b; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 800; cursor: pointer;">إلغاء</button>
                         </div>
                         <button type="button" id="btn-read-meter-actual-seq" style="background: #10b981; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 800; cursor: pointer;">🔄 قراءة المسلسل الفعلي من الكارت / المنظومة</button>
                     </div>
@@ -36600,11 +36628,13 @@ const handlePrintJudicialControlDetails = () => {
                         if (!silent) showToast(`تمت قراءة المسلسل من الكارت: ${cardSeq}`, 'success');
                     }
                     const seqRes = await fetch(`http://127.0.0.1:5002/api/customer/sequence?q=${encodeURIComponent(customer.id || customer.meterNumber || customer.code)}`).then(r => r.json()).catch(() => null);
-                    if (seqRes?.success && seqRes.data) {
+                    if (seqRes?.success) {
+                        const sysVal = seqRes.chargeSequence ?? seqRes.data?.chargeSequence;
+                        const mVal = seqRes.chargeSequenceOnMeter ?? seqRes.data?.chargeSequenceOnMeter;
                         const sysInp = document.getElementById('op-seq-system') as HTMLInputElement | null;
                         const mInp = document.getElementById('op-seq-meter') as HTMLInputElement | null;
-                        if (sysInp && seqRes.data.chargeSequence != null) sysInp.value = String(seqRes.data.chargeSequence);
-                        if (mInp && !(cardRes?.success && cardSeq > 0) && seqRes.data.chargeSequenceOnMeter != null) mInp.value = String(seqRes.data.chargeSequenceOnMeter);
+                        if (sysInp && sysVal != null) sysInp.value = String(sysVal);
+                        if (mInp && !(cardRes?.success && cardSeq > 0) && mVal != null) mInp.value = String(mVal);
                         updateCompBanner();
                         if (!silent && !cardRes?.success) showToast('تم تحديث المسلسل من المنظومة الأساسية', 'success');
                     }
@@ -36612,6 +36642,32 @@ const handlePrintJudicialControlDetails = () => {
             };
             document.getElementById('btn-read-meter-actual-seq')?.addEventListener('click', () => syncSeq(false));
             syncSeq(true);
+
+            document.getElementById('btn-save-meter-dec')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-meter-dec', 'جاري تقليل شحنة...', async () => {
+                const res = await fetch('http://127.0.0.1:5002/api/customer/decrement-sequence', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        customerId: customer.id || customer.code || customer.meterNumber,
+                        meterNumber: customer.meterNumber,
+                        code: customer.code,
+                        target: 'both'
+                    })
+                }).then(r => r.json());
+                if (!res?.success) {
+                    showToast(res?.message || 'تعذر تقليل مسلسل العداد', 'error');
+                    return;
+                }
+                const outSys = res?.data?.chargeSequence;
+                const outMeter = res?.data?.chargeSequenceOnMeter;
+                const sysInp = document.getElementById('op-seq-system') as HTMLInputElement | null;
+                const mInp = document.getElementById('op-seq-meter') as HTMLInputElement | null;
+                if (sysInp && outSys != null) sysInp.value = String(outSys);
+                if (mInp && outMeter != null) mInp.value = String(outMeter);
+                updateCompBanner();
+                showToast(res?.message || `تم تقليل شحنة (-1) بنجاح ✓ (العداد: ${outMeter} | النظام: ${outSys})`, 'success');
+                closeAndRefresh();
+            }));
 
             document.getElementById('btn-save-meter-sequence')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-meter-sequence', 'جاري الحفظ...', async () => {
                 const seqSys = Math.max(0, Number((document.getElementById('op-seq-system') as HTMLInputElement)?.value || 0));

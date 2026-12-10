@@ -3535,6 +3535,60 @@ async function cancelMaasaraLastRecharge(params = {}) {
     };
 }
 
+async function decrementMaasaraOrderSequence(idOrTerm, opts = {}) {
+    await ensureSession();
+    const resolvedId = await resolveMaasaraAccountId(idOrTerm);
+    const accId = extractMaasaraAccountId(resolvedId) || resolvedId;
+    if (!accId) {
+        return { success: false, message: 'لم يتم العثور على حساب المشترك في المعصرة' };
+    }
+
+    const beforeTx = await maasaraApi('GET', `/Customer/GetLastChargeTransaction/${encodeURIComponent(accId)}`).catch(() => null);
+    const bData = beforeTx?.data || {};
+    const lt = bData.latestTransaction || null;
+    const beforeSys = Number(bData.OrderSequenceOnSystem ?? lt?.OrderSequence ?? 0);
+    const beforeMeter = Number(bData.OrderSequenceOnMeter ?? bData.Account?.Meter?.OrderSequence ?? beforeSys);
+
+    let actionRes = null;
+    let usedEndpoint = '';
+    if (lt && (lt.Id || lt.OrderId) && lt.IsWrittenOnCard === false && !lt.IsDeleted) {
+        const oid = lt.Id || lt.OrderId;
+        usedEndpoint = `/Recharge/CancelOrder/${oid}`;
+        actionRes = await maasaraApi('GET', usedEndpoint).catch(() => null);
+    }
+    if (!actionRes || !actionRes.ok) {
+        usedEndpoint = `/Order/UpdateLastOrderToCancel/${encodeURIComponent(accId)}`;
+        actionRes = await maasaraApi('GET', usedEndpoint).catch(() => null);
+    }
+    if (!actionRes || !actionRes.ok) {
+        usedEndpoint = `/Order/EditRechargeInvaildWriteReverese/${encodeURIComponent(accId)}`;
+        actionRes = await maasaraApi('GET', usedEndpoint).catch(() => null);
+    }
+
+    invalidateMaasaraAccountCache(accId);
+    const afterTx = await maasaraApi('GET', `/Customer/GetLastChargeTransaction/${encodeURIComponent(accId)}`).catch(() => null);
+    const aData = afterTx?.data || {};
+    const afterSys = Number(aData.OrderSequenceOnSystem ?? aData.latestTransaction?.OrderSequence ?? Math.max(0, beforeSys - 1));
+    const afterMeter = Number(aData.OrderSequenceOnMeter ?? aData.Account?.Meter?.OrderSequence ?? Math.max(0, beforeMeter - 1));
+
+    const reduced = afterSys < beforeSys || afterMeter < beforeMeter || Boolean(actionRes && actionRes.ok);
+    return {
+        success: reduced,
+        source: 'maasara',
+        syncedRemotely: Boolean(actionRes && actionRes.ok),
+        usedEndpoint,
+        data: {
+            beforeSys,
+            beforeMeter,
+            chargeSequence: afterSys,
+            chargeSequenceOnMeter: afterMeter
+        },
+        message: (actionRes && actionRes.ok)
+            ? `تم تقليل شحنة من تسلسل المعصرة على السيرفر (${beforeSys} → ${afterSys}) ✓`
+            : (actionRes?.message || 'تعذر تقليل التسلسل على خادم المعصرة (قد تكون آخر شحنة ملغاة بالفعل)')
+    };
+}
+
 module.exports = {
     getMaasaraConfig,
     saveMaasaraConfig,
@@ -3573,5 +3627,6 @@ module.exports = {
     getMaasaraSequenceDropdowns,
     getMaasaraEngineeringBySection,
     toggleMaasaraAccountSuspend,
-    getMaasaraOrderSequenceReport
+    getMaasaraOrderSequenceReport,
+    decrementMaasaraOrderSequence
 };

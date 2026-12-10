@@ -2616,8 +2616,8 @@ async function createCustomerDebt(debtModel) {
 async function updateCustomerSequence(targetId, seqSys, seqMeter) {
     const tid = String(targetId || '').trim();
     if (!tid) return { success: false, message: 'معرف المشترك أو رقم العداد مطلوب' };
-    const numSys = Math.max(1, Number(seqSys) || 1);
-    const numMeter = Math.max(1, Number(seqMeter) || 1);
+    const numSys = Math.max(0, Number(seqSys) || 0);
+    const numMeter = Math.max(0, Number(seqMeter) || 0);
 
     // 1. Update customers_store.json
     let custFile = path.join(__dirname, 'customers_store.json');
