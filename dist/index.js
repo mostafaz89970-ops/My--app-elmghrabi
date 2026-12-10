@@ -2145,7 +2145,7 @@ const populateSelect = (selectElement, options, includeEmpty = false) => {
         }
         selectElement.appendChild(emptyOption);
     }
-    options.forEach(optionText => {
+    (Array.isArray(options) ? options : []).forEach(optionText => {
         const option = document.createElement('option');
         option.value = optionText;
         option.textContent = optionText;
@@ -2766,7 +2766,12 @@ const validateForm = (form) => {
 // =======================================================
 // Global Elegant Loader (نظام التحميل الدائري الأنيق للمنظومة)
 // =======================================================
+let appLoaderHideTimer = null;
 function showAppLoading(actionTitle, subtext, icon) {
+    if (appLoaderHideTimer) {
+        clearTimeout(appLoaderHideTimer);
+        appLoaderHideTimer = null;
+    }
     const loader = document.getElementById('global-app-loader');
     const actionText = document.getElementById('global-loader-action-text');
     const subtextEl = document.getElementById('global-loader-subtext-label');
@@ -2783,12 +2788,17 @@ function showAppLoading(actionTitle, subtext, icon) {
     }
 }
 async function hideAppLoading(delayMs = 0) {
+    if (appLoaderHideTimer) {
+        clearTimeout(appLoaderHideTimer);
+        appLoaderHideTimer = null;
+    }
     return new Promise(resolve => {
         const doHide = () => {
             const loader = document.getElementById('global-app-loader');
             if (loader) {
                 loader.style.opacity = '0';
-                setTimeout(() => {
+                appLoaderHideTimer = setTimeout(() => {
+                    appLoaderHideTimer = null;
                     loader.style.display = 'none';
                     resolve();
                 }, 80);
@@ -2798,7 +2808,7 @@ async function hideAppLoading(delayMs = 0) {
             }
         };
         if (delayMs > 0)
-            setTimeout(doHide, delayMs);
+            appLoaderHideTimer = setTimeout(doHide, delayMs);
         else
             doHide();
     });
@@ -4380,10 +4390,12 @@ const openMeterForm = () => {
     ensureMeterSupplyCompanyField('');
     setupDepartmentFormFields('');
     const form = document.getElementById('meter-form');
-    form.reset();
-    clearFormErrors(form);
-    // إضافة خاصية منع التعبئة التلقائية للنموذج
-    form.setAttribute('autocomplete', 'off');
+    if (form) {
+        form.reset();
+        clearFormErrors(form);
+        // إضافة خاصية منع التعبئة التلقائية للنموذج
+        form.setAttribute('autocomplete', 'off');
+    }
     // ضمان تصفير حقل شركة التوريد لإظهار "اختر..." في كل مرة
     const supplySelect = document.getElementById('meterSupplyCompany');
     if (supplySelect) {
@@ -4392,7 +4404,9 @@ const openMeterForm = () => {
     }
     // إعادة ضبط حقول الإدارات لبيانات تسجيل الدخول
     setupDepartmentFormFields('');
-    document.getElementById('meter-id').value = '';
+    const meterIdEl = document.getElementById('meter-id');
+    if (meterIdEl)
+        meterIdEl.value = '';
     // Populate dropdowns
     const initSelect = (id, options, placeholder = 'اختر') => {
         let el = document.getElementById(id);
@@ -4430,13 +4444,25 @@ const openMeterForm = () => {
     }
     // Reset search UI state on open
     clearMeterRegistrationSearch();
-    document.getElementById('meter-form-title').textContent = 'إضافة سجل عداد جديد';
+    const meterFormTitleEl = document.getElementById('meter-form-title');
+    if (meterFormTitleEl)
+        meterFormTitleEl.textContent = 'إضافة سجل عداد جديد';
     // Trigger change events to show/hide conditional fields correctly on load
     (_a = document.getElementById('meterType')) === null || _a === void 0 ? void 0 : _a.dispatchEvent(new Event('change'));
     (_b = document.getElementById('subscriberType')) === null || _b === void 0 ? void 0 : _b.dispatchEvent(new Event('change'));
     // Navigate to the form section
-    document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
-    (_c = document.getElementById('meter-registration')) === null || _c === void 0 ? void 0 : _c.classList.add('active');
+    document.querySelectorAll('.content-section').forEach(s => {
+        s.classList.remove('active');
+        s.style.removeProperty('display');
+    });
+    const meterRegSection = document.getElementById('meter-registration');
+    if (meterRegSection) {
+        meterRegSection.classList.add('active');
+        meterRegSection.style.display = 'block';
+    }
+    document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(link => link.classList.remove('active'));
+    (_c = document.querySelector('.sidebar-nav .nav-link[data-target="meter-registration"]')) === null || _c === void 0 ? void 0 : _c.classList.add('active');
+    localStorage.setItem('lastActiveSection', 'meter-registration');
     setPageTitle('تسجيل عداد');
 };
 const resetMeterForm = () => {
@@ -43388,7 +43414,7 @@ const handleDeleteSelectedMeters = async () => {
 
  */
 function handleNavigation(event) {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g;
     const currentActiveSection = document.querySelector('.content-section.active');
     if (!isNavigatingBack && currentActiveSection) {
         // Don't push if we are already on the target page to avoid duplicates on refresh-like actions
@@ -43439,12 +43465,14 @@ function handleNavigation(event) {
             btn.classList.remove('active');
         }
     });
-    if (targetId === 'meter-registration') {
-        openMeterForm();
-        return; // Stop further execution to avoid double navigation logic
-    }
     if (targetId === 'citizen-complaints') {
-        (_c = document.querySelector('.sidebar-nav .nav-link[data-hub-tab="tab-citizen-complaints"]')) === null || _c === void 0 ? void 0 : _c.click();
+        const hubComplaintsLink = document.querySelector('.sidebar-nav .nav-link[data-hub-tab="tab-citizen-complaints"]');
+        if (hubComplaintsLink) {
+            hubComplaintsLink.click();
+        }
+        else {
+            hideAppLoading(0);
+        }
         return;
     }
     if (targetId.startsWith('accounting-') && currentActiveSection && currentActiveSection.id !== targetId) {
@@ -43488,298 +43516,308 @@ function handleNavigation(event) {
         // Keep company name for dashboard view
     }
     else if (sidebarLink) {
-        pageTitle = ((_d = sidebarLink.querySelector('span')) === null || _d === void 0 ? void 0 : _d.textContent) || pageTitle;
+        pageTitle = ((_c = sidebarLink.querySelector('span')) === null || _c === void 0 ? void 0 : _c.textContent) || pageTitle;
     }
     else {
-        const cardTitle = (_e = targetLink.querySelector('h4')) === null || _e === void 0 ? void 0 : _e.textContent;
+        const cardTitle = (_d = targetLink.querySelector('h4')) === null || _d === void 0 ? void 0 : _d.textContent;
         if (cardTitle) {
             pageTitle = cardTitle;
         }
     }
     setPageTitle(pageTitle);
-    if (targetId === 'dashboard') {
-        document.querySelectorAll('.nav-category details[open]').forEach(d => d.open = false);
-        renderDashboard();
-    }
-    else if (targetId === 'meter-management') {
-        renderMeterManagementSection(filter);
-    }
-    else if (targetId === 'mukayasat-registration') {
-        openMukayasatForm();
-    }
-    else if (targetId === 'mukayasat-list') {
-        renderMukayasatList();
-    }
-    else if (targetId === 'repaired-meters') {
-        renderRepairedMetersSection();
-    }
-    else if (targetId === 'settings') {
-        renderSettingsSection(false);
-    }
-    else if (targetId === 'technicians') {
-        renderTechniciansSection();
-    }
-    else if (targetId === 'reports') {
-        renderReportsSection();
-        const repType = (_f = targetLink === null || targetLink === void 0 ? void 0 : targetLink.dataset) === null || _f === void 0 ? void 0 : _f.reportType;
-        if (repType) {
-            const repSelect = document.getElementById('report-type');
-            if (repSelect && Array.from(repSelect.options).some(o => o.value === repType)) {
-                repSelect.value = repType;
-                updateReportFilters();
+    try {
+        if (targetId === 'dashboard') {
+            document.querySelectorAll('.nav-category details[open]').forEach(d => d.open = false);
+            renderDashboard();
+        }
+        else if (targetId === 'meter-management') {
+            renderMeterManagementSection(filter);
+        }
+        else if (targetId === 'meter-registration') {
+            openMeterForm();
+        }
+        else if (targetId === 'mukayasat-registration') {
+            openMukayasatForm();
+        }
+        else if (targetId === 'mukayasat-list') {
+            renderMukayasatList();
+        }
+        else if (targetId === 'repaired-meters') {
+            renderRepairedMetersSection();
+        }
+        else if (targetId === 'settings') {
+            renderSettingsSection(false);
+        }
+        else if (targetId === 'technicians') {
+            renderTechniciansSection();
+        }
+        else if (targetId === 'reports') {
+            renderReportsSection();
+            const repType = (_e = targetLink === null || targetLink === void 0 ? void 0 : targetLink.dataset) === null || _e === void 0 ? void 0 : _e.reportType;
+            if (repType) {
+                const repSelect = document.getElementById('report-type');
+                if (repSelect && Array.from(repSelect.options).some(o => o.value === repType)) {
+                    repSelect.value = repType;
+                    updateReportFilters();
+                }
             }
         }
-    }
-    else if (targetId === 'user-management') {
-        renderUserManagementSection();
-    }
-    else if (targetId === 'org-hierarchy-management') {
-        renderOrgHierarchySection();
-    }
-    else if (targetId === 'activity-log') {
-        renderActivityLogSection();
-    }
-    else if (targetId === 'permissions') {
-        renderPermissionsSection();
-    }
-    else if (targetId === 'developer-info') {
-        // This section is static HTML, no render function needed, just show it.
-    }
-    else if (targetId === 'subscriber-statement') {
-        renderSubscriberStatementSection();
-    }
-    else if (targetId === 'read-control-card') {
-        renderReadControlCardSection();
-    }
-    else if (targetId === 'control-card-details') {
-        renderControlCardDetailsSection();
-    }
-    else if (targetId === 'issue-control-card') {
-        loadControlCardIssuanceData();
-    }
-    else if (targetId === 'advanced-control-card') {
-        renderAdvancedControlCardSection();
-    }
-    else if (targetId === 'tech-collect-card') {
-        renderTechCollectCardSection();
-    }
-    else if (targetId === 'tech-collect-card-details') {
-        renderTechCollectCardDetailsSection();
-    }
-    else if (targetId === 'customer-management') {
-        renderCustomerManagementSection();
-    }
-    else if (targetId === 'charging-card') {
-        renderChargingCardSection();
-    }
-    else if (targetId === 'clear-card') {
-        renderClearCardSection();
-    }
-    else if (targetId === 'new-card-no-charge') {
-        renderNewCardNoChargeSection();
-    }
-    else if (targetId === 'new-card-with-charge') {
-        renderNewCardWithChargeSection();
-    }
-    else if (targetId === 'meter-movements') {
-        renderMeterMovementsSection();
-    }
-    else if (targetId === 'account-statement') {
-        renderAccountStatementSection();
-    }
-    else if (targetId === 'charges-complaints-hub') {
-        renderChargesComplaintsHubSection(hubTab, cancelMode);
-    }
-    else if (targetId === 'cancel-charge-with-card') {
-        renderCancelChargeWithCardSection();
-    }
-    else if (targetId === 'cancel-charge-without-card') {
-        renderCancelChargeWithoutCardSection();
-    }
-    else if (targetId === 'lost-charges') {
-        renderLostChargesSection();
-    }
-    else if (targetId === 'supply-portfolio-new') {
-        renderSupplyPortfolioNewSection();
-    }
-    else if (targetId === 'supply-portfolio-archive') {
-        renderSupplyPortfolioArchiveSection();
-    }
-    else if (targetId === 'supply-portfolio-detailed-report') {
-        renderSupplyPortfolioDetailedReportSection();
-    }
-    else if (targetId === 'debts-management') {
-        renderDebtsManagementSection();
-    }
-    else if (targetId === 'debt-types') {
-        renderDebtTypesSection();
-    }
-    else if (targetId === 'fees-stamps') {
-        renderFeesStampsSection();
-    }
-    else if (targetId === 'cleaning-fee-exceptions') {
-        renderCleaningFeeExceptionsSection();
-    }
-    else if (targetId === 'peak-debt-settings') {
-        renderPeakDebtSettingsSection();
-    }
-    else if (targetId === 'subscribers-all') {
-        // تنظيف واجهة التعديل الجماعي السابقة لضمان عدم التكرار
-        (_g = document.getElementById('bulk-action-container-all')) === null || _g === void 0 ? void 0 : _g.remove();
-        // نقل زر الرجوع من رأس الصفحة إلى حاوية البحث الأساسية لسهولة الوصول
-        const backBtn = document.querySelector('#subscribers-all .btn-back-page');
-        const searchBtn = document.getElementById('btn-search-subscribers-all');
-        if (backBtn && searchBtn && searchBtn.parentElement) {
-            searchBtn.parentElement.appendChild(backBtn);
-            backBtn.classList.add('btn', 'secondary'); // تحويله لنمط زر ثانوي ليتناسق مع أزرار البحث
+        else if (targetId === 'user-management') {
+            renderUserManagementSection();
         }
-        let columns = [...columnConfigs['subscribers-all']];
-        // إضافة عمود الاختيار بناء على صلاحيات الحذف المتعدد أو التعديلات الجماعية
-        if (hasButtonPermission('bulk_delete_subscribers') || hasButtonPermission('bulk_edit_subscribers')) {
-            columns.unshift({
-                key: 'selection',
-                header: '<input type="checkbox" id="select-all-subscribers">',
-                render: (item) => `<input type="checkbox" class="select-subscriber-row" value="${item.id}">`
-            });
-            setTimeout(setupAllSubscribersBulkActions, 0);
+        else if (targetId === 'org-hierarchy-management') {
+            renderOrgHierarchySection();
         }
-        // ملء قائمة الحالة للبحث
-        populateSelect(document.getElementById('search-all-status'), ['جديد', 'مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'تغير عقد اشتراك', 'استبدال', 'هدم', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله', 'تم تغير العداد', 'بيانات مستوردة من إكسل'], 'كل الحالات');
-        // Populate Address Multiselect for Search
-        const addressContainer = document.getElementById('options-search-all-address');
-        // Get addresses from settings + unique existing addresses in data
-        const allAddresses = new Set([...state.settings.addresses, ...state.meters.map(m => m.address).filter(a => a)]);
-        const sortedAddresses = Array.from(allAddresses).sort();
-        if (addressContainer) {
-            addressContainer.innerHTML = sortedAddresses.map(addr => `
+        else if (targetId === 'activity-log') {
+            renderActivityLogSection();
+        }
+        else if (targetId === 'permissions') {
+            renderPermissionsSection();
+        }
+        else if (targetId === 'developer-info') {
+            // This section is static HTML, no render function needed, just show it.
+        }
+        else if (targetId === 'subscriber-statement') {
+            renderSubscriberStatementSection();
+        }
+        else if (targetId === 'read-control-card') {
+            renderReadControlCardSection();
+        }
+        else if (targetId === 'control-card-details') {
+            renderControlCardDetailsSection();
+        }
+        else if (targetId === 'issue-control-card') {
+            loadControlCardIssuanceData();
+        }
+        else if (targetId === 'advanced-control-card') {
+            renderAdvancedControlCardSection();
+        }
+        else if (targetId === 'tech-collect-card') {
+            renderTechCollectCardSection();
+        }
+        else if (targetId === 'tech-collect-card-details') {
+            renderTechCollectCardDetailsSection();
+        }
+        else if (targetId === 'customer-management') {
+            renderCustomerManagementSection();
+        }
+        else if (targetId === 'charging-card') {
+            renderChargingCardSection();
+        }
+        else if (targetId === 'clear-card') {
+            renderClearCardSection();
+        }
+        else if (targetId === 'new-card-no-charge') {
+            renderNewCardNoChargeSection();
+        }
+        else if (targetId === 'new-card-with-charge') {
+            renderNewCardWithChargeSection();
+        }
+        else if (targetId === 'meter-movements') {
+            renderMeterMovementsSection();
+        }
+        else if (targetId === 'account-statement') {
+            renderAccountStatementSection();
+        }
+        else if (targetId === 'charges-complaints-hub') {
+            renderChargesComplaintsHubSection(hubTab, cancelMode);
+        }
+        else if (targetId === 'cancel-charge-with-card') {
+            renderCancelChargeWithCardSection();
+        }
+        else if (targetId === 'cancel-charge-without-card') {
+            renderCancelChargeWithoutCardSection();
+        }
+        else if (targetId === 'lost-charges') {
+            renderLostChargesSection();
+        }
+        else if (targetId === 'supply-portfolio-new') {
+            renderSupplyPortfolioNewSection();
+        }
+        else if (targetId === 'supply-portfolio-archive') {
+            renderSupplyPortfolioArchiveSection();
+        }
+        else if (targetId === 'supply-portfolio-detailed-report') {
+            renderSupplyPortfolioDetailedReportSection();
+        }
+        else if (targetId === 'debts-management') {
+            renderDebtsManagementSection();
+        }
+        else if (targetId === 'debt-types') {
+            renderDebtTypesSection();
+        }
+        else if (targetId === 'fees-stamps') {
+            renderFeesStampsSection();
+        }
+        else if (targetId === 'cleaning-fee-exceptions') {
+            renderCleaningFeeExceptionsSection();
+        }
+        else if (targetId === 'peak-debt-settings') {
+            renderPeakDebtSettingsSection();
+        }
+        else if (targetId === 'subscribers-all') {
+            // تنظيف واجهة التعديل الجماعي السابقة لضمان عدم التكرار
+            (_f = document.getElementById('bulk-action-container-all')) === null || _f === void 0 ? void 0 : _f.remove();
+            // نقل زر الرجوع من رأس الصفحة إلى حاوية البحث الأساسية لسهولة الوصول
+            const backBtn = document.querySelector('#subscribers-all .btn-back-page');
+            const searchBtn = document.getElementById('btn-search-subscribers-all');
+            if (backBtn && searchBtn && searchBtn.parentElement) {
+                searchBtn.parentElement.appendChild(backBtn);
+                backBtn.classList.add('btn', 'secondary'); // تحويله لنمط زر ثانوي ليتناسق مع أزرار البحث
+            }
+            let columns = [...columnConfigs['subscribers-all']];
+            // إضافة عمود الاختيار بناء على صلاحيات الحذف المتعدد أو التعديلات الجماعية
+            if (hasButtonPermission('bulk_delete_subscribers') || hasButtonPermission('bulk_edit_subscribers')) {
+                columns.unshift({
+                    key: 'selection',
+                    header: '<input type="checkbox" id="select-all-subscribers">',
+                    render: (item) => `<input type="checkbox" class="select-subscriber-row" value="${item.id}">`
+                });
+                setTimeout(setupAllSubscribersBulkActions, 0);
+            }
+            // ملء قائمة الحالة للبحث
+            populateSelect(document.getElementById('search-all-status'), ['جديد', 'مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'تغير عقد اشتراك', 'استبدال', 'هدم', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله', 'تم تغير العداد', 'بيانات مستوردة من إكسل'], 'كل الحالات');
+            // Populate Address Multiselect for Search
+            const addressContainer = document.getElementById('options-search-all-address');
+            // Get addresses from settings + unique existing addresses in data
+            const allAddresses = new Set([...state.settings.addresses, ...state.meters.map(m => m.address).filter(a => a)]);
+            const sortedAddresses = Array.from(allAddresses).sort();
+            if (addressContainer) {
+                addressContainer.innerHTML = sortedAddresses.map(addr => `
 
                 <label><input type="checkbox" class="search-all-checkbox" value="${addr}"><span>${addr}</span></label>
 
             `).join('');
-        }
-        // Populate Activity Multiselect for Search
-        const activityContainer = document.getElementById('options-search-all-activity');
-        const allActivities = new Set([...state.settings.activityTypes, ...state.meters.map(m => m.activityType).filter(a => a)]);
-        const sortedActivities = Array.from(allActivities).sort();
-        if (activityContainer) {
-            activityContainer.innerHTML = sortedActivities.map(act => `
+            }
+            // Populate Activity Multiselect for Search
+            const activityContainer = document.getElementById('options-search-all-activity');
+            const allActivities = new Set([...state.settings.activityTypes, ...state.meters.map(m => m.activityType).filter(a => a)]);
+            const sortedActivities = Array.from(allActivities).sort();
+            if (activityContainer) {
+                activityContainer.innerHTML = sortedActivities.map(act => `
 
                 <label><input type="checkbox" class="search-all-checkbox" value="${act}"><span>${act}</span></label>
 
             `).join('');
+            }
+            renderFilteredMeterTable('subscribers-all-table', ['جديد', 'مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'تغير عقد اشتراك', 'استبدال', 'هدم', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله', 'تم تغير العداد', 'بيانات مستوردة من إكسل'], columns);
         }
-        renderFilteredMeterTable('subscribers-all-table', ['جديد', 'مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'تغير عقد اشتراك', 'استبدال', 'هدم', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله', 'تم تغير العداد', 'بيانات مستوردة من إكسل'], columns);
-    }
-    else if (targetId === 'subscribers-new') {
-        // Remove existing button to ensure correct state
-        (_h = document.getElementById('delete-selected-new-meters-btn')) === null || _h === void 0 ? void 0 : _h.remove();
-        let columns = [...columnConfigs['subscribers-new']];
-        if ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.role) === 'admin') {
-            columns.unshift({
-                key: 'selection',
-                header: '<input type="checkbox" id="select-all-new-meters">',
-                render: (item) => `<input type="checkbox" class="select-new-meter-row" value="${item.id}">`
-            });
-            setTimeout(setupNewMetersBulkActions, 0);
+        else if (targetId === 'subscribers-new') {
+            // Remove existing button to ensure correct state
+            (_g = document.getElementById('delete-selected-new-meters-btn')) === null || _g === void 0 ? void 0 : _g.remove();
+            let columns = [...columnConfigs['subscribers-new']];
+            if ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.role) === 'admin') {
+                columns.unshift({
+                    key: 'selection',
+                    header: '<input type="checkbox" id="select-all-new-meters">',
+                    render: (item) => `<input type="checkbox" class="select-new-meter-row" value="${item.id}">`
+                });
+                setTimeout(setupNewMetersBulkActions, 0);
+            }
+            renderFilteredMeterTable('subscribers-new-table', ['جديد'], columns);
         }
-        renderFilteredMeterTable('subscribers-new-table', ['جديد'], columns);
+        else if (targetId === 'subscribers-faults') {
+            renderFilteredMeterTable('subscribers-faults-table', ['مرفوع أعطال'], columnConfigs['subscribers-faults']);
+        }
+        else if (targetId === 'subscribers-replacement') {
+            renderFilteredMeterTable('subscribers-replacement-table', ['مرفوع إحلال'], columnConfigs['subscribers-replacement']);
+        }
+        else if (targetId === 'subscribers-substituted') {
+            renderFilteredMeterTable('subscribers-substituted-table', ['استبدال'], columnConfigs['subscribers-substituted']);
+        }
+        else if (targetId === 'subscribers-scrapped') {
+            renderFilteredMeterTable('subscribers-scrapped-table', ['استغناء'], columnConfigs['subscribers-scrapped']);
+        }
+        else if (targetId === 'subscribers-demolition') {
+            renderFilteredMeterTable('subscribers-demolition-table', ['هدم'], columnConfigs['subscribers-demolition']);
+        }
+        else if (targetId === 'judicial-control-registration') {
+            openJudicialControlForm();
+        }
+        else if (targetId === 'judicial-control-list') {
+            renderJudicialControlSection();
+        }
+        else if (targetId === 'lost-memos-search') {
+            renderLostMemosSection();
+        }
+        else if (targetId === 'lost-memos-write') {
+            openLostMemoForm();
+        }
+        else if (targetId === 'about-app') {
+            renderAboutAppSection();
+        }
+        else if (targetId === 'transformer-registration') {
+            renderTransformerRegistrationForm();
+        }
+        else if (targetId === 'transformer-query') {
+            renderTransformerQuerySection();
+        }
+        else if (targetId === 'transformer-list') {
+            renderTransformerListSection();
+        }
+        else if (targetId === 'transformer-loads') {
+            renderTransformerLoadSection();
+        }
+        else if (targetId === 'transformer-load-records') {
+            renderTransformerLoadRecordsSection();
+        }
+        else if (targetId === 'accounting-system') {
+            renderAccountingSystemSection();
+        }
+        else if (targetId === 'accounting-save-registration') {
+            renderAccountingRegistrationSection();
+        }
+        else if (targetId === 'accounting-saved-records') {
+            renderAccountingSavedRecordsSection();
+        }
+        else if (targetId === 'accounting-query') {
+            renderAccountingQuerySection();
+        }
+        else if (targetId === 'accounting-subscriptions') {
+            renderAccountingSubscriptionsSection();
+        }
+        else if (targetId === 'collection-judicial') {
+            renderJudicialCollectionSection();
+        }
+        else if (targetId === 'collection-zinat') {
+            renderZinatCollectionSection();
+        }
+        else if (targetId === 'treasury-dashboard') {
+            renderTreasuryDashboard();
+        }
+        else if (targetId === 'treasury-user-settlements') {
+            renderTreasuryUserSettlements();
+        }
+        else if (targetId === 'treasury-transactions-log') {
+            renderTreasuryTransactionsLog();
+        }
+        else if (targetId === 'zinat-registration') {
+            openZinatForm();
+        }
+        else if (targetId === 'help-error-codes') {
+            renderErrorCodes();
+        }
+        else if (targetId === 'help-meter-pages') {
+            renderMeterPages();
+        }
+        else if (targetId === 'help-contact-admin') {
+            renderContactAdmin();
+        }
+        else if (targetId === 'excel-import') {
+            resetExcelImport();
+        }
+        else if (targetId === 'pending-requests-section') {
+            renderPendingRequestsSection();
+        }
     }
-    else if (targetId === 'subscribers-faults') {
-        renderFilteredMeterTable('subscribers-faults-table', ['مرفوع أعطال'], columnConfigs['subscribers-faults']);
+    catch (navRenderErr) {
+        console.error('[Navigation Render Error]', targetId, navRenderErr);
     }
-    else if (targetId === 'subscribers-replacement') {
-        renderFilteredMeterTable('subscribers-replacement-table', ['مرفوع إحلال'], columnConfigs['subscribers-replacement']);
+    finally {
+        setTimeout(() => {
+            hideAppLoading(180);
+        }, 150);
     }
-    else if (targetId === 'subscribers-substituted') {
-        renderFilteredMeterTable('subscribers-substituted-table', ['استبدال'], columnConfigs['subscribers-substituted']);
-    }
-    else if (targetId === 'subscribers-scrapped') {
-        renderFilteredMeterTable('subscribers-scrapped-table', ['استغناء'], columnConfigs['subscribers-scrapped']);
-    }
-    else if (targetId === 'subscribers-demolition') {
-        renderFilteredMeterTable('subscribers-demolition-table', ['هدم'], columnConfigs['subscribers-demolition']);
-    }
-    else if (targetId === 'judicial-control-registration') {
-        openJudicialControlForm();
-    }
-    else if (targetId === 'judicial-control-list') {
-        renderJudicialControlSection();
-    }
-    else if (targetId === 'lost-memos-search') {
-        renderLostMemosSection();
-    }
-    else if (targetId === 'lost-memos-write') {
-        openLostMemoForm();
-    }
-    else if (targetId === 'about-app') {
-        renderAboutAppSection();
-    }
-    else if (targetId === 'transformer-registration') {
-        renderTransformerRegistrationForm();
-    }
-    else if (targetId === 'transformer-query') {
-        renderTransformerQuerySection();
-    }
-    else if (targetId === 'transformer-list') {
-        renderTransformerListSection();
-    }
-    else if (targetId === 'transformer-loads') {
-        renderTransformerLoadSection();
-    }
-    else if (targetId === 'transformer-load-records') {
-        renderTransformerLoadRecordsSection();
-    }
-    else if (targetId === 'accounting-system') {
-        renderAccountingSystemSection();
-    }
-    else if (targetId === 'accounting-save-registration') {
-        renderAccountingRegistrationSection();
-    }
-    else if (targetId === 'accounting-saved-records') {
-        renderAccountingSavedRecordsSection();
-    }
-    else if (targetId === 'accounting-query') {
-        renderAccountingQuerySection();
-    }
-    else if (targetId === 'accounting-subscriptions') {
-        renderAccountingSubscriptionsSection();
-    }
-    else if (targetId === 'collection-judicial') {
-        renderJudicialCollectionSection();
-    }
-    else if (targetId === 'collection-zinat') {
-        renderZinatCollectionSection();
-    }
-    else if (targetId === 'treasury-dashboard') {
-        renderTreasuryDashboard();
-    }
-    else if (targetId === 'treasury-user-settlements') {
-        renderTreasuryUserSettlements();
-    }
-    else if (targetId === 'treasury-transactions-log') {
-        renderTreasuryTransactionsLog();
-    }
-    else if (targetId === 'zinat-registration') {
-        openZinatForm();
-    }
-    else if (targetId === 'help-error-codes') {
-        renderErrorCodes();
-    }
-    else if (targetId === 'help-meter-pages') {
-        renderMeterPages();
-    }
-    else if (targetId === 'help-contact-admin') {
-        renderContactAdmin();
-    }
-    else if (targetId === 'excel-import') {
-        resetExcelImport();
-    }
-    else if (targetId === 'pending-requests-section') {
-        renderPendingRequestsSection();
-    }
-    setTimeout(() => {
-        hideAppLoading(180);
-    }, 150);
 }
 /**
 
@@ -43998,7 +44036,13 @@ const setupEventListeners = () => {
         link.addEventListener('click', handleNavigation);
     });
     // Meter Management Listeners
-    (_8 = document.getElementById('add-meter-record-btn')) === null || _8 === void 0 ? void 0 : _8.addEventListener('click', () => openMeterForm());
+    (_8 = document.getElementById('add-meter-record-btn')) === null || _8 === void 0 ? void 0 : _8.addEventListener('click', () => {
+        const currentActive = document.querySelector('.content-section.active');
+        if (currentActive && navigationHistory[navigationHistory.length - 1] !== currentActive.id) {
+            navigationHistory.push(currentActive.id);
+        }
+        openMeterForm();
+    });
     (_9 = document.getElementById('meter-form')) === null || _9 === void 0 ? void 0 : _9.addEventListener('submit', handleMeterFormSubmit);
     (_10 = document.getElementById('meterType')) === null || _10 === void 0 ? void 0 : _10.addEventListener('change', () => updateMeterFormVisibility());
     // Meter Registration Search Listeners

@@ -4147,7 +4147,7 @@ const populateSelect = (selectElement: HTMLSelectElement | null, options: string
 
     }
 
-    options.forEach(optionText => {
+    (Array.isArray(options) ? options : []).forEach(optionText => {
 
         const option = document.createElement('option');
 
@@ -5077,7 +5077,17 @@ const validateForm = (form: HTMLFormElement): boolean => {
 
 // =======================================================
 
+let appLoaderHideTimer: ReturnType<typeof setTimeout> | null = null;
+
 function showAppLoading(actionTitle: string, subtext?: string, icon?: string): void {
+
+    if (appLoaderHideTimer) {
+
+        clearTimeout(appLoaderHideTimer);
+
+        appLoaderHideTimer = null;
+
+    }
 
     const loader = document.getElementById('global-app-loader');
 
@@ -5111,6 +5121,14 @@ function showAppLoading(actionTitle: string, subtext?: string, icon?: string): v
 
 async function hideAppLoading(delayMs: number = 0): Promise<void> {
 
+    if (appLoaderHideTimer) {
+
+        clearTimeout(appLoaderHideTimer);
+
+        appLoaderHideTimer = null;
+
+    }
+
     return new Promise(resolve => {
 
         const doHide = () => {
@@ -5121,7 +5139,9 @@ async function hideAppLoading(delayMs: number = 0): Promise<void> {
 
                 loader.style.opacity = '0';
 
-                setTimeout(() => {
+                appLoaderHideTimer = setTimeout(() => {
+
+                    appLoaderHideTimer = null;
 
                     loader.style.display = 'none';
 
@@ -5137,7 +5157,7 @@ async function hideAppLoading(delayMs: number = 0): Promise<void> {
 
         };
 
-        if (delayMs > 0) setTimeout(doHide, delayMs);
+        if (delayMs > 0) appLoaderHideTimer = setTimeout(doHide, delayMs);
         else doHide();
 
     });
@@ -7684,17 +7704,19 @@ const openMeterForm = () => {
 
     setupDepartmentFormFields('');
 
-    const form = document.getElementById('meter-form') as HTMLFormElement;
+    const form = document.getElementById('meter-form') as HTMLFormElement | null;
 
-    form.reset();
+    if (form) {
 
-    clearFormErrors(form);
+        form.reset();
 
+        clearFormErrors(form);
 
+        // إضافة خاصية منع التعبئة التلقائية للنموذج
 
-    // إضافة خاصية منع التعبئة التلقائية للنموذج
+        form.setAttribute('autocomplete', 'off');
 
-    form.setAttribute('autocomplete', 'off');
+    }
 
 
 
@@ -7718,7 +7740,9 @@ const openMeterForm = () => {
 
 
 
-    (document.getElementById('meter-id') as HTMLInputElement).value = '';
+    const meterIdEl = document.getElementById('meter-id') as HTMLInputElement | null;
+
+    if (meterIdEl) meterIdEl.value = '';
 
 
 
@@ -7805,7 +7829,8 @@ const openMeterForm = () => {
 
 
 
-    document.getElementById('meter-form-title')!.textContent = 'إضافة سجل عداد جديد';
+    const meterFormTitleEl = document.getElementById('meter-form-title');
+    if (meterFormTitleEl) meterFormTitleEl.textContent = 'إضافة سجل عداد جديد';
 
 
 
@@ -7819,9 +7844,29 @@ const openMeterForm = () => {
 
     // Navigate to the form section
 
-    document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.content-section').forEach(s => {
 
-    document.getElementById('meter-registration')?.classList.add('active');
+        s.classList.remove('active');
+
+        (s as HTMLElement).style.removeProperty('display');
+
+    });
+
+    const meterRegSection = document.getElementById('meter-registration') as HTMLElement | null;
+
+    if (meterRegSection) {
+
+        meterRegSection.classList.add('active');
+
+        meterRegSection.style.display = 'block';
+
+    }
+
+    document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(link => link.classList.remove('active'));
+
+    document.querySelector('.sidebar-nav .nav-link[data-target="meter-registration"]')?.classList.add('active');
+
+    localStorage.setItem('lastActiveSection', 'meter-registration');
 
     setPageTitle('تسجيل عداد');
 
@@ -66858,12 +66903,13 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        if (targetId === 'meter-registration') {
-            openMeterForm();
-            return; // Stop further execution to avoid double navigation logic
-        }
         if (targetId === 'citizen-complaints') {
-            (document.querySelector('.sidebar-nav .nav-link[data-hub-tab="tab-citizen-complaints"]') as HTMLElement)?.click();
+            const hubComplaintsLink = document.querySelector('.sidebar-nav .nav-link[data-hub-tab="tab-citizen-complaints"]') as HTMLElement | null;
+            if (hubComplaintsLink) {
+                hubComplaintsLink.click();
+            } else {
+                hideAppLoading(0);
+            }
             return;
         }
 
@@ -66953,15 +66999,20 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        if (targetId === 'dashboard') {
+        try {
+            if (targetId === 'dashboard') {
 
-            document.querySelectorAll('.nav-category details[open]').forEach(d => (d as HTMLDetailsElement).open = false);
+                document.querySelectorAll('.nav-category details[open]').forEach(d => (d as HTMLDetailsElement).open = false);
 
-            renderDashboard();
+                renderDashboard();
 
-        } else if (targetId === 'meter-management') {
+            } else if (targetId === 'meter-management') {
 
-            renderMeterManagementSection(filter);
+                renderMeterManagementSection(filter);
+
+            } else if (targetId === 'meter-registration') {
+
+                openMeterForm();
 
         } else if (targetId === 'mukayasat-registration') {
 
@@ -67387,12 +67438,19 @@ const setupOrgHierarchyEvents = () => {
             renderPendingRequestsSection();
 
         }
+        } catch (navRenderErr) {
 
-        setTimeout(() => {
+            console.error('[Navigation Render Error]', targetId, navRenderErr);
 
-            hideAppLoading(180);
+        } finally {
 
-        }, 150);
+            setTimeout(() => {
+
+                hideAppLoading(180);
+
+            }, 150);
+
+        }
 
     }
 
@@ -67854,7 +67912,13 @@ const setupOrgHierarchyEvents = () => {
 
 
         // Meter Management Listeners
-        document.getElementById('add-meter-record-btn')?.addEventListener('click', () => openMeterForm());
+        document.getElementById('add-meter-record-btn')?.addEventListener('click', () => {
+            const currentActive = document.querySelector('.content-section.active');
+            if (currentActive && navigationHistory[navigationHistory.length - 1] !== currentActive.id) {
+                navigationHistory.push(currentActive.id);
+            }
+            openMeterForm();
+        });
         document.getElementById('meter-form')?.addEventListener('submit', handleMeterFormSubmit);
         document.getElementById('meterType')?.addEventListener('change', () => updateMeterFormVisibility());
 
