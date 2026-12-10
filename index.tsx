@@ -35542,6 +35542,26 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
+    let cmAutoSyncTimer: any = null;
+    const syncCustomerFilterDropdownsLive = async () => {
+        try {
+            const filtersRes = await fetch('http://127.0.0.1:5002/api/customers-dropdown/all-filters?force=1')
+                .then(r => r.json())
+                .catch(() => null);
+            const fData = filtersRes?.data || {};
+            const secSelect = document.getElementById('cm-filter-sector') as HTMLSelectElement | null;
+            const actSelect = document.getElementById('cm-filter-activity') as HTMLSelectElement | null;
+            const typeSelect = document.getElementById('cm-filter-type') as HTMLSelectElement | null;
+            const statusSelect = document.getElementById('cm-filter-status') as HTMLSelectElement | null;
+            const compSelect = document.getElementById('cm-filter-meter-company') as HTMLSelectElement | null;
+            if (secSelect) cmPopulateSelect(secSelect, fData.sectors || [], 'اختر القطاع ...', secSelect.value || undefined);
+            if (actSelect) cmPopulateSelect(actSelect, fData.activities || [], 'اختر النشاط ...', actSelect.value || undefined);
+            if (typeSelect) cmPopulateSelect(typeSelect, fData.customerTypes || [{ id: 0, name: 'الجميع' }, { id: 46, name: 'صغار مشتركين' }, { id: 47, name: 'كبار مشتركين' }], 'نوع المشترك ...', typeSelect.value || undefined);
+            if (compSelect) cmPopulateSelect(compSelect, fData.meterCompanies || [], 'اختر الشركة ...', compSelect.value || undefined);
+            if (statusSelect) cmPopulateSelect(statusSelect, fData.statuses || [], '', statusSelect.value || '0');
+        } catch (_) {}
+    };
+
     const renderCustomerManagementSection = () => {
 
         if (!cmDropdownsInitialized) {
@@ -35550,6 +35570,20 @@ const handlePrintJudicialControlDetails = () => {
 
             cmDropdownsInitialized = true;
 
+        } else {
+            syncCustomerFilterDropdownsLive();
+        }
+
+        if (!cmAutoSyncTimer) {
+            cmAutoSyncTimer = setInterval(() => {
+                const cmSec = document.getElementById('customer-management');
+                if (cmSec && cmSec.classList.contains('active')) {
+                    syncCustomerFilterDropdownsLive();
+                    if ((window as any).__syncOpenCustomerModalsLive) {
+                        (window as any).__syncOpenCustomerModalsLive();
+                    }
+                }
+            }, 30000);
         }
 
         loadCustomers(customerState.page);
@@ -35560,6 +35594,7 @@ const handlePrintJudicialControlDetails = () => {
 
     const cmPopulateSelect = (el: HTMLSelectElement | null, items: any[], placeholder: string, selectedVal?: any) => {
         if (!el) return;
+        const prevVal = selectedVal !== undefined && selectedVal !== null && String(selectedVal) !== '' ? String(selectedVal) : el.value;
         el.innerHTML = '';
         if (placeholder !== '') {
             const defOpt = document.createElement('option');
@@ -35574,7 +35609,7 @@ const handlePrintJudicialControlDetails = () => {
             opt.textContent = item.name || item.text || String(val);
             if (item.code !== undefined) opt.setAttribute('data-code', String(item.code));
             if (item.cardCount !== undefined) opt.setAttribute('data-card-count', String(item.cardCount));
-            if (selectedVal !== undefined && selectedVal !== null && String(val) === String(selectedVal)) {
+            if (prevVal !== '' && String(val) === prevVal) {
                 opt.selected = true;
             }
             el.appendChild(opt);
@@ -69945,8 +69980,7 @@ const setupOrgHierarchyEvents = () => {
         const CODY_SUBSCRIPTION_IDS = [50, 56, 163, 318, 319, 410, 411];
         const EHLAL_SUBSCRIPTION_IDS = [56, 73, 74, 163];
 
-        const ensureCustomerFormInit = async (force = false) => {
-            if (cachedCustomerFormInit && !force) return cachedCustomerFormInit;
+        const ensureCustomerFormInit = async (force = true) => {
             try {
                 const res = await fetch(`http://127.0.0.1:5002/api/customers-dropdown/form-init${force ? '?force=1' : ''}`).then(r => r.json());
                 if (res && res.success && res.data) {
@@ -69954,6 +69988,92 @@ const setupOrgHierarchyEvents = () => {
                 }
             } catch (e) {}
             return cachedCustomerFormInit || {};
+        };
+
+        // Shared auto-fill helper matching Primary um.loadAuthData() for logged-in Sector & Administration
+        const applyLoggedInUserDefaultsToForm = async (prefix: 'add-cust' | 'add-proj' | 'add-assay', init: any) => {
+            const auth = init?.authProfile || {};
+            const defs = init?.authDefaults || {};
+            const levelType = Number(auth.levelType ?? 2);
+            const custTypeEl = document.getElementById(`${prefix}-type`) as HTMLSelectElement | null;
+            const secEl = document.getElementById(`${prefix}-sector`) as HTMLSelectElement | null;
+            const pubEl = document.getElementById(`${prefix}-pub-admin`) as HTMLSelectElement | null;
+            const subEl = document.getElementById(`${prefix}-sub-admin`) as HTMLSelectElement | null;
+            const regEl = document.getElementById(`${prefix}-region`) as HTMLSelectElement | null;
+
+            const defaultType = String(defs.defaultCustomerTypeId || (levelType === 1 ? 47 : 46));
+            if (custTypeEl && !custTypeEl.value) custTypeEl.value = defaultType;
+            const isSmall = Number(custTypeEl?.value || defaultType) === 46;
+
+            if (isSmall || levelType === 0 || levelType === 2) {
+                if (secEl && auth.sectorId) secEl.value = String(auth.sectorId);
+                cmPopulateSelect(pubEl, defs.publicAdministrations || [], 'اختر الادارة العامة ...', auth.publicAdministrationId || undefined);
+                cmPopulateSelect(subEl, defs.subAdministrations || [], 'اختر الادارة الفرعية ...', defs.autoSelectedSubId || undefined);
+                if (defs.regions && defs.regions.length > 0) {
+                    cmPopulateSelect(regEl, defs.regions, 'اختر المنطقة ...');
+                }
+                if (prefix === 'add-cust') {
+                    if (defs.engineerCode != null) addCustEngCode = String(defs.engineerCode);
+                    if (defs.subAdminAutoCode?.code != null) addCustSubCode = String(defs.subAdminAutoCode.code);
+                    if (defs.subAdminAutoCode?.engineerCode != null) addCustEngCode = String(defs.subAdminAutoCode.engineerCode);
+                    const trEl = document.getElementById('add-cust-transformer') as HTMLSelectElement | null;
+                    if (trEl && !trEl.value && init.transformers && init.transformers.length > 0) {
+                        trEl.value = String(init.transformers[0].id);
+                    }
+                } else if (prefix === 'add-assay') {
+                    const pubCodeInp = document.getElementById('add-assay-pub-code') as HTMLInputElement | null;
+                    if (pubCodeInp && defs.engineerCode != null && !pubCodeInp.value) pubCodeInp.value = String(defs.engineerCode);
+                }
+            }
+
+            // Lock Sector & Public Administration for Small Customers matching Primary um [readonly]="customerTypeId==small"
+            const lockOrg = isSmall && (levelType === 0 || levelType === 2) && Boolean(auth.sectorId && auth.publicAdministrationId);
+            if (secEl) {
+                secEl.disabled = lockOrg;
+                secEl.style.background = lockOrg ? '#eef2f6' : '#ffffff';
+            }
+            if (pubEl) {
+                pubEl.disabled = lockOrg;
+                pubEl.style.background = lockOrg ? '#eef2f6' : '#ffffff';
+            }
+        };
+
+        (window as any).__syncOpenCustomerModalsLive = async () => {
+            const custModal = document.getElementById('modal-add-customer');
+            const projModal = document.getElementById('modal-add-project');
+            const assayModal = document.getElementById('modal-add-fixed-assay');
+            const anyOpen = [custModal, projModal, assayModal].some(m => m && m.style.display === 'flex');
+            if (!anyOpen) return;
+            const init = await ensureCustomerFormInit(true);
+            if (custModal && custModal.style.display === 'flex') {
+                cmPopulateSelect(document.getElementById('add-cust-sub-type') as HTMLSelectElement | null, init.subscribtionTypes || [], '');
+                cmPopulateSelect(document.getElementById('add-cust-type') as HTMLSelectElement | null, init.customerTypes || [], '');
+                cmPopulateSelect(document.getElementById('add-cust-unit-status') as HTMLSelectElement | null, init.unitStates || [], '');
+                cmPopulateSelect(document.getElementById('add-cust-auth-type') as HTMLSelectElement | null, init.verificationTypes || [], '');
+                cmPopulateSelect(document.getElementById('add-cust-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...');
+                cmPopulateSelect(document.getElementById('add-cust-comm-sector') as HTMLSelectElement | null, init.commercialSectors || [], 'اختر القطاع التجارى ...');
+                cmPopulateSelect(document.getElementById('add-cust-activity') as HTMLSelectElement | null, init.activities || [], 'اختر النشاط ...');
+                cmPopulateSelect(document.getElementById('add-cust-transformer') as HTMLSelectElement | null, init.transformers || [], 'اختر المحول ...');
+                cmPopulateSelect(document.getElementById('add-cust-meter-company') as HTMLSelectElement | null, init.meterCompanies || [], 'اختر الشركة ...');
+                cmPopulateSelect(document.getElementById('add-cust-phase') as HTMLSelectElement | null, init.phaseTypes || [], 'اختر نوع العداد ...');
+                cmPopulateSelect(document.getElementById('add-cust-cap-method') as HTMLSelectElement | null, init.initialCapacityMethods || [], '');
+                cmPopulateSelect(document.getElementById('add-cust-payment-type') as HTMLSelectElement | null, init.paymentTypes || [], '');
+            }
+            if (projModal && projModal.style.display === 'flex') {
+                cmPopulateSelect(document.getElementById('add-proj-type') as HTMLSelectElement | null, init.customerTypes || [], '');
+                cmPopulateSelect(document.getElementById('add-proj-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...');
+                cmPopulateSelect(document.getElementById('add-proj-comm-sector') as HTMLSelectElement | null, init.commercialSectors || [], 'اختر القطاع التجارى ...');
+            }
+            if (assayModal && assayModal.style.display === 'flex') {
+                cmPopulateSelect(document.getElementById('add-assay-sub-type') as HTMLSelectElement | null, init.subscribtionTypes || [], '');
+                cmPopulateSelect(document.getElementById('add-assay-type') as HTMLSelectElement | null, init.customerTypes || [], '');
+                cmPopulateSelect(document.getElementById('add-assay-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...');
+                cmPopulateSelect(document.getElementById('add-assay-activity') as HTMLSelectElement | null, init.activities || [], 'اختر النشاط ...');
+                cmPopulateSelect(document.getElementById('add-assay-meter-company') as HTMLSelectElement | null, init.meterCompanies || [], 'اختر الشركة ...');
+                cmPopulateSelect(document.getElementById('add-assay-phase') as HTMLSelectElement | null, init.phaseTypes || [], 'اختر النوع ...');
+                cmPopulateSelect(document.getElementById('add-assay-cap-method') as HTMLSelectElement | null, init.initialCapacityMethods || [], '');
+                cmPopulateSelect(document.getElementById('add-assay-payment-type') as HTMLSelectElement | null, init.paymentTypes || [], '');
+            }
         };
 
         const openPdfFromPost = async (url: string, body: any) => {
@@ -69984,17 +70104,21 @@ const setupOrgHierarchyEvents = () => {
             const accNum = (document.getElementById('add-cust-acc-num') as HTMLInputElement)?.value.trim() || '';
             const subAcc = (document.getElementById('add-cust-sub-acc') as HTMLInputElement)?.value.trim() || '0';
             const bigReg = (document.getElementById('add-cust-big-region') as HTMLSelectElement)?.value || '';
+            const contractNo = (document.getElementById('add-cust-contract-no') as HTMLInputElement)?.value.trim() || '';
+            const contractYr = (document.getElementById('add-cust-contract-year') as HTMLInputElement)?.value.trim() || String(new Date().getFullYear());
             const regionCode = custType === 47 ? (bigReg || addCustRegionCode || '0') : (addCustRegionCode || '0');
             const refEl = document.getElementById('add-cust-account-ref') as HTMLInputElement | null;
             if (refEl) {
-                const parts = [addCustEngCode || addCustSubCode || '526', regionCode, addCustDailyCode || '1', addCustActivityCode || '1', accNum || '0', subAcc || '0'];
+                const parts = [addCustEngCode || addCustSubCode || '526', regionCode, addCustDailyCode || '0', addCustActivityCode || '0', accNum || '0', subAcc || '0'];
                 refEl.value = parts.join('/');
             }
             if (CODY_SUBSCRIPTION_IDS.includes(subType)) {
                 const nameInp = document.getElementById('add-cust-name') as HTMLInputElement | null;
                 if (nameInp) {
-                    const codyAuto = `كودى-${addCustEngCode || '526'}/${regionCode}/${addCustDailyCode || '1'}/${accNum || '0'}`;
-                    if (!nameInp.value || nameInp.value.startsWith('كودى-')) {
+                    // Exact Primary formula from um.getCodyAccountNumber()
+                    const prefixCode = custType === 47 ? (addCustSubCode || addCustEngCode || '') : (addCustEngCode || addCustSubCode || '');
+                    const codyAuto = `${prefixCode}${contractYr}${contractNo}`;
+                    if (codyAuto) {
                         nameInp.value = codyAuto;
                     }
                 }
@@ -70247,6 +70371,11 @@ const setupOrgHierarchyEvents = () => {
             document.getElementById('add-cust-acc-num')?.addEventListener('input', updateAddCustomerAccountRef);
             document.getElementById('add-cust-sub-acc')?.addEventListener('input', updateAddCustomerAccountRef);
             document.getElementById('add-cust-big-region')?.addEventListener('change', updateAddCustomerAccountRef);
+            document.getElementById('add-cust-contract-no')?.addEventListener('input', updateAddCustomerAccountRef);
+            document.getElementById('add-cust-contract-year')?.addEventListener('input', updateAddCustomerAccountRef);
+            document.getElementById('add-cust-type')?.addEventListener('change', () => {
+                if (cachedCustomerFormInit) applyLoggedInUserDefaultsToForm('add-cust', cachedCustomerFormInit);
+            });
         };
 
         // Open Add Customer Modal (customer/add)
@@ -70259,22 +70388,23 @@ const setupOrgHierarchyEvents = () => {
             const yrInp = document.getElementById('add-cust-contract-year') as HTMLInputElement | null;
             if (yrInp) yrInp.value = String(new Date().getFullYear());
 
-            const init = await ensureCustomerFormInit();
+            const init = await ensureCustomerFormInit(true);
             cmPopulateSelect(document.getElementById('add-cust-sub-type') as HTMLSelectElement | null, init.subscribtionTypes || [], '', '49');
-            cmPopulateSelect(document.getElementById('add-cust-type') as HTMLSelectElement | null, init.customerTypes || [], '', '46');
+            cmPopulateSelect(document.getElementById('add-cust-type') as HTMLSelectElement | null, init.customerTypes || [], '', String(init.authDefaults?.defaultCustomerTypeId || 46));
             cmPopulateSelect(document.getElementById('add-cust-unit-status') as HTMLSelectElement | null, init.unitStates || [], '', '401');
             cmPopulateSelect(document.getElementById('add-cust-auth-type') as HTMLSelectElement | null, init.verificationTypes || [], '', '404');
-            cmPopulateSelect(document.getElementById('add-cust-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...');
+            cmPopulateSelect(document.getElementById('add-cust-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...', init.authProfile?.sectorId || undefined);
             cmPopulateSelect(document.getElementById('add-cust-comm-sector') as HTMLSelectElement | null, init.commercialSectors || [], 'اختر القطاع التجارى ...');
             cmPopulateSelect(document.getElementById('add-cust-big-region') as HTMLSelectElement | null, init.bigRegionCodes || [], 'اختر المنطقة ...');
             cmPopulateSelect(document.getElementById('add-cust-activity') as HTMLSelectElement | null, init.activities || [], 'اختر النشاط ...');
-            cmPopulateSelect(document.getElementById('add-cust-transformer') as HTMLSelectElement | null, init.transformers || [], 'اختر المحول ...');
+            cmPopulateSelect(document.getElementById('add-cust-transformer') as HTMLSelectElement | null, init.transformers || [], 'اختر المحول ...', init.transformers?.[0]?.id || undefined);
             cmPopulateSelect(document.getElementById('add-cust-meter-company') as HTMLSelectElement | null, init.meterCompanies || [], 'اختر الشركة ...');
             cmPopulateSelect(document.getElementById('add-cust-phase') as HTMLSelectElement | null, init.phaseTypes || [], 'اختر نوع العداد ...', '0');
             cmPopulateSelect(document.getElementById('add-cust-cap-method') as HTMLSelectElement | null, init.initialCapacityMethods || [], '', '135');
             cmPopulateSelect(document.getElementById('add-cust-payment-type') as HTMLSelectElement | null, init.paymentTypes || [], '', '37');
 
             bindSingleCustomerModalEvents();
+            await applyLoggedInUserDefaultsToForm('add-cust', init);
             toggleAddCustomerDynamicRules();
         });
 
@@ -70356,11 +70486,12 @@ const setupOrgHierarchyEvents = () => {
             const dateInp = document.getElementById('add-proj-date') as HTMLInputElement | null;
             if (dateInp && !dateInp.value) dateInp.value = new Date().toISOString().split('T')[0];
 
-            const init = await ensureCustomerFormInit();
-            cmPopulateSelect(document.getElementById('add-proj-type') as HTMLSelectElement | null, init.customerTypes || [], '', '46');
-            cmPopulateSelect(document.getElementById('add-proj-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...');
+            const init = await ensureCustomerFormInit(true);
+            cmPopulateSelect(document.getElementById('add-proj-type') as HTMLSelectElement | null, init.customerTypes || [], '', String(init.authDefaults?.defaultCustomerTypeId || 46));
+            cmPopulateSelect(document.getElementById('add-proj-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...', init.authProfile?.sectorId || undefined);
             cmPopulateSelect(document.getElementById('add-proj-comm-sector') as HTMLSelectElement | null, init.commercialSectors || [], 'اختر القطاع التجارى ...');
             cmPopulateSelect(document.getElementById('add-proj-big-region') as HTMLSelectElement | null, init.bigRegionCodes || [], 'اختر المنطقة ...');
+            await applyLoggedInUserDefaultsToForm('add-proj', init);
 
             if (!projEventsBound) {
                 projEventsBound = true;
@@ -70399,15 +70530,16 @@ const setupOrgHierarchyEvents = () => {
             const dateInp = document.getElementById('add-assay-date') as HTMLInputElement | null;
             if (dateInp && !dateInp.value) dateInp.value = new Date().toISOString().split('T')[0];
 
-            const init = await ensureCustomerFormInit();
+            const init = await ensureCustomerFormInit(true);
             cmPopulateSelect(document.getElementById('add-assay-sub-type') as HTMLSelectElement | null, init.subscribtionTypes || [], '', '49');
-            cmPopulateSelect(document.getElementById('add-assay-type') as HTMLSelectElement | null, init.customerTypes || [], '', '46');
-            cmPopulateSelect(document.getElementById('add-assay-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...');
+            cmPopulateSelect(document.getElementById('add-assay-type') as HTMLSelectElement | null, init.customerTypes || [], '', String(init.authDefaults?.defaultCustomerTypeId || 46));
+            cmPopulateSelect(document.getElementById('add-assay-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...', init.authProfile?.sectorId || undefined);
             cmPopulateSelect(document.getElementById('add-assay-activity') as HTMLSelectElement | null, init.activities || [], 'اختر النشاط ...');
             cmPopulateSelect(document.getElementById('add-assay-meter-company') as HTMLSelectElement | null, init.meterCompanies || [], 'اختر الشركة ...');
             cmPopulateSelect(document.getElementById('add-assay-phase') as HTMLSelectElement | null, init.phaseTypes || [], 'اختر النوع ...', '0');
             cmPopulateSelect(document.getElementById('add-assay-cap-method') as HTMLSelectElement | null, init.initialCapacityMethods || [], '', '135');
             cmPopulateSelect(document.getElementById('add-assay-payment-type') as HTMLSelectElement | null, init.paymentTypes || [], '', '37');
+            await applyLoggedInUserDefaultsToForm('add-assay', init);
 
             if (!assayEventsBound) {
                 assayEventsBound = true;
@@ -70438,6 +70570,105 @@ const setupOrgHierarchyEvents = () => {
 
         // Open Issue Initial Charge Card Modal (issuecard/:id)
         let issueCardEventsBound = false;
+        let issueCardDetectTimer: any = null;
+        let issueCardWritingBusy = false;
+
+        const stopIssueCardReaderWatch = () => {
+            if (issueCardDetectTimer) {
+                clearInterval(issueCardDetectTimer);
+                issueCardDetectTimer = null;
+            }
+        };
+
+        const executeInitialChargeCardWrite = async () => {
+            if (issueCardWritingBusy) return;
+            const customerId = (document.getElementById('issue-card-cust-id') as HTMLInputElement)?.value.trim();
+            const techcianId = (document.getElementById('issue-card-tech-id') as HTMLSelectElement)?.value;
+            const meterId = (document.getElementById('issue-card-meter-id') as HTMLSelectElement)?.value;
+            const meterNumberConfigre = Number((document.getElementById('issue-card-meter-config') as HTMLSelectElement)?.value ?? 2);
+            const meterNumber = (document.getElementById('issue-card-meter-number') as HTMLInputElement)?.value.trim();
+
+            if (!techcianId) return showToast('يجب اختيار الفنى أولا', 'error');
+            if (!meterId) return showToast('يجب اختيار طراز العداد أولا', 'error');
+            if ((meterNumberConfigre === 0 || meterNumberConfigre === 1) && (!meterNumber || !/^\d{8}$/.test(meterNumber))) {
+                return showToast('يرجى إدخال رقم عداد صحيح مكون من 8 أرقام', 'error');
+            }
+
+            issueCardWritingBusy = true;
+            const statusBanner = document.getElementById('issue-card-auto-status');
+            if (statusBanner) {
+                statusBanner.style.background = '#fef3c7';
+                statusBanner.style.borderColor = '#fcd34d';
+                statusBanner.style.color = '#92400e';
+                statusBanner.textContent = '⏳ جاري الكتابة على الكارت.. برجاء عدم تحريك الكارت أو سحبه قبل انتهاء العملية...';
+            }
+            showToast('جاري إنشاء كارت الشحنة المبدئية والكتابة على الكارت... لا تسحب الكارت', 'info');
+            try {
+                const res = await fetch('http://127.0.0.1:5002/api/customer/issue-initial-card/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: customerId, techcianId, meterId, meterNumberConfigre, meterNumber })
+                }).then(r => r.json());
+                if (res && res.success) {
+                    stopIssueCardReaderWatch();
+                    showToast(res.message || 'تمت إنشاء كارت الشحنة المبدئية وكتابة بيانات العداد والشحنة على الكارت بنجاح ✓', 'success');
+                    const modal = document.getElementById('modal-issue-initial-card');
+                    if (modal) modal.style.display = 'none';
+                    loadCustomers(customerState.page);
+                } else {
+                    if (statusBanner) {
+                        statusBanner.style.background = '#fef2f2';
+                        statusBanner.style.borderColor = '#fecaca';
+                        statusBanner.style.color = '#b91c1c';
+                        statusBanner.textContent = '⚠ ' + (res?.message || 'تعذر إنشاء كارت الشحنة المبدئية');
+                    }
+                    showToast(res?.message || 'تعذر إنشاء كارت الشحنة المبدئية', 'error');
+                }
+            } catch (e: any) {
+                showToast(e?.message || 'تعذر تنفيذ العملية', 'error');
+            } finally {
+                issueCardWritingBusy = false;
+            }
+        };
+
+        const startIssueCardReaderWatch = () => {
+            stopIssueCardReaderWatch();
+            const poll = async () => {
+                const modal = document.getElementById('modal-issue-initial-card');
+                if (!modal || modal.style.display !== 'flex') {
+                    stopIssueCardReaderWatch();
+                    return;
+                }
+                if (issueCardWritingBusy) return;
+                const statusBanner = document.getElementById('issue-card-auto-status');
+                try {
+                    const det = await fetch('http://127.0.0.1:5002/api/customer-card/detect').then(r => r.json()).catch(() => null);
+                    const info = det?.detected || det?.data || det;
+                    if (det && det.success && info) {
+                        const autoWrite = (document.getElementById('issue-card-auto-write') as HTMLInputElement)?.checked;
+                        const techId = (document.getElementById('issue-card-tech-id') as HTMLSelectElement)?.value;
+                        const meterId = (document.getElementById('issue-card-meter-id') as HTMLSelectElement)?.value;
+                        if (statusBanner) {
+                            statusBanner.style.background = '#ecfdf5';
+                            statusBanner.style.borderColor = '#6ee7b7';
+                            statusBanner.style.color = '#047857';
+                            statusBanner.textContent = `✓ تم اكتشاف كارت (${info.generation_type || 'جاهز'}) على القارئ${techId && meterId ? ' — جاهز لكتابة الشحنة المبدئية' : ' — اختر الفنى لإتمام الكتابة'}`;
+                        }
+                        if (autoWrite && techId && meterId) {
+                            await executeInitialChargeCardWrite();
+                        }
+                    } else if (statusBanner) {
+                        statusBanner.style.background = '#eff6ff';
+                        statusBanner.style.borderColor = '#bfdbfe';
+                        statusBanner.style.color = '#1e40af';
+                        statusBanner.textContent = '📡 ضع كارت المشترك على القارئ لكتابة بيانات العداد والشحنة المبدئية...';
+                    }
+                } catch (_) {}
+            };
+            poll();
+            issueCardDetectTimer = setInterval(poll, 2500);
+        };
+
         const openIssueInitialCardModal = async (customerId: string, fallbackCust?: any) => {
             const modal = document.getElementById('modal-issue-initial-card');
             if (!modal) return;
@@ -70454,12 +70685,26 @@ const setupOrgHierarchyEvents = () => {
                 .catch(() => null);
 
             const cust = prep?.customer || fallbackCust || {};
-            const setTxt = (id: string, val: string) => { const el = document.getElementById(id); if (el) el.textContent = val || '-'; };
-            setTxt('issue-card-cust-code', cust.code || customerId || '-');
-            setTxt('issue-card-cust-name', cust.name || cust.customerName || '-');
-            setTxt('issue-card-cust-meta', [cust.activityName, cust.initialCapacityAndMethod].filter(Boolean).join(' / ') || '-');
-            setTxt('issue-card-cust-org', [cust.sectorName, cust.publicAdministrationName, cust.subAdministrationName].filter(Boolean).join(' - ') || '-');
-            setTxt('issue-card-cust-addr', cust.address || '-');
+            const setInp = (id: string, val: any) => {
+                const el = document.getElementById(id) as HTMLInputElement | null;
+                if (el) el.value = val !== undefined && val !== null && String(val) !== '' ? String(val) : '-';
+            };
+            setInp('issue-card-cust-code', cust.code || customerId || '-');
+            setInp('issue-card-cust-name', cust.name || cust.customerName || '-');
+            setInp('issue-card-national-id', cust.nationalId || cust.identityNumber || '-');
+            setInp('issue-card-old-code', cust.oldCode || '-');
+            setInp('issue-card-code-number', cust.codeNumber || cust.meterNumber || '-');
+            setInp('issue-card-account-number', cust.accountNumberReferenceCustomer || cust.accountRefrence || '-');
+            setInp('issue-card-place-desc', cust.placeDescriptionName || '-');
+            setInp('issue-card-activity-name', cust.activityName || '-');
+            setInp('issue-card-sector-name', cust.sectorName || '-');
+            setInp('issue-card-pub-name', cust.publicAdministrationName || '-');
+            setInp('issue-card-sub-name', cust.subAdministrationName || '-');
+            setInp('issue-card-cust-addr', cust.address || '-');
+            setInp('issue-card-meter-type', cust.meterSingleOrTripple || '-');
+            setInp('issue-card-meter-model', cust.meterModel || cust.meterName || '-');
+            setInp('issue-card-capacity', cust.initialCapacityAndMethod || (cust.initialCapacity ? String(cust.initialCapacity) : '-'));
+            setInp('issue-card-init-amount', cust.initialRechargeAmount != null ? `${cust.initialRechargeAmount} ج.م` : '0 ج.م');
 
             if (prep && prep.canIssue === false && warnEl) {
                 warnEl.textContent = prep.statusMessage || 'تنبيه: يرجى التحقق من حالة المشترك وصلاحية الإصدار قبل الكتابة.';
@@ -70473,7 +70718,9 @@ const setupOrgHierarchyEvents = () => {
             const mNumInp = document.getElementById('issue-card-meter-number') as HTMLInputElement | null;
             const countInp = document.getElementById('issue-card-tech-count') as HTMLInputElement | null;
 
-            cmPopulateSelect(techSel, prep?.technicians || [], 'اختر الفنى ...', cust.techcianId || '');
+            const techsList = prep?.technicians || [];
+            const autoTechId = cust.techcianId || (techsList.length === 1 ? techsList[0].id : '');
+            cmPopulateSelect(techSel, techsList, 'اختر الفنى ...', autoTechId);
             cmPopulateSelect(compSel, prep?.meterCompanies || [], 'اختر الشركة ...', cust.meterCompanyId || '');
             cmPopulateSelect(meterSel, prep?.meters || [], 'اختر طراز العداد ...', cust.meterId || '');
             if (prep?.meterNumberConfigures) {
@@ -70484,13 +70731,15 @@ const setupOrgHierarchyEvents = () => {
                 mNumInp.disabled = true;
             }
             if (countInp) countInp.value = cust.cardCount != null ? String(cust.cardCount) : '-';
+            if (autoTechId && (!cust.cardCount && cust.cardCount !== 0)) {
+                const detail = await cmCascadeRequest('technicianDetail', { techcianId: autoTechId });
+                if (countInp && detail && detail.cardCount != null) countInp.value = String(detail.cardCount);
+            }
 
             if (!issueCardEventsBound) {
                 issueCardEventsBound = true;
                 techSel?.addEventListener('change', async () => {
                     if (!techSel.value) { if (countInp) countInp.value = '-'; return; }
-                    const attrCount = techSel.selectedOptions?.[0]?.getAttribute('data-card-count');
-                    if (attrCount != null && countInp) countInp.value = attrCount;
                     const detail = await cmCascadeRequest('technicianDetail', { techcianId: techSel.value });
                     if (countInp && detail && detail.cardCount != null) countInp.value = String(detail.cardCount);
                 });
@@ -70507,12 +70756,21 @@ const setupOrgHierarchyEvents = () => {
                         if (!needManual) mNumInp.value = '';
                     }
                 });
+                document.getElementById('btn-close-init-card-top')?.addEventListener('click', () => {
+                    stopIssueCardReaderWatch();
+                    modal.style.display = 'none';
+                });
+                document.getElementById('btn-close-init-card-bottom')?.addEventListener('click', () => {
+                    stopIssueCardReaderWatch();
+                    modal.style.display = 'none';
+                });
             }
+            startIssueCardReaderWatch();
         };
         (window as any).__openIssueInitialCardModal = openIssueInitialCardModal;
 
         // Clear Card on Issue Initial Card Modal
-        document.getElementById('btn-issue-card-clear')?.addEventListener('click', async () => {
+        document.getElementById('btn-init-card-clear')?.addEventListener('click', async () => {
             showToast('جاري مسح الكارت على القارئ...');
             try {
                 const res = await fetch('http://127.0.0.1:5002/api/customer-card/clear', {
@@ -70527,38 +70785,7 @@ const setupOrgHierarchyEvents = () => {
         });
 
         // Submit Issue Initial Charge Card (WriteNewCustomerAccount + Perso/Write)
-        document.getElementById('btn-issue-card-submit')?.addEventListener('click', async () => {
-            const customerId = (document.getElementById('issue-card-cust-id') as HTMLInputElement)?.value.trim();
-            const techcianId = (document.getElementById('issue-card-tech-id') as HTMLSelectElement)?.value;
-            const meterId = (document.getElementById('issue-card-meter-id') as HTMLSelectElement)?.value;
-            const meterNumberConfigre = Number((document.getElementById('issue-card-meter-config') as HTMLSelectElement)?.value ?? 2);
-            const meterNumber = (document.getElementById('issue-card-meter-number') as HTMLInputElement)?.value.trim();
-
-            if (!techcianId) return showToast('يجب اختيار الفنى أولا', 'error');
-            if (!meterId) return showToast('يجب اختيار طراز العداد أولا', 'error');
-            if ((meterNumberConfigre === 0 || meterNumberConfigre === 1) && (!meterNumber || !/^\d{8}$/.test(meterNumber))) {
-                return showToast('يرجى إدخال رقم عداد صحيح مكون من 8 أرقام', 'error');
-            }
-
-            showToast('جاري إنشاء كارت الشحنة المبدئية والكتابة على الكارت... لا تسحب الكارت', 'info');
-            try {
-                const res = await fetch('http://127.0.0.1:5002/api/customer/issue-initial-card/execute', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id: customerId, techcianId, meterId, meterNumberConfigre, meterNumber })
-                }).then(r => r.json());
-                if (res && res.success) {
-                    showToast(res.message || 'تمت إنشاء كارت الشحنة المبدئية بنجاح ✓', 'success');
-                    const modal = document.getElementById('modal-issue-initial-card');
-                    if (modal) modal.style.display = 'none';
-                    loadCustomers(customerState.page);
-                } else {
-                    showToast(res?.message || 'تعذر إنشاء كارت الشحنة المبدئية', 'error');
-                }
-            } catch (e: any) {
-                showToast(e?.message || 'تعذر تنفيذ العملية', 'error');
-            }
-        });
+        document.getElementById('btn-init-card-write-submit')?.addEventListener('click', executeInitialChargeCardWrite);
 
         // After-Save Modal Button Bindings
         document.getElementById('btn-after-save-copy-code')?.addEventListener('click', () => {
@@ -70741,6 +70968,8 @@ const setupOrgHierarchyEvents = () => {
                 setAfter('after-save-cust-code', saved.code || '-');
                 setAfter('after-save-contract-no', saved.contractNumber || contractNumber);
                 setAfter('after-save-code-no', saved.codeNumber || saved.customerMeter?.meterNumber || meterNumber || '-');
+                const initVal = saved.initialRechargeAmount != null ? saved.initialRechargeAmount : initialRechargeAmount;
+                setAfter('after-save-init-charge', `${initVal} ج.م`);
 
                 const afterModal = document.getElementById('modal-customer-after-save');
                 if (afterModal) afterModal.style.display = 'flex';

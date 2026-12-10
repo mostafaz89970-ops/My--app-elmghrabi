@@ -4156,31 +4156,62 @@ const CUSTOMER_STATUS_OPTIONS = [
     { id: '6', name: 'اشتراك منتهي' }
 ];
 
-async function getCustomerFiltersInitLive(force = false) {
+function getCurrentUserAuthProfileLive() {
+    const cfg = getMeedcoConfig();
+    const token = getActiveAuthToken();
+    let claims = {};
+    if (token && String(token).includes('.')) {
+        try {
+            const payloadB64 = String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+            claims = JSON.parse(Buffer.from(payloadB64, 'base64').toString('utf8')) || {};
+        } catch (_) {}
+    }
+    const levelRaw = claims.LevelType ?? cfg.levelType ?? '2';
+    const levelType = isNaN(Number(levelRaw)) ? 2 : Number(levelRaw);
+    return {
+        userName: claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || cfg.userName || cfg.username || '',
+        sectorId: claims.SectorId || cfg.sectorId || null,
+        sectorName: cfg.sectorName || '',
+        publicAdministrationId: claims.PublicAdmistrationId || claims.PublicAdministrationId || cfg.publicAdminId || null,
+        publicAdminName: cfg.publicAdminName || '',
+        subAdministrationId: claims.SubAdminstrationId || claims.SubAdministrationId || cfg.subAdminId || null,
+        subAdminName: cfg.subAdminName || '',
+        rechargeCenterId: claims.RechargeCenterId || cfg.rechargeCenterId || null,
+        levelType,
+        isLogWithBigSector: String(claims.IsLogWithBigSector || '').toLowerCase() === 'true'
+    };
+}
+
+async function getCustomerFiltersInitLive(force = true) {
     await ensureValidSession().catch(() => {});
     const [sectorsRes, activitiesRes, typesRes, meterCompaniesRes] = await Promise.allSettled([
-        fetchDropdownCached('sectors', '/sector/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
-        fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('sectors', '/sector/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
+        fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
         getCustomerTypesDropdownLive(1),
-        fetchDropdownCached('meterCompanies', '/MeterCompany/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force)
+        fetchDropdownCached('meterCompanies', '/MeterCompany/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force)
     ]);
     const rawCompanies = meterCompaniesRes.status === 'fulfilled' ? meterCompaniesRes.value : [];
     const hasMaasara = rawCompanies.some(c => String(c.id) === '5' || String(c.id).toLowerCase() === 'maasara');
     const meterCompanies = hasMaasara ? rawCompanies : [...rawCompanies, { id: 'maasara', name: 'المعصرة (العدادات المدمجة)', code: 'MS' }];
     return {
         success: true,
+        syncedAt: new Date().toISOString(),
         data: {
             sectors: sectorsRes.status === 'fulfilled' ? sectorsRes.value : [],
             activities: activitiesRes.status === 'fulfilled' ? activitiesRes.value : [],
             customerTypes: typesRes.status === 'fulfilled' ? (typesRes.value?.data || []) : [],
             meterCompanies,
-            statuses: CUSTOMER_STATUS_OPTIONS
+            statuses: CUSTOMER_STATUS_OPTIONS,
+            authProfile: getCurrentUserAuthProfileLive()
         }
     };
 }
 
-async function getCustomerFormInitLive(force = false) {
+async function getCustomerFormInitLive(force = true) {
     await ensureValidSession().catch(() => {});
+    const authProfile = getCurrentUserAuthProfileLive();
+    const defaultCustomerTypeId = authProfile.levelType === 1 ? 47 : 46;
+
     const [
         subscribtionTypes,
         customerTypesRes,
@@ -4193,25 +4224,53 @@ async function getCustomerFormInitLive(force = false) {
         meterNumberConfigures,
         sectors,
         commercialSectors,
-        activities,
+        activitiesRes,
         transformers,
-        technicians
+        technicians,
+        publicAdminsRes,
+        subAdminsRes,
+        engCodeRes
     ] = await Promise.all([
-        fetchDropdownCached('subscribtionTypes', '/BigList/GetCustomerSubscribtionTypeDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('subscribtionTypes', '/BigList/GetCustomerSubscribtionTypeDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
         getCustomerTypesDropdownLive(3),
-        fetchDropdownCached('unitStates', '/BigList/GetCustomerUnitStateDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
-        fetchDropdownCached('verificationTypes', '/BigList/GetCustomerVerificationTypeDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
-        fetchDropdownCached('paymentTypes', '/BigList/GetPaymentTypeDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
-        fetchDropdownCached('initialCapacityMethods', '/BigList/GetInitialCapacityMethodsDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
-        fetchDropdownCached('phaseTypes', '/Meter/GetMetePhaseTypeDropDown', 'GET', null, 180000, force),
-        fetchDropdownCached('meterCompanies', '/MeterCompany/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
-        fetchDropdownCached('meterNumberConfigures', '/Meter/GetMeterNumberConfigureDropDown', 'GET', null, 180000, force),
-        fetchDropdownCached('sectors', '/sector/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
-        fetchDropdownCached('commercialSectors', '/commercialSector/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
-        fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
-        fetchDropdownCached('transformers', '/Transformer/GetDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
-        fetchDropdownCached('technicians', '/Technicians/getDropDown', 'GET', null, 60000, force)
+        fetchDropdownCached('unitStates', '/BigList/GetCustomerUnitStateDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
+        fetchDropdownCached('verificationTypes', '/BigList/GetCustomerVerificationTypeDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
+        fetchDropdownCached('paymentTypes', '/BigList/GetPaymentTypeDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
+        fetchDropdownCached('initialCapacityMethods', '/BigList/GetInitialCapacityMethodsDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
+        fetchDropdownCached('phaseTypes', '/Meter/GetMetePhaseTypeDropDown', 'GET', null, 0, force),
+        fetchDropdownCached('meterCompanies', '/MeterCompany/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
+        fetchDropdownCached('meterNumberConfigures', '/Meter/GetMeterNumberConfigureDropDown', 'GET', null, 0, force),
+        fetchDropdownCached('sectors', '/sector/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
+        fetchDropdownCached('commercialSectors', '/commercialSector/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
+        getCustomerFormCascadeLive('activitiesByType', { customerTypeId: defaultCustomerTypeId }),
+        fetchDropdownCached('transformers', '/Transformer/GetDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
+        fetchDropdownCached('specificTechnicians', '/Technicians/getSpecificDropDown', 'GET', null, 0, force),
+        authProfile.sectorId ? getCustomerFormCascadeLive('publicAdmins', { sectorId: authProfile.sectorId }) : Promise.resolve({ data: [] }),
+        authProfile.publicAdministrationId ? getCustomerFormCascadeLive('subAdmins', { publicAdministrationId: authProfile.publicAdministrationId, customerTypeId: defaultCustomerTypeId }) : Promise.resolve({ data: [] }),
+        authProfile.publicAdministrationId ? getCustomerFormCascadeLive('engineerCode', { publicAdministrationId: authProfile.publicAdministrationId }) : Promise.resolve({ data: null })
     ]);
+
+    let customerTypes = customerTypesRes?.data || [
+        { id: 46, name: 'صغار مشتركين' },
+        { id: 47, name: 'كبار مشتركين' }
+    ];
+    if (authProfile.levelType === 0) {
+        customerTypes = customerTypes.filter(t => Number(t.id) === 46);
+    } else if (authProfile.levelType === 1) {
+        customerTypes = customerTypes.filter(t => Number(t.id) === 47);
+    }
+
+    const subAdminsList = subAdminsRes?.data || [];
+    const autoSelectedSubId = authProfile.subAdministrationId && subAdminsList.some(s => String(s.id) === String(authProfile.subAdministrationId))
+        ? authProfile.subAdministrationId
+        : (subAdminsList.length === 1 ? subAdminsList[0].id : null);
+
+    const [autoCodeRes, regionsRes] = autoSelectedSubId
+        ? await Promise.all([
+            getCustomerFormCascadeLive('autoCode', { subAdministrationId: autoSelectedSubId }),
+            getCustomerFormCascadeLive('regions', { subAdministrationId: autoSelectedSubId })
+        ])
+        : [{ data: null }, { data: [] }];
 
     const bigRegionCodes = Array.from({ length: 99 }, (_, i) => ({
         id: i + 1,
@@ -4221,6 +4280,7 @@ async function getCustomerFormInitLive(force = false) {
 
     return {
         success: true,
+        syncedAt: new Date().toISOString(),
         data: {
             subscribtionTypes: subscribtionTypes.length ? subscribtionTypes : [
                 { id: 49, name: ' مشترك جديد' },
@@ -4235,10 +4295,7 @@ async function getCustomerFormInitLive(force = false) {
                 { id: 410, name: 'كودي شرائح' },
                 { id: 411, name: 'كودي مؤقت' }
             ],
-            customerTypes: customerTypesRes?.data || [
-                { id: 46, name: 'صغار مشتركين' },
-                { id: 47, name: 'كبار مشتركين' }
-            ],
+            customerTypes,
             unitStates: unitStates.length ? unitStates : [
                 { id: 401, name: 'مالك' },
                 { id: 402, name: 'ايجار جديد' },
@@ -4282,10 +4339,20 @@ async function getCustomerFormInitLive(force = false) {
             ],
             sectors,
             commercialSectors,
-            activities,
+            activities: activitiesRes?.data || [],
             transformers,
             technicians,
-            bigRegionCodes
+            bigRegionCodes,
+            authProfile,
+            authDefaults: {
+                defaultCustomerTypeId,
+                publicAdministrations: publicAdminsRes?.data || [],
+                subAdministrations: subAdminsList,
+                autoSelectedSubId,
+                engineerCode: engCodeRes?.data ?? null,
+                subAdminAutoCode: autoCodeRes?.data ?? null,
+                regions: regionsRes?.data || []
+            }
         }
     };
 }
@@ -4392,10 +4459,10 @@ async function getCustomerFormCascadeLive(type, params = {}) {
             case 'technicianDetail': {
                 if (!params.techcianId) return { success: true, data: null };
                 try {
-                    const res = await apiMeedcoRequest('/Technicians/GetById/' + encodeURIComponent(params.techcianId), 'GET');
+                    const res = await apiMeedcoRequest('/Technicians/Get/' + encodeURIComponent(params.techcianId), 'GET');
                     if (res && res.data) return { success: true, data: res.data };
                 } catch (_) {}
-                const techs = await fetchDropdownCached('technicians', '/Technicians/getDropDown', 'GET', null, 60000);
+                const techs = await fetchDropdownCached('specificTechnicians', '/Technicians/getSpecificDropDown', 'GET', null, 0, true);
                 const found = techs.find(t => String(t.id) === String(params.techcianId));
                 return { success: true, data: found || null };
             }
@@ -4464,11 +4531,20 @@ async function createPrimaryCustomerLive(payload) {
     try {
         const res = await apiMeedcoRequest('/Customer/Add', 'POST', payload, false, 20000);
         const ok = res && (res.status === 201 || res.status === 200 || (res.data && res.data.id));
+        let savedData = res?.data || null;
+        if (ok && savedData && savedData.id && savedData.initialRechargeAmount === undefined) {
+            try {
+                const full = await apiMeedcoRequest('/Customer/GetByIdForEdit/' + encodeURIComponent(savedData.id), 'GET');
+                if (full && full.data) {
+                    savedData = Object.assign({}, full.data, savedData);
+                }
+            } catch (_) {}
+        }
         return {
             success: Boolean(ok),
             status: res?.status,
             message: res?.message || (ok ? 'تم حفظ المشترك بنجاح' : 'حدث خطأ أثناء حفظ المشترك'),
-            data: res?.data || null
+            data: savedData
         };
     } catch (err) {
         return { success: false, message: err.message || 'تعذر الاتصال بالنظام الرئيسي لحفظ المشترك' };
@@ -4564,18 +4640,21 @@ async function prepareIssueInitialCardLive(customerId) {
                 permission: 'Elec.Permissions.CustomerActions.IssueCard'
             }),
             apiMeedcoRequest('/Customer/GetByIdForEdit/' + encodeURIComponent(customerId), 'GET'),
-            fetchDropdownCached('technicians', '/Technicians/getDropDown', 'GET', null, 30000),
-            fetchDropdownCached('meterCompanies', '/MeterCompany/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000),
-            fetchDropdownCached('meterNumberConfigures', '/Meter/GetMeterNumberConfigureDropDown', 'GET', null, 180000)
+            fetchDropdownCached('specificTechnicians', '/Technicians/getSpecificDropDown', 'GET', null, 0, true),
+            fetchDropdownCached('meterCompanies', '/MeterCompany/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, true),
+            fetchDropdownCached('meterNumberConfigures', '/Meter/GetMeterNumberConfigureDropDown', 'GET', null, 0, true)
         ]);
         const cust = editRes?.data || null;
         if (!cust) {
             return { success: false, message: editRes?.message || 'تعذر استرجاع بيانات المشترك لإنشاء كارت الشحنة المبدئية' };
         }
         let meters = [];
+        const singleOrTrippleVal = cust.meterSingleOrTrippleId !== undefined && cust.meterSingleOrTrippleId !== null
+            ? cust.meterSingleOrTrippleId
+            : cust.singleOrTrippleId;
         if (cust.meterCompanyId) {
             const mRes = await getCustomerFormCascadeLive('meters', {
-                singleOrTripple: cust.meterSingleOrTripple ?? cust.singleOrTrippleId,
+                singleOrTripple: singleOrTrippleVal,
                 meterCompanyId: cust.meterCompanyId
             });
             meters = mRes?.data || [];

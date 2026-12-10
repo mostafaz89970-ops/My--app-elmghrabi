@@ -1240,7 +1240,7 @@ function startInternalServer(port = 5002) {
 
             // 11.1 Unified Customer Filters & Form Initialization + Cascading Lookups + Validation
             if (pathname === '/api/customers-dropdown/all-filters') {
-                const force = url.searchParams.get('force') === '1';
+                const force = url.searchParams.get('force') !== '0';
                 const unifiedClient = require('./unifiedCardClient');
                 const result = await unifiedClient.getCustomerFiltersInitLive(force);
                 res.writeHead(200);
@@ -1249,7 +1249,7 @@ function startInternalServer(port = 5002) {
             }
 
             if (pathname === '/api/customers-dropdown/form-init') {
-                const force = url.searchParams.get('force') === '1';
+                const force = url.searchParams.get('force') !== '0';
                 const unifiedClient = require('./unifiedCardClient');
                 const result = await unifiedClient.getCustomerFormInitLive(force);
                 res.writeHead(200);

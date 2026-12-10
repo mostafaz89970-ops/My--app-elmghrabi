@@ -8959,39 +8959,42 @@
 
         <!-- Modal: نافذة ما بعد الحفظ (اصدار كارت المشترك / اذون صرف / شحنة مبدئية / العقد) - مطابق تماماً لـ sd -->
         <div id="modal-customer-after-save" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 10008; align-items: center; justify-content: center; padding: 20px;">
-            <div style="background: #ffffff; border-radius: 12px; width: 100%; max-width: 720px; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
-                <div style="padding: 16px 22px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
-                    <h3 style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #047857;">✓ تم تسجيل بيانات المشترك بنجاح</h3>
+            <div style="background: #ffffff; border-radius: 12px; width: 100%; max-width: 760px; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
+                <div style="padding: 16px 22px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #f8fafc;">
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #047857;">✓ تم حفظ بيانات المشترك بنجاح</h3>
+                        <div style="font-size: 0.85rem; color: #475569; margin-top: 4px;">الاسم: <strong id="after-save-cust-name">-</strong></div>
+                    </div>
                     <button type="button" class="btn-close-modal" onclick="document.getElementById('modal-customer-after-save').style.display='none';" style="background: none; border: none; font-size: 1.5rem; color: #94a3b8; cursor: pointer;">&times;</button>
                 </div>
                 <div style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #f8fafc; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; background: #f8fafc; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
                         <div>
-                            <label style="font-size: 0.8rem; font-weight: 700; color: #64748b;">اسم المشترك</label>
-                            <div id="after-save-cust-name" style="font-weight: 800; font-size: 1rem; color: #0f172a;">-</div>
-                        </div>
-                        <div>
-                            <label style="font-size: 0.8rem; font-weight: 700; color: #64748b;">كود المشترك</label>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <span id="after-save-cust-code" style="font-family: monospace; font-weight: 800; font-size: 1rem; color: #0284c7;">-</span>
-                                <button type="button" id="btn-after-save-copy-code" style="padding: 2px 8px; font-size: 0.78rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; cursor: pointer;">نسخ</button>
+                            <label style="font-size: 0.78rem; font-weight: 700; color: #64748b;">رقم المشترك</label>
+                            <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
+                                <span id="after-save-cust-code" style="font-family: monospace; font-weight: 800; font-size: 0.98rem; color: #0284c7;">-</span>
+                                <button type="button" id="btn-after-save-copy-code" style="padding: 2px 7px; font-size: 0.74rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; cursor: pointer;">نسخ</button>
                             </div>
                         </div>
                         <div>
-                            <label style="font-size: 0.8rem; font-weight: 700; color: #64748b;">رقم التعاقد</label>
-                            <div id="after-save-contract-no" style="font-weight: 700; color: #334155;">-</div>
+                            <label style="font-size: 0.78rem; font-weight: 700; color: #64748b;">كود العداد</label>
+                            <div id="after-save-code-no" style="font-family: monospace; font-weight: 700; color: #334155; margin-top: 2px;">-</div>
                         </div>
                         <div>
-                            <label style="font-size: 0.8rem; font-weight: 700; color: #64748b;">رقم الكود / الشريحة</label>
-                            <div id="after-save-code-no" style="font-weight: 700; color: #334155;">-</div>
+                            <label style="font-size: 0.78rem; font-weight: 700; color: #64748b;">رقم التعاقد</label>
+                            <div id="after-save-contract-no" style="font-weight: 700; color: #334155; margin-top: 2px;">-</div>
+                        </div>
+                        <div>
+                            <label style="font-size: 0.78rem; font-weight: 700; color: #64748b;">الشحنة المبدئية</label>
+                            <div id="after-save-init-charge" style="font-weight: 800; color: #047857; margin-top: 2px;">-</div>
                         </div>
                     </div>
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                        <button type="button" id="btn-after-save-issue-card" class="btn primary" style="background: #0284c7; color: #fff; border: none; padding: 11px 16px; border-radius: 8px; font-weight: 800; cursor: pointer;">💳 اصدار كارت المشترك</button>
-                        <button type="button" id="btn-after-save-exchange-pdf" class="btn secondary" style="background: #0f766e; color: #fff; border: none; padding: 11px 16px; border-radius: 8px; font-weight: 800; cursor: pointer;">📄 اذون صرف العدادات</button>
+                        <button type="button" id="btn-after-save-issue-card" class="btn primary" style="background: #0284c7; color: #fff; border: none; padding: 12px 16px; border-radius: 8px; font-weight: 800; cursor: pointer; grid-column: span 2; font-size: 1rem;">💳 اصدار كارت المشترك (كتابة الشحنة المبدئية وبيانات العداد على الكارت)</button>
                         <button type="button" id="btn-after-save-init-pdf" class="btn secondary" style="background: #7c3aed; color: #fff; border: none; padding: 11px 16px; border-radius: 8px; font-weight: 800; cursor: pointer;">🧾 ايصال الشحنة المبدئية</button>
                         <button type="button" id="btn-after-save-contract-pdf" class="btn secondary" style="background: #1e3a8a; color: #fff; border: none; padding: 11px 16px; border-radius: 8px; font-weight: 800; cursor: pointer;">📑 العقد</button>
+                        <button type="button" id="btn-after-save-exchange-pdf" class="btn secondary" style="background: #d97706; color: #fff; border: none; padding: 11px 16px; border-radius: 8px; font-weight: 800; cursor: pointer; grid-column: span 2;">📄 اذون صرف العدادات</button>
                     </div>
                 </div>
             </div>
@@ -8999,45 +9002,101 @@
 
         <!-- Modal: إنشاء كارت الشحنة المبدئية (فتح حساب جديد) - مطابق تماماً لـ issuecard/:id -->
         <div id="modal-issue-initial-card" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 10010; align-items: center; justify-content: center; padding: 16px;">
-            <div style="background: #f8fafc; border-radius: 12px; width: 100%; max-width: 820px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
+            <div style="background: #f8fafc; border-radius: 12px; width: 100%; max-width: 980px; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
                 <div style="padding: 14px 22px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #ffffff;">
-                    <button type="button" class="btn secondary btn-close-modal" onclick="document.getElementById('modal-issue-initial-card').style.display='none';" style="padding: 6px 14px; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer;">رجوع</button>
-                    <h3 style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #0f172a;">إنشاء كارت الشحنة المبدئية (فتح حساب جديد)</h3>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <button type="button" id="btn-close-init-card-top" class="btn secondary btn-close-modal" style="padding: 6px 14px; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer;">رجوع</button>
+                        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 700; color: #0369a1; background: #e0f2fe; padding: 5px 10px; border-radius: 6px; cursor: pointer;">
+                            <input type="checkbox" id="issue-card-auto-write" style="width: 15px; height: 15px;" />
+                            <span>كتابة الشحنة تلقائياً عند وضع الكارت على القارئ</span>
+                        </label>
+                    </div>
+                    <h3 style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #0f172a;">كارت الشحنة المبدئية (فتح حساب جديد)</h3>
                 </div>
 
-                <div style="padding: 18px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
+                <div style="padding: 16px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;">
                     <input type="hidden" id="issue-card-cust-id" />
                     <div id="issue-card-warning-banner" style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 10px 14px; border-radius: 8px; font-weight: 700;"></div>
+                    <div id="issue-card-auto-status" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700;">
+                        📡 ضع كارت المشترك على القارئ لكتابة بيانات العداد والشحنة المبدئية...
+                    </div>
 
-                    <!-- ملخص بيانات المشترك -->
-                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+                    <!-- كافة بيانات المشترك والعداد المحفوظة (مطابقة تماماً لـ JH) -->
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
                         <div>
-                            <label style="font-size: 0.78rem; color: #64748b; font-weight: 700;">كود المشترك</label>
-                            <div id="issue-card-cust-code" style="font-family: monospace; font-weight: 800; color: #0284c7;">-</div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">رقم المشترك</label>
+                            <input type="text" id="issue-card-cust-code" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; font-family: monospace; font-weight: 800; color: #0284c7;" />
                         </div>
                         <div>
-                            <label style="font-size: 0.78rem; color: #64748b; font-weight: 700;">اسم المشترك</label>
-                            <div id="issue-card-cust-name" style="font-weight: 800; color: #0f172a;">-</div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">اسم المشترك</label>
+                            <input type="text" id="issue-card-cust-name" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; font-weight: 700;" />
                         </div>
                         <div>
-                            <label style="font-size: 0.78rem; color: #64748b; font-weight: 700;">النشاط / القدرة</label>
-                            <div id="issue-card-cust-meta" style="font-weight: 700; color: #334155;">-</div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">الرقم القومى</label>
+                            <input type="text" id="issue-card-national-id" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; font-family: monospace;" />
                         </div>
                         <div>
-                            <label style="font-size: 0.78rem; color: #64748b; font-weight: 700;">القطاع / الإدارة</label>
-                            <div id="issue-card-cust-org" style="font-size: 0.85rem; color: #475569;">-</div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">كود المشترك القديم</label>
+                            <input type="text" id="issue-card-old-code" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;" />
                         </div>
-                        <div style="grid-column: span 2;">
-                            <label style="font-size: 0.78rem; color: #64748b; font-weight: 700;">العنوان</label>
-                            <div id="issue-card-cust-addr" style="font-size: 0.85rem; color: #475569;">-</div>
+
+                        <div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">كود العداد</label>
+                            <input type="text" id="issue-card-code-number" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; font-family: monospace;" />
+                        </div>
+                        <div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">مرجع الحساب</label>
+                            <input type="text" id="issue-card-account-number" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; font-family: monospace;" />
+                        </div>
+                        <div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">وصف المكان</label>
+                            <input type="text" id="issue-card-place-desc" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;" />
+                        </div>
+                        <div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">النشاط</label>
+                            <input type="text" id="issue-card-activity-name" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;" />
+                        </div>
+
+                        <div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">القطاع</label>
+                            <input type="text" id="issue-card-sector-name" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;" />
+                        </div>
+                        <div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">الادارة العامة</label>
+                            <input type="text" id="issue-card-pub-name" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;" />
+                        </div>
+                        <div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">الادارة الفرعية</label>
+                            <input type="text" id="issue-card-sub-name" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;" />
+                        </div>
+                        <div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">العنوان</label>
+                            <input type="text" id="issue-card-cust-addr" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;" />
+                        </div>
+
+                        <div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">نوع العداد</label>
+                            <input type="text" id="issue-card-meter-type" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;" />
+                        </div>
+                        <div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">طراز / موديل العداد</label>
+                            <input type="text" id="issue-card-meter-model" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;" />
+                        </div>
+                        <div>
+                            <label style="font-size: 0.76rem; color: #64748b; font-weight: 700;">القدرة التعاقدية</label>
+                            <input type="text" id="issue-card-capacity" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;" />
+                        </div>
+                        <div>
+                            <label style="font-size: 0.76rem; color: #047857; font-weight: 800;">الشحنة الابتدائية (المبدئية)</label>
+                            <input type="text" id="issue-card-init-amount" readonly class="form-control" style="width: 100%; padding: 6px 8px; background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 6px; font-weight: 800; color: #047857; text-align: center;" />
                         </div>
                     </div>
 
                     <!-- بيانات الفني والعداد وكارت التهيئة -->
-                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px;">
                         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px;">
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">اسم الفنى *</label>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">اسم الفنى القائم بالتركيب *</label>
                                 <select id="issue-card-tech-id" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر الفنى ...</option></select>
                             </div>
                             <div>
@@ -9059,7 +9118,7 @@
 
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">إعداد رقم العداد *</label>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">طريقة ضبط رقم العداد *</label>
                                 <select id="issue-card-meter-config" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;">
                                     <option value="2">استرجاع الرقم الموجود في العداد</option>
                                     <option value="0">التأكد من صحة رقم العداد</option>
@@ -9074,10 +9133,10 @@
                 </div>
 
                 <div style="padding: 12px 22px; border-top: 1px solid #e2e8f0; background: #ffffff; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
-                    <button type="button" id="btn-issue-card-clear" class="btn secondary" style="background: #f59e0b; color: #ffffff; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 800; cursor: pointer;">🧹 مسح الكارت</button>
+                    <button type="button" id="btn-init-card-clear" class="btn secondary" style="background: #f59e0b; color: #ffffff; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 800; cursor: pointer;">🧹 مسح الكارت</button>
                     <div style="display: flex; gap: 10px;">
-                        <button type="button" class="btn secondary btn-close-modal" onclick="document.getElementById('modal-issue-initial-card').style.display='none';" style="padding: 9px 18px; font-weight: 700; cursor: pointer;">إلغاء</button>
-                        <button type="button" id="btn-issue-card-submit" class="btn primary" style="background: #0284c7; color: #ffffff; border: none; padding: 9px 26px; border-radius: 6px; font-weight: 800; cursor: pointer;">💳 إنشاء كارت الشحنة المبدئية</button>
+                        <button type="button" id="btn-close-init-card-bottom" class="btn secondary btn-close-modal" style="padding: 9px 18px; font-weight: 700; cursor: pointer;">إلغاء</button>
+                        <button type="button" id="btn-init-card-write-submit" class="btn primary" style="background: #0284c7; color: #ffffff; border: none; padding: 9px 26px; border-radius: 6px; font-weight: 800; cursor: pointer;">💳 كارت الشحنة المبدئية</button>
                     </div>
                 </div>
             </div>
