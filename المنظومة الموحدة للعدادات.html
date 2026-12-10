@@ -2949,74 +2949,262 @@
             </div>
         </section>
 
-        <section id="subscriber-statement" class="content-section">
-            <div class="form-container">
-                <div class="section-header">
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <h3>الاستعلام عن مشترك</h3>
-                        <button type="button" id="btn-chg-print-last" class="btn" style="background: #ffffff; color: #475569; border: 1px solid #cbd5e1; padding: 8px 16px; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                            <span>آخر إيصال</span>
+        <!-- CUSTOMER INQUIRY (PRIMARY /customerinquiry + /viewcustomerdata 1:1 MIRROR) -->
+        <section id="subscriber-statement" class="content-section" style="direction: rtl; text-align: right; min-height: 85vh;">
+            <div class="table-container" style="min-height: 540px; padding-bottom: 40px; overflow: visible !important;">
+                <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 1.25rem;">
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.45rem; font-weight: 800; color: #1e293b;">الاستعلام عن المشتركين</h3>
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                        <button type="button" id="btn-ci-card-search" data-button-permission="search_by_card_btn" class="btn" style="background-color: #f59e0b; color: white; border: none; padding: 8px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(245,158,11,0.2);" title="قراءة كارت المشترك على القارئ والاستعلام عنه فوراً">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                            <span>بحث بالكارت</span>
                         </button>
                         <button type="button" class="btn btn-back-page" title="رجوع">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
                             <span>رجوع</span>
                         </button>
                     </div>
-                    <div class="tooltip-container">
-                        <span class="tooltip-text">استخدم هذه الشاشة للبحث عن مشترك وعرض جميع السجلات المرتبطة به عبر النظام، بغض النظر عن حالة العداد.</span>
-                    </div>
                 </div>
-                <p class="text-muted">ابحث عن مشترك لعرض جميع سجلاته وبياناته المسجلة في النظام.</p>
-                <form id="subscriber-statement-form" class="form-grid">
-                    <div class="input-group">
-                        <label for="statement-search-subscriberName">اسم المشترك</label>
-                        <input type="text" id="statement-search-subscriberName" placeholder="جزء من الاسم...">
-                    </div>
-                    <div class="input-group">
-                        <label for="statement-search-subscriptionCode">كود الاشتراك</label>
-                        <input type="text" id="statement-search-subscriptionCode" placeholder="الكود الكامل أو جزء منه...">
-                    </div>
-                    <div class="input-group">
-                        <label for="statement-search-meterChassisNumber">شاسية العداد</label>
-                        <input type="text" id="statement-search-meterChassisNumber" placeholder="رقم الشاسية...">
-                    </div>
-                    <div class="input-group compound">
-                        <label>بحث بمرجع الحساب</label>
-                        <div class="compound-controls">
-                            <div class="input-group-sub">
-                                <label for="statement-search-accountRefF">ف</label>
-                                <input type="text" id="statement-search-accountRefF" pattern="[0-9]*">
+
+                <!-- Filters Card matching Primary App /customerinquiry -->
+                <div class="form-container" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                    <form id="ci-filters-form">
+                        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;">
+                            <!-- Row 1: القطاع | الادارة العامة | الادارة الفرعية | النشاط -->
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">القطاع</label>
+                                <select id="ci-filter-sector" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                                    <option value="">اختر القطاع ...</option>
+                                </select>
                             </div>
-                            <div class="input-group-sub">
-                                <label for="statement-search-accountRefH">ح</label>
-                                <input type="text" id="statement-search-accountRefH" pattern="[0-9]*">
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">الادارة العامة</label>
+                                <select id="ci-filter-public-admin" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                                    <option value="">اختر الادارة العامة ...</option>
+                                </select>
                             </div>
-                            <div class="input-group-sub">
-                                <label for="statement-search-accountRefY">ي</label>
-                                <input type="text" id="statement-search-accountRefY" pattern="[0-9]*">
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">الادارة الفرعية</label>
+                                <select id="ci-filter-sub-admin" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                                    <option value="">اختر الادارة الفرعية ...</option>
+                                </select>
                             </div>
-                            <div class="input-group-sub">
-                                <label for="statement-search-accountRefM">م</label>
-                                <input type="text" id="statement-search-accountRefM" pattern="[0-9]*">
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">النشاط</label>
+                                <select id="ci-filter-activity" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                                    <option value="">اختر النشاط ...</option>
+                                </select>
+                            </div>
+
+                            <!-- Row 2: المنطقة | اليومية | نوع المشترك | وصف المكان -->
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">المنطقة</label>
+                                <select id="ci-filter-region" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                                    <option value="">اختر المنطقة ...</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">اليومية</label>
+                                <select id="ci-filter-daily" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                                    <option value="">اختر اليومية ...</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">نوع المشترك</label>
+                                <select id="ci-filter-type" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                                    <option value="">نوع المشترك ...</option>
+                                    <option value="0">الجميع</option>
+                                    <option value="46">صغار مشتركين</option>
+                                    <option value="47">كبار مشتركين</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">وصف المكان</label>
+                                <select id="ci-filter-place-desc" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                                    <option value="">اختر وصف المكان ...</option>
+                                </select>
+                            </div>
+
+                            <!-- Row 3: حالة المشترك | رقم القومي | رقم اللوحة | العنوان -->
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">حالة المشترك</label>
+                                <select id="ci-filter-status" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                                    <option value="0">الكل</option>
+                                    <option value="1">متعاقد</option>
+                                    <option value="2">مهيأ</option>
+                                    <option value="7">تمت تهيئته</option>
+                                    <option value="11">مركب</option>
+                                    <option value="9">اذن غيار</option>
+                                    <option value="10">تغيير عداد</option>
+                                    <option value="3">عداد مسروق</option>
+                                    <option value="4">موقوف عن الشحن</option>
+                                    <option value="5">تم التصفية</option>
+                                    <option value="6">اشتراك منتهي</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">الرقم القومي</label>
+                                <input type="text" id="ci-filter-national-id" class="form-control" placeholder="29308152602542" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">رقم اللوحة</label>
+                                <input type="text" id="ci-filter-plate-number" class="form-control" placeholder="رقم اللوحة" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">العنوان</label>
+                                <input type="text" id="ci-filter-address" class="form-control" placeholder="العنوان" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                            </div>
+
+                            <!-- Row 4: رقم الوحدة | مرجع الحساب | رقم المقايسة | رقم التعاقد -->
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">رقم الوحدة</label>
+                                <input type="text" id="ci-filter-building-number" class="form-control" placeholder="رقم الوحدة" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">مرجع الحساب</label>
+                                <input type="text" id="ci-filter-account-ref" class="form-control" placeholder="مثال 11/22/10/897/45/23" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">رقم المقايسة</label>
+                                <input type="text" id="ci-filter-assay-number" class="form-control" placeholder="رقم المقايسة" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">رقم التعاقد</label>
+                                <input type="text" id="ci-filter-contract-number" class="form-control" placeholder="رقم التعاقد" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                            </div>
+
+                            <!-- Row 5: سنة التعاقد | رقم العداد | اسم المشترك | Checkboxes -->
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">سنة التعاقد</label>
+                                <input type="text" id="ci-filter-contract-year" class="form-control" placeholder="سنة التعاقد" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">رقم العداد</label>
+                                <input type="text" id="ci-filter-meter-number" class="form-control" placeholder="رقم العداد" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label style="display: block; font-weight: 700; margin-bottom: 5px; color: #475569; font-size: 0.85rem;">اسم المشترك</label>
+                                <input type="text" id="ci-filter-customer-name" class="form-control" placeholder="اسم المشترك" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;">
+                            </div>
+                            <div class="form-group" style="margin: 0; display: flex; gap: 16px; align-items: flex-end; padding-bottom: 6px;">
+                                <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 700; color: #334155; font-size: 0.86rem;">
+                                    <input type="checkbox" id="ci-filter-init-charge" style="width: 16px; height: 16px;">
+                                    <span>شحنة ابتدائية</span>
+                                </label>
+                                <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 700; color: #334155; font-size: 0.86rem;">
+                                    <input type="checkbox" id="ci-filter-debt-delayed" style="width: 16px; height: 16px;">
+                                    <span>ديون مؤجله</span>
+                                </label>
                             </div>
                         </div>
+
+                        <!-- Search Row matching Primary /customerinquiry -->
+                        <div style="display: flex; justify-content: flex-start; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid #f1f5f9; flex-wrap: wrap; gap: 10px;">
+                            <input type="text" id="ci-filter-search-term" class="form-control" placeholder="بحث" style="flex: 1; max-width: 360px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem;">
+                            <button type="submit" id="btn-ci-search" class="btn" style="background-color: #14b8a6; color: white; border: none; padding: 8px 24px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(20,184,166,0.25);">
+                                <span>بحث</span>
+                            </button>
+                            <button type="button" id="btn-ci-reset" class="btn secondary" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                                <span>مسح</span>
+                                <span>↻</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Customers Inquiry Table (Primary /customerinquiry 10 exact columns) -->
+                <div class="responsive-table" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow-x: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.02); margin-bottom: 1.25rem;">
+                    <table id="customers-inquiry-table" style="width: 100%; border-collapse: collapse; text-align: right;">
+                        <thead>
+                            <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; color: #475569; font-weight: 800; font-size: 0.86rem;">
+                                <th class="ci-sort-th" data-sort="code" style="padding: 12px 10px; cursor: pointer;">الكود ⇅</th>
+                                <th class="ci-sort-th" data-sort="oldCode" style="padding: 12px 10px; cursor: pointer;">الكود القديم ⇅</th>
+                                <th class="ci-sort-th" data-sort="codeNumber" style="padding: 12px 10px; cursor: pointer;">رقم الكود ⇅</th>
+                                <th class="ci-sort-th" data-sort="name" style="padding: 12px 10px; cursor: pointer;">الاسم ⇅</th>
+                                <th class="ci-sort-th" data-sort="meterNumber" style="padding: 12px 10px; cursor: pointer;">رقم العداد ⇅</th>
+                                <th class="ci-sort-th" data-sort="sectorName" style="padding: 12px 10px; cursor: pointer;">القطاع ⇅</th>
+                                <th class="ci-sort-th" data-sort="publicAdministrationName" style="padding: 12px 10px; cursor: pointer;">الادارة العامة ⇅</th>
+                                <th class="ci-sort-th" data-sort="activityName" style="padding: 12px 10px; cursor: pointer;">النشاط ⇅</th>
+                                <th class="ci-sort-th" data-sort="isActive" style="padding: 12px 10px; text-align: center; cursor: pointer;">الحالة ⇅</th>
+                                <th style="width: 150px; padding: 12px 10px; text-align: center;">الاجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ci-table-tbody"></tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Controls -->
+                <div id="ci-paginator-container" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; flex-wrap: wrap; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: #64748b; font-size: 0.88rem;">
+                        <span>الصفوف الموضحة من <strong id="ci-start-row" style="color: #0f172a;">0</strong> إلى <strong id="ci-end-row" style="color: #0f172a;">0</strong> من أصل <strong id="ci-total-count" style="color: #0284c7;">0</strong></span>
+                        <select id="ci-page-size" style="padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem; background: #fff; color: #0f172a;">
+                            <option value="10" selected>10 صفوف</option>
+                            <option value="25">25 صف</option>
+                            <option value="50">50 صف</option>
+                            <option value="100">100 صف</option>
+                        </select>
                     </div>
-                    <div class="input-group full-width" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-                        <button type="submit" id="statement-search-btn" class="btn">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                            <span>بحث</span>
-                        </button>
-                        <button type="button" id="statement-read-card-btn" data-button-permission="search_by_card_btn" class="btn" style="background-color: #f59e0b; color: white; font-weight: 700; display: inline-flex; align-items: center; gap: 8px;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><circle cx="7" cy="15" r="1.5"/></svg>
-                            <span>بحث بالكارت</span>
-                        </button>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        <button type="button" id="ci-btn-first" class="btn secondary" style="padding: 5px 10px;" title="الصفحة الأولى">«</button>
+                        <button type="button" id="ci-btn-prev" class="btn secondary" style="padding: 5px 12px;" title="السابق">‹</button>
+                        <div id="ci-page-numbers" style="display: flex; gap: 4px;"></div>
+                        <button type="button" id="ci-btn-next" class="btn secondary" style="padding: 5px 12px;" title="التالي">›</button>
+                        <button type="button" id="ci-btn-last" class="btn secondary" style="padding: 5px 10px;" title="الصفحة الأخيرة">»</button>
                     </div>
-                </form>
+                </div>
             </div>
-    
-            <div id="print-area-statement" class="hidden">
-                <!-- Results will be rendered here by JS -->
+        </section>
+
+        <!-- VIEW CUSTOMER DATA (/viewcustomerdata/:id 1:1 MIRROR) -->
+        <section id="view-customer-data" class="content-section" style="direction: rtl; text-align: right; min-height: 85vh;">
+            <div class="table-container" style="padding-bottom: 40px;">
+                <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 1.25rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 14px;">
+                    <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                        <h3 style="margin: 0; font-size: 1.4rem; font-weight: 800; color: #1e293b;">بيانات المشترك الكاملة</h3>
+                        <span id="vcd-header-name-code" style="background: #eff6ff; color: #1d4ed8; padding: 5px 14px; border-radius: 999px; font-weight: 700; font-size: 0.9rem;">-</span>
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                        <button type="button" id="btn-vcd-pdf" class="btn" style="background-color: #10b981; color: #ffffff; border: none; padding: 8px 18px; border-radius: 6px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                            <span>📄 طباعة بيانات المشترك (PDF)</span>
+                        </button>
+                        <button type="button" id="btn-vcd-statement" class="btn" style="background-color: #0284c7; color: #ffffff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer;">
+                            <span>📊 كشف الحساب</span>
+                        </button>
+                        <button type="button" id="btn-vcd-charge" class="btn" style="background-color: #059669; color: #ffffff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer;">
+                            <span>⚡ شحن الكارت</span>
+                        </button>
+                        <button type="button" id="btn-vcd-back" class="btn secondary" style="background: #e2e8f0; color: #1e293b; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer;">
+                            <span>← رجوع للاستعلام</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="vcd-loading-banner" style="display: none; text-align: center; padding: 24px; color: #0284c7; font-weight: 700;">جاري تحميل بيانات المشترك...</div>
+
+                <div id="vcd-fields-container" style="display: grid; gap: 18px;">
+                    <!-- Card 1: البيانات الأساسية والتعاقد -->
+                    <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
+                        <h4 style="margin: 0 0 14px 0; color: #0f172a; font-weight: 800; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">البيانات الأساسية والتعاقد</h4>
+                        <div id="vcd-group-basic" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;"></div>
+                    </div>
+                    <!-- Card 2: الهيكل التنظيمي ومرجع الحساب -->
+                    <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
+                        <h4 style="margin: 0 0 14px 0; color: #0f172a; font-weight: 800; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">الهيكل التنظيمي والنشاط</h4>
+                        <div id="vcd-group-org" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;"></div>
+                    </div>
+                    <!-- Card 3: بيانات العداد -->
+                    <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
+                        <h4 style="margin: 0 0 14px 0; color: #0f172a; font-weight: 800; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">بيانات العداد</h4>
+                        <div id="vcd-group-meter" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;"></div>
+                    </div>
+                    <!-- Card 4: بيانات المنتفع والعنوان -->
+                    <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
+                        <h4 style="margin: 0 0 14px 0; color: #0f172a; font-weight: 800; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">بيانات المنتفع والعنوان التفصيلي</h4>
+                        <div id="vcd-group-address" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;"></div>
+                    </div>
+                </div>
             </div>
         </section>
 

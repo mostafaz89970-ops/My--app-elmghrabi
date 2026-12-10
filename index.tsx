@@ -27026,12 +27026,6 @@ const handlePrintJudicialControlDetails = () => {
 
         const currentSection = document.querySelector('.content-section.active') as HTMLElement | null;
 
-        if (currentSection && currentSection.id === 'subscriber-statement') {
-
-            renderSubscriberStatementSection();
-
-        }
-
         let previousSection = previousPageId || navigationHistory.pop();
 
         if (!returnToSameSection) {
@@ -38242,6 +38236,516 @@ const handlePrintJudicialControlDetails = () => {
 
         }
 
+    };
+
+    // =========================================================================
+    // --- الاستعلام عن المشتركين (Primary /customerinquiry + /viewcustomerdata 1:1) ---
+    // =========================================================================
+    const customerInquiryState = {
+        page: 1,
+        pageSize: 10,
+        total: 0,
+        items: [] as any[],
+        sorting: { column: 'id', direction: 'desc' as 'asc' | 'desc' },
+        searchTerm: '',
+        isLoading: false
+    };
+    let ciDropdownsInitialized = false;
+    let ciInitialLoaded = false;
+    let ciSearchDebounceTimer: any = null;
+    let activeViewCustomerData: { id: string; row?: any; loaded?: any } | null = null;
+
+    const initCustomerInquiryDropdowns = async () => {
+        if (ciDropdownsInitialized) return;
+        ciDropdownsInitialized = true;
+        try {
+            const secSelect = document.getElementById('ci-filter-sector') as HTMLSelectElement | null;
+            const pubSelect = document.getElementById('ci-filter-public-admin') as HTMLSelectElement | null;
+            const subSelect = document.getElementById('ci-filter-sub-admin') as HTMLSelectElement | null;
+            const actSelect = document.getElementById('ci-filter-activity') as HTMLSelectElement | null;
+            const regSelect = document.getElementById('ci-filter-region') as HTMLSelectElement | null;
+            const dailySelect = document.getElementById('ci-filter-daily') as HTMLSelectElement | null;
+            const typeSelect = document.getElementById('ci-filter-type') as HTMLSelectElement | null;
+            const placeSelect = document.getElementById('ci-filter-place-desc') as HTMLSelectElement | null;
+            const statusSelect = document.getElementById('ci-filter-status') as HTMLSelectElement | null;
+
+            const filtersRes = await fetch('http://127.0.0.1:5002/api/customers-dropdown/all-filters?force=0&flag=4')
+                .then(r => r.json())
+                .catch(() => null);
+            const fData = filtersRes?.data || {};
+
+            if (secSelect) cmPopulateSelect(secSelect, fData.sectors || [], 'اختر القطاع ...');
+            if (actSelect) cmPopulateSelect(actSelect, fData.activities || [], 'اختر النشاط ...');
+            if (typeSelect) {
+                cmPopulateSelect(typeSelect, fData.customerTypes || [
+                    { id: 0, name: 'الجميع' },
+                    { id: 46, name: 'صغار مشتركين' },
+                    { id: 47, name: 'كبار مشتركين' }
+                ], 'نوع المشترك ...');
+            }
+            if (statusSelect) {
+                cmPopulateSelect(statusSelect, fData.statuses || [
+                    { id: '0', name: 'الكل' },
+                    { id: '1', name: 'متعاقد' },
+                    { id: '2', name: 'مهيأ' },
+                    { id: '7', name: 'تمت تهيئته' },
+                    { id: '11', name: 'مركب' },
+                    { id: '9', name: 'اذن غيار' },
+                    { id: '10', name: 'تغيير عداد' },
+                    { id: '3', name: 'عداد مسروق' },
+                    { id: '4', name: 'موقوف عن الشحن' },
+                    { id: '5', name: 'تم التصفية' },
+                    { id: '6', name: 'اشتراك منتهي' }
+                ], '', '0');
+            }
+
+            secSelect?.addEventListener('change', async () => {
+                const sectorId = secSelect.value;
+                cmPopulateSelect(pubSelect, [], 'اختر الادارة العامة ...');
+                cmPopulateSelect(subSelect, [], 'اختر الادارة الفرعية ...');
+                cmPopulateSelect(regSelect, [], 'اختر المنطقة ...');
+                cmPopulateSelect(dailySelect, [], 'اختر اليومية ...');
+                if (!sectorId) return;
+                const list = await cmCascadeRequest('publicAdmins', { sectorId });
+                cmPopulateSelect(pubSelect, list, 'اختر الادارة العامة ...');
+            });
+
+            pubSelect?.addEventListener('change', async () => {
+                const publicAdministrationId = pubSelect.value;
+                cmPopulateSelect(subSelect, [], 'اختر الادارة الفرعية ...');
+                cmPopulateSelect(regSelect, [], 'اختر المنطقة ...');
+                cmPopulateSelect(dailySelect, [], 'اختر اليومية ...');
+                if (!publicAdministrationId) return;
+                const list = await cmCascadeRequest('subAdmins', { publicAdministrationId });
+                cmPopulateSelect(subSelect, list, 'اختر الادارة الفرعية ...');
+            });
+
+            subSelect?.addEventListener('change', async () => {
+                const subAdministrationId = subSelect.value;
+                cmPopulateSelect(regSelect, [], 'اختر المنطقة ...');
+                cmPopulateSelect(dailySelect, [], 'اختر اليومية ...');
+                if (!subAdministrationId) return;
+                const list = await cmCascadeRequest('regions', { subAdministrationId });
+                cmPopulateSelect(regSelect, list, 'اختر المنطقة ...');
+            });
+
+            regSelect?.addEventListener('change', async () => {
+                const regionId = regSelect.value;
+                cmPopulateSelect(dailySelect, [], 'اختر اليومية ...');
+                if (!regionId) return;
+                const list = await cmCascadeRequest('dailys', { regionId });
+                cmPopulateSelect(dailySelect, list, 'اختر اليومية ...');
+            });
+
+            typeSelect?.addEventListener('change', async () => {
+                const tVal = typeSelect.value;
+                cmPopulateSelect(placeSelect, [], 'اختر وصف المكان ...');
+                if (!tVal) return;
+                try {
+                    const pRes = await fetch(`http://127.0.0.1:5002/api/customers-dropdown/places-by-type/${encodeURIComponent(tVal)}`)
+                        .then(r => r.json()).catch(() => null);
+                    if (pRes && Array.isArray(pRes.data)) {
+                        cmPopulateSelect(placeSelect, pRes.data, 'اختر وصف المكان ...');
+                    }
+                } catch (_) {}
+            });
+        } catch (e) {
+            console.warn('Error initializing Customer Inquiry dropdowns:', e);
+        }
+    };
+
+    const loadCustomerInquiry = async (page = 1, filterByCustomerId?: string) => {
+        customerInquiryState.page = page;
+        customerInquiryState.isLoading = true;
+
+        const tbody = document.getElementById('ci-table-tbody');
+        if (tbody) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="10" style="padding: 3rem; text-align: center; color: #64748b;">
+                        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                            <span style="display:inline-block; width:24px; height:24px; border:3px solid #0284c7; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
+                            <span>جاري جلب بيانات الاستعلام من المنظومة...</span>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+
+        const val = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value?.trim() || '';
+        const chk = (id: string) => Boolean((document.getElementById(id) as HTMLInputElement | null)?.checked);
+
+        const filter: Record<string, any> = {};
+        if (val('ci-filter-sector')) filter.sectorId = val('ci-filter-sector');
+        if (val('ci-filter-public-admin')) filter.publicAdministrationId = val('ci-filter-public-admin');
+        if (val('ci-filter-sub-admin')) filter.subAdministrationId = val('ci-filter-sub-admin');
+        if (val('ci-filter-activity')) filter.activityId = val('ci-filter-activity');
+        if (val('ci-filter-region')) filter.regionId = val('ci-filter-region');
+        if (val('ci-filter-daily')) filter.dailyId = val('ci-filter-daily');
+        const cType = val('ci-filter-type');
+        if (cType !== '') filter.type = Number(cType);
+        if (val('ci-filter-place-desc')) filter.placeDescriptionId = val('ci-filter-place-desc');
+        filter.status = val('ci-filter-status') || '0';
+        if (val('ci-filter-national-id')) filter.identityNumber = val('ci-filter-national-id');
+        if (val('ci-filter-plate-number')) filter.plateNumber = val('ci-filter-plate-number');
+        if (val('ci-filter-address')) filter.address = val('ci-filter-address');
+        if (val('ci-filter-building-number')) filter.buildingNumber = val('ci-filter-building-number');
+        if (val('ci-filter-account-ref')) filter.accountRefrence = val('ci-filter-account-ref');
+        if (val('ci-filter-assay-number')) filter.assayNumber = val('ci-filter-assay-number');
+        if (val('ci-filter-contract-number')) filter.contractNumber = val('ci-filter-contract-number');
+        if (val('ci-filter-contract-year')) filter.contractYear = val('ci-filter-contract-year');
+        if (val('ci-filter-meter-number')) filter.meterNumber = val('ci-filter-meter-number');
+        if (val('ci-filter-customer-name')) filter.customerName = val('ci-filter-customer-name');
+        filter.isInitCharge = chk('ci-filter-init-charge');
+        filter.isDebtDelayed = chk('ci-filter-debt-delayed');
+
+        const searchTerm = filterByCustomerId ? '' : val('ci-filter-search-term');
+        if (filterByCustomerId) filter.id = filterByCustomerId;
+        customerInquiryState.searchTerm = searchTerm;
+
+        const payload = {
+            filter: filterByCustomerId ? { id: filterByCustomerId } : filter,
+            paginator: {
+                page: customerInquiryState.page,
+                pageSize: customerInquiryState.pageSize
+            },
+            sorting: customerInquiryState.sorting,
+            searchTerm,
+            grouping: {}
+        };
+
+        try {
+            const res = await fetch('http://127.0.0.1:5002/api/customers-inquiry', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(r => r.json()).catch(() => null);
+
+            if (res && res.success) {
+                customerInquiryState.total = res.total != null ? Number(res.total) : (res.items ? res.items.length : 0);
+                customerInquiryState.items = res.items || [];
+            } else {
+                customerInquiryState.total = 0;
+                customerInquiryState.items = [];
+                showToast(res?.message || 'تعذر جلب نتائج الاستعلام من الخادم', 'error');
+            }
+        } catch (err: any) {
+            customerInquiryState.total = 0;
+            customerInquiryState.items = [];
+            showToast(err?.message || 'خطأ في الاتصال بالخادم', 'error');
+        } finally {
+            customerInquiryState.isLoading = false;
+            renderCustomerInquiryTable();
+        }
+    };
+
+    const renderCustomerInquiryTable = () => {
+        const tbody = document.getElementById('ci-table-tbody');
+        if (!tbody) return;
+
+        const items = customerInquiryState.items || [];
+        if (items.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" style="padding: 2.5rem; text-align: center; color: #64748b; font-weight: 600;">لا توجد نتائج مطابقة للبحث.</td></tr>`;
+        } else {
+            tbody.innerHTML = items.map((cust: any, idx: number) => {
+                const statusVal = cust.statusCode !== undefined && cust.statusCode !== null ? cust.statusCode : cust.status;
+                const st = getCustomerStatusLabel(statusVal, cust.installationDate);
+                const statusTooltip = st.text;
+                const statusCodeNum = Number(cust.statusCode);
+                const isContracted = statusCodeNum === 1 || st.text === 'متعاقد';
+                const canCharge = !cust.isChargeStop && (statusCodeNum === 2 || st.text === 'مركب' || st.text === 'مهيأ');
+                const codeNumberVal = cust.codeNumber != null && String(cust.codeNumber).trim() !== '' ? cust.codeNumber : '-';
+                const oldCodeVal = cust.oldCode != null && String(cust.oldCode).trim() !== '' ? cust.oldCode : '-';
+                const meterNumVal = cust.meterNumber != null && String(cust.meterNumber).trim() !== '' ? cust.meterNumber : '-';
+
+                return `
+                    <tr title="${statusTooltip}" style="border-bottom: 1px solid #f1f5f9; font-size: 0.88rem; transition: background 0.12s;">
+                        <td style="padding: 10px; font-weight: 700; color: #0284c7; font-family: monospace;">${cust.code || '-'}</td>
+                        <td style="padding: 10px; color: #475569;">${oldCodeVal}</td>
+                        <td style="padding: 10px; color: #334155; font-family: monospace;">${codeNumberVal}</td>
+                        <td style="padding: 10px; font-weight: 700; color: #0f172a;">${cust.name || cust.customerName || '-'}</td>
+                        <td style="padding: 10px; font-family: monospace; color: #334155;">${meterNumVal}</td>
+                        <td style="padding: 10px; color: #475569;">${cust.sectorName || '-'}</td>
+                        <td style="padding: 10px; color: #475569;">${cust.publicAdministrationName || '-'}</td>
+                        <td style="padding: 10px; color: #475569;">${cust.activityName || '-'}</td>
+                        <td style="padding: 10px; text-align: center;">
+                            <span style="display:inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; background: ${st.bg}; color: ${st.color}; border: 1px solid ${st.border};">${st.text}</span>
+                        </td>
+                        <td style="padding: 8px 10px; text-align: center;">
+                            <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: center;">
+                                ${isContracted ? `<button type="button" class="btn ci-edit-btn" data-idx="${idx}" title="تعديل" style="background: #f1f5f9; color: #0284c7; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 0.78rem;">✏️</button>` : ''}
+                                ${canCharge ? `<button type="button" class="btn ci-charge-btn" data-idx="${idx}" style="background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 0.78rem;">شحن</button>` : ''}
+                                <button type="button" class="btn ci-view-btn" data-idx="${idx}" title="عرض بيانات المشترك" style="background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; padding: 4px 9px; border-radius: 6px; cursor: pointer; font-size: 0.88rem; display:inline-flex; align-items:center;" aria-label="عرض بيانات المشترك">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        tbody.querySelectorAll('.ci-view-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.getAttribute('data-idx'));
+                const row = customerInquiryState.items[idx];
+                if (row) openViewCustomerDataSection(row.id, row);
+            });
+        });
+
+        tbody.querySelectorAll('.ci-charge-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.getAttribute('data-idx'));
+                const row = customerInquiryState.items[idx];
+                if (row && (window as any).openChargingForCustomer) {
+                    (window as any).openChargingForCustomer(row.id);
+                }
+            });
+        });
+
+        tbody.querySelectorAll('.ci-edit-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.getAttribute('data-idx'));
+                const row = customerInquiryState.items[idx];
+                if (row) openCustomerOperationModal('edit-main-data', row);
+            });
+        });
+
+        const total = customerInquiryState.total;
+        const pageSize = customerInquiryState.pageSize || 10;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        const startRow = total === 0 ? 0 : ((customerInquiryState.page - 1) * pageSize) + 1;
+        const endRow = total === 0 ? 0 : Math.min(total, customerInquiryState.page * pageSize);
+
+        const startEl = document.getElementById('ci-start-row');
+        const endEl = document.getElementById('ci-end-row');
+        const totalCountEl = document.getElementById('ci-total-count');
+        const pagesContainer = document.getElementById('ci-page-numbers');
+
+        if (startEl) startEl.textContent = String(startRow);
+        if (endEl) endEl.textContent = String(endRow);
+        if (totalCountEl) totalCountEl.textContent = String(total);
+
+        if (pagesContainer) {
+            pagesContainer.innerHTML = '';
+            const maxVisible = 5;
+            let startP = Math.max(1, customerInquiryState.page - Math.floor(maxVisible / 2));
+            let endP = Math.min(totalPages, startP + maxVisible - 1);
+            if (endP - startP + 1 < maxVisible) startP = Math.max(1, endP - maxVisible + 1);
+            for (let p = startP; p <= endP; p++) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = p === customerInquiryState.page ? 'btn' : 'btn secondary';
+                b.style.cssText = `padding: 5px 11px; font-weight: 700; ${p === customerInquiryState.page ? 'background: #0284c7; color: #fff;' : ''}`;
+                b.textContent = String(p);
+                b.addEventListener('click', () => loadCustomerInquiry(p));
+                pagesContainer.appendChild(b);
+            }
+        }
+    };
+
+    const renderVcdFieldGrid = (containerId: string, fields: Array<{ label: string; key: string }>, data: Record<string, any>) => {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        container.innerHTML = fields.map(f => {
+            const raw = data?.[f.key];
+            const val = raw !== undefined && raw !== null && String(raw).trim() !== '' ? String(raw) : '-';
+            return `
+                <div class="form-group" style="margin: 0;">
+                    <label style="display:block; font-weight:700; margin-bottom:4px; color:#475569; font-size:0.82rem;">${f.label}</label>
+                    <input type="text" class="form-control" readonly value="${val.replace(/"/g, '&quot;')}" style="width:100%; padding:7px 10px; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc; color:#0f172a; font-weight:600; font-size:0.86rem;">
+                </div>
+            `;
+        }).join('');
+    };
+
+    const openViewCustomerDataSection = async (customerId: string, fallbackRow?: any) => {
+        document.querySelectorAll('.content-section').forEach(s => {
+            s.classList.remove('active');
+            (s as HTMLElement).style.removeProperty('display');
+        });
+        const vcdSec = document.getElementById('view-customer-data') as HTMLElement | null;
+        if (vcdSec) {
+            vcdSec.classList.add('active');
+            vcdSec.style.display = 'block';
+        }
+        setPageTitle('بيانات المشترك الكاملة');
+
+        activeViewCustomerData = { id: customerId, row: fallbackRow };
+        const headerBadge = document.getElementById('vcd-header-name-code');
+        if (headerBadge) {
+            headerBadge.textContent = `${fallbackRow?.name || '-'} (${fallbackRow?.code || '-'})`;
+        }
+
+        const banner = document.getElementById('vcd-loading-banner');
+        const fieldsWrap = document.getElementById('vcd-fields-container');
+        if (banner) banner.style.display = 'block';
+        if (fieldsWrap) fieldsWrap.style.opacity = '0.5';
+
+        let d: Record<string, any> = {};
+        try {
+            const res = await fetch(`http://127.0.0.1:5002/api/customer/load-data/${encodeURIComponent(customerId)}`)
+                .then(r => r.json()).catch(() => null);
+            if (res && res.success && res.data) {
+                d = res.data;
+            }
+        } catch (_) {}
+
+        const r = fallbackRow || {};
+        const contractDateVal = d.contractDate || r.contractDate || '';
+        const contractYearDerived = contractDateVal && /\d{4}/.test(String(contractDateVal))
+            ? (String(contractDateVal).match(/\d{4}/)?.[0] || '-')
+            : (r.contractYear || '-');
+
+        const merged = {
+            customerCode: d.customerCode ?? r.code ?? '-',
+            customerName: d.customerName ?? r.name ?? '-',
+            oldCode: d.oldCode ?? r.oldCode ?? '-',
+            codeNumber: d.codeNumber ?? r.codeNumber ?? '-',
+            subscriptionType: d.subscriptionType ?? r.subscriptionType ?? '-',
+            customerType: d.customerType ?? r.customerTypeName ?? '-',
+            nationalId: d.nationalId ?? r.nationalId ?? '-',
+            mobileNumber: d.mobileNumber ?? r.phoneNumber ?? '-',
+            contractDate: contractDateVal || '-',
+            contractNumber: d.contractNumber ?? r.contractNumber ?? '-',
+            contractYear: contractYearDerived,
+            assayNumber: d.assayNumber ?? r.assayNumber ?? '-',
+            plateNumber: d.plateNumber ?? r.plateNumber ?? '-',
+            taxRegistration: d.taxRegistration ?? r.taxRegistration ?? '-',
+            passport: d.passport ?? r.passportNumber ?? '-',
+            flatIdentityNumber: d.flatIdentityNumber ?? r.flateIdentityNumber ?? '-',
+            emailAddress: d.emailAddress ?? r.email ?? '-',
+            sector: d.sector ?? r.sectorName ?? '-',
+            publicAdministration: d.publicAdministration ?? r.publicAdministrationName ?? '-',
+            subAdministration: d.subAdministration ?? r.subAdministrationName ?? '-',
+            region: d.region ?? r.regionName ?? '-',
+            accountNumber: d.accountNumber ?? r.accountNumberReferenceCustomer ?? '-',
+            activityName: d.activityName ?? r.activityName ?? '-',
+            placeDescription: d.placeDescription ?? r.placeDescriptionName ?? '-',
+            cleaningFees: d.cleaningFees ?? '-',
+            meterCompany: d.meterCompany ?? r.meterCompanyName ?? '-',
+            meterModel: d.meterModel ?? r.meterModel ?? '-',
+            meterNumber: d.meterNumber ?? r.meterNumber ?? '-',
+            installedBy: d.installedBy ?? r.installationTechnicianName ?? '-',
+            meterInstalledDate: d.meterInstalledDate ?? r.installationDate ?? '-',
+            averageConsumption: d.averageConsumption ?? '-',
+            initialCapacity: d.initialCapacity ?? r.initialCapacity ?? '-',
+            maxLoad: d.maxLoad ?? r.permissibleCurrent ?? '-',
+            oldMeterRemovedDate: d.oldMeterRemovedDate ?? '-',
+            beneficiaryName: d.beneficiaryName ?? r.beneficiaryName ?? '-',
+            beneficiaryNationalId: d.beneficiaryNationalId ?? r.beneficiaryNationalID ?? '-',
+            beneficiaryPhone: d.beneficiaryPhone ?? r.beneficiaryMobile ?? '-',
+            address: d.address ?? r.address ?? '-',
+            street: d.street ?? r.street ?? '-',
+            buildingNumber: d.buildingNumber ?? r.buildingNumber ?? '-',
+            flatNumber: d.flatNumber ?? r.flateNumber ?? '-',
+            floorNumber: d.floorNumber ?? r.floorNumber ?? '-',
+            district: d.district ?? r.district ?? '-',
+            city: d.city ?? r.city ?? '-'
+        };
+
+        activeViewCustomerData = { id: customerId, row: fallbackRow, loaded: merged };
+        if (headerBadge) {
+            headerBadge.textContent = `${merged.customerName} — كود: ${merged.customerCode}`;
+        }
+
+        renderVcdFieldGrid('vcd-group-basic', [
+            { label: 'كود المشترك', key: 'customerCode' },
+            { label: 'اسم المشترك', key: 'customerName' },
+            { label: 'الكود القديم', key: 'oldCode' },
+            { label: 'رقم الكود', key: 'codeNumber' },
+            { label: 'نوع الاشتراك', key: 'subscriptionType' },
+            { label: 'نوع المشترك', key: 'customerType' },
+            { label: 'الرقم القومي', key: 'nationalId' },
+            { label: 'رقم التليفون', key: 'mobileNumber' },
+            { label: 'تاريخ التعاقد', key: 'contractDate' },
+            { label: 'رقم التعاقد', key: 'contractNumber' },
+            { label: 'سنة التعاقد', key: 'contractYear' },
+            { label: 'رقم المقايسة', key: 'assayNumber' },
+            { label: 'رقم اللوحة', key: 'plateNumber' },
+            { label: 'التسجيل الضريبي', key: 'taxRegistration' },
+            { label: 'رقم جواز السفر', key: 'passport' },
+            { label: 'رقم قومي الشقة', key: 'flatIdentityNumber' },
+            { label: 'البريد الإلكتروني', key: 'emailAddress' }
+        ], merged);
+
+        renderVcdFieldGrid('vcd-group-org', [
+            { label: 'القطاع', key: 'sector' },
+            { label: 'الادارة العامة', key: 'publicAdministration' },
+            { label: 'الادارة الفرعية', key: 'subAdministration' },
+            { label: 'المنطقة', key: 'region' },
+            { label: 'مرجع الحساب', key: 'accountNumber' },
+            { label: 'النشاط', key: 'activityName' },
+            { label: 'وصف المكان', key: 'placeDescription' },
+            { label: 'رسم النظافة', key: 'cleaningFees' }
+        ], merged);
+
+        renderVcdFieldGrid('vcd-group-meter', [
+            { label: 'شركة العداد', key: 'meterCompany' },
+            { label: 'موديل العداد', key: 'meterModel' },
+            { label: 'رقم العداد', key: 'meterNumber' },
+            { label: 'تم التركيب بواسطة', key: 'installedBy' },
+            { label: 'تاريخ تركيب العداد', key: 'meterInstalledDate' },
+            { label: 'متوسط الاستهلاك', key: 'averageConsumption' },
+            { label: 'القدرة التعاقدية', key: 'initialCapacity' },
+            { label: 'أقصى تيار مسموح', key: 'maxLoad' },
+            { label: 'وقت تغيير العداد', key: 'oldMeterRemovedDate' }
+        ], merged);
+
+        renderVcdFieldGrid('vcd-group-address', [
+            { label: 'اسم المنتفع', key: 'beneficiaryName' },
+            { label: 'الرقم القومي للمنتفع', key: 'beneficiaryNationalId' },
+            { label: 'رقم تليفون المنتفع', key: 'beneficiaryPhone' },
+            { label: 'العنوان', key: 'address' },
+            { label: 'الشارع', key: 'street' },
+            { label: 'رقم العقار / الوحدة', key: 'buildingNumber' },
+            { label: 'رقم الشقة', key: 'flatNumber' },
+            { label: 'الدور', key: 'floorNumber' },
+            { label: 'الحي', key: 'district' },
+            { label: 'المدينة', key: 'city' }
+        ], merged);
+
+        if (banner) banner.style.display = 'none';
+        if (fieldsWrap) fieldsWrap.style.opacity = '1';
+    };
+
+    const handleCustomerInquiryCardSearch = async () => {
+        const btn = document.getElementById('btn-ci-card-search') as HTMLButtonElement | null;
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<span>جاري قراءة الكارت...</span>`;
+        }
+        try {
+            const cardRes = await readCustomerCardForSearch({ isCustomerInquiry: true });
+            if (!cardRes) return;
+            const form = document.getElementById('ci-filters-form') as HTMLFormElement | null;
+            if (form) form.reset();
+            const meterInput = document.getElementById('ci-filter-meter-number') as HTMLInputElement | null;
+            const searchInput = document.getElementById('ci-filter-search-term') as HTMLInputElement | null;
+            if (meterInput && cardRes.meterNumber) meterInput.value = cardRes.meterNumber;
+            else if (searchInput && cardRes.code) searchInput.value = cardRes.code;
+            const tag = cardRes.meterNumber || cardRes.code || cardRes.customer?.name || '';
+            showToast(`تمت قراءة الكارت بنجاح${tag ? ' (' + tag + ')' : ''}!`, 'success');
+            await loadCustomerInquiry(1, cardRes.customerId || undefined);
+        } catch (err: any) {
+            showToast(`حدث خطأ أثناء قراءة الكارت: ${err?.message || err}`, 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+    };
+
+    const renderCustomerInquirySection = () => {
+        initCustomerInquiryDropdowns();
+        if (!ciInitialLoaded) {
+            ciInitialLoaded = true;
+            loadCustomerInquiry(1);
+        } else {
+            renderCustomerInquiryTable();
+        }
     };
 
 
@@ -66825,12 +67329,6 @@ const setupOrgHierarchyEvents = () => {
 
         }
 
-        if (currentActiveSection && currentActiveSection.id === 'subscriber-statement') {
-
-            renderSubscriberStatementSection();
-
-        }
-
         event.preventDefault();
 
         const targetLink = (event.currentTarget as HTMLElement).closest('.nav-link, .btn-back, .card');
@@ -67076,7 +67574,7 @@ const setupOrgHierarchyEvents = () => {
 
         } else if (targetId === 'subscriber-statement') {
 
-            renderSubscriberStatementSection();
+            renderCustomerInquirySection();
 
         } else if (targetId === 'read-control-card') {
 
@@ -68621,10 +69119,10 @@ const setupOrgHierarchyEvents = () => {
                 const mNum = selectedControlMeterDetail.meterNumber || selectedControlMeterDetail.meterId;
                 if (mNum) {
                     navigateToSection('subscriber-statement');
-                    const searchInput = document.getElementById('search-subscriber-statement') as HTMLInputElement | null;
-                    if (searchInput) {
-                        searchInput.value = mNum;
-                        searchInput.dispatchEvent(new Event('input'));
+                    const mInput = document.getElementById('ci-filter-meter-number') as HTMLInputElement | null;
+                    if (mInput) {
+                        mInput.value = String(mNum);
+                        loadCustomerInquiry(1);
                     }
                 }
             } else {
@@ -70175,6 +70673,98 @@ const setupOrgHierarchyEvents = () => {
 
             if (customerState.page < totalPages) loadCustomers(totalPages);
 
+        });
+
+        // Customer Inquiry (/customerinquiry & /viewcustomerdata/:id 1:1) Listeners
+        document.getElementById('ci-filters-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            loadCustomerInquiry(1);
+        });
+        document.getElementById('btn-ci-reset')?.addEventListener('click', () => {
+            const form = document.getElementById('ci-filters-form') as HTMLFormElement | null;
+            if (form) form.reset();
+            const statusSel = document.getElementById('ci-filter-status') as HTMLSelectElement | null;
+            if (statusSel) statusSel.value = '0';
+            ['ci-filter-public-admin', 'ci-filter-sub-admin', 'ci-filter-region', 'ci-filter-daily', 'ci-filter-place-desc'].forEach(id => {
+                const sel = document.getElementById(id) as HTMLSelectElement | null;
+                if (sel && sel.options.length > 1) sel.length = 1;
+            });
+            customerInquiryState.sorting = { column: 'id', direction: 'desc' };
+            loadCustomerInquiry(1);
+        });
+        document.getElementById('ci-filter-search-term')?.addEventListener('input', () => {
+            clearTimeout(ciSearchDebounceTimer);
+            ciSearchDebounceTimer = setTimeout(() => loadCustomerInquiry(1), 220);
+        });
+        document.getElementById('btn-ci-card-search')?.addEventListener('click', () => {
+            handleCustomerInquiryCardSearch();
+        });
+        document.getElementById('ci-page-size')?.addEventListener('change', (e) => {
+            customerInquiryState.pageSize = Number((e.target as HTMLSelectElement).value) || 10;
+            loadCustomerInquiry(1);
+        });
+        document.getElementById('ci-btn-first')?.addEventListener('click', () => {
+            if (customerInquiryState.page > 1) loadCustomerInquiry(1);
+        });
+        document.getElementById('ci-btn-prev')?.addEventListener('click', () => {
+            if (customerInquiryState.page > 1) loadCustomerInquiry(customerInquiryState.page - 1);
+        });
+        document.getElementById('ci-btn-next')?.addEventListener('click', () => {
+            const totalPages = Math.ceil(customerInquiryState.total / customerInquiryState.pageSize);
+            if (customerInquiryState.page < totalPages) loadCustomerInquiry(customerInquiryState.page + 1);
+        });
+        document.getElementById('ci-btn-last')?.addEventListener('click', () => {
+            const totalPages = Math.ceil(customerInquiryState.total / customerInquiryState.pageSize);
+            if (customerInquiryState.page < totalPages) loadCustomerInquiry(totalPages);
+        });
+        document.querySelectorAll('#customers-inquiry-table .ci-sort-th').forEach(th => {
+            th.addEventListener('click', () => {
+                const col = th.getAttribute('data-sort') || 'id';
+                if (customerInquiryState.sorting.column === col) {
+                    customerInquiryState.sorting.direction = customerInquiryState.sorting.direction === 'asc' ? 'desc' : 'asc';
+                } else {
+                    customerInquiryState.sorting = { column: col, direction: 'asc' };
+                }
+                loadCustomerInquiry(1);
+            });
+        });
+        document.getElementById('btn-vcd-back')?.addEventListener('click', () => {
+            document.querySelectorAll('.content-section').forEach(s => {
+                s.classList.remove('active');
+                (s as HTMLElement).style.removeProperty('display');
+            });
+            const sec = document.getElementById('subscriber-statement') as HTMLElement | null;
+            if (sec) {
+                sec.classList.add('active');
+                sec.style.display = 'block';
+            }
+            setPageTitle('الاستعلام عن مشترك');
+        });
+        document.getElementById('btn-vcd-pdf')?.addEventListener('click', async () => {
+            if (!activeViewCustomerData?.id) return;
+            showToast('جاري طباعة بيانات المشترك...');
+            try {
+                const resp = await fetch(`http://127.0.0.1:5002/api/customer/report-pdf?type=view-customer-data&id=${encodeURIComponent(activeViewCustomerData.id)}`);
+                if (!resp.ok) {
+                    const errJson = await resp.json().catch(() => null);
+                    showToast(errJson?.message || 'تعذر طباعة بيانات المشترك من الخادم', 'error');
+                    return;
+                }
+                const blob = await resp.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                window.open(blobUrl, '_blank');
+            } catch (e: any) {
+                showToast(e?.message || 'تعذر فتح ملف PDF', 'error');
+            }
+        });
+        document.getElementById('btn-vcd-statement')?.addEventListener('click', () => {
+            const cObj = activeViewCustomerData?.row || (activeViewCustomerData?.id ? { id: activeViewCustomerData.id } : null);
+            if (cObj) cmNavigateSectionWithCustomer('account-statement', () => renderAccountStatementSection(cObj));
+        });
+        document.getElementById('btn-vcd-charge')?.addEventListener('click', () => {
+            if (activeViewCustomerData?.id && (window as any).openChargingForCustomer) {
+                (window as any).openChargingForCustomer(activeViewCustomerData.id);
+            }
         });
 
 

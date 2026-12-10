@@ -1710,8 +1710,9 @@ async function getCustomerChargingDetails(customerId) {
 }
 
 // 10. Standalone Customer Management Helpers
-function normalizeCustomerRecord(c) {
+function normalizeCustomerRecord(c, opts = {}) {
     if (!c) return c;
+    const preserveBlankOrg = Boolean(opts && opts.preserveBlankOrg);
     const name = String(c.name || c.customerName || c.subscriberName || '').trim();
     const address = String(c.address || c.subscriberAddress || '').trim();
     const meterNum = String(c.meterNumber || c.meterChassisNumber || c.codeNumber || '').trim();
@@ -1797,14 +1798,14 @@ function normalizeCustomerRecord(c) {
         accountNumberReferenceCustomer: accRef || '-',
         accountRefrence: accRef || '-',
         sectorId: c.sectorId,
-        sectorName: c.sectorName || 'المنيا شمال',
-        sector: c.sectorName || 'المنيا شمال',
+        sectorName: c.sectorName || (preserveBlankOrg ? '-' : 'المنيا شمال'),
+        sector: c.sectorName || (preserveBlankOrg ? '-' : 'المنيا شمال'),
         publicAdministrationId: c.publicAdministrationId,
-        publicAdministrationName: c.publicAdministrationName || 'بنى مزار شرق',
-        administration: c.publicAdministrationName || 'بنى مزار شرق',
+        publicAdministrationName: c.publicAdministrationName || (preserveBlankOrg ? '-' : 'بنى مزار شرق'),
+        administration: c.publicAdministrationName || (preserveBlankOrg ? '-' : 'بنى مزار شرق'),
         subAdministrationId: c.subAdministrationId,
-        subAdministrationName: c.subAdministrationName || 'بنى مزار شرق',
-        subAdmin: c.subAdministrationName || 'بنى مزار شرق',
+        subAdministrationName: c.subAdministrationName || (preserveBlankOrg ? '-' : 'بنى مزار شرق'),
+        subAdmin: c.subAdministrationName || (preserveBlankOrg ? '-' : 'بنى مزار شرق'),
         regionId: c.regionId,
         regionName: c.regionName || c.region || '-',
         region: c.regionName || c.region || '-',
@@ -1851,8 +1852,8 @@ function normalizeCustomerRecord(c) {
         customerTypeName: c.customerTypeName || (c.customerTypeId === 46 ? 'أهالي (صغار مشتركين)' : c.customerTypeId === 47 ? 'تجاري / استثماري' : c.customerTypeId === 48 ? 'حكومي' : c.customerTypeId === 49 ? 'كبار مشتركين' : 'صغار مشتركين'),
         customerType: c.customerType || (c.customerTypeId === 46 ? 'أهالي (صغار مشتركين)' : 'صغار مشتركين'),
         activityId: c.activityId,
-        activityName: c.activityName || 'استخدامات منزلية',
-        activity: c.activityName || 'استخدامات منزلية',
+        activityName: c.activityName || (preserveBlankOrg ? '-' : 'استخدامات منزلية'),
+        activity: c.activityName || (preserveBlankOrg ? '-' : 'استخدامات منزلية'),
         placeDescriptionId: c.placeDescriptionId,
         placeDescriptionName: c.placeDescriptionName || '-',
         meterCompanyName: c.meterCompanyName || '-',
@@ -1897,13 +1898,15 @@ function saveToCustomersStoreAsync(newItems) {
     }
 }
 
-async function getAllCustomers(tableState = {}) {
+async function _getAllCustomersShared(tableState = {}, liveFnName = 'getAllCustomersLive', opts = {}) {
     const unifiedClient = require('./unifiedCardClient');
     const maasaraClient = (() => { try { return require('./maasaraClient'); } catch (_) { return null; } })();
     const searchTerm = String(tableState.searchTerm || '').trim();
     const filter = Object.assign({}, tableState.filter || {});
     const page = Number(tableState.paginator?.page || 1);
     const pageSize = Number(tableState.paginator?.pageSize || 10);
+    const normOpts = { preserveBlankOrg: Boolean(opts.preserveBlankOrg) };
+    const normRow = (row) => normalizeCustomerRecord(row, normOpts);
 
     const hasMaasaraConfig = Boolean(maasaraClient && maasaraClient.getMaasaraConfig().userId && maasaraClient.getMaasaraConfig().password);
     const isMaasaraFilterOnly = String(filter.meterCompanyCode || '') === '5'
@@ -1917,7 +1920,7 @@ async function getAllCustomers(tableState = {}) {
         return {
             success: true,
             total: msOnly.total || 0,
-            items: (msOnly.items || []).map(normalizeCustomerRecord),
+            items: (msOnly.items || []).map(normRow),
             page,
             pageSize
         };
@@ -1932,10 +1935,11 @@ async function getAllCustomers(tableState = {}) {
         }
     };
 
-    const hasExplicitSearch = Boolean(searchTerm || filter.meterNumber || filter.customerName || filter.customerCode || filter.contractNumber || filter.identityNumber || filter.accountRefrence);
+    const hasExplicitSearch = Boolean(searchTerm || filter.id || filter.meterNumber || filter.customerName || filter.customerCode || filter.contractNumber || filter.identityNumber || filter.accountRefrence);
+    const liveFetcher = unifiedClient && typeof unifiedClient[liveFnName] === 'function' ? unifiedClient[liveFnName] : null;
 
-    // 1. Try Live MEEDCO Server directly via /Customer/GetAll (+ Maasara merge seamlessly)
-    if (unifiedClient && typeof unifiedClient.getAllCustomersLive === 'function') {
+    // 1. Try Live MEEDCO Server directly (+ Maasara merge seamlessly)
+    if (liveFetcher) {
         try {
             const sorting = tableState.sorting || { column: 'id', direction: 'desc' };
             const withTimeout = (p, ms = 22000) => Promise.race([
@@ -1944,7 +1948,7 @@ async function getAllCustomers(tableState = {}) {
             ]);
 
             const [liveDirectRes, msRes] = await Promise.all([
-                withTimeout(unifiedClient.getAllCustomersLive({
+                withTimeout(liveFetcher({
                     filter,
                     paginator: { page, pageSize },
                     sorting,
@@ -1955,14 +1959,14 @@ async function getAllCustomers(tableState = {}) {
 
             let liveRes = liveDirectRes;
 
-            // If user entered a searchTerm and Primary GetAll searchTerm didn't match, try specific field filters on /Customer/GetAll (preserves full row fields)
+            // If user entered a searchTerm and Primary didn't match, try specific field filters (preserves full row fields)
             if (searchTerm && (!liveRes || !liveRes.success || (liveRes.items || []).length === 0)) {
                 const tryFields = /^\d+$/.test(searchTerm)
                     ? ['meterNumber', 'customerCode', 'contractNumber', 'identityNumber']
                     : ['customerName'];
                 for (const fk of tryFields) {
                     if (filter[fk]) continue;
-                    const altRes = await withTimeout(unifiedClient.getAllCustomersLive({
+                    const altRes = await withTimeout(liveFetcher({
                         filter: Object.assign({}, filter, { [fk]: searchTerm }),
                         paginator: { page, pageSize },
                         sorting,
@@ -1976,11 +1980,11 @@ async function getAllCustomers(tableState = {}) {
             }
 
             const meedcoItems = (liveRes && liveRes.success && Array.isArray(liveRes.items))
-                ? liveRes.items.map(normalizeCustomerRecord)
+                ? liveRes.items.map(normRow)
                 : [];
-            if (meedcoItems.length > 0) saveToCustomersStoreAsync(meedcoItems);
+            if (meedcoItems.length > 0 && !opts.skipStoreSave) saveToCustomersStoreAsync(meedcoItems);
 
-            const msItems = (msRes && Array.isArray(msRes.items)) ? msRes.items.map(normalizeCustomerRecord) : [];
+            const msItems = (msRes && Array.isArray(msRes.items)) ? msRes.items.map(normRow) : [];
             const msTotal = Number(msRes?.total || msItems.length || 0);
             const meedcoTotal = Number(liveRes?.total || meedcoItems.length || 0);
 
@@ -2015,7 +2019,7 @@ async function getAllCustomers(tableState = {}) {
                     return {
                         success: true,
                         total: meedcoTotal + Number(msPaged.total || msTotal),
-                        items: (msPaged.items || []).map(normalizeCustomerRecord),
+                        items: (msPaged.items || []).map(normRow),
                         page,
                         pageSize
                     };
@@ -2023,7 +2027,7 @@ async function getAllCustomers(tableState = {}) {
                 return { success: true, total: 0, items: [], page, pageSize };
             }
         } catch (err) {
-            console.warn('MEEDCO getAllCustomers live notice:', err.message);
+            console.warn(`MEEDCO ${liveFnName} live notice:`, err.message);
         }
     }
 
@@ -2033,7 +2037,7 @@ async function getAllCustomers(tableState = {}) {
             return {
                 success: true,
                 total: Number(msFallback.total || msFallback.items.length),
-                items: msFallback.items.map(normalizeCustomerRecord),
+                items: msFallback.items.map(normRow),
                 page,
                 pageSize
             };
@@ -2041,6 +2045,22 @@ async function getAllCustomers(tableState = {}) {
     }
 
     // 2. Fallback to Local Authentic Store (customers_store.json + cards + debts)
+    return _getAllCustomersLocalFallback(tableState, normOpts);
+}
+
+async function getAllCustomers(tableState = {}) {
+    return _getAllCustomersShared(tableState, 'getAllCustomersLive', { preserveBlankOrg: false, skipStoreSave: false });
+}
+
+async function getAllCustomersInquiry(tableState = {}) {
+    return _getAllCustomersShared(tableState, 'getAllCustomersInquiryLive', { preserveBlankOrg: true, skipStoreSave: true });
+}
+
+function _getAllCustomersLocalFallback(tableState = {}, normOpts = {}) {
+    const searchTerm = String(tableState.searchTerm || '').trim();
+    const filter = Object.assign({}, tableState.filter || {});
+    const page = Number(tableState.paginator?.page || 1);
+    const pageSize = Number(tableState.paginator?.pageSize || 10);
     const custFile = path.join(__dirname, 'customers_store.json');
     let localCustomers = [];
     try {
@@ -2054,14 +2074,14 @@ async function getAllCustomers(tableState = {}) {
     const map = new Map();
 
     for (const c of localCustomers) {
-        const norm = normalizeCustomerRecord(c);
+        const norm = normalizeCustomerRecord(c, normOpts);
         const key = String(norm.code || norm.meterNumber);
         if (key) map.set(key, norm);
     }
 
     for (const card of Object.values(store.cards || {})) {
         if (!card.subscriptionCode && !card.meterNumber) continue;
-        const norm = normalizeCustomerRecord(card);
+        const norm = normalizeCustomerRecord(card, normOpts);
         const key = String(norm.code || norm.meterNumber);
         if (!map.has(key)) map.set(key, norm);
     }
@@ -2083,7 +2103,7 @@ async function getAllCustomers(tableState = {}) {
                 lastChargeDate: d.startDate || '',
                 isChargeStop: false,
                 status: 'مركب'
-            });
+            }, normOpts);
             map.set(code, norm);
         }
     }
@@ -2877,6 +2897,7 @@ module.exports = {
     getControlCardsHistory,
     setActiveControlCard,
     getAllCustomers,
+    getAllCustomersInquiry,
     getCustomerDetails,
     getSectorsDropdown,
     getPublicAdminsDropdown,

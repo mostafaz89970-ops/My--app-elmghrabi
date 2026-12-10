@@ -1283,11 +1283,21 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            if (pathname.startsWith('/api/customers-dropdown/places-by-type/')) {
+                const typeId = pathname.replace('/api/customers-dropdown/places-by-type/', '');
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getPlaceDescsByCustomerTypeLive(typeId);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
             // 11.1 Unified Customer Filters & Form Initialization + Cascading Lookups + Validation
             if (pathname === '/api/customers-dropdown/all-filters') {
                 const force = url.searchParams.get('force') !== '0';
+                const flag = Number(url.searchParams.get('flag') || 1);
                 const unifiedClient = require('./unifiedCardClient');
-                const result = await unifiedClient.getCustomerFiltersInitLive(force);
+                const result = await unifiedClient.getCustomerFiltersInitLive(force, flag);
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
                 return;
@@ -1775,6 +1785,26 @@ function startInternalServer(port = 5002) {
                 }
 
                 const result = await nativeEngine.refundCustomerCharge(body);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            // 11.9 Customer Inquiry & LoadCustomerData (Primary /Customer/GetAllCustomerInquiry & /Customer/LoadCustomerData/:id)
+            if (pathname === '/api/customers-inquiry') {
+                const body = req.method === 'POST' ? await getBody() : {};
+                const result = await nativeEngine.getAllCustomersInquiry(body || {});
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer/load-data' || pathname.startsWith('/api/customer/load-data/')) {
+                const id = pathname.startsWith('/api/customer/load-data/')
+                    ? decodeURIComponent(pathname.replace('/api/customer/load-data/', ''))
+                    : (url.searchParams.get('id') || '');
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.loadCustomerInquiryDataLive(id);
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
                 return;

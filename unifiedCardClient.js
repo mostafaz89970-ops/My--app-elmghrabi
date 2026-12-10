@@ -3954,9 +3954,10 @@ async function getControlCardDetails(detailId) {
 }
 
 /**
- * Customer Management - MEEDCO Backend APIs
+ * Customer Management & Customer Inquiry - MEEDCO Backend APIs
  */
-async function getAllCustomersLive(tableState = {}) {
+async function _fetchCustomersTableLive(endpointPath, tableState = {}) {
+    await ensureValidSession().catch(() => {});
     const rawFilter = Object.assign({}, tableState.filter || {});
     const primaryFilter = Object.assign({
         status: '0',
@@ -3976,19 +3977,19 @@ async function getAllCustomersLive(tableState = {}) {
     const payload = {
         filter: primaryFilter,
         paginator: {
-            page: tableState.paginator?.page || 1,
-            pageSize: tableState.paginator?.pageSize || 10
+            page: Number(tableState.paginator?.page || 1),
+            pageSize: Number(tableState.paginator?.pageSize || 10)
         },
         sorting: {
             column: tableState.sorting?.column || "id",
             direction: tableState.sorting?.direction || "desc"
         },
-        searchTerm: tableState.searchTerm || "",
+        searchTerm: String(tableState.searchTerm || ""),
         grouping: {}
     };
 
     try {
-        const res = await apiMeedcoRequest('/Customer/GetAll', 'POST', payload, false, 20000);
+        const res = await apiMeedcoRequest(endpointPath, 'POST', payload, false, 22000);
         if (res && res.data) {
             return {
                 success: true,
@@ -3999,6 +4000,92 @@ async function getAllCustomersLive(tableState = {}) {
             };
         }
         return { success: false, message: res?.message || 'لم يتم استرجاع بيانات المشتركين.' };
+    } catch (err) {
+        return { success: false, message: err.message };
+    }
+}
+
+async function getAllCustomersLive(tableState = {}) {
+    return _fetchCustomersTableLive('/Customer/GetAll', tableState);
+}
+
+async function getAllCustomersInquiryLive(tableState = {}) {
+    return _fetchCustomersTableLive('/Customer/GetAllCustomerInquiry', tableState);
+}
+
+async function loadCustomerInquiryDataLive(id) {
+    if (!id) return { success: false, message: 'معرف المشترك مطلوب' };
+    try {
+        const mc = require('./maasaraClient');
+        const formatMsData = (c) => ({
+            customerName: c.name || c.customerName || '',
+            codyName: c.codySecondName || null,
+            nationalId: c.nationalId || c.identityNumber || null,
+            contractNumber: c.contractNumber || null,
+            contractDate: c.contractDate || null,
+            customerCode: c.code || c.customerCode || '',
+            mobileNumber: c.phoneNumber || c.phone || null,
+            passport: c.passportNumber || null,
+            region: c.regionName || c.region || '',
+            address: c.address || '',
+            assayNumber: c.assayNumber || null,
+            receiptNumber: c.paymentReceipt || null,
+            meterCompany: c.meterCompanyName || 'المعصرة',
+            meterNumber: c.meterNumber || '',
+            installedBy: c.installationTechnicianName || null,
+            averageConsumption: c.averageConsumption || '0',
+            meterModel: c.meterModel || c.meterSingleOrTripple || '',
+            meterInstalledDate: c.installationDate || null,
+            plateNumber: c.plateNumber || null,
+            activityName: c.activityName || '',
+            oldMeterRemovedDate: c.oldMeterRemovedDate || null,
+            customerType: c.customerTypeName || c.customerType || '',
+            placeDescription: c.placeDescriptionName || '',
+            maxLoad: c.permissibleCurrent || null,
+            cleaningFees: c.cleaningFees || null,
+            initialCapacity: c.initialCapacity || c.initialCapacityAndMethod || null,
+            subscriptionType: c.subscriptionType || null,
+            taxRegistration: c.taxRegistration || null,
+            flatIdentityNumber: c.flateIdentityNumber || null,
+            emailAddress: c.email || null,
+            sector: c.sectorName || '',
+            publicAdministration: c.publicAdministrationName || '',
+            subAdministration: c.subAdministrationName || '',
+            accountNumber: c.accountNumberReferenceCustomer || c.accountRefrence || '',
+            beneficiaryName: c.beneficiaryName || null,
+            beneficiaryNationalId: c.beneficiaryNationalID || null,
+            beneficiaryPhone: c.beneficiaryMobile || null,
+            street: c.street || null,
+            buildingNumber: c.buildingNumber || null,
+            flatNumber: c.flateNumber || null,
+            floorNumber: c.floorNumber || null,
+            district: c.district || null,
+            city: c.city || null,
+            oldCode: c.oldCode || null,
+            codeNumber: c.codeNumber || null,
+            sourceSystem: 'maasara'
+        });
+
+        if (mc.isMaasaraId(id)) {
+            const full = await mc.getMaasaraCustomerFull(id);
+            if (full && full.success && full.customer) {
+                return { success: true, data: formatMsData(full.customer) };
+            }
+            return { success: false, message: full?.message || 'تعذر العثور على بيانات المشترك.' };
+        }
+        const cachedMs = mc.findCachedMaasaraMatch(id);
+        if (cachedMs && cachedMs.id) {
+            const full = await mc.getMaasaraCustomerFull(cachedMs.id);
+            if (full && full.success && full.customer) {
+                return { success: true, data: formatMsData(full.customer) };
+            }
+        }
+        await ensureValidSession().catch(() => {});
+        const res = await apiMeedcoRequest('/Customer/LoadCustomerData/' + encodeURIComponent(id), 'GET', null, false, 15000);
+        if (res && res.data) {
+            return { success: true, data: res.data };
+        }
+        return { success: false, message: res?.message || 'تعذر العثور على بيانات المشترك.' };
     } catch (err) {
         return { success: false, message: err.message };
     }
@@ -4126,6 +4213,25 @@ async function getPlaceDescsDropdownLive(activityId) {
     }
 }
 
+async function getPlaceDescsByCustomerTypeLive(customerTypeId) {
+    if (customerTypeId === undefined || customerTypeId === null || String(customerTypeId).trim() === '') {
+        return { success: true, data: [] };
+    }
+    try {
+        const idNum = Number(customerTypeId);
+        const res = await apiMeedcoRequest(
+            '/placeDescription/GetByCustomerTypeIds/',
+            'POST',
+            [isNaN(idNum) ? customerTypeId : idNum],
+            false,
+            12000
+        );
+        return { success: true, data: _extractDropdownList(res) };
+    } catch (err) {
+        return { success: false, message: err.message, data: [] };
+    }
+}
+
 const _customerDropdownCache = new Map();
 const _DEFAULT_PAGINATION_OPTS = {
     pageSize: 9999,
@@ -4201,12 +4307,12 @@ function getCurrentUserAuthProfileLive() {
     };
 }
 
-async function getCustomerFiltersInitLive(force = true) {
+async function getCustomerFiltersInitLive(force = true, typeFlag = 1) {
     await ensureValidSession().catch(() => {});
     const [sectorsRes, activitiesRes, typesRes, meterCompaniesRes] = await Promise.allSettled([
         fetchDropdownCached('sectors', '/sector/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
         fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
-        getCustomerTypesDropdownLive(1),
+        getCustomerTypesDropdownLive(typeFlag),
         fetchDropdownCached('meterCompanies', '/MeterCompany/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force)
     ]);
     const rawCompanies = meterCompaniesRes.status === 'fulfilled' ? meterCompaniesRes.value : [];
@@ -7156,6 +7262,9 @@ async function getCustomerReportPdfLive(reportType, id, extra = {}) {
     if (t === 'meter-read-pdf') {
         return fetchMeedcoBinaryPost('/CustomersReports/CustomerMeterReadPDF', extra || {}, 'application/pdf', 'فشل استخراج تقرير قراءة العداد');
     }
+    if (t === 'view-customer-data' || t === 'customer-data') {
+        return fetchMeedcoPdfBinary('/CustomersReports/ViewCustomerDataPDF/' + encodeURIComponent(id), 'فشل طباعة بيانات المشترك');
+    }
     return { success: false, message: 'نوع التقرير غير مدعوم: ' + reportType };
 }
 
@@ -7738,6 +7847,9 @@ module.exports = {
     issueControlCardLive,
     getControlCardDetails,
     getAllCustomersLive,
+    getAllCustomersInquiryLive,
+    loadCustomerInquiryDataLive,
+    getPlaceDescsByCustomerTypeLive,
     getCustomerDetailsLive,
     getCustomerChargingDetailsLive,
     writeCustomerCardLive,
