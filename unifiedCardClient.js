@@ -4071,31 +4071,620 @@ async function getDailysDropdownLive(regionId) {
     }
 }
 
-async function getCustomerTypesDropdownLive() {
+async function getCustomerTypesDropdownLive(flag = 1) {
     try {
-        const res = await apiMeedcoRequest('/CustomerType/GetAll', 'GET');
-        if (res && res.data && res.data.length > 0) {
+        const res = await apiMeedcoRequest('/BigList/GetCustomerTypeDropDown', 'POST', {
+            pageSize: 9999,
+            pageNumber: 1,
+            searchCriteria: '',
+            filter: { searchCriteria: '' },
+            flag: Number(flag || 1)
+        });
+        if (res && Array.isArray(res.data) && res.data.length > 0) {
             return { success: true, data: res.data };
         }
     } catch (err) {}
+    const base = [
+        { id: 46, name: 'صغار مشتركين' },
+        { id: 47, name: 'كبار مشتركين' }
+    ];
     return {
         success: true,
-        data: [
-            { id: 46, name: 'أهالي (صغار مشتركين)' },
-            { id: 47, name: 'تجاري / استثماري' },
-            { id: 48, name: 'حكومي' },
-            { id: 49, name: 'كبار مشتركين' }
-        ]
+        data: Number(flag) === 3 ? base : [{ id: 0, name: 'الجميع' }, ...base]
     };
 }
 
 async function getPlaceDescsDropdownLive(activityId) {
     if (!activityId) return { success: true, data: [] };
     try {
+        const res = await apiMeedcoRequest('/placeDescription/GetByActivityIdsDropDown/', 'POST', [String(activityId)]);
+        if (res && Array.isArray(res.data)) {
+            return { success: true, data: res.data };
+        }
+    } catch (err) {}
+    try {
         const res = await apiMeedcoRequest('/placeDescription/GetByActivityIdDropDown/' + encodeURIComponent(activityId), 'GET');
         return { success: true, data: res?.data || [] };
     } catch (err) {
         return { success: false, message: err.message, data: [] };
+    }
+}
+
+const _customerDropdownCache = new Map();
+const _DEFAULT_PAGINATION_OPTS = {
+    pageSize: 9999,
+    pageNumber: 1,
+    searchCriteria: '',
+    filter: { searchCriteria: '' }
+};
+
+function _extractDropdownList(res) {
+    if (!res) return [];
+    if (Array.isArray(res.data)) return res.data;
+    if (res.result && Array.isArray(res.result.data)) return res.result.data;
+    if (res.data && Array.isArray(res.data.result)) return res.data.result;
+    if (Array.isArray(res)) return res;
+    return [];
+}
+
+async function fetchDropdownCached(cacheKey, apiPath, method = 'POST', payload = _DEFAULT_PAGINATION_OPTS, ttlMs = 120000, force = false) {
+    const now = Date.now();
+    const cached = _customerDropdownCache.get(cacheKey);
+    if (!force && cached && (now - cached.ts) < ttlMs && Array.isArray(cached.data) && cached.data.length > 0) {
+        return cached.data;
+    }
+    try {
+        const res = await apiMeedcoRequest(apiPath, method, method === 'GET' ? null : payload, false, 12000);
+        const list = _extractDropdownList(res);
+        if (list.length > 0) {
+            _customerDropdownCache.set(cacheKey, { ts: now, data: list });
+        }
+        return list;
+    } catch (e) {
+        return cached?.data || [];
+    }
+}
+
+const CUSTOMER_STATUS_OPTIONS = [
+    { id: '0', name: 'الكل' },
+    { id: '1', name: 'متعاقد' },
+    { id: '2', name: 'مهيأ' },
+    { id: '11', name: 'مركب' },
+    { id: '3', name: 'عداد مسروق' },
+    { id: '4', name: 'شحن موقوف' },
+    { id: '5', name: 'تم التصفية' },
+    { id: '6', name: 'اشتراك منتهي' }
+];
+
+async function getCustomerFiltersInitLive(force = false) {
+    await ensureValidSession().catch(() => {});
+    const [sectorsRes, activitiesRes, typesRes, meterCompaniesRes] = await Promise.allSettled([
+        fetchDropdownCached('sectors', '/sector/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        getCustomerTypesDropdownLive(1),
+        fetchDropdownCached('meterCompanies', '/MeterCompany/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force)
+    ]);
+    const rawCompanies = meterCompaniesRes.status === 'fulfilled' ? meterCompaniesRes.value : [];
+    const hasMaasara = rawCompanies.some(c => String(c.id) === '5' || String(c.id).toLowerCase() === 'maasara');
+    const meterCompanies = hasMaasara ? rawCompanies : [...rawCompanies, { id: 'maasara', name: 'المعصرة (العدادات المدمجة)', code: 'MS' }];
+    return {
+        success: true,
+        data: {
+            sectors: sectorsRes.status === 'fulfilled' ? sectorsRes.value : [],
+            activities: activitiesRes.status === 'fulfilled' ? activitiesRes.value : [],
+            customerTypes: typesRes.status === 'fulfilled' ? (typesRes.value?.data || []) : [],
+            meterCompanies,
+            statuses: CUSTOMER_STATUS_OPTIONS
+        }
+    };
+}
+
+async function getCustomerFormInitLive(force = false) {
+    await ensureValidSession().catch(() => {});
+    const [
+        subscribtionTypes,
+        customerTypesRes,
+        unitStates,
+        verificationTypes,
+        paymentTypes,
+        initialCapacityMethods,
+        phaseTypes,
+        meterCompanies,
+        meterNumberConfigures,
+        sectors,
+        commercialSectors,
+        activities,
+        transformers,
+        technicians
+    ] = await Promise.all([
+        fetchDropdownCached('subscribtionTypes', '/BigList/GetCustomerSubscribtionTypeDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        getCustomerTypesDropdownLive(3),
+        fetchDropdownCached('unitStates', '/BigList/GetCustomerUnitStateDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('verificationTypes', '/BigList/GetCustomerVerificationTypeDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('paymentTypes', '/BigList/GetPaymentTypeDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('initialCapacityMethods', '/BigList/GetInitialCapacityMethodsDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('phaseTypes', '/Meter/GetMetePhaseTypeDropDown', 'GET', null, 180000, force),
+        fetchDropdownCached('meterCompanies', '/MeterCompany/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('meterNumberConfigures', '/Meter/GetMeterNumberConfigureDropDown', 'GET', null, 180000, force),
+        fetchDropdownCached('sectors', '/sector/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('commercialSectors', '/commercialSector/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('transformers', '/Transformer/GetDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000, force),
+        fetchDropdownCached('technicians', '/Technicians/getDropDown', 'GET', null, 60000, force)
+    ]);
+
+    const bigRegionCodes = Array.from({ length: 99 }, (_, i) => ({
+        id: i + 1,
+        code: i + 1,
+        name: 'منطقة كبار ' + (i + 1)
+    }));
+
+    return {
+        success: true,
+        data: {
+            subscribtionTypes: subscribtionTypes.length ? subscribtionTypes : [
+                { id: 49, name: ' مشترك جديد' },
+                { id: 50, name: ' كودي عميل منصة' },
+                { id: 56, name: 'احلال كودي تقسيط' },
+                { id: 72, name: 'انشائي' },
+                { id: 73, name: 'احلال' },
+                { id: 74, name: 'احلال تقسيط' },
+                { id: 163, name: 'احلال كودي' },
+                { id: 318, name: 'كودى مقسط خارج المنصة' },
+                { id: 319, name: 'كودي عميل منصة مقسط' },
+                { id: 410, name: 'كودي شرائح' },
+                { id: 411, name: 'كودي مؤقت' }
+            ],
+            customerTypes: customerTypesRes?.data || [
+                { id: 46, name: 'صغار مشتركين' },
+                { id: 47, name: 'كبار مشتركين' }
+            ],
+            unitStates: unitStates.length ? unitStates : [
+                { id: 401, name: 'مالك' },
+                { id: 402, name: 'ايجار جديد' },
+                { id: 403, name: 'ايجار قديم' }
+            ],
+            verificationTypes: verificationTypes.length ? verificationTypes : [
+                { id: 404, name: 'موثق' },
+                { id: 405, name: 'غير موثق' }
+            ],
+            paymentTypes: paymentTypes.length ? paymentTypes : [
+                { id: 37, name: 'نقدى' },
+                { id: 38, name: 'شيك' },
+                { id: 39, name: 'مديونية' },
+                { id: 40, name: 'اذن دفع الكترونى' },
+                { id: 41, name: 'مدفوعات وزراة المالية' },
+                { id: 42, name: 'مقصة البترول' },
+                { id: 103, name: 'فيزا' },
+                { id: 174, name: 'دفعه' },
+                { id: 205, name: 'دفع متعدد' }
+            ],
+            initialCapacityMethods: initialCapacityMethods.length ? initialCapacityMethods : [
+                { id: 134, name: 'كيلو وات ' },
+                { id: 135, name: 'امبير' },
+                { id: 136, name: 'حصان' }
+            ],
+            phaseTypes: phaseTypes.length ? phaseTypes : [
+                { id: 0, name: 'احادى' },
+                { id: 1, name: 'ثلاثى' },
+                { id: 2, name: 'ثلاثى غير مباشر' }
+            ],
+            meterCompanies: meterCompanies.length ? meterCompanies : [
+                { id: 6, name: 'جيزة باور' },
+                { id: 2, name: 'اسكرا' },
+                { id: 1, name: 'جلوبال' },
+                { id: 3, name: 'السويدي' },
+                { id: 4, name: 'المصرية' }
+            ],
+            meterNumberConfigures: meterNumberConfigures.length ? meterNumberConfigures : [
+                { id: 2, name: 'استرجاع الرقم الموجود في العداد' },
+                { id: 0, name: 'التأكد من صحة رقم العداد' }
+            ],
+            sectors,
+            commercialSectors,
+            activities,
+            transformers,
+            technicians,
+            bigRegionCodes
+        }
+    };
+}
+
+async function getCustomerFormCascadeLive(type, params = {}) {
+    try {
+        switch (String(type || '')) {
+            case 'publicAdmins': {
+                if (!params.sectorId) return { success: true, data: [] };
+                return await getPublicAdminsDropdownLive(params.sectorId);
+            }
+            case 'engineerCode': {
+                if (!params.publicAdministrationId) return { success: true, data: null };
+                const res = await apiMeedcoRequest('/publicAdministration/getItsEngineerCode/' + encodeURIComponent(params.publicAdministrationId), 'GET');
+                return { success: true, data: res?.data ?? null };
+            }
+            case 'subAdmins': {
+                const pubId = params.publicAdministrationId || params.pubId;
+                if (!pubId) return { success: true, data: [] };
+                if (params.customerTypeId) {
+                    const res = await apiMeedcoRequest(`/subAdministration/GetByPublicAdministrationIdAndCustomerTypeDropDown/${encodeURIComponent(pubId)}/${encodeURIComponent(params.customerTypeId)}`, 'GET');
+                    return { success: true, data: res?.data || [] };
+                }
+                return await getSubAdminsDropdownLive(pubId);
+            }
+            case 'autoCode': {
+                if (!params.subAdministrationId) return { success: true, data: null };
+                const res = await apiMeedcoRequest('/SubAdministration/GetAutoCode/' + encodeURIComponent(params.subAdministrationId), 'GET');
+                return { success: true, data: res?.data || null };
+            }
+            case 'regions': {
+                if (!params.subAdministrationId) return { success: true, data: [] };
+                return await getRegionsDropdownLive(params.subAdministrationId);
+            }
+            case 'regionCode': {
+                if (!params.regionId) return { success: true, data: null };
+                const res = await apiMeedcoRequest('/region/getItsCode/' + encodeURIComponent(params.regionId), 'GET');
+                return { success: true, data: res?.data ?? null };
+            }
+            case 'dailys': {
+                if (!params.regionId) return { success: true, data: [] };
+                return await getDailysDropdownLive(params.regionId);
+            }
+            case 'dailyCode': {
+                if (!params.dailyId) return { success: true, data: null };
+                const res = await apiMeedcoRequest('/daily/getItsCode/' + encodeURIComponent(params.dailyId), 'GET');
+                return { success: true, data: res?.data ?? null };
+            }
+            case 'activitiesByType': {
+                if (!params.customerTypeId) {
+                    const list = await fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000);
+                    return { success: true, data: list };
+                }
+                try {
+                    const res = await apiMeedcoRequest('/Activities/getDropDownByCustomerType', 'POST', { id: Number(params.customerTypeId), pageSize: 9999, pageNumber: 1, searchCriteria: '', filter: { searchCriteria: '' } });
+                    const list = _extractDropdownList(res);
+                    if (list.length > 0) return { success: true, data: list };
+                } catch (_) {}
+                const fallback = await fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000);
+                return { success: true, data: fallback };
+            }
+            case 'placeDescs': {
+                if (!params.activityId) return { success: true, data: [] };
+                return await getPlaceDescsDropdownLive(params.activityId);
+            }
+            case 'cleaningFee': {
+                if (!params.placeDescriptionId) return { success: true, data: null };
+                const res = await apiMeedcoRequest('/placeDescription/GetCleaningFee/' + encodeURIComponent(params.placeDescriptionId), 'GET');
+                return { success: true, data: res?.data ?? null };
+            }
+            case 'purposesOfUse': {
+                if (!params.commercialSectorId) return { success: true, data: [] };
+                const res = await apiMeedcoRequest('/PurposesOfUse/getDropDown/' + encodeURIComponent(params.commercialSectorId), 'GET');
+                return { success: true, data: res?.data || [] };
+            }
+            case 'meters': {
+                if (params.singleOrTripple !== undefined && params.singleOrTripple !== null && params.singleOrTripple !== '' && params.meterCompanyId) {
+                    const res = await apiMeedcoRequest('/Meter/GetBySingleOrTrippleType/', 'POST', {
+                        singleOrTripple: Number(params.singleOrTripple),
+                        meterCompanyId: String(params.meterCompanyId)
+                    });
+                    return { success: true, data: res?.data || [] };
+                }
+                if (params.meterCompanyId) {
+                    const res = await apiMeedcoRequest('/Meter/GetMeterByMeterCompany/' + encodeURIComponent(params.meterCompanyId), 'GET');
+                    return { success: true, data: res?.data || [] };
+                }
+                return { success: true, data: [] };
+            }
+            case 'maxCurrent': {
+                if (!params.meterId) return { success: true, data: null };
+                const res = await apiMeedcoRequest('/Meter/getMaxCurrent/' + encodeURIComponent(params.meterId), 'GET');
+                return { success: true, data: res?.data ?? null };
+            }
+            case 'initialCharge': {
+                if (!params.meterId || !params.activityId || !params.subscribtionTypeId) return { success: true, data: { value: 0, isAddInitialCharge: false } };
+                const res = await apiMeedcoRequest('/MeterPrice/GetMeterInitialCharge/', 'POST', {
+                    MeterTypeId: String(params.meterId),
+                    ActivityId: String(params.activityId),
+                    SubscriptionTypeId: Number(params.subscribtionTypeId)
+                });
+                return { success: true, data: res?.data || { value: 0, isAddInitialCharge: false }, status: res?.status };
+            }
+            case 'technicianDetail': {
+                if (!params.techcianId) return { success: true, data: null };
+                try {
+                    const res = await apiMeedcoRequest('/Technicians/GetById/' + encodeURIComponent(params.techcianId), 'GET');
+                    if (res && res.data) return { success: true, data: res.data };
+                } catch (_) {}
+                const techs = await fetchDropdownCached('technicians', '/Technicians/getDropDown', 'GET', null, 60000);
+                const found = techs.find(t => String(t.id) === String(params.techcianId));
+                return { success: true, data: found || null };
+            }
+            default:
+                return { success: false, message: 'نوع التدرج غير معروف: ' + type, data: [] };
+        }
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر تحميل القائمة المتدرجة', data: [] };
+    }
+}
+
+async function validateCustomerFieldLive(type, params = {}) {
+    try {
+        switch (String(type || '')) {
+            case 'contract': {
+                const subId = encodeURIComponent(params.subAdministrationId || '');
+                const num = encodeURIComponent(params.contractNumber || '');
+                const yr = encodeURIComponent(params.contractYear || new Date().getFullYear());
+                if (!subId || !num) return { success: true, valid: true, data: true };
+                const res = await apiMeedcoRequest(`/Customer/CheckContractNumber/${subId}/${num}/${yr}`, 'GET');
+                return { success: true, valid: Boolean(res?.data), data: res?.data, message: res?.data ? 'رقم التعاقد متاح' : (res?.message || 'رقم التعاقد مكرر') };
+            }
+            case 'unitNationalId': {
+                const res = await apiMeedcoRequest('/Customer/CheckUnitNationalId', 'POST', {
+                    customerId: params.customerId || null,
+                    unitNationalId: String(params.unitNationalId || '').trim()
+                });
+                return { success: true, valid: Boolean(res?.data), data: res?.data, message: res?.data ? 'الرقم القومي العقاري متاح' : (res?.message || 'الرقم القومي العقاري مكرر') };
+            }
+            case 'nationalId': {
+                const res = await apiMeedcoRequest('/Customer/CheckDuplicatedNationalId', 'POST', {
+                    id: params.id || '00000000-0000-0000-0000-000000000000',
+                    value: String(params.value || '').trim(),
+                    flag: Number(params.flag || 0)
+                });
+                return { success: true, valid: res?.status === 200 || Boolean(res?.data), data: res?.data, message: res?.message || '' };
+            }
+            case 'meterNumber': {
+                const payload = {
+                    meterNumber: String(params.meterNumber || '').trim(),
+                    meterCompanyId: params.meterCompanyId ? String(params.meterCompanyId) : null
+                };
+                const res = await apiMeedcoRequest('/Customer/CheckMeterNumberWithCompanyDuplicate', 'POST', payload);
+                return { success: true, valid: Boolean(res?.data !== false && res?.status !== 400 && res?.status !== 409), data: res?.data, message: res?.message || '' };
+            }
+            case 'stolenMeter': {
+                const res = await apiMeedcoRequest('/Customer/CheckStolenMeterIsReplaced/' + encodeURIComponent(params.meterNumber || ''), 'GET');
+                return { success: true, valid: Boolean(res?.data), data: res?.data, message: res?.message || '' };
+            }
+            case 'receipt': {
+                const res = await apiMeedcoRequest('/Customer/CheckReciebtNumber/' + encodeURIComponent(params.receiptNumber || ''), 'GET');
+                return { success: true, valid: Boolean(res?.data !== false), data: res?.data, message: res?.message || '' };
+            }
+            default:
+                return { success: false, message: 'نوع الفحص غير معروف' };
+        }
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر التحقق من الحقل' };
+    }
+}
+
+async function createPrimaryCustomerLive(payload) {
+    if (!payload || !payload.name) {
+        return { success: false, message: 'بيانات المشترك غير مكتملة' };
+    }
+    try {
+        const res = await apiMeedcoRequest('/Customer/Add', 'POST', payload, false, 20000);
+        const ok = res && (res.status === 201 || res.status === 200 || (res.data && res.data.id));
+        return {
+            success: Boolean(ok),
+            status: res?.status,
+            message: res?.message || (ok ? 'تم حفظ المشترك بنجاح' : 'حدث خطأ أثناء حفظ المشترك'),
+            data: res?.data || null
+        };
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر الاتصال بالنظام الرئيسي لحفظ المشترك' };
+    }
+}
+
+async function addPrimaryBulkProjectLive(payload) {
+    if (!payload || !payload.name) {
+        return { success: false, message: 'بيانات المشروع غير مكتملة' };
+    }
+    try {
+        const res = await apiMeedcoRequest('/Customer/AddBulk', 'POST', payload, false, 30000);
+        const ok = res && (res.status === 201 || res.status === 200);
+        return {
+            success: Boolean(ok),
+            status: res?.status,
+            message: res?.message || (ok ? 'تم حفظ بيانات المشروع بنجاح' : 'تعذر حفظ بيانات المشروع'),
+            data: res?.data || null
+        };
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر الاتصال بالنظام لحفظ المشروع' };
+    }
+}
+
+async function addPrimaryFixedAssayLive(payload) {
+    if (!payload || !payload.name) {
+        return { success: false, message: 'بيانات تثبيت المقايسة غير مكتملة' };
+    }
+    try {
+        const res = await apiMeedcoRequest('/Customer/AddFixedAssay', 'POST', payload, false, 30000);
+        const ok = res && (res.status === 201 || res.status === 200);
+        return {
+            success: Boolean(ok),
+            status: res?.status,
+            message: res?.message || (ok ? 'تم حفظ تثبيت المقايسة بنجاح' : 'تعذر حفظ تثبيت المقايسة'),
+            data: res?.data || null
+        };
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر الاتصال بالنظام لحفظ المقايسة' };
+    }
+}
+
+async function getCustomerContractPDFLive(id) {
+    if (!id) return { success: false, message: 'معرف المشترك مطلوب' };
+    return fetchMeedcoPdfBinary(
+        '/CustomersReports/CustomerContractPDF/' + encodeURIComponent(id),
+        'فشل استخراج نموذج العقد من المنظومة'
+    );
+}
+
+async function getExchangeCustomerOrderPDFLive(payload = {}) {
+    if (!payload || !payload.customerId) return { success: false, message: 'معرف المشترك مطلوب' };
+    try {
+        const token = await ensureValidSession();
+        const url = `${MEEDCO_CONFIG.apiUrl}/MeterReports/ExchangeCustomerOrderPDF`;
+        const resp = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+                customerId: payload.customerId,
+                accountNumber: payload.accountNumber || null,
+                customerName: payload.customerName || '',
+                customerNumber: payload.customerNumber || '',
+                dailyCode: payload.dailyCode || null,
+                fromDate: payload.fromDate || null,
+                publicAdminId: payload.publicAdminId || null,
+                subAccountNumber: payload.subAccountNumber || null,
+                sectorId: payload.sectorId || null,
+                toDate: payload.toDate || null,
+                provinceId: payload.provinceId || null
+            })
+        });
+        if (!resp.ok) {
+            return { success: false, message: `فشل استخراج أذون صرف العدادات (${resp.status})` };
+        }
+        const ab = await resp.arrayBuffer();
+        const buf = Buffer.from(ab);
+        return { success: true, buffer: buf };
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر استخراج أذون صرف العدادات' };
+    }
+}
+
+async function prepareIssueInitialCardLive(customerId) {
+    if (!customerId) return { success: false, message: 'معرف المشترك مطلوب' };
+    try {
+        const [statusRes, editRes, technicians, meterCompanies, meterNumberConfigures] = await Promise.all([
+            apiMeedcoRequest('/Customer/CheckCustomerStatus', 'POST', {
+                customerId,
+                permission: 'Elec.Permissions.CustomerActions.IssueCard'
+            }),
+            apiMeedcoRequest('/Customer/GetByIdForEdit/' + encodeURIComponent(customerId), 'GET'),
+            fetchDropdownCached('technicians', '/Technicians/getDropDown', 'GET', null, 30000),
+            fetchDropdownCached('meterCompanies', '/MeterCompany/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000),
+            fetchDropdownCached('meterNumberConfigures', '/Meter/GetMeterNumberConfigureDropDown', 'GET', null, 180000)
+        ]);
+        const cust = editRes?.data || null;
+        if (!cust) {
+            return { success: false, message: editRes?.message || 'تعذر استرجاع بيانات المشترك لإنشاء كارت الشحنة المبدئية' };
+        }
+        let meters = [];
+        if (cust.meterCompanyId) {
+            const mRes = await getCustomerFormCascadeLive('meters', {
+                singleOrTripple: cust.meterSingleOrTripple ?? cust.singleOrTrippleId,
+                meterCompanyId: cust.meterCompanyId
+            });
+            meters = mRes?.data || [];
+        }
+        return {
+            success: true,
+            canIssue: Boolean(statusRes?.data !== false),
+            statusMessage: statusRes?.message || '',
+            customer: cust,
+            technicians,
+            meterCompanies: meterCompanies.length ? meterCompanies : [
+                { id: 6, name: 'جيزة باور' },
+                { id: 2, name: 'اسكرا' },
+                { id: 1, name: 'جلوبال' },
+                { id: 3, name: 'السويدي' },
+                { id: 4, name: 'المصرية' }
+            ],
+            meterNumberConfigures: meterNumberConfigures.length ? meterNumberConfigures : [
+                { id: 2, name: 'استرجاع الرقم الموجود في العداد' },
+                { id: 0, name: 'التأكد من صحة رقم العداد' }
+            ],
+            meters
+        };
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر تجهيز شاشة كارت الشحنة المبدئية' };
+    }
+}
+
+async function issueInitialChargeCardLive(params = {}) {
+    const custId = params.id || params.customerId;
+    if (!custId) return { success: false, message: 'معرف المشترك مطلوب' };
+    if (!params.techcianId) return { success: false, message: 'يجب اختيار الفني أولا' };
+    if (!params.meterId) return { success: false, message: 'يجب اختيار نوع/طراز العداد أولا' };
+
+    try {
+        // 1. Detect smart card on reader
+        const detectRes = await detectCardOnlyLive();
+        if (!detectRes || !detectRes.success) {
+            return { success: false, message: detectRes?.message || 'النظام غير قادر على اكتشاف الكارت، تأكد من وضع الكارت بالصورة الصحيحة' };
+        }
+        const detected = detectRes.detected || detectRes.data || detectRes;
+        const genType = detected.generation_type || 'g1';
+        const cardType = detected.card_type || 'client';
+        if (genType !== 'generic' && genType !== 'native' && cardType !== 'client') {
+            return { success: false, message: 'يجب إدخال كارت من نوع مشترك فقط' };
+        }
+
+        // 2. If ElSewedy native card, read card UUID first
+        let readUUID = params.uuid || null;
+        if (genType === 'native' && !readUUID) {
+            const readRes = await readCustomerCardLive(20);
+            if (readRes && readRes.success && readRes.uuid) {
+                readUUID = readRes.uuid;
+            }
+        }
+
+        const writeParam = {
+            id: custId,
+            generationType: genType,
+            meterNumberConfigre: Number(params.meterNumberConfigre ?? 2),
+            techcianId: String(params.techcianId),
+            meterId: String(params.meterId),
+            meterNumber: (Number(params.meterNumberConfigre) === 0 || Number(params.meterNumberConfigre) === 1) ? String(params.meterNumber || '').trim() : null,
+            uuid: readUUID
+        };
+
+        // 3. Call backend WriteNewCustomerAccount
+        const res = await apiMeedcoRequest('/CustomerMeterTransaction/WriteNewCustomerAccount', 'POST', writeParam, false, 20000);
+        if (!res || (res.status !== 202 && res.status !== 200 && res.status !== 201)) {
+            return { success: false, message: res?.message || 'تعذر إنشاء كارت الشحنة المبدئية من النظام' };
+        }
+
+        const rawUuids = String(res?.data?.uuid || '').split(',').filter(Boolean);
+        const chargeId = res?.data?.chargeId || '';
+
+        if (!chargeId && (genType === 'g1' || genType === 'generic' || genType === 'g0')) {
+            if (rawUuids.length === 0) {
+                return { success: false, message: 'لم يرد معرّف عملية للكتابة على الكارت' };
+            }
+            const writeSeq = await executeReplacementUuidSequence({
+                opUuids: rawUuids,
+                genType,
+                params: { ...writeParam, isInitalize: 1 },
+                chargeId: '',
+                rollbackOnFail: true
+            });
+            if (!writeSeq || !writeSeq.success) {
+                return { success: false, message: writeSeq?.message || 'أعد المحاولة مرة أخرى أثناء الكتابة على الكارت' };
+            }
+        } else if (rawUuids.length > 0 && chargeId) {
+            const ucsWrite = await executeUcsCardWrite(rawUuids[0], genType, { skipPerso: true });
+            if (!ucsWrite || !ucsWrite.success) {
+                await rollbackTransactionLive({ ...writeParam, isInitalize: 1 }, rawUuids[0], chargeId).catch(() => {});
+                return { success: false, message: ucsWrite?.message || 'تعذرت الكتابة على الشريحة، أعد المحاولة مرة أخرى' };
+            }
+        }
+
+        // 4. Confirm technician card count decrement
+        try {
+            await apiMeedcoRequest('/Technicians/confirmTechnicianCardCount', 'POST', { id: String(params.techcianId) });
+        } catch (_) {}
+
+        return {
+            success: true,
+            message: 'تمت إنشاء كارت الشحنة المبدئية بنجاح',
+            data: res.data || {}
+        };
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر إنشاء كارت الشحنة المبدئية' };
     }
 }
 
@@ -6444,6 +7033,17 @@ module.exports = {
     getDailysDropdownLive,
     getCustomerTypesDropdownLive,
     getPlaceDescsDropdownLive,
+    getCustomerFiltersInitLive,
+    getCustomerFormInitLive,
+    getCustomerFormCascadeLive,
+    validateCustomerFieldLive,
+    createPrimaryCustomerLive,
+    addPrimaryBulkProjectLive,
+    addPrimaryFixedAssayLive,
+    getCustomerContractPDFLive,
+    getExchangeCustomerOrderPDFLive,
+    prepareIssueInitialCardLive,
+    issueInitialChargeCardLive,
     loadStaffRolesStore,
     saveStaffRolesStore,
     getMeedcoUsersRolesBootstrapLive,

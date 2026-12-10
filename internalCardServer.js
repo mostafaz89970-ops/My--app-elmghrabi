@@ -703,6 +703,47 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            // 7.6 Customer Contract PDF (العقد)
+            if (pathname === '/api/customer/contract-pdf') {
+                const body = await getBody();
+                const targetId = url.searchParams.get('id') || url.searchParams.get('customerId') || body.id || body.customerId;
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getCustomerContractPDFLive(targetId);
+                if (result && result.success && result.buffer) {
+                    res.writeHead(200, {
+                        'Content-Type': 'application/pdf',
+                        'Content-Disposition': 'inline; filename="customer-contract-' + (targetId || 'doc') + '.pdf"',
+                        'Content-Length': result.buffer.length,
+                        'Access-Control-Allow-Origin': '*'
+                    });
+                    res.end(result.buffer);
+                    return;
+                }
+                res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+                res.end(JSON.stringify(result || { success: false, message: 'فشل استخراج نموذج العقد' }));
+                return;
+            }
+
+            // 7.7 Exchange Customer Order PDF (أذون صرف العدادات)
+            if (pathname === '/api/customer/exchange-order-pdf') {
+                const body = await getBody();
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getExchangeCustomerOrderPDFLive(body || {});
+                if (result && result.success && result.buffer) {
+                    res.writeHead(200, {
+                        'Content-Type': 'application/pdf',
+                        'Content-Disposition': 'inline; filename="exchange-order.pdf"',
+                        'Content-Length': result.buffer.length,
+                        'Access-Control-Allow-Origin': '*'
+                    });
+                    res.end(result.buffer);
+                    return;
+                }
+                res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+                res.end(JSON.stringify(result || { success: false, message: 'فشل استخراج أذون صرف العدادات' }));
+                return;
+            }
+
             // 7.1 Search Customer by Chassis / Code
             if (pathname === '/api/customer/search' || pathname === '/api/customer-search') {
                 const term = url.searchParams.get('term') || url.searchParams.get('q');
@@ -1181,7 +1222,9 @@ function startInternalServer(port = 5002) {
             }
 
             if (pathname === '/api/customers-dropdown/types') {
-                const result = await nativeEngine.getCustomerTypesDropdown();
+                const flag = url.searchParams.get('flag') || '1';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getCustomerTypesDropdownLive(Number(flag));
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
                 return;
@@ -1191,6 +1234,93 @@ function startInternalServer(port = 5002) {
                 const actId = pathname.replace('/api/customers-dropdown/places/', '');
                 const result = await nativeEngine.getPlaceDescsDropdown(actId);
                 res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            // 11.1 Unified Customer Filters & Form Initialization + Cascading Lookups + Validation
+            if (pathname === '/api/customers-dropdown/all-filters') {
+                const force = url.searchParams.get('force') === '1';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getCustomerFiltersInitLive(force);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customers-dropdown/form-init') {
+                const force = url.searchParams.get('force') === '1';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getCustomerFormInitLive(force);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customers-dropdown/form-cascade') {
+                const body = req.method === 'POST' ? await getBody() : {};
+                const type = url.searchParams.get('type') || body.type;
+                const params = Object.assign({}, Object.fromEntries(url.searchParams.entries()), body.params || body);
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getCustomerFormCascadeLive(type, params);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customers-dropdown/validate') {
+                const body = await getBody();
+                const type = url.searchParams.get('type') || body.type;
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.validateCustomerFieldLive(type, body.params || body);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            // 11.2 Primary Customer Workflows: Add Single, Add Bulk Project, Add Fixed Assay, Issue Initial Charge Card
+            if (pathname === '/api/customer/create-primary' && req.method === 'POST') {
+                const body = await getBody();
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.createPrimaryCustomerLive(body);
+                res.writeHead(result.success ? 200 : 400);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer/create-bulk' && req.method === 'POST') {
+                const body = await getBody();
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.addPrimaryBulkProjectLive(body);
+                res.writeHead(result.success ? 200 : 400);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer/create-fixed-assay' && req.method === 'POST') {
+                const body = await getBody();
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.addPrimaryFixedAssayLive(body);
+                res.writeHead(result.success ? 200 : 400);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer/issue-initial-card/prepare') {
+                const body = req.method === 'POST' ? await getBody() : {};
+                const custId = url.searchParams.get('id') || url.searchParams.get('customerId') || body.id || body.customerId;
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.prepareIssueInitialCardLive(custId);
+                res.writeHead(result.success ? 200 : 400);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer/issue-initial-card/execute' && req.method === 'POST') {
+                const body = await getBody();
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.issueInitialChargeCardLive(body);
+                res.writeHead(result.success ? 200 : 400);
                 res.end(JSON.stringify(result));
                 return;
             }
