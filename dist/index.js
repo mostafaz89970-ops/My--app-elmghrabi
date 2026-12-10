@@ -23923,14 +23923,14 @@ const openCustomerOperationModal = (action, customer) => {
         }
         case 'update-meter-sequence': {
             titleEl.textContent = 'تحديث مسلسل العداد (مطابق للمنظومة الأساسية)';
-            const accRef = customer.accountNumberReferenceCustomer || customer.accountRefrence || '526/10/55/4456/0/3';
+            const accRef = customer.accountNumberReferenceCustomer || customer.accountRefrence || '';
             const parts = String(accRef).split(/[/\-]/);
-            const pAdmin = parts[0] || '526';
-            const pRegion = parts[1] || '10';
-            const pDaily = parts[2] || '55';
-            const pAcc = parts[3] || '4456';
+            const pAdmin = parts[0] || '';
+            const pRegion = parts[1] || '';
+            const pDaily = parts[2] || '';
+            const pAcc = parts[3] || '';
             const pSub = parts[4] || '0';
-            const pType = parts[5] || '3';
+            const pType = parts[5] || '';
             contentEl.innerHTML = `
 
                     <div style="display: flex; flex-direction: column; gap: 18px; text-align: right; direction: rtl;">
@@ -24935,7 +24935,7 @@ const openCustomerOperationModal = (action, customer) => {
             titleEl.textContent = 'كشف الحساب - ';
             if (printBtn)
                 printBtn.style.display = 'inline-flex';
-            const accRef = customer.accountNumberReferenceCustomer || customer.accountRefrence || '526/10/55/4456/0/3';
+            const accRef = customer.accountNumberReferenceCustomer || customer.accountRefrence || '-';
             contentEl.innerHTML = `
 
                     <div style="display: flex; flex-direction: column; gap: 18px; text-align: right; direction: rtl;">
@@ -45286,26 +45286,35 @@ const setupEventListeners = () => {
         }
     };
     window.__openExchangeOrderPdf = (customerId) => openPdfFromPost('http://127.0.0.1:5002/api/customer/exchange-order-pdf', { customerId });
-    const updateAddCustomerAccountRef = () => {
-        var _a, _b, _c, _d, _e, _f, _g;
+    const getAccountParts = () => {
+        var _a, _b, _c, _d;
         const custType = Number(((_a = document.getElementById('add-cust-type')) === null || _a === void 0 ? void 0 : _a.value) || 46);
-        const subType = Number(((_b = document.getElementById('add-cust-sub-type')) === null || _b === void 0 ? void 0 : _b.value) || 49);
-        const accNum = ((_c = document.getElementById('add-cust-acc-num')) === null || _c === void 0 ? void 0 : _c.value.trim()) || '';
-        const subAcc = ((_d = document.getElementById('add-cust-sub-acc')) === null || _d === void 0 ? void 0 : _d.value.trim()) || '0';
-        const bigReg = ((_e = document.getElementById('add-cust-big-region')) === null || _e === void 0 ? void 0 : _e.value) || '';
-        const contractNo = ((_f = document.getElementById('add-cust-contract-no')) === null || _f === void 0 ? void 0 : _f.value.trim()) || '';
-        const contractYr = ((_g = document.getElementById('add-cust-contract-year')) === null || _g === void 0 ? void 0 : _g.value.trim()) || String(new Date().getFullYear());
-        const regionCode = custType === 47 ? (bigReg || addCustRegionCode || '0') : (addCustRegionCode || '0');
+        const accNum = ((_b = document.getElementById('add-cust-acc-num')) === null || _b === void 0 ? void 0 : _b.value.trim()) || '';
+        const subAcc = ((_c = document.getElementById('add-cust-sub-acc')) === null || _c === void 0 ? void 0 : _c.value.trim()) || '0';
+        const bigReg = ((_d = document.getElementById('add-cust-big-region')) === null || _d === void 0 ? void 0 : _d.value) || '';
+        const pubAdminCode = addCustSubCode || addCustEngCode || '';
+        const regionCode = custType === 47 ? (bigReg || addCustRegionCode || '') : (addCustRegionCode || '');
+        const dailyCode = addCustDailyCode || '';
+        const activityCode = addCustActivityCode || '';
+        // Exact Primary um.getAccountNumber() concatenation & GET_BY_ID_FOR_EDIT formatted reference
+        const accountNumberId = `${pubAdminCode}${regionCode}${dailyCode}${accNum}${subAcc}${activityCode}`;
+        const formatted = [pubAdminCode, regionCode, dailyCode, accNum, subAcc, activityCode].filter(v => v !== '').join('/');
+        return { custType, pubAdminCode, regionCode, dailyCode, accNum, subAcc, activityCode, accountNumberId, formatted };
+    };
+    const updateAddCustomerAccountRef = () => {
+        var _a, _b, _c;
+        const subType = Number(((_a = document.getElementById('add-cust-sub-type')) === null || _a === void 0 ? void 0 : _a.value) || 49);
+        const contractNo = ((_b = document.getElementById('add-cust-contract-no')) === null || _b === void 0 ? void 0 : _b.value.trim()) || '';
+        const contractYr = ((_c = document.getElementById('add-cust-contract-year')) === null || _c === void 0 ? void 0 : _c.value.trim()) || String(new Date().getFullYear());
+        const p = getAccountParts();
         const refEl = document.getElementById('add-cust-account-ref');
         if (refEl) {
-            const parts = [addCustEngCode || addCustSubCode || '526', regionCode, addCustDailyCode || '0', addCustActivityCode || '0', accNum || '0', subAcc || '0'];
-            refEl.value = parts.join('/');
+            refEl.value = p.formatted || '-';
         }
         if (CODY_SUBSCRIPTION_IDS.includes(subType)) {
             const nameInp = document.getElementById('add-cust-name');
             if (nameInp) {
-                // Exact Primary formula from um.getCodyAccountNumber()
-                const prefixCode = custType === 47 ? (addCustSubCode || addCustEngCode || '') : (addCustEngCode || addCustSubCode || '');
+                const prefixCode = p.custType === 47 ? (addCustSubCode || addCustEngCode || '') : (addCustEngCode || addCustSubCode || '');
                 const codyAuto = `${prefixCode}${contractYr}${contractNo}`;
                 if (codyAuto) {
                     nameInp.value = codyAuto;
@@ -45522,13 +45531,20 @@ const setupEventListeners = () => {
         (_e = document.getElementById('add-cust-activity')) === null || _e === void 0 ? void 0 : _e.addEventListener('change', async (e) => {
             var _a, _b;
             const sel = e.target;
-            addCustActivityCode = ((_b = (_a = sel.selectedOptions) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.getAttribute('data-code')) || sel.value || '';
+            addCustActivityCode = ((_b = (_a = sel.selectedOptions) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.getAttribute('data-code')) || '';
             updateAddCustomerAccountRef();
             const placeEl = document.getElementById('add-cust-place-desc');
             cmPopulateSelect(placeEl, [], 'اختر وصف المكان ...');
             if (!sel.value)
                 return;
-            const places = await cmCascadeRequest('placeDescs', { activityId: sel.value });
+            const [places, actInfo] = await Promise.all([
+                cmCascadeRequest('placeDescs', { activityId: sel.value }),
+                cmCascadeRequest('activityCode', { activityId: sel.value })
+            ]);
+            if (actInfo && !Array.isArray(actInfo) && actInfo.code != null) {
+                addCustActivityCode = String(actInfo.code);
+                updateAddCustomerAccountRef();
+            }
             cmPopulateSelect(placeEl, places, 'اختر وصف المكان ...');
             refreshSingleMeterInitialCharge();
         });
@@ -45587,7 +45603,7 @@ const setupEventListeners = () => {
     };
     // Open Add Customer Modal (customer/add)
     (_90 = document.getElementById('btn-cm-add-customer')) === null || _90 === void 0 ? void 0 : _90.addEventListener('click', async () => {
-        var _a, _b, _c, _d;
+        var _a, _b, _c, _d, _e, _f;
         const modal = document.getElementById('modal-add-customer');
         if (!modal)
             return;
@@ -45599,15 +45615,19 @@ const setupEventListeners = () => {
         if (yrInp)
             yrInp.value = String(new Date().getFullYear());
         const init = await ensureCustomerFormInit(true);
+        const nextCodePreviewEl = document.getElementById('add-cust-next-code-preview');
+        if (nextCodePreviewEl) {
+            nextCodePreviewEl.value = ((_a = init.sequencePreview) === null || _a === void 0 ? void 0 : _a.nextCode) || ((_b = init.sequencePreview) === null || _b === void 0 ? void 0 : _b.latestCode) || 'تلقائي من المنظومة';
+        }
         cmPopulateSelect(document.getElementById('add-cust-sub-type'), init.subscribtionTypes || [], '', '49');
-        cmPopulateSelect(document.getElementById('add-cust-type'), init.customerTypes || [], '', String(((_a = init.authDefaults) === null || _a === void 0 ? void 0 : _a.defaultCustomerTypeId) || 46));
+        cmPopulateSelect(document.getElementById('add-cust-type'), init.customerTypes || [], '', String(((_c = init.authDefaults) === null || _c === void 0 ? void 0 : _c.defaultCustomerTypeId) || 46));
         cmPopulateSelect(document.getElementById('add-cust-unit-status'), init.unitStates || [], '', '401');
         cmPopulateSelect(document.getElementById('add-cust-auth-type'), init.verificationTypes || [], '', '404');
-        cmPopulateSelect(document.getElementById('add-cust-sector'), init.sectors || [], 'اختر القطاع ...', ((_b = init.authProfile) === null || _b === void 0 ? void 0 : _b.sectorId) || undefined);
+        cmPopulateSelect(document.getElementById('add-cust-sector'), init.sectors || [], 'اختر القطاع ...', ((_d = init.authProfile) === null || _d === void 0 ? void 0 : _d.sectorId) || undefined);
         cmPopulateSelect(document.getElementById('add-cust-comm-sector'), init.commercialSectors || [], 'اختر القطاع التجارى ...');
         cmPopulateSelect(document.getElementById('add-cust-big-region'), init.bigRegionCodes || [], 'اختر المنطقة ...');
         cmPopulateSelect(document.getElementById('add-cust-activity'), init.activities || [], 'اختر النشاط ...');
-        cmPopulateSelect(document.getElementById('add-cust-transformer'), init.transformers || [], 'اختر المحول ...', ((_d = (_c = init.transformers) === null || _c === void 0 ? void 0 : _c[0]) === null || _d === void 0 ? void 0 : _d.id) || undefined);
+        cmPopulateSelect(document.getElementById('add-cust-transformer'), init.transformers || [], 'اختر المحول ...', ((_f = (_e = init.transformers) === null || _e === void 0 ? void 0 : _e[0]) === null || _f === void 0 ? void 0 : _f.id) || undefined);
         cmPopulateSelect(document.getElementById('add-cust-meter-company'), init.meterCompanies || [], 'اختر الشركة ...');
         cmPopulateSelect(document.getElementById('add-cust-phase'), init.phaseTypes || [], 'اختر نوع العداد ...', '0');
         cmPopulateSelect(document.getElementById('add-cust-cap-method'), init.initialCapacityMethods || [], '', '135');
@@ -46069,7 +46089,7 @@ const setupEventListeners = () => {
     });
     // Save New Customer -> Primary /Customer/Add + Local Mirror + After-Save Modal
     (_101 = document.getElementById('btn-save-new-customer')) === null || _101 === void 0 ? void 0 : _101.addEventListener('click', async () => {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31;
         const name = (_a = document.getElementById('add-cust-name')) === null || _a === void 0 ? void 0 : _a.value.trim();
         const subTypeId = Number(((_b = document.getElementById('add-cust-sub-type')) === null || _b === void 0 ? void 0 : _b.value) || 49);
         const custTypeId = Number(((_c = document.getElementById('add-cust-type')) === null || _c === void 0 ? void 0 : _c.value) || 46);
@@ -46106,15 +46126,19 @@ const setupEventListeners = () => {
             showToast('من فضلك أدخل الرقم القومى (14 رقم) أو جواز السفر.', 'error');
             return;
         }
-        // Duplicate Checks before Create
-        const [cChk, uChk] = await Promise.all([
+        const accParts = getAccountParts();
+        // Duplicate Checks before Create (Contract + UnitNationalId + AccountNumber flag=3)
+        const [cChk, uChk, aChk] = await Promise.all([
             cmValidateRequest('contract', { subAdministrationId, contractNumber, contractYear }),
-            (bldNat && flatNat) ? cmValidateRequest('unitNationalId', { unitNationalId: ` ${bldNat}/${flatNat}/${unitRef || ''}` }) : Promise.resolve({ valid: true })
+            (bldNat && flatNat) ? cmValidateRequest('unitNationalId', { unitNationalId: ` ${bldNat}/${flatNat}/${unitRef || ''}` }) : Promise.resolve({ valid: true }),
+            accParts.accNum ? cmValidateRequest('accountNumber', { accountNumberId: accParts.accountNumberId }) : Promise.resolve({ valid: true })
         ]);
         if (cChk && cChk.valid === false)
             return showToast(cChk.message || 'رقم التعاقد مكرر', 'error');
         if (uChk && uChk.valid === false)
             return showToast(uChk.message || 'الرقم القومي العقاري مكرر', 'error');
+        if (aChk && aChk.valid === false)
+            return showToast(aChk.message || 'رقم الحساب مسجل مسبقاً لمشترك آخر', 'error');
         const isBig = custTypeId === 47;
         const primaryPayload = {
             name,
@@ -46153,16 +46177,22 @@ const setupEventListeners = () => {
             activityId,
             placeDescriptionId,
             transformerId: ((_22 = document.getElementById('add-cust-transformer')) === null || _22 === void 0 ? void 0 : _22.value) || null,
-            accountNumber: ((_23 = document.getElementById('add-cust-acc-num')) === null || _23 === void 0 ? void 0 : _23.value.trim()) || '0',
-            subAccountNumber: ((_24 = document.getElementById('add-cust-sub-acc')) === null || _24 === void 0 ? void 0 : _24.value.trim()) || '0',
+            accountNumberId: accParts.accountNumberId,
+            accountNumberPublicAdmin: accParts.pubAdminCode || null,
+            accountNumberRegion: accParts.regionCode || null,
+            accountNumberDaily: accParts.dailyCode || null,
+            accountNumberActivity: accParts.activityCode || null,
+            accountNumberAccount: accParts.accNum || '0',
+            accountNumberSubAccount: accParts.subAcc || '0',
+            subAdminEngineerCode: addCustEngCode || null,
             address,
-            street: ((_25 = document.getElementById('add-cust-street')) === null || _25 === void 0 ? void 0 : _25.value.trim()) || null,
-            buildingNumber: ((_26 = document.getElementById('add-cust-bld-no')) === null || _26 === void 0 ? void 0 : _26.value.trim()) || '1',
-            floorNumber: ((_27 = document.getElementById('add-cust-floor-no')) === null || _27 === void 0 ? void 0 : _27.value.trim()) || '1',
-            flateNumber: ((_28 = document.getElementById('add-cust-flat-no')) === null || _28 === void 0 ? void 0 : _28.value.trim()) || '1',
-            district: ((_29 = document.getElementById('add-cust-district')) === null || _29 === void 0 ? void 0 : _29.value.trim()) || null,
-            city: ((_30 = document.getElementById('add-cust-city')) === null || _30 === void 0 ? void 0 : _30.value.trim()) || null,
-            notes: ((_31 = document.getElementById('add-cust-notes')) === null || _31 === void 0 ? void 0 : _31.value.trim()) || '',
+            street: ((_23 = document.getElementById('add-cust-street')) === null || _23 === void 0 ? void 0 : _23.value.trim()) || null,
+            buildingNumber: ((_24 = document.getElementById('add-cust-bld-no')) === null || _24 === void 0 ? void 0 : _24.value.trim()) || '1',
+            floorNumber: ((_25 = document.getElementById('add-cust-floor-no')) === null || _25 === void 0 ? void 0 : _25.value.trim()) || '1',
+            flateNumber: ((_26 = document.getElementById('add-cust-flat-no')) === null || _26 === void 0 ? void 0 : _26.value.trim()) || '1',
+            district: ((_27 = document.getElementById('add-cust-district')) === null || _27 === void 0 ? void 0 : _27.value.trim()) || null,
+            city: ((_28 = document.getElementById('add-cust-city')) === null || _28 === void 0 ? void 0 : _28.value.trim()) || null,
+            notes: ((_29 = document.getElementById('add-cust-notes')) === null || _29 === void 0 ? void 0 : _29.value.trim()) || '',
             meterCompanyId,
             singleOrTrippleId,
             meterId,
@@ -46171,7 +46201,7 @@ const setupEventListeners = () => {
             initialCapacity,
             initialRechargeAmount,
             paymentTypeId,
-            paymentReceipt: ((_32 = document.getElementById('add-cust-payment-receipt')) === null || _32 === void 0 ? void 0 : _32.value.trim()) || null
+            paymentReceipt: ((_30 = document.getElementById('add-cust-payment-receipt')) === null || _30 === void 0 ? void 0 : _30.value.trim()) || null
         };
         showToast('جاري حفظ بيانات المشترك على المنظومة...');
         try {
@@ -46193,7 +46223,7 @@ const setupEventListeners = () => {
             setAfter('after-save-cust-name', saved.name || name);
             setAfter('after-save-cust-code', saved.code || '-');
             setAfter('after-save-contract-no', saved.contractNumber || contractNumber);
-            setAfter('after-save-code-no', saved.codeNumber || ((_33 = saved.customerMeter) === null || _33 === void 0 ? void 0 : _33.meterNumber) || meterNumber || '-');
+            setAfter('after-save-code-no', saved.codeNumber || ((_31 = saved.customerMeter) === null || _31 === void 0 ? void 0 : _31.meterNumber) || meterNumber || '-');
             const initVal = saved.initialRechargeAmount != null ? saved.initialRechargeAmount : initialRechargeAmount;
             setAfter('after-save-init-charge', `${initVal} ج.م`);
             const afterModal = document.getElementById('modal-customer-after-save');

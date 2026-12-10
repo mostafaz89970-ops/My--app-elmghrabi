@@ -36328,21 +36328,21 @@ const handlePrintJudicialControlDetails = () => {
 
                 titleEl.textContent = 'تحديث مسلسل العداد (مطابق للمنظومة الأساسية)';
 
-                const accRef = customer.accountNumberReferenceCustomer || customer.accountRefrence || '526/10/55/4456/0/3';
+                const accRef = customer.accountNumberReferenceCustomer || customer.accountRefrence || '';
 
                 const parts = String(accRef).split(/[/\-]/);
 
-                const pAdmin = parts[0] || '526';
+                const pAdmin = parts[0] || '';
 
-                const pRegion = parts[1] || '10';
+                const pRegion = parts[1] || '';
 
-                const pDaily = parts[2] || '55';
+                const pDaily = parts[2] || '';
 
-                const pAcc = parts[3] || '4456';
+                const pAcc = parts[3] || '';
 
                 const pSub = parts[4] || '0';
 
-                const pType = parts[5] || '3';
+                const pType = parts[5] || '';
 
 
 
@@ -37454,7 +37454,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 if (printBtn) printBtn.style.display = 'inline-flex';
 
-                const accRef = customer.accountNumberReferenceCustomer || customer.accountRefrence || '526/10/55/4456/0/3';
+                const accRef = customer.accountNumberReferenceCustomer || customer.accountRefrence || '-';
 
 
 
@@ -70121,25 +70121,34 @@ const setupOrgHierarchyEvents = () => {
         };
         (window as any).__openExchangeOrderPdf = (customerId: string) => openPdfFromPost('http://127.0.0.1:5002/api/customer/exchange-order-pdf', { customerId });
 
-        const updateAddCustomerAccountRef = () => {
+        const getAccountParts = () => {
             const custType = Number((document.getElementById('add-cust-type') as HTMLSelectElement)?.value || 46);
-            const subType = Number((document.getElementById('add-cust-sub-type') as HTMLSelectElement)?.value || 49);
             const accNum = (document.getElementById('add-cust-acc-num') as HTMLInputElement)?.value.trim() || '';
             const subAcc = (document.getElementById('add-cust-sub-acc') as HTMLInputElement)?.value.trim() || '0';
             const bigReg = (document.getElementById('add-cust-big-region') as HTMLSelectElement)?.value || '';
+            const pubAdminCode = addCustSubCode || addCustEngCode || '';
+            const regionCode = custType === 47 ? (bigReg || addCustRegionCode || '') : (addCustRegionCode || '');
+            const dailyCode = addCustDailyCode || '';
+            const activityCode = addCustActivityCode || '';
+            // Exact Primary um.getAccountNumber() concatenation & GET_BY_ID_FOR_EDIT formatted reference
+            const accountNumberId = `${pubAdminCode}${regionCode}${dailyCode}${accNum}${subAcc}${activityCode}`;
+            const formatted = [pubAdminCode, regionCode, dailyCode, accNum, subAcc, activityCode].filter(v => v !== '').join('/');
+            return { custType, pubAdminCode, regionCode, dailyCode, accNum, subAcc, activityCode, accountNumberId, formatted };
+        };
+
+        const updateAddCustomerAccountRef = () => {
+            const subType = Number((document.getElementById('add-cust-sub-type') as HTMLSelectElement)?.value || 49);
             const contractNo = (document.getElementById('add-cust-contract-no') as HTMLInputElement)?.value.trim() || '';
             const contractYr = (document.getElementById('add-cust-contract-year') as HTMLInputElement)?.value.trim() || String(new Date().getFullYear());
-            const regionCode = custType === 47 ? (bigReg || addCustRegionCode || '0') : (addCustRegionCode || '0');
+            const p = getAccountParts();
             const refEl = document.getElementById('add-cust-account-ref') as HTMLInputElement | null;
             if (refEl) {
-                const parts = [addCustEngCode || addCustSubCode || '526', regionCode, addCustDailyCode || '0', addCustActivityCode || '0', accNum || '0', subAcc || '0'];
-                refEl.value = parts.join('/');
+                refEl.value = p.formatted || '-';
             }
             if (CODY_SUBSCRIPTION_IDS.includes(subType)) {
                 const nameInp = document.getElementById('add-cust-name') as HTMLInputElement | null;
                 if (nameInp) {
-                    // Exact Primary formula from um.getCodyAccountNumber()
-                    const prefixCode = custType === 47 ? (addCustSubCode || addCustEngCode || '') : (addCustEngCode || addCustSubCode || '');
+                    const prefixCode = p.custType === 47 ? (addCustSubCode || addCustEngCode || '') : (addCustEngCode || addCustSubCode || '');
                     const codyAuto = `${prefixCode}${contractYr}${contractNo}`;
                     if (codyAuto) {
                         nameInp.value = codyAuto;
@@ -70344,12 +70353,19 @@ const setupOrgHierarchyEvents = () => {
 
             document.getElementById('add-cust-activity')?.addEventListener('change', async (e) => {
                 const sel = e.target as HTMLSelectElement;
-                addCustActivityCode = sel.selectedOptions?.[0]?.getAttribute('data-code') || sel.value || '';
+                addCustActivityCode = sel.selectedOptions?.[0]?.getAttribute('data-code') || '';
                 updateAddCustomerAccountRef();
                 const placeEl = document.getElementById('add-cust-place-desc') as HTMLSelectElement | null;
                 cmPopulateSelect(placeEl, [], 'اختر وصف المكان ...');
                 if (!sel.value) return;
-                const places = await cmCascadeRequest('placeDescs', { activityId: sel.value });
+                const [places, actInfo] = await Promise.all([
+                    cmCascadeRequest('placeDescs', { activityId: sel.value }),
+                    cmCascadeRequest('activityCode', { activityId: sel.value })
+                ]);
+                if (actInfo && !Array.isArray(actInfo) && actInfo.code != null) {
+                    addCustActivityCode = String(actInfo.code);
+                    updateAddCustomerAccountRef();
+                }
                 cmPopulateSelect(placeEl, places, 'اختر وصف المكان ...');
                 refreshSingleMeterInitialCharge();
             });
@@ -70412,6 +70428,10 @@ const setupOrgHierarchyEvents = () => {
             if (yrInp) yrInp.value = String(new Date().getFullYear());
 
             const init = await ensureCustomerFormInit(true);
+            const nextCodePreviewEl = document.getElementById('add-cust-next-code-preview') as HTMLInputElement | null;
+            if (nextCodePreviewEl) {
+                nextCodePreviewEl.value = init.sequencePreview?.nextCode || init.sequencePreview?.latestCode || 'تلقائي من المنظومة';
+            }
             cmPopulateSelect(document.getElementById('add-cust-sub-type') as HTMLSelectElement | null, init.subscribtionTypes || [], '', '49');
             cmPopulateSelect(document.getElementById('add-cust-type') as HTMLSelectElement | null, init.customerTypes || [], '', String(init.authDefaults?.defaultCustomerTypeId || 46));
             cmPopulateSelect(document.getElementById('add-cust-unit-status') as HTMLSelectElement | null, init.unitStates || [], '', '401');
@@ -70901,13 +70921,16 @@ const setupOrgHierarchyEvents = () => {
                 return;
             }
 
-            // Duplicate Checks before Create
-            const [cChk, uChk] = await Promise.all([
+            const accParts = getAccountParts();
+            // Duplicate Checks before Create (Contract + UnitNationalId + AccountNumber flag=3)
+            const [cChk, uChk, aChk] = await Promise.all([
                 cmValidateRequest('contract', { subAdministrationId, contractNumber, contractYear }),
-                (bldNat && flatNat) ? cmValidateRequest('unitNationalId', { unitNationalId: ` ${bldNat}/${flatNat}/${unitRef || ''}` }) : Promise.resolve({ valid: true })
+                (bldNat && flatNat) ? cmValidateRequest('unitNationalId', { unitNationalId: ` ${bldNat}/${flatNat}/${unitRef || ''}` }) : Promise.resolve({ valid: true }),
+                accParts.accNum ? cmValidateRequest('accountNumber', { accountNumberId: accParts.accountNumberId }) : Promise.resolve({ valid: true })
             ]);
             if (cChk && cChk.valid === false) return showToast(cChk.message || 'رقم التعاقد مكرر', 'error');
             if (uChk && uChk.valid === false) return showToast(uChk.message || 'الرقم القومي العقاري مكرر', 'error');
+            if (aChk && aChk.valid === false) return showToast(aChk.message || 'رقم الحساب مسجل مسبقاً لمشترك آخر', 'error');
 
             const isBig = custTypeId === 47;
             const primaryPayload = {
@@ -70947,8 +70970,14 @@ const setupOrgHierarchyEvents = () => {
                 activityId,
                 placeDescriptionId,
                 transformerId: (document.getElementById('add-cust-transformer') as HTMLSelectElement | null)?.value || null,
-                accountNumber: (document.getElementById('add-cust-acc-num') as HTMLInputElement | null)?.value.trim() || '0',
-                subAccountNumber: (document.getElementById('add-cust-sub-acc') as HTMLInputElement | null)?.value.trim() || '0',
+                accountNumberId: accParts.accountNumberId,
+                accountNumberPublicAdmin: accParts.pubAdminCode || null,
+                accountNumberRegion: accParts.regionCode || null,
+                accountNumberDaily: accParts.dailyCode || null,
+                accountNumberActivity: accParts.activityCode || null,
+                accountNumberAccount: accParts.accNum || '0',
+                accountNumberSubAccount: accParts.subAcc || '0',
+                subAdminEngineerCode: addCustEngCode || null,
                 address,
                 street: (document.getElementById('add-cust-street') as HTMLInputElement | null)?.value.trim() || null,
                 buildingNumber: (document.getElementById('add-cust-bld-no') as HTMLInputElement | null)?.value.trim() || '1',

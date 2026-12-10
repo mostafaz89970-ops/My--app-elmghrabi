@@ -4207,6 +4207,32 @@ async function getCustomerFiltersInitLive(force = true) {
     };
 }
 
+async function getNextCustomerSequencePreviewLive() {
+    await ensureValidSession().catch(() => {});
+    try {
+        const res = await getAllCustomersLive({
+            paginator: { page: 1, pageSize: 1 },
+            sorting: { column: 'code', direction: 'desc' },
+            filter: {}
+        });
+        const top = res?.items?.[0] || null;
+        const latestCode = top?.code ? String(top.code).trim() : '';
+        let nextCode = '';
+        if (latestCode && /^\d+$/.test(latestCode)) {
+            const nextNum = BigInt(latestCode) + 1n;
+            nextCode = String(nextNum).padStart(latestCode.length, '0');
+        }
+        return {
+            success: true,
+            latestCode,
+            nextCode,
+            latestContractNumber: top?.contractNumber ? String(top.contractNumber) : ''
+        };
+    } catch (err) {
+        return { success: false, latestCode: '', nextCode: '', message: err.message };
+    }
+}
+
 async function getCustomerFormInitLive(force = true) {
     await ensureValidSession().catch(() => {});
     const authProfile = getCurrentUserAuthProfileLive();
@@ -4229,7 +4255,8 @@ async function getCustomerFormInitLive(force = true) {
         technicians,
         publicAdminsRes,
         subAdminsRes,
-        engCodeRes
+        engCodeRes,
+        seqPreviewRes
     ] = await Promise.all([
         fetchDropdownCached('subscribtionTypes', '/BigList/GetCustomerSubscribtionTypeDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, force),
         getCustomerTypesDropdownLive(3),
@@ -4247,7 +4274,8 @@ async function getCustomerFormInitLive(force = true) {
         fetchDropdownCached('specificTechnicians', '/Technicians/getSpecificDropDown', 'GET', null, 0, force),
         authProfile.sectorId ? getCustomerFormCascadeLive('publicAdmins', { sectorId: authProfile.sectorId }) : Promise.resolve({ data: [] }),
         authProfile.publicAdministrationId ? getCustomerFormCascadeLive('subAdmins', { publicAdministrationId: authProfile.publicAdministrationId, customerTypeId: defaultCustomerTypeId }) : Promise.resolve({ data: [] }),
-        authProfile.publicAdministrationId ? getCustomerFormCascadeLive('engineerCode', { publicAdministrationId: authProfile.publicAdministrationId }) : Promise.resolve({ data: null })
+        authProfile.publicAdministrationId ? getCustomerFormCascadeLive('engineerCode', { publicAdministrationId: authProfile.publicAdministrationId }) : Promise.resolve({ data: null }),
+        getNextCustomerSequencePreviewLive().catch(() => ({ success: false, latestCode: '', nextCode: '' }))
     ]);
 
     let customerTypes = customerTypesRes?.data || [
@@ -4343,6 +4371,7 @@ async function getCustomerFormInitLive(force = true) {
             transformers,
             technicians,
             bigRegionCodes,
+            sequencePreview: seqPreviewRes || { latestCode: '', nextCode: '' },
             authProfile,
             authDefaults: {
                 defaultCustomerTypeId,
@@ -4413,6 +4442,18 @@ async function getCustomerFormCascadeLive(type, params = {}) {
                 } catch (_) {}
                 const fallback = await fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000);
                 return { success: true, data: fallback };
+            }
+            case 'activityCode': {
+                if (!params.activityId) return { success: true, data: null };
+                const res = await apiMeedcoRequest('/activities/Get/' + encodeURIComponent(params.activityId), 'GET');
+                return {
+                    success: true,
+                    data: res?.data ? {
+                        code: res.data.code ?? null,
+                        name: res.data.name || '',
+                        minCharge: res.data.minCharge ?? null
+                    } : null
+                };
             }
             case 'placeDescs': {
                 if (!params.activityId) return { success: true, data: [] };
@@ -4515,6 +4556,15 @@ async function validateCustomerFieldLive(type, params = {}) {
             case 'receipt': {
                 const res = await apiMeedcoRequest('/Customer/CheckReciebtNumber/' + encodeURIComponent(params.receiptNumber || ''), 'GET');
                 return { success: true, valid: Boolean(res?.data !== false), data: res?.data, message: res?.message || '' };
+            }
+            case 'accountNumber': {
+                if (!params.accountNumberId) return { success: true, valid: true, data: true };
+                const res = await apiMeedcoRequest('/Customer/CheckDuplicated', 'POST', {
+                    id: params.id || '00000000-0000-0000-0000-000000000000',
+                    value: String(params.accountNumberId || '').trim(),
+                    flag: 3
+                });
+                return { success: true, valid: res?.status === 200 || res?.data === true, data: res?.data, message: res?.message || '' };
             }
             default:
                 return { success: false, message: 'نوع الفحص غير معروف' };
@@ -5086,7 +5136,14 @@ async function getCustomerMeterMovementsLive(param) {
             // Format account reference if returned as an object
             if (res.data.accountNumberCustomer && typeof res.data.accountNumberCustomer === 'object') {
                 const acc = res.data.accountNumberCustomer;
-                res.data.accountNumberCustomerFormatted = `${acc.accountNumberSubAdmin || '526'}/${acc.accountNumberRegion || '11'}/${acc.accountNumberDaily || '1'}/${acc.accountNumberAccount || '21'}/${acc.accountNumberSubAccount || '0'}/${acc.accountNumberActivity || '3'}`;
+                res.data.accountNumberCustomerFormatted = [
+                    acc.accountNumberSubAdmin ?? acc.accountNumberPublicAdmin ?? '',
+                    acc.accountNumberRegion ?? '',
+                    acc.accountNumberDaily ?? '',
+                    acc.accountNumberAccount ?? '',
+                    acc.accountNumberSubAccount ?? '0',
+                    acc.accountNumberActivity ?? ''
+                ].filter(v => String(v) !== '').join('/');
             }
 
             // Ensure meterNumber and codeNumber are set to the real meter chassis number
@@ -7114,6 +7171,7 @@ module.exports = {
     getPlaceDescsDropdownLive,
     getCustomerFiltersInitLive,
     getCustomerFormInitLive,
+    getNextCustomerSequencePreviewLive,
     getCustomerFormCascadeLive,
     validateCustomerFieldLive,
     createPrimaryCustomerLive,

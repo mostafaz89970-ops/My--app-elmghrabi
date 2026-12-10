@@ -1257,6 +1257,14 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            if (pathname === '/api/customers-dropdown/next-sequence') {
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getNextCustomerSequencePreviewLive();
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
             if (pathname === '/api/customers-dropdown/form-cascade') {
                 const body = req.method === 'POST' ? await getBody() : {};
                 const type = url.searchParams.get('type') || body.type;
@@ -1763,9 +1771,31 @@ function startInternalServer(port = 5002) {
                         return;
                     }
 
+                    let resolvedCode = String(body.code || '').trim();
+                    if (!resolvedCode) {
+                        let maxCode = 0n;
+                        let padLen = 10;
+                        try {
+                            const unifiedClient = require('./unifiedCardClient');
+                            const seq = await unifiedClient.getNextCustomerSequencePreviewLive();
+                            if (seq?.latestCode && /^\d+$/.test(seq.latestCode)) {
+                                maxCode = BigInt(seq.latestCode);
+                                padLen = seq.latestCode.length;
+                            }
+                        } catch (_) {}
+                        for (const c of customers) {
+                            const raw = String(c?.code || '').trim();
+                            if (/^\d+$/.test(raw) && BigInt(raw) > maxCode) {
+                                maxCode = BigInt(raw);
+                                padLen = raw.length;
+                            }
+                        }
+                        resolvedCode = maxCode > 0n ? String(maxCode + 1n).padStart(padLen, '0') : '';
+                    }
+
                     const newCust = {
-                        id: 'CUST-' + (body.code || Date.now()),
-                        code: body.code || ('050' + Math.floor(1000000 + Math.random() * 9000000)),
+                        id: 'CUST-' + (resolvedCode || Date.now()),
+                        code: resolvedCode,
                         name: body.name || body.customerName,
                         identityNumber: body.identityNumber || body.nationalId || '',
                         nationalId: body.nationalId || body.identityNumber || '',
@@ -1774,19 +1804,19 @@ function startInternalServer(port = 5002) {
                         address: body.address || '',
                         accountNumberReferenceCustomer: body.accountRefrence || body.accountRef || '',
                         accountRefrence: body.accountRefrence || body.accountRef || '',
-                        sectorName: body.sectorName || 'المنيا شمال',
-                        publicAdministrationName: body.publicAdministrationName || 'بنى مزار شرق',
-                        subAdministrationName: body.subAdministrationName || 'بنى مزار شرق',
-                        regionName: body.regionName || 'بنى مزار شرق10',
-                        status: body.status || 'مركب',
+                        sectorName: body.sectorName || '',
+                        publicAdministrationName: body.publicAdministrationName || '',
+                        subAdministrationName: body.subAdministrationName || '',
+                        regionName: body.regionName || '',
+                        status: body.status || 'متعاقد',
                         customerType: body.customerType || 'صغار مشتركين',
-                        activityName: body.activityName || 'استخدامات منزلية',
+                        activityName: body.activityName || '',
                         chargeSequence: Number(body.chargeSequence) || 1,
                         meterChargeSequence: Number(body.meterChargeSequence || body.chargeSequence) || 1,
                         sequenceOnMeter: Number(body.meterChargeSequence || body.chargeSequence) || 1,
-                        contractYear: body.contractYear || '2026',
-                        contractNumber: body.contractNumber || '100',
-                        installationDate: new Date().toISOString().split('T')[0]
+                        contractYear: body.contractYear || String(new Date().getFullYear()),
+                        contractNumber: body.contractNumber || '',
+                        installationDate: body.installationDate || null
                     };
                     customers.unshift(newCust);
                     try {

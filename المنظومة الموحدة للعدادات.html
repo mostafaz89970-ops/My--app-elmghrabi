@@ -8382,7 +8382,7 @@
                     <!-- Card 1: بيانات التعاقد والمشترك الأساسية -->
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
                         <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 800; color: #1e3a8a; border-bottom: 1px solid #f1f5f9; padding-bottom: 6px;">البيانات الأساسية والتعاقد</h5>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px;">
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">نوع التعاقد *</label>
                                 <select id="add-cust-sub-type" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"></select>
@@ -8398,6 +8398,10 @@
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">سنة التعاقد *</label>
                                 <input type="number" id="add-cust-contract-year" value="2026" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                            </div>
+                            <div>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #0369a1; margin-bottom: 4px; display: block;">كود الاشتراك (التسلسل من المنظومة)</label>
+                                <input type="text" id="add-cust-next-code-preview" readonly value="-" title="يُعتمد بالتسلسل المتتالي الرسمي مباشرة من المنظومة الأساسية عند الحفظ" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #7dd3fc; border-radius: 6px; background: #f0f9ff; color: #0369a1; font-family: monospace; font-weight: 800; text-align: center;" />
                             </div>
                         </div>
 
@@ -8566,7 +8570,7 @@
                             </div>
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">مرجع الحساب المجمع</label>
-                                <input type="text" id="add-cust-account-ref" placeholder="يُجمع تلقائياً من الإدارة/المنطقة/اليومية/النشاط" class="form-control" style="width: 100%; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: monospace; background: #eef2f6; font-weight: 700;" />
+                                <input type="text" id="add-cust-account-ref" readonly placeholder="الإدارة/المنطقة/اليومية/الحساب/الفرعى/النشاط" class="form-control" style="width: 100%; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: monospace; background: #eef2f6; font-weight: 700;" />
                             </div>
                         </div>
 

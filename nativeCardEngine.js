@@ -1718,23 +1718,37 @@ function normalizeCustomerRecord(c) {
     const code = String(c.code || c.customerCode || c.subscriptionCode || '').trim();
     const nationalId = String(c.nationalId || c.identityNumber || '').trim();
 
-    // Formatted account reference (MEEDCO 6 parts: 526/subAdmin/region/daily/acc/act)
+    // Formatted account reference
     let accRef = c.accountNumberReferenceCustomer || c.accountRefrence || c.accountReference || '';
     if (!accRef && c.accountNumberCustomer && typeof c.accountNumberCustomer === 'object') {
         const a = c.accountNumberCustomer;
-        accRef = `${a.accountNumberSubAdmin || '526'}/${a.accountNumberRegion || '1'}/${a.accountNumberDaily || '1'}/${a.accountNumberAccount || '1'}/${a.accountNumberSubAccount || '0'}/${a.accountNumberActivity || '3'}`;
+        accRef = [
+            a.accountNumberSubAdmin ?? a.accountNumberPublicAdmin ?? '',
+            a.accountNumberRegion ?? '',
+            a.accountNumberDaily ?? '',
+            a.accountNumberAccount ?? '',
+            a.accountNumberSubAccount ?? '0',
+            a.accountNumberActivity ?? ''
+        ].filter(v => String(v) !== '').join('/');
     }
 
-    // Status mapping
+    // Status mapping matching Primary CustomerStatus enum (a.g)
+    const rawStatusNum = c.status !== undefined && c.status !== null && !isNaN(Number(c.status)) ? Number(c.status) : null;
     let statusText = 'مركب';
-    if (c.isChargeStop) {
-        statusText = 'موقوف عن الشحن';
-    } else if (c.status === 2 || c.status === '2' || c.status === 'مركب') {
-        statusText = 'مركب';
-    } else if (c.status === 1 || c.status === '1' || c.status === 'متعاقد') {
+    if (c.isChargeStop || rawStatusNum === 4) {
+        statusText = 'شحن موقوف';
+    } else if (rawStatusNum === 1 || c.status === 'متعاقد') {
         statusText = 'متعاقد';
-    } else if (c.status === 3 || c.status === '3' || c.status === 'مهيأ') {
+    } else if (rawStatusNum === 2 || c.status === 'مهيأ') {
         statusText = 'مهيأ';
+    } else if (rawStatusNum === 3 || c.status === 'عداد مسروق') {
+        statusText = 'عداد مسروق';
+    } else if (rawStatusNum === 5 || c.status === 'تم التصفية') {
+        statusText = 'تم التصفية';
+    } else if (rawStatusNum === 6 || c.status === 'اشتراك منتهي') {
+        statusText = 'اشتراك منتهي';
+    } else if (rawStatusNum === 11 || rawStatusNum === 12 || c.status === 'مركب') {
+        statusText = 'مركب';
     } else if (typeof c.status === 'string' && c.status) {
         statusText = c.status;
     } else if (c.statusName) {
@@ -1785,8 +1799,9 @@ function normalizeCustomerRecord(c) {
         subAdministrationName: c.subAdministrationName || 'بنى مزار شرق',
         subAdmin: c.subAdministrationName || 'بنى مزار شرق',
         regionId: c.regionId,
-        regionName: c.regionName || 'بنى مزار شرق10',
-        region: c.regionName || 'بنى مزار شرق10',
+        regionName: c.regionName || c.region || '-',
+        region: c.regionName || c.region || '-',
+        statusCode: rawStatusNum,
         dailyId: c.dailyId,
         status: statusText,
         isChargeStop: !!c.isChargeStop,
