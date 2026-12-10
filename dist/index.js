@@ -2212,9 +2212,7 @@ const populateUserDropdown = () => {
             return (a.fullName || a.username).localeCompare(b.fullName || b.username, 'ar');
         });
         filtered.forEach(u => {
-            const roleBadge = (u.role === 'admin' || u.username === 'admin') ? ' ⭐ (مسؤول)' : '';
-            const branchText = (u.subAdmin || u.branch) && u.subAdmin !== 'all' ? ` [${u.subAdmin || u.branch}]` : '';
-            html += `<option value="${u.username}">${u.fullName || u.username} (@${u.username})${roleBadge}${branchText}</option>`;
+            html += `<option value="${u.username}">${u.fullName || u.username}</option>`;
         });
         usernameSelect.innerHTML = html;
         if (curUser && filtered.some(u => u.username === curUser)) {
@@ -2384,13 +2382,8 @@ const populateUserDropdown = () => {
                     }
                 }
             }
-            if (affBoxEl && affTextEl) {
-                const sec = (u.sector && u.sector !== 'all') ? u.sector : 'صلاحية عامة (كل القطاعات)';
-                const gen = (u.generalAdmin && u.generalAdmin !== 'all') ? u.generalAdmin : 'شامل الإدارات';
-                const br = (u.subAdmin || u.branch) && (u.subAdmin !== 'all' && u.branch !== 'all') ? (u.subAdmin || u.branch) : 'شامل الفروع';
-                const roleDesc = u.role === 'admin' ? 'مدير النظام' : u.role;
-                affTextEl.textContent = `${roleDesc} | ${sec} | ${gen} | ${br}`;
-                affBoxEl.style.display = 'block';
+            if (affBoxEl) {
+                affBoxEl.style.display = 'none';
             }
             if (passwordInput) {
                 passwordInput.value = '';

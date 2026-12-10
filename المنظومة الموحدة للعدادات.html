@@ -1425,9 +1425,7 @@
             userEl.disabled = false;
             var html = '<option value="" disabled selected>-- اختر اسم المستخدم (' + matched.length + ') --</option>';
             matched.forEach(function(u) {
-              var badge = (u.role === 'admin' || u.username === 'admin') ? ' ⭐ (مسؤول)' : '';
-              var brTxt = (u.subAdmin || u.branch) && u.subAdmin !== 'all' ? ' [' + (u.subAdmin || u.branch) + ']' : '';
-              html += '<option value="' + u.username + '">' + (u.fullName || u.username) + ' (@' + u.username + ')' + badge + brTxt + '</option>';
+              html += '<option value="' + u.username + '">' + (u.fullName || u.username) + '</option>';
             });
             userEl.innerHTML = html;
           }
