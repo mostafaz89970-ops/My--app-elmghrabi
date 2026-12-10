@@ -1746,7 +1746,7 @@ function mergeWithDefaults(loadedObj, defaultObj) {
     return result;
 }
 const loadState = async () => {
-    const defaultState = JSON.parse(JSON.stringify(state));
+    const defaultState = typeof structuredClone === 'function' ? structuredClone(state) : JSON.parse(JSON.stringify(state));
     try {
         let loadedState = await loadFromIndexedDB('appState'); // Try IDB first
         // If nothing in IDB, try localStorage as a fallback (for one-time migration)
@@ -1761,15 +1761,33 @@ const loadState = async () => {
         const hasEverInitialized = loadedState && (loadedState.hasInitializedData || (loadedState._deletedIds && loadedState._deletedIds.meters && loadedState._deletedIds.meters.length > 0));
         const needsInitialData = !hasEverInitialized && (!loadedState || !loadedState.meters || loadedState.meters.length === 0);
         let initialDataset = (typeof window !== 'undefined' && window.__INITIAL_DATA__) ? window.__INITIAL_DATA__ : null;
-        if (needsInitialData) {
-            try {
-                if (!initialDataset) {
-                    console.log("Fetching initial dataset (initial_data.json)...");
-                    const res = await fetch('./initial_data.json');
-                    if (res.ok) {
+        const needsUsersFallback = !loadedState || !Array.isArray(loadedState.users) || loadedState.users.length === 0;
+        if (needsInitialData || needsUsersFallback) {
+            if (!initialDataset) {
+                try {
+                    const res = await fetch('./initial_data.json').catch(() => null);
+                    if (res && res.ok) {
                         initialDataset = await res.json();
                     }
                 }
+                catch (_) { }
+            }
+            if (!initialDataset) {
+                try {
+                    await new Promise((resolve) => {
+                        const s = document.createElement('script');
+                        s.src = './initial_data.js';
+                        s.onload = () => resolve();
+                        s.onerror = () => resolve();
+                        document.head.appendChild(s);
+                    });
+                    initialDataset = (typeof window !== 'undefined' && window.__INITIAL_DATA__) ? window.__INITIAL_DATA__ : null;
+                }
+                catch (_) { }
+            }
+        }
+        if (needsInitialData) {
+            try {
                 if (initialDataset && initialDataset.meters && initialDataset.meters.length > 0) {
                     loadedState = mergeWithDefaults(loadedState || {}, initialDataset);
                     loadedState.hasInitializedData = true;
@@ -2764,21 +2782,25 @@ function showAppLoading(actionTitle, subtext, icon) {
         loader.style.opacity = '1';
     }
 }
-async function hideAppLoading(delayMs = 300) {
+async function hideAppLoading(delayMs = 0) {
     return new Promise(resolve => {
-        setTimeout(() => {
+        const doHide = () => {
             const loader = document.getElementById('global-app-loader');
             if (loader) {
                 loader.style.opacity = '0';
                 setTimeout(() => {
                     loader.style.display = 'none';
                     resolve();
-                }, 220);
+                }, 80);
             }
             else {
                 resolve();
             }
-        }, delayMs);
+        };
+        if (delayMs > 0)
+            setTimeout(doHide, delayMs);
+        else
+            doHide();
     });
 }
 async function withAppLoading(actionTitle, operation, subtext = 'تحديث فوري للسحابة وجميع الأجهزة المتصلة ☁️', icon = '⚡') {
@@ -23430,7 +23452,7 @@ const initCustomerDropdowns = async () => {
         const placeSelect = document.getElementById('cm-filter-place-desc');
         const statusSelect = document.getElementById('cm-filter-status');
         const compSelect = document.getElementById('cm-filter-meter-company');
-        const filtersRes = await fetch('http://127.0.0.1:5002/api/customers-dropdown/all-filters')
+        const filtersRes = await fetch('http://127.0.0.1:5002/api/customers-dropdown/all-filters?force=0')
             .then(r => r.json())
             .catch(() => null);
         const fData = (filtersRes === null || filtersRes === void 0 ? void 0 : filtersRes.data) || {};
@@ -28059,6 +28081,9 @@ const renderPdfBytesToImages = async (bytes, scale = 1.75, singlePageReceipt = f
     const pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib || typeof pdfjsLib.getDocument !== 'function') {
         return [];
+    }
+    if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = './public/pdfjs/pdf.worker.min.js';
     }
     try {
         const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
@@ -47171,9 +47196,19 @@ class CloudSyncManager {
         if (this.isInitialized)
             return;
         this.isInitialized = true;
-        this.initFirebase();
         this.setupBadgeUI();
         this.setupSettingsUI();
+        if (window.firebase) {
+            this.initFirebase();
+        }
+        else {
+            this.updateStatus('connecting');
+        }
+    }
+    attachFirebaseWhenReady() {
+        if (!this.db && window.firebase) {
+            this.initFirebase();
+        }
     }
     initFirebase() {
         const firebase = window.firebase;
@@ -47725,15 +47760,12 @@ const cloudSyncManager = new CloudSyncManager();
 window.cloudSyncManager = cloudSyncManager;
 // تهيئة التطبيق
 const initApp = async () => {
-    var _a, _b;
-    showAppLoading('جارٍ تشغيل المنظومة وتحميل البيانات...', 'المنظومة الموحدة للعدادات - مزامنة سحابية ⚡', '⚡');
     setupHelpSection();
     setupExcelImportSection();
     setupLiquidationSection();
     addSidebarArrows();
     setupEventListeners();
     setupOrgHierarchyEvents();
-    initMeedcoGateway();
     updateFavicon('normal');
     // Ensure sidebar categories are all collapsed on app start
     document.querySelectorAll('.nav-category details').forEach(d => d.open = false);
@@ -47750,13 +47782,6 @@ const initApp = async () => {
     }
     document.title = 'المنظومة الموحدة للعدادات';
     await loadState(); // Always load state first (now async)
-    cloudSyncManager.init(); // تفعيل المزامنة السحابية واللحظية
-    preloadMaasaraCustomersIntoApp().catch(() => null);
-    setTimeout(() => {
-        if (!Array.isArray(window.__maasaraCustomers) || window.__maasaraCustomers.length === 0) {
-            preloadMaasaraCustomersIntoApp(true).catch(() => null);
-        }
-    }, 4000);
     const savedUserJSON = localStorage.getItem('currentUser');
     if (savedUserJSON) {
         try {
@@ -47764,33 +47789,38 @@ const initApp = async () => {
             updateUI();
             applyLogoSize(state.settings.companyLogoSize);
             showScreen('app-container');
-            // Restore last active section
-            const urlHash = (window.location.hash || '').replace('#', '').trim();
-            const lastSection = urlHash || localStorage.getItem('lastActiveSection') || 'dashboard';
-            const link = document.querySelector(`.nav-link[data-target="${lastSection}"]`);
-            if (link) {
-                const details = link.closest('details');
-                if (details)
-                    details.open = true;
-                link.click();
-                if (lastSection === 'dashboard') {
+            hideAppLoading(0);
+            // Restore last active section after frame renders so UI appears immediately
+            requestAnimationFrame(() => {
+                var _a, _b;
+                const urlHash = (window.location.hash || '').replace('#', '').trim();
+                const lastSection = urlHash || localStorage.getItem('lastActiveSection') || 'dashboard';
+                const link = document.querySelector(`.nav-link[data-target="${lastSection}"]`);
+                if (link) {
+                    const details = link.closest('details');
+                    if (details)
+                        details.open = true;
+                    link.click();
+                    if (lastSection === 'dashboard') {
+                        renderDashboard();
+                    }
+                }
+                else {
                     renderDashboard();
+                    (_a = document.querySelector('.nav-link[data-target="dashboard"]')) === null || _a === void 0 ? void 0 : _a.classList.add('active');
+                    const dashboardLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]');
+                    if (dashboardLink) {
+                        setPageTitle(((_b = dashboardLink.querySelector('span')) === null || _b === void 0 ? void 0 : _b.textContent) || state.settings.companyName || 'ELMAGHRABI');
+                    }
                 }
-            }
-            else {
-                renderDashboard();
-                (_a = document.querySelector('.nav-link[data-target="dashboard"]')) === null || _a === void 0 ? void 0 : _a.classList.add('active');
-                const dashboardLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]');
-                if (dashboardLink) {
-                    setPageTitle(((_b = dashboardLink.querySelector('span')) === null || _b === void 0 ? void 0 : _b.textContent) || state.settings.companyName || 'ELMAGHRABI');
-                }
-            }
+            });
         }
         catch (e) {
             console.error("Session restore failed", e);
             localStorage.removeItem('currentUser');
             showScreen('login-screen');
             populateUserDropdown();
+            hideAppLoading(0);
         }
     }
     else {
@@ -47806,8 +47836,20 @@ const initApp = async () => {
             applyLogoSize(state.settings.companyLogoSize);
             showScreen('welcome-screen');
         }
+        hideAppLoading(0);
     }
-    await hideAppLoading(300);
+    // Non-blocking background sync initialization after first paint
+    setTimeout(() => {
+        try {
+            initMeedcoGateway();
+        }
+        catch (_) { }
+        try {
+            cloudSyncManager.init();
+        }
+        catch (_) { }
+        preloadMaasaraCustomersIntoApp().catch(() => null);
+    }, 80);
 };
 // =========================================================================
 // Universal Foolproof Modal Closer & Escape Handler
@@ -51192,7 +51234,7 @@ function initMeedcoGateway() {
                 spinner.style.display = 'none';
         }
     });
-    fetchStatus();
+    setTimeout(fetchStatus, 120);
     // فحص كل 30 ثانية — أسرع اكتشافاً لوضع النوم والانقطاع
     setInterval(fetchStatus, 30000);
 }

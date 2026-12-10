@@ -8,13 +8,11 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
   <title>المنظومة الموحدة للعدادات</title>
   <link rel="stylesheet" href="index.css?v=20261006_elmghrabi">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <!-- Added Babel Standalone to transpile TSX in the browser -->
   <style>
     :root {
@@ -11247,21 +11245,46 @@
     </main>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
-  <script src="Amiri-Regular.js"></script>
-  <!-- Firebase Realtime Database SDK (للمزامنة السحابية الفورية المباشرة) -->
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-  <!-- PDF.js محلي لعرض وطباعة مستندات المنظومة الموحدة مباشرة بدون تنزيل ملفات -->
-  <script src="./public/pdfjs/pdf.worker.min.js"></script>
-  <script src="./public/pdfjs/pdf.min.js"></script>
-  <!-- تحميل البيانات الأساسية لضمان توفرها على file:/// دون أخطاء CORS -->
-  <script src="./initial_data.js"></script>
-  <!-- تحميل ملف الجافاسكريبت المحوّل من TypeScript مع كسر الكاش لضمان ظهور التحديثات فورياً -->
+  <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
+  <script defer src="./dist/index.js"></script>
+  <!-- تحميل المكتبات المساعدة والسحابية في الخلفية بدون حجب عرض الشاشة أو تأخير DOMContentLoaded -->
   <script>
-    document.write('<script src="./dist/index.js?t=' + Date.now() + '"><\/script>');
+    (function() {
+      var loadScript = function(src) {
+        return new Promise(function(resolve) {
+          var s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.onload = function() { resolve(true); };
+          s.onerror = function() { resolve(false); };
+          document.body.appendChild(s);
+        });
+      };
+      var startBgLibs = function() {
+        loadScript('./public/pdfjs/pdf.min.js').then(function() {
+          if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = './public/pdfjs/pdf.worker.min.js';
+          }
+        });
+        loadScript('https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js').then(function(ok) {
+          if (!ok) return;
+          return loadScript('https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js');
+        }).then(function() {
+          if (window.cloudSyncManager && typeof window.cloudSyncManager.attachFirebaseWhenReady === 'function') {
+            window.cloudSyncManager.attachFirebaseWhenReady();
+          }
+        });
+        loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+        loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js').then(function(ok) {
+          if (ok) loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js');
+        });
+      };
+      if (document.readyState === 'complete') {
+        setTimeout(startBgLibs, 60);
+      } else {
+        window.addEventListener('load', function() { setTimeout(startBgLibs, 60); }, { once: true });
+      }
+    })();
   </script>
 
   <!-- HOTFIX: Ensure app container is hidden on logout -->

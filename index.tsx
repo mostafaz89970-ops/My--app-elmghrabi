@@ -3505,7 +3505,7 @@ function mergeWithDefaults(loadedObj: any, defaultObj: any): any {
 
 const loadState = async () => {
 
-    const defaultState = JSON.parse(JSON.stringify(state));
+    const defaultState = typeof structuredClone === 'function' ? structuredClone(state) : JSON.parse(JSON.stringify(state));
 
 
 
@@ -3539,15 +3539,32 @@ const loadState = async () => {
 
         let initialDataset: any = (typeof window !== 'undefined' && (window as any).__INITIAL_DATA__) ? (window as any).__INITIAL_DATA__ : null;
 
-        if (needsInitialData) {
-            try {
-                if (!initialDataset) {
-                    console.log("Fetching initial dataset (initial_data.json)...");
-                    const res = await fetch('./initial_data.json');
-                    if (res.ok) {
+        const needsUsersFallback = !loadedState || !Array.isArray(loadedState.users) || loadedState.users.length === 0;
+        if (needsInitialData || needsUsersFallback) {
+            if (!initialDataset) {
+                try {
+                    const res = await fetch('./initial_data.json').catch(() => null);
+                    if (res && res.ok) {
                         initialDataset = await res.json();
                     }
-                }
+                } catch (_) {}
+            }
+            if (!initialDataset) {
+                try {
+                    await new Promise<void>((resolve) => {
+                        const s = document.createElement('script');
+                        s.src = './initial_data.js';
+                        s.onload = () => resolve();
+                        s.onerror = () => resolve();
+                        document.head.appendChild(s);
+                    });
+                    initialDataset = (typeof window !== 'undefined' && (window as any).__INITIAL_DATA__) ? (window as any).__INITIAL_DATA__ : null;
+                } catch (_) {}
+            }
+        }
+
+        if (needsInitialData) {
+            try {
                 if (initialDataset && initialDataset.meters && initialDataset.meters.length > 0) {
                     loadedState = mergeWithDefaults(loadedState || {}, initialDataset);
                     loadedState.hasInitializedData = true;
@@ -5092,11 +5109,11 @@ function showAppLoading(actionTitle: string, subtext?: string, icon?: string): v
 
 
 
-async function hideAppLoading(delayMs: number = 300): Promise<void> {
+async function hideAppLoading(delayMs: number = 0): Promise<void> {
 
     return new Promise(resolve => {
 
-        setTimeout(() => {
+        const doHide = () => {
 
             const loader = document.getElementById('global-app-loader');
 
@@ -5110,7 +5127,7 @@ async function hideAppLoading(delayMs: number = 300): Promise<void> {
 
                     resolve();
 
-                }, 220);
+                }, 80);
 
             } else {
 
@@ -5118,7 +5135,10 @@ async function hideAppLoading(delayMs: number = 300): Promise<void> {
 
             }
 
-        }, delayMs);
+        };
+
+        if (delayMs > 0) setTimeout(doHide, delayMs);
+        else doHide();
 
     });
 
@@ -35656,7 +35676,7 @@ const handlePrintJudicialControlDetails = () => {
             const statusSelect = document.getElementById('cm-filter-status') as HTMLSelectElement | null;
             const compSelect = document.getElementById('cm-filter-meter-company') as HTMLSelectElement | null;
 
-            const filtersRes = await fetch('http://127.0.0.1:5002/api/customers-dropdown/all-filters')
+            const filtersRes = await fetch('http://127.0.0.1:5002/api/customers-dropdown/all-filters?force=0')
                 .then(r => r.json())
                 .catch(() => null);
             const fData = filtersRes?.data || {};
@@ -41970,6 +41990,9 @@ const handlePrintJudicialControlDetails = () => {
         const pdfjsLib = (window as any).pdfjsLib;
         if (!pdfjsLib || typeof pdfjsLib.getDocument !== 'function') {
             return [];
+        }
+        if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = './public/pdfjs/pdf.worker.min.js';
         }
         try {
             const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
@@ -72792,12 +72815,22 @@ const initMobileAdaptation = () => {
 
             this.isInitialized = true;
 
-            this.initFirebase();
-
             this.setupBadgeUI();
 
             this.setupSettingsUI();
 
+            if ((window as any).firebase) {
+                this.initFirebase();
+            } else {
+                this.updateStatus('connecting');
+            }
+
+        }
+
+        public attachFirebaseWhenReady() {
+            if (!this.db && (window as any).firebase) {
+                this.initFirebase();
+            }
         }
 
 
@@ -73798,8 +73831,6 @@ const initMobileAdaptation = () => {
 
     const initApp = async () => {
 
-        showAppLoading('جارٍ تشغيل المنظومة وتحميل البيانات...', 'المنظومة الموحدة للعدادات - مزامنة سحابية ⚡', '⚡');
-
         setupHelpSection();
 
         setupExcelImportSection();
@@ -73811,8 +73842,6 @@ const initMobileAdaptation = () => {
         setupEventListeners();
 
         setupOrgHierarchyEvents();
-
-        initMeedcoGateway();
 
         updateFavicon('normal');
 
@@ -73852,15 +73881,6 @@ const initMobileAdaptation = () => {
 
         await loadState(); // Always load state first (now async)
 
-        cloudSyncManager.init(); // تفعيل المزامنة السحابية واللحظية
-
-        preloadMaasaraCustomersIntoApp().catch(() => null);
-        setTimeout(() => {
-            if (!Array.isArray((window as any).__maasaraCustomers) || (window as any).__maasaraCustomers.length === 0) {
-                preloadMaasaraCustomersIntoApp(true).catch(() => null);
-            }
-        }, 4000);
-
 
 
         const savedUserJSON = localStorage.getItem('currentUser');
@@ -73877,44 +73897,30 @@ const initMobileAdaptation = () => {
 
                 showScreen('app-container');
 
+                hideAppLoading(0);
 
+                // Restore last active section after frame renders so UI appears immediately
 
-                // Restore last active section
-
-                const urlHash = (window.location.hash || '').replace('#', '').trim();
-                const lastSection = urlHash || localStorage.getItem('lastActiveSection') || 'dashboard';
-
-                const link = document.querySelector(`.nav-link[data-target="${lastSection}"]`) as HTMLElement;
-
-                if (link) {
-
-                    const details = link.closest('details');
-
-                    if (details) details.open = true;
-
-                    link.click();
-
-                    if (lastSection === 'dashboard') {
-
+                requestAnimationFrame(() => {
+                    const urlHash = (window.location.hash || '').replace('#', '').trim();
+                    const lastSection = urlHash || localStorage.getItem('lastActiveSection') || 'dashboard';
+                    const link = document.querySelector(`.nav-link[data-target="${lastSection}"]`) as HTMLElement;
+                    if (link) {
+                        const details = link.closest('details');
+                        if (details) details.open = true;
+                        link.click();
+                        if (lastSection === 'dashboard') {
+                            renderDashboard();
+                        }
+                    } else {
                         renderDashboard();
-
+                        document.querySelector('.nav-link[data-target="dashboard"]')?.classList.add('active');
+                        const dashboardLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]');
+                        if (dashboardLink) {
+                            setPageTitle(dashboardLink.querySelector('span')?.textContent || state.settings.companyName || 'ELMAGHRABI');
+                        }
                     }
-
-                } else {
-
-                    renderDashboard();
-
-                    document.querySelector('.nav-link[data-target="dashboard"]')?.classList.add('active');
-
-                    const dashboardLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]');
-
-                    if (dashboardLink) {
-
-                        setPageTitle(dashboardLink.querySelector('span')?.textContent || state.settings.companyName || 'ELMAGHRABI');
-
-                    }
-
-                }
+                });
 
             } catch (e) {
 
@@ -73925,6 +73931,8 @@ const initMobileAdaptation = () => {
                 showScreen('login-screen');
 
                 populateUserDropdown();
+
+                hideAppLoading(0);
 
             }
 
@@ -73952,9 +73960,16 @@ const initMobileAdaptation = () => {
 
             }
 
+            hideAppLoading(0);
+
         }
 
-        await hideAppLoading(300);
+        // Non-blocking background sync initialization after first paint
+        setTimeout(() => {
+            try { initMeedcoGateway(); } catch (_) {}
+            try { cloudSyncManager.init(); } catch (_) {}
+            preloadMaasaraCustomersIntoApp().catch(() => null);
+        }, 80);
 
     };
 
@@ -78088,7 +78103,7 @@ function initMeedcoGateway() {
 
 
 
-    fetchStatus();
+    setTimeout(fetchStatus, 120);
 
     // فحص كل 30 ثانية — أسرع اكتشافاً لوضع النوم والانقطاع
     setInterval(fetchStatus, 30000);

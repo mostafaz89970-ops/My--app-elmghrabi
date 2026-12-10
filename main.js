@@ -39,8 +39,8 @@ function createWindow() {
     icon: path.join(__dirname, 'icon.png') // يمكنك إضافة أيقونة للتطبيق هنا
   });
 
-  // تفريغ الكاش بالكامل عند الإقلاع لضمان تحميل أحدث الأكواد والتعديلات فوراً
-  mainWindow.webContents.session.clearCache();
+  // الاحتفاظ بكاش Chromium و V8 لتسريع إعادة التحميل والرفرش الفوري
+  // mainWindow.webContents.loadFile directly uses Chromium code cache for static local scripts.
 
   // تحميل ملف index.html الخاص بالتطبيق.
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
