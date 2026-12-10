@@ -29544,6 +29544,9 @@ const executeNewCardNoChargeProcess = async () => {
                 replacementType: 'كارت بديل بدون شحن',
                 sequence: 'بديل بدون شحن'
             }));
+            const completedSummary = `<strong>تمت العملية بنجاح!</strong> تم إصدار وبرمجة الكارت البديل بدون شحن (${formatMeterPersonalizeLabel(currentNewCardCustomer)}) للمشترك ${currentNewCardCustomer.name} وتفريغ الحقول للعملية التالية.`;
+            resetNewCardNoChargeUI();
+            showStatusBanner('nc-status-banner', '#f0fdf4', '#166534', '1px solid #bbf7d0', completedSummary);
         }
         else {
             const errMsg = (res === null || res === void 0 ? void 0 : res.message) || 'تعذر استكمال إصدار وبرمجة الكارت البديل. تأكد من ثبات الكارت في القارئ.';
@@ -29609,6 +29612,7 @@ const resetNewCardWithChargeUI = () => {
     const delayDebtsCb = document.getElementById('ncc-opt-delay-debts');
     const fireChargeCb = document.getElementById('ncc-opt-fire-charge');
     const timeAdaptCb = document.getElementById('ncc-opt-time-adapt');
+    const payTypeSel = document.getElementById('ncc-payment-type');
     if (dedInp)
         dedInp.value = '0.00';
     if (rechargeAmtInp)
@@ -29626,6 +29630,8 @@ const resetNewCardWithChargeUI = () => {
         fireChargeCb.checked = false;
     if (timeAdaptCb)
         timeAdaptCb.checked = false;
+    if (payTypeSel && payTypeSel.options.length > 0)
+        payTypeSel.selectedIndex = 0;
 };
 const syncNccToSharedModals = () => {
     if (!currentNewChargeCustomer)
@@ -29905,6 +29911,9 @@ const executeNewCardWithChargeProcess = async () => {
                 replacementType: 'كارت بديل بشحن',
                 sequence: String(nextSeq)
             }));
+            const completedNccSummary = `<strong>تمت العملية بنجاح!</strong> تم تخصيص وبرمجة الكارت البديل بشحن (${formatMeterPersonalizeLabel(currentNewChargeCustomer)}) للمشترك ${currentNewChargeCustomer.name} بصافي ${netCredited.toFixed(2)} ج.م وتفريغ الحقول للعملية التالية.`;
+            resetNewCardWithChargeUI();
+            showStatusBanner('ncc-status-banner', '#f0fdf4', '#166534', '1px solid #bbf7d0', completedNccSummary);
         }
         else {
             const errMsg = (res === null || res === void 0 ? void 0 : res.message) || 'تعذر استكمال إصدار وبرمجة الكارت البديل بشحن. تأكد من ثبات الكارت في القارئ.';
