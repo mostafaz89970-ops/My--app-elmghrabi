@@ -2875,13 +2875,14 @@ async function getMaasaraCanceledOrderInfo(idOrTerm) {
     }
 
     const termClean = String(idOrTerm || '').trim();
-    const [canceledRes, lastTxRes, fullRes, searchCancelRes] = await Promise.all([
+    const [canceledRes, lastTxRes, fullRes, searchCancelRes, orderConfRes] = await Promise.all([
         maasaraApi('GET', `/Customer/GetLastCanceledOrder/${encodeURIComponent(accId)}`).catch(() => null),
         maasaraApi('GET', `/Customer/GetLastChargeTransaction/${encodeURIComponent(accId)}`).catch(() => null),
         getMaasaraCustomerFull(termClean || accId).catch(() => null),
         termClean
             ? maasaraApi('GET', `/Customer/GetAllCustomersWithTypeFilterCanceledOrder?filter=${encodeURIComponent(termClean)}&typeFilter=1`).catch(() => null)
-            : Promise.resolve(null)
+            : Promise.resolve(null),
+        maasaraApi('GET', `/Order/GetOrderConfirmation/${encodeURIComponent(accId)}`).catch(() => null)
     ]);
 
     const cData = canceledRes?.data || {};
@@ -2902,6 +2903,8 @@ async function getMaasaraCanceledOrderInfo(idOrTerm) {
         customer: cust,
         latestCanceledOrder: latestCanceled,
         latestTransaction: latestTx,
+        isLastOrderCanceled: Boolean(latestCanceled?.IsDeleted || latestTx?.IsDeleted),
+        orderConfirmations: Array.isArray(orderConfRes?.data) ? orderConfRes.data : [],
         accountDebits: Array.isArray(cData.AccountDebits) ? cData.AccountDebits : [],
         canceledSearchMatches: Array.isArray(searchCancelRes?.data) ? searchCancelRes.data : [],
         orderSequenceOnSystem: pickPositive(cust.chargeSequence, lData.OrderSequenceOnSystem),
@@ -2912,9 +2915,120 @@ async function getMaasaraCanceledOrderInfo(idOrTerm) {
 }
 
 /**
+ * Write Last Recharge onto physical smart card without skipping (matching CancelRechargeCtrl.$scope.writeLastRecharge):
+ * 1) Read card -> { Data: meterPayload }
+ * 2) CheckCardIsTheSame + GetOrderByReadCard
+ * 3) POST /Order/GetLastOrderEncryptedDataWithOutSkip
+ * 4) Write cryptogram onto smart card via UCS
+ */
+async function writeMaasaraLastRechargeOnCard(params = {}) {
+    await ensureSession();
+    const target = params.accountId || params.id || params.customerId || params.meterNumber || params.code;
+    const resolvedId = target ? await resolveMaasaraAccountId(target) : null;
+    let accId = extractMaasaraAccountId(resolvedId || target) || null;
+
+    const cardRead = await readMaasaraCardViaUcs({ expectedType: 'client', allowEmpty: false }).catch((e) => ({ success: false, message: e.message }));
+    if (!cardRead || !cardRead.success || !cardRead.meterPayload) {
+        return {
+            success: false,
+            source: 'maasara',
+            message: cardRead?.message || 'يرجى وضع كارت المشترك على القارئ لكتابة آخر شحنة.'
+        };
+    }
+
+    const meterPayload = cardRead.meterPayload;
+    const genType = cardRead.generationType || 'g1';
+    const readerInput = { Data: meterPayload };
+
+    let cardMeterSerial = '';
+    try {
+        const tagRes = await maasaraApi('POST', '/Order/GetTagValueByName', { CardData: meterPayload, TagName: 'meterId' });
+        if (tagRes?.ok && tagRes.data) cardMeterSerial = String(tagRes.data).trim();
+    } catch (_) {}
+
+    if (!accId && cardMeterSerial) {
+        const resAcc = await resolveMaasaraAccountId(cardMeterSerial).catch(() => null);
+        accId = extractMaasaraAccountId(resAcc) || null;
+    }
+
+    const full = accId ? await getMaasaraCustomerFull(`MAASARA-${accId}`).catch(() => null) : null;
+    const custCode = params.code || full?.customer?.code || '';
+    const serialNo = params.meterNumber || full?.customer?.meterNumber || cardMeterSerial;
+
+    if (serialNo && custCode) {
+        const chkSame = await maasaraApi('POST', '/Search/CheckCardIsTheSame', {
+            Data: meterPayload,
+            SerialNumber: serialNo,
+            CustomerCode: custCode
+        }).catch(() => null);
+        if (chkSame && chkSame.ok && chkSame.data === false) {
+            return {
+                success: false,
+                source: 'maasara',
+                message: 'الكارت الموضوع على القارئ لا يطابق المشترك أو العداد المحدد.'
+            };
+        }
+    }
+
+    const ordRead = await maasaraApi('POST', '/Order/GetOrderByReadCard', readerInput).catch(() => null);
+    if (ordRead?.ok && ordRead.data) {
+        const ordMeter = ordRead.data?.Account?.Meter?.SerialNumber;
+        if (serialNo && ordMeter && String(ordMeter).replace(/^0+/, '') !== String(serialNo).replace(/^0+/, '')) {
+            return { success: false, source: 'maasara', message: 'الكارت غير صحيح.' };
+        }
+        const meterSeq = Number(full?.customer?.chargeSequenceOnMeter ?? full?.raw?.Meter?.OrderSequence ?? 0);
+        const ordSeq = Number(ordRead.data?.OrderSequence ?? 0);
+        if (meterSeq > 0 && ordSeq > 0 && meterSeq === ordSeq && !params.forceRewrite) {
+            return { success: false, source: 'maasara', message: 'هذه الشحنة مكتوبة علي الكارت بالفعل' };
+        }
+    }
+
+    const encRes = await maasaraApi('POST', '/Order/GetLastOrderEncryptedDataWithOutSkip', readerInput);
+    const cardToken = typeof encRes?.data === 'string'
+        ? encRes.data
+        : (encRes?.data?.CardData || encRes?.data?.CardToken || encRes?.data?.Result || '');
+    if (!encRes?.ok || !cardToken) {
+        return {
+            success: false,
+            source: 'maasara',
+            message: encRes?.message || 'تعذر الحصول على بيانات آخر شحنة المشفرة من المعصرة'
+        };
+    }
+
+    const phys = await writeMaasaraCardViaUcs({
+        cardData: cardToken,
+        cardType: 1,
+        detectGenerationType: genType,
+        isReplaceCard: false,
+        customerCode: custCode
+    });
+    if (!phys || !phys.success) {
+        return {
+            success: false,
+            source: 'maasara',
+            message: 'تعذرت كتابة آخر شحنة على الشريحة: ' + (phys?.message || '')
+        };
+    }
+
+    const orderId = params.orderId || ordRead?.data?.Id;
+    if (orderId) {
+        await maasaraApi('GET', `/Order/UpdateOrderIsWrittenOnCard/?orderId=${encodeURIComponent(orderId)}&isWrittenOnCard=true`).catch(() => null);
+    }
+    if (accId) invalidateMaasaraAccountCache(accId);
+
+    return {
+        success: true,
+        source: 'maasara',
+        action: 'write_last_recharge',
+        physicalWrite: phys,
+        message: 'تم الكتابة على الكارت بنجاح (آخر شحنة على الشريحة) ✓'
+    };
+}
+
+/**
  * Execute Maasara charge correction action (/Card/RollBackCanceledOrder, /Order/FixOrderAmount,
  * /Order/CorrectOrderAmount, /Order/UpdateLastOrderToNotCancel, /Order/UpdateLastOrderToCancel,
- * /Order/EditRechargeInvaildWriteReverese, /Recharge/CancelOrder).
+ * /Order/EditRechargeInvaildWriteReverese, /Recharge/CancelOrder, /Order/GetLastOrderEncryptedDataWithOutSkip).
  */
 async function correctMaasaraCanceledOrder(params = {}) {
     await ensureSession();
@@ -2933,19 +3047,47 @@ async function correctMaasaraCanceledOrder(params = {}) {
             source: 'maasara',
             action,
             data: res.data,
-            message: res.ok ? 'تم إصلاح قيمة الشحنة بالنظام بنجاح.' : (res.error || 'تعذر إصلاح قيمة الشحنة')
+            message: res.ok ? 'تم إصلاح وتأكيد قيمة الشحنة بالنظام بنجاح.' : (res.message || 'تعذر إصلاح قيمة الشحنة')
         };
     }
 
     if (action === 'correct_amount') {
-        const orderId = params.orderId || params.Id;
+        // Match Maasara OrderCtrl: read card -> GetOrderByReadCard -> CorrectOrderAmount -> write card via UCS
+        let orderId = params.orderId || params.Id || null;
+        let cardRead = null;
+        let totalDeduction = Number(params.totalDeduction ?? 0);
+        let genType = params.generationType || 'g1';
+        let custCode = params.code || '';
+
+        if (!params.skipCardWrite) {
+            cardRead = await readMaasaraCardViaUcs({ expectedType: 'client', allowEmpty: false }).catch((e) => ({ success: false, message: e.message }));
+            if (!cardRead || !cardRead.success || !cardRead.meterPayload) {
+                return {
+                    success: false,
+                    source: 'maasara',
+                    action,
+                    message: cardRead?.message || 'يرجى وضع كارت المشترك على القارئ لتصحيح مبلغ الشحنة وكتابته على الكارت.'
+                };
+            }
+            genType = cardRead.generationType || genType;
+            const ordRead = await maasaraApi('POST', '/Order/GetOrderByReadCard', { Data: cardRead.meterPayload }).catch(() => null);
+            if (ordRead?.ok && ordRead.data) {
+                if (ordRead.data.Id) orderId = ordRead.data.Id;
+                const d = ordRead.data;
+                if (params.totalDeduction == null || params.totalDeduction === '') {
+                    totalDeduction = Number(d.FeesAmount || 0) + Number(d.DebitAmount || 0) + Number(d.AccountTamperFees || 0);
+                }
+                if (d.Account?.CustomerCode) custCode = d.Account.CustomerCode;
+            }
+        }
+
         const totalAmount = Number(params.totalAmount ?? params.TotalAmount ?? 0);
         const confirmAmount = Number(params.confirmAmount ?? params.ConfirmAmount ?? totalAmount);
-        const deduction = Number(params.totalDeduction ?? 0);
-        const netAmount = params.netAmount != null ? Number(params.netAmount) : Math.max(0, totalAmount - deduction);
+        const netAmount = params.netAmount != null ? Number(params.netAmount) : Math.max(0, totalAmount - totalDeduction);
         if (!orderId || totalAmount <= 0) {
-            return { success: false, message: 'بيانات الشحنة والمبلغ المصحح مطلوبة' };
+            return { success: false, source: 'maasara', action, message: 'بيانات الشحنة والمبلغ المصحح مطلوبة' };
         }
+
         const payload = {
             Id: orderId,
             TotalAmount: totalAmount,
@@ -2953,15 +3095,51 @@ async function correctMaasaraCanceledOrder(params = {}) {
             NetAmount: netAmount
         };
         const res = await maasaraApi('POST', '/Order/CorrectOrderAmount', payload);
+        const cardPayload = typeof res.data === 'string' ? res.data : (res.data?.CardData || res.data?.Result || null);
+        if (!res.ok) {
+            return {
+                success: false,
+                source: 'maasara',
+                action,
+                data: res.data,
+                message: res.message || 'تعذر تصحيح مبلغ الشحنة'
+            };
+        }
+
+        let phys = null;
+        if (cardPayload && !params.skipCardWrite) {
+            phys = await writeMaasaraCardViaUcs({
+                cardData: cardPayload,
+                cardType: 1,
+                detectGenerationType: genType,
+                isReplaceCard: false,
+                customerCode: custCode
+            });
+            if (!phys || !phys.success) {
+                return {
+                    success: false,
+                    source: 'maasara',
+                    action,
+                    cardPayload,
+                    message: 'تم تصحيح القيمة بالسيرفر لكن تعذرت الكتابة على الشريحة: ' + (phys?.message || '')
+                };
+            }
+        }
+
         if (accId) invalidateMaasaraAccountCache(accId);
         return {
-            success: !!res.ok,
+            success: true,
             source: 'maasara',
             action,
-            cardPayload: typeof res.data === 'string' ? res.data : (res.data?.CardData || null),
+            cardPayload,
+            physicalWrite: phys,
             data: res.data,
-            message: res.ok ? 'تم تصحيح مبلغ الشحنة بنجاح.' : (res.error || 'تعذر تصحيح مبلغ الشحنة')
+            message: phys ? 'تم تصحيح مبلغ الشحنة وكتابته على الكارت بنجاح ✓' : 'تم تصحيح مبلغ الشحنة بنجاح.'
         };
+    }
+
+    if (action === 'write_last_recharge') {
+        return await writeMaasaraLastRechargeOnCard(Object.assign({}, params, { accountId: accId }));
     }
 
     if (action === 'not_cancel' || action === 'cancel_status' || action === 'reverse_invalid_write') {
@@ -2978,7 +3156,7 @@ async function correctMaasaraCanceledOrder(params = {}) {
             source: 'maasara',
             action,
             data: res.data,
-            message: res.ok ? 'تم تحديث حالة آخر شحنة بنجاح.' : (res.error || 'تعذر تحديث حالة الشحنة')
+            message: res.ok ? 'تم تحديث حالة آخر شحنة بنجاح.' : (res.message || 'تعذر تحديث حالة الشحنة')
         };
     }
 
@@ -2992,7 +3170,6 @@ async function correctMaasaraCanceledOrder(params = {}) {
             const lt = txRes?.data?.latestTransaction || null;
             if (lt && (lt.Id || lt.OrderId)) {
                 if (lt.IsWrittenOnCard && action === 'cancel_without_card') {
-                    // For card-written charges, try UpdateLastOrderToCancel only if explicitly requested or cancel pending order
                     const updRes = await maasaraApi('GET', `/Order/UpdateLastOrderToCancel/${encodeURIComponent(accId)}`);
                     if (updRes.ok) {
                         invalidateMaasaraAccountCache(accId);
@@ -3018,11 +3195,11 @@ async function correctMaasaraCanceledOrder(params = {}) {
             source: 'maasara',
             action,
             data: res.data,
-            message: res.ok ? 'تم إلغاء الشحنة بنجاح.' : (res.error || 'تعذر إلغاء الشحنة (تأكد من وضع الكارت إن كانت الشحنة مكتوبة على الشريحة)')
+            message: res.ok ? 'تم إلغاء الشحنة بنجاح.' : (res.message || 'تعذر إلغاء الشحنة (تأكد من وضع الكارت إن كانت الشحنة مكتوبة على الشريحة)')
         };
     }
 
-    // Default: rollback canceled order (POST /Card/RollBackCanceledOrder)
+    // Default: rollback canceled order (POST /Card/RollBackCanceledOrder — matching CardCtrl.$scope.saveRetrivedCanceldOrder)
     if (!accId) return { success: false, message: 'لم يتم العثور على حساب المشترك بالنظام' };
     let latestTx = params.latestTransaction;
     if (!latestTx) {
@@ -3032,18 +3209,26 @@ async function correctMaasaraCanceledOrder(params = {}) {
     if (!latestTx) {
         return { success: false, message: 'لا توجد شحنة ملغاة أو معلقة للاسترجاع لهذا المشترك.' };
     }
+    if (latestTx.IsDeleted === false && !params.forceRollback) {
+        return { success: false, message: 'لا يوجد شحنة لتصحيحها حيث أن آخر شحنة ليست ملغاة.' };
+    }
 
     const txPayload = Object.assign({}, latestTx);
-    if (params.fcrn || params.FCRN) {
-        const fcrnVal = String(params.fcrn || params.FCRN).trim();
-        if (txPayload.FawryFCRN && String(txPayload.OrderSource) === '4' && fcrnVal !== String(txPayload.FawryFCRN)) {
-            return { success: false, message: 'الرقم المرجعي لفوري غير صحيح يرجى المراجعة والمحاولة مرة أخرى.' };
+    txPayload.RollBackWithoutDebit = false;
+    const fcrnVal = String(params.fcrn || params.FCRN || '').trim();
+    const isElectronicSrc = String(txPayload.OrderSource) === '4' || String(txPayload.OrderSource) === '3';
+    if (Number(params.createCardType) === 2 && isElectronicSrc) {
+        if (!fcrnVal) {
+            return { success: false, message: 'برجاء إدخال الرقم المرجعي للشحنة السابقة من إيصال الشحن.' };
         }
-        if (txPayload.EFinanceOrderId && String(txPayload.OrderSource) === '3' && fcrnVal !== String(txPayload.EFinanceOrderId)) {
-            return { success: false, message: 'الرقم المرجعي لنقطة الدفع غير صحيح يرجى المراجعة والمحاولة مرة أخرى.' };
+        if (String(txPayload.OrderSource) === '4' && txPayload.FawryFCRN && fcrnVal !== String(txPayload.FawryFCRN)) {
+            return { success: false, message: 'الرقم المرجعي لفوري غير صحيح يرجى المحاولة مرة أخرى.' };
         }
-    }
-    if (params.rollBackWithoutDebit !== false) {
+        if (String(txPayload.OrderSource) === '3' && txPayload.EFinanceOrderId && fcrnVal !== String(txPayload.EFinanceOrderId)) {
+            return { success: false, message: 'الرقم المرجعي لنقطة الدفع غير صحيح يرجى المحاولة مرة أخرى.' };
+        }
+        txPayload.RollBackWithoutDebit = true;
+    } else if (params.rollBackWithoutDebit === true) {
         txPayload.RollBackWithoutDebit = true;
     }
     if (params.createCardType != null) {
@@ -3057,16 +3242,78 @@ async function correctMaasaraCanceledOrder(params = {}) {
         source: 'maasara',
         action: 'rollback',
         data: rbRes.data,
-        message: rbRes.ok ? 'تم استرجاع / تصحيح الشحنة الملغاة بنجاح.' : (rbRes.error || 'تعذر استرجاع الشحنة الملغاة')
+        message: rbRes.ok ? 'تم استرجاع / تصحيح الشحنة الملغاة بنجاح ✓' : (rbRes.message || 'تعذر استرجاع الشحنة الملغاة')
     };
 }
 
 /**
- * Fetch Order Sequence report from Maasara:
+ * Fetch dropdowns matching Maasara /Reports/CustomersRechargesForOrderSequance1
+ */
+async function getMaasaraSequenceDropdowns() {
+    await ensureSession();
+    const [sections, tariffs, meters, customerTypes, buildings, purposes] = await Promise.all([
+        maasaraApi('GET', '/Contract/GetAllSections').catch(() => null),
+        maasaraApi('GET', '/TariffType/GetAllTariffTypes').catch(() => null),
+        maasaraApi('GET', '/Meter/GetAllMeterTypes').catch(() => null),
+        maasaraApi('GET', '/Contract/GetAllCustomerTypes').catch(() => null),
+        maasaraApi('GET', '/Contract/GetAllBuildingTypes').catch(() => null),
+        maasaraApi('GET', '/Contract/GetAllPurposeOUses').catch(() => null)
+    ]);
+    return {
+        success: true,
+        sections: Array.isArray(sections?.data) ? sections.data : [],
+        tariffTypes: Array.isArray(tariffs?.data) ? tariffs.data : [],
+        meterTypes: Array.isArray(meters?.data) ? meters.data : [],
+        customerTypes: Array.isArray(customerTypes?.data) ? customerTypes.data : [],
+        buildingTypes: Array.isArray(buildings?.data) ? buildings.data : [],
+        purposesOfUse: Array.isArray(purposes?.data) ? purposes.data : []
+    };
+}
+
+/**
+ * Fetch engineering departments for a Maasara section
+ */
+async function getMaasaraEngineeringBySection(sectionCodeOrId) {
+    await ensureSession();
+    const val = String(sectionCodeOrId || '').trim();
+    if (!val || val === '0') return { success: true, data: [] };
+    let res = await maasaraApi('GET', `/Contract/GetAllEngineeringBySectionCode/${encodeURIComponent(val)}`).catch(() => null);
+    if (!res?.ok || !Array.isArray(res.data) || res.data.length === 0) {
+        res = await maasaraApi('GET', `/Contract/GetAllEngineeringBySectionId/${encodeURIComponent(val)}`).catch(() => null);
+    }
+    return {
+        success: true,
+        data: Array.isArray(res?.data) ? res.data : []
+    };
+}
+
+/**
+ * Toggle Maasara Account Suspend / Active directly from Sequence1 / Account list
+ */
+async function toggleMaasaraAccountSuspend({ accountId, suspend = true, blockReason = '' } = {}) {
+    await ensureSession();
+    const accId = extractMaasaraAccountId(accountId) || accountId;
+    if (!accId) return { success: false, message: 'معرف الحساب مطلوب' };
+    if (suspend) {
+        if (!String(blockReason || '').trim()) {
+            return { success: false, message: 'برجاء إدخال سبب الحظر / الإيقاف' };
+        }
+        const res = await maasaraApi('GET', `/Contract/AccountSuspend/?accountId=${encodeURIComponent(accId)}&blockReason=${encodeURIComponent(blockReason)}`);
+        invalidateMaasaraAccountCache(accId);
+        return { success: !!res.ok, data: res.data, message: res.ok ? 'تم إيقاف الحساب بنجاح ✓' : (res.message || 'تعذر إيقاف الحساب') };
+    }
+    const res = await maasaraApi('GET', `/Contract/AccountActive/${encodeURIComponent(accId)}`);
+    invalidateMaasaraAccountCache(accId);
+    return { success: !!res.ok, data: res.data, message: res.ok ? 'تم تفعيل الحساب بنجاح ✓' : (res.message || 'تعذر تفعيل الحساب') };
+}
+
+/**
+ * Fetch Order Sequence 1 report from Maasara matching ReportRechargeOrderSequenceCtrl:
  * POST /Contract/GetAllCustomersRechargeForOrderSequance1Report
  */
 async function getMaasaraOrderSequenceReport(filters = {}) {
     await ensureSession();
+    const qVal = String(filters.searchQuery || filters.searchText || filters.q || '').trim();
     const payload = {
         Page: Math.max(1, Number(filters.page) || 1),
         Sort: String(filters.sort || ''),
@@ -3074,38 +3321,66 @@ async function getMaasaraOrderSequenceReport(filters = {}) {
         ItemsPerPage: String(filters.itemsPerPage || 50),
         SearchType: String(filters.searchType || '1')
     };
-    if (filters.searchText || filters.q) payload.SearchText = String(filters.searchText || filters.q).trim();
+    if (qVal) {
+        payload.SearchQuery = qVal;
+        payload.SearchText = qVal;
+    }
     if (filters.fromDate) payload.FromDate = String(filters.fromDate);
     if (filters.toDate) payload.ToDate = String(filters.toDate);
     if (filters.orderSequence !== undefined && filters.orderSequence !== null && String(filters.orderSequence).trim() !== '') {
         payload.OrderSequence = String(filters.orderSequence).trim();
     }
+    if (filters.sectorNo && String(filters.sectorNo) !== '0') payload.SectorNo = Number(filters.sectorNo) || filters.sectorNo;
+    if (filters.departmentNo && String(filters.departmentNo) !== '0') payload.DepartmentNo = Number(filters.departmentNo) || filters.departmentNo;
+    if (filters.regionNo) payload.RegionNo = filters.regionNo;
+    if (filters.dailyNo) payload.DailyNo = filters.dailyNo;
+    if (filters.meterType) payload.MeterType = Number(filters.meterType) || filters.meterType;
+    if (filters.tariffType) payload.TariffType = Number(filters.tariffType) || filters.tariffType;
+    if (filters.buildingType) payload.BuildingType = Number(filters.buildingType) || filters.buildingType;
+    if (filters.customerType) payload.CustomerType = Number(filters.customerType) || filters.customerType;
+    if (filters.issmallcustomer) payload.Issmallcustomer = Number(filters.issmallcustomer);
+    if (filters.purposeOfUse) payload.PurposeOfUse = Number(filters.purposeOfUse) || filters.purposeOfUse;
+    if (filters.isInitialBalanceRemoved) payload.IsInitialBalanceRemoved = Number(filters.isInitialBalanceRemoved);
 
-    const res = await maasaraApi('POST', '/Contract/GetAllCustomersRechargeForOrderSequance1Report', payload, { timeoutMs: 20000 });
+    const res = await maasaraApi('POST', '/Contract/GetAllCustomersRechargeForOrderSequance1Report', payload, { timeoutMs: 25000 });
     if (!res.ok || !res.data) {
-        return { success: false, message: res.error || 'تعذر جلب تقرير تسلسل الشحنات من السيرفر', items: [], totalCount: 0 };
+        return { success: false, message: res.message || 'تعذر جلب تقرير تسلسل الشحنات من السيرفر', items: [], totalCount: 0 };
     }
 
     const rawItems = Array.isArray(res.data.Items) ? res.data.Items : [];
-    const items = rawItems.map((it) => ({
-        orderId: it.orderID || it.OrderId || null,
-        customerCode: it.CustomerCode || '-',
-        customerName: it.Name || it.CustomerCode || '-',
-        meterNumber: it.SerialNumber || '-',
-        transactionDate: it.TransactionDate || '',
-        totalAmount: Number(it.TotalAmount ?? 0),
-        netAmount: Number(it.NetAmount ?? 0),
-        feesAmount: Number(it.FeesAmount ?? 0),
-        debitAmount: Number(it.DebitAmount ?? 0),
-        advancePayment: Number(it.AdvancePaymentValue ?? 0),
-        orderSequence: it.OrderSequence != null ? String(it.OrderSequence) : '-',
-        statusRecharge: it.StatusRecharge || '-',
-        rechargeKind: it.IsInitialBalanceRemoved || '-',
-        orderSource: it.OrderSource || '-',
-        department: it.Department || '-',
-        orderCreator: it.OrderCreator || '-',
-        tariffType: it.TariffType || '-'
-    }));
+    const items = rawItems.map((it) => {
+        const total = Number(it.TotalAmount ?? 0);
+        const advAndPull = Number(it.TotalDue ?? 0) + Number(it.TotalPullRecharge ?? 0);
+        const others = Number(it.TotalCheque ?? 0) + Number(it.TotalEPaymentPermission ?? 0) + Number(it.TotalMFP ?? 0);
+        const cashVal = Number((total - (advAndPull + others)).toFixed(3));
+        return {
+            accountId: it.Id || it.AccountId || null,
+            orderId: it.orderID || it.OrderId || null,
+            customerCode: it.CustomerCode || '-',
+            customerName: it.Name || it.CustomerCodyName || it.CustomerCode || '-',
+            meterNumber: it.SerialNumber || '-',
+            tariffType: it.TariffType || '-',
+            rechargeKind: it.IsInitialBalanceRemoved || '-',
+            orderCreator: it.OrderCreator || '-',
+            workOrderEmployee: it.PrintWorkOrderEployeeName || '-',
+            transactionDate: it.TransactionDate || '',
+            totalAmount: total,
+            cashAmount: cashVal,
+            advanceAndPull: advAndPull,
+            othersAmount: others,
+            debitAmount: Number(it.DebitAmount ?? 0),
+            stampSupply: Number(it.StampSupply ?? 0),
+            developmentFee: Number(it.DevelopmentFee ?? 0),
+            feesAmount: Number(it.FeesAmount ?? 0),
+            accountTamperFees: Number(it.AccountTamperFees ?? 0),
+            netAmount: Number(it.NetAmount ?? 0),
+            orderSequence: it.OrderSequence != null ? String(it.OrderSequence) : '-',
+            statusRecharge: it.StatusRecharge || '-',
+            orderSource: it.OrderSource || '-',
+            department: it.Department || '-',
+            isBlocked: Boolean(it.IsBlocked)
+        };
+    });
 
     return {
         success: true,
@@ -3117,12 +3392,13 @@ async function getMaasaraOrderSequenceReport(filters = {}) {
 }
 
 /**
- * Full Maasara Charge Cancellation matching CancelRechargeCtrl:
- * 1) Read smart card via UCS (meterPayload, detectGenerationType)
- * 2) Validate with POST /Recharge/ValidateCancelLastOrder
- * 3) Fetch revert card cryptogram POST /Order/GetLastOrderEncryptedData
- * 4) Write revert payload onto smart card via UCS
- * 5) Confirm cancel on Maasara DB via POST /Recharge/CancelRecharge
+ * Full Maasara Charge Cancellation matching CancelRechargeCtrl.$scope.cancelRecharge:
+ * 1) Read smart card via UCS (meterPayload, generationType)
+ * 2) Validate with Search/CheckCardIsTheSame & Order/GetOrderByReadCard
+ * 3) Validate eligibility with POST /Recharge/ValidateCancelLastOrder { Data: meterPayload }
+ * 4) Fetch revert card cryptogram POST /Order/GetLastOrderEncryptedData { Data: meterPayload }
+ * 5) Write revert payload onto smart card via UCS (cardType: 1, detectGenerationType: generationType)
+ * 6) Confirm cancel on Maasara DB via POST /Recharge/CancelRecharge { Data: meterPayload }
  */
 async function cancelMaasaraLastRecharge(params = {}) {
     await ensureSession();
@@ -3135,7 +3411,7 @@ async function cancelMaasaraLastRecharge(params = {}) {
     }
 
     // 1. Read physical card via UCS
-    const cardRead = await readMaasaraCardViaUcs({ expectedType: null, allowEmpty: false }).catch((e) => ({ success: false, message: e.message }));
+    const cardRead = await readMaasaraCardViaUcs({ expectedType: 'client', allowEmpty: false }).catch((e) => ({ success: false, message: e.message }));
     if (!cardRead || !cardRead.success || !cardRead.meterPayload) {
         return {
             success: false,
@@ -3145,19 +3421,23 @@ async function cancelMaasaraLastRecharge(params = {}) {
     }
 
     const meterPayload = cardRead.meterPayload;
-    const genType = cardRead.detectGenerationType || 'g1';
+    const genType = cardRead.generationType || 'g1';
 
     // Extract meterSerial from card payload to cross-check or resolve account
     let cardMeterSerial = '';
     try {
         const tagRes = await maasaraApi('POST', '/Order/GetTagValueByName', { CardData: meterPayload, TagName: 'meterId' });
         if (tagRes?.ok && tagRes.data) cardMeterSerial = String(tagRes.data).trim();
-    } catch (e) {}
+    } catch (_) {}
 
     if (!accId && cardMeterSerial) {
         const resAcc = await resolveMaasaraAccountId(cardMeterSerial).catch(() => null);
         accId = extractMaasaraAccountId(resAcc) || null;
     }
+
+    const full = accId ? await getMaasaraCustomerFull(`MAASARA-${accId}`).catch(() => null) : null;
+    const expectedMeter = params.meterNumber || full?.customer?.meterNumber || cardMeterSerial;
+    const custCode = params.code || full?.customer?.code || '';
 
     if (params.meterNumber && cardMeterSerial && String(params.meterNumber).replace(/^0+/, '') !== cardMeterSerial.replace(/^0+/, '')) {
         return {
@@ -3167,7 +3447,30 @@ async function cancelMaasaraLastRecharge(params = {}) {
         };
     }
 
-    const readerInput = { Data: meterPayload, IsEditCharge: 1 };
+    const readerInput = { Data: meterPayload };
+
+    // Verify card belongs to account (exact CancelRechargeCtrl checkCardIsTheSame + getOrderByReadCard)
+    if (expectedMeter && custCode) {
+        const chkSame = await maasaraApi('POST', '/Search/CheckCardIsTheSame', {
+            Data: meterPayload,
+            SerialNumber: expectedMeter,
+            CustomerCode: custCode
+        }).catch(() => null);
+        if (chkSame && chkSame.ok && chkSame.data === false) {
+            return {
+                success: false,
+                source: 'maasara',
+                message: 'الكارت الموضوع على القارئ لا يطابق هذا المشترك.'
+            };
+        }
+    }
+
+    const ordRead = await maasaraApi('POST', '/Order/GetOrderByReadCard', readerInput).catch(() => null);
+    if (ordRead?.ok && ordRead.data?.Account?.Meter?.SerialNumber && expectedMeter) {
+        if (String(ordRead.data.Account.Meter.SerialNumber).replace(/^0+/, '') !== String(expectedMeter).replace(/^0+/, '')) {
+            return { success: false, source: 'maasara', message: 'الكارت غير صحيح.' };
+        }
+    }
 
     // 2. Validate Cancel Last Order eligibility
     const valRes = await maasaraApi('POST', '/Recharge/ValidateCancelLastOrder', readerInput);
@@ -3175,15 +3478,12 @@ async function cancelMaasaraLastRecharge(params = {}) {
         return {
             success: false,
             source: 'maasara',
-            message: valRes.error || 'لا يمكن إلغاء آخر شحنة لهذا المشترك وفق قواعد المنظومة (قد تكون الشحنة أُدخلت للعداد بالفعل أو مر الوقت المسموح).'
+            message: valRes.message || 'لا يمكن إلغاء آخر شحنة لهذا المشترك وفق قواعد المنظومة (قد تكون الشحنة أُدخلت للعداد بالفعل أو مر الوقت المسموح).'
         };
     }
 
     // 3. Get encrypted revert payload from Maasara
-    let encRes = await maasaraApi('POST', '/Order/GetLastOrderEncryptedData', readerInput);
-    if (!encRes.ok || !encRes.data) {
-        encRes = await maasaraApi('POST', '/Order/GetLastOrderEncryptedDataWithOutSkip', readerInput);
-    }
+    const encRes = await maasaraApi('POST', '/Order/GetLastOrderEncryptedData', readerInput);
     const cardToken = typeof encRes?.data === 'string'
         ? encRes.data
         : (encRes?.data?.CardData || encRes?.data?.CardToken || encRes?.data?.Result || '');
@@ -3191,7 +3491,7 @@ async function cancelMaasaraLastRecharge(params = {}) {
         return {
             success: false,
             source: 'maasara',
-            message: encRes?.error || 'تعذر الحصول على بيانات استرجاع الشحنة لكتابتها على الكارت.'
+            message: encRes?.message || 'تعذر الحصول على بيانات استرجاع الشحنة لكتابتها على الكارت.'
         };
     }
 
@@ -3201,7 +3501,7 @@ async function cancelMaasaraLastRecharge(params = {}) {
         cardType: 1,
         detectGenerationType: genType,
         isReplaceCard: false,
-        customerCode: params.code || ''
+        customerCode: custCode
     });
     if (!phys || !phys.success) {
         return {
@@ -3211,11 +3511,8 @@ async function cancelMaasaraLastRecharge(params = {}) {
         };
     }
 
-    // 5. Commit cancel on Maasara server
-    const cancelRes = await maasaraApi('POST', '/Recharge/CancelRecharge', Object.assign({}, readerInput, {
-        AccountId: accId || undefined,
-        Reason: params.reason || params.notes || 'إلغاء شحنة بالكارت'
-    }));
+    // 5. Commit cancel on Maasara server (exact readerInput matching CancelRechargeCtrl)
+    const cancelRes = await maasaraApi('POST', '/Recharge/CancelRecharge', readerInput);
     if (accId) invalidateMaasaraAccountCache(accId);
 
     const afterTx = accId ? await maasaraApi('GET', `/Customer/GetLastChargeTransaction/${encodeURIComponent(accId)}`).catch(() => null) : null;
@@ -3234,7 +3531,7 @@ async function cancelMaasaraLastRecharge(params = {}) {
         },
         message: cancelRes.ok
             ? 'تم إلغاء آخر شحنة وكتابة البيانات على الشريحة واعتماد الإلغاء بالمنظومة بنجاح ✓'
-            : (cancelRes.error || 'تمت الكتابة على الشريحة ولكن تعذر تأكيد الإلغاء على الخادم')
+            : (cancelRes.message || 'تمت الكتابة على الشريحة ولكن تعذر تأكيد الإلغاء على الخادم')
     };
 }
 
@@ -3270,7 +3567,11 @@ module.exports = {
     findCachedMaasaraMatch,
     getMaasaraCustomersCached,
     getMaasaraCanceledOrderInfo,
+    writeMaasaraLastRechargeOnCard,
     correctMaasaraCanceledOrder,
     cancelMaasaraLastRecharge,
+    getMaasaraSequenceDropdowns,
+    getMaasaraEngineeringBySection,
+    toggleMaasaraAccountSuspend,
     getMaasaraOrderSequenceReport
 };

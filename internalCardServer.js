@@ -1620,9 +1620,36 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            if (pathname === '/api/charges/sequence-dropdowns' && req.method === 'GET') {
+                const maasaraClient = require('./maasaraClient');
+                const result = await maasaraClient.getMaasaraSequenceDropdowns();
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/charges/sequence-engineering' && req.method === 'GET') {
+                const sec = url.searchParams.get('sectionCode') || url.searchParams.get('sectionId') || '';
+                const maasaraClient = require('./maasaraClient');
+                const result = await maasaraClient.getMaasaraEngineeringBySection(sec);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/maasara/account-suspend' && req.method === 'POST') {
+                const body = await getBody();
+                const maasaraClient = require('./maasaraClient');
+                const result = await maasaraClient.toggleMaasaraAccountSuspend(body);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
             if (pathname === '/api/charges/sequence-report') {
                 const params = req.method === 'POST' ? await getBody() : {
-                    q: url.searchParams.get('q') || url.searchParams.get('searchText') || '',
+                    searchQuery: url.searchParams.get('q') || url.searchParams.get('searchQuery') || url.searchParams.get('searchText') || '',
+                    searchType: url.searchParams.get('searchType') || '1',
                     page: url.searchParams.get('page') || 1,
                     itemsPerPage: url.searchParams.get('itemsPerPage') || 50,
                     orderSequence: url.searchParams.get('orderSequence') || '',

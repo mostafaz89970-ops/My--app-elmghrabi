@@ -10892,8 +10892,16 @@
 
                     <!-- أزرار وإجراءات التصحيح وإلغاء الشحنة (قطاع المعصرة) -->
                     <div id="cc-maasara-actions" class="card" style="padding:1.25rem; margin-bottom:1.25rem; display:none;">
-                        <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a;">إجراءات إلغاء وتصحيح شحنات قطاع المعصرة</h3>
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
+                        <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a;">إجراءات إلغاء وتصحيح شحنات قطاع المعصرة (ManageLastOrder / OrderCtrl)</h3>
+                        <div id="cc-ms-rollback-notice" style="display:none; padding:10px 14px; border-radius:8px; font-weight:700; margin-bottom:12px;"></div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:14px;">
+                            <div>
+                                <label for="cc-ms-create-card-type" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">نوع استرجاع الشحنة الملغاة:</label>
+                                <select id="cc-ms-create-card-type" class="form-control">
+                                    <option value="3" selected>إضافة الشحنة السابقة كمديونية (افتراضي)</option>
+                                    <option value="2">إدخال الرقم المرجعي (فوري / POS)</option>
+                                </select>
+                            </div>
                             <div>
                                 <label for="cc-ms-fcrn" style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:4px;">الرقم المرجعي لفوري / POS (إن وجد):</label>
                                 <input type="text" id="cc-ms-fcrn" class="form-control" placeholder="اختياري للدفع الإلكتروني فقط">
@@ -10907,15 +10915,34 @@
                                 <input type="number" step="0.01" id="cc-ms-deduction" class="form-control" value="0">
                             </div>
                         </div>
-                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
                             <button type="button" class="btn primary cc-action-btn" data-cc-action="cancel_with_card" style="background:#b91c1c;">❌ إلغاء آخر شحنة بالكارت (Validate + Write)</button>
+                            <button type="button" class="btn primary cc-action-btn" data-cc-action="write_last_recharge" style="background:#0f766e;">💳 كتابة آخر شحنة على الكارت (WithoutSkip)</button>
                             <button type="button" class="btn secondary cc-action-btn" data-cc-action="cancel_without_card" style="background:#475569; color:#fff; border:none;">🗑️ إلغاء الشحنة المعلقة بدون كارت</button>
                             <button type="button" class="btn primary cc-action-btn" data-cc-action="rollback" style="background:#0284c7;">♻️ استرجاع الشحنة الملغاة (RollBack)</button>
-                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="fix_amount" style="background:#0f766e; color:#fff; border:none;">🔧 إصلاح قيمة الشحنة (Fix Amount)</button>
-                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="correct_amount" style="background:#7c3aed; color:#fff; border:none;">✏️ تصحيح مبلغ الشحنة</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="fix_amount" style="background:#0d9488; color:#fff; border:none;">🔧 إصلاح قيمة الشحنة (Fix Amount)</button>
+                            <button type="button" class="btn secondary cc-action-btn" data-cc-action="correct_amount" style="background:#7c3aed; color:#fff; border:none;">✏️ تصحيح مبلغ الشحنة بالكارت</button>
                             <button type="button" class="btn secondary cc-action-btn" data-cc-action="not_cancel" style="background:#16a34a; color:#fff; border:none;">✅ اعتماد الشحنة كغير ملغاة</button>
                             <button type="button" class="btn secondary cc-action-btn" data-cc-action="cancel_status" style="background:#d97706; color:#fff; border:none;">⚠️ تحويل حالة آخر شحنة لملغاة</button>
                             <button type="button" class="btn secondary cc-action-btn" data-cc-action="reverse_invalid_write" style="background:#dc2626; color:#fff; border:none;">↩️ عكس كتابة غير صالحة</button>
+                        </div>
+                        <div id="cc-ms-confirmations-box" style="display:none; margin-top:12px; border-top:1px solid #e2e8f0; padding-top:12px;">
+                            <div style="font-weight:800; color:#0f172a; margin-bottom:8px;">📋 الشحنات المعلقة / تحتاج إصلاح تأكيد المبلغ (OrderConfirmation):</div>
+                            <div class="responsive-table">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>رقم العملية</th>
+                                            <th>إجمالي الشحنة</th>
+                                            <th>المؤكد</th>
+                                            <th>القائم بالشحن</th>
+                                            <th>التاريخ</th>
+                                            <th>إجراء</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="cc-ms-confirmations-tbody"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
 
@@ -10983,61 +11010,146 @@
                     </div>
                 </div>
 
-                <!-- تقرير تسلسل الشحنات (المعصرة: الشحنات الابتدائية / التسلسل) -->
+                <!-- تقرير تسلسل الشحنات (المعصرة: الشحنات الابتدائية والمسترجعة - مطابق 1:1) -->
                 <div class="card" style="padding:1.25rem;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-                        <h3 style="margin:0; font-size:1.05rem;">تقرير تسلسل الشحنات (نظام المعصرة الموحد)</h3>
+                        <h3 style="margin:0; font-size:1.08rem;">تقرير تسلسل الشحنات (تقرير إجمالي الشحنات الابتدائية والمسترجعة - المعصرة)</h3>
                         <span id="seq-report-count-badge" style="font-size:0.9rem; font-weight:700; color:#475569;"></span>
                     </div>
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; align-items:end; margin-bottom:16px;">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:10px; align-items:end; margin-bottom:14px;">
                         <div>
-                            <label for="seq-rpt-q" style="font-size:0.9rem; font-weight:700; display:block; margin-bottom:6px;">بحث (كود / عداد / اسم):</label>
-                            <input type="text" id="seq-rpt-q" class="form-control" style="min-height:50px; font-size:1.05rem;" placeholder="اختياري...">
+                            <label for="seq-rpt-search-type" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">نوع البحث:</label>
+                            <select id="seq-rpt-search-type" class="form-control">
+                                <option value="1" selected>كود المشترك</option>
+                                <option value="2">رقم العداد</option>
+                                <option value="3">رقم المقايسة</option>
+                                <option value="4">رقم اللوحة</option>
+                                <option value="5">اسم المشترك</option>
+                                <option value="6">الرقم القومي</option>
+                                <option value="7">رقم الموبايل</option>
+                                <option value="8">العنوان</option>
+                                <option value="9">مرجع الحساب</option>
+                            </select>
                         </div>
                         <div>
-                            <label for="seq-rpt-seq" style="font-size:0.9rem; font-weight:800; color:#0369a1; display:block; margin-bottom:6px;">رقم التسلسل:</label>
-                            <input type="number" id="seq-rpt-seq" class="form-control seq-field-input" style="min-height:50px;" value="1" min="0" placeholder="1 للشحنات الابتدائية">
+                            <label for="seq-rpt-q" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">كلمة البحث:</label>
+                            <input type="text" id="seq-rpt-q" class="form-control" placeholder="اختياري...">
                         </div>
                         <div>
-                            <label for="seq-rpt-from" style="font-size:0.9rem; font-weight:700; display:block; margin-bottom:6px;">من تاريخ:</label>
-                            <input type="date" id="seq-rpt-from" class="form-control" style="min-height:50px; font-size:1rem;">
+                            <label for="seq-rpt-sector" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">القطاع:</label>
+                            <select id="seq-rpt-sector" class="form-control"><option value="0">-- كل القطاعات --</option></select>
                         </div>
                         <div>
-                            <label for="seq-rpt-to" style="font-size:0.9rem; font-weight:700; display:block; margin-bottom:6px;">إلى تاريخ:</label>
-                            <input type="date" id="seq-rpt-to" class="form-control" style="min-height:50px; font-size:1rem;">
+                            <label for="seq-rpt-dept" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">الإدارة:</label>
+                            <select id="seq-rpt-dept" class="form-control"><option value="0">-- كل الإدارات --</option></select>
                         </div>
                         <div>
-                            <label for="seq-rpt-limit" style="font-size:0.9rem; font-weight:700; display:block; margin-bottom:6px;">عدد السجلات:</label>
-                            <select id="seq-rpt-limit" class="form-control" style="min-height:50px; font-size:1rem;">
+                            <label for="seq-rpt-region" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">المنطقة:</label>
+                            <select id="seq-rpt-region" class="form-control"><option value="">-- كل المناطق --</option></select>
+                        </div>
+                        <div>
+                            <label for="seq-rpt-daily" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">اليومية:</label>
+                            <input type="number" id="seq-rpt-daily" class="form-control" placeholder="اليومية...">
+                        </div>
+                        <div>
+                            <label for="seq-rpt-meter-type" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">نوع العداد:</label>
+                            <select id="seq-rpt-meter-type" class="form-control"><option value="">-- كل أنواع العدادات --</option></select>
+                        </div>
+                        <div>
+                            <label for="seq-rpt-tariff" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">النشاط / التعريفة:</label>
+                            <select id="seq-rpt-tariff" class="form-control"><option value="">-- كل الأنشطة --</option></select>
+                        </div>
+                        <div>
+                            <label for="seq-rpt-building" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">وصف المكان:</label>
+                            <select id="seq-rpt-building" class="form-control"><option value="">-- كل أوصاف المكان --</option></select>
+                        </div>
+                        <div>
+                            <label for="seq-rpt-cust-type" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">نوع الاشتراك:</label>
+                            <select id="seq-rpt-cust-type" class="form-control"><option value="">-- كل أنواع المشترك --</option></select>
+                        </div>
+                        <div>
+                            <label for="seq-rpt-small" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">حجم الاشتراك:</label>
+                            <select id="seq-rpt-small" class="form-control">
+                                <option value="">-- الكل --</option>
+                                <option value="2">صغار المشتركين</option>
+                                <option value="1">كبار المشتركين</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="seq-rpt-purpose" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">غرض الاستخدام:</label>
+                            <select id="seq-rpt-purpose" class="form-control"><option value="">-- كل أغراض الاستخدام --</option></select>
+                        </div>
+                        <div>
+                            <label for="seq-rpt-kind" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">نوع الشحنة:</label>
+                            <select id="seq-rpt-kind" class="form-control">
+                                <option value="">الكل</option>
+                                <option value="1">شحنة ابتدائية</option>
+                                <option value="2">شحنة مسترجعة</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="seq-rpt-seq" style="font-size:0.84rem; font-weight:800; color:#0369a1; display:block; margin-bottom:4px;">رقم التسلسل:</label>
+                            <input type="number" id="seq-rpt-seq" class="form-control seq-field-input" style="min-height:42px;" value="" min="0" placeholder="1 أو فارغ للكل">
+                        </div>
+                        <div>
+                            <label for="seq-rpt-from" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">الفترة من:</label>
+                            <input type="date" id="seq-rpt-from" class="form-control">
+                        </div>
+                        <div>
+                            <label for="seq-rpt-to" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">إلى:</label>
+                            <input type="date" id="seq-rpt-to" class="form-control">
+                        </div>
+                        <div>
+                            <label for="seq-rpt-limit" style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:4px;">عدد السجلات:</label>
+                            <select id="seq-rpt-limit" class="form-control">
+                                <option value="10">10 سجلات</option>
                                 <option value="25">25 سجل</option>
                                 <option value="50" selected>50 سجل</option>
                                 <option value="100">100 سجل</option>
                                 <option value="200">200 سجل</option>
                             </select>
                         </div>
-                        <button type="button" id="btn-seq-rpt-load" class="btn primary" style="height:50px; font-size:1rem; font-weight:700;">📊 عرض التقرير</button>
+                        <button type="button" id="btn-seq-rpt-load" class="btn primary" style="height:44px; font-size:0.95rem; font-weight:700;">📊 عرض التقرير</button>
                     </div>
-                    <div class="responsive-table" style="max-height:460px; overflow:auto;">
+                    <div class="responsive-table" style="max-height:480px; overflow:auto;">
                         <table>
                             <thead>
                                 <tr>
                                     <th>كود المشترك</th>
                                     <th>الاسم</th>
                                     <th>رقم العداد</th>
+                                    <th>التعريفة</th>
+                                    <th>نوع الشحنة</th>
+                                    <th>القائم بالشحن</th>
+                                    <th>موظف أمر الشغل</th>
                                     <th>تاريخ الشحنة</th>
-                                    <th>التسلسل</th>
                                     <th>الإجمالي</th>
+                                    <th>النقدي</th>
+                                    <th>الدفعات</th>
+                                    <th>إخرى</th>
+                                    <th>ديون</th>
+                                    <th>دمغة</th>
+                                    <th>تنمية</th>
+                                    <th>رسوم</th>
+                                    <th>تلاعب</th>
                                     <th>الصافي</th>
-                                    <th>النوع</th>
+                                    <th>التسلسل</th>
                                     <th>الحالة</th>
-                                    <th>الموظف</th>
-                                    <th>إجراء</th>
+                                    <th>إجراءات</th>
                                 </tr>
                             </thead>
                             <tbody id="seq-rpt-tbody">
-                                <tr><td colspan="11" style="text-align:center; padding:1.5rem; color:#94a3b8;">اضغط "عرض التقرير" لجلب سجل تسلسل الشحنات</td></tr>
+                                <tr><td colspan="21" style="text-align:center; padding:1.5rem; color:#94a3b8;">اضغط "عرض التقرير" لجلب سجل تسلسل الشحنات</td></tr>
                             </tbody>
+                            <tfoot id="seq-rpt-tfoot" style="background:#f1f5f9; font-weight:800; display:none;"></tfoot>
                         </table>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:10px;">
+                        <span id="seq-rpt-page-info" style="font-size:0.86rem; color:#475569; font-weight:700;"></span>
+                        <div style="display:flex; gap:8px;">
+                            <button type="button" id="btn-seq-rpt-prev" class="btn secondary" style="padding:6px 14px;">‹ السابق</button>
+                            <button type="button" id="btn-seq-rpt-next" class="btn secondary" style="padding:6px 14px;">التالي ›</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -11213,7 +11325,10 @@
                             <input type="text" id="ccw-reason" class="form-control" placeholder="أدخل سبب الإلغاء...">
                         </div>
                     </div>
-                    <button type="button" id="btn-ccw-submit" data-button-permission="execute_cancel_charge_with_card_btn" class="btn primary" style="background:#b91c1c; padding:12px 26px; font-size:1.05rem; font-weight:800;">❌ تأكيد إلغاء الشحنة بالكارت (قراءة وكتابة الشريحة)</button>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <button type="button" id="btn-ccw-submit" data-button-permission="execute_cancel_charge_with_card_btn" class="btn primary" style="background:#b91c1c; padding:12px 26px; font-size:1.05rem; font-weight:800;">❌ تأكيد إلغاء الشحنة بالكارت (قراءة وكتابة الشريحة)</button>
+                        <button type="button" id="btn-ccw-write-last" data-button-permission="execute_cancel_charge_with_card_btn" class="btn secondary" style="display:none; background:#0f766e; color:#fff; border:none; padding:12px 20px; font-size:0.98rem; font-weight:800;">💳 كتابة آخر شحنة على الكارت (المعصرة)</button>
+                    </div>
                 </div>
             </div>
         </section>

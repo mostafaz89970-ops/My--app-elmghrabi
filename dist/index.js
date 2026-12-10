@@ -21870,7 +21870,8 @@ const switchHubTab = (tabId) => {
     }
     if (cleanTab === 'tab-order-sequence' && !seqReportLoaded) {
         seqReportLoaded = true;
-        loadMaasaraSequenceReport();
+        loadMaasaraSequenceDropdowns();
+        loadMaasaraSequenceReport(1);
     }
 };
 const cmpMultiCtrls = {};
@@ -22044,7 +22045,7 @@ const formatHubDate = (val) => {
     return `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
 };
 const renderChargeCorrectionResult = (res) => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12;
     const resultCard = document.getElementById('cc-result-card');
     const maasaraBox = document.getElementById('cc-maasara-actions');
     const primaryBox = document.getElementById('cc-primary-actions');
@@ -22132,6 +22133,74 @@ const renderChargeCorrectionResult = (res) => {
         maasaraBox.style.display = isMaasara ? 'block' : 'none';
     if (primaryBox)
         primaryBox.style.display = isMaasara ? 'none' : 'block';
+    const rollbackNoticeEl = document.getElementById('cc-ms-rollback-notice');
+    if (rollbackNoticeEl) {
+        if (isMaasara) {
+            rollbackNoticeEl.style.display = 'block';
+            const isDel = Boolean(res.isLastOrderCanceled || ((_11 = res.latestCanceledOrder) === null || _11 === void 0 ? void 0 : _11.IsDeleted) || ((_12 = res.latestTransaction) === null || _12 === void 0 ? void 0 : _12.IsDeleted));
+            if (isDel) {
+                rollbackNoticeEl.style.background = '#dcfce7';
+                rollbackNoticeEl.style.color = '#166534';
+                rollbackNoticeEl.textContent = '✅ توجد شحنة ملغاة متاحة للاسترجاع (RollBackCanceledOrder) — يمكنك اختيار نوع الاسترجاع والضغط على "استرجاع الشحنة الملغاة".';
+            }
+            else {
+                rollbackNoticeEl.style.background = '#fef2f2';
+                rollbackNoticeEl.style.color = '#991b1b';
+                rollbackNoticeEl.textContent = '⚠️ لا يوجد شحنة ملغاة لاسترجاعها (آخر شحنة فعالة) — يمكنك إلغاء آخر شحنة بالكارت، كتابة آخر شحنة على الكارت، أو تصحيح مبلغها.';
+            }
+        }
+        else {
+            rollbackNoticeEl.style.display = 'none';
+        }
+    }
+    const confBox = document.getElementById('cc-ms-confirmations-box');
+    const confTbody = document.getElementById('cc-ms-confirmations-tbody');
+    const confList = isMaasara && Array.isArray(res.orderConfirmations) ? res.orderConfirmations : [];
+    if (confBox && confTbody) {
+        if (confList.length > 0) {
+            confBox.style.display = 'block';
+            confTbody.innerHTML = confList.map((oc) => `
+                    <tr>
+                        <td><strong>${oc.Id || '-'}</strong></td>
+                        <td>${Number(oc.TotalAmount || 0).toLocaleString()} ج.م</td>
+                        <td>${Number(oc.TotalAmountConfirmation || 0).toLocaleString()} ج.م</td>
+                        <td>${oc.UserName || '-'}</td>
+                        <td>${formatHubDate(oc.TransactionDate || '')}</td>
+                        <td><button type="button" class="btn secondary btn-ms-fix-conf" data-order-id="${oc.Id}" style="padding:4px 10px; font-size:0.8rem; background:#0d9488; color:#fff; border:none;">🔧 إصلاح (FixOrderAmount)</button></td>
+                    </tr>
+                `).join('');
+            confTbody.querySelectorAll('.btn-ms-fix-conf').forEach((b) => {
+                b.addEventListener('click', async () => {
+                    const oid = b.getAttribute('data-order-id') || '';
+                    if (!oid)
+                        return;
+                    try {
+                        const fRes = await fetch('http://127.0.0.1:5002/api/charges/correct', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                action: 'fix_amount',
+                                source: 'maasara',
+                                accountId: res.accountId || c.maasaraAccountId,
+                                id: c.id || res.accountId,
+                                orderId: oid
+                            })
+                        }).then(r => r.json());
+                        showToast((fRes === null || fRes === void 0 ? void 0 : fRes.message) || 'تم الإصلاح.', (fRes === null || fRes === void 0 ? void 0 : fRes.success) ? 'success' : 'error');
+                        if (fRes === null || fRes === void 0 ? void 0 : fRes.success)
+                            loadChargeCorrectionCustomer(c.meterNumber || c.code || res.accountId);
+                    }
+                    catch (e) {
+                        showToast('تعذر إصلاح الشحنة: ' + e.message, 'error');
+                    }
+                });
+            });
+        }
+        else {
+            confBox.style.display = 'none';
+            confTbody.innerHTML = '';
+        }
+    }
 };
 const loadChargeCorrectionCustomer = async (q) => {
     const cleanQ = String(q || '').trim();
@@ -22226,21 +22295,91 @@ const loadSequenceHubCustomer = async (q) => {
         showToast('خطأ في جلب التسلسل: ' + err.message, 'error');
     }
 };
-const loadMaasaraSequenceReport = async () => {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
-    const tbody = document.getElementById('seq-rpt-tbody');
-    const countBadge = document.getElementById('seq-report-count-badge');
-    if (tbody) {
-        tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:1.5rem; color:#1e40af;">جاري تحميل تقرير تسلسل الشحنات...</td></tr>';
+let seqDropdownsLoaded = false;
+let seqCurrentPage = 1;
+let seqTotalItemsCount = 0;
+const loadMaasaraSequenceDropdowns = async () => {
+    if (seqDropdownsLoaded)
+        return;
+    seqDropdownsLoaded = true;
+    const regSel = document.getElementById('seq-rpt-region');
+    if (regSel && regSel.options.length <= 1) {
+        for (let i = 1; i <= 99; i++) {
+            const o = document.createElement('option');
+            o.value = String(i);
+            o.textContent = `منطقة ${i}`;
+            regSel.appendChild(o);
+        }
     }
+    const fInp = document.getElementById('seq-rpt-from');
+    const tInp = document.getElementById('seq-rpt-to');
+    const today = new Date().toISOString().slice(0, 10);
+    if (fInp && !fInp.value)
+        fInp.value = today;
+    if (tInp && !tInp.value)
+        tInp.value = today;
     try {
+        const res = await fetch('http://127.0.0.1:5002/api/charges/sequence-dropdowns').then(r => r.json()).catch(() => null);
+        if (!res || !res.success)
+            return;
+        const fill = (id, list, valKey = 'Id', labelKey = 'Name', defOpt) => {
+            var _a, _b, _c;
+            const el = document.getElementById(id);
+            if (!el)
+                return;
+            const firstTxt = defOpt || (((_a = el.options[0]) === null || _a === void 0 ? void 0 : _a.textContent) || '-- الكل --');
+            const firstVal = (_c = (_b = el.options[0]) === null || _b === void 0 ? void 0 : _b.value) !== null && _c !== void 0 ? _c : '';
+            el.innerHTML = `<option value="${firstVal}">${firstTxt}</option>`;
+            (list || []).forEach((it) => {
+                var _a;
+                const o = document.createElement('option');
+                o.value = String((_a = it[valKey]) !== null && _a !== void 0 ? _a : '');
+                o.textContent = String(it[labelKey] || it[valKey] || '');
+                el.appendChild(o);
+            });
+        };
+        fill('seq-rpt-sector', res.sections, 'RegionCode', 'Name', '-- كل القطاعات --');
+        fill('seq-rpt-meter-type', res.meterTypes, 'Id', 'Name', '-- كل أنواع العدادات --');
+        fill('seq-rpt-tariff', res.tariffTypes, 'Id', 'Name', '-- كل الأنشطة --');
+        fill('seq-rpt-building', res.buildingTypes, 'Id', 'Name', '-- كل أوصاف المكان --');
+        fill('seq-rpt-cust-type', res.customerTypes, 'Id', 'Name', '-- كل أنواع المشترك --');
+        fill('seq-rpt-purpose', res.purposesOfUse, 'Id', 'Name', '-- كل أغراض الاستخدام --');
+    }
+    catch (_) { }
+};
+const loadMaasaraSequenceReport = async (page = 1) => {
+    var _a, _b, _c, _d, _e, _f, _g, _h;
+    seqCurrentPage = Math.max(1, Number(page) || 1);
+    const tbody = document.getElementById('seq-rpt-tbody');
+    const tfoot = document.getElementById('seq-rpt-tfoot');
+    const countBadge = document.getElementById('seq-report-count-badge');
+    const pageInfoEl = document.getElementById('seq-rpt-page-info');
+    if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="21" style="text-align:center; padding:1.5rem; color:#1e40af;">جاري تحميل تقرير تسلسل الشحنات من المعصرة...</td></tr>';
+    }
+    if (tfoot)
+        tfoot.style.display = 'none';
+    try {
+        const getV = (id) => { var _a, _b; return ((_b = (_a = document.getElementById(id)) === null || _a === void 0 ? void 0 : _a.value) === null || _b === void 0 ? void 0 : _b.trim()) || ''; };
         const payload = {
-            searchText: ((_b = (_a = document.getElementById('seq-rpt-q')) === null || _a === void 0 ? void 0 : _a.value) === null || _b === void 0 ? void 0 : _b.trim()) || '',
-            orderSequence: ((_d = (_c = document.getElementById('seq-rpt-seq')) === null || _c === void 0 ? void 0 : _c.value) === null || _d === void 0 ? void 0 : _d.trim()) || '',
-            fromDate: ((_e = document.getElementById('seq-rpt-from')) === null || _e === void 0 ? void 0 : _e.value) || '',
-            toDate: ((_f = document.getElementById('seq-rpt-to')) === null || _f === void 0 ? void 0 : _f.value) || '',
-            itemsPerPage: ((_g = document.getElementById('seq-rpt-limit')) === null || _g === void 0 ? void 0 : _g.value) || '50',
-            page: 1
+            searchType: getV('seq-rpt-search-type') || '1',
+            searchQuery: getV('seq-rpt-q'),
+            sectorNo: getV('seq-rpt-sector'),
+            departmentNo: getV('seq-rpt-dept'),
+            regionNo: getV('seq-rpt-region'),
+            dailyNo: getV('seq-rpt-daily'),
+            meterType: getV('seq-rpt-meter-type'),
+            tariffType: getV('seq-rpt-tariff'),
+            buildingType: getV('seq-rpt-building'),
+            customerType: getV('seq-rpt-cust-type'),
+            issmallcustomer: getV('seq-rpt-small'),
+            purposeOfUse: getV('seq-rpt-purpose'),
+            isInitialBalanceRemoved: getV('seq-rpt-kind'),
+            orderSequence: getV('seq-rpt-seq'),
+            fromDate: getV('seq-rpt-from'),
+            toDate: getV('seq-rpt-to'),
+            itemsPerPage: getV('seq-rpt-limit') || '50',
+            page: seqCurrentPage
         };
         const res = await fetch('http://127.0.0.1:5002/api/charges/sequence-report', {
             method: 'POST',
@@ -22249,15 +22388,20 @@ const loadMaasaraSequenceReport = async () => {
         }).then(r => r.json());
         if (!res || !res.success) {
             if (tbody)
-                tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:1.5rem; color:#b91c1c;">${(res === null || res === void 0 ? void 0 : res.message) || 'تعذر جلب التقرير'}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="21" style="text-align:center; padding:1.5rem; color:#b91c1c;">${(res === null || res === void 0 ? void 0 : res.message) || 'تعذر جلب التقرير'}</td></tr>`;
             return;
         }
         const items = Array.isArray(res.items) ? res.items : [];
+        seqTotalItemsCount = Number((_a = res.totalCount) !== null && _a !== void 0 ? _a : items.length);
         if (countBadge)
-            countBadge.textContent = `الإجمالي: ${((_h = res.totalCount) !== null && _h !== void 0 ? _h : items.length).toLocaleString()} شحنة`;
+            countBadge.textContent = `الإجمالي: ${seqTotalItemsCount.toLocaleString()} شحنة`;
+        const perPage = Number(payload.itemsPerPage) || 50;
+        const totalPages = Math.max(1, Math.ceil(seqTotalItemsCount / perPage));
+        if (pageInfoEl)
+            pageInfoEl.textContent = `صفحة ${seqCurrentPage} من ${totalPages} (${seqTotalItemsCount.toLocaleString()} سجل)`;
         if (items.length === 0) {
             if (tbody)
-                tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:1.5rem; color:#64748b;">لا توجد نتائج مطابقة للفلاتر المحددة</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="21" style="text-align:center; padding:1.5rem; color:#64748b;">لا توجد نتائج مطابقة للفلاتر المحددة</td></tr>';
             return;
         }
         if (tbody) {
@@ -22266,15 +22410,26 @@ const loadMaasaraSequenceReport = async () => {
                         <td>${it.customerCode || '-'}</td>
                         <td>${it.customerName || '-'}</td>
                         <td><strong>${it.meterNumber || '-'}</strong></td>
-                        <td>${formatHubDate(it.transactionDate)}</td>
-                        <td><span style="padding:2px 8px; border-radius:6px; background:#e0e7ff; color:#1e3a8a; font-weight:700;">${it.orderSequence}</span></td>
-                        <td>${Number(it.totalAmount || 0).toLocaleString()} ج.م</td>
-                        <td>${Number(it.netAmount || 0).toLocaleString()} ج.م</td>
+                        <td>${it.tariffType || '-'}</td>
                         <td>${it.rechargeKind || '-'}</td>
-                        <td>${it.statusRecharge || '-'}</td>
                         <td>${it.orderCreator || '-'}</td>
-                        <td>
-                            <button type="button" class="btn secondary btn-seq-inspect" data-meter="${it.meterNumber || it.customerCode}" style="padding:4px 8px; font-size:0.78rem;">فحص التسلسل</button>
+                        <td>${it.workOrderEmployee || '-'}</td>
+                        <td>${formatHubDate(it.transactionDate)}</td>
+                        <td>${Number(it.totalAmount || 0).toFixed(3)}</td>
+                        <td>${Number(it.cashAmount || 0).toFixed(3)}</td>
+                        <td>${Number(it.advanceAndPull || 0).toFixed(3)}</td>
+                        <td>${Number(it.othersAmount || 0).toFixed(3)}</td>
+                        <td>${Number(it.debitAmount || 0).toFixed(3)}</td>
+                        <td>${Number(it.stampSupply || 0).toFixed(3)}</td>
+                        <td>${Number(it.developmentFee || 0).toFixed(3)}</td>
+                        <td>${Number(it.feesAmount || 0).toFixed(3)}</td>
+                        <td>${Number(it.accountTamperFees || 0).toFixed(3)}</td>
+                        <td><strong>${Number(it.netAmount || 0).toFixed(3)}</strong></td>
+                        <td><span style="padding:2px 8px; border-radius:6px; background:#e0e7ff; color:#1e3a8a; font-weight:700;">${it.orderSequence}</span></td>
+                        <td>${it.statusRecharge || '-'}</td>
+                        <td style="white-space:nowrap;">
+                            <button type="button" class="btn secondary btn-seq-inspect" data-meter="${it.meterNumber || it.customerCode}" style="padding:4px 8px; font-size:0.76rem;">فحص التسلسل</button>
+                            ${it.accountId ? `<button type="button" class="btn secondary btn-seq-suspend" data-acc="${it.accountId}" data-blocked="${it.isBlocked ? '1' : '0'}" style="padding:4px 8px; font-size:0.76rem; background:${it.isBlocked ? '#16a34a' : '#dc2626'}; color:#fff; border:none;">${it.isBlocked ? 'تفعيل' : 'إيقاف'}</button>` : ''}
                         </td>
                     </tr>
                 `).join('');
@@ -22287,11 +22442,57 @@ const loadMaasaraSequenceReport = async () => {
                     loadSequenceHubCustomer(m);
                 });
             });
+            tbody.querySelectorAll('.btn-seq-suspend').forEach((b) => {
+                b.addEventListener('click', async () => {
+                    const accId = b.getAttribute('data-acc') || '';
+                    const isBlocked = b.getAttribute('data-blocked') === '1';
+                    if (!accId)
+                        return;
+                    let blockReason = '';
+                    if (!isBlocked) {
+                        blockReason = prompt('أدخل سبب إيقاف/حظر الحساب:') || '';
+                        if (!blockReason.trim())
+                            return;
+                    }
+                    else if (!confirm('هل تريد تفعيل هذا الحساب؟')) {
+                        return;
+                    }
+                    const sRes = await fetch('http://127.0.0.1:5002/api/maasara/account-suspend', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ accountId: accId, suspend: !isBlocked, blockReason })
+                    }).then(r => r.json()).catch(() => null);
+                    showToast((sRes === null || sRes === void 0 ? void 0 : sRes.message) || 'تم تنفيذ الطلب', (sRes === null || sRes === void 0 ? void 0 : sRes.success) ? 'success' : 'error');
+                    if (sRes === null || sRes === void 0 ? void 0 : sRes.success)
+                        loadMaasaraSequenceReport(seqCurrentPage);
+                });
+            });
+        }
+        if (tfoot && res.totals) {
+            const t = res.totals;
+            const sumCash = items.reduce((s, r) => s + Number(r.cashAmount || 0), 0);
+            tfoot.style.display = 'table-footer-group';
+            tfoot.innerHTML = `
+                    <tr>
+                        <td colspan="8" style="text-align:left;">الإجماليات:</td>
+                        <td>${Number((_b = t.Total1) !== null && _b !== void 0 ? _b : 0).toFixed(3)}</td>
+                        <td>${sumCash.toFixed(3)}</td>
+                        <td>${Number((_c = t.Total2) !== null && _c !== void 0 ? _c : 0).toFixed(3)}</td>
+                        <td>${Number((_d = t.Total3) !== null && _d !== void 0 ? _d : 0).toFixed(3)}</td>
+                        <td>${Number((_e = t.Total4) !== null && _e !== void 0 ? _e : 0).toFixed(3)}</td>
+                        <td>-</td>
+                        <td>-</td>
+                        <td>${Number((_f = t.Total5) !== null && _f !== void 0 ? _f : 0).toFixed(3)}</td>
+                        <td>${Number((_g = t.Total6) !== null && _g !== void 0 ? _g : 0).toFixed(3)}</td>
+                        <td>${Number((_h = t.Total7) !== null && _h !== void 0 ? _h : 0).toFixed(3)}</td>
+                        <td colspan="3"></td>
+                    </tr>
+                `;
         }
     }
     catch (err) {
         if (tbody)
-            tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:1.5rem; color:#b91c1c;">خطأ في الاتصال: ${err.message}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="21" style="text-align:center; padding:1.5rem; color:#b91c1c;">خطأ في الاتصال: ${err.message}</td></tr>`;
     }
 };
 const collectComplaintsPayload = () => {
@@ -22326,7 +22527,7 @@ const collectComplaintsPayload = () => {
     };
 };
 const initChargesComplaintsHubListeners = () => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
     if (chargesComplaintsHubBound)
         return;
     chargesComplaintsHubBound = true;
@@ -22371,7 +22572,7 @@ const initChargesComplaintsHubListeners = () => {
     // Charge correction action buttons
     document.querySelectorAll('#charges-complaints-hub .cc-action-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
-            var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w;
+            var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x;
             if (!activeCcData || !activeCcData.customer) {
                 showToast('يرجى جلب بيانات المشترك أولاً.', 'warning');
                 return;
@@ -22393,16 +22594,17 @@ const initChargesComplaintsHubListeners = () => {
                 chargeId: orderId,
                 latestTransaction: activeCcData.latestCanceledOrder || activeCcData.latestTransaction || undefined,
                 fcrn: ((_b = (_a = document.getElementById('cc-ms-fcrn')) === null || _a === void 0 ? void 0 : _a.value) === null || _b === void 0 ? void 0 : _b.trim()) || '',
-                totalAmount: Number(((_c = document.getElementById(isMaasara ? 'cc-ms-correct-amount' : 'cc-pr-amount')) === null || _c === void 0 ? void 0 : _c.value) || 0),
-                rechargeAmount: Number(((_d = document.getElementById('cc-pr-amount')) === null || _d === void 0 ? void 0 : _d.value) || 0),
-                chargeValue: Number(((_e = document.getElementById('cc-pr-amount')) === null || _e === void 0 ? void 0 : _e.value) || ((_g = (_f = activeCcData.returnCheck) === null || _f === void 0 ? void 0 : _f.data) === null || _g === void 0 ? void 0 : _g.chargeValue) || tx.TotalAmount || 0),
-                chargeType: ((_j = (_h = activeCcData.returnCheck) === null || _h === void 0 ? void 0 : _h.data) === null || _j === void 0 ? void 0 : _j.chargeType) || '',
-                customerMeterXMin: (_m = (_l = (_k = activeCcData.returnCheck) === null || _k === void 0 ? void 0 : _k.data) === null || _l === void 0 ? void 0 : _l.customerMeterXMin) !== null && _m !== void 0 ? _m : '',
-                totalDeduction: Number(((_o = document.getElementById('cc-ms-deduction')) === null || _o === void 0 ? void 0 : _o.value) || 0),
-                phoneNumber: ((_q = (_p = document.getElementById('cc-phone')) === null || _p === void 0 ? void 0 : _p.value) === null || _q === void 0 ? void 0 : _q.trim()) || c.phone || '',
-                identityNumber: ((_s = (_r = document.getElementById('cc-nid')) === null || _r === void 0 ? void 0 : _r.value) === null || _s === void 0 ? void 0 : _s.trim()) || c.nationalId || '',
-                reason: ((_u = (_t = document.getElementById('cc-notes')) === null || _t === void 0 ? void 0 : _t.value) === null || _u === void 0 ? void 0 : _u.trim()) || 'إلغاء / تصحيح شحنة',
-                notes: ((_w = (_v = document.getElementById('cc-notes')) === null || _v === void 0 ? void 0 : _v.value) === null || _w === void 0 ? void 0 : _w.trim()) || 'إلغاء / تصحيح شحنة',
+                createCardType: Number(((_c = document.getElementById('cc-ms-create-card-type')) === null || _c === void 0 ? void 0 : _c.value) || 3),
+                totalAmount: Number(((_d = document.getElementById(isMaasara ? 'cc-ms-correct-amount' : 'cc-pr-amount')) === null || _d === void 0 ? void 0 : _d.value) || 0),
+                rechargeAmount: Number(((_e = document.getElementById('cc-pr-amount')) === null || _e === void 0 ? void 0 : _e.value) || 0),
+                chargeValue: Number(((_f = document.getElementById('cc-pr-amount')) === null || _f === void 0 ? void 0 : _f.value) || ((_h = (_g = activeCcData.returnCheck) === null || _g === void 0 ? void 0 : _g.data) === null || _h === void 0 ? void 0 : _h.chargeValue) || tx.TotalAmount || 0),
+                chargeType: ((_k = (_j = activeCcData.returnCheck) === null || _j === void 0 ? void 0 : _j.data) === null || _k === void 0 ? void 0 : _k.chargeType) || '',
+                customerMeterXMin: (_o = (_m = (_l = activeCcData.returnCheck) === null || _l === void 0 ? void 0 : _l.data) === null || _m === void 0 ? void 0 : _m.customerMeterXMin) !== null && _o !== void 0 ? _o : '',
+                totalDeduction: Number(((_p = document.getElementById('cc-ms-deduction')) === null || _p === void 0 ? void 0 : _p.value) || 0),
+                phoneNumber: ((_r = (_q = document.getElementById('cc-phone')) === null || _q === void 0 ? void 0 : _q.value) === null || _r === void 0 ? void 0 : _r.trim()) || c.phone || '',
+                identityNumber: ((_t = (_s = document.getElementById('cc-nid')) === null || _s === void 0 ? void 0 : _s.value) === null || _t === void 0 ? void 0 : _t.trim()) || c.nationalId || '',
+                reason: ((_v = (_u = document.getElementById('cc-notes')) === null || _u === void 0 ? void 0 : _u.value) === null || _v === void 0 ? void 0 : _v.trim()) || 'إلغاء / تصحيح شحنة',
+                notes: ((_x = (_w = document.getElementById('cc-notes')) === null || _w === void 0 ? void 0 : _w.value) === null || _x === void 0 ? void 0 : _x.trim()) || 'إلغاء / تصحيح شحنة',
                 withCard: action === 'cancel_with_card' || action === 'return_with_card'
             };
             const origText = btn.innerHTML;
@@ -22494,12 +22696,41 @@ const initChargesComplaintsHubListeners = () => {
             showToast('تعذر حفظ التسلسل: ' + e.message, 'error');
         }
     });
-    (_g = document.getElementById('btn-seq-rpt-load')) === null || _g === void 0 ? void 0 : _g.addEventListener('click', loadMaasaraSequenceReport);
+    (_g = document.getElementById('btn-seq-rpt-load')) === null || _g === void 0 ? void 0 : _g.addEventListener('click', () => loadMaasaraSequenceReport(1));
+    (_h = document.getElementById('btn-seq-rpt-prev')) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => {
+        if (seqCurrentPage > 1)
+            loadMaasaraSequenceReport(seqCurrentPage - 1);
+    });
+    (_j = document.getElementById('btn-seq-rpt-next')) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
+        var _a;
+        const perPage = Number(((_a = document.getElementById('seq-rpt-limit')) === null || _a === void 0 ? void 0 : _a.value) || 50);
+        if (seqCurrentPage * perPage < seqTotalItemsCount)
+            loadMaasaraSequenceReport(seqCurrentPage + 1);
+    });
+    (_k = document.getElementById('seq-rpt-sector')) === null || _k === void 0 ? void 0 : _k.addEventListener('change', async (e) => {
+        const sec = e.target.value || '';
+        const deptEl = document.getElementById('seq-rpt-dept');
+        if (!deptEl)
+            return;
+        deptEl.innerHTML = '<option value="0">-- كل الإدارات --</option>';
+        if (!sec || sec === '0')
+            return;
+        const res = await fetch(`http://127.0.0.1:5002/api/charges/sequence-engineering?sectionCode=${encodeURIComponent(sec)}`).then(r => r.json()).catch(() => null);
+        if ((res === null || res === void 0 ? void 0 : res.success) && Array.isArray(res.data)) {
+            res.data.forEach((it) => {
+                var _a, _b;
+                const o = document.createElement('option');
+                o.value = String((_b = (_a = it.RegionCode) !== null && _a !== void 0 ? _a : it.Id) !== null && _b !== void 0 ? _b : '');
+                o.textContent = String(it.Name || '');
+                deptEl.appendChild(o);
+            });
+        }
+    });
     // Citizen Complaints 21-field multi-select cascading hierarchy + PDF / Excel export
     document.addEventListener('click', () => {
         document.querySelectorAll('.cmp-ms-menu.open').forEach(m => m.classList.remove('open'));
     });
-    (_h = document.querySelector('.nav-shortcut-lost-charges')) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => {
+    (_l = document.querySelector('.nav-shortcut-lost-charges')) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
         var _a;
         (_a = document.querySelector('.sidebar-nav .nav-link[data-target="lost-charges"]')) === null || _a === void 0 ? void 0 : _a.click();
     });
@@ -22597,7 +22828,7 @@ const initChargesComplaintsHubListeners = () => {
     });
     cmpMultiCtrls['meterModel'] = createCmpMultiSelect('cmp-ms-meter-model', 'اختر نوع العداد...');
     cmpMultiCtrls['rechargeCenter'] = createCmpMultiSelect('cmp-ms-recharge-center', 'اختر مركز الشحن...');
-    (_j = document.getElementById('btn-cmp-reset')) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
+    (_m = document.getElementById('btn-cmp-reset')) === null || _m === void 0 ? void 0 : _m.addEventListener('click', () => {
         var _a, _b;
         const todayStr = new Date().toISOString().slice(0, 10);
         const fInp = document.getElementById('cmp-from-date');
@@ -22616,7 +22847,7 @@ const initChargesComplaintsHubListeners = () => {
         (_a = cmpMultiCtrls['commercialSector']) === null || _a === void 0 ? void 0 : _a.setDisabled(true);
         (_b = cmpMultiCtrls['purpose']) === null || _b === void 0 ? void 0 : _b.setDisabled(true);
     });
-    (_k = document.getElementById('btn-cmp-view-pdf')) === null || _k === void 0 ? void 0 : _k.addEventListener('click', async () => {
+    (_o = document.getElementById('btn-cmp-view-pdf')) === null || _o === void 0 ? void 0 : _o.addEventListener('click', async () => {
         const statusEl = document.getElementById('cmp-status-msg');
         if (statusEl) {
             statusEl.style.display = 'block';
@@ -22658,7 +22889,7 @@ const initChargesComplaintsHubListeners = () => {
             showToast('تعذر الاتصال لاستخراج PDF: ' + e.message, 'error');
         }
     });
-    (_l = document.getElementById('btn-cmp-export-excel')) === null || _l === void 0 ? void 0 : _l.addEventListener('click', async () => {
+    (_p = document.getElementById('btn-cmp-export-excel')) === null || _p === void 0 ? void 0 : _p.addEventListener('click', async () => {
         const statusEl = document.getElementById('cmp-status-msg');
         if (statusEl) {
             statusEl.style.display = 'block';
@@ -22745,7 +22976,7 @@ const dedicatedCancelState = {
     ccn: { bound: false, data: null }
 };
 const bindDedicatedCancelPage = (prefix, withCard, initialQ) => {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     const st = dedicatedCancelState[prefix];
     const el = (id) => document.getElementById(`${prefix}-${id}`);
     if (st.bound) {
@@ -22857,6 +23088,11 @@ const bindDedicatedCancelPage = (prefix, withCard, initialQ) => {
             const nidInp = el('nid');
             if (nidInp)
                 nidInp.value = String(c.nationalId || c.identityNumber || '');
+            if (withCard) {
+                const writeLastBtn = document.getElementById('btn-ccw-write-last');
+                if (writeLastBtn)
+                    writeLastBtn.style.display = isMaasara ? 'inline-flex' : 'none';
+            }
         }
         catch (e) {
             if (statusEl) {
@@ -22895,8 +23131,39 @@ const bindDedicatedCancelPage = (prefix, withCard, initialQ) => {
                 showToast('تعذر قراءة الكارت: ' + e.message, 'error');
             }
         });
+        (_e = document.getElementById('btn-ccw-write-last')) === null || _e === void 0 ? void 0 : _e.addEventListener('click', async () => {
+            const d = st.data;
+            if (!d || !d.customer) {
+                showToast('يرجى البحث عن المشترك أو قراءة الكارت أولاً.', 'warning');
+                return;
+            }
+            const c = d.customer;
+            const tx = d.latestCanceledOrder || d.latestTransaction || {};
+            try {
+                showToast('جاري كتابة آخر شحنة على الكارت (المعصرة)...', 'info');
+                const wRes = await fetch('http://127.0.0.1:5002/api/charges/correct', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'write_last_recharge',
+                        source: d.source || 'maasara',
+                        accountId: d.accountId || c.maasaraAccountId,
+                        id: c.id || d.accountId,
+                        meterNumber: c.meterNumber,
+                        code: c.code,
+                        orderId: tx.Id || tx.OrderId || ''
+                    })
+                }).then(r => r.json());
+                showToast((wRes === null || wRes === void 0 ? void 0 : wRes.message) || 'تمت العملية.', (wRes === null || wRes === void 0 ? void 0 : wRes.success) ? 'success' : 'error');
+                if (wRes === null || wRes === void 0 ? void 0 : wRes.success)
+                    await loadCustomer(c.meterNumber || c.code || d.accountId);
+            }
+            catch (e) {
+                showToast('خطأ أثناء الكتابة على الكارت: ' + e.message, 'error');
+            }
+        });
     }
-    (_e = document.getElementById(`btn-${prefix}-submit`)) === null || _e === void 0 ? void 0 : _e.addEventListener('click', async () => {
+    (_f = document.getElementById(`btn-${prefix}-submit`)) === null || _f === void 0 ? void 0 : _f.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
         const d = st.data;
         if (!d || !d.customer) {
