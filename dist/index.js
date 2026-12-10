@@ -6783,7 +6783,7 @@ const printMeterMovementsReport = async () => {
     }
 };
 const initMeterMovementsListeners = () => {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e;
     initChargingReceiptModalListeners();
     (_a = document.getElementById('form-meter-movements-search')) === null || _a === void 0 ? void 0 : _a.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -6801,16 +6801,6 @@ const initMeterMovementsListeners = () => {
     });
     (_e = document.getElementById('btn-mm-print-report')) === null || _e === void 0 ? void 0 : _e.addEventListener('click', () => {
         printMeterMovementsReport();
-    });
-    (_f = document.getElementById('btn-mm-back')) === null || _f === void 0 ? void 0 : _f.addEventListener('click', () => {
-        const custLink = document.querySelector('.sidebar-nav .nav-link[data-target="customer-management"]');
-        if (custLink)
-            custLink.click();
-        else {
-            const dashLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]');
-            if (dashLink)
-                dashLink.click();
-        }
     });
 };
 // =========================================================================
@@ -7858,7 +7848,7 @@ const printAccountStatementReport = () => {
     }
 };
 const initAccountStatementListeners = () => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     (_a = document.getElementById('form-account-statement-search')) === null || _a === void 0 ? void 0 : _a.addEventListener('submit', (e) => {
         e.preventDefault();
         searchAccountStatement();
@@ -7905,16 +7895,6 @@ const initAccountStatementListeners = () => {
         }
         catch (_a) {
             renderAstatYearlyChargesTable([]);
-        }
-    });
-    (_j = document.getElementById('btn-astat-back')) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
-        const custLink = document.querySelector('.sidebar-nav .nav-link[data-target="customer-management"]');
-        if (custLink)
-            custLink.click();
-        else {
-            const dashLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]');
-            if (dashLink)
-                dashLink.click();
         }
     });
 };
@@ -23799,6 +23779,10 @@ const cmNavigateSectionWithCustomer = (target, cb) => {
     const modal = document.getElementById('modal-cm-operation-viewer');
     if (modal)
         modal.style.display = 'none';
+    const currentActive = document.querySelector('.content-section.active');
+    if (currentActive && currentActive.id && currentActive.id !== target && navigationHistory[navigationHistory.length - 1] !== currentActive.id) {
+        navigationHistory.push(currentActive.id);
+    }
     document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(l => l.classList.remove('active'));
     (_a = document.querySelector(`.sidebar-nav .nav-link[data-target="${target}"]`)) === null || _a === void 0 ? void 0 : _a.classList.add('active');
     document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));

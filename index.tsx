@@ -11446,23 +11446,6 @@ const handlePrintJudicialControlDetails = () => {
             printMeterMovementsReport();
 
         });
-
-        document.getElementById('btn-mm-back')?.addEventListener('click', () => {
-
-            const custLink = document.querySelector('.sidebar-nav .nav-link[data-target="customer-management"]') as HTMLElement | null;
-
-            if (custLink) custLink.click();
-
-            else {
-
-                const dashLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]') as HTMLElement | null;
-
-                if (dashLink) dashLink.click();
-
-            }
-
-        });
-
     };
 
     // =========================================================================
@@ -12555,14 +12538,6 @@ const handlePrintJudicialControlDetails = () => {
                 }
             } catch {
                 renderAstatYearlyChargesTable([]);
-            }
-        });
-        document.getElementById('btn-astat-back')?.addEventListener('click', () => {
-            const custLink = document.querySelector('.sidebar-nav .nav-link[data-target="customer-management"]') as HTMLElement | null;
-            if (custLink) custLink.click();
-            else {
-                const dashLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]') as HTMLElement | null;
-                if (dashLink) dashLink.click();
             }
         });
     };
@@ -36121,6 +36096,10 @@ const handlePrintJudicialControlDetails = () => {
     const cmNavigateSectionWithCustomer = (target: string, cb: () => void) => {
         const modal = document.getElementById('modal-cm-operation-viewer');
         if (modal) modal.style.display = 'none';
+        const currentActive = document.querySelector('.content-section.active') as HTMLElement | null;
+        if (currentActive && currentActive.id && currentActive.id !== target && navigationHistory[navigationHistory.length - 1] !== currentActive.id) {
+            navigationHistory.push(currentActive.id);
+        }
         document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(l => l.classList.remove('active'));
         document.querySelector(`.sidebar-nav .nav-link[data-target="${target}"]`)?.classList.add('active');
         document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
