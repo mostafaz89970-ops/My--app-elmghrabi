@@ -1612,48 +1612,13 @@ function startInternalServer(port = 5002) {
                 const unifiedClient = require('./unifiedCardClient');
                 const [localRes, liveRes] = await Promise.all([
                     nativeEngine.updateCustomerSequence(targetId, seqSys, seqMeter).catch(() => null),
-                    unifiedClient.updateCustomerMeterSequenceLive(targetId, seqSys, seqMeter, totalAmt, {
-                        decrementOne: Boolean(body.decrementOne)
-                    }).catch((e) => ({ success: false, message: e.message }))
+                    unifiedClient.updateCustomerMeterSequenceLive(targetId, seqSys, seqMeter, totalAmt).catch((e) => ({ success: false, message: e.message }))
                 ]);
                 const finalRes = (liveRes && liveRes.source === 'primary')
                     ? liveRes
                     : ((liveRes && liveRes.success) ? liveRes : (localRes && localRes.success ? Object.assign({}, localRes, { liveNotice: liveRes?.message || '' }) : (liveRes || localRes)));
                 res.writeHead(200);
                 res.end(JSON.stringify(finalRes));
-                return;
-            }
-
-            if (pathname === '/api/customer/decrement-sequence' && req.method === 'POST') {
-                const body = await getBody();
-                const targetId = body.customerId || body.id || body.meterNumber || body.code || '';
-                const mode = String(body.target || 'both'); // 'meter' | 'system' | 'both'
-                const unifiedClient = require('./unifiedCardClient');
-                const seqInfo = await unifiedClient.getCustomerMeterSequenceLive(targetId);
-                if (!seqInfo || !seqInfo.success) {
-                    res.writeHead(200);
-                    res.end(JSON.stringify(seqInfo || { success: false, message: 'لم يتم العثور على بيانات المشترك' }));
-                    return;
-                }
-                const curSys = Number(seqInfo.chargeSequence ?? 0);
-                const curMeter = Number(seqInfo.chargeSequenceOnMeter ?? curSys);
-                const nextSys = mode === 'meter' ? curSys : Math.max(0, curSys - 1);
-                const nextMeter = mode === 'system' ? curMeter : Math.max(0, curMeter - 1);
-
-                const liveRes = await unifiedClient.updateCustomerMeterSequenceLive(targetId, nextSys, nextMeter, null, {
-                    decrementOne: true,
-                    target: mode
-                });
-                const outSys = liveRes?.data?.chargeSequence ?? nextSys;
-                const outMeter = liveRes?.data?.chargeSequenceOnMeter ?? nextMeter;
-                await nativeEngine.updateCustomerSequence(targetId, outSys, outMeter).catch(() => null);
-                res.writeHead(200);
-                res.end(JSON.stringify(Object.assign({}, liveRes, {
-                    data: Object.assign({}, liveRes?.data || {}, {
-                        chargeSequence: outSys,
-                        chargeSequenceOnMeter: outMeter
-                    })
-                })));
                 return;
             }
 

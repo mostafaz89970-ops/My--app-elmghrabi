@@ -7102,7 +7102,7 @@ async function getCustomerMeterSequenceLive(idOrTerm) {
 /**
  * Update Customer Meter Sequence (POST /Customer/UpdateCustomerMeterSequence/ on Primary System).
  */
-async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeSequenceOnMeter, totalRechargeAmount = null, options = {}) {
+async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeSequenceOnMeter, totalRechargeAmount = null) {
     const seqInfo = await getCustomerMeterSequenceLive(idOrTerm);
     if (!seqInfo.success) return seqInfo;
 
@@ -7110,21 +7110,36 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
     const numMeter = Math.max(0, Number(chargeSequenceOnMeter) || 0);
 
     if (seqInfo.source === 'maasara') {
-        if (options && options.decrementOne) {
+        const curSys = Number(seqInfo.chargeSequence ?? 0);
+        const curMeter = Number(seqInfo.chargeSequenceOnMeter ?? curSys);
+        let syncedRemotely = false;
+        let msg = '';
+        if (numSys < curSys || numMeter < curMeter) {
             const mc = require('./maasaraClient');
-            return await mc.decrementMaasaraOrderSequence(seqInfo.customer?.maasaraAccountId || seqInfo.customer?.id || idOrTerm, options);
+            const steps = Math.min(3, Math.max(curSys - numSys, curMeter - numMeter));
+            let lastStepRes = null;
+            for (let i = 0; i < steps; i++) {
+                lastStepRes = await mc.decrementMaasaraOrderSequence(seqInfo.customer?.maasaraAccountId || seqInfo.customer?.id || idOrTerm).catch(() => null);
+                if (!lastStepRes || !lastStepRes.syncedRemotely) break;
+                syncedRemotely = true;
+            }
+            if (!syncedRemotely && lastStepRes?.message) {
+                msg = `تم حفظ التسلسل المدخل محلياً (${numSys} / ${numMeter}). تنبيه السيرفر: ${lastStepRes.message}`;
+            } else if (syncedRemotely) {
+                msg = `تم حفظ التسلسل الجديد وتقليل الشحنة على المعصرة بنجاح (العداد: ${numMeter} | النظام: ${numSys}) ✓`;
+            }
         }
         return {
             success: true,
             source: 'maasara',
-            syncedRemotely: false,
-            message: `تم تحديث مسلسل عداد المعصرة محلياً (العداد: ${numMeter} | النظام: ${numSys}). لتقليل شحنة فعلياً على سيرفر المعصرة استخدم زر "تقليل شحنة (-1)".`,
+            syncedRemotely,
+            message: msg || `تم حفظ التسلسل المدخل للعداد (${numMeter}) والنظام (${numSys}) بنجاح.`,
             data: { chargeSequence: numSys, chargeSequenceOnMeter: numMeter }
         };
     }
 
     const d = seqInfo.rawModel ? Object.assign({}, seqInfo.rawModel) : { id: seqInfo.customer?.id };
-    if (d.accountNumberCustomer && d.accountNumberCustomer.customerType != null && d.customerTypeId == null) {
+    if (d.accountNumberCustomer && d.accountNumberCustomer.customerType != null && (d.customerTypeId == null || Number(d.customerTypeId) === 0)) {
         d.customerTypeId = d.accountNumberCustomer.customerType;
     }
     d.chargeSequence = numSys;
@@ -7140,7 +7155,7 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
             success: true,
             source: 'primary',
             syncedRemotely: true,
-            message: res.message || `تم تحديث تسلسل الشحنات بالمنظومة بنجاح (العداد: ${numMeter} | النظام: ${numSys})`,
+            message: res.message || `تم حفظ وتحديث تسلسل الشحنات بالمنظومة بنجاح (العداد: ${numMeter} | النظام: ${numSys})`,
             data: { chargeSequence: numSys, chargeSequenceOnMeter: numMeter }
         };
     }
