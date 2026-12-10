@@ -2862,6 +2862,36 @@ function getMaasaraCustomersCached() {
     };
 }
 
+function updateCachedMaasaraSequence(idOrTerm, chargeSequence, chargeSequenceOnMeter, totalRechargeAmount = null) {
+    ensureCustomersCacheLoaded();
+    const q = String(idOrTerm || '').trim();
+    const accId = extractMaasaraAccountId(q);
+    let updated = 0;
+    for (const item of _customersCache.items) {
+        if (!item) continue;
+        const match = (accId && String(item.maasaraAccountId) === String(accId))
+            || (q && (String(item.id) === q || String(item.code).trim() === q || String(item.meterNumber).trim() === q));
+        if (match) {
+            if (chargeSequence != null) item.chargeSequence = Number(chargeSequence);
+            if (chargeSequenceOnMeter != null) {
+                item.chargeSequenceOnMeter = Number(chargeSequenceOnMeter);
+                item.meterChargeSequence = Number(chargeSequenceOnMeter);
+                item.sequenceOnMeter = Number(chargeSequenceOnMeter);
+            }
+            if (totalRechargeAmount != null && totalRechargeAmount !== '') {
+                item.totalRechargeAmount = Number(totalRechargeAmount);
+                item.totalSystemCharges = Number(totalRechargeAmount);
+            }
+            updated++;
+        }
+    }
+    if (updated > 0) {
+        rebuildCustomersIndex();
+        flushCustomersCache();
+    }
+    return updated;
+}
+
 /**
  * Retrieve last order & canceled-order correction details for a Maasara account.
  * Mirrors /Card/ManageLastOrder -> GetLastCanceledOrder & GetLastChargeTransaction.
@@ -3628,5 +3658,6 @@ module.exports = {
     getMaasaraEngineeringBySection,
     toggleMaasaraAccountSuspend,
     getMaasaraOrderSequenceReport,
-    decrementMaasaraOrderSequence
+    decrementMaasaraOrderSequence,
+    updateCachedMaasaraSequence
 };

@@ -24338,9 +24338,11 @@ const openCustomerOperationModal = async (action, customer) => {
         (_l = document.getElementById('btn-read-meter-actual-seq')) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => syncSeq(false));
         syncSeq(true);
         (_m = document.getElementById('btn-save-meter-sequence')) === null || _m === void 0 ? void 0 : _m.addEventListener('click', () => cmSubmitBtnRun('btn-save-meter-sequence', 'جاري الحفظ...', async () => {
-            var _a, _b;
-            const seqSys = Math.max(0, Number(((_a = document.getElementById('op-seq-system')) === null || _a === void 0 ? void 0 : _a.value) || 0));
-            const seqMeter = Math.max(0, Number(((_b = document.getElementById('op-seq-meter')) === null || _b === void 0 ? void 0 : _b.value) || 0));
+            var _a, _b, _c, _d, _e, _f;
+            const rawSys = (_a = document.getElementById('op-seq-system')) === null || _a === void 0 ? void 0 : _a.value;
+            const rawMeter = (_b = document.getElementById('op-seq-meter')) === null || _b === void 0 ? void 0 : _b.value;
+            const seqSys = Math.max(0, Number(rawSys !== undefined && rawSys !== '' ? rawSys : 0));
+            const seqMeter = Math.max(0, Number(rawMeter !== undefined && rawMeter !== '' ? rawMeter : 0));
             const res = await fetch('http://127.0.0.1:5002/api/customer/update-sequence', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -24348,6 +24350,7 @@ const openCustomerOperationModal = async (action, customer) => {
                     customerId: customer.id || customer.code || customer.meterNumber,
                     meterNumber: customer.meterNumber,
                     chargeSequence: seqSys,
+                    chargeSequenceOnMeter: seqMeter,
                     meterChargeSequence: seqMeter
                 })
             }).then(r => r.json());
@@ -24355,7 +24358,13 @@ const openCustomerOperationModal = async (action, customer) => {
                 showToast((res === null || res === void 0 ? void 0 : res.message) || 'تعذر تحديث مسلسل العداد', 'error');
                 return;
             }
-            showToast(`تم ضبط وتحديث مسلسل العداد بنجاح ✓ (العداد: ${seqMeter} | النظام: ${seqSys})`, 'success');
+            const savedSys = Number((_d = (_c = res === null || res === void 0 ? void 0 : res.data) === null || _c === void 0 ? void 0 : _c.chargeSequence) !== null && _d !== void 0 ? _d : seqSys);
+            const savedMeter = Number((_f = (_e = res === null || res === void 0 ? void 0 : res.data) === null || _e === void 0 ? void 0 : _e.chargeSequenceOnMeter) !== null && _f !== void 0 ? _f : seqMeter);
+            customer.chargeSequence = savedSys;
+            customer.chargeSequenceOnMeter = savedMeter;
+            customer.meterChargeSequence = savedMeter;
+            customer.sequenceOnMeter = savedMeter;
+            showToast((res === null || res === void 0 ? void 0 : res.message) || `تم حفظ وضبط مسلسل العداد بنجاح ✓ (العداد: ${savedMeter} | النظام: ${savedSys})`, 'success');
             closeAndRefresh();
         }));
         return;

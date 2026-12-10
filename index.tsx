@@ -36638,8 +36638,10 @@ const handlePrintJudicialControlDetails = () => {
             syncSeq(true);
 
             document.getElementById('btn-save-meter-sequence')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-meter-sequence', 'جاري الحفظ...', async () => {
-                const seqSys = Math.max(0, Number((document.getElementById('op-seq-system') as HTMLInputElement)?.value || 0));
-                const seqMeter = Math.max(0, Number((document.getElementById('op-seq-meter') as HTMLInputElement)?.value || 0));
+                const rawSys = (document.getElementById('op-seq-system') as HTMLInputElement)?.value;
+                const rawMeter = (document.getElementById('op-seq-meter') as HTMLInputElement)?.value;
+                const seqSys = Math.max(0, Number(rawSys !== undefined && rawSys !== '' ? rawSys : 0));
+                const seqMeter = Math.max(0, Number(rawMeter !== undefined && rawMeter !== '' ? rawMeter : 0));
                 const res = await fetch('http://127.0.0.1:5002/api/customer/update-sequence', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -36647,6 +36649,7 @@ const handlePrintJudicialControlDetails = () => {
                         customerId: customer.id || customer.code || customer.meterNumber,
                         meterNumber: customer.meterNumber,
                         chargeSequence: seqSys,
+                        chargeSequenceOnMeter: seqMeter,
                         meterChargeSequence: seqMeter
                     })
                 }).then(r => r.json());
@@ -36654,7 +36657,13 @@ const handlePrintJudicialControlDetails = () => {
                     showToast(res?.message || 'تعذر تحديث مسلسل العداد', 'error');
                     return;
                 }
-                showToast(`تم ضبط وتحديث مسلسل العداد بنجاح ✓ (العداد: ${seqMeter} | النظام: ${seqSys})`, 'success');
+                const savedSys = Number(res?.data?.chargeSequence ?? seqSys);
+                const savedMeter = Number(res?.data?.chargeSequenceOnMeter ?? seqMeter);
+                customer.chargeSequence = savedSys;
+                customer.chargeSequenceOnMeter = savedMeter;
+                customer.meterChargeSequence = savedMeter;
+                customer.sequenceOnMeter = savedMeter;
+                showToast(res?.message || `تم حفظ وضبط مسلسل العداد بنجاح ✓ (العداد: ${savedMeter} | النظام: ${savedSys})`, 'success');
                 closeAndRefresh();
             }));
             return;

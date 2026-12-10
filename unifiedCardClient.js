@@ -3364,7 +3364,9 @@ async function writeCustomerCardLive(params) {
     try {
         const mc = require('./maasaraClient');
         if (mc.isMaasaraCustomer(params)) {
-            return await mc.writeMaasaraCharge(params);
+            const mChgRes = await mc.writeMaasaraCharge(params);
+            if (mChgRes?.success) clearSequenceOverride(params);
+            return mChgRes;
         }
 
         await ensureValidSession().catch(() => {});
@@ -3927,7 +3929,9 @@ async function issueReplacementWithChargeLive(params) {
     try {
         const mc = require('./maasaraClient');
         if (mc.isMaasaraCustomer(params)) {
-            return await mc.replaceMaasaraCard(params, true);
+            const mRepRes = await mc.replaceMaasaraCard(params, true);
+            if (mRepRes?.success) clearSequenceOverride(params);
+            return mRepRes;
         }
         const prep = await prepareReplacementOperation(params);
         if (!prep.ok) {
@@ -7012,6 +7016,63 @@ async function writeCustomerServiceDifferChargeLive(customerId, options = {}) {
 /**
  * Retrieve Meter Sequence & Charge Totals for both Maasara & Primary System.
  */
+const SEQUENCE_OVERRIDES_FILE = path.join(__dirname, 'sequence_overrides.json');
+
+function readSequenceOverrides() {
+    try {
+        if (fs.existsSync(SEQUENCE_OVERRIDES_FILE)) {
+            const raw = JSON.parse(fs.readFileSync(SEQUENCE_OVERRIDES_FILE, 'utf8'));
+            return raw && typeof raw === 'object' ? raw : {};
+        }
+    } catch (_) {}
+    return {};
+}
+
+function getSequenceOverride(custOrKeys) {
+    const map = readSequenceOverrides();
+    const c = typeof custOrKeys === 'object' && custOrKeys ? custOrKeys : { id: custOrKeys };
+    const candidates = [c.id, c.maasaraAccountId, c.code, c.meterNumber, c.subscriptionCode]
+        .map(v => String(v || '').trim())
+        .filter(Boolean);
+    for (const k of candidates) {
+        if (map[k] && typeof map[k] === 'object') return map[k];
+    }
+    return null;
+}
+
+function setSequenceOverride(custOrKeys, data) {
+    const map = readSequenceOverrides();
+    const c = typeof custOrKeys === 'object' && custOrKeys ? custOrKeys : { id: custOrKeys };
+    const candidates = [c.id, c.maasaraAccountId, c.code, c.meterNumber, c.subscriptionCode]
+        .map(v => String(v || '').trim())
+        .filter(Boolean);
+    const entry = {
+        chargeSequence: Number(data.chargeSequence),
+        chargeSequenceOnMeter: Number(data.chargeSequenceOnMeter),
+        ...(data.totalRechargeAmount != null && data.totalRechargeAmount !== '' ? { totalRechargeAmount: Number(data.totalRechargeAmount) } : {}),
+        updatedAt: new Date().toISOString()
+    };
+    for (const k of candidates) {
+        map[k] = entry;
+    }
+    try { fs.writeFileSync(SEQUENCE_OVERRIDES_FILE, JSON.stringify(map, null, 2), 'utf8'); } catch (_) {}
+}
+
+function clearSequenceOverride(custOrKeys) {
+    const map = readSequenceOverrides();
+    const c = typeof custOrKeys === 'object' && custOrKeys ? custOrKeys : { id: custOrKeys };
+    const candidates = [c.id, c.maasaraAccountId, c.code, c.meterNumber, c.subscriptionCode]
+        .map(v => String(v || '').trim())
+        .filter(Boolean);
+    let changed = false;
+    for (const k of candidates) {
+        if (map[k]) { delete map[k]; changed = true; }
+    }
+    if (changed) {
+        try { fs.writeFileSync(SEQUENCE_OVERRIDES_FILE, JSON.stringify(map, null, 2), 'utf8'); } catch (_) {}
+    }
+}
+
 async function getCustomerMeterSequenceLive(idOrTerm) {
     const term = String(idOrTerm || '').trim();
     if (!term) return { success: false, message: 'يرجى إدخال رقم العداد أو كود المشترك' };
@@ -7022,13 +7083,22 @@ async function getCustomerMeterSequenceLive(idOrTerm) {
             const full = await mc.getMaasaraCustomerFull(term);
             if (full && full.success && full.customer) {
                 const c = full.customer;
+                const ov = getSequenceOverride(c);
+                const seqSys = ov ? ov.chargeSequence : Number(c.chargeSequence ?? 0);
+                const seqMeter = ov ? ov.chargeSequenceOnMeter : Number(c.chargeSequenceOnMeter ?? c.meterChargeSequence ?? c.chargeSequence ?? 0);
+                const totSys = (ov && ov.totalRechargeAmount != null) ? ov.totalRechargeAmount : Number(c.totalRechargeAmount ?? c.totalSystemCharges ?? 0);
+                c.chargeSequence = seqSys;
+                c.chargeSequenceOnMeter = seqMeter;
+                c.meterChargeSequence = seqMeter;
+                c.sequenceOnMeter = seqMeter;
                 return {
                     success: true,
                     source: 'maasara',
+                    manualOverride: Boolean(ov),
                     customer: c,
-                    chargeSequence: Number(c.chargeSequence ?? 0),
-                    chargeSequenceOnMeter: Number(c.chargeSequenceOnMeter ?? c.meterChargeSequence ?? c.chargeSequence ?? 0),
-                    totalRechargeAmount: Number(c.totalRechargeAmount ?? c.totalSystemCharges ?? 0),
+                    chargeSequence: seqSys,
+                    chargeSequenceOnMeter: seqMeter,
+                    totalRechargeAmount: totSys,
                     totalMeterRechargeAmount: Number(c.totalMeterRechargeAmount ?? c.totalMeterCharges ?? 0),
                     rawModel: null
                 };
@@ -7072,13 +7142,22 @@ async function getCustomerMeterSequenceLive(idOrTerm) {
         const full = await mc.getMaasaraCustomerFull(term);
         if (full && full.success && full.customer) {
             const c = full.customer;
+            const ov = getSequenceOverride(c);
+            const seqSys = ov ? ov.chargeSequence : Number(c.chargeSequence ?? 0);
+            const seqMeter = ov ? ov.chargeSequenceOnMeter : Number(c.chargeSequenceOnMeter ?? c.meterChargeSequence ?? 0);
+            const totSys = (ov && ov.totalRechargeAmount != null) ? ov.totalRechargeAmount : Number(c.totalRechargeAmount ?? 0);
+            c.chargeSequence = seqSys;
+            c.chargeSequenceOnMeter = seqMeter;
+            c.meterChargeSequence = seqMeter;
+            c.sequenceOnMeter = seqMeter;
             return {
                 success: true,
                 source: 'maasara',
+                manualOverride: Boolean(ov),
                 customer: c,
-                chargeSequence: Number(c.chargeSequence ?? 0),
-                chargeSequenceOnMeter: Number(c.chargeSequenceOnMeter ?? c.meterChargeSequence ?? 0),
-                totalRechargeAmount: Number(c.totalRechargeAmount ?? 0),
+                chargeSequence: seqSys,
+                chargeSequenceOnMeter: seqMeter,
+                totalRechargeAmount: totSys,
                 totalMeterRechargeAmount: Number(c.totalMeterRechargeAmount ?? 0),
                 rawModel: null
             };
@@ -7100,7 +7179,8 @@ async function getCustomerMeterSequenceLive(idOrTerm) {
 }
 
 /**
- * Update Customer Meter Sequence (POST /Customer/UpdateCustomerMeterSequence/ on Primary System).
+ * Update Customer Meter Sequence (POST /Customer/UpdateCustomerMeterSequence/ on Primary System
+ * and exact manual override + optional server decrement on Maasara).
  */
 async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeSequenceOnMeter, totalRechargeAmount = null) {
     const seqInfo = await getCustomerMeterSequenceLive(idOrTerm);
@@ -7108,37 +7188,44 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
 
     const numSys = Math.max(0, Number(chargeSequence) || 0);
     const numMeter = Math.max(0, Number(chargeSequenceOnMeter) || 0);
+    const custRef = seqInfo.customer || { id: idOrTerm };
 
     if (seqInfo.source === 'maasara') {
+        const mc = require('./maasaraClient');
         const curSys = Number(seqInfo.chargeSequence ?? 0);
         const curMeter = Number(seqInfo.chargeSequenceOnMeter ?? curSys);
         let syncedRemotely = false;
         let msg = '';
         if (numSys < curSys || numMeter < curMeter) {
-            const mc = require('./maasaraClient');
             const steps = Math.min(3, Math.max(curSys - numSys, curMeter - numMeter));
             let lastStepRes = null;
             for (let i = 0; i < steps; i++) {
-                lastStepRes = await mc.decrementMaasaraOrderSequence(seqInfo.customer?.maasaraAccountId || seqInfo.customer?.id || idOrTerm).catch(() => null);
+                lastStepRes = await mc.decrementMaasaraOrderSequence(custRef.maasaraAccountId || custRef.id || idOrTerm).catch(() => null);
                 if (!lastStepRes || !lastStepRes.syncedRemotely) break;
                 syncedRemotely = true;
             }
-            if (!syncedRemotely && lastStepRes?.message) {
-                msg = `تم حفظ التسلسل المدخل محلياً (${numSys} / ${numMeter}). تنبيه السيرفر: ${lastStepRes.message}`;
-            } else if (syncedRemotely) {
-                msg = `تم حفظ التسلسل الجديد وتقليل الشحنة على المعصرة بنجاح (العداد: ${numMeter} | النظام: ${numSys}) ✓`;
+            if (syncedRemotely) {
+                msg = `تم حفظ التسلسل وتقليل الشحنة على سيرفر المعصرة بنجاح (النظام: ${numSys} | العداد: ${numMeter}) ✓`;
+            } else if (lastStepRes?.message) {
+                msg = `تم حفظ التسلسل المدخل (${numSys} / ${numMeter}) بالمنظومة المحلية. (ملاحظة السيرفر: ${lastStepRes.message})`;
             }
         }
+        setSequenceOverride(custRef, {
+            chargeSequence: numSys,
+            chargeSequenceOnMeter: numMeter,
+            totalRechargeAmount
+        });
+        mc.updateCachedMaasaraSequence(custRef.id || custRef.meterNumber || idOrTerm, numSys, numMeter, totalRechargeAmount);
         return {
             success: true,
             source: 'maasara',
             syncedRemotely,
-            message: msg || `تم حفظ التسلسل المدخل للعداد (${numMeter}) والنظام (${numSys}) بنجاح.`,
+            message: msg || `تم حفظ التسلسل المدخل (النظام: ${numSys} | العداد: ${numMeter}) بنجاح ✓`,
             data: { chargeSequence: numSys, chargeSequenceOnMeter: numMeter }
         };
     }
 
-    const d = seqInfo.rawModel ? Object.assign({}, seqInfo.rawModel) : { id: seqInfo.customer?.id };
+    const d = seqInfo.rawModel ? Object.assign({}, seqInfo.rawModel) : { id: custRef.id };
     if (d.accountNumberCustomer && d.accountNumberCustomer.customerType != null && (d.customerTypeId == null || Number(d.customerTypeId) === 0)) {
         d.customerTypeId = d.accountNumberCustomer.customerType;
     }
@@ -7151,11 +7238,12 @@ async function updateCustomerMeterSequenceLive(idOrTerm, chargeSequence, chargeS
     const res = await apiMeedcoRequest('/Customer/UpdateCustomerMeterSequence/', 'POST', d).catch((e) => ({ error: e.message }));
     const ok = res && (res.status === 200 || res.status === 202 || res.status === 0 || res.success === true || (res.message && res.message.includes('نجاح')));
     if (ok) {
+        clearSequenceOverride(custRef);
         return {
             success: true,
             source: 'primary',
             syncedRemotely: true,
-            message: res.message || `تم حفظ وتحديث تسلسل الشحنات بالمنظومة بنجاح (العداد: ${numMeter} | النظام: ${numSys})`,
+            message: res.message || `تم حفظ وتحديث تسلسل الشحنات بالمنظومة بنجاح (النظام: ${numSys} | العداد: ${numMeter})`,
             data: { chargeSequence: numSys, chargeSequenceOnMeter: numMeter }
         };
     }
