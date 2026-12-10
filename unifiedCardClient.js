@@ -7108,6 +7108,574 @@ async function executeChargeCorrectionLive(params = {}) {
     }
 }
 
+// ============================================================================
+// Customer Gear Actions (47 Primary App Actions - 100% Live MEEDCO Parity)
+// ============================================================================
+
+async function getCustomerReportPdfLive(reportType, id, extra = {}) {
+    if (!id && reportType !== 'meter-read-pdf') return { success: false, message: 'المعرف مطلوب لاستخراج التقرير' };
+    const t = String(reportType || '').trim().toLowerCase();
+    if (t === 'contract') {
+        return getCustomerContractPDFLive(id);
+    }
+    if (t === 'initial-charge') {
+        return getInitialChargePDFLive(id);
+    }
+    if (t === 'exchange-order') {
+        return getExchangeCustomerOrderPDFLive(Object.assign({ customerId: id }, extra));
+    }
+    if (t === 'change-permission' || t === 'meter-permission') {
+        return fetchMeedcoPdfBinary('/MeterReports/ChangeMeterPermissionPDF/' + encodeURIComponent(id), 'فشل استخراج إذن الغيار');
+    }
+    if (t === 'certificate') {
+        const certType = Number(extra.certificateType || extra.type || 1);
+        return fetchMeedcoPdfBinary(`/CustomersReports/CustomerCertificatePDF/${encodeURIComponent(id)}/${certType}`, 'فشل استخراج الشهادة');
+    }
+    if (t === 'cody-template') {
+        return fetchMeedcoPdfBinary('/CustomersReports/CodyTemplatePDF/' + encodeURIComponent(id), 'فشل استخراج نموذج العداد الكودي');
+    }
+    if (t === 'meter-read-pdf') {
+        return fetchMeedcoBinaryPost('/CustomersReports/CustomerMeterReadPDF', extra || {}, 'application/pdf', 'فشل استخراج تقرير قراءة العداد');
+    }
+    return { success: false, message: 'نوع التقرير غير مدعوم: ' + reportType };
+}
+
+async function fetchReasonDropdownLive(reasonKey) {
+    try {
+        const res = await apiMeedcoRequest('/reason/GetDropdownById/' + encodeURIComponent(reasonKey), 'GET');
+        return Array.isArray(res?.data) ? res.data : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+async function fetchSimpleListLive(apiPath, method = 'POST', payload = _DEFAULT_PAGINATION_OPTS) {
+    try {
+        const res = await apiMeedcoRequest(apiPath, method, method === 'GET' ? null : payload);
+        return _extractDropdownList(res);
+    } catch (_) {
+        return [];
+    }
+}
+
+async function getCustomerActionBootstrapLive(action, idOrTerm, extra = {}) {
+    const cleanTarget = String(idOrTerm || '').trim();
+    if (!cleanTarget) return { success: false, message: 'معرف المشترك مطلوب' };
+
+    try {
+        const mc = (() => { try { return require('./maasaraClient'); } catch (_) { return null; } })();
+        const isExplicitMaasara = /^MAASARA-/i.test(cleanTarget);
+        const custId = isExplicitMaasara ? null : await resolvePrimaryCustomerGuid(cleanTarget);
+        if (!custId) {
+            if (mc && (isExplicitMaasara || mc.findCachedMaasaraMatch(cleanTarget))) {
+                const msFull = await mc.getMaasaraCustomerFull(cleanTarget).catch(() => null);
+                if (msFull && msFull.success && msFull.customer) {
+                    const data = { customerId: cleanTarget, customer: msFull.customer, sourceSystem: 'maasara', dropdowns: {} };
+                    if (action === 'customer-debts' || action === 'debts') {
+                        const msDebts = await mc.getMaasaraDebts(cleanTarget).catch(() => null);
+                        const list = Array.isArray(msDebts?.debts) ? msDebts.debts : (Array.isArray(msDebts?.items) ? msDebts.items : []);
+                        data.items = list;
+                        data.totalDebt = list.reduce((s, x) => s + Number(x.remainingAmount ?? x.totalDebtAmount ?? x.totalAmount ?? 0), 0);
+                    } else if (action === 'cleaning-fee-details') {
+                        data.details = msFull.customer;
+                    }
+                    return { success: true, data };
+                }
+            }
+            return { success: false, message: 'لم يتم العثور على المشترك بالمنظومة الأساسية' };
+        }
+
+        const isEditMain = action === 'edit-main-data';
+        const custRes = await apiMeedcoRequest(
+            (isEditMain ? '/Customer/GetByIdForEdit/' : '/Customer/Get/') + encodeURIComponent(custId),
+            'GET'
+        ).catch(() => null);
+        let cust = custRes?.data || null;
+        if (!cust && isEditMain) {
+            const fallbackRes = await apiMeedcoRequest('/Customer/Get/' + encodeURIComponent(custId), 'GET').catch(() => null);
+            cust = fallbackRes?.data || null;
+        }
+        if (!cust) {
+            return { success: false, message: custRes?.message || 'تعذر جلب بيانات المشترك من المنظومة الأساسية' };
+        }
+
+        const data = { customerId: custId, customer: cust };
+
+        switch (action) {
+            case 'edit-main-data': {
+                const [commercialSectors, subTypes, transformers, unitStates, verificationTypes, regions, dailies, purposesOfUses] = await Promise.all([
+                    fetchSimpleListLive('/commercialSector/getDropDown', 'POST'),
+                    fetchSimpleListLive('/BigList/GetCustomerSubscribtionTypeDropDown', 'POST'),
+                    fetchSimpleListLive('/Transformer/GetTransformerDropDown', 'POST'),
+                    fetchSimpleListLive('/BigList/GetCustomerUnitStateDropDown', 'POST'),
+                    fetchSimpleListLive('/BigList/GetCustomerVerificationTypeDropDown', 'POST'),
+                    cust.subAdministrationId ? fetchSimpleListLive('/region/getDropDown/' + encodeURIComponent(cust.subAdministrationId), 'GET') : Promise.resolve([]),
+                    cust.regionId ? fetchSimpleListLive('/daily/getDropDown/' + encodeURIComponent(cust.regionId), 'GET') : Promise.resolve([]),
+                    cust.commercialSectorId ? fetchSimpleListLive('/PurposesOfUse/getDropDown/' + encodeURIComponent(cust.commercialSectorId), 'GET') : Promise.resolve([])
+                ]);
+                data.dropdowns = { commercialSectors, subTypes, transformers, unitStates, verificationTypes, regions, dailies, purposesOfUses };
+                break;
+            }
+            case 'update-activity': {
+                const [actRes, customerTypes] = await Promise.all([
+                    apiMeedcoRequest('/Customer/GetUpdateCustomerActivity/' + encodeURIComponent(custId), 'GET').catch(() => null),
+                    fetchSimpleListLive('/BigList/GetCustomerTypeDropDown', 'POST')
+                ]);
+                const model = actRes?.data || cust;
+                const ctId = model.customerTypeId || cust.customerTypeId || 46;
+                const [actsRes, placeDescriptions] = await Promise.all([
+                    getCustomerFormCascadeLive('activitiesByType', { customerTypeId: ctId }),
+                    model.activityId ? fetchSimpleListLive('/placeDescription/GetByActivityIdDropDown/' + encodeURIComponent(model.activityId), 'GET') : Promise.resolve([])
+                ]);
+                data.model = model;
+                data.dropdowns = { customerTypes, activities: actsRes?.data || [], placeDescriptions };
+                break;
+            }
+            case 'increase-capacity': {
+                const [capRes, capacityMethods] = await Promise.all([
+                    apiMeedcoRequest('/Customer/GetIncreaseInitialCapacity/' + encodeURIComponent(custId), 'GET').catch(() => null),
+                    fetchSimpleListLive('/BigList/GetInitialCapacityMethodsDropDown', 'POST')
+                ]);
+                const model = capRes?.data || cust;
+                const [companyMeters, maxCurrentRes] = await Promise.all([
+                    model.meterId ? apiMeedcoRequest('/CustomerMeterTransaction/GetCompanyMetersByType', 'POST', { meterId: model.meterId, companyId: model.meterCompanyId || cust.meterCompanyId }).catch(() => null) : Promise.resolve(null),
+                    model.meterId ? apiMeedcoRequest('/Meter/getMaxCurrent/' + encodeURIComponent(model.meterId), 'GET').catch(() => null) : Promise.resolve(null)
+                ]);
+                data.model = model;
+                data.maxInitialCapacity = maxCurrentRes?.data ?? null;
+                data.dropdowns = { capacityMethods, companyMeters: Array.isArray(companyMeters?.data) ? companyMeters.data : [] };
+                break;
+            }
+            case 'stop-charge':
+            case 'activate-charge':
+            case 'toggle-stop-charge': {
+                const isStop = Boolean(cust.isChargeStop);
+                const [reasons, statusChk] = await Promise.all([
+                    fetchReasonDropdownLive(isStop ? 'ActiveCharging' : 'StopCharging'),
+                    apiMeedcoRequest('/Customer/CheckCustomerStatus', 'POST', { customerId: custId, permission: isStop ? 'Elec.Permissions.CustomerActions.ActivateCharge' : 'Elec.Permissions.CustomerActions.StopCharge' }).catch(() => null)
+                ]);
+                data.canProceed = statusChk?.data !== false;
+                data.statusMessage = statusChk?.message || '';
+                data.dropdowns = { reasons };
+                break;
+            }
+            case 'cleaning-exception': {
+                const isException = Boolean(cust.isCleaningFeeException);
+                data.dropdowns = {
+                    reasons: await fetchReasonDropdownLive(isException ? 'CancelCleaningFeeException' : 'CleaningFeeException')
+                };
+                break;
+            }
+            case 'cleaning-fee-details': {
+                const feeRes = await apiMeedcoRequest('/Customer/GetCustomerCleaningFeeDetails/' + encodeURIComponent(custId), 'GET').catch(() => null);
+                data.details = feeRes?.data || cust;
+                break;
+            }
+            case 'block':
+            case 'unblock':
+            case 'customer-liquidation':
+            case 'liquidation':
+            case 'recovery': {
+                const isBlocked = Number(cust.status) === 5 || cust.isActive === false;
+                data.isUnblock = isBlocked;
+                data.dropdowns = {
+                    reasons: await fetchReasonDropdownLive(isBlocked ? 'UnBlockCustomer' : 'BlockCustomer'),
+                    activities: await fetchSimpleListLive('/Activities/getDropDown', 'POST')
+                };
+                break;
+            }
+            case 'move-customer': {
+                const [sectors, pubAdmins, subAdmins, regions, dailies] = await Promise.all([
+                    fetchSimpleListLive('/sector/getDropDown', 'POST', Object.assign({}, _DEFAULT_PAGINATION_OPTS, { filter: { searchCriteria: '', moveCustomerPage: true } })),
+                    cust.sectorId ? fetchSimpleListLive('/publicAdministration/getBySectorIdInMoveCustomerDropDown/' + encodeURIComponent(cust.sectorId), 'GET') : Promise.resolve([]),
+                    cust.publicAdministrationId ? fetchSimpleListLive('/subAdministration/getByPublicAdministrationIdDropDown/' + encodeURIComponent(cust.publicAdministrationId), 'GET') : Promise.resolve([]),
+                    cust.subAdministrationId ? fetchSimpleListLive('/region/getDropDown/' + encodeURIComponent(cust.subAdministrationId), 'GET') : Promise.resolve([]),
+                    cust.regionId ? fetchSimpleListLive('/daily/getDropDown/' + encodeURIComponent(cust.regionId), 'GET') : Promise.resolve([])
+                ]);
+                data.dropdowns = { sectors, pubAdmins, subAdmins, regions, dailies };
+                break;
+            }
+            case 'new-owner':
+            case 'assignment': {
+                const [sectors, pubAdmins, subAdmins] = await Promise.all([
+                    fetchSimpleListLive('/sector/getDropDown', 'POST'),
+                    cust.sectorId ? fetchSimpleListLive('/publicAdministration/getBySectorIdDropDown/' + encodeURIComponent(cust.sectorId), 'GET') : Promise.resolve([]),
+                    cust.publicAdministrationId ? fetchSimpleListLive('/subAdministration/getByPublicAdministrationIdDropDown/' + encodeURIComponent(cust.publicAdministrationId), 'GET') : Promise.resolve([])
+                ]);
+                data.dropdowns = { sectors, pubAdmins, subAdmins };
+                break;
+            }
+            case 'stolen-meter':
+            case 'return-stolen-meter': {
+                const isStolen = Number(cust.status) === 3;
+                const [stolenRes, sectors, pubAdmins, subAdmins] = await Promise.all([
+                    isStolen ? apiMeedcoRequest('/Customer/GetByIdStolenCustomerMeter/' + encodeURIComponent(custId), 'GET').catch(() => null) : Promise.resolve(null),
+                    fetchSimpleListLive('/sector/getDropDown', 'POST'),
+                    cust.sectorId ? fetchSimpleListLive('/publicAdministration/getBySectorIdDropDown/' + encodeURIComponent(cust.sectorId), 'GET') : Promise.resolve([]),
+                    cust.publicAdministrationId ? fetchSimpleListLive('/subAdministration/getByPublicAdministrationIdDropDown/' + encodeURIComponent(cust.publicAdministrationId), 'GET') : Promise.resolve([])
+                ]);
+                data.stolenInfo = stolenRes?.data || null;
+                data.isReturnStolen = isStolen;
+                data.dropdowns = { sectors, pubAdmins, subAdmins };
+                break;
+            }
+            case 'meter-check-result': {
+                const [listRes, trafficStatus, examiners] = await Promise.all([
+                    apiMeedcoRequest('/MeterCheckResult/GetAll/' + encodeURIComponent(custId), 'GET').catch(() => null),
+                    fetchSimpleListLive('/BigList/GetTrafficStatusDropDown', 'GET'),
+                    fetchSimpleListLive('/Examiners/GetDropDown', 'POST')
+                ]);
+                data.items = listRes?.data?.data || listRes?.data || [];
+                data.dropdowns = { trafficStatus, examiners };
+                break;
+            }
+            case 'customer-abuses':
+            case 'abuses': {
+                const [listRes, totalRes] = await Promise.all([
+                    apiMeedcoRequest('/CustomerAbuse/GetAll', 'POST', { filter: { customerId: custId }, paginator: { page: 1, pageSize: 100 }, sorting: { column: 'id', direction: 'desc' } }).catch(() => null),
+                    apiMeedcoRequest('/CustomerAbuse/getAbusesTotalByCustomerId/' + encodeURIComponent(custId), 'GET').catch(() => null)
+                ]);
+                data.items = listRes?.data?.data || listRes?.data?.result || (Array.isArray(listRes?.data) ? listRes.data : []);
+                data.totalAbuse = totalRes?.data ?? 0;
+                break;
+            }
+            case 'customer-debts':
+            case 'debts': {
+                const [listRes, totalRes] = await Promise.all([
+                    apiMeedcoRequest('/Debt/GetAll/' + encodeURIComponent(custId), 'GET').catch(() => null),
+                    apiMeedcoRequest('/Debt/getDebtTotalById/' + encodeURIComponent(custId), 'GET').catch(() => null)
+                ]);
+                data.items = listRes?.data?.debts || (Array.isArray(listRes?.data) ? listRes.data : []);
+                data.totalDebt = totalRes?.data ?? 0;
+                break;
+            }
+            case 'credits': {
+                const [listRes, totalRes, creditTypes] = await Promise.all([
+                    apiMeedcoRequest('/Credit/GetAll/' + encodeURIComponent(custId), 'GET').catch(() => null),
+                    apiMeedcoRequest('/Credit/getCreditTotalById/' + encodeURIComponent(custId), 'GET').catch(() => null),
+                    fetchSimpleListLive('/BigList/GetCreditTypesDropDown', 'POST')
+                ]);
+                data.items = Array.isArray(listRes?.data) ? listRes.data : (listRes?.data?.credits || listRes?.data?.result || []);
+                data.totalCredit = totalRes?.data ?? 0;
+                data.dropdowns = { creditTypes };
+                break;
+            }
+            case 'change-meter': {
+                const [statusChk, creditsInitRes, meterCompanies, technicians, capacityMethods, singleOrTriples, meterNumberConfigures, reasons] = await Promise.all([
+                    apiMeedcoRequest('/Customer/CheckCustomerStatus', 'POST', { customerId: custId, permission: 'Elec.Permissions.CustomerActions.ChangeMeter' }).catch(() => null),
+                    apiMeedcoRequest('/Customer/getCustomerCreditsAndChangeInitialRecharge/' + encodeURIComponent(custId), 'GET').catch(() => null),
+                    fetchSimpleListLive('/MeterCompany/getDropDown', 'POST'),
+                    fetchSimpleListLive('/Technicians/getSpecificDropDown', 'GET'),
+                    fetchSimpleListLive('/BigList/GetInitialCapacityMethodsDropDown', 'POST'),
+                    fetchSimpleListLive('/Meter/GetMetePhaseTypeDropDown', 'GET'),
+                    fetchSimpleListLive('/Meter/GetMeterNumberConfigureDropDown', 'GET'),
+                    fetchReasonDropdownLive('ChangeMeter')
+                ]);
+                data.canProceed = statusChk?.data !== false;
+                data.statusMessage = statusChk?.message || '';
+                data.creditsAndInit = creditsInitRes?.data || null;
+                data.dropdowns = { meterCompanies, technicians, capacityMethods, singleOrTriples, meterNumberConfigures, reasons };
+                break;
+            }
+            case 'add-change-permission': {
+                const ctId = cust.customerTypeId || 46;
+                const [sectors, pubAdmins, subAdmins, customerTypes, actsRes, meterCompanies, meters, reasons] = await Promise.all([
+                    fetchSimpleListLive('/sector/getDropDown', 'POST'),
+                    cust.sectorId ? fetchSimpleListLive('/publicAdministration/getBySectorIdDropDown/' + encodeURIComponent(cust.sectorId), 'GET') : Promise.resolve([]),
+                    cust.publicAdministrationId ? fetchSimpleListLive('/subAdministration/getByPublicAdministrationIdDropDown/' + encodeURIComponent(cust.publicAdministrationId), 'GET') : Promise.resolve([]),
+                    fetchSimpleListLive('/BigList/GetCustomerTypeDropDown', 'POST'),
+                    getCustomerFormCascadeLive('activitiesByType', { customerTypeId: ctId }),
+                    fetchSimpleListLive('/MeterCompany/getDropDown', 'POST'),
+                    cust.meterCompanyId ? fetchSimpleListLive('/Meter/GetMeterByMeterCompany/' + encodeURIComponent(cust.meterCompanyId), 'GET') : Promise.resolve([]),
+                    fetchReasonDropdownLive('ChangeMeter')
+                ]);
+                data.dropdowns = { sectors, pubAdmins, subAdmins, customerTypes, activities: actsRes?.data || [], meterCompanies, meters, reasons };
+                break;
+            }
+            case 'edit-change-permission': {
+                const listRes = await apiMeedcoRequest('/Customer/GetChangePermissions/' + encodeURIComponent(custId), 'GET').catch(() => null);
+                data.items = Array.isArray(listRes?.data) ? listRes.data : (listRes?.data?.result || []);
+                break;
+            }
+            case 'admin-cert':
+            case 'consumption-cert': {
+                const certType = action === 'consumption-cert' ? 2 : 1;
+                const listRes = await apiMeedcoRequest(`/Customer/GetCustomerCertificateByCustomerId/${encodeURIComponent(custId)}/${certType}`, 'GET').catch(() => null);
+                data.certificateType = certType;
+                data.items = Array.isArray(listRes?.data) ? listRes.data : [];
+                break;
+            }
+            case 'cody-template': {
+                const [statusChk, listRes] = await Promise.all([
+                    apiMeedcoRequest('/Customer/CheckCustomerStatus', 'POST', { customerId: custId, permission: 'Elec.Permissions.CustomerActions.CodyTemplatePdf' }).catch(() => null),
+                    apiMeedcoRequest('/Customer/GetCodyTemplatesByCustomerId', 'POST', { filter: { customerId: custId }, paginator: { page: 1, pageSize: 50 }, sorting: { column: 'id', direction: 'desc' } }).catch(() => null)
+                ]);
+                data.canProceed = statusChk?.data !== false;
+                data.statusMessage = statusChk?.message || '';
+                data.items = listRes?.data?.result || (Array.isArray(listRes?.data) ? listRes.data : []);
+                break;
+            }
+            case 'meter-read':
+            case 'meter-readings': {
+                const readRes = await apiMeedcoRequest('/CustomerMeterTransaction/GetCustomerMeterRead/' + encodeURIComponent(custId), 'GET').catch(() => null);
+                data.meterRead = readRes?.data || null;
+                data.readStatus = readRes?.status;
+                data.readMessage = readRes?.message || '';
+                break;
+            }
+            case 'init-charge-retrieval':
+            case 'init-charge-retrieval-no-card': {
+                const [chkRes, reasons] = await Promise.all([
+                    apiMeedcoRequest('/CustomerMeterTransaction/CheckReturnCustomerInitChargeById/' + encodeURIComponent(custId), 'GET').catch(() => null),
+                    fetchReasonDropdownLive('RetriveInitCharge')
+                ]);
+                data.check = chkRes || null;
+                data.dropdowns = { reasons };
+                break;
+            }
+            case 'transfer-charge': {
+                const chkRes = await apiMeedcoRequest('/CustomerMeterTransaction/CheckTransferCustomerLastChargeById/' + encodeURIComponent(custId), 'GET').catch(() => null);
+                data.check = chkRes || null;
+                break;
+            }
+            case 'update-subscription-duration':
+            case 'change-meter-number':
+            case 'add-installation-date':
+            case 'change-init-charge':
+            case 'undo-change-meter':
+            case 'undo-change-meter-no-card':
+            default:
+                break;
+        }
+
+        return { success: true, data };
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر تحميل بيانات العملية من المنظومة الأساسية' };
+    }
+}
+
+function isPrimaryOkStatus(res) {
+    const s = res?.status;
+    return s === 200 || s === 201 || s === 202 || res?.success === true;
+}
+
+async function executeCustomerActionLive(action, payload = {}) {
+    try {
+        const rawTarget = payload.customerId || payload.id || payload.code || payload.meterNumber || '';
+        const custId = rawTarget ? (await resolvePrimaryCustomerGuid(rawTarget) || rawTarget) : '';
+
+        switch (action) {
+            case 'edit-main-data': {
+                const res = await apiMeedcoRequest('/Customer/UpdateMainInfo', 'PUT', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم تحديث البيانات الأساسية بنجاح' : 'تعذر تحديث البيانات الأساسية'), data: res?.data };
+            }
+            case 'change-meter-number': {
+                if (payload.checkDuplicate !== false && payload.meterNumber && custId) {
+                    const dup = await apiMeedcoRequest('/Customer/CheckMeterNumberWithCompanyDuplicate', 'POST', {
+                        meterNumber: String(payload.meterNumber).trim(),
+                        customerId: custId,
+                        meterCompanyId: payload.meterCompanyId
+                    }).catch(() => null);
+                    if (dup && dup.data === false) {
+                        return { success: false, message: dup.message || 'رقم العداد مسجل بالفعل لشركة التوريد' };
+                    }
+                }
+                const res = await apiMeedcoRequest('/Customer/ChangeMeterNumber', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم تغيير رقم العداد بنجاح' : 'تعذر تغيير رقم العداد'), data: res?.data };
+            }
+            case 'add-installation-date': {
+                const res = await apiMeedcoRequest('/Customer/AddMeterInstallationDate', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم إضافة تاريخ التركيب بنجاح' : 'تعذر إضافة تاريخ التركيب'), data: res?.data };
+            }
+            case 'change-init-charge': {
+                const res = await apiMeedcoRequest('/Customer/ChangeMeterInitCharge', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم تغيير قيمة الشحنة المبدئية بنجاح' : 'تعذر تغيير قيمة الشحنة المبدئية'), data: res?.data };
+            }
+            case 'update-subscription-duration': {
+                const res = await apiMeedcoRequest('/Customer/UpdateSubscriptionDuration', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم تعديل فترة الاشتراك بنجاح' : 'تعذر تعديل فترة الاشتراك'), data: res?.data };
+            }
+            case 'update-activity': {
+                const res = await apiMeedcoRequest('/Customer/updateCustomerActivity/', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم تعديل النشاط بنجاح' : 'تعذر تعديل النشاط'), data: res?.data };
+            }
+            case 'increase-capacity': {
+                const res = await apiMeedcoRequest('/Customer/IncreaseInitialCapacity/', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تمت زيادة القدرة التعاقدية بنجاح' : 'تعذر زيادة القدرة التعاقدية'), data: res?.data };
+            }
+            case 'stop-charge':
+            case 'activate-charge':
+            case 'toggle-stop-charge': {
+                const res = await apiMeedcoRequest('/Customer/updateChargeStatusOfCustomer', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم تحديث حالة الشحن بنجاح' : 'تعذر تحديث حالة الشحن'), data: res?.data };
+            }
+            case 'cleaning-exception': {
+                const res = await apiMeedcoRequest('/Customer/updateCustomerCleaningFeeException', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم تحديث استثناء رسوم النظافة بنجاح' : 'تعذر تحديث استثناء النظافة'), data: res?.data };
+            }
+            case 'block':
+            case 'unblock':
+            case 'customer-liquidation':
+            case 'liquidation':
+            case 'recovery': {
+                const res = await apiMeedcoRequest('/Customer/updateBlockStatusOfCustomer', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم تحديث حالة التصفية/الاسترجاع بنجاح' : 'تعذر تنفيذ العملية'), data: res?.data };
+            }
+            case 'move-customer': {
+                const res = await apiMeedcoRequest('/Customer/updateMoveCustomer', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم نقل المشترك بنجاح' : 'تعذر نقل المشترك'), data: res?.data };
+            }
+            case 'new-owner':
+            case 'assignment': {
+                const res = await apiMeedcoRequest('/Customer/UpdateOwnerCustomer', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم اعتماد التنازل ونقل الملكية بنجاح' : 'تعذر اعتماد التنازل'), data: res?.data };
+            }
+            case 'stolen-meter':
+            case 'return-stolen-meter': {
+                const res = await apiMeedcoRequest('/Customer/StolenCustomerMeter', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم تحديث حالة العداد المسروق بنجاح' : 'تعذر تحديث حالة العداد'), data: res?.data };
+            }
+            case 'meter-check-result-save': {
+                const isUpdate = Boolean(payload.itemId);
+                const body = Object.assign({}, payload, { customerId: custId || payload.customerId });
+                if (isUpdate) body.id = payload.itemId;
+                else delete body.id;
+                delete body.itemId;
+                const res = await apiMeedcoRequest(isUpdate ? '/MeterCheckResult/Update' : '/MeterCheckResult/Add', isUpdate ? 'PUT' : 'POST', body);
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم حفظ نتيجة المرور بنجاح' : 'تعذر حفظ نتيجة المرور'), data: res?.data };
+            }
+            case 'meter-check-result-delete': {
+                const res = await apiMeedcoRequest('/MeterCheckResult/Delete/' + encodeURIComponent(payload.itemId || payload.id), 'DELETE');
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم حذف نتيجة المرور' : 'تعذر حذف النتيجة') };
+            }
+            case 'customer-abuses-add': {
+                const res = await apiMeedcoRequest('/CustomerAbuse/AddAbuseToCustomer/' + encodeURIComponent(custId), 'GET');
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم إضافة التلاعب للمشترك بنجاح' : 'تعذر إضافة التلاعب'), data: res?.data };
+            }
+            case 'credits-add': {
+                const body = Object.assign({}, payload, { customerId: custId || payload.customerId });
+                delete body.itemId;
+                const res = await apiMeedcoRequest('/Credit/Add', 'POST', body);
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم إضافة الدفعة بنجاح' : 'تعذر إضافة الدفعة'), data: res?.data };
+            }
+            case 'credits-delete': {
+                const res = await apiMeedcoRequest('/Credit/Delete/' + encodeURIComponent(payload.itemId || payload.id), 'DELETE');
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم حذف الدفعة' : 'تعذر حذف الدفعة') };
+            }
+            case 'add-change-permission': {
+                const res = await apiMeedcoRequest('/Customer/AddChangePermission/', 'POST', Object.assign({}, payload, { id: custId || payload.id }));
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم إضافة إذن الغيار بنجاح' : 'تعذر إضافة إذن الغيار'), data: res?.data };
+            }
+            case 'edit-change-permission': {
+                const dup = payload.permissionNumber ? await apiMeedcoRequest('/Customer/CheckDuplicated', 'POST', { id: payload.id || '00000000-0000-0000-0000-000000000000', value: String(payload.permissionNumber).trim(), flag: 5 }).catch(() => null) : null;
+                if (dup && dup.data === false) {
+                    return { success: false, message: dup.message || 'رقم الإذن مكرر بالفعل' };
+                }
+                const res = await apiMeedcoRequest('/Customer/UpdateChangePermission', 'POST', payload);
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم تعديل إذن الغيار بنجاح' : 'تعذر تعديل إذن الغيار'), data: res?.data };
+            }
+            case 'certificates-add': {
+                const body = Object.assign({}, payload, { customerId: custId || payload.customerId });
+                const res = await apiMeedcoRequest('/Customer/AddCustomerCertificate', 'POST', body);
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم إضافة الشهادة بنجاح' : 'تعذر إضافة الشهادة'), data: res?.data };
+            }
+            case 'cody-template-add': {
+                const isUpdate = Boolean(payload.itemId);
+                const body = Object.assign({}, payload, { customerId: custId || payload.customerId });
+                if (isUpdate) body.id = payload.itemId;
+                else body.id = null;
+                delete body.itemId;
+                const res = await apiMeedcoRequest(
+                    isUpdate ? ('/Customer/UpdateCodyTemplatePdf/' + encodeURIComponent(payload.itemId)) : '/Customer/AddCodyTemplatePdf',
+                    isUpdate ? 'PUT' : 'POST',
+                    body
+                );
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم حفظ نموذج العداد الكودي بنجاح' : 'تعذر حفظ النموذج'), data: res?.data };
+            }
+            case 'init-charge-retrieval-no-card': {
+                const body = Object.assign({}, payload, { id: custId, generationType: '', isInitalize: 7 });
+                const res = await apiMeedcoRequest('/CustomerMeterTransaction/InitialChargeRetrieveWithoutCard', 'POST', body, false, 25000);
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم استعادة الشحنة المبدئية بدون كارت بنجاح' : 'تعذر استعادة الشحنة المبدئية'), data: res?.data };
+            }
+            case 'init-charge-retrieval': {
+                const detectRes = await detectCardOnlyLive();
+                if (!detectRes || !detectRes.success) return { success: false, message: detectRes?.message || 'تأكد من وضع الكارت على القارئ' };
+                const genType = detectRes.detected?.generation_type || 'g1';
+                const body = Object.assign({}, payload, { id: custId, generationType: genType, isInitalize: 7 });
+                const res = await apiMeedcoRequest('/CustomerMeterTransaction/InitialChargeRetrieve', 'POST', body, false, 25000);
+                if (!isPrimaryOkStatus(res)) return { success: false, message: res?.message || 'تعذر استعادة الشحنة المبدئية' };
+                const rawUuids = String(res?.data?.uuid || '').split(',').filter(Boolean);
+                if (rawUuids.length > 0) {
+                    const wr = await executeReplacementUuidSequence({ opUuids: rawUuids, genType, params: body, chargeId: res?.data?.chargeId || '', rollbackOnFail: true });
+                    if (!wr || !wr.success) return { success: false, message: wr?.message || 'تمت العملية بالسيرفر وتعذرت الكتابة على الشريحة' };
+                }
+                return { success: true, message: res?.message || 'تمت استعادة الشحنة المبدئية وكتابة الكارت بنجاح', data: res?.data };
+            }
+            case 'undo-change-meter-no-card': {
+                const body = Object.assign({}, payload, { id: custId });
+                const res = await apiMeedcoRequest('/CustomerMeterTransaction/WriteUndoReOpenNewCustomerAccountWithoutCard', 'POST', body, false, 25000);
+                return { success: isPrimaryOkStatus(res), status: res?.status, message: res?.message || (isPrimaryOkStatus(res) ? 'تم إلغاء تغيير العداد بدون كارت بنجاح' : 'تعذر إلغاء تغيير العداد'), data: res?.data };
+            }
+            case 'undo-change-meter': {
+                const detectRes = await detectCardOnlyLive();
+                if (!detectRes || !detectRes.success) return { success: false, message: detectRes?.message || 'تأكد من وضع الكارت على القارئ' };
+                const genType = detectRes.detected?.generation_type || 'g1';
+                let uuid = null;
+                if (genType === 'native') {
+                    const rr = await readCustomerCardLive(20).catch(() => null);
+                    if (rr && rr.uuid) uuid = rr.uuid;
+                }
+                const body = Object.assign({}, payload, { id: custId, generationType: genType, isInitalize: 13, uuid });
+                const res = await apiMeedcoRequest('/CustomerMeterTransaction/WriteUndoReOpenNewCustomerAccount', 'POST', body, false, 25000);
+                if (!isPrimaryOkStatus(res)) return { success: false, message: res?.message || 'تعذر إلغاء تغيير العداد' };
+                const rawUuids = String(res?.data?.uuid || '').split(',').filter(Boolean);
+                if (rawUuids.length > 0) {
+                    const wr = await executeReplacementUuidSequence({ opUuids: rawUuids, genType, params: body, chargeId: res?.data?.chargeId || '', rollbackOnFail: true });
+                    if (!wr || !wr.success) return { success: false, message: wr?.message || 'تعذرت الكتابة على الشريحة' };
+                }
+                return { success: true, message: res?.message || 'تم إلغاء تغيير العداد وكتابة الكارت بنجاح', data: res?.data };
+            }
+            case 'change-meter': {
+                const detectRes = await detectCardOnlyLive();
+                if (!detectRes || !detectRes.success) return { success: false, message: detectRes?.message || 'تأكد من وضع كارت المشترك على القارئ' };
+                const genType = detectRes.detected?.generation_type || 'g1';
+                let uuid = null;
+                if (genType === 'native') {
+                    const rr = await readCustomerCardLive(20).catch(() => null);
+                    if (rr && rr.uuid) uuid = rr.uuid;
+                }
+                const body = Object.assign({}, payload, { id: custId, generationType: genType, uuid });
+                const res = await apiMeedcoRequest('/CustomerMeterTransaction/WriteReOpenNewCustomerAccount', 'POST', body, false, 25000);
+                if (!isPrimaryOkStatus(res)) return { success: false, message: res?.message || 'تعذر تنفيذ تغيير العداد' };
+                const rawUuids = String(res?.data?.uuid || '').split(',').filter(Boolean);
+                if (rawUuids.length > 0) {
+                    const wr = await executeReplacementUuidSequence({ opUuids: rawUuids, genType, params: body, chargeId: res?.data?.chargeId || '', rollbackOnFail: true });
+                    if (!wr || !wr.success) return { success: false, message: wr?.message || 'تم الحفظ بالسيرفر وتعذرت الكتابة على الكارت' };
+                }
+                return { success: true, message: res?.message || 'تم تغيير العداد والكتابة على الكارت بنجاح', data: res?.data };
+            }
+            case 'transfer-charge': {
+                const detectRes = await detectCardOnlyLive();
+                if (!detectRes || !detectRes.success) return { success: false, message: detectRes?.message || 'تأكد من وضع كارت المشترك على القارئ' };
+                const genType = detectRes.detected?.generation_type || 'g1';
+                const body = Object.assign({}, payload, { id: custId, generationType: genType });
+                const res = await apiMeedcoRequest('/CustomerMeterTransaction/transferChargeCustomer', 'POST', body, false, 25000);
+                if (!isPrimaryOkStatus(res)) return { success: false, message: res?.message || 'تعذر سحب وتحويل الشحنة' };
+                const rawUuids = String(res?.data?.uuid || '').split(',').filter(Boolean);
+                if (rawUuids.length > 0) {
+                    const wr = await executeReplacementUuidSequence({ opUuids: rawUuids, genType, params: body, chargeId: res?.data?.chargeId || '', rollbackOnFail: true });
+                    if (!wr || !wr.success) return { success: false, message: wr?.message || 'تعذرت الكتابة على الشريحة' };
+                }
+                return { success: true, message: res?.message || 'تم سحب وتحويل الشحنة بنجاح', data: res?.data };
+            }
+            default:
+                return { success: false, message: 'إجراء غير معرف: ' + action };
+        }
+    } catch (err) {
+        return { success: false, message: err.message || 'خطأ أثناء تنفيذ الإجراء على المنظومة' };
+    }
+}
+
 module.exports = {
     getDebtTypesLive,
     getCustomerDebtsLive,
@@ -7209,5 +7777,8 @@ module.exports = {
     updateCustomerMeterSequenceLive,
     getChargeCorrectionInfoLive,
     executeChargeCorrectionLive,
-    checkPrimaryReturnLastChargeLive
+    checkPrimaryReturnLastChargeLive,
+    getCustomerReportPdfLive,
+    getCustomerActionBootstrapLive,
+    executeCustomerActionLive
 };

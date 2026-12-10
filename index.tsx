@@ -34894,17 +34894,23 @@ const handlePrintJudicialControlDetails = () => {
     };
 
     // --- الصفحتان المنفصلتان: إلغاء شحنة بكارت & إلغاء شحنة بدون كارت ---
-    const dedicatedCancelState: Record<'ccw' | 'ccn', { bound: boolean; data: any }> = {
+    const dedicatedCancelState: Record<'ccw' | 'ccn', { bound: boolean; data: any; loadFn?: (q: string) => Promise<void> }> = {
         ccw: { bound: false, data: null },
         ccn: { bound: false, data: null }
     };
 
-    const bindDedicatedCancelPage = (prefix: 'ccw' | 'ccn', withCard: boolean) => {
+    const bindDedicatedCancelPage = (prefix: 'ccw' | 'ccn', withCard: boolean, initialQ?: string) => {
         const st = dedicatedCancelState[prefix];
-        if (st.bound) return;
-        st.bound = true;
-
         const el = (id: string) => document.getElementById(`${prefix}-${id}`);
+        if (st.bound) {
+            if (initialQ) {
+                const sInp = el('search-input') as HTMLInputElement | null;
+                if (sInp) sInp.value = initialQ;
+                st.loadFn?.(initialQ);
+            }
+            return;
+        }
+        st.bound = true;
         const loadCustomer = async (q: string) => {
             const cleanQ = String(q || '').trim();
             if (!cleanQ) {
@@ -35097,14 +35103,20 @@ const handlePrintJudicialControlDetails = () => {
                 }
             }
         });
+        st.loadFn = loadCustomer;
+        if (initialQ) {
+            const sInp = el('search-input') as HTMLInputElement | null;
+            if (sInp) sInp.value = initialQ;
+            loadCustomer(initialQ);
+        }
     };
 
-    const renderCancelChargeWithCardSection = () => {
-        bindDedicatedCancelPage('ccw', true);
+    const renderCancelChargeWithCardSection = (initialQ?: string) => {
+        bindDedicatedCancelPage('ccw', true, initialQ);
     };
 
-    const renderCancelChargeWithoutCardSection = () => {
-        bindDedicatedCancelPage('ccn', false);
+    const renderCancelChargeWithoutCardSection = (initialQ?: string) => {
+        bindDedicatedCancelPage('ccn', false, initialQ);
     };
 
     // --- صفحة خدمة العملاء - الشحنات المفقودة (مطابقة لشاشة /customer-service في التطبيق الموحد) ---
@@ -36065,2738 +36077,1597 @@ const handlePrintJudicialControlDetails = () => {
     
 
     // =========================================================================
-
-    // MEEDCO Customer Operations Dedicated Screens (Matching MEEDCO 1:1)
-
+    // MEEDCO Customer Operations Dedicated Screens (All 47 Primary Actions 1:1)
     // =========================================================================
-
-    const openCustomerOperationModal = (action: string, customer: any) => {
-
-        if (!customer) return;
-
-
-
-        const modal = document.getElementById('modal-cm-operation-viewer');
-
-        if (modal) {
-
-            modal.style.display = 'flex';
-
-            modal.classList.remove('hidden');
-
-            modal.classList.add('show');
-
-        }
-
-        const titleEl = document.getElementById('cm-op-modal-title');
-
-        const printBtn = document.getElementById('btn-cm-op-print');
-
-        const contentEl = document.getElementById('cm-op-dynamic-content');
-
-
-
-        // Set Top Customer Info Card
-
-        const codeEl = document.getElementById('cm-op-cust-code');
-
-        const nameEl = document.getElementById('cm-op-cust-name');
-
-        const meterEl = document.getElementById('cm-op-cust-meter');
-
-        const refEl = document.getElementById('cm-op-cust-ref');
-
-        const addrEl = document.getElementById('cm-op-cust-address');
-
-
-
-        if (codeEl) codeEl.textContent = customer.code || '-';
-
-        if (nameEl) nameEl.textContent = customer.name || '-';
-
-        if (meterEl) meterEl.textContent = customer.meterNumber || customer.meterChassisNumber || '-';
-
-        if (refEl) refEl.textContent = customer.accountNumberReferenceCustomer || customer.accountRefrence || '-';
-
-        if (addrEl) addrEl.textContent = customer.address || '-';
-
-
-
-        if (!modal || !titleEl || !contentEl) return;
-
-
-
-        // Reset print button
-
-        if (printBtn) {
-
-            printBtn.style.display = 'none';
-
-            printBtn.onclick = () => window.print();
-
-        }
-
-
-
-        // Render matching screen based on action
-
-        switch (action) {
-
-            case 'edit-main-data': {
-
-                titleEl.textContent = 'تعديل البيانات الأساسية للمشترك';
-
-                contentEl.innerHTML = `
-
-                    <form id="form-edit-main-data" onsubmit="event.preventDefault();" style="display: flex; flex-direction: column; gap: 16px;">
-
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">اسم المشترك</label>
-
-                                <input type="text" id="op-edit-name" value="${customer.name || ''}" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">الرقم القومي</label>
-
-                                <input type="text" id="op-edit-nid" maxlength="14" value="${customer.identityNumber || customer.nationalId || ''}" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رقم العداد</label>
-
-                                <input type="text" id="op-edit-meter" value="${customer.meterNumber || ''}" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رقم الهاتف</label>
-
-                                <input type="text" id="op-edit-phone" value="${customer.phone || '01012345678'}" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">النشاط</label>
-
-                                <select id="op-edit-activity" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                    <option value="استخدامات منزلية" ${customer.activityName === 'استخدامات منزلية' ? 'selected' : ''}>استخدامات منزلية</option>
-
-                                    <option value="تجاري" ${customer.activityName === 'تجاري' ? 'selected' : ''}>تجاري</option>
-
-                                    <option value="صناعي وتجاري" ${customer.activityName === 'صناعي وتجاري' ? 'selected' : ''}>صناعي وتجاري</option>
-
-                                    <option value="خدمي ومرافق" ${customer.activityName === 'خدمي ومرافق' ? 'selected' : ''}>خدمي ومرافق</option>
-
-                                </select>
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">مرجع الحساب</label>
-
-                                <input type="text" id="op-edit-ref" value="${customer.accountNumberReferenceCustomer || ''}" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رقم التعاقد</label>
-
-                                <input type="text" id="op-edit-contract" value="${customer.contractNumber || '100'}" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">سنة التعاقد</label>
-
-                                <input type="text" id="op-edit-year" value="${customer.contractYear || '2026'}" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div style="grid-column: 1 / -1;">
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">العنوان التفصيلي</label>
-
-                                <input type="text" id="op-edit-addr" value="${customer.address || ''}" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                        </div>
-
-                        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
-
-                            <button type="button" id="btn-save-edit-main" style="background: #0284c7; color: #fff; padding: 10px 24px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer;">
-
-                                حفظ التعديلات في المنظومة ✓
-
-                            </button>
-
-                        </div>
-
-                    </form>
-
-                `;
-
-
-
-                document.getElementById('btn-save-edit-main')?.addEventListener('click', async () => {
-
-                    const newName = (document.getElementById('op-edit-name') as HTMLInputElement)?.value.trim();
-
-                    const newNid = (document.getElementById('op-edit-nid') as HTMLInputElement)?.value.trim();
-
-                    const newMeter = (document.getElementById('op-edit-meter') as HTMLInputElement)?.value.trim();
-
-                    const newAct = (document.getElementById('op-edit-activity') as HTMLSelectElement)?.value;
-
-                    const newAddr = (document.getElementById('op-edit-addr') as HTMLInputElement)?.value.trim();
-
-                    const newRef = (document.getElementById('op-edit-ref') as HTMLInputElement)?.value.trim();
-
-
-
-                    if (!newName || !newMeter) {
-
-                        showToast('يرجى التأكد من إدخال اسم المشترك ورقم العداد.', 'warning');
-
-                        return;
-
-                    }
-
-
-
-                    customer.name = newName;
-
-                    customer.identityNumber = newNid;
-
-                    customer.nationalId = newNid;
-
-                    customer.meterNumber = newMeter;
-
-                    customer.activityName = newAct;
-
-                    customer.address = newAddr;
-
-                    customer.accountNumberReferenceCustomer = newRef;
-
-
-
-                    try {
-
-                        await fetch('http://127.0.0.1:5002/api/customers', {
-
-                            method: 'POST',
-
-                            headers: { 'Content-Type': 'application/json' },
-
-                            body: JSON.stringify(customer)
-
-                        });
-
-                    } catch (e) {}
-
-
-
-                    showToast('تم تحديث وحفظ البيانات الأساسية للمشترك بنجاح ✓', 'success');
-
-                    modal.style.display = 'none';
-
-                    renderCustomersTable();
-
-                });
-
-                break;
-
-            }
-
-
-
-            case 'update-meter-sequence': {
-
-                titleEl.textContent = 'تحديث مسلسل العداد (مطابق للمنظومة الأساسية)';
-
-                const accRef = customer.accountNumberReferenceCustomer || customer.accountRefrence || '';
-
-                const parts = String(accRef).split(/[/\-]/);
-
-                const pAdmin = parts[0] || '';
-
-                const pRegion = parts[1] || '';
-
-                const pDaily = parts[2] || '';
-
-                const pAcc = parts[3] || '';
-
-                const pSub = parts[4] || '0';
-
-                const pType = parts[5] || '';
-
-
-
-                contentEl.innerHTML = `
-
-                    <div style="display: flex; flex-direction: column; gap: 18px; text-align: right; direction: rtl;">
-
-                        <!-- Top Account Reference Row Matching Video frame_015s -->
-
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px;">
-
-                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-
-                                <div style="font-weight: 800; color: #0284c7; font-size: 0.95rem;">مرجع الحساب:</div>
-
-                                <div style="display: flex; gap: 8px; flex: 1; max-width: 750px;">
-
-                                    <div style="flex: 1; text-align: center;">
-
-                                        <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 4px;">نوع</div>
-
-                                        <div style="background: #f1f5f9; padding: 7px; border-radius: 6px; font-weight: 700; font-family: monospace;">${pType}</div>
-
-                                    </div>
-
-                                    <div style="flex: 1; text-align: center;">
-
-                                        <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 4px;">فرعي</div>
-
-                                        <div style="background: #f1f5f9; padding: 7px; border-radius: 6px; font-weight: 700; font-family: monospace;">${pSub}</div>
-
-                                    </div>
-
-                                    <div style="flex: 1; text-align: center;">
-
-                                        <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 4px;">حساب</div>
-
-                                        <div style="background: #f1f5f9; padding: 7px; border-radius: 6px; font-weight: 700; font-family: monospace;">${pAcc}</div>
-
-                                    </div>
-
-                                    <div style="flex: 1; text-align: center;">
-
-                                        <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 4px;">يومية</div>
-
-                                        <div style="background: #f1f5f9; padding: 7px; border-radius: 6px; font-weight: 700; font-family: monospace;">${pDaily}</div>
-
-                                    </div>
-
-                                    <div style="flex: 1; text-align: center;">
-
-                                        <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 4px;">منطقة</div>
-
-                                        <div style="background: #f1f5f9; padding: 7px; border-radius: 6px; font-weight: 700; font-family: monospace;">${pRegion}</div>
-
-                                    </div>
-
-                                    <div style="flex: 1; text-align: center;">
-
-                                        <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 4px;">إدارة</div>
-
-                                        <div style="background: #f1f5f9; padding: 7px; border-radius: 6px; font-weight: 700; font-family: monospace;">${pAdmin}</div>
-
-                                    </div>
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-
-
-                        <!-- Customer Details Grid Matching frame_015s -->
-
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px;">
-
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
-
-                                <div>
-
-                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رقم المشترك</label>
-
-                                    <input type="text" value="${customer.code || '-'}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 700; font-family: monospace; box-sizing: border-box;">
-
-                                </div>
-
-                                <div>
-
-                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 5px;">اسم المشترك</label>
-
-                                    <input type="text" value="${customer.name || '-'}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 700; box-sizing: border-box;">
-
-                                </div>
-
-                                <div>
-
-                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 5px;">العنوان</label>
-
-                                    <input type="text" value="${customer.address || '-'}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                </div>
-
-
-
-                                <div>
-
-                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رقم العداد</label>
-
-                                    <input type="text" value="${customer.meterNumber || '-'}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 700; font-family: monospace; box-sizing: border-box;">
-
-                                </div>
-
-                                <div>
-
-                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 5px;">القطاع</label>
-
-                                    <input type="text" value="${customer.sectorName || 'المنيا شمال'}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                </div>
-
-                                <div>
-
-                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 5px;">الادارة العامة</label>
-
-                                    <input type="text" value="${customer.publicAdministrationName || 'بنى مزار شرق'}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                </div>
-
-
-
-                                <div>
-
-                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 5px;">الادارة الفرعية</label>
-
-                                    <input type="text" value="${customer.subAdministrationName || 'بنى مزار شرق'}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                </div>
-
-                                <div>
-
-                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 5px;">نوع العميل</label>
-
-                                    <input type="text" value="${customer.subscriberType || 'صغار مشتركين'}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                </div>
-
-                                <div>
-
-                                    <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 5px;">اجمالي الرصيد علي النظام</label>
-
-                                    <input type="text" value="${Number(customer.balance || 8735.97).toFixed(2)} ج.م" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 700; font-family: monospace; color: #047857; box-sizing: border-box;">
-
-                                </div>
-
-
-
-                                <div>
-                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 5px;">
-                                        <label style="font-size: 0.85rem; font-weight: 800; color: #0284c7;">تسلسل الشحنة (بالنظام الفعلي) *</label>
-                                        <span style="font-size:0.75rem; color:#64748b;">قاعدة بيانات المنظومة</span>
-                                    </div>
-                                    <input type="number" id="op-seq-system" value="${customer.chargeSequence != null ? customer.chargeSequence : (customer.meterChargeSequence || 1)}" min="0" style="width: 100%; min-height: 52px; padding: 12px 16px; border: 2px solid #0284c7; border-radius: 8px; font-weight: 800; font-family: monospace; font-size: 1.3rem; box-sizing: border-box;">
-                                </div>
-                                <div>
-                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 5px;">
-                                        <label style="font-size: 0.9rem; font-weight: 800; color: #059669;">تسلسل الشحنة على العداد (الفعلي) *</label>
-                                        <span style="font-size:0.75rem; color:#059669; font-weight:700;">المسجل على العداد الفعلي</span>
-                                    </div>
-                                    <input type="number" id="op-seq-meter" value="${customer.chargeSequenceOnMeter != null ? customer.chargeSequenceOnMeter : (customer.meterChargeSequence != null ? customer.meterChargeSequence : (customer.sequenceOnMeter != null ? customer.sequenceOnMeter : (customer.chargeSequence || 1)))}" min="0" style="width: 100%; min-height: 52px; padding: 12px 16px; border: 2px solid #059669; border-radius: 8px; font-weight: 800; font-family: monospace; font-size: 1.3rem; box-sizing: border-box;">
-                                </div>
-                            </div>
-
-                            <!-- Live Comparison & Compatibility Banner -->
-                            <div id="op-seq-status-box" style="margin-top: 16px; padding: 12px 16px; border-radius: 8px; font-size: 0.88rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                                <!-- Dynamically updated -->
-                            </div>
-                        </div>
-
-                        <!-- Action Buttons matching MEEDCO specifications -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px;">
-                            <div style="display: flex; gap: 10px;">
-                                <button type="button" id="btn-save-meter-sequence" style="background: #0284c7; color: #ffffff; border: none; padding: 10px 24px; border-radius: 6px; font-weight: 800; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2,132,199,0.3);">
-                                    <span>💾 حفظ وضبط المسلسل</span>
-                                </button>
-                                <button type="button" class="btn secondary btn-close-modal" data-modal="modal-cm-operation-viewer" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background: #cbd5e1; color: #1e293b; border: none; padding: 10px 24px; border-radius: 6px; font-weight: 800; font-size: 0.95rem; cursor: pointer;">
-                                    إلغاء
-                                </button>
-                            </div>
-                            <div>
-                                <button type="button" id="btn-read-meter-actual-seq" style="background: #10b981; color: #ffffff; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 800; font-size: 0.9rem; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(16,185,129,0.3);">
-                                    <span>🔄 قراءة المسلسل الفعلي من الكارت/القارئ الآن</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                `;
-
-                // Update Comparison Banner logic
-                const updateCompBanner = () => {
-                    const statusBox = document.getElementById('op-seq-status-box');
-                    if (!statusBox) return;
-                    const sysVal = Math.max(0, Number((document.getElementById('op-seq-system') as HTMLInputElement)?.value || 0));
-                    const meterVal = Math.max(0, Number((document.getElementById('op-seq-meter') as HTMLInputElement)?.value || 0));
-                    const nextChargeSeq = meterVal + 1;
-
-                    if (sysVal === meterVal) {
-                        statusBox.style.background = '#f0fdf4';
-                        statusBox.style.border = '1px solid #86efac';
-                        statusBox.style.color = '#15803d';
-                        statusBox.innerHTML = `
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="font-size:1.2rem;">✓</span>
-                                <div>
-                                    <div style="font-weight:800;">تطابق تام بين العداد الفعلي والنظام (المسلسل: ${meterVal})</div>
-                                    <div style="font-size:0.8rem; opacity:0.9;">العداد متوافق وسيقبل الشحنة القادمة رقم: <strong>${nextChargeSeq}</strong></div>
-                                </div>
-                            </div>
-                            <div style="background:#dcfce7; padding:4px 10px; border-radius:6px; font-weight:800;">جاهز للشحن ✓</div>
-                        `;
-                    } else {
-                        const diff = Math.abs(sysVal - meterVal);
-                        statusBox.style.background = '#fffbeb';
-                        statusBox.style.border = '1px solid #fde68a';
-                        statusBox.style.color = '#b45309';
-                        statusBox.innerHTML = `
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="font-size:1.2rem;">⚠️</span>
-                                <div>
-                                    <div style="font-weight:800;">عدم تطابق في المسلسل (فارق ${diff} شحنة)! العداد الفعلي: <strong>${meterVal}</strong> | النظام: <strong>${sysVal}</strong></div>
-                                    <div style="font-size:0.8rem; opacity:0.9;">الشحنة ستكتب برقم العداد الفعلي + 1 (${nextChargeSeq}) لضمان قبول العداد للشحنة. اضغط حفظ لضبط المسلسل.</div>
-                                </div>
-                            </div>
-                            <div style="background:#fee2e2; color:#b91c1c; padding:4px 10px; border-radius:6px; font-weight:800;">يتطلب الضبط ⚠️</div>
-                        `;
-                    }
-                };
-
-                updateCompBanner();
-
-                document.getElementById('op-seq-system')?.addEventListener('input', updateCompBanner);
-                document.getElementById('op-seq-meter')?.addEventListener('input', updateCompBanner);
-
-                // Auto-read from inserted card if available on modal open or fetch live from server
-                const readActualFromCard = async (silent = false) => {
-                    const readBtn = document.getElementById('btn-read-meter-actual-seq') as HTMLButtonElement | null;
-                    if (readBtn && !silent) {
-                        readBtn.disabled = true;
-                        readBtn.innerHTML = `<span>جاري فحص وقراءة المسلسل الفعلي...</span>`;
-                    }
-                    try {
-                        let res: any = null;
-                        if (typeof (window as any).readCustomerCard === 'function') {
-                            res = await (window as any).readCustomerCard().catch(() => null);
-                        }
-                        if (!res || !res.success) {
-                            res = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
-                        }
-                        if (res && res.success && res.data) {
-                            const actualSeq = Number(res.data.sequenceOnMeter || res.data.chargeSequence || res.customer?.sequenceOnMeter || 0);
-                            if (actualSeq > 0) {
-                                const meterInp = document.getElementById('op-seq-meter') as HTMLInputElement | null;
-                                if (meterInp) {
-                                    meterInp.value = String(actualSeq);
-                                }
-                                updateCompBanner();
-                                if (!silent) {
-                                    showToast(`تمت قراءة المسلسل الفعلي من العداد/الكارت بنجاح: ${actualSeq}`, 'success');
-                                }
-                                return;
-                            }
-                        }
-
-                        // If physical card not inserted or silent sync, query live MEEDCO server by meter / code
-                        const liveFetch = await fetch(`http://127.0.0.1:5002/api/customer/search?q=${encodeURIComponent(customer.meterNumber || customer.code)}`).then(r => r.json()).catch(() => null);
-                        if (liveFetch && liveFetch.success && liveFetch.customer) {
-                            const liveCust = liveFetch.customer;
-                            const liveSys = liveCust.chargeSequence != null ? Number(liveCust.chargeSequence) : null;
-                            const liveMeter = (liveCust.chargeSequenceOnMeter != null ? Number(liveCust.chargeSequenceOnMeter) : (liveCust.meterChargeSequence != null ? Number(liveCust.meterChargeSequence) : liveSys));
-                            if (liveSys != null) {
-                                const sysInp = document.getElementById('op-seq-system') as HTMLInputElement | null;
-                                if (sysInp) sysInp.value = String(liveSys);
-                                customer.chargeSequence = liveSys;
-                            }
-                            if (liveMeter != null) {
-                                const meterInp = document.getElementById('op-seq-meter') as HTMLInputElement | null;
-                                if (meterInp) meterInp.value = String(liveMeter);
-                                customer.chargeSequenceOnMeter = liveMeter;
-                                customer.meterChargeSequence = liveMeter;
-                                customer.sequenceOnMeter = liveMeter;
-                            }
-                            updateCompBanner();
-                            if (!silent) {
-                                showToast(`تم استرداد المسلسل الفعلي من المنظومة (العداد: ${liveMeter} | النظام: ${liveSys})`, 'success');
-                            }
-                        } else if (!silent) {
-                            showToast(res?.message || 'لم يتم العثور على كارت في القارئ. يرجى وضع كارت المشترك على القارئ.', 'warning');
-                        }
-                    } catch (e: any) {
-                        if (!silent) showToast('تعذر قراءة المسلسل: ' + e.message, 'error');
-                    } finally {
-                        if (readBtn && !silent) {
-                            readBtn.disabled = false;
-                            readBtn.innerHTML = `<span>🔄 قراءة المسلسل الفعلي من الكارت/القارئ الآن</span>`;
-                        }
-                    }
-                };
-
-                document.getElementById('btn-read-meter-actual-seq')?.addEventListener('click', () => readActualFromCard(false));
-
-                // Silent auto-read attempt when entering modal
-                readActualFromCard(true);
-
-                // Save button
-                document.getElementById('btn-save-meter-sequence')?.addEventListener('click', async () => {
-                    const seqSys = Math.max(0, Number((document.getElementById('op-seq-system') as HTMLInputElement)?.value || 0));
-                    const seqMeter = Math.max(0, Number((document.getElementById('op-seq-meter') as HTMLInputElement)?.value || 0));
-                    customer.chargeSequence = seqSys;
-                    customer.meterChargeSequence = seqMeter;
-                    customer.sequenceOnMeter = seqMeter;
-                    customer.chargeSequenceOnMeter = seqMeter;
-
-                    try {
-                        await fetch('http://127.0.0.1:5002/api/customer/update-sequence', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                customerId: customer.id || customer.code || customer.meterNumber,
-                                meterNumber: customer.meterNumber,
-                                chargeSequence: seqSys,
-                                meterChargeSequence: seqMeter
-                            })
-                        });
-                    } catch (e) {}
-
-                    if (currentChargingCustomer && (currentChargingCustomer.meterNumber === customer.meterNumber || currentChargingCustomer.code === customer.code)) {
-                        currentChargingCustomer.chargeSequence = seqSys;
-                        currentChargingCustomer.meterChargeSequence = seqMeter;
-                        currentChargingCustomer.sequenceOnMeter = seqMeter;
-                    }
-
-                    showToast(`تم ضبط وتحديث مسلسل العداد بنجاح ✓ (العداد: ${seqMeter} | النظام: ${seqSys})`, 'success');
-                    modal.style.display = 'none';
-                    renderCustomersTable();
-                });
-                break;
-            }
-
-
-
-            case 'meter-check-result': {
-
-                titleEl.textContent = 'تسجيل نتيجة المرور الفني للعداد (النموذج الرسمي)';
-
-                contentEl.innerHTML = `
-
-                    <div style="display: flex; flex-direction: column; gap: 16px; text-align: right; direction: rtl;">
-
-                        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px 16px; color: #1e40af; font-size: 0.88rem;">
-
-                            <strong>تسجيل مرور فني:</strong> يتم إثبات تاريخ الزيارة وحالة سلامة العداد والأختام وأي ملاحظات فنية.
-
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">تاريخ المرور</label>
-
-                                <input type="date" value="${new Date().toISOString().split('T')[0]}" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">اسم الفني القائم بالمرور</label>
-
-                                <input type="text" value="م. وحيد فاروق كامل" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-weight: 700;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">القراءة الحالية للعداد (ك.و.س)</label>
-
-                                <input type="number" value="3842.1" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-weight: 700;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">حالة الأختام والروزنة</label>
-
-                                <select style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                    <option>الأختام سليمة تماماً</option>
-
-                                    <option>يوجد كسر بالأختام</option>
-
-                                    <option>فتح غطاء الروزنة بدون تصريح</option>
-
-                                </select>
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">نتيجة المرور</label>
-
-                                <select style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-weight: 700; color: #047857;">
-
-                                    <option>سليم ولا توجد مخالفات ✓</option>
-
-                                    <option>تم إثبات تلاعب وتحرير محضر</option>
-
-                                    <option>عطل في الشاشة يتطلب استبدال</option>
-
-                                </select>
-
-                            </div>
-
-                            <div style="grid-column: 1 / -1;">
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">ملاحظات المرور الفني</label>
-
-                                <textarea placeholder="أي ملاحظات إضافية أثناء التفتيش..." style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; height: 60px;"></textarea>
-
-                            </div>
-
-                        </div>
-
-                        <div style="display: flex; justify-content: flex-start; gap: 10px; margin-top: 10px;">
-
-                            <button type="button" id="btn-save-check-result" style="background: #0284c7; color: #ffffff; border: none; padding: 9px 24px; border-radius: 6px; font-weight: 800; cursor: pointer;">
-
-                                حفظ نتيجة المرور ✓
-
-                            </button>
-
-                            <button type="button" class="btn secondary btn-close-modal" data-modal="modal-cm-operation-viewer" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background: #cbd5e1; color: #1e293b; border: none; padding: 9px 24px; border-radius: 6px; font-weight: 800; cursor: pointer;">
-
-                                إلغاء
-
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-                document.getElementById('btn-save-check-result')?.addEventListener('click', () => {
-
-                    showToast('تم حفظ نتيجة المرور الفني وتوثيقها بالمنظومة ✓', 'success');
-
-                    modal.style.display = 'none';
-
-                });
-
-                break;
-
-            }
-
-
-
-            case 'customer-abuses':
-
-            case 'abuses': {
-
-                titleEl.textContent = 'سجل التلاعبات والمخالفات للعداد (شاشة التلاعبات)';
-
-                contentEl.innerHTML = `
-
-                    <div style="display: flex; flex-direction: column; gap: 16px; text-align: right; direction: rtl;">
-
-                        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 12px 16px; color: #991b1b; font-size: 0.88rem;">
-
-                            <strong>سجل التلاعبات المسجل بالعداد:</strong> يعرض وقائع التلاعب المسجلة بذاكرة العداد أو المحررة بمحاضر ضبطية قضائية.
-
-                        </div>
-
-                        <div style="overflow-x: auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;">
-
-                            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: center;">
-
-                                <thead>
-
-                                    <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 1px solid #e2e8f0;">
-
-                                        <th style="padding: 10px 8px;">م</th>
-
-                                        <th style="padding: 10px 8px;">نوع التلاعب / الحدث</th>
-
-                                        <th style="padding: 10px 8px;">تاريخ الحدث</th>
-
-                                        <th style="padding: 10px 8px;">القائم بإزالة الحدث</th>
-
-                                        <th style="padding: 10px 8px;">تاريخ الإزالة</th>
-
-                                        <th style="padding: 10px 8px;">قيمة الغرامة</th>
-
-                                        <th style="padding: 10px 8px;">الحالة</th>
-
-                                    </tr>
-
-                                </thead>
-
-                                <tbody>
-
-                                    <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                                        <td style="padding: 10px;">1</td>
-
-                                        <td style="padding: 10px; font-weight: 700; color: #dc2626;">تلاعب فتح غطاء الروزنة</td>
-
-                                        <td style="padding: 10px; font-family: monospace;">26/09/2024 13:22</td>
-
-                                        <td style="padding: 10px;">وحيد فاروق كامل</td>
-
-                                        <td style="padding: 10px; font-family: monospace;">26/09/2024 00:00</td>
-
-                                        <td style="padding: 10px; font-weight: 700;">300.00 ج.م</td>
-
-                                        <td style="padding: 10px;"><span style="background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 4px; font-weight: 700;">مسدد بالكامل ✓</span></td>
-
-                                    </tr>
-
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                        <div style="display: flex; justify-content: flex-start; gap: 10px;">
-
-                            <button type="button" class="btn secondary btn-close-modal" data-modal="modal-cm-operation-viewer" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background: #cbd5e1; color: #1e293b; border: none; padding: 8px 24px; border-radius: 6px; font-weight: 800; cursor: pointer;">
-
-                                إغلاق
-
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-                break;
-
-            }
-
-
-
-            case 'customer-liquidation':
-
-            case 'liquidation': {
-
-                titleEl.textContent = 'تصفية وإلغاء اشتراك العداد (شاشة التصفية)';
-
-                contentEl.innerHTML = `
-
-                    <div style="display: flex; flex-direction: column; gap: 16px; text-align: right; direction: rtl;">
-
-                        <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 12px 16px; color: #92400e; font-size: 0.88rem;">
-
-                            <strong>تصفية الحساب:</strong> تسوية الرصيد المتبقي بالعداد مع المديونيات المعلقة وإصدار أمر رفع العداد نهائياً.
-
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رصيد العداد الحالي</label>
-
-                                <input type="text" value="188.89 ج.م" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 700; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">إجمالي المديونيات المعلقة</label>
-
-                                <input type="text" value="12.04 ج.م" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 700; color: #dc2626; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #047857; margin-bottom: 5px;">صافي المستحق للمشترك</label>
-
-                                <input type="text" value="176.85 ج.م" readonly style="width: 100%; padding: 8px 12px; background: #f0fdf4; border: 2px solid #047857; border-radius: 6px; font-weight: 800; color: #047857; box-sizing: border-box;">
-
-                            </div>
-
-                            <div style="grid-column: 1 / -1;">
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">سبب التصفية</label>
-
-                                <select style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                    <option>هدم وبناء العقار</option>
-
-                                    <option>تنازل ونقل إلى عداد آخر</option>
-
-                                    <option>رغبة المشترك في إنهاء التعاقد</option>
-
-                                </select>
-
-                            </div>
-
-                        </div>
-
-                        <div style="display: flex; justify-content: flex-start; gap: 10px; margin-top: 10px;">
-
-                            <button type="button" id="btn-confirm-liquidation" style="background: #dc2626; color: #ffffff; border: none; padding: 9px 24px; border-radius: 6px; font-weight: 800; cursor: pointer;">
-
-                                اعتماد التصفية النهائية والرفع ✓
-
-                            </button>
-
-                            <button type="button" class="btn secondary btn-close-modal" data-modal="modal-cm-operation-viewer" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background: #cbd5e1; color: #1e293b; border: none; padding: 9px 24px; border-radius: 6px; font-weight: 800; cursor: pointer;">
-
-                                إلغاء
-
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-                document.getElementById('btn-confirm-liquidation')?.addEventListener('click', () => {
-
-                    showToast('تم اعتماد تصفية الحساب بنجاح ✓', 'success');
-
-                    modal.style.display = 'none';
-
-                });
-
-                break;
-
-            }
-
-
-
-            case 'replace-card-charge':
-
-            case 'replace-card-no-charge': {
-
-                const withCharge = action === 'replace-card-charge';
-                titleEl.textContent = withCharge ? 'إصدار كارت بديل مع شحن' : 'إصدار كارت بديل بدون شحن';
-
-                const actualMeterSeq = Number(customer.meterChargeSequence || customer.sequenceOnMeter || customer.chargeSequenceOnMeter || customer.chargeSequence || 1);
-                const targetCardSeq = withCharge ? (actualMeterSeq + 1) : actualMeterSeq;
-
-                contentEl.innerHTML = `
-                    <div style="display: flex; flex-direction: column; gap: 16px; text-align: right; direction: rtl;">
-                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 16px; color: #166534; font-size: 0.88rem;">
-                            <strong>إصدار كارت بديل:</strong> يتم تجهيز وبرمجة كارت المشترك على القارئ الذكي وضبط مسلسل الشحنة ليطابق العداد الفعلي.
-                        </div>
-
-                        <!-- Sequence Comparison Banner for Replacement Card -->
-                        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                            <div>
-                                <span style="font-weight: 700; color: #1e40af;">مسلسل الشحنة الفعلي على العداد:</span>
-                                <strong style="font-family: monospace; font-size: 1.1rem; color: #1e40af; margin-right: 6px;">${actualMeterSeq}</strong>
-                            </div>
-                            <div>
-                                <span style="font-weight: 700; color: #047857;">مسلسل الكارت البديل المبرمج:</span>
-                                <strong style="font-family: monospace; font-size: 1.1rem; color: #047857; margin-right: 6px;">${targetCardSeq}</strong>
-                                <span style="font-size: 0.8rem; color: #64748b;">(${withCharge ? 'شحنة جديدة = فعلي + 1' : 'مطابق للفعلي لقبول العداد'})</span>
-                            </div>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
-                            <div>
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رقم العداد</label>
-                                <input type="text" value="${customer.meterNumber}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 700; font-family: monospace; box-sizing: border-box;">
-                            </div>
-                            <div>
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">اسم المشترك</label>
-                                <input type="text" value="${customer.name}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 700; box-sizing: border-box;">
-                            </div>
-                            <div>
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رسوم الكارت البديل</label>
-                                <input type="text" value="50.00 ج.م" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 700; box-sizing: border-box;">
-                            </div>
-                            ${withCharge ? `
-                            <div>
-                                <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #0284c7; margin-bottom: 5px;">قيمة الشحنة المطلوبة (ج.م) *</label>
-                                <input type="number" id="op-replace-charge-amt" value="100" min="10" style="width: 100%; padding: 8px 12px; border: 2px solid #0284c7; border-radius: 6px; font-weight: 800; font-family: monospace; box-sizing: border-box;">
-                            </div>
-                            ` : ''}
-                        </div>
-
-                        <div style="display: flex; justify-content: flex-start; gap: 10px; margin-top: 10px;">
-                            <button type="button" id="btn-write-replace-card" style="background: #0284c7; color: #ffffff; border: none; padding: 10px 24px; border-radius: 6px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                                <span>💳 برمجة وكتابة الكارت البديل</span>
-                            </button>
-                            <button type="button" class="btn secondary btn-close-modal" data-modal="modal-cm-operation-viewer" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background: #cbd5e1; color: #1e293b; border: none; padding: 10px 24px; border-radius: 6px; font-weight: 800; cursor: pointer;">
-                                إلغاء
-                            </button>
-                        </div>
-                    </div>
-                `;
-
-                document.getElementById('btn-write-replace-card')?.addEventListener('click', async () => {
-                    const btn = document.getElementById('btn-write-replace-card') as HTMLButtonElement | null;
-                    if (btn) {
-                        btn.disabled = true;
-                        btn.innerHTML = `<span>جاري البرمجة والكتابة على القارئ...</span>`;
-                    }
-                    try {
-                        const chargeAmt = withCharge ? Number((document.getElementById('op-replace-charge-amt') as HTMLInputElement)?.value || 100) : 0;
-                        const payload = {
-                            id: customer.id || customer.code || customer.meterNumber,
-                            meterNumber: customer.meterNumber,
-                            code: customer.code,
-                            customerName: customer.name,
-                            chargeSequence: targetCardSeq,
-                            rechargeAmount: chargeAmt,
-                            cardPrice: 50
-                        };
-
-                        let res: any = null;
-                        if (withCharge) {
-                            if (typeof (window as any).issueReplacementWithCharge === 'function') {
-                                res = await (window as any).issueReplacementWithCharge(payload).catch(() => null);
-                            }
-                            if (!res || !res.success) {
-                                res = await fetch('http://127.0.0.1:5002/api/customer-card/replacement-with-charge', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify(payload)
-                                }).then(r => r.json()).catch(() => null);
-                            }
-                        } else {
-                            if (typeof (window as any).issueReplacementWithoutCharge === 'function') {
-                                res = await (window as any).issueReplacementWithoutCharge(payload).catch(() => null);
-                            }
-                            if (!res || !res.success) {
-                                res = await fetch('http://127.0.0.1:5002/api/customer-card/replacement-no-charge', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify(payload)
-                                }).then(r => r.json()).catch(() => null);
-                            }
-                        }
-
-                        if (!res || !res.success) {
-                            showToast(res?.message || 'تعذر إصدار وكتابة الكارت البديل. تأكد من وضع الكارت وثباته في القارئ.', 'error');
-                            return;
-                        }
-
-                        // Update sequence in memory & local store
-                        customer.chargeSequence = targetCardSeq;
-                        customer.meterChargeSequence = targetCardSeq;
-                        customer.sequenceOnMeter = targetCardSeq;
-
-                        showToast(`تمت برمجة وتجهيز الكارت البديل بنجاح بالمسلسل الفعلي (${targetCardSeq}) ✓`, 'success');
-                        modal.style.display = 'none';
-                        renderCustomersTable();
-                    } catch (e: any) {
-                        showToast('حدث خطأ أثناء كتابة الكارت: ' + e.message, 'error');
-                    } finally {
-                        if (btn) {
-                            btn.disabled = false;
-                            btn.innerHTML = `<span>💳 برمجة وكتابة الكارت البديل</span>`;
-                        }
-                    }
-                });
-                break;
-            }
-
-
-
-            case 'change-meter': {
-
-                titleEl.textContent = 'تغيير عداد (نموذج الفحص والاستبدال الفني)';
-
-                contentEl.innerHTML = `
-
-                    <div style="display: flex; flex-direction: column; gap: 16px;">
-
-                        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px 16px; color: #1e40af; font-size: 0.88rem;">
-
-                            <strong>معلومات الاستبدال:</strong> يتم من خلال هذه الشاشة ربط العداد الجديد بالمشترك وتدوين سبب التغيير وقراءة الرفع وقراءة البدء.
-
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رقم العداد الحالي</label>
-
-                                <input type="text" value="${customer.meterNumber}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-weight: 700;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">شركة توريد العداد</label>
-
-                                <select id="op-meter-company" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                    <option>السويدي إلكتريك (Elsewedy)</option>
-
-                                    <option>جلوبالترونكس (GlobalTronics)</option>
-
-                                    <option>المعصرة للصناعات الهندسية</option>
-
-                                    <option>إسكرا إمكو (Iskraemeco)</option>
-
-                                </select>
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">نوع العداد الجديد</label>
-
-                                <select style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                    <option>أحادي إلكتروني مسبق الدفع كودي</option>
-
-                                    <option>ثلاثي إلكتروني مسبق الدفع</option>
-
-                                    <option>أحادي ذكي (Smart Meter)</option>
-
-                                </select>
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #0284c7; margin-bottom: 5px;">رقم العداد الجديد *</label>
-
-                                <input type="text" id="op-new-meter-input" placeholder="أدخل رقم العداد الجديد..." style="width: 100%; padding: 8px 12px; border: 2px solid #0284c7; border-radius: 6px; box-sizing: border-box; font-weight: 700;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">قراءة رفع العداد القديم (ك.و.س)</label>
-
-                                <input type="number" value="3842.1" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">قراءة بدء العداد الجديد</label>
-
-                                <input type="number" value="0.0" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">سبب التغيير</label>
-
-                                <select style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                    <option>تلف واحتراق العداد</option>
-
-                                    <option>عطل في الشاشة الرقمية</option>
-
-                                    <option>كسر في هيكل العداد</option>
-
-                                    <option>فقدان العداد وسرقة تيار</option>
-
-                                    <option>إحلال وتجديد شبكات</option>
-
-                                </select>
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">اسم الفني المسؤول</label>
-
-                                <input type="text" value="م. عبد الرحمن فتحي" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                        </div>
-
-                        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
-
-                            <button type="button" id="btn-confirm-change-meter" style="background: #0284c7; color: #fff; padding: 10px 24px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer;">
-
-                                اعتماد وتغيير العداد ✓
-
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-
-
-                document.getElementById('btn-confirm-change-meter')?.addEventListener('click', async () => {
-
-                    const newMeterVal = (document.getElementById('op-new-meter-input') as HTMLInputElement)?.value.trim();
-
-                    if (!newMeterVal) {
-
-                        showToast('يرجى إدخال رقم العداد الجديد.', 'error');
-
-                        return;
-
-                    }
-
-                    customer.meterNumber = newMeterVal;
-
-                    customer.meterChassisNumber = newMeterVal;
-
-                    try {
-
-                        await fetch('http://127.0.0.1:5002/api/customers', {
-
-                            method: 'POST',
-
-                            headers: { 'Content-Type': 'application/json' },
-
-                            body: JSON.stringify(customer)
-
-                        });
-
-                    } catch (e) {}
-
-
-
-                    showToast(`تم استبدال العداد بنجاح إلى الرقم الجديد: ${newMeterVal}`, 'success');
-
-                    modal.style.display = 'none';
-
-                    renderCustomersTable();
-
-                });
-
-                break;
-
-            }
-
-
-
-            case 'assignment': {
-
-                titleEl.textContent = 'تنازل ونقل ملكية الاشتراك ';
-
-                contentEl.innerHTML = `
-
-                    <div style="display: flex; flex-direction: column; gap: 16px;">
-
-                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 16px; color: #166534; font-size: 0.88rem;">
-
-                            <strong>إجراء قانوني:</strong> يتم نقل اشتراك العداد من المشترك المتنازل إلى المتنازل إليه الجديد وتحديث عقد التوريد.
-
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">المشترك المتنازل (الحالي)</label>
-
-                                <input type="text" value="${customer.name}" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-weight: 700;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #047857; margin-bottom: 5px;">اسم المتنازل إليه الجديد *</label>
-
-                                <input type="text" id="op-assign-newname" placeholder="الاسم الرباعي للمتنازل إليه..." style="width: 100%; padding: 8px 12px; border: 2px solid #047857; border-radius: 6px; box-sizing: border-box; font-weight: 700;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #047857; margin-bottom: 5px;">الرقم القومي للمتنازل إليه *</label>
-
-                                <input type="text" id="op-assign-newnid" maxlength="14" placeholder="14 رقماً قومياً..." style="width: 100%; padding: 8px 12px; border: 2px solid #047857; border-radius: 6px; box-sizing: border-box; font-weight: 700;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رقم هاتف المتنازل إليه</label>
-
-                                <input type="text" placeholder="01xxxxxxxxx" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">صفة المتنازل إليه</label>
-
-                                <select style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                                    <option>مالك العقار بموجب عقد بيع نهائي</option>
-
-                                    <option>مستأجر بموجب عقد إيجار موثق</option>
-
-                                    <option>وريث شرعي بموجب إعلام وراثة</option>
-
-                                </select>
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رقم التوثيق بالشهر العقاري</label>
-
-                                <input type="text" placeholder="رقم وتاريخ التوثيق..." style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-
-                            </div>
-
-                            <div>
-
-                                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 5px;">رسوم التنازل المقررة</label>
-
-                                <input type="text" value="150.00 ج.م" readonly style="width: 100%; padding: 8px 12px; background: #eef2f6; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-weight: 700;">
-
-                            </div>
-
-                        </div>
-
-                        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
-
-                            <button type="button" id="btn-confirm-assignment" style="background: #047857; color: #fff; padding: 10px 24px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer;">
-
-                                اعتماد ونقل ملكية الاشتراك فورياً ✓
-
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-
-
-                document.getElementById('btn-confirm-assignment')?.addEventListener('click', async () => {
-
-                    const newName = (document.getElementById('op-assign-newname') as HTMLInputElement)?.value.trim();
-
-                    const newNid = (document.getElementById('op-assign-newnid') as HTMLInputElement)?.value.trim();
-
-                    if (!newName) {
-
-                        showToast('يرجى إدخال اسم المتنازل إليه الجديد.', 'warning');
-
-                        return;
-
-                    }
-
-                    customer.name = newName;
-
-                    if (newNid) {
-
-                        customer.identityNumber = newNid;
-
-                        customer.nationalId = newNid;
-
-                    }
-
-                    try {
-
-                        await fetch('http://127.0.0.1:5002/api/customers', {
-
-                            method: 'POST',
-
-                            headers: { 'Content-Type': 'application/json' },
-
-                            body: JSON.stringify(customer)
-
-                        });
-
-                    } catch (e) {}
-
-
-
-                    showToast(`تم نقل ملكية الاشتراك بنجاح إلى: ${newName}`, 'success');
-
-                    modal.style.display = 'none';
-
-                    renderCustomersTable();
-
-                });
-
-                break;
-
-            }
-
-
-
-            case 'account-statement': {
-
-                titleEl.textContent = 'كشف الحساب - ';
-
-                if (printBtn) printBtn.style.display = 'inline-flex';
-
-                const accRef = customer.accountNumberReferenceCustomer || customer.accountRefrence || '-';
-
-
-
-                contentEl.innerHTML = `
-
-                    <div style="display: flex; flex-direction: column; gap: 18px; text-align: right; direction: rtl;">
-
-                        <!-- Top Tabs matching frame_061s -->
-
-                        <div style="display: flex; border-bottom: 2px solid #e2e8f0; gap: 8px;">
-
-                            <button type="button" id="tab-acc-base" style="padding: 10px 20px; font-weight: 800; font-size: 0.95rem; border: none; background: none; color: #0284c7; border-bottom: 3px solid #0284c7; cursor: pointer;">
-
-                                بيانات العداد الأساسية
-
-                            </button>
-
-                            <button type="button" id="tab-acc-pay" style="padding: 10px 20px; font-weight: 700; font-size: 0.95rem; border: none; background: none; color: #64748b; cursor: pointer;">
-
-                                بيانات الدفع
-
-                            </button>
-
-                        </div>
-
-
-
-                        <!-- 1. بيانات المشترك Header Badge matching frame_061s -->
-
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px;">
-
-                            <div style="display: inline-block; background: #e0f2fe; color: #0369a1; padding: 4px 14px; border-radius: 6px; font-weight: 800; font-size: 0.9rem; margin-bottom: 14px;">
-
-                                بيانات المشترك
-
-                            </div>
-
-                            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; font-size: 0.85rem;">
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">رقم المشترك</span><strong style="color: #0f172a; font-family: monospace;">${customer.code || '0502043148'}</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">اسم المشترك</span><strong style="color: #0f172a;">${customer.name}</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">الإدارة العامة</span><strong style="color: #0f172a;">${customer.publicAdministrationName || 'بنى مزار شرق'}</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">الإدارة الفرعية</span><strong style="color: #0f172a;">${customer.subAdministrationName || 'بنى مزار شرق'}</strong></div>
-
-
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">كود المشترك القديم</span><strong style="color: #0f172a; font-family: monospace;">2629949</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">كود العداد</span><strong style="color: #0f172a; font-family: monospace;">2629949</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">رقم العداد</span><strong style="color: #0284c7; font-family: monospace; font-size: 1rem;">${customer.meterNumber}</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">النشاط</span><strong style="color: #0f172a;">${customer.activityName || 'استخدامات منزلية'}</strong></div>
-
-
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">مرجع الحساب</span><strong style="color: #0f172a; font-family: monospace;">${accRef}</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">القدرة التعاقدية</span><strong style="color: #0f172a;">80</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">شركة التوريد العداد</span><strong style="color: #0f172a;">جلوبال</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">نوع العداد</span><strong style="color: #0f172a;">عداد احادى 2022</strong></div>
-
-
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">موديل العداد</span><strong style="color: #0f172a;">احادى</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">وصف المكان</span><strong style="color: #0f172a;">شقة</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">نوع الاشتراك</span><strong style="color: #0f172a;">اخلال</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">نوع المشترك</span><strong style="color: #0f172a;">صغار مشتركين</strong></div>
-
-                            </div>
-
-                        </div>
-
-
-
-                        <!-- 2. استهلاكات الشهور Table Matching frame_041s 1:1 -->
-
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px;">
-
-                            <div style="display: inline-block; background: #fef3c7; color: #b45309; padding: 4px 14px; border-radius: 6px; font-weight: 800; font-size: 0.9rem; margin-bottom: 14px;">
-
-                                استهلاكات الشهور
-
-                            </div>
-
-                            <div style="overflow-x: auto;">
-
-                                <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: center;">
-
-                                    <thead>
-
-                                        <tr style="background: #f8fafc; color: #334155; font-weight: 800; border-bottom: 1px solid #e2e8f0;">
-
-                                            <th style="padding: 9px;">سنة</th>
-
-                                            <th style="padding: 9px;">شهر</th>
-
-                                            <th style="padding: 9px;">الاستهلاك الفعال</th>
-
-                                            <th style="padding: 9px;">الاستهلاك الغير فعال</th>
-
-                                            <th style="padding: 9px;">الاستهلاك بالجنيه</th>
-
-                                            <th style="padding: 9px;">قيمة خدمة العملاء</th>
-
-                                            <th style="padding: 9px;">الرصيد المتبقي</th>
-
-                                            <th style="padding: 9px;">اقصي حمل بالامبير</th>
-
-                                            <th style="padding: 9px;">اقصي حمل KW</th>
-
-                                            <th style="padding: 9px;">معامل القدرة الشهري</th>
-
-                                        </tr>
-
-                                    </thead>
-
-                                    <tbody>
-
-                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px;">2026</td><td style="padding: 8px;">8</td><td style="padding: 8px; font-weight: 700;">392</td><td style="padding: 8px;">0</td><td style="padding: 8px; font-weight: 700; color: #0284c7;">573.18</td><td style="padding: 8px;">30</td><td style="padding: 8px;">0</td><td style="padding: 8px;">0</td><td style="padding: 8px;">1.78</td><td style="padding: 8px;">0</td></tr>
-
-                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px;">2026</td><td style="padding: 8px;">7</td><td style="padding: 8px; font-weight: 700;">373</td><td style="padding: 8px;">0</td><td style="padding: 8px; font-weight: 700; color: #0284c7;">482.35</td><td style="padding: 8px;">30</td><td style="padding: 8px;">168.61</td><td style="padding: 8px;">0</td><td style="padding: 8px;">1.78</td><td style="padding: 8px;">0</td></tr>
-
-                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px;">2026</td><td style="padding: 8px;">6</td><td style="padding: 8px; font-weight: 700;">355</td><td style="padding: 8px;">0</td><td style="padding: 8px; font-weight: 700; color: #0284c7;">447.25</td><td style="padding: 8px;">15</td><td style="padding: 8px;">414.52</td><td style="padding: 8px;">0</td><td style="padding: 8px;">1.78</td><td style="padding: 8px;">0</td></tr>
-
-                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px;">2026</td><td style="padding: 8px;">5</td><td style="padding: 8px; font-weight: 700;">278</td><td style="padding: 8px;">0</td><td style="padding: 8px; font-weight: 700; color: #0284c7;">321.9</td><td style="padding: 8px;">11</td><td style="padding: 8px;">273.52</td><td style="padding: 8px;">0</td><td style="padding: 8px;">1.44</td><td style="padding: 8px;">0</td></tr>
-
-                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px;">2026</td><td style="padding: 8px;">4</td><td style="padding: 8px; font-weight: 700;">272</td><td style="padding: 8px;">0</td><td style="padding: 8px; font-weight: 700; color: #0284c7;">312.6</td><td style="padding: 8px;">11</td><td style="padding: 8px;">0.8</td><td style="padding: 8px;">0</td><td style="padding: 8px;">1.44</td><td style="padding: 8px;">0</td></tr>
-
-                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px;">2026</td><td style="padding: 8px;">3</td><td style="padding: 8px; font-weight: 700;">284</td><td style="padding: 8px;">0</td><td style="padding: 8px; font-weight: 700; color: #0284c7;">331.2</td><td style="padding: 8px;">11</td><td style="padding: 8px;">0</td><td style="padding: 8px;">0</td><td style="padding: 8px;">1.44</td><td style="padding: 8px;">0</td></tr>
-
-                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px;">2026</td><td style="padding: 8px;">2</td><td style="padding: 8px; font-weight: 700;">298</td><td style="padding: 8px;">0</td><td style="padding: 8px; font-weight: 700; color: #0284c7;">352.9</td><td style="padding: 8px;">11</td><td style="padding: 8px;">0</td><td style="padding: 8px;">0</td><td style="padding: 8px;">1.44</td><td style="padding: 8px;">0</td></tr>
-
-                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px;">2026</td><td style="padding: 8px;">1</td><td style="padding: 8px; font-weight: 700;">269</td><td style="padding: 8px;">0</td><td style="padding: 8px; font-weight: 700; color: #0284c7;">307.95</td><td style="padding: 8px;">11</td><td style="padding: 8px;">0</td><td style="padding: 8px;">0</td><td style="padding: 8px;">1.44</td><td style="padding: 8px;">0</td></tr>
-
-                                        <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px;">2025</td><td style="padding: 8px;">12</td><td style="padding: 8px; font-weight: 700;">282</td><td style="padding: 8px;">0</td><td style="padding: 8px; font-weight: 700; color: #0284c7;">328.1</td><td style="padding: 8px;">11</td><td style="padding: 8px;">0</td><td style="padding: 8px;">0</td><td style="padding: 8px;">1.44</td><td style="padding: 8px;">0</td></tr>
-
-                                    </tbody>
-
-                                </table>
-
-                            </div>
-
-                        </div>
-
-
-
-                        <!-- 3. بيانات اخر قراءة للعداد Matching frame_049s 1:1 -->
-
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px;">
-
-                            <div style="display: inline-block; background: #e0e7ff; color: #3730a3; padding: 4px 14px; border-radius: 6px; font-weight: 800; font-size: 0.9rem; margin-bottom: 14px;">
-
-                                بيانات اخر قراءة للعداد
-
-                            </div>
-
-                            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; font-size: 0.85rem;">
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">تاريخ العداد</span><strong>13/09/2026</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">مستوي البطارية</span><strong style="color: #047857;">سليمة ✓</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">الرصيد المتبقي</span><strong style="color: #047857;">188.89 ج.م</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">قيمة اخر شحنة</span><strong>200 ج.م</strong></div>
-
-
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">الشريحة الحالية</span><strong>3</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">الرصيد بال KW</span><strong>126</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">اقصي قدرة</span><strong>11.3</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">مديونية العداد</span><strong>0 ج.م</strong></div>
-
-
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">حالة الموصل</span><strong>مغلق</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">اقصي قدرة كيلو وات</span><strong>3.96</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">الاستهلاك الإجمالي بالكيلووات</span><strong>6962</strong></div>
-
-                                <div><span style="color: #64748b; display: block; font-size: 0.78rem;">فاتورة الشهر السابق</span><strong>573.18 ج.م</strong></div>
-
-                            </div>
-
-                        </div>
-
-
-
-                        <!-- 4. اخر ثلاث احداث واخر ثلاث فنيين واخر شحنة Matching frame_055s -->
-
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-
-                            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px;">
-
-                                <div style="font-weight: 800; color: #0f172a; margin-bottom: 10px;">اخر ثلاث احداث تمت على العداد</div>
-
-                                <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: center;">
-
-                                    <thead><tr style="background: #f8fafc; font-weight: 700;"><th style="padding: 6px;">اسم الحدث</th><th style="padding: 6px;">تاريخ الحدث</th><th style="padding: 6px;">تاريخ الإزالة</th></tr></thead>
-
-                                    <tbody><tr><td style="padding: 8px; color: #dc2626; font-weight: 700;">تلاعب فتح غطاء الروزنة</td><td style="padding: 8px;">26/09/2024 13:22</td><td style="padding: 8px;">26/09/2024 00:00</td></tr></tbody>
-
-                                </table>
-
-                            </div>
-
-                            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px;">
-
-                                <div style="font-weight: 800; color: #0f172a; margin-bottom: 10px;">اخر ثلاث فنيين</div>
-
-                                <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: center;">
-
-                                    <thead><tr style="background: #f8fafc; font-weight: 700;"><th style="padding: 6px;">الاسم</th><th style="padding: 6px;">تاريخ العملية</th><th style="padding: 6px;">الإدارة التابع لها</th></tr></thead>
-
-                                    <tbody><tr><td style="padding: 8px; font-weight: 700;">وحيد فاروق كامل</td><td style="padding: 8px;">03/10/2024 00:00</td><td style="padding: 8px;">بنى مزار شرق</td></tr></tbody>
-
-                                </table>
-
-                            </div>
-
-                        </div>
-
-
-
-                        <!-- 5. بيانات اخر شحنة على النظام Matching frame_055s -->
-
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px;">
-
-                            <div style="display: inline-block; background: #dcfce7; color: #166534; padding: 3px 12px; border-radius: 6px; font-weight: 800; font-size: 0.88rem; margin-bottom: 10px;">
-
-                                بيانات اخر شحنة على النظام
-
-                            </div>
-
-                            <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; font-size: 0.85rem; text-align: center;">
-
-                                <div style="background: #f8fafc; padding: 8px; border-radius: 6px;"><span style="display: block; color: #64748b; font-size: 0.75rem;">قيمة شحنة</span><strong>200 ج.م</strong></div>
-
-                                <div style="background: #f8fafc; padding: 8px; border-radius: 6px;"><span style="display: block; color: #64748b; font-size: 0.75rem;">صافي الشحنة</span><strong>200 ج.م</strong></div>
-
-                                <div style="background: #f8fafc; padding: 8px; border-radius: 6px;"><span style="display: block; color: #64748b; font-size: 0.75rem;">رقم الشحنة</span><strong style="color: #0284c7;">53</strong></div>
-
-                                <div style="background: #f8fafc; padding: 8px; border-radius: 6px;"><span style="display: block; color: #64748b; font-size: 0.75rem;">الشحن من خلال</span><strong>فوري</strong></div>
-
-                                <div style="background: #f8fafc; padding: 8px; border-radius: 6px;"><span style="display: block; color: #64748b; font-size: 0.75rem;">تاريخ اخر شحنة</span><strong style="font-family: monospace;">22/09/2026 11:19</strong></div>
-
-                                <div style="background: #f8fafc; padding: 8px; border-radius: 6px;"><span style="display: block; color: #64748b; font-size: 0.75rem;">الرصيد بعد الشحن</span><strong style="color: #047857;">8735.97 ج.م</strong></div>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-                break;
-
-            }
-
-
-
-            case 'meter-movements': {
-
-                titleEl.textContent = 'حركات العداد ';
-
-                if (printBtn) printBtn.style.display = 'inline-flex';
-
-                contentEl.innerHTML = `
-
-                    <div style="display: flex; flex-direction: column; gap: 14px;">
-
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #4338ca; padding-bottom: 8px;">
-
-                            <span style="font-weight: 800; color: #4338ca; font-size: 1rem;">سجل الحركات اللوجستية والفنية للعداد رقم: ${customer.meterNumber}</span>
-
-                            <span style="font-size: 0.85rem; color: #64748b;">العدد الإجمالي: 4 حركات</span>
-
-                        </div>
-
-                        <div style="overflow-x: auto;">
-
-                            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: center;">
-
-                                <thead>
-
-                                    <tr style="background: #eef2ff; color: #3730a3; font-weight: 800; border-bottom: 1px solid #c7d2fe;">
-
-                                        <th style="padding: 10px 8px;">رقم إيصال الشحن / الحركة</th>
-
-                                        <th style="padding: 10px 8px;">تاريخ الحركة</th>
-
-                                        <th style="padding: 10px 8px;">مركز الشحن</th>
-
-                                        <th style="padding: 10px 8px;">اسم المشغل</th>
-
-                                        <th style="padding: 10px 8px;">حالة الشحن / الحركة</th>
-
-                                    </tr>
-
-                                </thead>
-
-                                <tbody>
-
-                                    <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                                        <td style="padding: 10px; font-family: monospace; font-weight: 700;">RCP-96756660-03</td>
-
-                                        <td style="padding: 10px;">2026-09-15 11:24</td>
-
-                                        <td style="padding: 10px;">هندسة بني مزار شرق</td>
-
-                                        <td style="padding: 10px;">محمد المهدي</td>
-
-                                        <td style="padding: 10px;"><span style="background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 4px; font-weight: 700;">ناجحة (200 ج.م)</span></td>
-
-                                    </tr>
-
-                                    <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                                        <td style="padding: 10px; font-family: monospace; font-weight: 700;">CHK-2026-0419</td>
-
-                                        <td style="padding: 10px;">2026-08-12 14:10</td>
-
-                                        <td style="padding: 10px;">فحص دوري بالعين</td>
-
-                                        <td style="padding: 10px;">م. عبد الرحمن فتحي</td>
-
-                                        <td style="padding: 10px;"><span style="background: #e0f2fe; color: #075985; padding: 2px 8px; border-radius: 4px; font-weight: 700;">مرور فني سليم</span></td>
-
-                                    </tr>
-
-                                    <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                                        <td style="padding: 10px; font-family: monospace; font-weight: 700;">INST-2024-0012</td>
-
-                                        <td style="padding: 10px;">2024-01-05 09:30</td>
-
-                                        <td style="padding: 10px;">موقع المشترك</td>
-
-                                        <td style="padding: 10px;">فريق الضبط الفني</td>
-
-                                        <td style="padding: 10px;"><span style="background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 4px; font-weight: 700;">تركيب وإطلاق تيار</span></td>
-
-                                    </tr>
-
-                                    <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                                        <td style="padding: 10px; font-family: monospace; font-weight: 700;">WH-DISB-2024-91</td>
-
-                                        <td style="padding: 10px;">2024-01-01 12:00</td>
-
-                                        <td style="padding: 10px;">مخازن القطاع</td>
-
-                                        <td style="padding: 10px;">أمين مخزن القطاع</td>
-
-                                        <td style="padding: 10px;"><span style="background: #f1f5f9; color: #475569; padding: 2px 8px; border-radius: 4px; font-weight: 700;">صرف من المخزن</span></td>
-
-                                    </tr>
-
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-                break;
-
-            }
-
-
-
-            case 'meter-readings': {
-
-                titleEl.textContent = 'قراءات العداد وسجل الاستهلاك ';
-
-                if (printBtn) printBtn.style.display = 'inline-flex';
-
-                contentEl.innerHTML = `
-
-                    <div style="display: flex; flex-direction: column; gap: 14px;">
-
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0891b2; padding-bottom: 8px;">
-
-                            <span style="font-weight: 800; color: #0891b2; font-size: 1rem;">سجل قراءات ك.و.س والأحمال المقروءة من العداد ${customer.meterNumber}</span>
-
-                            <span style="font-size: 0.85rem; color: #64748b;">نوع العداد: أحادي مسبق الدفع</span>
-
-                        </div>
-
-                        <div style="overflow-x: auto;">
-
-                            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: center;">
-
-                                <thead>
-
-                                    <tr style="background: #ecfeff; color: #155e75; font-weight: 800; border-bottom: 1px solid #a5f3fc;">
-
-                                        <th style="padding: 10px 8px;">تاريخ القراءة</th>
-
-                                        <th style="padding: 10px 8px;">القراءة التراكمية (ك.و.س)</th>
-
-                                        <th style="padding: 10px 8px;">استهلاك الشهر</th>
-
-                                        <th style="padding: 10px 8px;">الرصيد المتبقي (ج.م)</th>
-
-                                        <th style="padding: 10px 8px;">أقصى حمل (أمبير)</th>
-
-                                        <th style="padding: 10px 8px;">معامل القدرة</th>
-
-                                        <th style="padding: 10px 8px;">حالة البطارية</th>
-
-                                    </tr>
-
-                                </thead>
-
-                                <tbody>
-
-                                    <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                                        <td style="padding: 10px;">2026-09-01</td>
-
-                                        <td style="padding: 10px; font-weight: 700;">3,842.1</td>
-
-                                        <td style="padding: 10px; font-weight: 700; color: #0891b2;">245 ك.و.س</td>
-
-                                        <td style="padding: 10px; font-weight: 700; color: #047857;">114.50</td>
-
-                                        <td style="padding: 10px;">18.4 A</td>
-
-                                        <td style="padding: 10px;">0.95</td>
-
-                                        <td style="padding: 10px; color: #047857; font-weight: 700;">100% سليم</td>
-
-                                    </tr>
-
-                                    <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                                        <td style="padding: 10px;">2026-08-01</td>
-
-                                        <td style="padding: 10px; font-weight: 700;">3,597.1</td>
-
-                                        <td style="padding: 10px; font-weight: 700; color: #0891b2;">230 ك.و.س</td>
-
-                                        <td style="padding: 10px; font-weight: 700; color: #047857;">84.20</td>
-
-                                        <td style="padding: 10px;">17.9 A</td>
-
-                                        <td style="padding: 10px;">0.94</td>
-
-                                        <td style="padding: 10px; color: #047857; font-weight: 700;">100% سليم</td>
-
-                                    </tr>
-
-                                    <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                                        <td style="padding: 10px;">2026-07-01</td>
-
-                                        <td style="padding: 10px; font-weight: 700;">3,367.1</td>
-
-                                        <td style="padding: 10px; font-weight: 700; color: #0891b2;">260 ك.و.س</td>
-
-                                        <td style="padding: 10px; font-weight: 700; color: #047857;">42.10</td>
-
-                                        <td style="padding: 10px;">19.2 A</td>
-
-                                        <td style="padding: 10px;">0.95</td>
-
-                                        <td style="padding: 10px; color: #047857; font-weight: 700;">100% سليم</td>
-
-                                    </tr>
-
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-                break;
-
-            }
-
-
-
-            case 'admin-cert':
-
-            case 'consumption-cert': {
-
-                const isAdmin = action === 'admin-cert';
-
-                titleEl.textContent = isAdmin ? 'شهادة إدارية معتمدة ' : 'شهادة بيان استهلاك سنوي معتمد ';
-
-                if (printBtn) printBtn.style.display = 'inline-flex';
-
-                contentEl.innerHTML = `
-
-                    <div style="border: 2px solid #0f172a; padding: 24px; border-radius: 8px; background: #fff; font-family: 'Amiri', 'Traditional Arabic', serif; line-height: 1.8;">
-
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 20px;">
-
-                            <div style="text-align: right;">
-
-                                <div style="font-weight: 800; font-size: 1.1rem;">وزارة الكهرباء والطاقة المتجددة</div>
-
-                                <div style="font-weight: 700;">الشركة القابضة لكهرباء مصر</div>
-
-                                <div style="font-weight: 700; color: #0284c7;">شركة مصر الوسطى لتوزيع الكهرباء</div>
-
-                                <div style="font-size: 0.9rem;">قطاع: ${customer.sectorName || 'المنيا شمال'} - فرع ${customer.subAdministrationName || 'بنى مزار شرق'}</div>
-
-                            </div>
-
-                            <div style="text-align: left;">
-
-                                <div style="font-weight: 700;">رقم الشهادة: ${isAdmin ? 'ADM' : 'CNS'}-2026/${customer.code.slice(-6)}</div>
-
-                                <div style="font-size: 0.9rem;">التاريخ: ${new Date().toLocaleDateString('ar-EG')}</div>
-
-                            </div>
-
-                        </div>
-
-
-
-                        <div style="text-align: center; margin: 24px 0;">
-
-                            <h2 style="font-size: 1.5rem; font-weight: 900; text-decoration: underline; color: #0f172a;">
-
-                                ${isAdmin ? 'شـــهـــادة إداريـــــة' : 'شـــهـــادة بيــــان اســتــهـــلاك'}
-
-                            </h2>
-
-                        </div>
-
-
-
-                        <p style="font-size: 1.1rem; text-align: justify; margin-bottom: 18px;">
-
-                            تشهد شركة مصر الوسطى لتوزيع الكهرباء بأن السيد / <strong>${customer.name}</strong>، 
-
-                            والحامل للرقم القومي: <span style="font-family: monospace; font-weight: 700;">${customer.identityNumber || customer.nationalId || '-'}</span>، 
-
-                            مشترك بالشركة بالعداد الكودي رقم: <span style="font-family: monospace; font-weight: 700;">${customer.meterNumber}</span> 
-
-                            (كود المشترك: ${customer.code})، 
-
-                            ومرجع الحساب: <span style="font-family: monospace; font-weight: 700;">${customer.accountNumberReferenceCustomer || '-'}</span>، 
-
-                            والمركب بالعنوان: <strong>${customer.address}</strong>.
-
-                        </p>
-
-
-
-                        ${isAdmin ? `
-
-                            <p style="font-size: 1.1rem; text-align: justify; margin-bottom: 24px;">
-
-                                وتؤكد الشركة أن العداد بحالة تشغيلية جيدة ولا توجد عليه أي مخالفات أو مستحقات مالية متأخرة حتى تاريخه، 
-
-                                وقد أُعطيت له هذه الشهادة بناءً على طلبه لتقديمها إلى <strong>من يهمه الأمر</strong> دون أدنى مسؤولية على الشركة تجاه حقوق الغير.
-
-                            </p>
-
-                        ` : `
-
-                            <p style="font-size: 1.1rem; text-align: justify; margin-bottom: 12px;">
-
-                                وبمراجعة سجلات الاستهلاك بالمنظومة للـ 12 شهراً الماضية، تبين أن متوسط الاستهلاك الشهري للعين يبلغ <strong>235 ك.و.س</strong> بقيمة تقديرية <strong>180.00 ج.م</strong> شهرياً، والاشتراك منتظم بالسداد.
-
-                            </p>
-
-                        `}
-
-
-
-                        <div style="display: flex; justify-content: space-between; margin-top: 40px; padding-top: 20px;">
-
-                            <div style="text-align: center; width: 200px;">
-
-                                <div style="font-weight: 700;">المحرر المختص</div>
-
-                                <div style="margin-top: 30px;">...................</div>
-
-                            </div>
-
-                            <div style="text-align: center; width: 200px;">
-
-                                <div style="font-weight: 700;">رئيس قسم الاشتراكات</div>
-
-                                <div style="margin-top: 30px;">...................</div>
-
-                            </div>
-
-                            <div style="text-align: center; width: 200px;">
-
-                                <div style="font-weight: 700; color: #0284c7;">خاتم شعار الشركة</div>
-
-                                <div style="margin-top: 15px; border: 2px dashed #0284c7; width: 90px; height: 90px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; color: #0284c7; font-weight: 800;">
-
-                                    معتمد<br>رسمياً
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-                break;
-
-            }
-
-
-
-            case 'customer-debts': {
-
-                titleEl.textContent = 'مديونيات المشترك وأقساط العداد';
-
-                contentEl.innerHTML = `
-
-                    <div style="display: flex; flex-direction: column; gap: 14px;">
-
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
-
-                            <span style="font-weight: 700; color: #1e293b;">المديونيات النشطة المسجلة على العداد: ${customer.meterNumber}</span>
-
-                            <button type="button" id="btn-op-goto-debts" style="background: #0284c7; color: #fff; padding: 6px 14px; border: none; border-radius: 6px; font-size: 0.82rem; font-weight: 700; cursor: pointer;">
-
-                                الانتقال لشاشة إدارة الديون الكاملة ➔
-
-                            </button>
-
-                        </div>
-
-                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px;">
-
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-
-                                <div>
-
-                                    <span style="font-weight: 800; font-size: 1rem; color: #0f172a;">شحن مبدئى</span>
-
-                                    <span style="font-size: 0.8rem; background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 4px; margin-right: 6px;">قيد التسديد</span>
-
-                                </div>
-
-                                <div>
-
-                                    <button type="button" id="btn-op-open-debt-details" style="background: #14b8a6; color: #fff; border: none; padding: 5px 12px; border-radius: 4px; font-weight: 700; cursor: pointer;">
-
-                                        عرض التفاصيل الكاملة والأقساط 📋
-
-                                    </button>
-
-                                </div>
-
-                            </div>
-
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; font-size: 0.85rem; color: #475569;">
-
-                                <div>إجمالي الدين: <strong style="color: #0f172a;">100.00 ج.م</strong></div>
-
-                                <div>المسدد: <strong style="color: #047857;">87.96 ج.م</strong></div>
-
-                                <div>المتبقي: <strong style="color: #dc2626;">12.04 ج.م</strong></div>
-
-                                <div>عدد الأقساط: <strong style="color: #0f172a;">24 قسط</strong></div>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-
-
-                document.getElementById('btn-op-goto-debts')?.addEventListener('click', () => {
-
-                    modal.style.display = 'none';
-
-                    const debtsLink = document.querySelector('.sidebar-nav .nav-link[data-target="debts-management"]') as HTMLElement | null;
-
-                    if (debtsLink) debtsLink.click();
-
-                    setTimeout(() => {
-
-                        const meterInp = document.getElementById('debts-filter-meter') as HTMLInputElement | null;
-
-                        if (meterInp) {
-
-                            meterInp.value = customer.meterNumber || '';
-
-                            document.getElementById('btn-debts-filter')?.click();
-
-                        }
-
-                    }, 300);
-
-                });
-
-
-
-                document.getElementById('btn-op-open-debt-details')?.addEventListener('click', () => {
-
-                    modal.style.display = 'none';
-
-                    openDebtInstallmentsDetailsModal('DEBT-MEEDCO-INIT');
-
-                });
-
-                break;
-
-            }
-
-
-
-            case 'cleaning-exception': {
-
-                modal.style.display = 'none';
-
-                const ceModal = document.getElementById('modal-add-cleaning-exception');
-
-                if (ceModal) {
-
-                    ceModal.style.display = 'flex';
-
-                    const sInp = document.getElementById('modal-ce-search-input') as HTMLInputElement | null;
-
-                    if (sInp) {
-
-                        sInp.value = customer.code || customer.meterNumber || '';
-
-                        const searchBtn = document.getElementById('btn-modal-ce-search');
-
-                        if (searchBtn) searchBtn.click();
-
-                    }
-
-                }
-
-                return;
-
-            }
-
-            case 'toggle-stop-charge': {
-                const isCurrentlyStopped = !!customer.isChargeStop;
-                titleEl.textContent = isCurrentlyStopped ? 'إلغاء إيقاف الشحن للمشترك (تفعيل الشحن)' : 'إيقاف الشحن للمشترك';
-                if (printBtn) printBtn.style.display = 'none';
-
-                contentEl.innerHTML = `
-                    <div style="display:flex; flex-direction:column; gap:16px; font-size:0.9rem; padding:8px;">
-                        <div style="background:${isCurrentlyStopped ? '#f0fdf4' : '#fef2f2'}; border:1px solid ${isCurrentlyStopped ? '#86efac' : '#fecaca'}; border-radius:8px; padding:12px;">
-                            <div style="font-weight:700; color:${isCurrentlyStopped ? '#166534' : '#991b1b'}; margin-bottom:4px;">
-                                ${isCurrentlyStopped ? '🔄 حالة المشترك الحالية: الشحن موقوف حالياً' : '⚠️ حالة المشترك الحالية: الشحن نشط'}
-                            </div>
-                            <div style="color:#475569; font-size:0.84rem;">
-                                المشترك: <b>${customer.name || '-'}</b> | كود: <b>${customer.code || '-'}</b> | رقم العداد: <b>${customer.meterNumber || '-'}</b>
-                            </div>
-                            ${isCurrentlyStopped && customer.stopChargeReason ? `<div style="margin-top:6px; font-size:0.82rem; color:#dc2626;">سبب الإيقاف السابق: <b>${customer.stopChargeReason}</b></div>` : ''}
-                        </div>
-
-                        <div>
-                            <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">
-                                ${isCurrentlyStopped ? 'سبب إعادة تفعيل الشحن:' : 'سبب إيقاف الشحن للمشترك:'}
-                            </label>
-                            <input type="text" id="cm-stop-charge-reason" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.9rem;" 
-                                placeholder="${isCurrentlyStopped ? 'مثال: تم تسوية الخلاف / استيفاء المستندات' : 'مثال: تلاعب بالعداد / عدم سداد متأخرات / قرار لجنة'}" />
-                        </div>
-
-                        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:10px;">
-                            <button type="button" id="btn-cancel-stop-charge" style="padding:8px 16px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:6px; font-weight:600; cursor:pointer;">إلغاء</button>
-                            <button type="button" id="btn-save-toggle-stop-charge" style="padding:8px 18px; border:none; background:${isCurrentlyStopped ? '#16a34a' : '#dc2626'}; color:#fff; border-radius:6px; font-weight:700; cursor:pointer;">
-                                ${isCurrentlyStopped ? 'تأكيد تفعيل الشحن للمشترك' : 'تأكيد إيقاف الشحن للمشترك'}
-                            </button>
-                        </div>
-                    </div>
-                `;
-
-                document.getElementById('btn-cancel-stop-charge')?.addEventListener('click', () => {
-                    modal.style.display = 'none';
-                });
-
-                document.getElementById('btn-save-toggle-stop-charge')?.addEventListener('click', async () => {
-                    const reason = (document.getElementById('cm-stop-charge-reason') as HTMLInputElement)?.value.trim() || (isCurrentlyStopped ? 'تم تفعيل الشحن' : 'بقرار إداري');
-                    const newStopState = !isCurrentlyStopped;
-                    try {
-                        const res = await fetch('http://127.0.0.1:5002/api/customer/stop-charge', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                customerId: customer.id || customer.code || customer.meterNumber,
-                                isStop: newStopState,
-                                reason: reason
-                            })
-                        });
-                        const data = await res.json();
-                        if (data && data.success) {
-                            customer.isChargeStop = newStopState;
-                            customer.stopChargeReason = newStopState ? reason : '';
-                            showToast(newStopState ? `تم إيقاف الشحن للمشترك (${customer.name}) بنجاح` : `تم إلغاء إيقاف الشحن وتفعيل المشترك (${customer.name}) بنجاح`, 'success');
-                            modal.style.display = 'none';
-                            const searchBtn = document.getElementById('cm-search-btn');
-                            if (searchBtn) searchBtn.click();
-                        } else {
-                            showToast('فشل في تعديل حالة إيقاف الشحن: ' + (data?.message || 'خطأ غير معروف'), 'error');
-                        }
-                    } catch (e: any) {
-                        showToast('خطأ أثناء الاتصال بالخادم: ' + (e.message || e), 'error');
-                    }
-                });
-                break;
-            }
-
-            case 'refund-charge': {
-                titleEl.textContent = 'إلغاء / استرجاع آخر شحنة (موحد)';
-                if (printBtn) printBtn.style.display = 'none';
-
-                const lastCharge = customer.lastChargeAmount || customer.lastCharge || 0;
-                const chargeSeq = customer.chargeSequence || customer.meterChargeSequence || 1;
-                const defPhone = customer.phone || customer.mobile || '';
-                const defNid = customer.nationalId || customer.identityNumber || '';
-
-                contentEl.innerHTML = `
-                    <div style="display:flex; flex-direction:column; gap:14px; font-size:0.9rem; padding:8px;">
-                        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px;">
-                            <div style="font-weight:700; color:#b45309; margin-bottom:4px;">
-                                ⚠️ إلغاء واسترجاع شحنة المشترك (مطابق للتطبيق الأساسي والمعصرة)
-                            </div>
-                            <div style="color:#475569; font-size:0.84rem; line-height:1.5;">
-                                المشترك: <b>${customer.name || '-'}</b> | رقم العداد: <b>${customer.meterNumber || '-'}</b><br>
-                                آخر مبلغ شحن: <b id="cm-refund-live-val" style="color:#0284c7;">${lastCharge} ج.م</b> | مسلسل الشحنات الحالي: <b id="cm-refund-live-seq" style="color:#0284c7;">#${chargeSeq}</b>
-                            </div>
-                            <div id="cm-refund-check-msg" style="margin-top:6px; font-size:0.82rem; font-weight:700; color:#1e40af;">جاري التحقق من حالة آخر شحنة بالسيرفر...</div>
-                        </div>
-
-                        <div style="display:flex; gap:14px; flex-wrap:wrap; background:#f8fafc; padding:10px 12px; border-radius:8px; border:1px solid #e2e8f0;">
-                            <label style="display:flex; align-items:center; gap:6px; font-weight:700; cursor:pointer;">
-                                <input type="radio" name="cm-refund-mode" value="card" checked> 💳 إلغاء بالكارت (قراءة + كتابة الشريحة ثم إلغاء)
-                            </label>
-                            <label style="display:flex; align-items:center; gap:6px; font-weight:700; cursor:pointer;">
-                                <input type="radio" name="cm-refund-mode" value="nocard"> 📄 إلغاء بدون كارت (للشحنات المعلقة / المصرّح بها)
-                            </label>
-                        </div>
-
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-                            <div>
-                                <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">مبلغ الشحنة (ج.م):</label>
-                                <input type="number" id="cm-refund-amount" value="${lastCharge}" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.95rem;" />
-                            </div>
-                            <div>
-                                <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">مسلسل الشحنة الحالي:</label>
-                                <input type="number" id="cm-refund-seq" value="${chargeSeq}" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.95rem;" />
-                            </div>
-                            <div>
-                                <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">رقم الهاتف:</label>
-                                <input type="text" id="cm-refund-phone" value="${defPhone}" placeholder="01xxxxxxxxx" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.95rem;" />
-                            </div>
-                            <div>
-                                <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">الرقم القومي (14 رقم):</label>
-                                <input type="text" id="cm-refund-nid" value="${defNid}" maxlength="14" placeholder="14 رقم" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.95rem;" />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label style="display:block; font-weight:700; margin-bottom:6px; color:#1e293b;">سبب استرجاع أو إلغاء الشحنة:</label>
-                            <input type="text" id="cm-refund-reason" placeholder="مثال: خطأ في إدخال المبلغ / طلب المشترك إلغاء الشحنة" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.95rem;" />
-                        </div>
-
-                        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
-                            <button type="button" id="btn-cancel-refund-charge" style="padding:8px 16px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:6px; font-weight:600; cursor:pointer;">إغلاق</button>
-                            <button type="button" id="btn-save-refund-charge" style="padding:8px 18px; border:none; background:#b91c1c; color:#fff; border-radius:6px; font-weight:700; cursor:pointer;">
-                                تأكيد إلغاء الشحنة 🔄
-                            </button>
-                        </div>
-                    </div>
-                `;
-
-                let liveCancelCheckData: any = null;
-                fetch(`http://127.0.0.1:5002/api/customer/cancel-charge/check?q=${encodeURIComponent(customer.meterNumber || customer.code || customer.id)}`)
-                    .then(r => r.json())
-                    .then(chk => {
-                        liveCancelCheckData = chk;
-                        const msgEl = document.getElementById('cm-refund-check-msg');
-                        const amtInp = document.getElementById('cm-refund-amount') as HTMLInputElement | null;
-                        const seqInp = document.getElementById('cm-refund-seq') as HTMLInputElement | null;
-                        const liveValEl = document.getElementById('cm-refund-live-val');
-                        const liveSeqEl = document.getElementById('cm-refund-live-seq');
-                        const val = chk?.returnCheck?.data?.chargeValue ?? chk?.latestTransaction?.TotalAmount ?? lastCharge;
-                        const seq = chk?.orderSequenceOnSystem ?? chk?.latestTransaction?.OrderSequence ?? chargeSeq;
-                        if (amtInp && val) amtInp.value = String(val);
-                        if (seqInp && seq) seqInp.value = String(seq);
-                        if (liveValEl && val) liveValEl.textContent = `${val} ج.م`;
-                        if (liveSeqEl && seq) liveSeqEl.textContent = `#${seq}`;
-                        if (msgEl) {
-                            if (chk?.source === 'maasara') {
-                                msgEl.style.color = '#1e40af';
-                                msgEl.textContent = chk?.latestCanceledOrder
-                                    ? '✅ توجد شحنة معلقة/ملغاة على السيرفر — يمكنك الإلغاء بدون كارت أو الاسترجاع.'
-                                    : 'ℹ️ لإلغاء آخر شحنة لعداد المعصرة من الكارت، تأكد من وضع الكارت على القارئ واضغط تأكيد.';
-                            } else if (chk?.returnCheck?.success) {
-                                msgEl.style.color = '#15803d';
-                                msgEl.textContent = `✅ ${chk.returnCheck.message} (النوع: ${chk.returnCheck.data?.chargeType || '-'})`;
-                            } else if (chk?.returnCheck?.message) {
-                                msgEl.style.color = '#b91c1c';
-                                msgEl.textContent = `⚠️ ${chk.returnCheck.message}`;
-                            } else {
-                                msgEl.textContent = '';
-                            }
-                        }
-                    })
-                    .catch(() => {
-                        const msgEl = document.getElementById('cm-refund-check-msg');
-                        if (msgEl) msgEl.textContent = '';
-                    });
-
-                document.getElementById('btn-cancel-refund-charge')?.addEventListener('click', () => {
-                    modal.style.display = 'none';
-                });
-
-                document.getElementById('btn-save-refund-charge')?.addEventListener('click', async () => {
-                    const saveBtn = document.getElementById('btn-save-refund-charge') as HTMLButtonElement | null;
-                    const modeEl = document.querySelector('input[name="cm-refund-mode"]:checked') as HTMLInputElement | null;
-                    const withCard = !modeEl || modeEl.value === 'card';
-                    const refundAmt = Number((document.getElementById('cm-refund-amount') as HTMLInputElement)?.value) || lastCharge;
-                    const refundSeq = Number((document.getElementById('cm-refund-seq') as HTMLInputElement)?.value) || chargeSeq;
-                    const phoneNumber = (document.getElementById('cm-refund-phone') as HTMLInputElement)?.value.trim() || defPhone;
-                    const identityNumber = (document.getElementById('cm-refund-nid') as HTMLInputElement)?.value.trim() || defNid;
-                    const reason = (document.getElementById('cm-refund-reason') as HTMLInputElement)?.value.trim() || 'إلغاء شحنة بواسطة المستخدم';
-
-                    if (saveBtn) {
-                        saveBtn.disabled = true;
-                        saveBtn.textContent = 'جاري تنفيذ إلغاء الشحنة...';
-                    }
-                    try {
-                        const res = await fetch('http://127.0.0.1:5002/api/customer/refund-charge', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                customerId: customer.id || customer.code || customer.meterNumber,
-                                id: customer.id,
-                                meterNumber: customer.meterNumber,
-                                code: customer.code,
-                                refundAmount: refundAmt,
-                                chargeValue: refundAmt,
-                                chargeSequence: refundSeq,
-                                chargeType: liveCancelCheckData?.returnCheck?.data?.chargeType || '',
-                                customerMeterXMin: liveCancelCheckData?.returnCheck?.data?.customerMeterXMin ?? '',
-                                orderId: liveCancelCheckData?.latestCanceledOrder?.Id || liveCancelCheckData?.latestTransaction?.Id || liveCancelCheckData?.latestTransaction?.OrderId || '',
-                                phoneNumber,
-                                identityNumber,
-                                withCard,
-                                action: withCard ? 'cancel_with_card' : 'cancel_without_card',
-                                reason
-                            })
-                        });
-                        const data = await res.json();
-                        if (data && data.success) {
-                            const seqStr = data.newChargeSequence != null ? ` (المسلسل الجديد: #${data.newChargeSequence})` : '';
-                            showToast((data.message || `تم إلغاء الشحنة بنجاح`) + seqStr, 'success');
-                            modal.style.display = 'none';
-                            const searchBtn = document.getElementById('cm-search-btn');
-                            if (searchBtn) searchBtn.click();
-                        } else {
-                            showToast('فشل إلغاء الشحنة: ' + (data?.message || 'خطأ غير معروف'), 'error');
-                        }
-                    } catch (e: any) {
-                        showToast('خطأ أثناء تنفيذ الإلغاء: ' + (e.message || e), 'error');
-                    } finally {
-                        if (saveBtn) {
-                            saveBtn.disabled = false;
-                            saveBtn.textContent = 'تأكيد إلغاء الشحنة 🔄';
-                        }
-                    }
-                });
-                break;
-            }
-
-            case 'print-contract-receipt':
-
-            case 'print-init-charge-receipt':
-
-            case 'print-last-charge-receipt':
-
-            case 'print-thermal-receipt':
-
-            case 'print-meter-permission':
-
-            case 'print-issue-permission': {
-
-                const isThermal = action === 'print-thermal-receipt';
-
-                const isPerm = action === 'print-meter-permission' || action === 'print-issue-permission';
-
-                titleEl.textContent = isPerm ? 'إذن صرف / غيار معتمد' : (isThermal ? 'إيصال شحن فوري حراري (80mm)' : 'إيصال رسمي معتمد');
-
-                if (printBtn) printBtn.style.display = 'inline-flex';
-
-                
-
-                contentEl.innerHTML = `
-
-                    <div style="${isThermal ? 'max-width: 340px; margin: 0 auto; background: #fff; padding: 16px; border: 1px dashed #94a3b8; font-family: monospace; font-size: 0.85rem;' : 'background: #fff; padding: 24px; border: 2px solid #0284c7; border-radius: 8px;'}">
-
-                        <div style="text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px;">
-
-                            <div style="font-weight: 800; font-size: 1.05rem;">شركة مصر الوسطى لتوزيع الكهرباء</div>
-
-                            <div style="font-weight: 700; color: #0284c7;">${titleEl.textContent}</div>
-
-                            <div style="font-size: 0.8rem; color: #64748b;">رقم الإيصال: RCP-${Date.now().toString().slice(-8)} | ${new Date().toLocaleDateString('ar-EG')}</div>
-
-                        </div>
-
-
-
-                        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.9rem; margin-bottom: 14px;">
-
-                            <div><strong>المشترك:</strong> ${customer.name}</div>
-
-                            <div><strong>كود المشترك:</strong> ${customer.code}</div>
-
-                            <div><strong>رقم العداد:</strong> ${customer.meterNumber}</div>
-
-                            <div><strong>مرجع الحساب:</strong> ${customer.accountNumberReferenceCustomer || '-'}</div>
-
-                            <div><strong>العنوان:</strong> ${customer.address}</div>
-
-                        </div>
-
-
-
-                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 0.88rem;">
-
-                            <tr style="border-bottom: 1px solid #e2e8f0; background: #f8fafc;">
-
-                                <th style="padding: 6px; text-align: right;">البيان</th>
-
-                                <th style="padding: 6px; text-align: left;">المبلغ (ج.م)</th>
-
-                            </tr>
-
-                            <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                                <td style="padding: 6px;">قيمة الطاقة الكهربائية / الخدمة</td>
-
-                                <td style="padding: 6px; text-align: left; font-weight: 700;">175.44</td>
-
-                            </tr>
-
-                            <tr style="border-bottom: 1px solid #f1f5f9;">
-
-                                <td style="padding: 6px;">ضريبة القيمة المضافة (14%)</td>
-
-                                <td style="padding: 6px; text-align: left;">24.56</td>
-
-                            </tr>
-
-                            <tr style="border-top: 2px solid #0f172a; font-weight: 900; font-size: 1rem; color: #047857;">
-
-                                <td style="padding: 8px;">الإجمالي المدفوع</td>
-
-                                <td style="padding: 8px; text-align: left;">200.00 ج.م</td>
-
-                            </tr>
-
-                        </table>
-
-
-
-                        <div style="text-align: center; margin-top: 14px; font-size: 0.8rem; color: #64748b;">
-
-                            شكراً لتعاملكم مع شركة مصر الوسطى لتوزيع الكهرباء<br>
-
-                            خط الشكاوى والأعطال: 121
-
-                        </div>
-
-                    </div>
-
-                `;
-
-                break;
-
-            }
-
-
-
-            default: {
-
-                titleEl.textContent = 'إجراء المشترك: ' + action;
-
-                contentEl.innerHTML = `
-
-                    <div style="padding: 20px; text-align: center; color: #475569;">
-
-                        <div style="font-size: 2rem; margin-bottom: 10px;">⚙</div>
-
-                        <div style="font-weight: 700; font-size: 1.1rem; color: #0f172a; margin-bottom: 6px;">تم استدعاء بيانات المشترك بنجاح</div>
-
-                        <div style="font-size: 0.9rem;">المشترك: ${customer.name} | عداد: ${customer.meterNumber}</div>
-
-                        <div style="margin-top: 20px;">
-
-                            <button type="button" class="btn secondary btn-close-modal" data-modal="modal-cm-operation-viewer" style="background: #0284c7; color: #fff; border: none; padding: 8px 20px; border-radius: 6px; font-weight: 700; cursor: pointer;">
-
-                                إتمام الإجراء والرجوع
-
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-                break;
-
-            }
-
-        }
-
-
-
-        modal.style.display = 'flex';
-
+    const cmEscapeHtml = (val: any): string => String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const cmOptList = (items: any[], selectedVal: any = '', emptyLabel = 'اختر...'): string => {
+        const selStr = selectedVal !== undefined && selectedVal !== null ? String(selectedVal) : '';
+        const opts = (Array.isArray(items) ? items : []).map(it => {
+            const id = it?.id ?? it?.value ?? '';
+            const name = it?.name ?? it?.text ?? it?.label ?? String(id);
+            const selected = selStr && String(id) === selStr ? ' selected' : '';
+            return `<option value="${cmEscapeHtml(id)}"${selected}>${cmEscapeHtml(name)}</option>`;
+        }).join('');
+        return `<option value="">${cmEscapeHtml(emptyLabel)}</option>${opts}`;
     };
 
+    const cmOpenPdfReport = (reportType: string, id: string, extraQuery = '') => {
+        const url = `http://127.0.0.1:5002/api/customer/report-pdf?type=${encodeURIComponent(reportType)}&id=${encodeURIComponent(id || '')}${extraQuery}`;
+        window.open(url, '_blank');
+    };
 
+    const cmFetchActionBootstrap = async (action: string, customerId: string) => {
+        const res = await fetch(`http://127.0.0.1:5002/api/customer/action-bootstrap?action=${encodeURIComponent(action)}&id=${encodeURIComponent(customerId)}`).then(r => r.json());
+        if (!res || !res.success) {
+            throw new Error(res?.message || 'تعذر تحميل بيانات العملية من المنظومة الأساسية');
+        }
+        return res.data || {};
+    };
 
+    const cmPostActionExecute = async (action: string, payload: Record<string, any>) => {
+        const res = await fetch('http://127.0.0.1:5002/api/customer/action-execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action, ...payload })
+        }).then(r => r.json());
+        return res;
+    };
 
+    const cmNavigateSectionWithCustomer = (target: string, cb: () => void) => {
+        const modal = document.getElementById('modal-cm-operation-viewer');
+        if (modal) modal.style.display = 'none';
+        document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(l => l.classList.remove('active'));
+        document.querySelector(`.sidebar-nav .nav-link[data-target="${target}"]`)?.classList.add('active');
+        document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
+        const sec = document.getElementById(target);
+        if (sec) {
+            sec.classList.add('active');
+            (sec as HTMLElement).style.removeProperty('display');
+        }
+        cb();
+    };
+
+    const cmCascade = async (type: string, params: Record<string, any> = {}) => {
+        try {
+            const res = await fetch('http://127.0.0.1:5002/api/customers-dropdown/form-cascade', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ type, params })
+            }).then(r => r.json());
+            return Array.isArray(res?.data) ? res.data : (res?.data ?? []);
+        } catch {
+            return [];
+        }
+    };
+
+    const cmFormatDate = (v: any): string => {
+        if (!v) return '-';
+        const d = new Date(v);
+        return isNaN(d.getTime()) ? String(v) : d.toLocaleDateString('ar-EG');
+    };
+
+    const cmInputDateVal = (v: any): string => {
+        if (!v) return '';
+        const s = String(v);
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+        const d = new Date(v);
+        return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+    };
+
+    const cmSubmitBtnRun = async (btnId: string, busyLabel: string, work: () => Promise<void>) => {
+        const btn = document.getElementById(btnId) as HTMLButtonElement | null;
+        const orig = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<span>${busyLabel}</span>`;
+        }
+        try {
+            await work();
+        } catch (err: any) {
+            showToast(err?.message || 'حدث خطأ غير متوقع', 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        }
+    };
+
+    const openCustomerOperationModal = async (action: string, customer: any) => {
+        if (!customer) return;
+        const modal = document.getElementById('modal-cm-operation-viewer');
+        const titleEl = document.getElementById('cm-op-modal-title');
+        const printBtn = document.getElementById('btn-cm-op-print');
+        const contentEl = document.getElementById('cm-op-dynamic-content');
+        if (!modal || !titleEl || !contentEl) return;
+
+        modal.style.display = 'flex';
+        modal.classList.remove('hidden');
+        modal.classList.add('show');
+
+        const setEl = (id: string, txt: any) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = txt || '-';
+        };
+        setEl('cm-op-cust-code', customer.code);
+        setEl('cm-op-cust-name', customer.codySecondName || customer.name);
+        setEl('cm-op-cust-meter', customer.meterNumber || customer.meterChassisNumber);
+        setEl('cm-op-cust-ref', customer.accountNumberReferenceCustomer || customer.accountRefrence);
+        setEl('cm-op-cust-address', customer.address);
+
+        if (printBtn) {
+            printBtn.style.display = 'none';
+            printBtn.onclick = () => window.print();
+        }
+
+        const closeAndRefresh = () => {
+            modal.style.display = 'none';
+            loadCustomers(customerState.page);
+        };
+
+        const setLoading = (msg: string) => {
+            contentEl.innerHTML = `
+                <div style="padding: 32px; text-align: center; color: #0284c7; font-weight: 700;">
+                    <div style="display:inline-block; width:26px; height:26px; border:3px solid #0284c7; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; margin-bottom:10px;"></div>
+                    <div>${cmEscapeHtml(msg)}</div>
+                </div>`;
+        };
+
+        const setError = (msg: string) => {
+            contentEl.innerHTML = `
+                <div style="padding: 20px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; color: #b91c1c; font-weight: 700; text-align: center;">
+                    <div style="margin-bottom: 12px;">⚠️ ${cmEscapeHtml(msg)}</div>
+                    <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;border:none;padding:8px 20px;border-radius:6px;font-weight:700;cursor:pointer;">إغلاق</button>
+                </div>`;
+        };
+
+        const custTarget = customer.id || customer.meterNumber || customer.code;
+        const fieldBox = (label: string, innerHtml: string, full = false) => `
+            <div${full ? ' style="grid-column: 1 / -1;"' : ''}>
+                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 5px;">${label}</label>
+                ${innerHtml}
+            </div>`;
+        const inpStyle = 'width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 0.9rem;';
+
+        // 1. تحديث مسلسل العداد (قراءة مباشرة من القارئ والسيرفر + حفظ على المنظومة)
+        if (action === 'update-meter-sequence') {
+            titleEl.textContent = 'تحديث مسلسل العداد (مطابق للمنظومة الأساسية)';
+            const accRef = customer.accountNumberReferenceCustomer || customer.accountRefrence || '';
+            const parts = String(accRef).split(/[/\-]/);
+            const [pAdmin = '', pRegion = '', pDaily = '', pAcc = '', pSub = '0', pType = ''] = parts;
+
+            contentEl.innerHTML = `
+                <div style="display: flex; flex-direction: column; gap: 18px; text-align: right; direction: rtl;">
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                            <div style="font-weight: 800; color: #0284c7; font-size: 0.95rem;">مرجع الحساب:</div>
+                            <div style="display: flex; gap: 8px; flex: 1; max-width: 750px;">
+                                ${[['نوع', pType], ['فرعي', pSub], ['حساب', pAcc], ['يومية', pDaily], ['منطقة', pRegion], ['إدارة', pAdmin]].map(([lbl, v]) => `
+                                    <div style="flex: 1; text-align: center;">
+                                        <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 4px;">${lbl}</div>
+                                        <div style="background: #f1f5f9; padding: 7px; border-radius: 6px; font-weight: 700; font-family: monospace;">${cmEscapeHtml(v || '-')}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
+                            ${fieldBox('القطاع', `<input type="text" value="${cmEscapeHtml(customer.sectorName || '-')}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                            ${fieldBox('الإدارة العامة', `<input type="text" value="${cmEscapeHtml(customer.publicAdministrationName || '-')}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                            ${fieldBox('الإدارة الفرعية', `<input type="text" value="${cmEscapeHtml(customer.subAdministrationName || '-')}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                            ${fieldBox('إجمالي الرصيد على النظام', `<input type="text" value="${Number(customer.balance ?? customer.currentBalance ?? 0).toFixed(2)} ج.م" readonly style="${inpStyle} background:#eef2f6; font-weight:700; color:#047857;">`)}
+                            <div>
+                                <label style="display:block; font-size:0.85rem; font-weight:800; color:#0284c7; margin-bottom:5px;">تسلسل الشحنة (بالنظام الفعلي) *</label>
+                                <input type="number" id="op-seq-system" value="${customer.chargeSequence ?? customer.meterChargeSequence ?? 0}" min="0" style="width:100%; min-height:48px; padding:10px 14px; border:2px solid #0284c7; border-radius:8px; font-weight:800; font-family:monospace; font-size:1.25rem; box-sizing:border-box;">
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:0.85rem; font-weight:800; color:#059669; margin-bottom:5px;">تسلسل الشحنة على العداد (الفعلي) *</label>
+                                <input type="number" id="op-seq-meter" value="${customer.chargeSequenceOnMeter ?? customer.meterChargeSequence ?? customer.sequenceOnMeter ?? customer.chargeSequence ?? 0}" min="0" style="width:100%; min-height:48px; padding:10px 14px; border:2px solid #059669; border-radius:8px; font-weight:800; font-family:monospace; font-size:1.25rem; box-sizing:border-box;">
+                            </div>
+                        </div>
+                        <div id="op-seq-status-box" style="margin-top: 14px; padding: 12px 16px; border-radius: 8px; font-size: 0.88rem; font-weight: 700;"></div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                        <div style="display: flex; gap: 10px;">
+                            <button type="button" id="btn-save-meter-sequence" style="background: #0284c7; color: #fff; border: none; padding: 10px 24px; border-radius: 6px; font-weight: 800; cursor: pointer;">💾 حفظ وضبط المسلسل</button>
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background: #cbd5e1; color: #1e293b; border: none; padding: 10px 24px; border-radius: 6px; font-weight: 800; cursor: pointer;">إلغاء</button>
+                        </div>
+                        <button type="button" id="btn-read-meter-actual-seq" style="background: #10b981; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 800; cursor: pointer;">🔄 قراءة المسلسل الفعلي من الكارت / المنظومة</button>
+                    </div>
+                </div>
+            `;
+
+            const updateCompBanner = () => {
+                const box = document.getElementById('op-seq-status-box');
+                if (!box) return;
+                const sysVal = Math.max(0, Number((document.getElementById('op-seq-system') as HTMLInputElement)?.value || 0));
+                const meterVal = Math.max(0, Number((document.getElementById('op-seq-meter') as HTMLInputElement)?.value || 0));
+                if (sysVal === meterVal) {
+                    box.style.cssText = 'margin-top:14px; padding:12px 16px; border-radius:8px; background:#f0fdf4; border:1px solid #86efac; color:#15803d; font-weight:700;';
+                    box.textContent = `✓ تطابق تام (المسلسل: ${meterVal}) — الشحنة القادمة رقم ${meterVal + 1}`;
+                } else {
+                    box.style.cssText = 'margin-top:14px; padding:12px 16px; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; color:#b45309; font-weight:700;';
+                    box.textContent = `⚠️ عدم تطابق (فارق ${Math.abs(sysVal - meterVal)}): العداد=${meterVal} | النظام=${sysVal}`;
+                }
+            };
+            updateCompBanner();
+            document.getElementById('op-seq-system')?.addEventListener('input', updateCompBanner);
+            document.getElementById('op-seq-meter')?.addEventListener('input', updateCompBanner);
+
+            const syncSeq = async (silent: boolean) => {
+                if (!silent) showToast('جاري جلب المسلسل الفعلي...', 'info');
+                try {
+                    const cardRes = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
+                    const cardSeq = Number(cardRes?.data?.sequenceOnMeter || cardRes?.data?.chargeSequence || 0);
+                    if (cardRes?.success && cardSeq > 0) {
+                        const mInp = document.getElementById('op-seq-meter') as HTMLInputElement | null;
+                        if (mInp) mInp.value = String(cardSeq);
+                        updateCompBanner();
+                        if (!silent) showToast(`تمت قراءة المسلسل من الكارت: ${cardSeq}`, 'success');
+                    }
+                    const seqRes = await fetch(`http://127.0.0.1:5002/api/customer/sequence?q=${encodeURIComponent(customer.id || customer.meterNumber || customer.code)}`).then(r => r.json()).catch(() => null);
+                    if (seqRes?.success && seqRes.data) {
+                        const sysInp = document.getElementById('op-seq-system') as HTMLInputElement | null;
+                        const mInp = document.getElementById('op-seq-meter') as HTMLInputElement | null;
+                        if (sysInp && seqRes.data.chargeSequence != null) sysInp.value = String(seqRes.data.chargeSequence);
+                        if (mInp && !(cardRes?.success && cardSeq > 0) && seqRes.data.chargeSequenceOnMeter != null) mInp.value = String(seqRes.data.chargeSequenceOnMeter);
+                        updateCompBanner();
+                        if (!silent && !cardRes?.success) showToast('تم تحديث المسلسل من المنظومة الأساسية', 'success');
+                    }
+                } catch {}
+            };
+            document.getElementById('btn-read-meter-actual-seq')?.addEventListener('click', () => syncSeq(false));
+            syncSeq(true);
+
+            document.getElementById('btn-save-meter-sequence')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-meter-sequence', 'جاري الحفظ...', async () => {
+                const seqSys = Math.max(0, Number((document.getElementById('op-seq-system') as HTMLInputElement)?.value || 0));
+                const seqMeter = Math.max(0, Number((document.getElementById('op-seq-meter') as HTMLInputElement)?.value || 0));
+                const res = await fetch('http://127.0.0.1:5002/api/customer/update-sequence', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        customerId: customer.id || customer.code || customer.meterNumber,
+                        meterNumber: customer.meterNumber,
+                        chargeSequence: seqSys,
+                        meterChargeSequence: seqMeter
+                    })
+                }).then(r => r.json());
+                if (!res?.success) {
+                    showToast(res?.message || 'تعذر تحديث مسلسل العداد', 'error');
+                    return;
+                }
+                showToast(`تم ضبط وتحديث مسلسل العداد بنجاح ✓ (العداد: ${seqMeter} | النظام: ${seqSys})`, 'success');
+                closeAndRefresh();
+            }));
+            return;
+        }
+
+        // All other modal actions load live bootstrap from Primary App first
+        setLoading('جاري تحميل بيانات العملية الحقيقية من التطبيق الأساسي...');
+        let boot: any = {};
+        try {
+            boot = await cmFetchActionBootstrap(action, custTarget);
+        } catch (err: any) {
+            setError(err?.message || 'تعذر تحميل البيانات');
+            return;
+        }
+        const liveCust = boot.customer || customer;
+        const dd = boot.dropdowns || {};
+        setEl('cm-op-cust-code', liveCust.code || customer.code);
+        setEl('cm-op-cust-name', liveCust.codySecondName || liveCust.name || customer.name);
+        setEl('cm-op-cust-meter', liveCust.meterNumber || customer.meterNumber);
+        setEl('cm-op-cust-ref', liveCust.accountNumberReferenceCustomer || customer.accountNumberReferenceCustomer);
+        setEl('cm-op-cust-address', liveCust.address || customer.address);
+
+        switch (action) {
+            case 'edit-main-data': {
+                titleEl.textContent = 'تعديل البيانات الأساسية للمشترك';
+                contentEl.innerHTML = `
+                    <form id="form-edit-main-data" onsubmit="event.preventDefault();" style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                            ${fieldBox('اسم المشترك *', `<input type="text" id="op-em-name" value="${cmEscapeHtml(liveCust.name)}" style="${inpStyle}">`)}
+                            ${fieldBox('الاسم الثاني (كودي)', `<input type="text" id="op-em-cody2" value="${cmEscapeHtml(liveCust.codySecondName)}" style="${inpStyle}">`)}
+                            ${fieldBox('الرقم القومي', `<input type="text" id="op-em-nid" maxlength="14" value="${cmEscapeHtml(liveCust.identityNumber || liveCust.nationalId)}" style="${inpStyle}">`)}
+                            ${fieldBox('رقم جواز السفر', `<input type="text" id="op-em-pass" value="${cmEscapeHtml(liveCust.passportNumber)}" style="${inpStyle}">`)}
+                            ${fieldBox('رقم الهاتف', `<input type="text" id="op-em-phone" value="${cmEscapeHtml(liveCust.phoneNumber)}" style="${inpStyle}">`)}
+                            ${fieldBox('رقم التعاقد', `<input type="text" id="op-em-contract" value="${cmEscapeHtml(liveCust.contractNumber)}" style="${inpStyle}">`)}
+                            ${fieldBox('تاريخ التعاقد', `<input type="date" id="op-em-cdate" value="${cmInputDateVal(liveCust.contractDate)}" style="${inpStyle}">`)}
+                            ${fieldBox('سنة التعاقد', `<input type="number" id="op-em-cyear" value="${cmEscapeHtml(liveCust.contractYear)}" style="${inpStyle}">`)}
+                            ${fieldBox('نوع الاشتراك', `<select id="op-em-subtype" style="${inpStyle}">${cmOptList(dd.subTypes, liveCust.subscribtionTypeId)}</select>`)}
+                            ${fieldBox('القطاع التجاري', `<select id="op-em-comsector" style="${inpStyle}">${cmOptList(dd.commercialSectors, liveCust.commercialSectorId)}</select>`)}
+                            ${fieldBox('الغرض من الاستخدام', `<select id="op-em-purpose" style="${inpStyle}">${cmOptList(dd.purposesOfUses, liveCust.purposesOfUseId)}</select>`)}
+                            ${fieldBox('المنطقة', `<select id="op-em-region" style="${inpStyle}">${cmOptList(dd.regions, liveCust.regionId)}</select>`)}
+                            ${fieldBox('اليومية', `<select id="op-em-daily" style="${inpStyle}">${cmOptList(dd.dailies, liveCust.dailyId)}</select>`)}
+                            ${fieldBox('المحول', `<select id="op-em-transformer" style="${inpStyle}">${cmOptList(dd.transformers, liveCust.transformerId)}</select>`)}
+                            ${fieldBox('حالة الوحدة', `<select id="op-em-unitstate" style="${inpStyle}">${cmOptList(dd.unitStates, liveCust.unitStateId)}</select>`)}
+                            ${fieldBox('نوع التحقق', `<select id="op-em-vertype" style="${inpStyle}">${cmOptList(dd.verificationTypes, liveCust.verificationTypeId)}</select>`)}
+                            ${fieldBox('رقم المقايسة', `<input type="text" id="op-em-assay" value="${cmEscapeHtml(liveCust.assayNumber)}" style="${inpStyle}">`)}
+                            ${fieldBox('رقم اللوحة', `<input type="text" id="op-em-plate" value="${cmEscapeHtml(liveCust.plateNumber)}" style="${inpStyle}">`)}
+                            ${fieldBox('اسم المستفيد', `<input type="text" id="op-em-bname" value="${cmEscapeHtml(liveCust.beneficiaryName)}" style="${inpStyle}">`)}
+                            ${fieldBox('الرقم القومي للمستفيد', `<input type="text" id="op-em-bnid" maxlength="14" value="${cmEscapeHtml(liveCust.beneficiaryIdentityNumber || liveCust.beneficiaryNationalID)}" style="${inpStyle}">`)}
+                            ${fieldBox('هاتف المستفيد', `<input type="text" id="op-em-bphone" value="${cmEscapeHtml(liveCust.beneficiaryNumber || liveCust.beneficiaryMobile)}" style="${inpStyle}">`)}
+                            ${fieldBox('الشارع / المدينة', `<input type="text" id="op-em-street" value="${cmEscapeHtml(liveCust.street)}" style="${inpStyle}">`)}
+                            ${fieldBox('العنوان التفصيلي', `<input type="text" id="op-em-addr" value="${cmEscapeHtml(liveCust.address)}" style="${inpStyle}">`, true)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-edit-main" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ التعديلات بالمنظومة ✓</button>
+                        </div>
+                    </form>`;
+
+                document.getElementById('op-em-comsector')?.addEventListener('change', async (e) => {
+                    const list = await cmCascade('purposesOfUse', { commercialSectorId: (e.target as HTMLSelectElement).value });
+                    const pSel = document.getElementById('op-em-purpose') as HTMLSelectElement | null;
+                    if (pSel) pSel.innerHTML = cmOptList(list);
+                });
+                document.getElementById('op-em-region')?.addEventListener('change', async (e) => {
+                    const list = await cmCascade('dailys', { regionId: (e.target as HTMLSelectElement).value });
+                    const dSel = document.getElementById('op-em-daily') as HTMLSelectElement | null;
+                    if (dSel) dSel.innerHTML = cmOptList(list);
+                });
+                document.getElementById('op-em-cdate')?.addEventListener('change', (e) => {
+                    const v = (e.target as HTMLInputElement).value;
+                    if (v) {
+                        const yr = document.getElementById('op-em-cyear') as HTMLInputElement | null;
+                        if (yr) yr.value = v.slice(0, 4);
+                    }
+                });
+
+                document.getElementById('btn-save-edit-main')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-edit-main', 'جاري الحفظ...', async () => {
+                    const gv = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value?.trim() || null;
+                    const updated = Object.assign({}, liveCust, {
+                        name: gv('op-em-name') || liveCust.name,
+                        codySecondName: gv('op-em-cody2'),
+                        identityNumber: gv('op-em-nid'),
+                        passportNumber: gv('op-em-pass'),
+                        phoneNumber: gv('op-em-phone'),
+                        contractNumber: gv('op-em-contract'),
+                        contractDate: gv('op-em-cdate') || liveCust.contractDate,
+                        contractYear: Number(gv('op-em-cyear')) || liveCust.contractYear,
+                        subscribtionTypeId: gv('op-em-subtype') ? Number(gv('op-em-subtype')) : liveCust.subscribtionTypeId,
+                        commercialSectorId: gv('op-em-comsector'),
+                        purposesOfUseId: gv('op-em-purpose'),
+                        regionId: gv('op-em-region'),
+                        dailyId: gv('op-em-daily'),
+                        transformerId: gv('op-em-transformer'),
+                        unitStateId: gv('op-em-unitstate') ? Number(gv('op-em-unitstate')) : liveCust.unitStateId,
+                        verificationTypeId: gv('op-em-vertype') ? Number(gv('op-em-vertype')) : liveCust.verificationTypeId,
+                        assayNumber: gv('op-em-assay'),
+                        plateNumber: gv('op-em-plate'),
+                        beneficiaryName: gv('op-em-bname'),
+                        beneficiaryIdentityNumber: gv('op-em-bnid'),
+                        beneficiaryNumber: gv('op-em-bphone'),
+                        street: gv('op-em-street'),
+                        address: gv('op-em-addr')
+                    });
+                    const res = await cmPostActionExecute('edit-main-data', updated);
+                    if (!res?.success) {
+                        showToast(res?.message || 'تعذر حفظ التعديلات', 'error');
+                        return;
+                    }
+                    showToast(res?.message || 'تم تحديث البيانات الأساسية بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'change-meter-number': {
+                titleEl.textContent = 'تغيير رقم العداد';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                            ${fieldBox('رقم المشترك', `<input type="text" value="${cmEscapeHtml(liveCust.code)}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                            ${fieldBox('رقم العداد الحالي', `<input type="text" value="${cmEscapeHtml(liveCust.meterNumber)}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                            ${fieldBox('الشحنة المبدئية', `<input type="number" id="op-cmn-init" value="${Number(liveCust.initialRechargeAmount ?? 0)}" style="${inpStyle}">`)}
+                            ${fieldBox('رقم العداد الجديد *', `<input type="text" id="op-cmn-meter" maxlength="10" value="${cmEscapeHtml(liveCust.meterNumber)}" style="${inpStyle} border:2px solid #0284c7; font-weight:700;">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-cmn" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ رقم العداد ✓</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-cmn')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-cmn', 'جاري الحفظ...', async () => {
+                    const meterNumber = (document.getElementById('op-cmn-meter') as HTMLInputElement)?.value?.trim();
+                    const initialRechargeAmount = Number((document.getElementById('op-cmn-init') as HTMLInputElement)?.value || 0);
+                    if (!meterNumber || meterNumber.length < 7) {
+                        showToast('يجب إدخال رقم عداد صحيح (7 أرقام على الأقل)', 'warning');
+                        return;
+                    }
+                    const res = await cmPostActionExecute('change-meter-number', Object.assign({}, liveCust, { meterNumber, initialRechargeAmount }));
+                    if (!res?.success) { showToast(res?.message || 'تعذر تغيير رقم العداد', 'error'); return; }
+                    showToast(res?.message || 'تم تغيير رقم العداد بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'add-installation-date': {
+                titleEl.textContent = 'إضافة تاريخ التركيب';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                            ${fieldBox('تاريخ التركيب *', `<input type="date" id="op-aid-inst" value="${cmInputDateVal(liveCust.installationDate) || new Date().toISOString().slice(0,10)}" style="${inpStyle} border:2px solid #0284c7;">`)}
+                            ${fieldBox('تاريخ التهيئة', `<input type="date" id="op-aid-init" value="${cmInputDateVal(liveCust.initializationDate)}" style="${inpStyle}">`)}
+                            ${fieldBox('قيمة الشحنة المبدئية', `<input type="number" id="op-aid-amt" value="${Number(liveCust.initialRechargeAmount ?? 0)}" style="${inpStyle}">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-aid" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ تاريخ التركيب ✓</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-aid')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-aid', 'جاري الحفظ...', async () => {
+                    const installationDate = (document.getElementById('op-aid-inst') as HTMLInputElement)?.value;
+                    if (!installationDate) { showToast('يرجى إدخال تاريخ التركيب', 'warning'); return; }
+                    const initializationDate = (document.getElementById('op-aid-init') as HTMLInputElement)?.value || liveCust.initializationDate || null;
+                    const initialRechargeAmount = Number((document.getElementById('op-aid-amt') as HTMLInputElement)?.value || 0);
+                    const res = await cmPostActionExecute('add-installation-date', Object.assign({}, liveCust, { installationDate, initializationDate, initialRechargeAmount }));
+                    if (!res?.success) { showToast(res?.message || 'تعذر حفظ تاريخ التركيب', 'error'); return; }
+                    showToast(res?.message || 'تم إضافة تاريخ التركيب بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'change-init-charge': {
+                titleEl.textContent = 'تغيير قيمة الشحنة المبدئية';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                            ${fieldBox('رقم العداد', `<input type="text" value="${cmEscapeHtml(liveCust.meterNumber)}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                            ${fieldBox('قيمة الشحنة المبدئية الجديدة (ج.م) *', `<input type="number" id="op-cic-amt" min="0" value="${Number(liveCust.initialRechargeAmount ?? 0)}" style="${inpStyle} border:2px solid #0284c7; font-weight:700;">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-cic" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ القيمة ✓</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-cic')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-cic', 'جاري الحفظ...', async () => {
+                    const initialRechargeAmount = Number((document.getElementById('op-cic-amt') as HTMLInputElement)?.value || 0);
+                    const res = await cmPostActionExecute('change-init-charge', Object.assign({}, liveCust, { initialRechargeAmount }));
+                    if (!res?.success) { showToast(res?.message || 'تعذر تغيير الشحنة المبدئية', 'error'); return; }
+                    showToast(res?.message || 'تم تعديل قيمة الشحنة المبدئية بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'update-subscription-duration': {
+                titleEl.textContent = 'تعديل فترة الاشتراك (العداد الإنشائي)';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                            ${fieldBox('النشاط', `<input type="text" value="${cmEscapeHtml(liveCust.activityName)}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                            ${fieldBox('مدة الاشتراك (بالأشهر) *', `<input type="number" id="op-usd-dur" min="1" value="${Number(liveCust.subscriptionDuration ?? 12)}" style="${inpStyle} border:2px solid #0284c7; font-weight:700;">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-usd" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ الفترة ✓</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-usd')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-usd', 'جاري الحفظ...', async () => {
+                    const subscriptionDuration = Number((document.getElementById('op-usd-dur') as HTMLInputElement)?.value || 0);
+                    if (subscriptionDuration <= 0) { showToast('يرجى إدخال مدة اشتراك صحيحة', 'warning'); return; }
+                    const res = await cmPostActionExecute('update-subscription-duration', Object.assign({}, liveCust, { subscriptionDuration }));
+                    if (!res?.success) { showToast(res?.message || 'تعذر تعديل فترة الاشتراك', 'error'); return; }
+                    showToast(res?.message || 'تم تعديل فترة الاشتراك بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'update-activity': {
+                titleEl.textContent = 'تعديل النشاط للمشترك';
+                const m = boot.model || liveCust;
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                            ${fieldBox('نوع المشترك', `<select id="op-ua-ctype" style="${inpStyle}">${cmOptList(dd.customerTypes, m.customerTypeId)}</select>`)}
+                            ${fieldBox('النشاط الجديد *', `<select id="op-ua-act" style="${inpStyle} border:2px solid #0284c7;">${cmOptList(dd.activities, m.activityId)}</select>`)}
+                            ${fieldBox('وصف المكان', `<select id="op-ua-place" style="${inpStyle}">${cmOptList(dd.placeDescriptions, m.placeDescriptionId)}</select>`)}
+                            ${fieldBox('تاريخ تفعيل النشاط *', `<input type="date" id="op-ua-date" value="${cmInputDateVal(m.activityActivationDate) || new Date().toISOString().slice(0,10)}" style="${inpStyle}">`)}
+                            ${fieldBox('السجل التجاري', `<input type="text" id="op-ua-cr" value="${cmEscapeHtml(m.commercialRegister || m.CommercialRegister)}" style="${inpStyle}">`)}
+                            ${fieldBox('البطاقة الضريبية', `<input type="text" id="op-ua-tax" value="${cmEscapeHtml(m.taxCard || m.TaxCard)}" style="${inpStyle}">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-ua" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ تعديل النشاط ✓</button>
+                        </div>
+                    </div>`;
+                document.getElementById('op-ua-ctype')?.addEventListener('change', async (e) => {
+                    const acts = await cmCascade('activitiesByType', { customerTypeId: (e.target as HTMLSelectElement).value });
+                    const actSel = document.getElementById('op-ua-act') as HTMLSelectElement | null;
+                    if (actSel) actSel.innerHTML = cmOptList(acts);
+                });
+                document.getElementById('op-ua-act')?.addEventListener('change', async (e) => {
+                    const places = await cmCascade('placeDescs', { activityId: (e.target as HTMLSelectElement).value });
+                    const pSel = document.getElementById('op-ua-place') as HTMLSelectElement | null;
+                    if (pSel) pSel.innerHTML = cmOptList(places);
+                });
+                document.getElementById('btn-save-ua')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-ua', 'جاري الحفظ...', async () => {
+                    const activityId = (document.getElementById('op-ua-act') as HTMLSelectElement)?.value;
+                    if (!activityId) { showToast('يرجى اختيار النشاط', 'warning'); return; }
+                    const payload = Object.assign({}, m, {
+                        id: liveCust.id,
+                        customerTypeId: Number((document.getElementById('op-ua-ctype') as HTMLSelectElement)?.value || m.customerTypeId),
+                        activityId,
+                        placeDescriptionId: (document.getElementById('op-ua-place') as HTMLSelectElement)?.value || null,
+                        activityActivationDate: (document.getElementById('op-ua-date') as HTMLInputElement)?.value,
+                        CommercialRegister: (document.getElementById('op-ua-cr') as HTMLInputElement)?.value || null,
+                        TaxCard: (document.getElementById('op-ua-tax') as HTMLInputElement)?.value || null
+                    });
+                    const res = await cmPostActionExecute('update-activity', payload);
+                    if (!res?.success) { showToast(res?.message || 'تعذر تعديل النشاط', 'error'); return; }
+                    showToast(res?.message || 'تم تعديل النشاط بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'increase-capacity': {
+                titleEl.textContent = 'زيادة القدرة التعاقدية (تقوية عداد)';
+                const m = boot.model || liveCust;
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 14px; font-size:0.85rem; color:#1e40af;">
+                            العداد: <b>${cmEscapeHtml(m.meterName || liveCust.meterNumber)}</b> | الفاز: <b>${cmEscapeHtml(m.singleOrTripple || liveCust.meterSingleOrTripple)}</b> | أقصى تيار مسموح: <b>${boot.maxInitialCapacity ?? '-'}</b>
+                        </div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                            ${fieldBox('طريقة حساب القدرة', `<select id="op-ic-method" style="${inpStyle}">${cmOptList(dd.capacityMethods, m.initialCapacityMethodId)}</select>`)}
+                            ${fieldBox('القدرة التعاقدية الجديدة *', `<input type="number" id="op-ic-val" step="0.1" value="${cmEscapeHtml(m.newInitialCapacity ?? m.initialCapacity ?? '')}" style="${inpStyle} border:2px solid #0284c7;">`)}
+                            ${fieldBox('رقم إيصال فرق القدرة *', `<input type="text" id="op-ic-rcpt" value="${cmEscapeHtml(m.diffPaymentReceiptNumber)}" style="${inpStyle}">`)}
+                            ${fieldBox('تاريخ السداد *', `<input type="date" id="op-ic-pdate" value="${cmInputDateVal(m.paymentDate) || new Date().toISOString().slice(0,10)}" style="${inpStyle}">`)}
+                            ${fieldBox('سبب زيادة القدرة *', `<input type="text" id="op-ic-reason" value="${cmEscapeHtml(m.reason)}" style="${inpStyle}">`, true)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-ic" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 اعتماد زيادة القدرة ✓</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-ic')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-ic', 'جاري التنفيذ...', async () => {
+                    const newInitialCapacity = Number((document.getElementById('op-ic-val') as HTMLInputElement)?.value || 0);
+                    const diffPaymentReceiptNumber = (document.getElementById('op-ic-rcpt') as HTMLInputElement)?.value?.trim();
+                    const reason = (document.getElementById('op-ic-reason') as HTMLInputElement)?.value?.trim();
+                    if (!newInitialCapacity || !diffPaymentReceiptNumber || !reason) {
+                        showToast('يرجى إدخال القدرة الجديدة ورقم الإيصال والسبب', 'warning');
+                        return;
+                    }
+                    const payload = Object.assign({}, m, {
+                        id: liveCust.id,
+                        initialCapacityMethodId: Number((document.getElementById('op-ic-method') as HTMLSelectElement)?.value || m.initialCapacityMethodId || 0),
+                        newInitialCapacity,
+                        diffPaymentReceiptNumber,
+                        paymentDate: (document.getElementById('op-ic-pdate') as HTMLInputElement)?.value,
+                        reason
+                    });
+                    const res = await cmPostActionExecute('increase-capacity', payload);
+                    if (!res?.success) { showToast(res?.message || 'تعذر زيادة القدرة التعاقدية', 'error'); return; }
+                    showToast(res?.message || 'تمت زيادة القدرة التعاقدية بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'stop-charge':
+            case 'activate-charge':
+            case 'toggle-stop-charge': {
+                const isCurrentlyStopped = Boolean(liveCust.isChargeStop);
+                titleEl.textContent = isCurrentlyStopped ? 'تفعيل الشحن للمشترك' : 'إيقاف الشحن للمشترك';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="background:${isCurrentlyStopped ? '#f0fdf4' : '#fef2f2'}; border:1px solid ${isCurrentlyStopped ? '#86efac' : '#fecaca'}; border-radius:8px; padding:12px; font-weight:700; color:${isCurrentlyStopped ? '#166534' : '#991b1b'};">
+                            ${isCurrentlyStopped ? '🔄 الشحن موقوف حالياً — سيتم إعادة تفعيل الشحن للمشترك' : '⚠️ الشحن نشط حالياً — سيتم إيقاف الشحن للمشترك'}
+                        </div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                            ${fieldBox('السبب *', `<select id="op-sc-reason" style="${inpStyle} border:2px solid #0284c7;">${cmOptList(dd.reasons)}</select>`)}
+                            ${fieldBox('ملاحظات إضافية', `<input type="text" id="op-sc-notes" placeholder="ملاحظات..." style="${inpStyle}">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-sc" style="background:${isCurrentlyStopped ? '#16a34a' : '#dc2626'};color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">${isCurrentlyStopped ? 'تأكيد تفعيل الشحن ✓' : 'تأكيد إيقاف الشحن ⚠️'}</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-sc')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-sc', 'جاري التحديث...', async () => {
+                    const reasonId = (document.getElementById('op-sc-reason') as HTMLSelectElement)?.value || null;
+                    const notes = (document.getElementById('op-sc-notes') as HTMLInputElement)?.value?.trim() || '';
+                    const res = await cmPostActionExecute('stop-charge', Object.assign({}, liveCust, {
+                        isChargeStop: !isCurrentlyStopped,
+                        reasonId,
+                        notes
+                    }));
+                    if (!res?.success) { showToast(res?.message || 'تعذر تغيير حالة الشحن', 'error'); return; }
+                    showToast(res?.message || 'تم تحديث حالة الشحن بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'cleaning-exception': {
+                titleEl.textContent = 'إستثناء من رسوم النظافة';
+                const isEx = Boolean(liveCust.isCleaningFeeException);
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                            ${fieldBox('حالة الاستثناء', `<select id="op-ce-flag" style="${inpStyle}"><option value="true"${isEx ? ' selected' : ''}>مستثنى من رسوم النظافة</option><option value="false"${!isEx ? ' selected' : ''}>غير مستثنى (تطبيق الرسوم)</option></select>`)}
+                            ${fieldBox('السبب *', `<select id="op-ce-reason" style="${inpStyle}">${cmOptList(dd.reasons, liveCust.cleaningFeeExceptionReasonId)}</select>`)}
+                            ${fieldBox('قيمة الاستثناء (إن وجدت)', `<input type="number" id="op-ce-val" value="${liveCust.cleaningFeeExceptionValue ?? ''}" style="${inpStyle}">`)}
+                            ${fieldBox('ملاحظات', `<input type="text" id="op-ce-notes" value="${cmEscapeHtml(liveCust.notes)}" style="${inpStyle}">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-ce" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ استثناء النظافة ✓</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-ce')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-ce', 'جاري الحفظ...', async () => {
+                    const isCleaningFeeException = (document.getElementById('op-ce-flag') as HTMLSelectElement)?.value === 'true';
+                    const reasonId = (document.getElementById('op-ce-reason') as HTMLSelectElement)?.value || null;
+                    const valRaw = (document.getElementById('op-ce-val') as HTMLInputElement)?.value;
+                    const notes = (document.getElementById('op-ce-notes') as HTMLInputElement)?.value || '';
+                    const res = await cmPostActionExecute('cleaning-exception', Object.assign({}, liveCust, {
+                        isCleaningFeeException,
+                        reasonId,
+                        cleaningFeeExceptionReasonId: reasonId,
+                        cleaningFeeExceptionValue: valRaw ? Number(valRaw) : null,
+                        notes
+                    }));
+                    if (!res?.success) { showToast(res?.message || 'تعذر تحديث استثناء النظافة', 'error'); return; }
+                    showToast(res?.message || 'تم تحديث استثناء رسوم النظافة بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'cleaning-fee-details': {
+                titleEl.textContent = 'تفاصيل رسوم النظافة';
+                const d = boot.details || liveCust;
+                contentEl.innerHTML = `
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                        ${fieldBox('نوع المشترك', `<input type="text" value="${cmEscapeHtml(d.customerTypeName || liveCust.customerTypeName)}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                        ${fieldBox('النشاط', `<input type="text" value="${cmEscapeHtml(d.activityName || liveCust.activityName)}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                        ${fieldBox('وصف المكان', `<input type="text" value="${cmEscapeHtml(d.placeDescriptionName || liveCust.placeDescriptionName)}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                        ${fieldBox('المنطقة / الفئة', `<input type="text" value="${cmEscapeHtml((d.regionName || '-') + ' / ' + (d.regionClass ?? '-'))}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                        ${fieldBox('اليومية / الفئة', `<input type="text" value="${cmEscapeHtml((d.dailyName || '-') + ' / ' + (d.dailyClass ?? '-'))}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                        ${fieldBox('استثناء النظافة', `<input type="text" value="${d.isCleaningFeeException ? 'نعم (مستثنى)' : 'لا (غير مستثنى)'}" readonly style="${inpStyle} background:#eef2f6; font-weight:700;">`)}
+                        ${fieldBox('الحد الأدنى لرسوم النظافة', `<input type="text" value="${d.cleaningFeeMin ?? 0} ج.م" readonly style="${inpStyle} background:#eef2f6; font-weight:700;">`)}
+                        ${fieldBox('الحد الأقصى لرسوم النظافة', `<input type="text" value="${d.cleaningFeeMax ?? 0} ج.م" readonly style="${inpStyle} background:#eef2f6; font-weight:700;">`)}
+                    </div>`;
+                break;
+            }
+
+            case 'customer-liquidation':
+            case 'liquidation':
+            case 'block':
+            case 'unblock':
+            case 'recovery': {
+                const isUnblock = action === 'unblock' || action === 'recovery' || Boolean(boot.isUnblock);
+                titleEl.textContent = isUnblock ? 'استرجاع اشتراك مشترك' : 'تصفية اشتراك مشترك';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="background:${isUnblock ? '#f0fdf4' : '#fffbeb'}; border:1px solid ${isUnblock ? '#86efac' : '#fde68a'}; border-radius:8px; padding:12px; color:${isUnblock ? '#166534' : '#92400e'}; font-weight:700;">
+                            ${isUnblock ? '🔄 إعادة تفعيل واسترجاع اشتراك المشترك في المنظومة' : '⚠️ تصفية وإنهاء/إيقاف اشتراك المشترك في المنظومة'}
+                        </div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                            ${fieldBox('السبب *', `<select id="op-blk-reason" style="${inpStyle} border:2px solid #0284c7;">${cmOptList(dd.reasons)}</select>`)}
+                            ${fieldBox('ملاحظات', `<input type="text" id="op-blk-notes" value="${cmEscapeHtml(liveCust.notes)}" style="${inpStyle}">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-blk" style="background:${isUnblock ? '#16a34a' : '#dc2626'};color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">${isUnblock ? 'اعتماد الاسترجاع ✓' : 'اعتماد التصفية ✓'}</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-blk')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-blk', 'جاري التنفيذ...', async () => {
+                    const reasonId = (document.getElementById('op-blk-reason') as HTMLSelectElement)?.value;
+                    if (!reasonId) { showToast('يرجى اختيار السبب', 'warning'); return; }
+                    const notes = (document.getElementById('op-blk-notes') as HTMLInputElement)?.value || '';
+                    const res = await cmPostActionExecute(isUnblock ? 'unblock' : 'block', Object.assign({}, liveCust, {
+                        isActive: isUnblock,
+                        reasonId,
+                        notes
+                    }));
+                    if (!res?.success) { showToast(res?.message || 'تعذر تنفيذ العملية', 'error'); return; }
+                    showToast(res?.message || 'تم تحديث حالة الاشتراك بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'move-customer': {
+                titleEl.textContent = 'نقل المشترك إلى قطاع / إدارة / يومية أخرى';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                            ${fieldBox('القطاع *', `<select id="op-mv-sec" style="${inpStyle}">${cmOptList(dd.sectors, liveCust.sectorId)}</select>`)}
+                            ${fieldBox('الإدارة العامة *', `<select id="op-mv-pub" style="${inpStyle}">${cmOptList(dd.pubAdmins, liveCust.publicAdministrationId)}</select>`)}
+                            ${fieldBox('الإدارة الفرعية *', `<select id="op-mv-sub" style="${inpStyle}">${cmOptList(dd.subAdmins, liveCust.subAdministrationId)}</select>`)}
+                            ${fieldBox('المنطقة', `<select id="op-mv-reg" style="${inpStyle}">${cmOptList(dd.regions, liveCust.regionId)}</select>`)}
+                            ${fieldBox('اليومية', `<select id="op-mv-day" style="${inpStyle}">${cmOptList(dd.dailies, liveCust.dailyId)}</select>`)}
+                            ${fieldBox('رقم الحساب الجديد (4 أرقام)', `<input type="text" id="op-mv-acc" maxlength="4" value="${cmEscapeHtml(liveCust.accountNumberAccount)}" style="${inpStyle}">`)}
+                            ${fieldBox('الحساب الفرعي الجديد (4 أرقام)', `<input type="text" id="op-mv-subacc" maxlength="4" value="${cmEscapeHtml(liveCust.accountNumberSubAccount || '0')}" style="${inpStyle}">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-mv" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 تنفيذ نقل المشترك ✓</button>
+                        </div>
+                    </div>`;
+                document.getElementById('op-mv-sec')?.addEventListener('change', async (e) => {
+                    const list = await cmCascade('publicAdmins', { sectorId: (e.target as HTMLSelectElement).value });
+                    (document.getElementById('op-mv-pub') as HTMLSelectElement).innerHTML = cmOptList(list);
+                    (document.getElementById('op-mv-sub') as HTMLSelectElement).innerHTML = cmOptList([]);
+                });
+                document.getElementById('op-mv-pub')?.addEventListener('change', async (e) => {
+                    const list = await cmCascade('subAdmins', { publicAdministrationId: (e.target as HTMLSelectElement).value });
+                    (document.getElementById('op-mv-sub') as HTMLSelectElement).innerHTML = cmOptList(list);
+                });
+                document.getElementById('op-mv-sub')?.addEventListener('change', async (e) => {
+                    const list = await cmCascade('regions', { subAdministrationId: (e.target as HTMLSelectElement).value });
+                    (document.getElementById('op-mv-reg') as HTMLSelectElement).innerHTML = cmOptList(list);
+                });
+                document.getElementById('op-mv-reg')?.addEventListener('change', async (e) => {
+                    const list = await cmCascade('dailys', { regionId: (e.target as HTMLSelectElement).value });
+                    (document.getElementById('op-mv-day') as HTMLSelectElement).innerHTML = cmOptList(list);
+                });
+                document.getElementById('btn-save-mv')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-mv', 'جاري النقل...', async () => {
+                    const payload = Object.assign({}, liveCust, {
+                        sectorId: (document.getElementById('op-mv-sec') as HTMLSelectElement)?.value,
+                        publicAdministrationId: (document.getElementById('op-mv-pub') as HTMLSelectElement)?.value,
+                        subAdministrationId: (document.getElementById('op-mv-sub') as HTMLSelectElement)?.value,
+                        regionId: (document.getElementById('op-mv-reg') as HTMLSelectElement)?.value || null,
+                        dailyId: (document.getElementById('op-mv-day') as HTMLSelectElement)?.value || null,
+                        accountNumberNewAccount: (document.getElementById('op-mv-acc') as HTMLInputElement)?.value?.trim() || null,
+                        accountNumberNewSubAccount: (document.getElementById('op-mv-subacc') as HTMLInputElement)?.value?.trim() || null
+                    });
+                    const res = await cmPostActionExecute('move-customer', payload);
+                    if (!res?.success) { showToast(res?.message || 'تعذر نقل المشترك', 'error'); return; }
+                    showToast(res?.message || 'تم نقل المشترك بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'new-owner':
+            case 'assignment': {
+                titleEl.textContent = 'تنازل ونقل ملكية الاشتراك';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                            ${fieldBox('المشترك الحالي (المتنازل)', `<input type="text" value="${cmEscapeHtml(liveCust.name)}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                            ${fieldBox('اسم المتنازل إليه الجديد *', `<input type="text" id="op-no-name" style="${inpStyle} border:2px solid #047857;">`)}
+                            ${fieldBox('الرقم القومي (14 رقم) *', `<input type="text" id="op-no-nid" maxlength="14" style="${inpStyle} border:2px solid #047857;">`)}
+                            ${fieldBox('جواز السفر (بديل القومي)', `<input type="text" id="op-no-pass" style="${inpStyle}">`)}
+                            ${fieldBox('رقم العقد الجديد *', `<input type="text" id="op-no-contract" value="${cmEscapeHtml(liveCust.contractNumber)}" style="${inpStyle}">`)}
+                            ${fieldBox('رقم الهاتف', `<input type="text" id="op-no-phone" value="${cmEscapeHtml(liveCust.phoneNumber)}" style="${inpStyle}">`)}
+                            ${fieldBox('القطاع *', `<select id="op-no-sec" style="${inpStyle}">${cmOptList(dd.sectors, liveCust.sectorId)}</select>`)}
+                            ${fieldBox('الإدارة العامة *', `<select id="op-no-pub" style="${inpStyle}">${cmOptList(dd.pubAdmins, liveCust.publicAdministrationId)}</select>`)}
+                            ${fieldBox('الإدارة الفرعية *', `<select id="op-no-sub" style="${inpStyle}">${cmOptList(dd.subAdmins, liveCust.subAdministrationId)}</select>`)}
+                            ${fieldBox('العنوان', `<input type="text" id="op-no-addr" value="${cmEscapeHtml(liveCust.address)}" style="${inpStyle}">`, true)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-no" style="background:#047857;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">✓ اعتماد ونقل الملكية</button>
+                        </div>
+                    </div>`;
+                document.getElementById('op-no-sec')?.addEventListener('change', async (e) => {
+                    const list = await cmCascade('publicAdmins', { sectorId: (e.target as HTMLSelectElement).value });
+                    (document.getElementById('op-no-pub') as HTMLSelectElement).innerHTML = cmOptList(list);
+                });
+                document.getElementById('op-no-pub')?.addEventListener('change', async (e) => {
+                    const list = await cmCascade('subAdmins', { publicAdministrationId: (e.target as HTMLSelectElement).value });
+                    (document.getElementById('op-no-sub') as HTMLSelectElement).innerHTML = cmOptList(list);
+                });
+                document.getElementById('btn-save-no')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-no', 'جاري الاعتماد...', async () => {
+                    const newName = (document.getElementById('op-no-name') as HTMLInputElement)?.value?.trim();
+                    const identityNumber = (document.getElementById('op-no-nid') as HTMLInputElement)?.value?.trim();
+                    const passNumber = (document.getElementById('op-no-pass') as HTMLInputElement)?.value?.trim();
+                    const contractNumber = (document.getElementById('op-no-contract') as HTMLInputElement)?.value?.trim();
+                    if (!newName || (!identityNumber && !passNumber) || !contractNumber) {
+                        showToast('يرجى إدخال اسم المتنازل إليه والرقم القومي/جواز السفر ورقم العقد', 'warning');
+                        return;
+                    }
+                    const payload = Object.assign({}, liveCust, {
+                        newName,
+                        identityNumber: identityNumber || null,
+                        passNumber: passNumber || null,
+                        contractNumber,
+                        phoneNumber: (document.getElementById('op-no-phone') as HTMLInputElement)?.value?.trim() || null,
+                        address: (document.getElementById('op-no-addr') as HTMLInputElement)?.value?.trim() || liveCust.address,
+                        sectorId: (document.getElementById('op-no-sec') as HTMLSelectElement)?.value,
+                        publicAdministrationId: (document.getElementById('op-no-pub') as HTMLSelectElement)?.value,
+                        subAdministrationId: (document.getElementById('op-no-sub') as HTMLSelectElement)?.value
+                    });
+                    const res = await cmPostActionExecute('new-owner', payload);
+                    if (!res?.success) { showToast(res?.message || 'تعذر تنفيذ التنازل', 'error'); return; }
+                    showToast(res?.message || 'تم اعتماد التنازل بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'stolen-meter':
+            case 'return-stolen-meter': {
+                const isRet = Boolean(boot.isReturnStolen || action === 'return-stolen-meter');
+                titleEl.textContent = isRet ? 'استرجاع عداد مسروق' : 'تسجيل سرقة عداد';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                            ${fieldBox('رقم المحضر / البلاغ *', `<input type="text" id="op-sm-report" value="${cmEscapeHtml(boot.stolenInfo?.reportNumber || '')}" style="${inpStyle} border:2px solid #dc2626;">`)}
+                            ${fieldBox('رقم الهاتف', `<input type="text" id="op-sm-phone" value="${cmEscapeHtml(liveCust.phoneNumber)}" style="${inpStyle}">`)}
+                            ${fieldBox('القطاع *', `<select id="op-sm-sec" style="${inpStyle}">${cmOptList(dd.sectors, liveCust.sectorId)}</select>`)}
+                            ${fieldBox('الإدارة العامة *', `<select id="op-sm-pub" style="${inpStyle}">${cmOptList(dd.pubAdmins, liveCust.publicAdministrationId)}</select>`)}
+                            ${fieldBox('الإدارة الفرعية *', `<select id="op-sm-sub" style="${inpStyle}">${cmOptList(dd.subAdmins, liveCust.subAdministrationId)}</select>`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-sm" style="background:#dc2626;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">${isRet ? 'اعتماد استرجاع العداد ✓' : 'تسجيل سرقة العداد ⚠️'}</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-sm')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-sm', 'جاري الحفظ...', async () => {
+                    const reportNumber = (document.getElementById('op-sm-report') as HTMLInputElement)?.value?.trim();
+                    if (!reportNumber) { showToast('يرجى إدخال رقم المحضر', 'warning'); return; }
+                    const payload = Object.assign({}, liveCust, {
+                        reportNumber,
+                        phoneNumber: (document.getElementById('op-sm-phone') as HTMLInputElement)?.value?.trim() || null,
+                        sectorId: (document.getElementById('op-sm-sec') as HTMLSelectElement)?.value,
+                        publicAdministrationId: (document.getElementById('op-sm-pub') as HTMLSelectElement)?.value,
+                        subAdministrationId: (document.getElementById('op-sm-sub') as HTMLSelectElement)?.value
+                    });
+                    const res = await cmPostActionExecute(action, payload);
+                    if (!res?.success) { showToast(res?.message || 'تعذر تسجيل البلاغ', 'error'); return; }
+                    showToast(res?.message || 'تم تحديث حالة السرقة بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                document.getElementById('op-sm-sec')?.addEventListener('change', async (e) => {
+                    const list = await cmCascade('publicAdmins', { sectorId: (e.target as HTMLSelectElement).value });
+                    (document.getElementById('op-sm-pub') as HTMLSelectElement).innerHTML = cmOptList(list);
+                    (document.getElementById('op-sm-sub') as HTMLSelectElement).innerHTML = cmOptList([]);
+                });
+                document.getElementById('op-sm-pub')?.addEventListener('change', async (e) => {
+                    const list = await cmCascade('subAdmins', { publicAdministrationId: (e.target as HTMLSelectElement).value });
+                    (document.getElementById('op-sm-sub') as HTMLSelectElement).innerHTML = cmOptList(list);
+                });
+                break;
+            }
+
+            case 'meter-check-result': {
+                titleEl.textContent = 'تسجيل نتيجة المرور الفني للعداد';
+                const rows: any[] = Array.isArray(boot.items) ? boot.items : [];
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:16px;">
+                        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                            <table style="width:100%; border-collapse:collapse; font-size:0.84rem; text-align:center;">
+                                <thead><tr style="background:#f8fafc; font-weight:800;"><th style="padding:8px;">تاريخ المرور</th><th style="padding:8px;">حالة المرور</th><th style="padding:8px;">القائم بالمرور</th><th style="padding:8px;">الملاحظات</th><th style="padding:8px;">حذف</th></tr></thead>
+                                <tbody>
+                                    ${rows.length ? rows.map(r => `<tr style="border-top:1px solid #f1f5f9;">
+                                        <td style="padding:8px;">${cmFormatDate(r.trafficDate)}</td>
+                                        <td style="padding:8px; font-weight:700;">${cmEscapeHtml(r.trafficStatusName || r.trafficStatus || '-')}</td>
+                                        <td style="padding:8px;">${cmEscapeHtml(r.trafficExaminerName || r.examinerName || '-')}</td>
+                                        <td style="padding:8px;">${cmEscapeHtml(r.description || '-')}</td>
+                                        <td style="padding:8px;"><button type="button" class="btn-del-mcr" data-item-id="${cmEscapeHtml(r.id)}" style="background:#fee2e2;color:#b91c1c;border:none;padding:3px 8px;border-radius:4px;cursor:pointer;">حذف</button></td>
+                                    </tr>`).join('') : '<tr><td colspan="5" style="padding:14px;color:#64748b;">لا توجد نتائج مرور مسجلة حتى الآن.</td></tr>'}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px;">
+                            <div style="font-weight:800; margin-bottom:10px; color:#0284c7;">إضافة نتيجة مرور جديدة</div>
+                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+                                ${fieldBox('حالة المرور *', `<select id="op-mcr-status" style="${inpStyle}">${cmOptList(dd.trafficStatus)}</select>`)}
+                                ${fieldBox('الفاحص / القائم بالمرور *', `<select id="op-mcr-exam" style="${inpStyle}">${cmOptList(dd.examiners)}</select>`)}
+                                ${fieldBox('تاريخ المرور *', `<input type="date" id="op-mcr-date" value="${new Date().toISOString().slice(0,10)}" style="${inpStyle}">`)}
+                                ${fieldBox('ملاحظات', `<input type="text" id="op-mcr-desc" placeholder="وصف الحالة..." style="${inpStyle}">`)}
+                            </div>
+                            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:12px;">
+                                <button type="button" id="btn-save-mcr" style="background:#0284c7;color:#fff;padding:8px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">+ إضافة نتيجة المرور</button>
+                            </div>
+                        </div>
+                    </div>`;
+                contentEl.querySelectorAll('.btn-del-mcr').forEach(b => b.addEventListener('click', async () => {
+                    const itemId = b.getAttribute('data-item-id') || '';
+                    const res = await cmPostActionExecute('meter-check-result-delete', { itemId });
+                    if (res?.success) { showToast('تم حذف النتيجة', 'success'); openCustomerOperationModal('meter-check-result', liveCust); }
+                    else showToast(res?.message || 'تعذر الحذف', 'error');
+                }));
+                document.getElementById('btn-save-mcr')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-mcr', 'جاري الإضافة...', async () => {
+                    const trafficStatusId = (document.getElementById('op-mcr-status') as HTMLSelectElement)?.value;
+                    const trafficExaminerId = (document.getElementById('op-mcr-exam') as HTMLSelectElement)?.value;
+                    const trafficDate = (document.getElementById('op-mcr-date') as HTMLInputElement)?.value;
+                    const description = (document.getElementById('op-mcr-desc') as HTMLInputElement)?.value || '';
+                    if (!trafficStatusId || !trafficExaminerId || !trafficDate) { showToast('يرجى استيفاء الحالة والفاحص والتاريخ', 'warning'); return; }
+                    const res = await cmPostActionExecute('meter-check-result-save', {
+                        customerId: liveCust.id,
+                        trafficStatusId: isNaN(Number(trafficStatusId)) ? trafficStatusId : Number(trafficStatusId),
+                        trafficExaminerId,
+                        trafficDate,
+                        description
+                    });
+                    if (!res?.success) { showToast(res?.message || 'تعذر الحفظ', 'error'); return; }
+                    showToast('تم تسجيل نتيجة المرور بنجاح ✓', 'success');
+                    openCustomerOperationModal('meter-check-result', liveCust);
+                }));
+                break;
+            }
+
+            case 'customer-abuses':
+            case 'abuses': {
+                titleEl.textContent = 'تلاعبات ومخالفات العداد (فعلي)';
+                const rows: any[] = Array.isArray(boot.items) ? boot.items : [];
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <div style="background:#fef2f2; color:#991b1b; padding:6px 12px; border-radius:6px; font-weight:700;">إجمالي التلاعبات المستحقة: ${Number(boot.totalAbuse ?? 0).toFixed(2)} ج.م</div>
+                            <button type="button" id="btn-add-cust-abuse" style="background:#dc2626;color:#fff;padding:8px 16px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">+ إضافة تلاعب للعداد</button>
+                        </div>
+                        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                            <table style="width:100%; border-collapse:collapse; font-size:0.84rem; text-align:center;">
+                                <thead><tr style="background:#f8fafc; font-weight:800;"><th style="padding:8px;">نوع التلاعب</th><th style="padding:8px;">التاريخ</th><th style="padding:8px;">الإجمالي</th><th style="padding:8px;">المسدد</th><th style="padding:8px;">الحالة</th></tr></thead>
+                                <tbody>
+                                    ${rows.length ? rows.map(r => `<tr style="border-top:1px solid #f1f5f9;">
+                                        <td style="padding:8px; font-weight:700;">${cmEscapeHtml(r.abuseTypeName || r.name || '-')}</td>
+                                        <td style="padding:8px;">${cmFormatDate(r.createdDate || r.abuseDate)}</td>
+                                        <td style="padding:8px;">${Number(r.totalAmount ?? r.abuseAmount ?? 0).toFixed(2)}</td>
+                                        <td style="padding:8px;">${Number(r.paidAmount ?? 0).toFixed(2)}</td>
+                                        <td style="padding:8px;">${cmEscapeHtml(r.payStatusName || (r.isPaid ? 'مسدد' : 'غير مسدد'))}</td>
+                                    </tr>`).join('') : '<tr><td colspan="5" style="padding:14px;color:#64748b;">لا توجد تلاعبات مسجلة على المشترك.</td></tr>'}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-add-cust-abuse')?.addEventListener('click', () => cmSubmitBtnRun('btn-add-cust-abuse', 'جاري الإضافة...', async () => {
+                    const res = await cmPostActionExecute('customer-abuses-add', { customerId: liveCust.id });
+                    if (!res?.success) { showToast(res?.message || 'تعذر إضافة التلاعب', 'error'); return; }
+                    showToast(res?.message || 'تم إضافة التلاعب للمشترك بنجاح ✓', 'success');
+                    openCustomerOperationModal('customer-abuses', liveCust);
+                }));
+                break;
+            }
+
+            case 'customer-debts':
+            case 'debts': {
+                titleEl.textContent = 'مديونيات المشترك (فعلي)';
+                const rows: any[] = Array.isArray(boot.items) ? boot.items : [];
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <div style="font-weight:800; color:#b91c1c;">إجمالي المديونيات المتبقية: ${Number(boot.totalDebt ?? 0).toFixed(2)} ج.م</div>
+                            <button type="button" id="btn-op-goto-debts" style="background:#0284c7;color:#fff;padding:7px 14px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">الانتقال لإدارة الديون الكاملة ➔</button>
+                        </div>
+                        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                            <table style="width:100%; border-collapse:collapse; font-size:0.84rem; text-align:center;">
+                                <thead><tr style="background:#f8fafc; font-weight:800;"><th style="padding:8px;">نوع الدين</th><th style="padding:8px;">الإجمالي</th><th style="padding:8px;">المسدد</th><th style="padding:8px;">المتبقي</th><th style="padding:8px;">الأقساط</th><th style="padding:8px;">الحالة</th></tr></thead>
+                                <tbody>
+                                    ${rows.length ? rows.map(r => `<tr style="border-top:1px solid #f1f5f9;">
+                                        <td style="padding:8px; font-weight:700;">${cmEscapeHtml(r.debtTypeName || r.debtType || '-')}</td>
+                                        <td style="padding:8px;">${Number(r.totalDebtAmount ?? r.totalAmount ?? 0).toFixed(2)}</td>
+                                        <td style="padding:8px; color:#047857;">${Number(r.paidAmount ?? 0).toFixed(2)}</td>
+                                        <td style="padding:8px; color:#dc2626; font-weight:700;">${Number(r.remainingAmount ?? ((r.totalDebtAmount || 0) - (r.paidAmount || 0))).toFixed(2)}</td>
+                                        <td style="padding:8px;">${r.installmentCount ?? r.numberOfInstallments ?? '-'}</td>
+                                        <td style="padding:8px;">${cmEscapeHtml(r.payStatusName || r.statusName || '-')}</td>
+                                    </tr>`).join('') : '<tr><td colspan="6" style="padding:14px;color:#64748b;">لا توجد مديونيات مسجلة على المشترك.</td></tr>'}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-op-goto-debts')?.addEventListener('click', () => cmNavigateSectionWithCustomer('debts-management', () => {
+                    setTimeout(() => {
+                        const mInp = document.getElementById('debts-filter-meter') as HTMLInputElement | null;
+                        if (mInp) {
+                            mInp.value = liveCust.meterNumber || liveCust.code || '';
+                            document.getElementById('btn-debts-filter')?.click();
+                        }
+                    }, 250);
+                }));
+                break;
+            }
+
+            case 'credits': {
+                titleEl.textContent = 'دفعات المشترك';
+                const rows: any[] = Array.isArray(boot.items) ? boot.items : [];
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="font-weight:800; color:#047857;">إجمالي الدفعات المتاحة: ${Number(boot.totalCredit ?? 0).toFixed(2)} ج.م</div>
+                        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                            <table style="width:100%; border-collapse:collapse; font-size:0.84rem; text-align:center;">
+                                <thead><tr style="background:#f8fafc; font-weight:800;"><th style="padding:8px;">نوع الدفعة</th><th style="padding:8px;">قيمة التسوية</th><th style="padding:8px;">المتبقي</th><th style="padding:8px;">تاريخ البدء</th><th style="padding:8px;">حذف</th></tr></thead>
+                                <tbody>
+                                    ${rows.length ? rows.map(r => `<tr style="border-top:1px solid #f1f5f9;">
+                                        <td style="padding:8px; font-weight:700;">${cmEscapeHtml(r.creditAdjustingTypeName || r.debtTypeName || '-')}</td>
+                                        <td style="padding:8px;">${Number(r.adjustingAmount ?? r.totalDebtAmount ?? 0).toFixed(2)}</td>
+                                        <td style="padding:8px;">${Number(r.remainingAmount ?? 0).toFixed(2)}</td>
+                                        <td style="padding:8px;">${cmFormatDate(r.startDate)}</td>
+                                        <td style="padding:8px;"><button type="button" class="btn-del-cred" data-item-id="${cmEscapeHtml(r.id)}" style="background:#fee2e2;color:#b91c1c;border:none;padding:3px 8px;border-radius:4px;cursor:pointer;">حذف</button></td>
+                                    </tr>`).join('') : '<tr><td colspan="5" style="padding:14px;color:#64748b;">لا توجد دفعات مسجلة.</td></tr>'}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px;">
+                            <div style="font-weight:800; margin-bottom:10px; color:#047857;">إضافة دفعة / تسوية جديدة</div>
+                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px;">
+                                ${fieldBox('نوع الدفعة *', `<select id="op-cr-type" style="${inpStyle}">${cmOptList(dd.creditTypes)}</select>`)}
+                                ${fieldBox('المبلغ (ج.م) *', `<input type="number" id="op-cr-amt" step="0.01" style="${inpStyle}">`)}
+                                ${fieldBox('تاريخ البدء *', `<input type="date" id="op-cr-date" value="${new Date().toISOString().slice(0,10)}" style="${inpStyle}">`)}
+                            </div>
+                            <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+                                <button type="button" id="btn-save-cred" style="background:#047857;color:#fff;padding:8px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">+ إضافة دفعة</button>
+                            </div>
+                        </div>
+                    </div>`;
+                contentEl.querySelectorAll('.btn-del-cred').forEach(b => b.addEventListener('click', async () => {
+                    const res = await cmPostActionExecute('credits-delete', { itemId: b.getAttribute('data-item-id') });
+                    if (res?.success) { showToast('تم حذف الدفعة', 'success'); openCustomerOperationModal('credits', liveCust); }
+                    else showToast(res?.message || 'تعذر الحذف', 'error');
+                }));
+                document.getElementById('btn-save-cred')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-cred', 'جاري الحفظ...', async () => {
+                    const creditAdjustingTypeId = (document.getElementById('op-cr-type') as HTMLSelectElement)?.value;
+                    const adjustingAmount = Number((document.getElementById('op-cr-amt') as HTMLInputElement)?.value || 0);
+                    const startDate = (document.getElementById('op-cr-date') as HTMLInputElement)?.value;
+                    if (!creditAdjustingTypeId || adjustingAmount <= 0 || !startDate) { showToast('يرجى إدخال نوع الدفعة والمبلغ والتاريخ', 'warning'); return; }
+                    const res = await cmPostActionExecute('credits-add', {
+                        customerId: liveCust.id,
+                        creditAdjustingTypeId: isNaN(Number(creditAdjustingTypeId)) ? creditAdjustingTypeId : Number(creditAdjustingTypeId),
+                        adjustingAmount,
+                        startDate
+                    });
+                    if (!res?.success) { showToast(res?.message || 'تعذر إضافة الدفعة', 'error'); return; }
+                    showToast('تم إضافة الدفعة بنجاح ✓', 'success');
+                    openCustomerOperationModal('credits', liveCust);
+                }));
+                break;
+            }
+
+            case 'admin-cert':
+            case 'consumption-cert': {
+                const isAdmin = action === 'admin-cert';
+                const certType = isAdmin ? 1 : 2;
+                titleEl.textContent = isAdmin ? 'الشهادات الإدارية للمشترك' : 'شهادات الاستهلاك للمشترك';
+                const rows: any[] = Array.isArray(boot.items) ? boot.items : [];
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                            <table style="width:100%; border-collapse:collapse; font-size:0.84rem; text-align:center;">
+                                <thead><tr style="background:#f8fafc; font-weight:800;"><th style="padding:8px;">رقم الإيصال</th><th style="padding:8px;">تاريخ السداد</th><th style="padding:8px;">موجهة إلى</th>${!isAdmin ? '<th style="padding:8px;">من / إلى</th>' : ''}<th style="padding:8px;">طباعة PDF</th></tr></thead>
+                                <tbody>
+                                    ${rows.length ? rows.map(r => `<tr style="border-top:1px solid #f1f5f9;">
+                                        <td style="padding:8px; font-family:monospace;">${cmEscapeHtml(r.receiptNo || '-')}</td>
+                                        <td style="padding:8px;">${cmFormatDate(r.paymentDate)}</td>
+                                        <td style="padding:8px;">${cmEscapeHtml(r.directedTo || '-')}</td>
+                                        ${!isAdmin ? `<td style="padding:8px;">${r.fromYear || '-'} - ${r.toYear || '-'}</td>` : ''}
+                                        <td style="padding:8px;"><button type="button" class="btn-print-cert-pdf" data-cert-id="${cmEscapeHtml(r.id)}" style="background:#0284c7;color:#fff;border:none;padding:4px 12px;border-radius:4px;cursor:pointer;">🖨 عرض PDF</button></td>
+                                    </tr>`).join('') : `<tr><td colspan="${isAdmin ? 4 : 5}" style="padding:14px;color:#64748b;">لا توجد شهادات مسجلة مسبقاً.</td></tr>`}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px;">
+                            <div style="font-weight:800; margin-bottom:10px; color:#0284c7;">إصدار شهادة جديدة</div>
+                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px;">
+                                ${fieldBox('رقم الإيصال *', `<input type="text" id="op-cert-rcpt" style="${inpStyle}">`)}
+                                ${fieldBox('تاريخ السداد *', `<input type="date" id="op-cert-pdate" value="${new Date().toISOString().slice(0,10)}" style="${inpStyle}">`)}
+                                ${fieldBox('موجهة إلى *', `<input type="text" id="op-cert-dir" placeholder="من يهمه الأمر" style="${inpStyle}">`)}
+                                ${!isAdmin ? fieldBox('من سنة *', `<input type="number" id="op-cert-fy" value="${new Date().getFullYear() - 1}" style="${inpStyle}">`) : ''}
+                                ${!isAdmin ? fieldBox('إلى سنة *', `<input type="number" id="op-cert-ty" value="${new Date().getFullYear()}" style="${inpStyle}">`) : ''}
+                                ${fieldBox('تفويض؟', `<select id="op-cert-del" style="${inpStyle}"><option value="false">لا</option><option value="true">نعم (بتفويض)</option></select>`)}
+                                ${fieldBox('رقم التفويض', `<input type="text" id="op-cert-dno" style="${inpStyle}">`)}
+                                ${fieldBox('اسم المفوض', `<input type="text" id="op-cert-dname" style="${inpStyle}">`)}
+                            </div>
+                            <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+                                <button type="button" id="btn-save-cert" style="background:#0284c7;color:#fff;padding:8px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">+ حفظ وإصدار الشهادة</button>
+                            </div>
+                        </div>
+                    </div>`;
+                contentEl.querySelectorAll('.btn-print-cert-pdf').forEach(b => b.addEventListener('click', () => {
+                    cmOpenPdfReport('certificate', b.getAttribute('data-cert-id') || '', `&certificateType=${certType}`);
+                }));
+                document.getElementById('btn-save-cert')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-cert', 'جاري الإصدار...', async () => {
+                    const receiptNo = (document.getElementById('op-cert-rcpt') as HTMLInputElement)?.value?.trim();
+                    const paymentDate = (document.getElementById('op-cert-pdate') as HTMLInputElement)?.value;
+                    const directedTo = (document.getElementById('op-cert-dir') as HTMLInputElement)?.value?.trim();
+                    if (!receiptNo || !paymentDate || !directedTo) { showToast('يرجى إدخال رقم الإيصال وتاريخ السداد والجهة', 'warning'); return; }
+                    const isDelegacy = (document.getElementById('op-cert-del') as HTMLSelectElement)?.value === 'true';
+                    const res = await cmPostActionExecute('certificates-add', {
+                        customerId: liveCust.id,
+                        customerName: liveCust.name,
+                        nationalId: liveCust.nationalId || liveCust.identityNumber || null,
+                        certificateType: certType,
+                        receiptNo,
+                        paymentDate,
+                        directedTo,
+                        fromYear: !isAdmin ? Number((document.getElementById('op-cert-fy') as HTMLInputElement)?.value || 0) : null,
+                        toYear: !isAdmin ? Number((document.getElementById('op-cert-ty') as HTMLInputElement)?.value || 0) : null,
+                        isDelegacy,
+                        delegacyNo: (document.getElementById('op-cert-dno') as HTMLInputElement)?.value || null,
+                        delegacyName: (document.getElementById('op-cert-dname') as HTMLInputElement)?.value || null
+                    });
+                    if (!res?.success) { showToast(res?.message || 'تعذر إضافة الشهادة', 'error'); return; }
+                    showToast('تم حفظ الشهادة بنجاح ✓', 'success');
+                    openCustomerOperationModal(action, liveCust);
+                }));
+                break;
+            }
+
+            case 'cody-template': {
+                titleEl.textContent = 'نموذج بيانات عداد كودي مؤقت';
+                const rows: any[] = Array.isArray(boot.items) ? boot.items : [];
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                            <table style="width:100%; border-collapse:collapse; font-size:0.84rem; text-align:center;">
+                                <thead><tr style="background:#f8fafc; font-weight:800;"><th style="padding:8px;">رقم الإيصال</th><th style="padding:8px;">تاريخ السداد</th><th style="padding:8px;">موجهة إلى</th><th style="padding:8px;">طباعة PDF</th></tr></thead>
+                                <tbody>
+                                    ${rows.length ? rows.map(r => `<tr style="border-top:1px solid #f1f5f9;">
+                                        <td style="padding:8px; font-family:monospace;">${cmEscapeHtml(r.receiptNo || '-')}</td>
+                                        <td style="padding:8px;">${cmFormatDate(r.paymentDate)}</td>
+                                        <td style="padding:8px;">${cmEscapeHtml(r.directedTo || '-')}</td>
+                                        <td style="padding:8px;"><button type="button" class="btn-print-cody-pdf" data-cody-id="${cmEscapeHtml(r.id)}" style="background:#0284c7;color:#fff;border:none;padding:4px 12px;border-radius:4px;cursor:pointer;">🖨 عرض النموذج PDF</button></td>
+                                    </tr>`).join('') : '<tr><td colspan="4" style="padding:14px;color:#64748b;">لا توجد نماذج محفوظة لهذا المشترك.</td></tr>'}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px;">
+                            <div style="font-weight:800; margin-bottom:10px; color:#0284c7;">إضافة نموذج بيانات عداد كودي مؤقت</div>
+                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
+                                ${fieldBox('رقم الإيصال (أرقام) *', `<input type="text" id="op-cody-rcpt" style="${inpStyle}">`)}
+                                ${fieldBox('تاريخ السداد *', `<input type="date" id="op-cody-date" value="${new Date().toISOString().slice(0,10)}" style="${inpStyle}">`)}
+                                ${fieldBox('موجهة إلى *', `<input type="text" id="op-cody-dir" style="${inpStyle}">`)}
+                            </div>
+                            <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+                                <button type="button" id="btn-save-cody" style="background:#0284c7;color:#fff;padding:8px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">+ حفظ النموذج</button>
+                            </div>
+                        </div>
+                    </div>`;
+                contentEl.querySelectorAll('.btn-print-cody-pdf').forEach(b => b.addEventListener('click', () => {
+                    cmOpenPdfReport('cody-template', b.getAttribute('data-cody-id') || '');
+                }));
+                document.getElementById('btn-save-cody')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-cody', 'جاري الحفظ...', async () => {
+                    const receiptNo = (document.getElementById('op-cody-rcpt') as HTMLInputElement)?.value?.trim();
+                    const paymentDate = (document.getElementById('op-cody-date') as HTMLInputElement)?.value;
+                    const directedTo = (document.getElementById('op-cody-dir') as HTMLInputElement)?.value?.trim();
+                    if (!receiptNo || !paymentDate || !directedTo) { showToast('يرجى إدخال رقم الإيصال والتاريخ والجهة', 'warning'); return; }
+                    const res = await cmPostActionExecute('cody-template-add', { customerId: liveCust.id, receiptNo, paymentDate, directedTo });
+                    if (!res?.success) { showToast(res?.message || 'تعذر حفظ النموذج', 'error'); return; }
+                    showToast('تم حفظ النموذج بنجاح ✓', 'success');
+                    openCustomerOperationModal('cody-template', liveCust);
+                }));
+                break;
+            }
+
+            case 'add-change-permission': {
+                titleEl.textContent = 'إضافة إذن غيار لعداد جديد';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                            ${fieldBox('رقم إذن الغيار *', `<input type="text" id="op-acp-num" style="${inpStyle} border:2px solid #0284c7;">`)}
+                            ${fieldBox('السبب *', `<select id="op-acp-reason" style="${inpStyle}">${cmOptList(dd.reasons)}</select>`)}
+                            ${fieldBox('شركة التوريد *', `<select id="op-acp-comp" style="${inpStyle}">${cmOptList(dd.meterCompanies, liveCust.meterCompanyId)}</select>`)}
+                            ${fieldBox('طراز العداد *', `<select id="op-acp-meter" style="${inpStyle}">${cmOptList(dd.meters, liveCust.meterId)}</select>`)}
+                            ${fieldBox('رقم العداد', `<input type="text" id="op-acp-mnum" value="${cmEscapeHtml(liveCust.meterNumber)}" style="${inpStyle}">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-acp" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ إذن الغيار ✓</button>
+                        </div>
+                    </div>`;
+                document.getElementById('op-acp-comp')?.addEventListener('change', async (e) => {
+                    const list = await cmCascade('meters', { meterCompanyId: (e.target as HTMLSelectElement).value });
+                    (document.getElementById('op-acp-meter') as HTMLSelectElement).innerHTML = cmOptList(list);
+                });
+                document.getElementById('btn-save-acp')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-acp', 'جاري الحفظ...', async () => {
+                    const permissionNumber = (document.getElementById('op-acp-num') as HTMLInputElement)?.value?.trim();
+                    const reasonId = (document.getElementById('op-acp-reason') as HTMLSelectElement)?.value;
+                    if (!permissionNumber || !reasonId) { showToast('يرجى إدخال رقم الإذن واختيار السبب', 'warning'); return; }
+                    const payload = Object.assign({}, liveCust, {
+                        permissionNumber,
+                        reasonId,
+                        meterCompanyId: (document.getElementById('op-acp-comp') as HTMLSelectElement)?.value,
+                        meterId: (document.getElementById('op-acp-meter') as HTMLSelectElement)?.value,
+                        meterNumber: (document.getElementById('op-acp-mnum') as HTMLInputElement)?.value?.trim()
+                    });
+                    const res = await cmPostActionExecute('add-change-permission', payload);
+                    if (!res?.success) { showToast(res?.message || 'تعذر إضافة إذن الغيار', 'error'); return; }
+                    showToast(res?.message || 'تم إضافة إذن الغيار بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'edit-change-permission': {
+                titleEl.textContent = 'تعديل أذونات الغيار للمشترك';
+                const rows: any[] = Array.isArray(boot.items) ? boot.items : [];
+                contentEl.innerHTML = `
+                    <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.84rem; text-align:center;">
+                            <thead><tr style="background:#f8fafc; font-weight:800;"><th style="padding:8px;">رقم الإذن</th><th style="padding:8px;">التاريخ</th><th style="padding:8px;">تعديل الرقم</th><th style="padding:8px;">طباعة</th></tr></thead>
+                            <tbody>
+                                ${rows.length ? rows.map(r => `<tr style="border-top:1px solid #f1f5f9;">
+                                    <td style="padding:8px;"><input type="text" class="op-ecp-inp" data-id="${cmEscapeHtml(r.id)}" value="${cmEscapeHtml(r.permissionNumber)}" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:4px;font-family:monospace;"></td>
+                                    <td style="padding:8px;">${cmFormatDate(r.createdDate)}</td>
+                                    <td style="padding:8px;"><button type="button" class="btn-save-ecp" data-id="${cmEscapeHtml(r.id)}" style="background:#0284c7;color:#fff;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;">حفظ التعديل</button></td>
+                                    <td style="padding:8px;"><button type="button" onclick="window.open('http://127.0.0.1:5002/api/customer/report-pdf?type=change-permission&id=' + encodeURIComponent('${cmEscapeHtml(liveCust.id)}'), '_blank')" style="background:#047857;color:#fff;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;">🖨 طباعة</button></td>
+                                </tr>`).join('') : '<tr><td colspan="4" style="padding:14px;color:#64748b;">لا توجد أذونات غيار مسجلة لهذا المشترك.</td></tr>'}
+                            </tbody>
+                        </table>
+                    </div>`;
+                contentEl.querySelectorAll('.btn-save-ecp').forEach(b => b.addEventListener('click', async () => {
+                    const pid = b.getAttribute('data-id') || '';
+                    const inp = contentEl.querySelector(`.op-ecp-inp[data-id="${pid}"]`) as HTMLInputElement | null;
+                    const permissionNumber = inp?.value?.trim() || '';
+                    if (!permissionNumber) { showToast('رقم الإذن مطلوب', 'warning'); return; }
+                    const res = await cmPostActionExecute('edit-change-permission', { id: pid, permissionNumber, customerCode: liveCust.code, createdYear: '' });
+                    if (res?.success) showToast(res?.message || 'تم تعديل رقم الإذن ✓', 'success');
+                    else showToast(res?.message || 'تعذر التعديل', 'error');
+                }));
+                break;
+            }
+
+            case 'meter-read':
+            case 'meter-readings': {
+                titleEl.textContent = 'قراءات العداد الفعلية (من المنظومة)';
+                const mr = boot.meterRead;
+                if (!mr) {
+                    contentEl.innerHTML = `<div style="padding:20px;text-align:center;color:#64748b;font-weight:700;">${cmEscapeHtml(boot.readMessage || 'لا توجد قراءات مسجلة لهذا العداد بالمنظومة الأساسية.')}</div>`;
+                    break;
+                }
+                const entries = Object.entries(mr).filter(([, v]) => v !== null && v !== '' && typeof v !== 'object').slice(0, 24);
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:flex; justify-content:flex-end;">
+                            <button type="button" id="btn-mr-pdf" style="background:#0284c7;color:#fff;padding:7px 14px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">🖨 تصدير قراءة العداد PDF</button>
+                        </div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+                            ${entries.map(([k, v]) => fieldBox(k, `<input type="text" value="${cmEscapeHtml(v)}" readonly style="${inpStyle} background:#f8fafc; font-weight:700;">`)).join('')}
+                        </div>
+                    </div>`;
+                document.getElementById('btn-mr-pdf')?.addEventListener('click', async () => {
+                    const resp = await fetch('http://127.0.0.1:5002/api/customer/report-pdf?type=meter-read-pdf', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(mr)
+                    });
+                    if (resp.ok) {
+                        const blob = await resp.blob();
+                        window.open(URL.createObjectURL(blob), '_blank');
+                    } else showToast('تعذر استخراج ملف PDF للقراءة', 'error');
+                });
+                break;
+            }
+
+            case 'init-charge-retrieval':
+            case 'init-charge-retrieval-no-card': {
+                const noCard = action === 'init-charge-retrieval-no-card';
+                titleEl.textContent = noCard ? 'استعادة الشحنة المبدئية بدون كارت' : 'استعادة الشحنة المبدئية (بالكارت)';
+                const chkMsg = boot.check?.message || '';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        ${chkMsg ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;padding:10px 14px;border-radius:8px;color:#1e40af;font-weight:700;">ℹ️ ${cmEscapeHtml(chkMsg)}</div>` : ''}
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                            ${fieldBox('قيمة الشحنة المبدئية', `<input type="text" value="${Number(liveCust.initialRechargeAmount ?? 0)} ج.م" readonly style="${inpStyle} background:#eef2f6; font-weight:700;">`)}
+                            ${fieldBox('السبب *', `<select id="op-icr-reason" style="${inpStyle} border:2px solid #0284c7;">${cmOptList(dd.reasons)}</select>`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-icr" style="background:#dc2626;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">${noCard ? 'استعادة الشحنة المبدئية بدون كارت ✓' : '💳 استعادة الشحنة المبدئية وكتابة الكارت ✓'}</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-icr')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-icr', 'جاري التنفيذ...', async () => {
+                    const reasonId = (document.getElementById('op-icr-reason') as HTMLSelectElement)?.value;
+                    if (!reasonId) { showToast('يرجى اختيار السبب', 'warning'); return; }
+                    const res = await cmPostActionExecute(action, { id: liveCust.id, meterNumber: liveCust.meterNumber, reasonId });
+                    if (!res?.success) { showToast(res?.message || 'تعذر تنفيذ الاستعادة', 'error'); return; }
+                    showToast(res?.message || 'تمت استعادة الشحنة المبدئية بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'undo-change-meter':
+            case 'undo-change-meter-no-card': {
+                const noCard = action === 'undo-change-meter-no-card';
+                titleEl.textContent = noCard ? 'إلغاء تغيير عداد بدون كارت' : 'إلغاء تغيير عداد (بالكارت)';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="background:#fffbeb;border:1px solid #fde68a;padding:12px;border-radius:8px;color:#92400e;font-weight:700;">
+                            ${noCard ? '📄 سيتم إلغاء عملية تغيير العداد من المنظومة بدون كارت.' : '💳 ضع كارت المشترك على القارئ ثم اضغط تأكيد لإلغاء تغيير العداد والكتابة على الكارت.'}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-ucm" style="background:#dc2626;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">تأكيد إلغاء تغيير العداد ✓</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-ucm')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-ucm', 'جاري التنفيذ...', async () => {
+                    const res = await cmPostActionExecute(action, { id: liveCust.id, meterNumber: liveCust.meterNumber });
+                    if (!res?.success) { showToast(res?.message || 'تعذر إلغاء تغيير العداد', 'error'); return; }
+                    showToast(res?.message || 'تم إلغاء تغيير العداد بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'change-meter': {
+                titleEl.textContent = 'تغيير عداد (نموذج الاستبدال الفعلي بالتطبيق الأساسي)';
+                const ci = boot.creditsAndInit || {};
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        ${boot.canProceed === false ? `<div style="background:#fef2f2;border:1px solid #fecaca;padding:10px;border-radius:8px;color:#b91c1c;font-weight:700;">⚠️ ${cmEscapeHtml(boot.statusMessage || 'لا يمكن تغيير العداد لهذا العميل')}</div>` : ''}
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                            ${fieldBox('رقم العداد الحالي', `<input type="text" value="${cmEscapeHtml(liveCust.meterNumber)}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                            ${fieldBox('نوع التنفيذ', `<select id="op-chm-same" style="${inpStyle}"><option value="2">عداد جديد</option><option value="1">على نفس العداد</option></select>`)}
+                            ${fieldBox('رقم الإذن *', `<input type="text" id="op-chm-perm" value="${cmEscapeHtml(liveCust.permissionNumber || '')}" style="${inpStyle} border:2px solid #0284c7;">`)}
+                            ${fieldBox('السبب *', `<select id="op-chm-reason" style="${inpStyle}">${cmOptList(dd.reasons)}</select>`)}
+                            ${fieldBox('شركة التوريد الجديدة *', `<select id="op-chm-comp" style="${inpStyle}">${cmOptList(dd.meterCompanies, liveCust.meterCompanyId)}</select>`)}
+                            ${fieldBox('الفاز (أحادي / ثلاثي)', `<select id="op-chm-phase" style="${inpStyle}">${cmOptList(dd.singleOrTriples, liveCust.meterSingleOrTrippleId)}</select>`)}
+                            ${fieldBox('طراز العداد *', `<select id="op-chm-meter" style="${inpStyle}"></select>`)}
+                            ${fieldBox('ضبط رقم العداد', `<select id="op-chm-cfg" style="${inpStyle}">${cmOptList(dd.meterNumberConfigures, 2)}</select>`)}
+                            ${fieldBox('رقم العداد الجديد (اختياري)', `<input type="text" id="op-chm-newm" style="${inpStyle}">`)}
+                            ${fieldBox('الفني القائم بالتركيب *', `<select id="op-chm-tech" style="${inpStyle}">${cmOptList(dd.technicians)}</select>`)}
+                            ${fieldBox('طريقة القدرة التعاقدية *', `<select id="op-chm-capm" style="${inpStyle}">${cmOptList(dd.capacityMethods, liveCust.initialCapacityMethodId)}</select>`)}
+                            ${fieldBox('القدرة التعاقدية *', `<input type="number" id="op-chm-cap" value="80" style="${inpStyle}">`)}
+                            ${fieldBox('قيمة الشحنة المبدئية (ج.م)', `<input type="number" id="op-chm-init" value="${Number(ci.initialRechargeAmount ?? liveCust.initialRechargeAmount ?? 0)}" style="${inpStyle}">`)}
+                            ${fieldBox('مديونية / فروق', `<input type="number" id="op-chm-debt" value="0" style="${inpStyle}">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-chm" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💳 اعتماد تغيير العداد والكتابة على الكارت</button>
+                        </div>
+                    </div>`;
+                const loadChmMeters = async () => {
+                    const compId = (document.getElementById('op-chm-comp') as HTMLSelectElement)?.value;
+                    const ph = (document.getElementById('op-chm-phase') as HTMLSelectElement)?.value;
+                    const list = await cmCascade('meters', { meterCompanyId: compId, singleOrTripple: ph });
+                    (document.getElementById('op-chm-meter') as HTMLSelectElement).innerHTML = cmOptList(list, liveCust.meterId);
+                };
+                document.getElementById('op-chm-comp')?.addEventListener('change', loadChmMeters);
+                document.getElementById('op-chm-phase')?.addEventListener('change', loadChmMeters);
+                loadChmMeters();
+
+                document.getElementById('btn-save-chm')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-chm', 'جاري الكتابة على الكارت...', async () => {
+                    const techcianId = (document.getElementById('op-chm-tech') as HTMLSelectElement)?.value;
+                    const meterId = (document.getElementById('op-chm-meter') as HTMLSelectElement)?.value;
+                    const permissionNumber = (document.getElementById('op-chm-perm') as HTMLInputElement)?.value?.trim();
+                    if (!techcianId || !meterId || !permissionNumber) { showToast('يرجى تحديد الفني وطراز العداد ورقم الإذن', 'warning'); return; }
+                    const res = await cmPostActionExecute('change-meter', {
+                        id: liveCust.id,
+                        onSameMeter: Number((document.getElementById('op-chm-same') as HTMLSelectElement)?.value || 2),
+                        permissionNumber,
+                        reasonId: (document.getElementById('op-chm-reason') as HTMLSelectElement)?.value || null,
+                        meterCompanyId: (document.getElementById('op-chm-comp') as HTMLSelectElement)?.value,
+                        meterId,
+                        meterNumberConfigre: Number((document.getElementById('op-chm-cfg') as HTMLSelectElement)?.value || 2),
+                        meterNumber: (document.getElementById('op-chm-newm') as HTMLInputElement)?.value?.trim() || null,
+                        techcianId,
+                        initialCapacityMethodId: Number((document.getElementById('op-chm-capm') as HTMLSelectElement)?.value || 0),
+                        initialCapacity: Number((document.getElementById('op-chm-cap') as HTMLInputElement)?.value || 80),
+                        initialRechargeAmount: Number((document.getElementById('op-chm-init') as HTMLInputElement)?.value || 0),
+                        debtAmount: Number((document.getElementById('op-chm-debt') as HTMLInputElement)?.value || 0)
+                    });
+                    if (!res?.success) { showToast(res?.message || 'تعذر تغيير العداد', 'error'); return; }
+                    showToast(res?.message || 'تم تغيير العداد والكتابة على الكارت بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            case 'transfer-charge': {
+                titleEl.textContent = 'سحب وتحويل الشحنة';
+                const chkMsg = boot.check?.message || '';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        ${chkMsg ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;padding:10px;border-radius:8px;color:#1e40af;font-weight:700;">ℹ️ ${cmEscapeHtml(chkMsg)}</div>` : ''}
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                            ${fieldBox('نوع العملية *', `<select id="op-tc-type" style="${inpStyle}"><option value="1">سحب الشحنة على النظام</option><option value="2">تحويل الشحنة لمشترك آخر</option></select>`)}
+                            ${fieldBox('إجمالي المدفوع (ج.م) *', `<input type="number" id="op-tc-paid" value="${Number(boot.check?.data?.chargeValue ?? 0)}" style="${inpStyle}">`)}
+                            ${fieldBox('صافي الشحنة (ج.م) *', `<input type="number" id="op-tc-net" value="${Number(boot.check?.data?.netPrice ?? boot.check?.data?.chargeValue ?? 0)}" style="${inpStyle}">`)}
+                            ${fieldBox('رقم الهاتف *', `<input type="text" id="op-tc-phone" value="${cmEscapeHtml(liveCust.phoneNumber)}" style="${inpStyle}">`)}
+                            ${fieldBox('الرقم القومي (14 رقم) *', `<input type="text" id="op-tc-nid" maxlength="14" value="${cmEscapeHtml(liveCust.nationalId || liveCust.identityNumber)}" style="${inpStyle}">`)}
+                            ${fieldBox('كود / رقم عداد المشترك المحول إليه (عند التحويل)', `<input type="text" id="op-tc-targetq" placeholder="ابحث عن المشترك المستلم..." style="${inpStyle}">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-save-tc" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💳 تنفيذ سحب/تحويل الشحنة</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-save-tc')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-tc', 'جاري التنفيذ...', async () => {
+                    const transferType = Number((document.getElementById('op-tc-type') as HTMLSelectElement)?.value || 1);
+                    let transferCustomerId = '';
+                    if (transferType === 2) {
+                        const tq = (document.getElementById('op-tc-targetq') as HTMLInputElement)?.value?.trim();
+                        if (!tq) { showToast('يرجى إدخال كود أو رقم عداد المشترك المحول إليه', 'warning'); return; }
+                        const fRes = await fetch(`http://127.0.0.1:5002/api/customer/search?q=${encodeURIComponent(tq)}`).then(r => r.json()).catch(() => null);
+                        transferCustomerId = fRes?.customer?.id || '';
+                        if (!transferCustomerId) { showToast('لم يتم العثور على المشترك المحول إليه', 'error'); return; }
+                    }
+                    const res = await cmPostActionExecute('transfer-charge', {
+                        id: liveCust.id,
+                        transferType,
+                        transferCustomerId: transferCustomerId || null,
+                        paidAmount: Number((document.getElementById('op-tc-paid') as HTMLInputElement)?.value || 0),
+                        netPrice: Number((document.getElementById('op-tc-net') as HTMLInputElement)?.value || 0),
+                        phoneNumber: (document.getElementById('op-tc-phone') as HTMLInputElement)?.value?.trim(),
+                        nationalId: (document.getElementById('op-tc-nid') as HTMLInputElement)?.value?.trim()
+                    });
+                    if (!res?.success) { showToast(res?.message || 'تعذر تنفيذ السحب/التحويل', 'error'); return; }
+                    showToast(res?.message || 'تم تنفيذ سحب/تحويل الشحنة بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
+            default:
+                setError('الإجراء المطلوب غير معرف: ' + action);
+                break;
+        }
+    };
+
+    interface CmGearItem {
+        action: string;
+        label: string;
+        visible: boolean;
+        disabled?: boolean;
+        accent?: boolean;
+        icon: string;
+    }
+
+    const buildCustomerGearMenuItems = (cust: any): CmGearItem[] => {
+        const sNum = (() => {
+            const raw = cust.statusCode ?? cust.status;
+            if (raw !== undefined && raw !== null && !isNaN(Number(raw)) && String(raw).trim() !== '') return Number(raw);
+            const map: Record<string, number> = {
+                'متعاقد': 1, 'مهيأ': 2, 'عداد مسروق': 3, 'شحن موقوف': 4, 'تم التصفية': 5, 'اشتراك منتهي': 6, 'مركب': 12
+            };
+            return map[String(raw || '').trim()] || 2;
+        })();
+
+        const isContracted = sNum === 1;
+        const isActive = sNum === 2 || sNum === 11 || sNum === 12;
+        const isStolen = sNum === 3;
+        const isStopCharge = sNum === 4 || Boolean(cust.isChargeStop);
+        const isBlocked = sNum === 5 || cust.isActive === false;
+        const isChangePerm = sNum === 9;
+        const isChangeMeter = sNum === 10;
+        const isCustActiveFlag = cust.isActive !== false;
+        const hasInst = Boolean(cust.installationDate);
+        const hasCharge = Boolean(cust.hasCharge);
+        const hasInit = Boolean(cust.hasInitialCharge);
+        const hasMeter = Boolean(cust.meterId || cust.meterNumber);
+        const isConstr = Number(cust.subscribtionTypeId) === 72;
+        const canTempCody = !isBlocked && [50, 319, 410, 411, 163, 56].includes(Number(cust.subscribtionTypeId));
+        const monDisabled = cust.canDoActionResOfMonitoring === false;
+
+        const icDoc = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+        const icCard = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
+        const icEdit = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+        const icWrench = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>';
+        const icAlert = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+
+        // Exact 47 Primary App Gear Menu Items (yp slots 6..52)
+        return [
+            { action: 'edit-main-data', label: 'تعديل البيانات الأساسية', visible: true, icon: icEdit },
+            { action: 'cancel-charge-card', label: 'الغاء الشحنة', visible: isActive && !isStolen && !isStopCharge && hasCharge, disabled: monDisabled, icon: icCard },
+            { action: 'cancel-charge-nocard', label: 'الغاء الشحنة بدون كارت', visible: isActive && !isStolen && !isStopCharge && hasCharge, disabled: monDisabled, icon: icDoc },
+            { action: 'transfer-charge', label: 'سحب و تحويل الشحنة', visible: isActive && !isStolen && !isStopCharge && hasCharge, disabled: monDisabled, icon: icCard },
+            { action: 'update-subscription-duration', label: 'تعديل فترة الاشتراك', visible: isConstr, disabled: monDisabled, icon: icEdit },
+            { action: 'init-charge-retrieval', label: 'استعادة الشحنة المبدئية', visible: isActive && !isStolen && hasInit && !hasCharge, disabled: monDisabled, icon: icCard },
+            { action: 'init-charge-retrieval-no-card', label: 'استعادة الشحنة المبدئية بدون كارت', visible: isActive && !isStolen && hasInit && !hasCharge, disabled: monDisabled, icon: icDoc },
+            { action: 'change-meter-number', label: 'تغيير رقم العداد', visible: isActive || isChangeMeter || isBlocked, disabled: monDisabled, icon: icEdit },
+            { action: 'add-installation-date', label: 'اضافة تاريخ التركيب', visible: (isActive || isChangeMeter) && !hasInst, disabled: monDisabled, icon: icEdit },
+            { action: 'change-init-charge', label: 'تغيير قيمة الشحنة المبدئية', visible: isContracted, disabled: monDisabled, icon: icEdit },
+            { action: 'customer-debts', label: 'ديون', visible: true, icon: icDoc },
+            { action: 'credits', label: 'دفعات', visible: !isContracted && !isStolen && !isBlocked && hasInst, icon: icDoc },
+            { action: 'activate-charge', label: 'تفعيل الشحن', visible: isStopCharge, disabled: monDisabled, icon: icCard },
+            { action: 'stop-charge', label: 'ايقاف الشحن', visible: !cust.isChargeStop && !isBlocked, disabled: monDisabled, icon: icAlert },
+            { action: 'cleaning-exception', label: 'إستثناء من رسوم النظافة', visible: !isStolen && !isBlocked, disabled: monDisabled, icon: icEdit },
+            { action: 'cleaning-fee-details', label: 'تفاصيل رسوم النظافة', visible: true, icon: icDoc },
+            { action: 'replace-card-charge', label: 'كارت بديل بشحن', visible: !isContracted && !isStolen && !isBlocked && hasInst, icon: icCard },
+            { action: 'replace-card-no-charge', label: 'كارت بديل بدون شحن', visible: !isContracted && !isStolen && !isBlocked && hasInst, icon: icCard },
+            { action: 'issue-initial-card', label: 'كارت الشحنة المبدئية (اصدار كارت المشترك)', visible: isContracted || (isActive && !hasInit), accent: true, icon: icCard },
+            { action: 'print-contract', label: 'ايصال التعاقد (طباعة العقد)', visible: isContracted, icon: icDoc },
+            { action: 'print-init-charge-receipt', label: 'ايصال الشحنة المبدائية', visible: isContracted || isActive, icon: icDoc },
+            { action: 'print-exchange-order', label: 'اذونات الصرف', visible: isContracted, disabled: monDisabled, icon: icDoc },
+            { action: 'print-meter-permission', label: 'طباعة اذن الغيار', visible: isChangePerm, disabled: monDisabled, icon: icDoc },
+            { action: 'change-meter', label: 'تغيير عداد', visible: !isBlocked && (isActive || isChangePerm || isStolen), disabled: monDisabled, icon: icWrench },
+            { action: 'undo-change-meter', label: 'إلغاء تغيير عداد', visible: !isBlocked && isChangeMeter, disabled: monDisabled, icon: icCard },
+            { action: 'undo-change-meter-no-card', label: 'إلغاء تغيير عداد بدون كارت', visible: !isBlocked && isChangeMeter, disabled: monDisabled, icon: icDoc },
+            { action: 'update-activity', label: 'تعديل النشاط', visible: !isBlocked && !isContracted, disabled: monDisabled, icon: icEdit },
+            { action: 'cody-template', label: 'نموذج بيانات عداد كودي مؤقت', visible: canTempCody, icon: icDoc },
+            { action: 'update-meter-sequence', label: 'تحديث مسلسل عداد', visible: isActive && hasInst, disabled: monDisabled, icon: icWrench },
+            { action: 'stolen-meter', label: 'عداد مسروق', visible: !isStolen && !isBlocked && !isContracted && hasInst, disabled: monDisabled, icon: icAlert },
+            { action: 'return-stolen-meter', label: 'استرجاع عداد مسروق', visible: isStolen, disabled: monDisabled, icon: icAlert },
+            { action: 'move-customer', label: 'نقل المشترك', visible: !isBlocked && !isStolen, disabled: monDisabled, icon: icEdit },
+            { action: 'meter-check-result', label: 'تسجيل نتيجة المرور', visible: !isContracted && !isStolen && !isBlocked && hasInst, disabled: monDisabled, icon: icDoc },
+            { action: 'customer-abuses', label: 'تلاعبات', visible: !isContracted && !isStolen, disabled: monDisabled, icon: icAlert },
+            { action: 'customer-liquidation', label: 'تصفية', visible: isCustActiveFlag && !isStolen && !isBlocked, disabled: monDisabled, icon: icAlert },
+            { action: 'account-statement', label: 'كشف حساب', visible: true, icon: icDoc },
+            { action: 'assignment', label: 'تنازل', visible: isActive && hasInst, disabled: monDisabled, icon: icEdit },
+            { action: 'admin-cert', label: 'شهادة إدارية', visible: true, disabled: monDisabled, icon: icDoc },
+            { action: 'consumption-cert', label: 'شهادة إستهلاك', visible: true, disabled: monDisabled, icon: icDoc },
+            { action: 'recovery', label: 'استرجاع', visible: !isCustActiveFlag && isBlocked, icon: icEdit },
+            { action: 'edit-change-permission', label: 'تعديل اذونات الغيار', visible: isActive, disabled: monDisabled, icon: icEdit },
+            { action: 'add-change-permission', label: 'اذن غيار لعداد جديد', visible: isActive && hasCharge, disabled: monDisabled, icon: icEdit },
+            { action: 'print-last-charge-receipt', label: 'اخر ايصال الشحن', visible: isActive && hasCharge, icon: icDoc },
+            { action: 'print-thermal-receipt', label: 'اخر ايصال شحن حراري', visible: isActive && hasCharge, icon: icDoc },
+            { action: 'increase-capacity', label: 'زيادة القدرة التعاقدية', visible: (isActive || isContracted) && hasMeter, disabled: monDisabled, icon: icWrench },
+            { action: 'meter-read', label: 'قراءات عداد', visible: hasMeter, disabled: monDisabled, icon: icDoc },
+            { action: 'meter-movements', label: 'حركات عداد', visible: !isContracted, icon: icDoc }
+        ];
+    };
 
     const renderCustomersTable = () => {
-
         const tbody = document.getElementById('cm-table-tbody');
-
         const totalCountEl = document.getElementById('cm-total-count');
-
         const curPageEl = document.getElementById('cm-current-page');
-
         const totalPagesEl = document.getElementById('cm-total-pages');
 
-
-
         const totalPages = Math.max(1, Math.ceil(customerState.total / customerState.pageSize));
-
         if (totalCountEl) totalCountEl.textContent = String(customerState.total);
-
         if (curPageEl) curPageEl.textContent = String(customerState.page);
-
         if (totalPagesEl) totalPagesEl.textContent = String(Math.min(customerState.total, customerState.page * customerState.pageSize));
-
-
 
         if (!tbody) return;
 
-
-
         if (customerState.items.length === 0) {
-
             tbody.innerHTML = `
-
                 <tr>
-
                     <td colspan="11" style="padding: 2.5rem; text-align: center; color: #64748b;">
-
                         لا توجد نتائج مطابقة لمعايير البحث في منظومة المشتركين.
-
                     </td>
-
                 </tr>
-
             `;
-
             return;
-
         }
 
-
-
         const rowsHtml = customerState.items.map((cust, idx) => {
-
             const meterNum = String(cust.meterNumber || cust.meterChassisNumber || cust.codeNumber || '-').trim();
-
             const custCode = String(cust.code || cust.customerCode || cust.subscriptionCode || '-').trim();
-
             const custName = String(cust.name || cust.customerName || cust.subscriberName || '-').trim();
-
             const address = String(cust.address || cust.subscriberAddress || '-').trim();
-
             const accRef = String(cust.accountNumberReferenceCustomer || cust.accountRefrence || cust.accountReference || '-').trim();
-
-            const sector = cust.sectorName || cust.sector || 'المنيا شمال';
-
-            const pubAdmin = cust.publicAdministrationName || cust.administration || 'بنى مزار شرق';
-
-            const subAdmin = cust.subAdministrationName || cust.subAdmin || 'بنى مزار شرق';
-
-            const region = cust.regionName || cust.region || 'بنى مزار شرق10';
-
+            const sector = cust.sectorName || cust.sector || '-';
+            const pubAdmin = cust.publicAdministrationName || cust.administration || '-';
+            const subAdmin = cust.subAdministrationName || cust.subAdmin || '-';
+            const region = cust.regionName || cust.region || '-';
             const rawStatus = cust.statusCode !== undefined ? cust.statusCode : (cust.status ?? 'مركب');
             const stInfo = getCustomerStatusLabel(rawStatus, cust.installationDate);
-            const statusText = stInfo.text;
-            const statusBg = stInfo.bg;
-            const statusColor = stInfo.color;
-            const statusBorder = stInfo.border;
+
+            const gearItems = buildCustomerGearMenuItems(cust);
+            const gearItemsHtml = gearItems.map(gi => `
+                <a href="#" class="cm-act-item${gi.visible ? '' : ' cm-act-hidden-by-state'}" data-action="${gi.action}" data-cust-idx="${idx}" data-visible="${gi.visible ? '1' : '0'}" data-disabled="${gi.disabled ? '1' : '0'}" style="display:${gi.visible ? 'flex' : 'none'};${gi.disabled ? 'opacity:0.55;' : ''}">
+                    ${gi.icon}
+                    <span style="${gi.accent ? 'color:#0369a1;font-weight:700;' : ''}">${cmEscapeHtml(gi.label)}</span>
+                </a>
+            `).join('');
 
             return `
-
                 <tr class="cm-table-row" data-cust-idx="${idx}" style="border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: background 0.15s; font-size: 0.88rem;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'" title="انقر مرتين لعرض التفاصيل الكاملة للمشترك">
-
-                    <td style="padding: 10px; font-family: monospace; font-weight: bold; color: #0284c7;">${custCode}</td>
-
-                    <td style="padding: 10px; font-weight: 600; color: #0f172a;">${custName}</td>
-
-                    <td style="padding: 10px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${address}">${address}</td>
-
-                    <td style="padding: 10px; font-family: monospace; font-size: 0.85rem; color: #475569;">${accRef}</td>
-
-                    <td style="padding: 10px; font-family: monospace; font-weight: bold; color: #0f172a;">${meterNum}</td>
-
-                    <td style="padding: 10px;">${sector}</td>
-
-                    <td style="padding: 10px;">${pubAdmin}</td>
-
-                    <td style="padding: 10px;">${subAdmin}</td>
-
-                    <td style="padding: 10px;">${region}</td>
-
+                    <td style="padding: 10px; font-family: monospace; font-weight: bold; color: #0284c7;">${cmEscapeHtml(custCode)}</td>
+                    <td style="padding: 10px; font-weight: 600; color: #0f172a;">${cmEscapeHtml(custName)}</td>
+                    <td style="padding: 10px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${cmEscapeHtml(address)}">${cmEscapeHtml(address)}</td>
+                    <td style="padding: 10px; font-family: monospace; font-size: 0.85rem; color: #475569;">${cmEscapeHtml(accRef)}</td>
+                    <td style="padding: 10px; font-family: monospace; font-weight: bold; color: #0f172a;">${cmEscapeHtml(meterNum)}</td>
+                    <td style="padding: 10px;">${cmEscapeHtml(sector)}</td>
+                    <td style="padding: 10px;">${cmEscapeHtml(pubAdmin)}</td>
+                    <td style="padding: 10px;">${cmEscapeHtml(subAdmin)}</td>
+                    <td style="padding: 10px;">${cmEscapeHtml(region)}</td>
                     <td style="padding: 10px; text-align: center;">
-
-                        <span style="display: inline-block; padding: 3px 10px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; background: ${statusBg}; color: ${statusColor}; border: 1px solid ${statusBorder};">
-
-                            ${statusText}
-
+                        <span style="display: inline-block; padding: 3px 10px; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; background: ${stInfo.bg}; color: ${stInfo.color}; border: 1px solid ${stInfo.border};">
+                            ${cmEscapeHtml(stInfo.text)}
                         </span>
-
                     </td>
-
                     <td style="padding: 10px; text-align: center; white-space: nowrap;">
-
                         <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: center; position: relative;">
-
-                            <!-- Blue Gear Button [ ⚙ ] matching frame_001s -->
-
                             <div class="dropdown-wrapper" style="position: relative; display: inline-block; overflow: visible;">
-                                <button type="button" class="cm-actions-menu-btn" data-cust-idx="${idx}" title="خيارات المشترك" style="background: #0284c7; color: #ffffff; border: none; width: 34px; height: 34px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 4px rgba(2,132,199,0.2);">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0 2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                                <button type="button" class="cm-actions-menu-btn" data-cust-idx="${idx}" title="خيارات وإجراءات المشترك (47 إجراء)" style="background: #0284c7; color: #ffffff; border: none; width: 34px; height: 34px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 4px rgba(2,132,199,0.2);">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                                 </button>
-
-                                <!-- Authentic Gear Dropdown Menu -->
-                                <div class="cm-actions-popup" id="cm-actions-popup-${idx}" style="display: none; position: absolute; left: 0; top: 100%; width: 225px; max-height: 380px; overflow-y: auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06); z-index: 999999; text-align: right; padding: 4px 0; direction: rtl;">
-                                    <a href="#" class="cm-act-item" data-action="issue-initial-card" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><path d="M12 15h4"/></svg>
-                                        <span style="color:#0369a1; font-weight:700;">كارت الشحنة المبدئية</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="print-contract" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                                        <span>طباعة العقد</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="print-exchange-order" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="8" y1="13" x2="16" y2="13"/></svg>
-                                        <span>اذون صرف العدادات</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="replace-card-charge" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                                        <span>كارت بديل بشحن</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="replace-card-no-charge" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg>
-                                        <span>كارت بديل بدون شحن</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="print-init-charge-receipt" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                                        <span>ايصال الشحنة المبدائية</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="change-meter" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="18" y1="8" x2="23" y2="13"/><line x1="23" y1="8" x2="18" y2="13"/></svg>
-                                        <span>تغيير عداد</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="update-meter-sequence" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-                                        <span>تحديث مسلسل عداد</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="meter-check-result" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-                                        <span>تسجيل نتيجة المرور</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="customer-abuses" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-                                        <span>تلاعبات</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="customer-liquidation" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="18" y1="8" x2="22" y2="12"/><line x1="22" y1="8" x2="18" y2="12"/></svg>
-                                        <span>تصفية</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="account-statement" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                                        <span>كشف حساب</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="assignment" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                        <span>تنازل</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="admin-cert" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
-                                        <span>شهادة إدارية</span>
-                                    </a>
-                                    <a href="#" class="cm-act-item" data-action="consumption-cert" data-cust-idx="${idx}">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
-                                        <span>شهادة إستهلاك</span>
-                                    </a>
+                                <div class="cm-actions-popup" id="cm-actions-popup-${idx}" style="display: none; position: absolute; left: 0; top: 100%; width: 260px; max-height: 410px; overflow-y: auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 12px 28px -5px rgba(0,0,0,0.22); z-index: 999999; text-align: right; padding: 0 0 4px 0; direction: rtl;">
+                                    <div style="position:sticky; top:0; background:#f8fafc; padding:6px 8px; border-bottom:1px solid #e2e8f0; z-index:2; display:flex; gap:4px; align-items:center;" onclick="event.stopPropagation()">
+                                        <input type="text" class="cm-act-search-input" placeholder="ابحث في الإجراءات..." style="flex:1; padding:4px 8px; font-size:0.78rem; border:1px solid #cbd5e1; border-radius:4px; min-width:0;">
+                                        <button type="button" class="cm-act-toggle-all" data-showing-all="0" title="عرض جميع الـ 47 إجراءً أو المتاح لحالة المشترك فقط" style="padding:4px 7px; font-size:0.72rem; font-weight:700; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; border-radius:4px; cursor:pointer; white-space:nowrap;">الكل</button>
+                                    </div>
+                                    ${gearItemsHtml}
                                 </div>
                             </div>
-
-                            <!-- Teal Charge Button [ شحن ] matching frame_001s -->
                             <button type="button" class="btn btn-sm cm-charge-btn" data-cust-idx="${idx}" title="شحن كارت العداد" style="background: #14b8a6; color: #ffffff; padding: 6px 14px; font-size: 0.85rem; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 4px rgba(20,184,166,0.25);">
                                 <span>شحن</span>
                             </button>
@@ -38806,96 +37677,51 @@ const handlePrintJudicialControlDetails = () => {
             `;
         }).join('');
 
-        // Provide ample downward expansion so popup menu is 100% visible even with 1 result
         const spacerRow = (customerState.items.length > 0 && customerState.items.length <= 2) ? `
-            <tr style="height: 280px; background: transparent !important; border: none !important; pointer-events: none;">
+            <tr style="height: 300px; background: transparent !important; border: none !important; pointer-events: none;">
                 <td colspan="11" style="border: none !important; background: transparent !important;"></td>
-            </tr>
-        ` : '';
+            </tr>` : '';
 
         tbody.innerHTML = rowsHtml + spacerRow;
 
-
-
-        // Apply Item Hover Styles dynamically
-
         document.querySelectorAll('.cm-act-item').forEach(el => {
-
             const h = el as HTMLElement;
-
-            h.style.display = 'flex';
-
             h.style.alignItems = 'center';
-
             h.style.gap = '8px';
-
             h.style.padding = '7px 12px';
-
             h.style.fontSize = '0.82rem';
-
             h.style.color = '#334155';
-
             h.style.textDecoration = 'none';
-
             h.style.borderBottom = '1px solid #f8fafc';
-
             h.onmouseover = () => { h.style.background = '#f1f5f9'; h.style.color = '#0284c7'; const s = h.querySelector('svg'); if (s) s.style.stroke = '#0284c7'; };
-
-            h.onmouseout = () => { h.style.background = '#ffffff'; h.style.color = '#334155'; const s = h.querySelector('svg'); if (s) s.style.stroke = '#64748b'; };
-
+            h.onmouseout = () => { h.style.background = '#ffffff'; h.style.color = '#334155'; const s = h.querySelector('svg'); if (s) s.style.stroke = 'currentColor'; };
         });
-
-
-
-        // Bind Charge Buttons
 
         tbody.querySelectorAll('.cm-charge-btn').forEach(btn => {
-
             btn.addEventListener('click', () => {
-
                 const idx = Number(btn.getAttribute('data-cust-idx'));
-
                 const customer = customerState.items[idx];
-
                 if (customer) {
-
                     const chargingLink = document.querySelector('.sidebar-nav .nav-link[data-target="charging-card"]') as HTMLElement | null;
-
                     if (chargingLink) chargingLink.click();
-
                     setTimeout(() => renderChargingCardSection(customer.id), 200);
-
                 }
-
             });
-
         });
 
-
-
-        // Bind Actions Menu Toggles
-
         tbody.querySelectorAll('.cm-actions-menu-btn').forEach(btn => {
-
             btn.addEventListener('click', (e) => {
-
                 e.stopPropagation();
-
                 const idx = btn.getAttribute('data-cust-idx');
-
                 const popup = document.getElementById(`cm-actions-popup-${idx}`);
-
                 const isVisible = popup?.style.display === 'block';
-
                 document.querySelectorAll('.cm-actions-popup').forEach(p => (p as HTMLElement).style.display = 'none');
 
                 if (popup && !isVisible) {
                     popup.style.display = 'block';
-
-                    // Smart auto-flip & positioning
                     const btnRect = (btn as HTMLElement).getBoundingClientRect();
                     const spaceBelow = window.innerHeight - btnRect.bottom;
-                    if (spaceBelow < 320 && btnRect.top > 320) {
+                    if (spaceBelow < 340 && btnRect.top > 340) {
                         popup.style.top = 'auto';
                         popup.style.bottom = '100%';
                         popup.style.marginTop = '0';
@@ -38908,7 +37734,6 @@ const handlePrintJudicialControlDetails = () => {
                     }
                     popup.style.left = '0';
                     popup.style.zIndex = '999999';
-
                     const inp = popup.querySelector('.cm-act-search-input') as HTMLInputElement | null;
                     if (inp) {
                         inp.value = '';
@@ -38916,111 +37741,109 @@ const handlePrintJudicialControlDetails = () => {
                     }
                 }
             });
-
         });
 
-
-
-        // Filter / Search inside action popup
+        const applyPopupFilter = (popup: Element) => {
+            const inp = popup.querySelector('.cm-act-search-input') as HTMLInputElement | null;
+            const toggleBtn = popup.querySelector('.cm-act-toggle-all') as HTMLButtonElement | null;
+            const q = (inp?.value || '').trim().toLowerCase();
+            const showAll = toggleBtn?.getAttribute('data-showing-all') === '1' || q.length > 0;
+            popup.querySelectorAll('.cm-act-item').forEach(item => {
+                const h = item as HTMLElement;
+                const txt = (h.textContent || '').toLowerCase();
+                const stateOk = showAll || h.getAttribute('data-visible') === '1';
+                h.style.display = (stateOk && txt.includes(q)) ? 'flex' : 'none';
+            });
+        };
 
         tbody.querySelectorAll('.cm-act-search-input').forEach(inp => {
-
-            inp.addEventListener('input', (e) => {
-
-                const q = (inp as HTMLInputElement).value.trim().toLowerCase();
-
+            inp.addEventListener('click', (e) => e.stopPropagation());
+            inp.addEventListener('input', () => {
                 const popup = (inp as HTMLElement).closest('.cm-actions-popup');
-
-                if (!popup) return;
-
-                popup.querySelectorAll('.cm-act-item').forEach(item => {
-
-                    const txt = (item.textContent || '').toLowerCase();
-
-                    (item as HTMLElement).style.display = txt.includes(q) ? 'flex' : 'none';
-
-                });
-
+                if (popup) applyPopupFilter(popup);
             });
-
         });
 
-
-
-        // Bind All 46 Action Menu Items to Dedicated MEEDCO Modals
+        tbody.querySelectorAll('.cm-act-toggle-all').forEach(tbtn => {
+            tbtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const b = tbtn as HTMLButtonElement;
+                const cur = b.getAttribute('data-showing-all') === '1';
+                b.setAttribute('data-showing-all', cur ? '0' : '1');
+                b.textContent = cur ? 'الكل' : 'المتاح';
+                const popup = b.closest('.cm-actions-popup');
+                if (popup) applyPopupFilter(popup);
+            });
+        });
 
         tbody.querySelectorAll('.cm-act-item').forEach(item => {
-
             item.addEventListener('click', (e) => {
-
                 e.preventDefault();
-
                 e.stopPropagation();
-
                 const action = item.getAttribute('data-action') || '';
-
                 const idx = Number(item.getAttribute('data-cust-idx'));
-
                 const customer = customerState.items[idx];
-
                 document.querySelectorAll('.cm-actions-popup').forEach(p => (p as HTMLElement).style.display = 'none');
+                if (!customer || !action) return;
 
+                if (item.getAttribute('data-disabled') === '1') {
+                    showToast('صلاحية المتابعة تمنع تنفيذ هذا الإجراء لهذا المشترك حالياً.', 'warning');
+                    return;
+                }
 
-
-                if (customer && action) {
-                    if (action === 'issue-initial-card') {
+                const qVal = customer.meterNumber || customer.code || customer.id;
+                switch (action) {
+                    case 'issue-initial-card': {
                         const openFn = (window as any).__openIssueInitialCardModal;
                         if (typeof openFn === 'function') openFn(customer.id, customer);
                         return;
                     }
-                    if (action === 'print-contract') {
-                        window.open(`http://127.0.0.1:5002/api/customer/contract-pdf?id=${encodeURIComponent(customer.id)}`, '_blank');
+                    case 'print-contract':
+                        cmOpenPdfReport('contract', customer.id);
+                        return;
+                    case 'print-init-charge-receipt':
+                        cmOpenPdfReport('initial-charge', customer.id);
+                        return;
+                    case 'print-exchange-order': {
+                        const fn = (window as any).__openExchangeOrderPdf;
+                        if (typeof fn === 'function') fn(customer.id);
+                        else cmOpenPdfReport('exchange-order', customer.id);
                         return;
                     }
-                    if (action === 'print-exchange-order') {
-                        const openExchangeFn = (window as any).__openExchangeOrderPdf;
-                        if (typeof openExchangeFn === 'function') openExchangeFn(customer.id);
+                    case 'print-meter-permission':
+                        cmOpenPdfReport('change-permission', customer.id);
                         return;
-                    }
-
-                    if (action === 'meter-movements') {
-                        const mmLink = document.querySelector('.sidebar-nav .nav-link[data-target="meter-movements"]') as HTMLElement | null;
-                        if (mmLink) {
-                            mmLink.click();
-                            setTimeout(() => {
-                                renderMeterMovementsSection(customer.meterNumber || customer.code);
-                            }, 200);
-                            return;
-                        }
-                    }
-
-                    if (action === 'account-statement') {
-                        document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(l => l.classList.remove('active'));
-                        document.querySelector('.sidebar-nav .nav-link[data-target="account-statement"]')?.classList.add('active');
-                        document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
-                        const astatSec = document.getElementById('account-statement');
-                        if (astatSec) {
-                            astatSec.classList.add('active');
-                            (astatSec as HTMLElement).style.removeProperty('display');
-                        }
-                        renderAccountStatementSection(customer.meterNumber || customer.code);
+                    case 'print-last-charge-receipt':
+                        window.open(`http://127.0.0.1:5002/api/customer/receipt-pdf?customerId=${encodeURIComponent(customer.id)}&isThermal=false`, '_blank');
                         return;
-                    }
-
-
-
-                    openCustomerOperationModal(action, customer);
-
-
+                    case 'print-thermal-receipt':
+                        window.open(`http://127.0.0.1:5002/api/customer/receipt-pdf?customerId=${encodeURIComponent(customer.id)}&isThermal=true`, '_blank');
+                        return;
+                    case 'replace-card-charge':
+                        cmNavigateSectionWithCustomer('new-card-with-charge', () => setTimeout(() => renderNewCardWithChargeSection(qVal), 100));
+                        return;
+                    case 'replace-card-no-charge':
+                        cmNavigateSectionWithCustomer('new-card-no-charge', () => setTimeout(() => renderNewCardNoChargeSection(qVal), 100));
+                        return;
+                    case 'cancel-charge-card':
+                        cmNavigateSectionWithCustomer('cancel-charge-with-card', () => setTimeout(() => renderCancelChargeWithCardSection(qVal), 100));
+                        return;
+                    case 'cancel-charge-nocard':
+                        cmNavigateSectionWithCustomer('cancel-charge-without-card', () => setTimeout(() => renderCancelChargeWithoutCardSection(qVal), 100));
+                        return;
+                    case 'meter-movements':
+                        cmNavigateSectionWithCustomer('meter-movements', () => setTimeout(() => renderMeterMovementsSection(customer.meterNumber || customer.code), 150));
+                        return;
+                    case 'account-statement':
+                        cmNavigateSectionWithCustomer('account-statement', () => renderAccountStatementSection(customer.meterNumber || customer.code));
+                        return;
+                    default:
+                        openCustomerOperationModal(action, customer);
+                        return;
                 }
-
             });
-
         });
 
-
-
-        // Bind Row Double Click to Open Full Customer Details Modal
         tbody.querySelectorAll('.cm-table-row').forEach(tr => {
             tr.addEventListener('dblclick', () => {
                 const idx = Number(tr.getAttribute('data-cust-idx'));
@@ -39029,21 +37852,12 @@ const handlePrintJudicialControlDetails = () => {
             });
         });
 
-        // Close dropdown when clicking outside
-
         document.addEventListener('click', () => {
-
             document.querySelectorAll('.cm-actions-popup').forEach(p => (p as HTMLElement).style.display = 'none');
-
         }, { once: true });
 
-
-
         renderPaginatorPageButtons(totalPages);
-
     };
-
-
 
     const renderPaginatorPageButtons = (totalPages: number) => {
 

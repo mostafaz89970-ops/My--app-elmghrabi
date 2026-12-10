@@ -744,6 +744,51 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            // 7.8 Unified Customer Action PDFs (طباعة إذن غيار / شهادة إدارية / استهلاك / كودي / قراءة عداد)
+            if (pathname === '/api/customer/report-pdf') {
+                const body = req.method === 'POST' ? await getBody() : {};
+                const reportType = url.searchParams.get('type') || body.type || '';
+                const targetId = url.searchParams.get('id') || body.id || body.customerId || '';
+                const extra = Object.assign({}, Object.fromEntries(url.searchParams.entries()), body || {});
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getCustomerReportPdfLive(reportType, targetId, extra);
+                if (result && result.success && result.buffer) {
+                    res.writeHead(200, {
+                        'Content-Type': 'application/pdf',
+                        'Content-Disposition': 'inline; filename="' + encodeURIComponent(reportType || 'report') + '.pdf"',
+                        'Content-Length': result.buffer.length,
+                        'Access-Control-Allow-Origin': '*'
+                    });
+                    res.end(result.buffer);
+                    return;
+                }
+                res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+                res.end(JSON.stringify(result || { success: false, message: 'تعذر استخراج ملف PDF المطلوب من المنظومة' }));
+                return;
+            }
+
+            // 7.9 Unified Customer Gear Action Bootstrap & Execution
+            if (pathname === '/api/customer/action-bootstrap') {
+                const body = req.method === 'POST' ? await getBody() : {};
+                const action = url.searchParams.get('action') || body.action || '';
+                const targetId = url.searchParams.get('id') || url.searchParams.get('customerId') || body.id || body.customerId || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getCustomerActionBootstrapLive(action, targetId, body);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer/action-execute' && req.method === 'POST') {
+                const body = await getBody();
+                const action = body.action || url.searchParams.get('action') || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.executeCustomerActionLive(action, body);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
             // 7.1 Search Customer by Chassis / Code
             if (pathname === '/api/customer/search' || pathname === '/api/customer-search') {
                 const term = url.searchParams.get('term') || url.searchParams.get('q');
@@ -1675,9 +1720,22 @@ function startInternalServer(port = 5002) {
                 const targetId = body.customerId || body.id || body.meterNumber || body.code || url.searchParams.get('id');
                 const isStop = body.isStop !== undefined ? body.isStop : (body.isChargeStop !== undefined ? body.isChargeStop : undefined);
                 const reason = body.reason || body.stopChargeReason || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const liveRes = await unifiedClient.executeCustomerActionLive('stop-charge', Object.assign({}, body, {
+                    id: targetId,
+                    isChargeStop: isStop,
+                    reasonId: body.reasonId || null,
+                    notes: body.notes || reason || ''
+                })).catch((e) => ({ success: false, message: e.message }));
+                if (liveRes && liveRes.success) {
+                    await nativeEngine.toggleCustomerStopCharge(targetId, isStop, reason).catch(() => null);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(liveRes));
+                    return;
+                }
                 const result = await nativeEngine.toggleCustomerStopCharge(targetId, isStop, reason);
                 res.writeHead(200);
-                res.end(JSON.stringify(result));
+                res.end(JSON.stringify(liveRes && !liveRes.success && !result?.success ? liveRes : result));
                 return;
             }
 
