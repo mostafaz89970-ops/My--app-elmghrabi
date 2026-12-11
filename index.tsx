@@ -80784,10 +80784,13 @@ function urSyncMultiSelectUI(sel: HTMLSelectElement) {
 }
 
 function urPopulateSelect(sel: HTMLSelectElement, items: any[], isMulti: boolean, currentVals?: any) {
+    const fallbackVals = currentVals === undefined
+        ? Array.from(sel.selectedOptions || []).map(o => o.value).filter(v => v !== '')
+        : [];
     const prevVals = new Set(
         Array.isArray(currentVals)
             ? currentVals.map(String)
-            : (currentVals !== undefined && currentVals !== null && currentVals !== '' ? [String(currentVals)] : [])
+            : (currentVals !== undefined && currentVals !== null && currentVals !== '' ? [String(currentVals)] : fallbackVals)
     );
     sel.innerHTML = '';
     if (!isMulti) {

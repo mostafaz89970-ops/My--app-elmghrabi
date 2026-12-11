@@ -8414,9 +8414,11 @@ const _urDropdownInflight = new Map();
 const UR_DROPDOWN_TTL_MS = 1000 * 60 * 10;
 const _urExecCache = new Map();
 const _urExecInflight = new Map();
-const UR_EXEC_CACHE_TTL_MS = 1000 * 90;
+const UR_EXEC_CACHE_TTL_MS = 1000 * 60 * 5;
 const _lateRawXlsCache = new Map();
-const LATE_RAW_CACHE_TTL_MS = 1000 * 90;
+const LATE_RAW_CACHE_TTL_MS = 1000 * 60 * 5;
+const _lateActiveRegionsBySub = new Map();
+const LATE_ACTIVE_REGIONS_TTL_MS = 1000 * 60 * 60 * 12;
 const _preferExcelToPdfReports = new Set(['debtsrepayment']);
 
 function loadUnifiedReportsCatalog() {
@@ -10306,6 +10308,13 @@ async function executeUnifiedReportLiveUncached({ categoryId, reportId, format =
                 const d = String(ymd % 100).padStart(2, '0');
                 return `${y}-${m}-${d}`;
             };
+            const ymdToMs = (ymd) => {
+                if (!ymd) return 0;
+                const y = Math.floor(ymd / 10000);
+                const m = Math.floor((ymd % 10000) / 100) - 1;
+                const d = ymd % 100;
+                return Date.UTC(y, m, d);
+            };
 
             const rawStatusNum = payload.customerStatus != null ? Number(payload.customerStatus) : null;
             const statusIsInitial = rawStatusNum === 8;
@@ -10324,6 +10333,39 @@ async function executeUnifiedReportLiveUncached({ categoryId, reportId, format =
             }
 
             const excelEp = (report.excel && report.excel.endpoint) || '/MonitorReports/LateCustomersChargeExcel';
+            const cfg = getMeedcoConfig() || {};
+            const minMonthsNum = hasMonths ? Number(payload.numberOfMonths) : null;
+            const hasNarrowKey = Boolean(
+                payload.regionCode || payload.dailyCode ||
+                (Array.isArray(payload.regionIds) && payload.regionIds.length) ||
+                (Array.isArray(payload.dailyIds) && payload.dailyIds.length) ||
+                payload.customerNumber || payload.meterNumber || payload.accountRefrence
+            );
+            const daysBack = upperYmd ? Math.round((ymdToMs(todayYmd) - ymdToMs(upperYmd)) / 86400000) : 0;
+            const isBroadRecentQuery = !onlyInitial && !hasMonths && !hasNarrowKey && daysBack <= 35;
+
+            const resolveTargetSubAdminIds = async () => {
+                if (Array.isArray(payload.subAdminIds) && payload.subAdminIds.length > 0) {
+                    return payload.subAdminIds.map(String).filter(Boolean);
+                }
+                if (Array.isArray(payload.publicAdminIds) && payload.publicAdminIds.length > 0) {
+                    const subRes = await getUnifiedReportDropdownLive('subAdmins', {
+                        publicAdminIds: payload.publicAdminIds,
+                        sectorIds: payload.sectorIds || []
+                    }).catch(() => null);
+                    if (subRes && Array.isArray(subRes.data) && subRes.data.length > 0) {
+                        return subRes.data.map(x => String(x.id || '')).filter(Boolean);
+                    }
+                }
+                if (cfg.subAdminId) {
+                    const secArr = Array.isArray(payload.sectorIds) ? payload.sectorIds.map(s => String(s).toLowerCase()) : [];
+                    if (!secArr.length || (cfg.sectorId && secArr.includes(String(cfg.sectorId).toLowerCase()))) {
+                        return [String(cfg.subAdminId)];
+                    }
+                }
+                return [];
+            };
+
             const fetchLateParsed = async (kind, subPayload, timeoutMs) => {
                 const rawKey = JSON.stringify({ excelEp, subPayload });
                 const cachedRaw = _lateRawXlsCache.get(rawKey);
@@ -10357,10 +10399,150 @@ async function executeUnifiedReportLiveUncached({ categoryId, reportId, format =
                 }
             };
 
+            const fetchLateDelayedByRegionsFanout = async (targetSubIds) => {
+                const fanoutKey = JSON.stringify({
+                    excelEp,
+                    fanout: true,
+                    targetSubIds,
+                    baseUpstream
+                });
+                const cachedFanout = _lateRawXlsCache.get(fanoutKey);
+                if (cachedFanout && (Date.now() - cachedFanout.ts < LATE_RAW_CACHE_TTL_MS)) {
+                    return { kind: 'delayed', ...cachedFanout.data };
+                }
+
+                const regsRes = await getUnifiedReportDropdownLive('regions', { subAdminIds: targetSubIds }).catch(() => null);
+                const allRegs = (regsRes && Array.isArray(regsRes.data)) ? regsRes.data : [];
+                if (allRegs.length === 0) return null;
+
+                const subCacheKey = targetSubIds.slice().sort().join(',').toLowerCase();
+                const cachedActive = _lateActiveRegionsBySub.get(subCacheKey);
+                const hasFreshActiveList = cachedActive && (Date.now() - cachedActive.ts < LATE_ACTIVE_REGIONS_TTL_MS) && cachedActive.regionIds.length > 0;
+                const regsToQuery = hasFreshActiveList ? cachedActive.regionIds : allRegs.map(r => r.id);
+
+                let sharedHdr = null;
+                const allUnfilteredRows = [];
+                const activeCounts = [];
+                const failedIds = [];
+                let v400Buffer = null;
+                let qIdx = 0;
+                const concurrency = hasFreshActiveList ? 6 : 12;
+
+                const isTotalQuick = (r) => r.some(c => /^الاجمالي$|^الإجمالي$|^إلاجمالي$|^المجموع$/i.test(String(c?.value || '').trim()));
+                const fetchOneRegion = async (regId, timeoutMs) => {
+                    const regPayload = { ...baseUpstream, notChargeYet: false, regionIds: [regId] };
+                    const res = await apiMeedcoReportRequest(excelEp, 'POST', regPayload, { responseType: 'binary', timeoutMs });
+                    if (res?.statusCode === 400 && res.buffer && !v400Buffer) {
+                        v400Buffer = res.buffer;
+                        return true;
+                    }
+                    if (res?.statusCode === 200 && res?.buffer && isBinaryValid(res.buffer, 2)) {
+                        const parsed = parseAvgConsumptionXlsx(res.buffer).rows || [];
+                        if (parsed.length === 0) return true;
+                        const rHdr = parsed[0] || [];
+                        if (!sharedHdr && rHdr.length > 0) sharedHdr = rHdr;
+                        let dataRowCount = 0;
+                        for (let i = 1; i < parsed.length; i++) {
+                            const row = parsed[i];
+                            if (!Array.isArray(row) || row.length === 0 || isTotalQuick(row)) continue;
+                            dataRowCount++;
+                            allUnfilteredRows.push(row);
+                        }
+                        if (dataRowCount > 0) {
+                            activeCounts.push({ id: regId, count: dataRowCount });
+                        }
+                        return true;
+                    }
+                    return false;
+                };
+
+                await Promise.all(Array.from({ length: Math.min(concurrency, regsToQuery.length) }, async () => {
+                    while (qIdx < regsToQuery.length) {
+                        const regId = regsToQuery[qIdx++];
+                        try {
+                            const ok = await fetchOneRegion(regId, 50000);
+                            if (!ok) failedIds.push(regId);
+                        } catch (_) {
+                            failedIds.push(regId);
+                        }
+                    }
+                }));
+
+                // One calm retry for any region that timed out or had transient error
+                const stillFailedIds = [];
+                if (failedIds.length > 0 && failedIds.length <= 15) {
+                    let rIdx = 0;
+                    await Promise.all(Array.from({ length: Math.min(2, failedIds.length) }, async () => {
+                        while (rIdx < failedIds.length) {
+                            const regId = failedIds[rIdx++];
+                            try {
+                                const ok = await fetchOneRegion(regId, 45000);
+                                if (!ok) stillFailedIds.push(regId);
+                            } catch (_) {
+                                stillFailedIds.push(regId);
+                            }
+                        }
+                    }));
+                } else {
+                    stillFailedIds.push(...failedIds);
+                }
+                const finalFailedCount = stillFailedIds.length;
+
+                const canCacheActive = !hasFreshActiveList && activeCounts.length > 0 &&
+                    !payload.customerStatus && !payload.lateReasonId && !payload.activityIds &&
+                    !payload.meterCompanyIds && !payload.averageConsumption && !payload.customerName;
+                if (canCacheActive) {
+                    activeCounts.sort((a, b) => b.count - a.count);
+                    const keepIds = [...activeCounts.map(x => x.id), ...stillFailedIds];
+                    _lateActiveRegionsBySub.set(subCacheKey, {
+                        ts: Date.now(),
+                        regionIds: Array.from(new Set(keepIds))
+                    });
+                }
+
+                if (!sharedHdr && v400Buffer) {
+                    return { kind: 'delayed', ok: true, valid: false, statusCode: 400, rows: [], v400Buffer, errMsg: '' };
+                }
+                const outRows = sharedHdr ? [sharedHdr, ...allUnfilteredRows] : [];
+                const data = {
+                    ok: true,
+                    valid: Boolean(sharedHdr),
+                    statusCode: sharedHdr ? 200 : 504,
+                    rows: outRows,
+                    v400Buffer: null,
+                    errMsg: finalFailedCount > 0 ? `تعذر جلب ${finalFailedCount} منطقة` : '',
+                    partialFailedCount: finalFailedCount
+                };
+                if (data.valid) {
+                    if (_lateRawXlsCache.size >= 8) {
+                        const fk = _lateRawXlsCache.keys().next().value;
+                        if (fk !== undefined) _lateRawXlsCache.delete(fk);
+                    }
+                    _lateRawXlsCache.set(fanoutKey, { ts: Date.now(), data });
+                }
+                return { kind: 'delayed', ...data };
+            };
+
             try {
+                const targetSubIds = await resolveTargetSubAdminIds();
+                const cfgSubLower = String(cfg.subAdminId || '').toLowerCase();
+                const targetsAuthorizedSub = !cfgSubLower || targetSubIds.some(id => id.toLowerCase() === cfgSubLower);
+
                 const tasks = [];
                 if (!onlyInitial) {
-                    tasks.push(fetchLateParsed('delayed', { ...baseUpstream, notChargeYet: false }, 120000));
+                    if (isBroadRecentQuery && targetsAuthorizedSub && targetSubIds.length > 0) {
+                        tasks.push(fetchLateDelayedByRegionsFanout(targetSubIds).then(r => r || fetchLateParsed('delayed', { ...baseUpstream, notChargeYet: false }, 90000)));
+                    } else {
+                        const singleTimeout = !hasNarrowKey && targetSubIds.length > 0 ? 45000 : 120000;
+                        tasks.push((async () => {
+                            const r1 = await fetchLateParsed('delayed', { ...baseUpstream, notChargeYet: false }, singleTimeout);
+                            if (!r1.valid && r1.statusCode === 504 && !hasNarrowKey && targetsAuthorizedSub && targetSubIds.length > 0) {
+                                const rFan = await fetchLateDelayedByRegionsFanout(targetSubIds);
+                                if (rFan && rFan.valid) return rFan;
+                            }
+                            return r1;
+                        })());
+                    }
                 }
                 if (includeInitial) {
                     tasks.push(fetchLateParsed('initial', { ...baseUpstream, notChargeYet: true }, 60000));
@@ -10482,6 +10664,10 @@ async function executeUnifiedReportLiveUncached({ categoryId, reportId, format =
                 let delayedFailedNotice = '';
                 if (!onlyInitial && delayedRes && !delayedValid) {
                     delayedFailedNotice = 'ملاحظة: تعذر جلب سجلات المتأخرين عن الشحن لأن النطاق المحدد كبير جداً على الخادم الرئيسي؛ يفضل تحديد كود المنطقة/اليومية أو عدد الشهور أو تاريخ أقدم — وتم عرض العدادات المتوقفة على الشحنة الابتدائية.';
+                } else if (delayedRes?.partialFailedCount > 0) {
+                    delayedFailedNotice = `ملاحظة: تم جلب التقرير مع تعذر استجابة ${delayedRes.partialFailedCount} منطقة على خادم الوزارة.`;
+                } else if (mergedData.length === 0 && targetSubIds.length > 0 && !targetsAuthorizedSub && cfg.subAdminName) {
+                    delayedFailedNotice = `ملاحظة: الحساب الحالي متصل بصلاحيات فرع (${cfg.subAdminName}) على خادم الوزارة؛ لذلك الفروع الأخرى خارج صلاحية الحساب قد تعيد 0 سجلات.`;
                 }
 
                 if (exportType === 2) {

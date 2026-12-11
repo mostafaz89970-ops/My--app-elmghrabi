@@ -88,7 +88,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -310,7 +310,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -572,7 +572,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -820,7 +820,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -1018,7 +1018,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -1617,7 +1617,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -1799,7 +1799,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -1996,7 +1996,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -2178,7 +2178,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -2399,7 +2399,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -2605,7 +2605,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -2802,7 +2802,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -3037,7 +3037,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -3283,7 +3283,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -3473,7 +3473,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -3693,7 +3693,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -3875,7 +3875,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -4065,7 +4065,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -4270,7 +4270,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -4467,7 +4467,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -4662,7 +4662,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -4859,7 +4859,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -5097,7 +5097,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -5281,7 +5281,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -5485,7 +5485,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -5934,7 +5934,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -6132,7 +6132,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -6348,7 +6348,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -6538,7 +6538,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -6738,7 +6738,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -6963,7 +6963,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -7153,7 +7153,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -7349,7 +7349,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -7531,7 +7531,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -7720,7 +7720,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -7916,7 +7916,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -8112,7 +8112,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -8309,7 +8309,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -8477,7 +8477,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -8680,7 +8680,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -8877,7 +8877,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -9127,7 +9127,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -9363,7 +9363,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -9679,7 +9679,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -9868,7 +9868,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -10057,7 +10057,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -10239,7 +10239,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -10435,7 +10435,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -10625,7 +10625,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -10821,7 +10821,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -11027,7 +11027,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -11225,7 +11225,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -11407,7 +11407,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -11604,7 +11604,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -11829,7 +11829,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -12019,7 +12019,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -12297,7 +12297,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -12471,7 +12471,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -12654,7 +12654,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -12909,7 +12909,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -13091,7 +13091,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -13312,7 +13312,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -13531,7 +13531,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -13794,7 +13794,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -13983,7 +13983,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -14165,7 +14165,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -14400,7 +14400,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -14582,7 +14582,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -14771,7 +14771,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -14974,7 +14974,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -15186,7 +15186,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -15384,7 +15384,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -15633,7 +15633,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -16336,7 +16336,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -16533,7 +16533,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -16868,7 +16868,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -17065,7 +17065,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -17255,7 +17255,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -17437,7 +17437,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -17619,7 +17619,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -17809,7 +17809,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -17983,7 +17983,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -18090,7 +18090,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -18280,7 +18280,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -18470,7 +18470,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -18652,7 +18652,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -18834,7 +18834,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -19024,7 +19024,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -19214,7 +19214,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },
@@ -19601,7 +19601,7 @@
             "name": "subAdminIds",
             "defaultValue": null,
             "required": false,
-            "label": "الإدارة الفرعية",
+            "label": "الفرع / الإدارة الفرعية",
             "kind": "select-multi",
             "source": "subAdmins"
           },

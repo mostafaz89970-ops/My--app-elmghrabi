@@ -54797,9 +54797,12 @@ function urSyncMultiSelectUI(sel) {
 }
 function urPopulateSelect(sel, items, isMulti, currentVals) {
     var _a, _b, _c, _d, _e, _f, _g;
+    const fallbackVals = currentVals === undefined
+        ? Array.from(sel.selectedOptions || []).map(o => o.value).filter(v => v !== '')
+        : [];
     const prevVals = new Set(Array.isArray(currentVals)
         ? currentVals.map(String)
-        : (currentVals !== undefined && currentVals !== null && currentVals !== '' ? [String(currentVals)] : []));
+        : (currentVals !== undefined && currentVals !== null && currentVals !== '' ? [String(currentVals)] : fallbackVals));
     sel.innerHTML = '';
     if (!isMulti) {
         const allOpt = document.createElement('option');
