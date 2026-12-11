@@ -8400,13 +8400,18 @@ let cachedReportApiToken = null;
 let reportApiTokenAt = 0;
 let reportApiLoginPromise = null;
 let cachedUnifiedReportsCatalog = null;
+let cachedUnifiedReportsMtime = 0;
 const REPORT_TOKEN_TTL_MS = 1000 * 60 * 35;
 
 function loadUnifiedReportsCatalog() {
-    if (cachedUnifiedReportsCatalog) return cachedUnifiedReportsCatalog;
     const p = path.join(__dirname, 'unifiedReportsCatalog.json');
+    const st = fs.statSync(p);
+    if (cachedUnifiedReportsCatalog && st.mtimeMs === cachedUnifiedReportsMtime) {
+        return cachedUnifiedReportsCatalog;
+    }
     const raw = fs.readFileSync(p, 'utf8');
     cachedUnifiedReportsCatalog = JSON.parse(raw);
+    cachedUnifiedReportsMtime = st.mtimeMs;
     return cachedUnifiedReportsCatalog;
 }
 
@@ -8500,6 +8505,7 @@ async function apiMeedcoReportRequest(apiPath, method = 'GET', body = null, opti
                 'Authorization': 'Bearer ' + token,
                 'Origin': origin,
                 'Referer': origin + '/',
+                'Connection': 'close',
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
             };
             if (payload !== null) {
@@ -8511,7 +8517,7 @@ async function apiMeedcoReportRequest(apiPath, method = 'GET', body = null, opti
                 port: 443,
                 path: apiPath,
                 method,
-                agent: meedcoHttpsAgent,
+                agent: false,
                 rejectUnauthorized: false,
                 headers
             }, (res) => {
@@ -8539,11 +8545,23 @@ async function apiMeedcoReportRequest(apiPath, method = 'GET', body = null, opti
         });
     };
 
+    const runWithTransientRetry = async (token) => {
+        try {
+            return await sendOnce(token);
+        } catch (err) {
+            const m = String(err?.message || '');
+            if (/ECONNRESET|socket hang up|EPIPE|ETIMEDOUT/i.test(m)) {
+                return await sendOnce(token);
+            }
+            throw err;
+        }
+    };
+
     let token = host === MEEDCO_API_HOST ? getActiveAuthToken() : await getReportApiToken(false);
-    let res = await sendOnce(token);
+    let res = await runWithTransientRetry(token);
     if (res.statusCode === 401) {
         token = host === MEEDCO_API_HOST ? await refreshMeedcoSession() : await getReportApiToken(true);
-        res = await sendOnce(token);
+        res = await runWithTransientRetry(token);
     }
     return res;
 }
@@ -8850,6 +8868,26 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
 
     const payload = buildUnifiedReportPayload(report, filters);
 
+    const isBinaryValid = (buf, expType) => {
+        if (!buf || buf.length < 20) return false;
+        if (expType === 1) return buf.slice(0, 5).toString('ascii') === '%PDF-';
+        if (expType === 2) return buf[0] === 0x50 && buf[1] === 0x4b; // PK zip/xlsx
+        return buf[0] !== 0x7b; // not raw JSON error object
+    };
+
+    const parseJsonBufferError = (buf, fallback) => {
+        try {
+            const j = JSON.parse(buf.toString('utf8'));
+            if (j && j.errors && typeof j.errors === 'object') {
+                const msgs = Object.values(j.errors).flat().filter(Boolean);
+                if (msgs.length) return msgs.join(' | ');
+            }
+            return j?.message || j?.title || fallback;
+        } catch (_) {
+            return fallback;
+        }
+    };
+
     // Build CheckReport payload when checkReport is present (or requested via forceCheckQueue)
     const runCheckReport = async () => {
         let perm = report.checkReport?.permission || report.permissionName || '';
@@ -8861,7 +8899,7 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
             filter: { ...payload, reportExportType: exportType },
             exportType
         };
-        const res = await apiMeedcoReportRequest('/CheckReport/Check', 'POST', checkBody, { responseType: 'json', timeoutMs: 90000 });
+        const res = await apiMeedcoReportRequest('/CheckReport/Check', 'POST', checkBody, { responseType: 'json', timeoutMs: 180000 });
         if (res.statusCode >= 200 && res.statusCode < 300 && res.data && typeof res.data === 'object') {
             const d = res.data;
             if (d.file) {
@@ -8869,14 +8907,21 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
                     ? Buffer.from(d.file)
                     : (typeof d.file === 'string' ? Buffer.from(d.file, 'base64') : null);
                 if (buf && buf.length > 0) {
-                    return {
-                        success: true,
-                        mode: 'binary',
-                        buffer: buf,
-                        contentType: mime,
-                        filename: `${report.id}.${ext}`,
-                        alertMessage: d.alertMessage || null
-                    };
+                    if (isBinaryValid(buf, exportType)) {
+                        return {
+                            success: true,
+                            mode: 'binary',
+                            buffer: buf,
+                            contentType: mime,
+                            filename: `${report.id}.${ext}`,
+                            alertMessage: d.alertMessage || null
+                        };
+                    }
+                    // If server returned JSON validation errors serialized inside file[]
+                    const errMsg = parseJsonBufferError(buf, '');
+                    if (errMsg) {
+                        return { success: false, message: errMsg, validationError: true };
+                    }
                 }
             }
             const completed = await getUnifiedCompletedReportsLive().catch(() => ({ data: [] }));
@@ -8890,11 +8935,11 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
         return null;
     };
 
-    const runDirectEndpoint = async () => {
+    const runDirectEndpoint = async (timeoutMs = 25000) => {
         const ep = exportType === 2 ? (report.excel || report.pdf) : (report.pdf || report.excel);
         if (!ep || !ep.endpoint) return null;
-        const res = await apiMeedcoReportRequest(ep.endpoint, ep.httpMethod || 'POST', payload, { responseType: 'binary', timeoutMs: 90000 });
-        if (res.statusCode === 200 && res.buffer && res.buffer.length > 50) {
+        const res = await apiMeedcoReportRequest(ep.endpoint, ep.httpMethod || 'POST', payload, { responseType: 'binary', timeoutMs });
+        if (res.statusCode === 200 && res.buffer && isBinaryValid(res.buffer, exportType)) {
             return {
                 success: true,
                 mode: 'binary',
@@ -8906,29 +8951,18 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
         return {
             success: false,
             statusCode: res.statusCode,
-            message: (() => {
-                try {
-                    const j = JSON.parse(res.buffer.toString('utf8'));
-                    return j.message || j.title || (j.errors ? JSON.stringify(j.errors) : '') || `كود ${res.statusCode}`;
-                } catch (_) {
-                    return `فشل تنفيذ التقرير (${res.statusCode})`;
-                }
-            })()
+            message: parseJsonBufferError(res.buffer || Buffer.alloc(0), `فشل تنفيذ التقرير (${res.statusCode})`)
         };
     };
 
     try {
-        if (report.checkReport && (forceCheckQueue || !report.pdf)) {
-            const cr = await runCheckReport();
-            if (cr) return cr;
-        }
+        // Primary path for 96 portal reports that use <elec-web-export-report>
         if (report.checkReport) {
-            // Try CheckReport first (official Angular path for checkReport components), returns sync binary or async queue
             const cr = await runCheckReport();
-            if (cr) return cr;
+            if (cr && (cr.success || cr.validationError)) return cr;
         }
         // Fallback or primary direct endpoint (e.g. ConsumptionReports)
-        const dirRes = await runDirectEndpoint();
+        const dirRes = await runDirectEndpoint(120000);
         if (dirRes && dirRes.success) return dirRes;
 
         // Second fallback: try direct endpoint on primary charging host if report host returned 404
@@ -8938,9 +8972,9 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
                 const priRes = await apiMeedcoReportRequest(ep.endpoint, ep.httpMethod || 'POST', payload, {
                     host: MEEDCO_API_HOST,
                     responseType: 'binary',
-                    timeoutMs: 90000
+                    timeoutMs: 30000
                 }).catch(() => null);
-                if (priRes && priRes.statusCode === 200 && priRes.buffer && priRes.buffer.length > 50) {
+                if (priRes && priRes.statusCode === 200 && priRes.buffer && isBinaryValid(priRes.buffer, exportType)) {
                     return {
                         success: true,
                         mode: 'binary',

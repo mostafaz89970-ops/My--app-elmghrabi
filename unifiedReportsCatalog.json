@@ -8,7 +8,11 @@
         "id": "totalsellcharges",
         "label": "اجمالى مبيعات الشحن لكل إدارة",
         "permissionName": "Elec.Permissions.Reports.Charge.TotalSellCharges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.TotalSellCharges",
+          "reportTitle": "اجمالى مبيعات الشحن لكل إدارة ",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/TotalSellChargesPDF",
           "httpMethod": "POST"
@@ -226,7 +230,11 @@
         "id": "totalsalesactivities",
         "label": "مبيعات نشاط",
         "permissionName": "Elec.Permissions.Reports.Charge.TotalSalesActivities",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.TotalSalesActivities",
+          "reportTitle": "مبيعات نشاط ",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/TotalSalesActivitiesPDF",
           "httpMethod": "POST"
@@ -484,7 +492,11 @@
         "id": "totalsalesactivitieschargingissuer",
         "label": "مبيعات نشاط صادر الشحن",
         "permissionName": "Elec.Permissions.Reports.Charge.TotalSalesActivitiesChargingIssuer",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.TotalSalesActivitiesChargingIssuer",
+          "reportTitle": "مبيعات نشاط صادر الشحن ",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/TotalSalesActivitiesChargingIssuerPDF",
           "httpMethod": "POST"
@@ -744,7 +756,11 @@
         "id": "subscriptiontypecharges",
         "label": "اجمالى شحنات بنوع الاشتراك",
         "permissionName": "Elec.Permissions.Reports.Charge.CustomerTypeCharges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.CustomerTypeCharges",
+          "reportTitle": "اجمالي شحنات بنوع الاشتراك ",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/SubscriptionTypeChargesPDF",
           "httpMethod": "POST"
@@ -922,7 +938,11 @@
         "id": "totalsalesuser",
         "label": "مبيعات مستخدم",
         "permissionName": "Elec.Permissions.Reports.Charge.TotalSalesUser",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.TotalSalesUser",
+          "reportTitle": "مبيعات المستخدم ",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/TotalSalesUserPDF",
           "httpMethod": "POST"
@@ -1140,7 +1160,11 @@
         "id": "totalsalesrechargecenter",
         "label": "اجمالي ايراد شحنات الادارة العامة",
         "permissionName": "Elec.Permissions.Reports.Charge.TotalSalesRechargeCenter",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.TotalSalesRechargeCenter",
+          "reportTitle": "اجمالي ايراد شحنات الادارة العام",
+          "exportTypeMask": 1
+        },
         "pdf": {
           "endpoint": "/ChargingReports/TotalSalesRechargeCenterPDF",
           "httpMethod": "POST"
@@ -1318,7 +1342,11 @@
         "id": "totalsalessubadmin",
         "label": "اجمالي ايراد شحنات الادارة الفرعية",
         "permissionName": "Elec.Permissions.Reports.Charge.TotalSalesSubAdmin",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.TotalSalesSubAdmin",
+          "reportTitle": "اجمالي ايراد شحنات الادارة الفرعية",
+          "exportTypeMask": 1
+        },
         "pdf": {
           "endpoint": "/ChargingReports/TotalSalesSubAdminPDF",
           "httpMethod": "POST"
@@ -1501,7 +1529,11 @@
         "id": "distribtutingpermissions",
         "label": "اذونات الدفع/الشيكات",
         "permissionName": "Elec.Permissions.Reports.Charge.DistributingPermissions",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.DistributingPermissions",
+          "reportTitle": "اذونات الدفع/الشيكات",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/ChequePaymentPermissionPDF",
           "httpMethod": "POST"
@@ -1710,7 +1742,11 @@
         "id": "distribtutingpermissionsdetails",
         "label": "توزيع اذونات الدفع/الشيكات",
         "permissionName": "Elec.Permissions.Reports.Charge.DistributingPermissionsDetails",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.DistributingPermissionsDetails",
+          "reportTitle": "توزيع اذونات الدفع/الشيكات",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/DistributionPermissionsDetailsPDF",
           "httpMethod": "POST"
@@ -1881,7 +1917,11 @@
         "id": "intialchargeretrieve",
         "label": "إسترجاع الشحنات المبدئية",
         "permissionName": "Elec.Permissions.Reports.Charge.IntialChargesRetrieve",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.IntialChargesRetrieve",
+          "reportTitle": "إسترجاع الشحنات المبدئية",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/IntialChargesRetrievePDF",
           "httpMethod": "POST"
@@ -2074,7 +2114,11 @@
         "id": "initializationcharges",
         "label": "الشحنات المبدئية",
         "permissionName": "Elec.Permissions.Reports.Charge.InitializationCharges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.InitializationCharges",
+          "reportTitle": "الشحنات المبدئية",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/InitializationChargesPDF",
           "httpMethod": "POST"
@@ -2291,7 +2335,11 @@
         "id": "deletedcharges",
         "label": "الشحنات المحذوفة",
         "permissionName": "Elec.Permissions.Reports.Charge.DeletedCharges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.DeletedCharges",
+          "reportTitle": "الشحنات المحذوفة",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/DeletedChargesPDF",
           "httpMethod": "POST"
@@ -2496,7 +2544,11 @@
         "id": "receiptpayment",
         "label": "ايصال شحن",
         "permissionName": "Elec.Permissions.Reports.Charge.ReceiptPayment",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.ReceiptPayment",
+          "reportTitle": "ايصال الشحن",
+          "exportTypeMask": 1
+        },
         "pdf": {
           "endpoint": "/ChargingReports/ReceiptPaymentPDF",
           "httpMethod": "POST"
@@ -2686,7 +2738,11 @@
         "id": "customercharges",
         "label": "شحنات مشترك",
         "permissionName": "Elec.Permissions.Reports.Charge.CustomerCharges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.CustomerCharges",
+          "reportTitle": "شحنات المشترك",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/CustomerChargesPDF",
           "httpMethod": "POST"
@@ -2879,7 +2935,11 @@
         "id": "externalpayment",
         "label": "شركات الشحن الخارجية",
         "permissionName": "Elec.Permissions.Reports.Charge.ExternalChargesCompanies",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.ExternalChargesCompanies",
+          "reportTitle": "شركات الشحن الخارجية ",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/ExternalPaymentPDF",
           "httpMethod": "POST"
@@ -3144,7 +3204,11 @@
         "id": "complexrechargecenter",
         "label": "مجمع عن كل مركز شحن",
         "permissionName": "Elec.Permissions.Reports.Charge.ComplexRechargeCenter",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.ComplexRechargeCenter",
+          "reportTitle": "مجمع عن كل مركز شحن ",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/ComplexRechargeCenterPDF",
           "httpMethod": "POST"
@@ -3337,7 +3401,11 @@
         "id": "totalchargescredits",
         "label": "اجمالي الشحنات و الدفعات",
         "permissionName": "Elec.Permissions.Reports.Charge.TotalChargesCredits",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.TotalChargesCredits",
+          "reportTitle": "اجمالي الشحنات و الدفعات ",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/TotalChargesAndCreditsChangePDF",
           "httpMethod": "POST"
@@ -3523,7 +3591,11 @@
         "id": "phonecharges",
         "label": "شحن الهاتف",
         "permissionName": "Elec.Permissions.Reports.Charge.PhoneCharges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.PhoneCharges",
+          "reportTitle": "شحن الهاتف ",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/PhoneChargesPDF",
           "httpMethod": "POST"
@@ -3739,7 +3811,11 @@
         "id": "exceptionalcharges",
         "label": "الشحنات الإستثنائية",
         "permissionName": "Elec.Permissions.Reports.Charge.ExceptionalCharges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.ExceptionalCharges",
+          "reportTitle": "الشحنات الإستثنائية ",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/ExceptionalChargesPDF",
           "httpMethod": "POST"
@@ -3925,7 +4001,11 @@
         "id": "chargesperiod",
         "label": "الشحنات عن فترة معينة",
         "permissionName": "Elec.Permissions.Reports.Charge.ChargesPeriod",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.ChargesPeriod",
+          "reportTitle": "الشحنات عن فترة معينة",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/ChargesPeriodPDF",
           "httpMethod": "POST"
@@ -4126,7 +4206,11 @@
         "id": "dailycharges",
         "label": "الشحنات اليومية (مكرر)",
         "permissionName": "Elec.Permissions.Reports.Charge.DailyCharges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.DailyCharges",
+          "reportTitle": "الشحنات اليومية (مكرر)",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/DailyChargesPDF",
           "httpMethod": "POST"
@@ -4319,7 +4403,11 @@
         "id": "totalsalesusersubadmins",
         "label": "اجمالي مبيعات مستخدم مقسم ادارات فرعية",
         "permissionName": "Elec.Permissions.Reports.Charge.TotalSalesUserSubadmins",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.TotalSalesUserSubadmins",
+          "reportTitle": "اجمالي مبيعات مستخدم مقسم ادارات فرعية",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/ChargingReports/TotalSalesUserSubadminsPDF",
           "httpMethod": "POST"
@@ -4513,7 +4601,11 @@
         "id": "activitytotalsalesbyadmin",
         "label": "إجمالى مبيعات نشاط طبقاً للادارة المختارة",
         "permissionName": "Elec.Permissions.Reports.Charge.ActivityTotalSalesByAdmin",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Charge.ActivityTotalSalesByAdmin",
+          "reportTitle": "إجمالي مبيعات نشاط طبقا لإدارة المختارة",
+          "exportTypeMask": 2
+        },
         "pdf": null,
         "excel": {
           "endpoint": "/ChargingReports/ActivityTotalSalesByAdminExcel",
@@ -4703,7 +4795,11 @@
         "id": "debtsrepayment",
         "label": "سداد الديون",
         "permissionName": "Elec.Permissions.Reports.Calculations.DebtsRepayment",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Calculations.DebtsRepayment",
+          "reportTitle": "سداد الديون",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CalculationsReports/DebtsPaymentPDF",
           "httpMethod": "POST"
@@ -4928,7 +5024,11 @@
         "id": "deletedDebts",
         "label": "الديون المحذوفه",
         "permissionName": "Elec.Permissions.Reports.Calculations.DebtsRepayment",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Calculations.DebtsRepayment",
+          "reportTitle": "سداد الديون",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CalculationsReports/DeletedDebtsPDF",
           "httpMethod": "POST"
@@ -5122,7 +5222,11 @@
         "id": "debtBalance",
         "label": "رصيد الديون",
         "permissionName": "Elec.Permissions.Reports.Calculations.DebtsRepayment",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Calculations.DebtsRepayment",
+          "reportTitle": "سداد الديون",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CalculationsReports/DebtBalancePDF",
           "httpMethod": "POST"
@@ -5308,7 +5412,11 @@
         "id": "DeletedDebtTransaction",
         "label": "الغاء سداد الديون",
         "permissionName": "Elec.Permissions.Reports.Calculations.DeletedDebtTransaction",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Calculations.DeletedDebtTransaction",
+          "reportTitle": "الغاء سداد الديون",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CalculationsReports/DeletedDebtTransactionPDF",
           "httpMethod": "POST"
@@ -5536,7 +5644,11 @@
         "id": "installedmeterscharges",
         "label": "العدادات المركبة وإجمالي قيمة الشحن",
         "permissionName": "Elec.Permissions.Reports.Minister.Meters.Installed.Charges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Minister.Meters.Installed.Charges",
+          "reportTitle": "العدادات المركبة وإجمالي قيمة الشحن",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MinisterReports/MetersInstalledChargesPDF",
           "httpMethod": "POST"
@@ -5590,7 +5702,11 @@
         "id": "monthlyfollowup",
         "label": "بيان احصائي للادارة العامة",
         "permissionName": "Elec.Permissions.Reports.Minister.MonthlyFollowUp",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Minister.MonthlyFollowUp",
+          "reportTitle": "بيان احصائي للإدارة العامة",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MinisterReports/MonthlyFollowUpPDF",
           "httpMethod": "POST"
@@ -5745,7 +5861,11 @@
         "id": "launchcard",
         "label": "كارت اطلاق التيار",
         "permissionName": "Elec.Permissions.Reports.Technicians.LaunchCard",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Technicians.LaunchCard",
+          "reportTitle": "كارت اطلاق التيار",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/TechniciansReports/LaunchCardPDF",
           "httpMethod": "POST"
@@ -5939,7 +6059,11 @@
         "id": "collectreadingcard",
         "label": "كارت تجميع القراءات",
         "permissionName": "Elec.Permissions.Reports.Technicians.CollecReadingCard",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Technicians.CollecReadingCard",
+          "reportTitle": "كارت تجميع القراءات ",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/TechniciansReports/CollectReadingCardPDF",
           "httpMethod": "POST"
@@ -6151,7 +6275,11 @@
         "id": "removeabuse",
         "label": "مسح التلاعب",
         "permissionName": "Elec.Permissions.Reports.Technicians.RemoveAbuse",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Technicians.RemoveAbuse",
+          "reportTitle": "مسح التلاعب",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/TechniciansReports/RemoveAbusePDF",
           "httpMethod": "POST"
@@ -6345,7 +6473,11 @@
         "id": "issuancetechscard",
         "label": "اصدار كروت الفنيين",
         "permissionName": "Elec.Permissions.Reports.Technicians.IssuanceCards",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Technicians.IssuanceCards",
+          "reportTitle": "اصدار كروت الفنيين",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/TechniciansReports/IssuanceTechniciansCardPDF",
           "httpMethod": "POST"
@@ -6432,7 +6564,11 @@
         "id": "behind-in-reading-technicians",
         "label": " الفنيين المتأخرين عن القراءة",
         "permissionName": "Elec.Permissions.Reports.Technicians.BehindInReadingTechnicians",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Technicians.BehindInReadingTechnicians",
+          "reportTitle": " الفنيين المتأخرين عن القراءة",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/TechniciansReports/BehindInReadingTechniciansPDF",
           "httpMethod": "POST"
@@ -7234,7 +7370,11 @@
         "id": "totalcharges",
         "label": "اجمالي الشحنات بالنشاط",
         "permissionName": "Elec.Permissions.Reports.Statistics.TotalCharges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TotalCharges",
+          "reportTitle": "اجمالي الشحنات بالنشاط",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/TotalChargesPDF",
           "httpMethod": "POST"
@@ -7412,7 +7552,11 @@
         "id": "totalactualsellpower",
         "label": " اجمالي الطاقة المباعة فعلي ورسومها",
         "permissionName": "Elec.Permissions.Reports.Statistics.Total.Actual.Sell.Power",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.Total.Actual.Sell.Power",
+          "reportTitle": "اجمالي الطاقة المباعة الفعلي ورسومها",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/TotalActualSellPowerPDF",
           "httpMethod": "POST"
@@ -7597,7 +7741,11 @@
         "id": "totalcleaningfeescollected",
         "label": "رسوم النظافة المحصلة",
         "permissionName": "Elec.Permissions.Reports.Statistics.TotalCleaningFeesCollected",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TotalCleaningFeesCollected",
+          "reportTitle": "اجمالي رسوم النظافة المحصلة",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/TotalCleaningFeesCollectedPDF",
           "httpMethod": "POST"
@@ -7790,7 +7938,11 @@
         "id": "customercredits",
         "label": "الدفعات",
         "permissionName": "Elec.Permissions.Reports.Statistics.Credits",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.Credits",
+          "reportTitle": "الدفعات",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/CustomerCreditsPDF",
           "httpMethod": "POST"
@@ -8036,7 +8188,11 @@
         "id": "customersdebt",
         "label": "المديونيات",
         "permissionName": "Elec.Permissions.Reports.Statistics.Debts",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.Debts",
+          "reportTitle": "المديونيات",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/CustomerDebtPDF",
           "httpMethod": "POST"
@@ -8268,7 +8424,11 @@
         "id": "powerfactor",
         "label": "اجمالي غرامات معامل القدرة للقطاعات التجارية",
         "permissionName": "Elec.Permissions.Reports.Statistics.PowerFactorFull",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.PowerFactorFull",
+          "reportTitle": "اجمالي غرامات معامل القدرة للقطاعات التجارية",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/PowerFactorPDF",
           "httpMethod": "POST"
@@ -8454,7 +8614,11 @@
         "id": "customerconsumption",
         "label": "استهلاك المشترك",
         "permissionName": "Elec.Permissions.Reports.Statistics.CustomerConsumption",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.CustomerConsumption",
+          "reportTitle": "استهلاك المشتركين",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/CustomerConsumptionPDF",
           "httpMethod": "POST"
@@ -8562,7 +8726,11 @@
         "id": "customersfees",
         "label": "الدمغات و الرسوم",
         "permissionName": "Elec.Permissions.Reports.Statistics.Fees",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.Fees",
+          "reportTitle": "الدمغات و الرسوم",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/CustomerFeesPDF",
           "httpMethod": "POST"
@@ -8761,7 +8929,11 @@
         "id": "imprintconsumption",
         "label": "دمغة الاستهلاك",
         "permissionName": "Elec.Permissions.Reports.Statistics.ImprintConsumption",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.ImprintConsumption",
+          "reportTitle": "دمغة الاستهلاك",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/ImprintConsumptionPDF",
           "httpMethod": "POST"
@@ -8946,7 +9118,11 @@
         "id": "followconsumption",
         "label": "متابعة الاستهلاك بالعنوان",
         "permissionName": "Elec.Permissions.Reports.Statistics.FollowConsumption",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.FollowConsumption",
+          "reportTitle": "متابعة الاستهلاك بالعنوان",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/FollowConsumptionPDF",
           "httpMethod": "POST"
@@ -9124,7 +9300,11 @@
         "id": "averageplacedescriptionconsumption",
         "label": "متوسط استهلاك وصف المكان",
         "permissionName": "Elec.Permissions.Reports.Statistics.AveragePlaceDescriptionConsumption",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.AveragePlaceDescriptionConsumption",
+          "reportTitle": "متوسط استهلاك وصف المكان",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/AveragePlaceDescriptionConsumptionPDF",
           "httpMethod": "POST"
@@ -9316,7 +9496,11 @@
         "id": "powerfactordetails",
         "label": "معامل القدرة",
         "permissionName": "Elec.Permissions.Reports.Statistics.PowerFactor",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.PowerFactor",
+          "reportTitle": "معامل القدرة",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/PowerFactorPDF",
           "httpMethod": "POST"
@@ -9502,7 +9686,11 @@
         "id": "typeuse",
         "label": "متوسط الاستهلاك بنوع النشاط",
         "permissionName": "Elec.Permissions.Reports.Statistics.TypeOfActivity",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TypeOfActivity",
+          "reportTitle": "نوع النشاط",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/TypeUsePDF",
           "httpMethod": "POST"
@@ -9694,7 +9882,11 @@
         "id": "totalsellenergy",
         "label": " اجمالي الطاقة المباعة شرائح (تقديري)",
         "permissionName": "Elec.Permissions.Reports.Statistics.TotalSellEnergy",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TotalSellEnergy",
+          "reportTitle": "اجمالي الطاقة المباعة شرائح(تقديري)",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/TotalSellEnergyPDF",
           "httpMethod": "POST"
@@ -9896,7 +10088,11 @@
         "id": "totalsellenergypersector",
         "label": " اجمالي الطاقة المباعة شرائح مُقسمة ادارات (تقديري)",
         "permissionName": "Elec.Permissions.Reports.Statistics.TotalSellEnergyPerSector",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TotalSellEnergyPerSector",
+          "reportTitle": "اجمالي الطاقة المباعة شرائح مُقسمة ادارات (تقديري)",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/TotalSellEnergyPerSectorPDF",
           "httpMethod": "POST"
@@ -10090,7 +10286,11 @@
         "id": "totalinitialcharges",
         "label": "اجمالي الشحنات المبدئية بالنشاط",
         "permissionName": "Elec.Permissions.Reports.Statistics.TotalInitialCharges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TotalInitialCharges",
+          "reportTitle": "اجمالي الشحنات المبدائية بالنشاط",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/TotalInitialChargesPDF",
           "httpMethod": "POST"
@@ -10268,7 +10468,11 @@
         "id": "totalconsumptionscharges",
         "label": "اجمالي الشحنات و الاستهلاكات",
         "permissionName": "Elec.Permissions.Reports.Statistics.TotalChargesConsumptions",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TotalChargesConsumptions",
+          "reportTitle": "اجمالي الشحنات و الاستهلاكات",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/TotalChargesConsumptionsPDF",
           "httpMethod": "POST"
@@ -10461,7 +10665,11 @@
         "id": "totalconsumption",
         "label": "الاستهلاك الاجمالي",
         "permissionName": "Elec.Permissions.Reports.Statistics.TotalConsumption",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TotalConsumption",
+          "reportTitle": "الاستهلاك الاجمالي",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/TotalConsumptionPDF",
           "httpMethod": "POST"
@@ -10682,7 +10890,11 @@
         "id": "transformerconsumption",
         "label": "الاستهلاك بالمحول",
         "permissionName": "Elec.Permissions.Reports.Statistics.TransformerConsumption",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TransformerConsumption",
+          "reportTitle": "الاستهلاك بالمحول",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/TransformerConsumptionPDF",
           "httpMethod": "POST"
@@ -10868,7 +11080,11 @@
         "id": "averageconsumption",
         "label": "متوسط الاستهلاك",
         "permissionName": "Elec.Permissions.Reports.Statistics.AverageConsumption",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.AverageConsumption",
+          "reportTitle": "متوسط الاستهلاك",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/StatisticsReports/AverageConsumptionPDF",
           "httpMethod": "POST"
@@ -11067,7 +11283,11 @@
         "id": "latecustomerscharge",
         "label": "المشتركين المتأخرين عن الشحن",
         "permissionName": "Elec.Permissions.Reports.Monitor.LateCustomersCharge",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Monitor.LateCustomersCharge",
+          "reportTitle": "المشتركين المتأخرين عن الشحن",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MonitorReports/LateCustomersChargePDF",
           "httpMethod": "POST"
@@ -11295,7 +11515,11 @@
         "id": "customertrafficresult",
         "label": "نتيجة حالات المرور على المشتركين",
         "permissionName": "Elec.Permissions.Reports.Monitor.CustomersTrafficResult",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Monitor.CustomersTrafficResult",
+          "reportTitle": "نتيجة حالات المرور على المشتركين",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MonitorReports/CustomersTrafficResultPDF",
           "httpMethod": "POST"
@@ -11481,7 +11705,11 @@
         "id": "debtchanges",
         "label": "تغيرات الديون و الدفعات",
         "permissionName": "Elec.Permissions.Reports.Monitor.Debt.Changes",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Monitor.Debt.Changes",
+          "reportTitle": "تغيرات الديون والدفعات",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MonitorReports/CustomerDebtChangesPDF",
           "httpMethod": "POST"
@@ -11732,7 +11960,11 @@
         "id": "chargeschanges",
         "label": "مراقبة تغييرات الشحنات",
         "permissionName": "Elec.Permissions.Reports.Monitor.ChargesChanges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Monitor.ChargesChanges",
+          "reportTitle": "مراقبة تغييرات الشحنات",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MonitorReports/ChargesChangePDF",
           "httpMethod": "POST"
@@ -11910,7 +12142,11 @@
         "id": "customerchanges",
         "label": "مراقبة تغييرات العملاء",
         "permissionName": "Elec.Permissions.Reports.Monitor.CustomerChanges",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Monitor.CustomerChanges",
+          "reportTitle": "مراقبة تغييرات العملاء",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MonitorReports/CustomersChangePDF",
           "httpMethod": "POST"
@@ -12096,7 +12332,11 @@
         "id": "useroperations",
         "label": "عمليات المستخدم",
         "permissionName": "Elec.Permissions.Reports.Monitor.UserOperations",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Monitor.UserOperations",
+          "reportTitle": "عمليات المستخدم",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MonitorReports/UserOperationPDF",
           "httpMethod": "POST"
@@ -12342,7 +12582,11 @@
         "id": "meterreadingperiod",
         "label": "قراءة عداد من فترة",
         "permissionName": "Elec.Permissions.Reports.Monitor.MeterReadingPeriod",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Monitor.MeterReadingPeriod",
+          "reportTitle": "قراءة العداد",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MonitorReports/MeterReadingPeriodPDF",
           "httpMethod": "POST"
@@ -12527,7 +12771,11 @@
         "id": "userlogin",
         "label": "المتابعة اليومية للنظام",
         "permissionName": "Elec.Permissions.Reports.Monitor.UserLogin",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Monitor.UserLogin",
+          "reportTitle": "المتابعة اليومية للنظام",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MonitorReports/UserLoginPDF",
           "httpMethod": "POST"
@@ -12590,7 +12838,11 @@
         "id": "meterRemainingBalance",
         "label": "تقرير فروق الرصيد بالعداد",
         "permissionName": "Elec.Permissions.Reports.Monitor.MeterRemainingBalance",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Monitor.MeterRemainingBalance",
+          "reportTitle": "تقرير فروق الرصيد بالعداد",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MonitorReports/MeterRemainingBalancePDF",
           "httpMethod": "POST"
@@ -12782,7 +13034,11 @@
         "id": "meterdamage",
         "label": "الاعطال",
         "permissionName": "Elec.Permissions.Reports.Meter.MeterDamage",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Meter.MeterDamage",
+          "reportTitle": "الاعطال",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MeterReports/MeterDamagePDF",
           "httpMethod": "POST"
@@ -12960,7 +13216,11 @@
         "id": "meterabuses",
         "label": "التلاعبات",
         "permissionName": "Elec.Permissions.Reports.Meter.Abuses",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Meter.Abuses",
+          "reportTitle": "التلاعبات",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MeterReports/MeterAbusesPDF",
           "httpMethod": "POST"
@@ -13191,7 +13451,11 @@
         "id": "batterystatus",
         "label": "حالة البطارية",
         "permissionName": "Elec.Permissions.Reports.Meter.BatteryStatus",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Meter.BatteryStatus",
+          "reportTitle": "حالة البطارية",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MeterReports/BatteryStatusPDF",
           "httpMethod": "POST"
@@ -13369,7 +13633,11 @@
         "id": "readingdebtmeter",
         "label": "قراءة العداد - مديونية فقط",
         "permissionName": "Elec.Permissions.Reports.Meter.ReadingDebtMeter",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Meter.ReadingDebtMeter",
+          "reportTitle": "قراءة العداد - مديونية فقط",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MeterReports/ReadingDebtMeterPDF",
           "httpMethod": "POST"
@@ -13554,7 +13822,11 @@
         "id": "exchangeorder",
         "label": "امر صرف عداد",
         "permissionName": "Elec.Permissions.Reports.Meter.ExchangeOrder",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Meter.ExchangeOrder",
+          "reportTitle": "امر صرف عداد",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MeterReports/ExchangeOrderPDF",
           "httpMethod": "POST"
@@ -13753,7 +14025,11 @@
         "id": "meterreading",
         "label": "قراءة العداد",
         "permissionName": "Elec.Permissions.Reports.Meter.MeterReading",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Meter.MeterReading",
+          "reportTitle": "قراءة العداد",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/MeterReports/MeterReadingPDF",
           "httpMethod": "POST"
@@ -13961,7 +14237,11 @@
         "id": "transformersubmeter",
         "label": "العدادات الفرعية للمحول",
         "permissionName": "Elec.Permissions.Reports.Customers.TransformerSubMeter",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.TransformerSubMeter",
+          "reportTitle": "العدادات الفرعية للمحول",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/TransformerSubMeterPDF",
           "httpMethod": "POST"
@@ -14155,7 +14435,11 @@
         "id": "customerswrongdata",
         "label": "البيانات الخاطئة و الغير مكتملة للمشتركين",
         "permissionName": "Elec.Permissions.Reports.Customers.Customers.Wrong.Data",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Customers.Wrong.Data",
+          "reportTitle": "البيانات الخاطئة و الغير مكتملة للمشتركين",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomersWrongDataPDF",
           "httpMethod": "POST"
@@ -14400,7 +14684,11 @@
         "id": "customersnotinializednotinstallation",
         "label": "بيانات المشتركين",
         "permissionName": "Elec.Permissions.Reports.Customers.Customers.NotInitializd",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Customers.NotInitializd",
+          "reportTitle": "بيانات المشتركين",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomersNotInitializedNotInstallationPDF",
           "httpMethod": "POST"
@@ -14633,7 +14921,11 @@
         "id": "customerdeleted",
         "label": "بيانات المشتركين المحذوفين",
         "permissionName": "Elec.Permissions.Reports.Customers.Deleted",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Deleted",
+          "reportTitle": "بيانات المشتركين المحذوفين",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/DeletedCustomerPDF",
           "httpMethod": "POST"
@@ -14812,7 +15104,11 @@
         "id": "subscriptioncustomers",
         "label": "المشتركين المؤقتين",
         "permissionName": "Elec.Permissions.Reports.Customers.Subscription.Customers",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Subscription.Customers",
+          "reportTitle": "المشتركين المؤقتين",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/SubscriptionCustomersPDF",
           "httpMethod": "POST"
@@ -14916,7 +15212,11 @@
         "id": "customersstopcharge",
         "label": "المشتركين الموقوفين عن الشحن",
         "permissionName": "Elec.Permissions.Reports.Customers.Stop.Charge",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Stop.Charge",
+          "reportTitle": "المشتركين الموقوفين عن الشحن",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomerStopChargePDF",
           "httpMethod": "POST"
@@ -15087,7 +15387,11 @@
         "id": "returnmeteroperation",
         "label": "عمليات استرجاع عداد مفقود",
         "permissionName": "Elec.Permissions.Reports.Customers.Return.Meter.Operations",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Return.Meter.Operations",
+          "reportTitle": "عمليات استرجاع عداد مفقود",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/ReturnMeterOperationPDF",
           "httpMethod": "POST"
@@ -15280,7 +15584,11 @@
         "id": "strengtheningability",
         "label": " عمليات تقوية القدرة التعاقدية",
         "permissionName": "Elec.Permissions.Reports.Customers.Strengthening.Ability",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Strengthening.Ability",
+          "reportTitle": "عمليات تقوية القدرة التعاقدية",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/StrengtheningAbilityPDF",
           "httpMethod": "POST"
@@ -15474,7 +15782,11 @@
         "id": "customerspersingletripple",
         "label": "عدد المشتركين فى كل عداد",
         "permissionName": "Elec.Permissions.Reports.Customers.AllPerSingleTripple",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.AllPerSingleTripple",
+          "reportTitle": "عدد المشتركين فى كل عداد",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomersPerSingleTripplePDF",
           "httpMethod": "POST"
@@ -15607,7 +15919,11 @@
         "id": "jobcommand",
         "label": "امر شغل",
         "permissionName": "Elec.Permissions.Reports.Customers.Job.Command",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Job.Command",
+          "reportTitle": "امر شغل",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/JobCommandPDF",
           "httpMethod": "POST"
@@ -15800,7 +16116,11 @@
         "id": "customercontract",
         "label": "بيانات عقد المشترك",
         "permissionName": "Elec.Permissions.Reports.Customers.Contract",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Contract",
+          "reportTitle": "بيانات عقد المشترك",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomerContractPDF",
           "httpMethod": "POST"
@@ -15986,7 +16306,11 @@
         "id": "newassignmentcustomer",
         "label": "عمليات التنازل",
         "permissionName": "Elec.Permissions.Reports.Customers.New.Assignment",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.New.Assignment",
+          "reportTitle": "عمليات التنازل",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomerNewAssignemntPDF",
           "httpMethod": "POST"
@@ -16164,7 +16488,11 @@
         "id": "customerservice",
         "label": "خدمة العملاء",
         "permissionName": "Elec.Permissions.Reports.Customers.Customer.Service",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Customer.Service",
+          "reportTitle": "خدمة العملاء",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomerServicePDF",
           "httpMethod": "POST"
@@ -16342,7 +16670,11 @@
         "id": "changemeternumber",
         "label": "عمليات تغيير العداد",
         "permissionName": "Elec.Permissions.Reports.Customers.Change.Meter.Number",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Change.Meter.Number",
+          "reportTitle": "عمليات تغيير العداد",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/ChangeMeterNumberPDF",
           "httpMethod": "POST"
@@ -16528,7 +16860,11 @@
         "id": "customerssubscribtion",
         "label": "المشتركين طبقا لنوع الاشتراك( مكرر)",
         "permissionName": "Elec.Permissions.Reports.Customers.Customers.Subscription",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Customers.Subscription",
+          "reportTitle": "المشتركين طبقا لنوع الاشتراك ( مكرر )",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomersSubscriptionPDF",
           "httpMethod": "POST"
@@ -16714,7 +17050,11 @@
         "id": "customersactivity",
         "label": "اجمالي المشتركين طبقا لنوع النشاط",
         "permissionName": "Elec.Permissions.Reports.Customers.Customers.Activity",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Customers.Activity",
+          "reportTitle": "اجمالي المشتركين طبقا لنوع النشاط",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomersActivityPDF",
           "httpMethod": "POST"
@@ -16801,7 +17141,11 @@
         "id": "customersmeterpower",
         "label": "المشتركين طبقا لقوة العداد",
         "permissionName": "Elec.Permissions.Reports.Customers.Customers.Meter.Power",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Customers.Meter.Power",
+          "reportTitle": "المشتركين طبقا لقوة العداد",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomersMeterPowerPDF",
           "httpMethod": "POST"
@@ -16987,7 +17331,11 @@
         "id": "customersmetertypes",
         "label": "المشتركين طبقا لنوع العداد",
         "permissionName": "Elec.Permissions.Reports.Customers.Customers.Meter.Types",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Customers.Meter.Types",
+          "reportTitle": "المشتركين طبقا لنوع العداد",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomersMeterTypesPDF",
           "httpMethod": "POST"
@@ -17173,7 +17521,11 @@
         "id": "metermovements",
         "label": "حركات العداد",
         "permissionName": "Elec.Permissions.Reports.Customers.Meter.Movements",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.Meter.Movements",
+          "reportTitle": "حركات العداد",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/MeterMovementsPDF",
           "httpMethod": "POST"
@@ -17351,7 +17703,11 @@
         "id": "customersconfiguredwithoutmeternumber",
         "label": "العدادات التى تم تهيئتها بلا رقم عداد",
         "permissionName": "Elec.Permissions.Reports.Customers.ConfiguredWithoutMeterNumber",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.ConfiguredWithoutMeterNumber",
+          "reportTitle": "العدادات التى تم تهيئتها بلا رقم عداد",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomersConfiguredWithoutMeterNumberPDF",
           "httpMethod": "POST"
@@ -17529,7 +17885,11 @@
         "id": "pricereplacementmeter",
         "label": "ثمن العداد احلال",
         "permissionName": "Elec.Permissions.Reports.Customers.PriceReplacementMeter",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.PriceReplacementMeter",
+          "reportTitle": "ثمن العداد احلال",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/PriceReplacementMeterPDF",
           "httpMethod": "POST"
@@ -17715,7 +18075,11 @@
         "id": "metertoreplaced",
         "label": "العدادت المراد استبدالها",
         "permissionName": "Elec.Permissions.Reports.Customers.MeterToReplaced",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.MeterToReplaced",
+          "reportTitle": "العدادات المراد استبدالها",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/MeterToBeReplacePDF",
           "httpMethod": "POST"
@@ -17901,7 +18265,11 @@
         "id": "customerscompletedata",
         "label": "العملاء المراد استكمال بياناتهم",
         "permissionName": "Elec.Permissions.Reports.Customers.CustomersCompleteData",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.CustomersCompleteData",
+          "reportTitle": "العملاء المراد استكمال بياناتهم",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomersCompleteDataPDF",
           "httpMethod": "POST"
@@ -18087,7 +18455,11 @@
         "id": "customersmovements",
         "label": "المشتركين المنقولين ",
         "permissionName": "Elec.Permissions.Reports.Customers.CustomersMovements",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.CustomersMovements",
+          "reportTitle": "المشتركين المنقولين",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomersMovementsPDF",
           "httpMethod": "POST"
@@ -18280,7 +18652,11 @@
         "id": "customerscomplaints",
         "label": "شكاوى المواطنين",
         "permissionName": "Elec.Permissions.Reports.Customers.CustomerComplaints",
-        "checkReport": null,
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Customers.CustomerComplaints",
+          "reportTitle": "شكاوى المواطنين",
+          "exportTypeMask": 3
+        },
         "pdf": {
           "endpoint": "/CustomersReports/CustomersComplaintsPDF",
           "httpMethod": "POST"

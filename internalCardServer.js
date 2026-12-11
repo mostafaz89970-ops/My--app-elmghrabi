@@ -2784,6 +2784,9 @@ function startInternalServer(port = 5002) {
         }
     });
 
+    server.requestTimeout = 300000;
+    server.headersTimeout = 60000;
+
     server.on('error', (err) => {
         if (err.code === 'EADDRINUSE') {
             console.error(`[InternalServer] Port ${port} is already in use; no other process was terminated.`);

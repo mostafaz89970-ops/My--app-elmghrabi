@@ -80570,13 +80570,26 @@ function urSetStatus(msg: string, type: 'info' | 'success' | 'error' | 'hide' = 
     box.textContent = msg;
 }
 
+async function urFetchServer(apiPath: string, init?: RequestInit): Promise<Response> {
+    const bases = ['http://127.0.0.1:5002', 'http://localhost:5002'];
+    let lastErr: any = null;
+    for (const base of bases) {
+        try {
+            return await fetch(`${base}${apiPath}`, init);
+        } catch (e) {
+            lastErr = e;
+        }
+    }
+    throw lastErr || new Error('تعذر الاتصال بخادم المنظومة المحلي (5002)');
+}
+
 async function urFetchDropdown(source: string, params: Record<string, any> = {}, useCache = true): Promise<any[]> {
     const cacheKey = useCache && Object.keys(params).length === 0 ? source : '';
     if (cacheKey && Array.isArray(urDropdownCache[cacheKey])) {
         return urDropdownCache[cacheKey];
     }
     try {
-        const res = await fetch(`${UNIFIED_REPORTS_API_BASE}/api/unified-reports/dropdown`, {
+        const res = await urFetchServer('/api/unified-reports/dropdown', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ source, params })
@@ -80586,6 +80599,62 @@ async function urFetchDropdown(source: string, params: Record<string, any> = {},
         return list;
     } catch (_) {
         return [];
+    }
+}
+
+function urSyncMultiSelectUI(sel: HTMLSelectElement) {
+    const msWrap = sel.closest('.ur-ms') as HTMLElement | null;
+    if (!msWrap) return;
+    msWrap.classList.toggle('disabled', sel.disabled);
+
+    const listEl = msWrap.querySelector('.ur-ms-list') as HTMLElement | null;
+    const labelEl = msWrap.querySelector('.ur-ms-label') as HTMLElement | null;
+    const badgeEl = msWrap.querySelector('.ur-ms-badge') as HTMLElement | null;
+    const searchEl = msWrap.querySelector('.ur-ms-search') as HTMLInputElement | null;
+    const q = (searchEl?.value || '').trim().toLowerCase();
+
+    const opts = Array.from(sel.options);
+    const selectedOpts = opts.filter(o => o.selected && o.value !== '');
+    if (labelEl) {
+        if (selectedOpts.length === 0) {
+            labelEl.textContent = opts.length === 0 ? '-- لا توجد خيارات --' : 'الكل (اضغط للاختيار)';
+        } else if (selectedOpts.length === 1) {
+            labelEl.textContent = selectedOpts[0].textContent || '';
+        } else {
+            labelEl.textContent = `${selectedOpts[0].textContent} (+${selectedOpts.length - 1})`;
+        }
+    }
+    if (badgeEl) {
+        badgeEl.textContent = String(selectedOpts.length);
+        badgeEl.style.display = selectedOpts.length > 0 ? 'inline-block' : 'none';
+    }
+    if (!listEl) return;
+
+    listEl.innerHTML = '';
+    const filtered = opts.filter(o => !q || (o.textContent || '').toLowerCase().includes(q));
+    if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'padding:8px;color:#64748b;font-size:0.8rem;text-align:center;';
+        empty.textContent = opts.length === 0 ? 'اختر الحقل الأب أولاً أو لا توجد بيانات' : 'لا توجد نتائج مطابقة';
+        listEl.appendChild(empty);
+        return;
+    }
+    for (const opt of filtered) {
+        const row = document.createElement('label');
+        row.className = 'ur-ms-opt';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = opt.selected;
+        cb.addEventListener('change', () => {
+            opt.selected = cb.checked;
+            urSyncMultiSelectUI(sel);
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        const span = document.createElement('span');
+        span.textContent = opt.textContent || '';
+        row.appendChild(cb);
+        row.appendChild(span);
+        listEl.appendChild(row);
     }
 }
 
@@ -80611,6 +80680,9 @@ function urPopulateSelect(sel: HTMLSelectElement, items: any[], isMulti: boolean
         opt.textContent = String(text);
         if (prevVals.has(opt.value)) opt.selected = true;
         sel.appendChild(opt);
+    }
+    if (isMulti) {
+        urSyncMultiSelectUI(sel);
     }
 }
 
@@ -80661,16 +80733,22 @@ async function renderUnifiedMeedcoReportsSection() {
                 }
             }
         });
+        document.addEventListener('click', (ev) => {
+            const target = ev.target as HTMLElement | null;
+            if (!target?.closest('.ur-ms')) {
+                document.querySelectorAll('#ur-filters-grid .ur-ms.open').forEach(el => el.classList.remove('open'));
+            }
+        });
     }
 
     if (urCatalogCache.length === 0) {
         try {
-            const res = await fetch(`${UNIFIED_REPORTS_API_BASE}/api/unified-reports/catalog`).then(r => r.json());
+            const res = await urFetchServer('/api/unified-reports/catalog').then(r => r.json());
             if (res?.success && Array.isArray(res.categories)) {
                 urCatalogCache = res.categories;
             }
         } catch (err: any) {
-            urSetStatus('تعذر تحميل كتالوج تقارير الموحد: ' + (err?.message || ''), 'error');
+            urSetStatus('تعذر تحميل كتالوج تقارير الموحد — تأكد من تشغيل خادم النظام (5002): ' + (err?.message || ''), 'error');
         }
     }
 
@@ -80892,13 +80970,35 @@ async function urSelectReport(catId: string, reportId: string) {
                 </div>
             `;
         }
-        if (f.kind === 'select-multi' || f.kind === 'select-single') {
-            const isMulti = f.kind === 'select-multi';
-            const multiHint = isMulti ? ' <small style="color:#64748b;font-weight:500;">(متعدد - Ctrl)</small>' : '';
+        if (f.kind === 'select-multi') {
             return `
                 <div class="ur-field-box">
-                    <label for="${fid}">${f.label}${reqBadge}${multiHint}</label>
-                    <select id="${fid}" data-fname="${f.name}" data-fkind="${f.kind}" data-fsource="${f.source || ''}" data-statickey="${f.staticKey || ''}" ${isMulti ? 'multiple' : ''}>
+                    <label for="${fid}">${f.label}${reqBadge}</label>
+                    <div class="ur-ms" id="ur-ms-${f.name}">
+                        <select id="${fid}" data-fname="${f.name}" data-fkind="${f.kind}" data-fsource="${f.source || ''}" data-statickey="${f.staticKey || ''}" multiple style="display:none;">
+                        </select>
+                        <button type="button" class="ur-ms-trigger">
+                            <span class="ur-ms-label">الكل (اضغط للاختيار)</span>
+                            <span class="ur-ms-badge">0</span>
+                            <span style="color:#64748b;font-size:0.75rem;">▾</span>
+                        </button>
+                        <div class="ur-ms-menu">
+                            <input type="text" class="ur-ms-search" placeholder="بحث في القائمة...">
+                            <div class="ur-ms-actions">
+                                <button type="button" data-ms-act="all">تحديد الكل</button>
+                                <button type="button" data-ms-act="clear">إلغاء التحديد</button>
+                            </div>
+                            <div class="ur-ms-list"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        if (f.kind === 'select-single') {
+            return `
+                <div class="ur-field-box">
+                    <label for="${fid}">${f.label}${reqBadge}</label>
+                    <select id="${fid}" data-fname="${f.name}" data-fkind="${f.kind}" data-fsource="${f.source || ''}" data-statickey="${f.staticKey || ''}">
                         <option value="">-- جاري التحميل / الكل --</option>
                     </select>
                 </div>
@@ -80912,6 +81012,46 @@ async function urSelectReport(catId: string, reportId: string) {
             </div>
         `;
     }).join('');
+
+    // Wire collapsible multi-select dropdown toggles, search, and select-all/clear
+    grid.querySelectorAll('.ur-ms').forEach((wrap) => {
+        const sel = wrap.querySelector('select') as HTMLSelectElement | null;
+        const trig = wrap.querySelector('.ur-ms-trigger') as HTMLButtonElement | null;
+        const search = wrap.querySelector('.ur-ms-search') as HTMLInputElement | null;
+        const btnAll = wrap.querySelector('[data-ms-act="all"]') as HTMLButtonElement | null;
+        const btnClear = wrap.querySelector('[data-ms-act="clear"]') as HTMLButtonElement | null;
+        trig?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (sel?.disabled) return;
+            const willOpen = !wrap.classList.contains('open');
+            grid.querySelectorAll('.ur-ms.open').forEach(el => el.classList.remove('open'));
+            if (willOpen) {
+                wrap.classList.add('open');
+                if (sel) urSyncMultiSelectUI(sel);
+                search?.focus();
+            }
+        });
+        search?.addEventListener('input', () => {
+            if (sel) urSyncMultiSelectUI(sel);
+        });
+        btnAll?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!sel) return;
+            const q = (search?.value || '').trim().toLowerCase();
+            Array.from(sel.options).forEach(o => {
+                if (!q || (o.textContent || '').toLowerCase().includes(q)) o.selected = true;
+            });
+            urSyncMultiSelectUI(sel);
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        btnClear?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!sel) return;
+            Array.from(sel.options).forEach(o => { o.selected = false; });
+            urSyncMultiSelectUI(sel);
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
 
     // Populate dropdowns & bind cascading rules
     await urHydrateFormDropdowns(rep);
@@ -80978,6 +81118,7 @@ async function urHydrateFormDropdowns(rep: any) {
         urPopulateSelect(sel, fetched[f.source], f.kind === 'select-multi', f.defaultValue);
         if ((f.name === 'commercialSectorIds' || f.name === 'purposesOfUseIds') && !urGetSelectedArray(['CustomerTypeIds', 'customerTypeIds', 'customerTypes', 'customerTypeId']).includes('47')) {
             sel.disabled = true;
+            urSyncMultiSelectUI(sel);
         }
     }
 
@@ -81097,6 +81238,7 @@ async function urHydrateFormDropdowns(rep: any) {
             if (el) {
                 el.disabled = !isBig;
                 if (!isBig) el.selectedIndex = -1;
+                if (el.multiple) urSyncMultiSelectUI(el);
             }
         }
     });
@@ -81174,7 +81316,7 @@ async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInl
 
     urSetStatus('جاري طلب التقرير من خادم تقارير الموحد...', 'info');
     try {
-        const resp = await fetch(`${UNIFIED_REPORTS_API_BASE}/api/unified-reports/run`, {
+        const resp = await urFetchServer('/api/unified-reports/run', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -81240,7 +81382,7 @@ async function urRefreshCompletedReports(preloadedList?: any[]) {
     let list = Array.isArray(preloadedList) ? preloadedList : null;
     if (!list) {
         try {
-            const res = await fetch(`${UNIFIED_REPORTS_API_BASE}/api/unified-reports/completed`).then(r => r.json());
+            const res = await urFetchServer('/api/unified-reports/completed').then(r => r.json());
             list = Array.isArray(res?.data) ? res.data : [];
         } catch (_) {
             list = [];
@@ -81293,7 +81435,7 @@ async function urRefreshCompletedReports(preloadedList?: any[]) {
     if (urCompletedPollTimer) { clearTimeout(urCompletedPollTimer); urCompletedPollTimer = null; }
     const section = document.getElementById('unified-meedco-reports');
     if (hasPending && section && section.classList.contains('active')) {
-        urCompletedPollTimer = setTimeout(() => urRefreshCompletedReports(), 8000);
+        urCompletedPollTimer = setTimeout(() => urRefreshCompletedReports(), 4000);
     }
 }
 
@@ -81301,7 +81443,7 @@ async function urRefreshCompletedReports(preloadedList?: any[]) {
 (window as any).__urOpenReport = (catId: string, repId: string) => urOpenCategory(catId, repId);
 (window as any).__urRevealFilePassword = async (reqId: string, btn: HTMLButtonElement) => {
     try {
-        const res = await fetch(`${UNIFIED_REPORTS_API_BASE}/api/unified-reports/file-password?requestId=${encodeURIComponent(reqId)}`).then(r => r.json());
+        const res = await urFetchServer(`/api/unified-reports/file-password?requestId=${encodeURIComponent(reqId)}`).then(r => r.json());
         const pwd = res?.filePassword || '';
         if (pwd) {
             btn.textContent = pwd;
