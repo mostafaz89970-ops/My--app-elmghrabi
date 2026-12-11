@@ -55416,6 +55416,7 @@ async function urExecuteActiveReport(format, previewInline) {
             body: JSON.stringify({
                 categoryId: urActiveCategoryId,
                 reportId: urActiveReportId,
+                reportTitle: rep.label || rep.id,
                 format,
                 disposition: previewInline ? 'inline' : 'attachment',
                 returnViewUrl: wantsTabView,
@@ -55586,7 +55587,7 @@ window.__urRevealFilePassword = async (reqId, btn) => {
     }
 };
 window.__urPreviewRemotePdf = (url, title) => {
-    const proxyUrl = `${UNIFIED_REPORTS_API_BASE}/api/unified-reports/download?url=${encodeURIComponent(url)}&disposition=inline&filename=${encodeURIComponent(title + '.pdf')}`;
+    const proxyUrl = `${UNIFIED_REPORTS_API_BASE}/api/unified-reports/view-remote?url=${encodeURIComponent(url)}&title=${encodeURIComponent(title || 'عرض التقرير')}`;
     window.open(proxyUrl, '_blank', 'noopener');
     urSetStatus(`تم فتح التقرير "${title}" للعرض في تبويب جديد.`, 'success');
 };
