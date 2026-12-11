@@ -1022,8 +1022,6 @@ let state = {
 
             'ur_export_excel_btn': { name: 'زر "تصدير Excel" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
 
-            'ur_completed_drawer_btn': { name: 'زر "التقارير الجاهزة / التنبيهات" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
-
             'ur_reload_catalog_btn': { name: 'زر "تحديث القوائم" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
 
         },
@@ -30065,7 +30063,6 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'buttonPermissions', key: 'ur_view_pdf_btn' },
         { cat: 'buttonPermissions', key: 'ur_download_pdf_btn' },
         { cat: 'buttonPermissions', key: 'ur_export_excel_btn' },
-        { cat: 'buttonPermissions', key: 'ur_completed_drawer_btn' },
         { cat: 'buttonPermissions', key: 'ur_reload_catalog_btn' },
         { cat: 'permissions', key: 'view_unified_meedco_reports' },
         { cat: 'dashboardPermissions', key: 'show_unified_reports_card' },
@@ -80589,7 +80586,6 @@ const urDropdownCache: Record<string, any[]> = {};
 let urActiveCategoryId: string | null = null;
 let urActiveReportId: string | null = null;
 let urCurrentPdfBlobUrl: string | null = null;
-let urCompletedPollTimer: any = null;
 let urEventsBound = false;
 
 const UR_CAT_PALETTE = [
@@ -80816,22 +80812,9 @@ async function renderUnifiedMeedcoReportsSection() {
     if (!urEventsBound) {
         urEventsBound = true;
         document.getElementById('ur-open-dashboard-btn')?.addEventListener('click', () => urShowDashboardView());
-        document.getElementById('ur-toggle-completed-btn')?.addEventListener('click', () => {
-            const p = document.getElementById('ur-completed-panel');
-            if (!p) return;
-            const show = p.style.display === 'none';
-            p.style.display = show ? 'block' : 'none';
-            if (show) urRefreshCompletedReports();
-        });
-        document.getElementById('ur-close-completed-btn')?.addEventListener('click', () => {
-            const p = document.getElementById('ur-completed-panel');
-            if (p) p.style.display = 'none';
-        });
-        document.getElementById('ur-refresh-completed-btn')?.addEventListener('click', () => urRefreshCompletedReports());
         document.getElementById('ur-reload-catalog-btn')?.addEventListener('click', async () => {
             Object.keys(urDropdownCache).forEach(k => delete urDropdownCache[k]);
-            await urRefreshCompletedReports();
-            showToast('تم تحديث القوائم وطلبات التقارير', 'success');
+            showToast('تم تحديث القوائم المرجعية للتقارير', 'success');
             if (urActiveCategoryId && urActiveReportId) urSelectReport(urActiveCategoryId, urActiveReportId);
         });
         document.getElementById('ur-global-search')?.addEventListener('input', (e) => {
@@ -80893,7 +80876,6 @@ async function renderUnifiedMeedcoReportsSection() {
     } else {
         urRenderDashboardCards();
     }
-    urRefreshCompletedReports();
 }
 
 function urGetVisibleCategories() {
@@ -81458,7 +81440,6 @@ function urCollectFilters(rep: any): { filters: Record<string, any>; missingRequ
 }
 
 let urIsRunningReport = false;
-let urLastCompletedSig = '';
 
 async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInline: boolean) {
     if (urIsRunningReport) return;
@@ -81540,12 +81521,9 @@ async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInl
             return;
         }
         if (resp.status === 202 && json?.mode === 'async_queued') {
-            const msg = json.alertMessage || 'تم إرسال طلب التقرير إلى طابور التجهيز، وسيظهر في قائمة التنبيهات فور جاهزيته.';
-            urSetStatus(msg + ' — تم فتح قائمة الطلبات لمتابعته.', 'info');
+            const msg = json.alertMessage || 'تم إرسال طلب التقرير إلى طابور التجهيز، يرجى إعادة المحاولة بعد قليل.';
+            urSetStatus(msg, 'info');
             showToast(msg, 'info');
-            const panel = document.getElementById('ur-completed-panel');
-            if (panel) panel.style.display = 'block';
-            await urRefreshCompletedReports(json.completedReports);
             return;
         }
 
@@ -81563,100 +81541,6 @@ async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInl
     }
 }
 
-async function urRefreshCompletedReports(preloadedList?: any[]) {
-    let list = Array.isArray(preloadedList) ? preloadedList : null;
-    if (!list) {
-        try {
-            const res = await urFetchServer('/api/unified-reports/completed').then(r => r.json());
-            list = Array.isArray(res?.data) ? res.data : [];
-        } catch (_) {
-            list = [];
-        }
-    }
-
-    const badge = document.getElementById('ur-completed-badge');
-    if (badge) badge.textContent = String(list.length);
-
-    const nextSig = JSON.stringify(list.map((i: any) => `${i.id}:${i.status}:${i.url ? 1 : 0}`));
-    const tbody = document.getElementById('ur-completed-tbody');
-    if (tbody && nextSig !== urLastCompletedSig) {
-        urLastCompletedSig = nextSig;
-        if (list.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;">لا توجد طلبات تقارير محفوظة حالياً للمستخدم.</td></tr>';
-        } else {
-            tbody.innerHTML = list.map((item: any) => {
-                const typeLabel = item.reportExportType === 2 ? 'Excel' : (item.reportExportType === 4 ? 'CSV' : (item.reportExportType === 5 ? 'TXT' : 'PDF'));
-                let stText = 'غير معروف', stColor = '#64748b', stBg = '#f1f5f9';
-                if (item.status === 311) { stText = 'طلب جديد'; stColor = '#1d4ed8'; stBg = '#dbeafe'; }
-                else if (item.status === 312) { stText = 'قيد التنفيذ'; stColor = '#b45309'; stBg = '#fef3c7'; }
-                else if (item.status === 313) { stText = 'تم الانتهاء'; stColor = '#047857'; stBg = '#d1fae5'; }
-                else if (item.status === 314) { stText = 'طلب غير مكتمل'; stColor = '#b91c1c'; stBg = '#fee2e2'; }
-
-                const safeUrl = String(item.url || '').replace(/'/g, '%27');
-                const safeName = String(item.name || 'report').replace(/'/g, '');
-                const passHtml = item.hasPassword && item.status === 313
-                    ? `<button type="button" class="btn" style="padding:3px 9px;font-size:0.78rem;background:#f1f5f9;color:#0f172a;" onclick="window.__urRevealFilePassword('${item.id}', this)">إظهار/نسخ كلمة السر</button>`
-                    : '<span style="color:#94a3b8;">—</span>';
-                const actionHtml = (item.status === 313 && item.url)
-                    ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
-                        ${item.reportExportType === 1 ? `<button type="button" class="btn btn-primary" style="padding:4px 10px;font-size:0.78rem;" onclick="window.__urPreviewRemotePdf('${safeUrl}','${safeName}')">عرض في تبويب</button>` : ''}
-                        <button type="button" class="btn" style="background:#16a34a;color:#fff;padding:4px 10px;font-size:0.78rem;" onclick="window.__urDownloadRemoteFile('${safeUrl}','${safeName}',${item.reportExportType})">تحميل</button>
-                       </div>`
-                    : '<span style="color:#94a3b8;">بانتظار الخادم...</span>';
-
-                return `
-                    <tr>
-                        <td style="font-weight:700;">${item.name || ''}</td>
-                        <td><span style="background:#eff6ff;color:#1d4ed8;padding:2px 8px;border-radius:6px;font-weight:700;font-size:0.78rem;">${typeLabel}</span></td>
-                        <td dir="ltr" style="font-size:0.82rem;">${item.createdDate || ''}</td>
-                        <td><span style="background:${stBg};color:${stColor};padding:3px 9px;border-radius:999px;font-weight:700;font-size:0.78rem;">${stText}</span></td>
-                        <td>${passHtml}</td>
-                        <td>${actionHtml}</td>
-                    </tr>
-                `;
-            }).join('');
-        }
-    }
-
-    const hasPending = list.some((i: any) => i.status === 311 || i.status === 312);
-    if (urCompletedPollTimer) { clearTimeout(urCompletedPollTimer); urCompletedPollTimer = null; }
-    const section = document.getElementById('unified-meedco-reports');
-    const panel = document.getElementById('ur-completed-panel');
-    if (hasPending && section && section.classList.contains('active') && panel && panel.style.display !== 'none') {
-        urCompletedPollTimer = setTimeout(() => urRefreshCompletedReports(), 8000);
-    }
-}
-
 (window as any).__urOpenCategory = (catId: string) => urOpenCategory(catId);
 (window as any).__urOpenReport = (catId: string, repId: string) => urOpenCategory(catId, repId);
-(window as any).__urRevealFilePassword = async (reqId: string, btn: HTMLButtonElement) => {
-    try {
-        const res = await urFetchServer(`/api/unified-reports/file-password?requestId=${encodeURIComponent(reqId)}`).then(r => r.json());
-        const pwd = res?.filePassword || '';
-        if (pwd) {
-            btn.textContent = pwd;
-            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(pwd).catch(() => {});
-            showToast(`كلمة مرور الملف: ${pwd} (تم النسخ)`, 'success');
-        } else {
-            showToast('لا توجد كلمة مرور لهذا الملف', 'info');
-        }
-    } catch (_) {
-        showToast('تعذر جلب كلمة مرور الملف', 'error');
-    }
-};
-(window as any).__urPreviewRemotePdf = (url: string, title: string) => {
-    const proxyUrl = `${UNIFIED_REPORTS_API_BASE}/api/unified-reports/view-remote?url=${encodeURIComponent(url)}&title=${encodeURIComponent(title || 'عرض التقرير')}`;
-    window.open(proxyUrl, '_blank', 'noopener');
-    urSetStatus(`تم فتح التقرير "${title}" للعرض في تبويب جديد.`, 'success');
-};
-(window as any).__urDownloadRemoteFile = (url: string, title: string, exportType: number) => {
-    const ext = exportType === 2 ? 'xlsx' : (exportType === 4 ? 'csv' : (exportType === 5 ? 'txt' : 'pdf'));
-    const proxyUrl = `${UNIFIED_REPORTS_API_BASE}/api/unified-reports/download?url=${encodeURIComponent(url)}&disposition=attachment&filename=${encodeURIComponent(title + '.' + ext)}`;
-    const a = document.createElement('a');
-    a.href = proxyUrl;
-    a.download = `${title}.${ext}`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-};
 
