@@ -8905,6 +8905,670 @@ async function proxyDownloadUnifiedReportUrlLive(fileUrl) {
     });
 }
 
+const avgConsAddressCache = new Map();
+let _avgLocalAddrIndexCache = { sig: '', map: new Map() };
+
+function xmlEscapeAvg(v) {
+    return String(v == null ? '' : v)
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+}
+
+function xmlUnescapeAvg(s) {
+    return String(s || '')
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+        .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+        .replace(/&apos;/g, "'")
+        .replace(/&quot;/g, '"')
+        .replace(/&gt;/g, '>')
+        .replace(/&lt;/g, '<')
+        .replace(/&amp;/g, '&');
+}
+
+function xlsxColLettersToIdx(ref) {
+    const m = /^([A-Z]+)\d+$/i.exec(String(ref || ''));
+    if (!m) return -1;
+    let idx = 0;
+    const letters = m[1].toUpperCase();
+    for (let i = 0; i < letters.length; i++) {
+        idx = idx * 26 + (letters.charCodeAt(i) - 64);
+    }
+    return idx - 1;
+}
+
+function idxToXlsxColLetters(idx) {
+    let n = idx + 1;
+    let s = '';
+    while (n > 0) {
+        const rem = (n - 1) % 26;
+        s = String.fromCharCode(65 + rem) + s;
+        n = Math.floor((n - 1) / 26);
+    }
+    return s;
+}
+
+function readZipEntriesAvg(buf) {
+    const zlib = require('zlib');
+    const entries = new Map();
+    if (!Buffer.isBuffer(buf) || buf.length < 22) return entries;
+    let eocdOffset = -1;
+    const minOff = Math.max(0, buf.length - 65557);
+    for (let i = buf.length - 22; i >= minOff; i--) {
+        if (buf.readUInt32LE(i) === 0x06054b50) {
+            eocdOffset = i;
+            break;
+        }
+    }
+    if (eocdOffset < 0) return entries;
+    const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+    let cdOffset = buf.readUInt32LE(eocdOffset + 16);
+    for (let i = 0; i < totalEntries && cdOffset + 46 <= buf.length; i++) {
+        if (buf.readUInt32LE(cdOffset) !== 0x02014b50) break;
+        const compression = buf.readUInt16LE(cdOffset + 10);
+        const compressedSize = buf.readUInt32LE(cdOffset + 20);
+        const nameLen = buf.readUInt16LE(cdOffset + 28);
+        const extraLen = buf.readUInt16LE(cdOffset + 30);
+        const commentLen = buf.readUInt16LE(cdOffset + 32);
+        const localOffset = buf.readUInt32LE(cdOffset + 42);
+        const name = buf.slice(cdOffset + 46, cdOffset + 46 + nameLen).toString('utf8');
+        cdOffset += 46 + nameLen + extraLen + commentLen;
+        if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== 0x04034b50) continue;
+        const lNameLen = buf.readUInt16LE(localOffset + 26);
+        const lExtraLen = buf.readUInt16LE(localOffset + 28);
+        const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+        const slice = buf.slice(dataStart, dataStart + compressedSize);
+        if (compression === 0) {
+            entries.set(name, slice);
+        } else if (compression === 8) {
+            try { entries.set(name, zlib.inflateRawSync(slice)); } catch (_) {}
+        }
+    }
+    return entries;
+}
+
+const _avgCrcTable = (() => {
+    const t = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+    }
+    return t;
+})();
+
+function avgCrc32(buf) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) {
+        crc = _avgCrcTable[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildStoredZipAvg(filePairs) {
+    const locals = [];
+    const centrals = [];
+    let offset = 0;
+    for (const [name, content] of filePairs) {
+        const nameBuf = Buffer.from(name, 'utf8');
+        const dataBuf = Buffer.isBuffer(content) ? content : Buffer.from(String(content), 'utf8');
+        const crc = avgCrc32(dataBuf);
+        const size = dataBuf.length;
+
+        const lh = Buffer.alloc(30);
+        lh.writeUInt32LE(0x04034b50, 0);
+        lh.writeUInt16LE(20, 4);
+        lh.writeUInt16LE(0x0800, 6); // UTF-8 filename flag
+        lh.writeUInt16LE(0, 8);      // stored
+        lh.writeUInt16LE(0, 10);
+        lh.writeUInt16LE(0, 12);
+        lh.writeUInt32LE(crc, 14);
+        lh.writeUInt32LE(size, 18);
+        lh.writeUInt32LE(size, 22);
+        lh.writeUInt16LE(nameBuf.length, 26);
+        lh.writeUInt16LE(0, 28);
+        locals.push(lh, nameBuf, dataBuf);
+
+        const cd = Buffer.alloc(46);
+        cd.writeUInt32LE(0x02014b50, 0);
+        cd.writeUInt16LE(20, 4);
+        cd.writeUInt16LE(20, 6);
+        cd.writeUInt16LE(0x0800, 8);
+        cd.writeUInt16LE(0, 10);
+        cd.writeUInt16LE(0, 12);
+        cd.writeUInt16LE(0, 14);
+        cd.writeUInt32LE(crc, 16);
+        cd.writeUInt32LE(size, 20);
+        cd.writeUInt32LE(size, 24);
+        cd.writeUInt16LE(nameBuf.length, 28);
+        cd.writeUInt16LE(0, 30);
+        cd.writeUInt16LE(0, 32);
+        cd.writeUInt16LE(0, 34);
+        cd.writeUInt16LE(0, 36);
+        cd.writeUInt32LE(0, 38);
+        cd.writeUInt32LE(offset, 42);
+        centrals.push(cd, nameBuf);
+
+        offset += 30 + nameBuf.length + size;
+    }
+    const cdBuf = Buffer.concat(centrals);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(0, 4);
+    eocd.writeUInt16LE(0, 6);
+    eocd.writeUInt16LE(filePairs.length, 8);
+    eocd.writeUInt16LE(filePairs.length, 10);
+    eocd.writeUInt32LE(cdBuf.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+    eocd.writeUInt16LE(0, 20);
+    return Buffer.concat([...locals, cdBuf, eocd]);
+}
+
+function parseAvgConsumptionXlsx(buf) {
+    const entries = readZipEntriesAvg(buf);
+    const sharedStrings = [];
+    const ssBuf = entries.get('xl/sharedStrings.xml');
+    if (ssBuf) {
+        const ssXml = ssBuf.toString('utf8');
+        const siRe = /<(?:[a-z0-9_]+:)?si\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_]+:)?si>/gi;
+        let sm;
+        while ((sm = siRe.exec(ssXml)) !== null) {
+            const inner = sm[1];
+            const tRe = /<(?:[a-z0-9_]+:)?t\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_]+:)?t>/gi;
+            let text = '';
+            let tm;
+            while ((tm = tRe.exec(inner)) !== null) {
+                text += xmlUnescapeAvg(tm[1]);
+            }
+            sharedStrings.push(text);
+        }
+    }
+
+    let sheetBuf = entries.get('xl/worksheets/sheet1.xml');
+    if (!sheetBuf) {
+        for (const [k, v] of entries.entries()) {
+            if (/^xl\/worksheets\/sheet\d+\.xml$/i.test(k)) { sheetBuf = v; break; }
+        }
+    }
+    if (!sheetBuf) return { rows: [] };
+
+    const xml = sheetBuf.toString('utf8');
+    const parsedRows = [];
+    let maxCols = 0;
+    const rowRe = /<(?:[a-z0-9_]+:)?row\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_]+:)?row>/gi;
+    let rm;
+    while ((rm = rowRe.exec(xml)) !== null) {
+        const rowBody = rm[1];
+        const cellsMap = new Map();
+        let seqCol = 0;
+        const cellRe = /<(?:[a-z0-9_]+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[a-z0-9_]+:)?c>)/gi;
+        let cm;
+        while ((cm = cellRe.exec(rowBody)) !== null) {
+            const attrs = cm[1] || '';
+            const body = cm[2] || '';
+            const rMatch = /\br=["']([^"']+)["']/i.exec(attrs);
+            const tMatch = /\bt=["']([^"']+)["']/i.exec(attrs);
+            const colIdx = rMatch ? xlsxColLettersToIdx(rMatch[1]) : seqCol;
+            if (colIdx >= 0) seqCol = colIdx + 1;
+            const cType = tMatch ? tMatch[1] : '';
+            const vMatch = /<(?:[a-z0-9_]+:)?v\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_]+:)?v>/i.exec(body);
+            const rawVal = vMatch ? xmlUnescapeAvg(vMatch[1]) : '';
+            let cellObj = { value: '', isNum: false };
+            if (cType === 's') {
+                const sIdx = parseInt(rawVal, 10);
+                cellObj = { value: Number.isFinite(sIdx) && sharedStrings[sIdx] !== undefined ? sharedStrings[sIdx] : '', isNum: false };
+            } else if (cType === 'inlineStr') {
+                const itMatch = /<(?:[a-z0-9_]+:)?t\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_]+:)?t>/gi;
+                let it = '';
+                let im;
+                while ((im = itMatch.exec(body)) !== null) it += xmlUnescapeAvg(im[1]);
+                cellObj = { value: it, isNum: false };
+            } else if (cType === 'str' || cType === 'b' || cType === 'e') {
+                cellObj = { value: rawVal, isNum: false };
+            } else if (rawVal !== '') {
+                const n = Number(rawVal);
+                cellObj = Number.isFinite(n) ? { value: n, isNum: true } : { value: rawVal, isNum: false };
+            }
+            if (colIdx >= 0) {
+                cellsMap.set(colIdx, cellObj);
+                if (colIdx + 1 > maxCols) maxCols = colIdx + 1;
+            }
+        }
+        if (cellsMap.size > 0) parsedRows.push(cellsMap);
+    }
+
+    const rows = parsedRows.map(m => {
+        const arr = new Array(maxCols);
+        for (let c = 0; c < maxCols; c++) arr[c] = m.get(c) || { value: '', isNum: false };
+        return arr;
+    });
+    return { rows };
+}
+
+function getLocalCustomerAddressIndex() {
+    const files = [
+        path.join(__dirname, 'customers_store.json'),
+        path.join(__dirname, 'maasara_customers_cache.json')
+    ];
+    let sig = '';
+    for (const f of files) {
+        try { sig += `${f}:${fs.statSync(f).mtimeMs};`; } catch (_) { sig += `${f}:0;`; }
+    }
+    if (_avgLocalAddrIndexCache.sig === sig && _avgLocalAddrIndexCache.map.size > 0) {
+        return _avgLocalAddrIndexCache.map;
+    }
+    const map = new Map();
+    const putKeys = (rec) => {
+        if (!rec || typeof rec !== 'object') return;
+        const addr = String(rec.address || rec.unitAddress || rec.customerAddress || rec.CustomerAddress || '').trim();
+        if (!addr) return;
+        const candidates = [
+            rec.code,
+            rec.codeNumber,
+            rec.customerCode,
+            rec.meterNumber,
+            rec.meterChassisNumber,
+            rec.accountNumberReferenceCustomer,
+            rec.accountRefrence,
+            rec.accountNumberCustomerFormatted
+        ];
+        for (const raw of candidates) {
+            const k = String(raw || '').trim();
+            if (!k) continue;
+            if (!map.has(k)) map.set(k, addr);
+            const stripped = k.replace(/^0+/, '');
+            if (stripped && !map.has(stripped)) map.set(stripped, addr);
+        }
+    };
+    for (const f of files) {
+        try {
+            if (!fs.existsSync(f)) continue;
+            const parsed = JSON.parse(fs.readFileSync(f, 'utf8'));
+            const list = Array.isArray(parsed) ? parsed : (parsed.items || parsed.customers || parsed.data || []);
+            if (Array.isArray(list)) list.forEach(putKeys);
+        } catch (_) {}
+    }
+    _avgLocalAddrIndexCache = { sig, map };
+    return map;
+}
+
+async function enrichAverageConsumptionWithAddress(rows) {
+    if (!Array.isArray(rows) || rows.length === 0) return { headerRowIdx: 0, insertAt: 3, rows: [] };
+    let headerRowIdx = rows.findIndex(r =>
+        r.some(c => {
+            const s = String(c?.value || '').trim();
+            return s.includes('كود المشترك') || s === 'الاسم' || s.includes('متوسط ك.وات');
+        })
+    );
+    if (headerRowIdx < 0) headerRowIdx = 0;
+
+    const hdr = rows[headerRowIdx] || [];
+    const findCol = (pred) => hdr.findIndex(c => pred(String(c?.value || '').trim()));
+    const alreadyIdx = findCol(s => s === 'العنوان' || s.includes('العنوان'));
+    if (alreadyIdx >= 0) {
+        return { headerRowIdx, insertAt: alreadyIdx, rows };
+    }
+
+    const codeIdx = findCol(s => s.includes('كود المشترك') || s.includes('كود'));
+    const refIdx = findCol(s => s.includes('مرجع الحساب'));
+    const nameIdx = findCol(s => s === 'الاسم' || s.includes('اسم المشترك'));
+    const meterIdx = findCol(s => s.includes('رقم العداد') || s.includes('الشاسية') || s.includes('الشاسيه'));
+    const insertAt = nameIdx >= 0 ? nameIdx + 1 : Math.min(3, hdr.length);
+
+    const localMap = getLocalCustomerAddressIndex();
+    const isSummaryOrBlank = (r) => {
+        if (!Array.isArray(r) || r.length === 0) return true;
+        const textJoin = r.map(c => String(c?.value || '').trim()).join(' ');
+        if (!textJoin) return true;
+        if (/إلاجمالي|الإجمالي|الاجمالي|المجموع/i.test(textJoin)) return true;
+        return false;
+    };
+
+    const resolveCachedAddr = (code, ref, meter) => {
+        const keys = [code, code.replace(/^0+/, ''), meter, meter.replace(/^0+/, ''), ref].filter(Boolean);
+        for (const k of keys) {
+            if (avgConsAddressCache.has(k)) return avgConsAddressCache.get(k);
+        }
+        for (const k of keys) {
+            if (localMap.has(k)) return localMap.get(k);
+        }
+        return null;
+    };
+
+    const pendingLookups = [];
+    const seenPending = new Set();
+    for (let i = headerRowIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (isSummaryOrBlank(r)) continue;
+        const code = codeIdx >= 0 ? String(r[codeIdx]?.value ?? '').trim() : '';
+        const ref = refIdx >= 0 ? String(r[refIdx]?.value ?? '').trim() : '';
+        const meter = meterIdx >= 0 ? String(r[meterIdx]?.value ?? '').trim() : '';
+        const cached = resolveCachedAddr(code, ref, meter);
+        if (cached === null) {
+            const q = code || meter;
+            if (q && !seenPending.has(q)) {
+                seenPending.add(q);
+                pendingLookups.push({ q, code, meter, ref });
+            }
+        }
+    }
+
+    const maxLiveLookups = 100;
+    const toFetch = pendingLookups.slice(0, maxLiveLookups);
+    const concurrency = 8;
+    let cursor = 0;
+    const worker = async () => {
+        while (cursor < toFetch.length) {
+            const item = toFetch[cursor++];
+            try {
+                const res = await Promise.race([
+                    searchCustomerLive(item.q),
+                    new Promise(resolve => setTimeout(() => resolve(null), 8000))
+                ]);
+                const cust = res && res.success && res.customer ? res.customer : null;
+                const addr = cust ? String(cust.address || cust.unitAddress || cust.customerAddress || '').trim() : '';
+                if (item.code) {
+                    avgConsAddressCache.set(item.code, addr);
+                    if (item.code.replace(/^0+/, '')) avgConsAddressCache.set(item.code.replace(/^0+/, ''), addr);
+                }
+                if (item.meter) {
+                    avgConsAddressCache.set(item.meter, addr);
+                    if (item.meter.replace(/^0+/, '')) avgConsAddressCache.set(item.meter.replace(/^0+/, ''), addr);
+                }
+                if (item.ref) avgConsAddressCache.set(item.ref, addr);
+            } catch (_) {}
+        }
+    };
+    if (toFetch.length > 0) {
+        await Promise.all(Array.from({ length: Math.min(concurrency, toFetch.length) }, () => worker()));
+    }
+
+    const outRows = rows.map((r, i) => {
+        const clone = r.map(c => ({ ...c }));
+        if (i < headerRowIdx) {
+            clone.splice(Math.min(insertAt, clone.length), 0, { value: '', isNum: false });
+            return clone;
+        }
+        if (i === headerRowIdx) {
+            clone.splice(Math.min(insertAt, clone.length), 0, { value: 'العنوان', isNum: false });
+            return clone;
+        }
+        if (isSummaryOrBlank(r)) {
+            clone.splice(Math.min(insertAt, clone.length), 0, { value: '', isNum: false });
+            return clone;
+        }
+        const code = codeIdx >= 0 ? String(r[codeIdx]?.value ?? '').trim() : '';
+        const ref = refIdx >= 0 ? String(r[refIdx]?.value ?? '').trim() : '';
+        const meter = meterIdx >= 0 ? String(r[meterIdx]?.value ?? '').trim() : '';
+        const addr = resolveCachedAddr(code, ref, meter) || '';
+        clone.splice(Math.min(insertAt, clone.length), 0, { value: addr, isNum: false });
+        return clone;
+    });
+
+    return { headerRowIdx, insertAt, rows: outRows };
+}
+
+function buildAvgConsumptionXlsx(enriched) {
+    const rows = enriched?.rows || [];
+    const headerRowIdx = enriched?.headerRowIdx ?? 0;
+    const hdr = rows[headerRowIdx] || [];
+    const colCount = Math.max(hdr.length, ...rows.map(r => r.length), 1);
+
+    const colWidthsXml = Array.from({ length: colCount }, (_, idx) => {
+        const title = String(hdr[idx]?.value || '');
+        let w = 18;
+        if (title.includes('العنوان')) w = 36;
+        else if (title.includes('الاسم')) w = 32;
+        else if (title.includes('مرجع')) w = 24;
+        else if (title.includes('النشاط')) w = 22;
+        else if (title.includes('كود')) w = 16;
+        else if (title.includes('متوسط')) w = 16;
+        else if (title.includes('العداد')) w = 16;
+        return `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`;
+    }).join('');
+
+    let sheetRowsXml = '';
+    for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+        const r = rows[rIdx];
+        const isHeader = rIdx === headerRowIdx;
+        const isTotal = rIdx > headerRowIdx && r.some(c => /إلاجمالي|الإجمالي|الاجمالي|المجموع/i.test(String(c?.value || '')));
+        const ht = isHeader ? ' ht="26" customHeight="1"' : ' ht="20" customHeight="1"';
+        let cellsXml = '';
+        for (let cIdx = 0; cIdx < r.length; cIdx++) {
+            const cell = r[cIdx] || { value: '', isNum: false };
+            const cellRef = `${idxToXlsxColLetters(cIdx)}${rIdx + 1}`;
+            if (isHeader) {
+                cellsXml += `<c r="${cellRef}" t="inlineStr" s="1"><is><t>${xmlEscapeAvg(cell.value)}</t></is></c>`;
+            } else if (cell.isNum && typeof cell.value === 'number' && Number.isFinite(cell.value)) {
+                const styleId = isTotal ? 5 : 3;
+                cellsXml += `<c r="${cellRef}" t="n" s="${styleId}"><v>${cell.value}</v></c>`;
+            } else {
+                const styleId = isTotal ? 4 : 2;
+                cellsXml += `<c r="${cellRef}" t="inlineStr" s="${styleId}"><is><t>${xmlEscapeAvg(cell.value)}</t></is></c>`;
+            }
+        }
+        sheetRowsXml += `<row r="${rIdx + 1}"${ht}>${cellsXml}</row>`;
+    }
+
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+    const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+    const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="متوسط الاستهلاك" sheetId="1" r:id="rId1"/>
+  </sheets>
+</workbook>`;
+
+    const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="3">
+    <font><sz val="11"/><color rgb="FF1E293B"/><name val="Arial"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0F172A"/><name val="Arial"/></font>
+  </fonts>
+  <fills count="4">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A5F"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FFCBD5E1"/></left>
+      <right style="thin"><color rgb="FFCBD5E1"/></right>
+      <top style="thin"><color rgb="FFCBD5E1"/></top>
+      <bottom style="thin"><color rgb="FFCBD5E1"/></bottom>
+      <diagonal/>
+    </border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="6">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="4" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="4" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+  </cellXfs>
+</styleSheet>`;
+
+    const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews>
+  <cols>${colWidthsXml}</cols>
+  <sheetData>${sheetRowsXml}</sheetData>
+</worksheet>`;
+
+    return buildStoredZipAvg([
+        ['[Content_Types].xml', contentTypes],
+        ['_rels/.rels', rootRels],
+        ['xl/workbook.xml', workbookXml],
+        ['xl/_rels/workbook.xml.rels', workbookRels],
+        ['xl/styles.xml', stylesXml],
+        ['xl/worksheets/sheet1.xml', sheetXml]
+    ]);
+}
+
+function buildAverageConsumptionHtml(enriched, payload = {}) {
+    const rows = enriched?.rows || [];
+    const headerRowIdx = enriched?.headerRowIdx ?? 0;
+    const hdr = rows[headerRowIdx] || [];
+    const dataAndTotalRows = rows.slice(headerRowIdx + 1);
+    const bodyRows = dataAndTotalRows.filter(r => r.some(c => String(c?.value ?? '').trim() !== ''));
+
+    const formatNum = (n) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const escHtml = (s) => String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const ltrCols = new Set();
+    const rightAlignCols = new Set();
+    hdr.forEach((h, idx) => {
+        const t = String(h?.value || '');
+        if (t.includes('كود') || t.includes('مرجع') || t.includes('رقم العداد')) ltrCols.add(idx);
+        if (t.includes('الاسم') || t.includes('العنوان')) rightAlignCols.add(idx);
+    });
+
+    const thHtml = hdr.map(h => `<th>${escHtml(h?.value || '')}</th>`).join('');
+    let trHtml = '';
+    let dataCount = 0;
+    for (const r of bodyRows) {
+        const isTotal = r.some(c => /إلاجمالي|الإجمالي|الاجمالي|المجموع/i.test(String(c?.value || '')));
+        if (!isTotal) dataCount++;
+        const tds = hdr.map((_, cIdx) => {
+            const cell = r[cIdx] || { value: '', isNum: false };
+            const valStr = (cell.isNum && typeof cell.value === 'number') ? formatNum(cell.value) : String(cell.value ?? '');
+            const cls = isTotal ? 'tot-cell' : (rightAlignCols.has(cIdx) ? 'txt-right' : '');
+            const dir = ltrCols.has(cIdx) || cell.isNum ? ' dir="ltr"' : '';
+            return `<td class="${cls}"${dir}>${escHtml(valStr)}</td>`;
+        }).join('');
+        trHtml += `<tr class="${isTotal ? 'total-row' : ''}">${tds}</tr>`;
+    }
+    if (bodyRows.length === 0) {
+        trHtml = `<tr><td colspan="${Math.max(hdr.length, 1)}" style="padding:18px;color:#64748b;">لا توجد بيانات مطابقة للمعايير المحددة</td></tr>`;
+    }
+
+    const fromStr = payload.fromDate ? String(payload.fromDate).slice(0, 10) : '';
+    const toStr = payload.toDate ? String(payload.toDate).slice(0, 10) : '';
+    const custStr = payload.customerNumber ? `كود المشترك: ${payload.customerNumber}` : '';
+    const metaParts = [
+        fromStr || toStr ? `الفترة: ${fromStr || '...'} إلى ${toStr || '...'}` : '',
+        custStr,
+        `عدد المشتركين: ${dataCount}`,
+        `تاريخ الطباعة: ${new Date().toLocaleString('ar-EG')}`
+    ].filter(Boolean);
+
+    return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<title>تقرير متوسط الاستهلاك</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm 9mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; direction: rtl; background: #fff; }
+  .header-box { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e3a5f; padding-bottom: 8px; margin-bottom: 10px; }
+  .header-title { font-size: 18px; font-weight: 700; color: #1e3a5f; margin: 0; }
+  .header-sub { font-size: 11px; color: #475569; margin-top: 3px; }
+  .meta-bar { display: flex; flex-wrap: wrap; gap: 16px; font-size: 11px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 12px; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  thead { display: table-header-group; }
+  th { background: #1e3a5f; color: #ffffff; font-weight: 700; padding: 7px 6px; border: 1px solid #334155; text-align: center; white-space: nowrap; }
+  td { padding: 6px 6px; border: 1px solid #cbd5e1; text-align: center; vertical-align: middle; word-break: break-word; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  td.txt-right { text-align: right; }
+  tr.total-row { background: #e2e8f0 !important; font-weight: 700; color: #0f172a; }
+  tr.total-row td { border-top: 2px solid #1e3a5f; }
+</style>
+</head>
+<body>
+  <div class="header-box">
+    <div>
+      <h1 class="header-title">تقرير متوسط الاستهلاك</h1>
+      <div class="header-sub">شركة مصر الوسطى لتوزيع الكهرباء - المنظومة الموحدة</div>
+    </div>
+  </div>
+  <div class="meta-bar">${metaParts.map(p => `<span>${escHtml(p)}</span>`).join('')}</div>
+  <table>
+    <thead><tr>${thHtml}</tr></thead>
+    <tbody>${trHtml}</tbody>
+  </table>
+</body>
+</html>`;
+}
+
+async function renderHtmlToPdfBuffer(html) {
+    const os = require('os');
+    const { execFile } = require('child_process');
+    const { pathToFileURL } = require('url');
+    const browserPaths = [
+        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+        'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+    ];
+    const exePath = browserPaths.find(p => { try { return fs.existsSync(p); } catch (_) { return false; } });
+    if (!exePath) throw new Error('لم يتم العثور على Chrome أو Edge لطباعة التقرير PDF');
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ur-avg-pdf-'));
+    const htmlPath = path.join(tmpDir, 'report.html');
+    const pdfPath = path.join(tmpDir, 'report.pdf');
+    const profileDir = path.join(tmpDir, 'profile');
+    fs.mkdirSync(profileDir, { recursive: true });
+    fs.writeFileSync(htmlPath, html, 'utf8');
+
+    try {
+        await new Promise((resolve, reject) => {
+            execFile(
+                exePath,
+                [
+                    '--headless=new',
+                    '--disable-gpu',
+                    '--no-sandbox',
+                    '--disable-extensions',
+                    '--user-data-dir=' + profileDir,
+                    '--no-pdf-header-footer',
+                    '--print-to-pdf=' + pdfPath,
+                    pathToFileURL(htmlPath).href
+                ],
+                { timeout: 35000, windowsHide: true },
+                (err) => {
+                    if (err && !fs.existsSync(pdfPath)) return reject(err);
+                    resolve();
+                }
+            );
+        });
+        const buf = fs.readFileSync(pdfPath);
+        if (!buf || buf.length < 20 || buf.slice(0, 5).toString('ascii') !== '%PDF-') {
+            throw new Error('فشل إنشاء ملف PDF صالح');
+        }
+        return buf;
+    } finally {
+        try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) {}
+    }
+}
+
 async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', filters = {}, forceCheckQueue = false } = {}) {
     const catalog = loadUnifiedReportsCatalog();
     let cat = catalog.find(c => c.id === categoryId);
@@ -9053,6 +9717,51 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
                 if (dirRes && dirRes.success) return dirRes;
                 if (cr && cr.success) return cr;
                 return dirRes || cr || { success: false, message: 'تعذر استخراج التقرير من الخادم' };
+            }
+        }
+
+        // Custom enhancement for Average Consumption report: add 'العنوان' (Address) column for both Excel & PDF
+        if (report.id === 'averageconsumption' && (exportType === 1 || exportType === 2)) {
+            const excelEndpoint = (report.excel && report.excel.endpoint) || '/StatisticsReports/AverageConsumptionExcel';
+            const excelMethod = (report.excel && report.excel.httpMethod) || 'POST';
+            try {
+                const xlsRes = await apiMeedcoReportRequest(excelEndpoint, excelMethod, payload, { responseType: 'binary', timeoutMs: 60000 });
+                if (xlsRes.statusCode === 200 && xlsRes.buffer && isBinaryValid(xlsRes.buffer, 2)) {
+                    const parsed = parseAvgConsumptionXlsx(xlsRes.buffer);
+                    if (parsed.rows && parsed.rows.length > 0) {
+                        const enriched = await enrichAverageConsumptionWithAddress(parsed.rows);
+                        if (exportType === 2) {
+                            const outXlsx = buildAvgConsumptionXlsx(enriched);
+                            return {
+                                success: true,
+                                mode: 'binary',
+                                buffer: outXlsx,
+                                contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                filename: `${report.id}.xlsx`
+                            };
+                        }
+                        if (exportType === 1) {
+                            const html = buildAverageConsumptionHtml(enriched, payload);
+                            const pdfBuf = await renderHtmlToPdfBuffer(html);
+                            return {
+                                success: true,
+                                mode: 'binary',
+                                buffer: pdfBuf,
+                                contentType: 'application/pdf',
+                                filename: `${report.id}.pdf`
+                            };
+                        }
+                    }
+                } else if (xlsRes.statusCode === 400 && xlsRes.buffer) {
+                    return {
+                        success: false,
+                        statusCode: 400,
+                        validationError: true,
+                        message: parseJsonBufferError(xlsRes.buffer, 'بيانات الفلتر غير مكتملة')
+                    };
+                }
+            } catch (avgErr) {
+                console.warn('AverageConsumption address enrichment fallback notice:', avgErr.message);
             }
         }
 
