@@ -12208,9 +12208,9 @@
           },
           {
             "name": "lastChargeDate",
-            "defaultValue": "__TODAY_UTC__",
+            "defaultValue": null,
             "required": false,
-            "label": "تاريخ آخر شحنة",
+            "label": "لم يشحن من تاريخ (تاريخ واحد اختياري)",
             "kind": "date"
           },
           {
@@ -12219,7 +12219,7 @@
             "required": false,
             "label": "سبب التأخير",
             "kind": "select-single",
-            "source": "static"
+            "source": "trafficStatus"
           },
           {
             "name": "notChargeYet",
@@ -12232,14 +12232,14 @@
             "name": "fromDate",
             "defaultValue": null,
             "required": false,
-            "label": "من تاريخ",
+            "label": "من تاريخ (آخر شحنة)",
             "kind": "date"
           },
           {
             "name": "toDate",
             "defaultValue": "__TODAY_UTC__",
             "required": false,
-            "label": "إلى تاريخ",
+            "label": "إلى تاريخ (آخر شحنة)",
             "kind": "date"
           },
           {
@@ -12562,7 +12562,7 @@
             "required": false,
             "label": "سبب التأخير",
             "kind": "select-single",
-            "source": "static"
+            "source": "trafficStatus"
           }
         ],
         "staticLists": {}
