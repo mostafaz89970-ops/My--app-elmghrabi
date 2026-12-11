@@ -70454,9 +70454,7 @@ const setupOrgHierarchyEvents = () => {
                     if (val.length > 100) err = 'الحد الاقصي 100';
                     break;
                 case 'add-cust-national-id': {
-                    const passVal = (document.getElementById('add-cust-passport') as HTMLInputElement | null)?.value.trim() || '';
-                    if (!val && !passVal) err = 'يجب ادخال الرقم القومي أو جواز السفر';
-                    else if (val) {
+                    if (val) {
                         if (val.length < 14) err = 'الحد الادني 14';
                         else if (val.length > 14) err = 'الحد الاقصي 14';
                         else if (!NID_REGEX.test(val)) err = 'الرقم القومي غير صحيح';
@@ -71299,7 +71297,12 @@ const setupOrgHierarchyEvents = () => {
 
             document.getElementById('add-cust-national-id')?.addEventListener('blur', async () => {
                 const nid = (document.getElementById('add-cust-national-id') as HTMLInputElement | null)?.value.trim();
-                if (!nid || !NID_REGEX.test(nid)) return;
+                if (!nid) {
+                    delete addCustAsyncErrors['add-cust-national-id'];
+                    validateAddCustomerField('add-cust-national-id');
+                    return;
+                }
+                if (!NID_REGEX.test(nid)) return;
                 const chk = await cmValidateRequest('nationalId', { value: nid });
                 if (chk && chk.valid === false) addCustAsyncErrors['add-cust-national-id'] = chk.message || 'الرقم القومي مسجل مسبقاً';
                 else delete addCustAsyncErrors['add-cust-national-id'];

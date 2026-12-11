@@ -46052,7 +46052,7 @@ const setupEventListeners = () => {
         }
     };
     const validateAddCustomerField = (fieldId) => {
-        var _a, _b, _c, _d;
+        var _a, _b, _c;
         const el = document.getElementById(fieldId);
         if (!el || el.disabled) {
             setAddCustFieldFeedback(fieldId, null);
@@ -46115,10 +46115,7 @@ const setupEventListeners = () => {
                     err = 'الحد الاقصي 100';
                 break;
             case 'add-cust-national-id': {
-                const passVal = ((_d = document.getElementById('add-cust-passport')) === null || _d === void 0 ? void 0 : _d.value.trim()) || '';
-                if (!val && !passVal)
-                    err = 'يجب ادخال الرقم القومي أو جواز السفر';
-                else if (val) {
+                if (val) {
                     if (val.length < 14)
                         err = 'الحد الادني 14';
                     else if (val.length > 14)
@@ -47092,7 +47089,12 @@ const setupEventListeners = () => {
         (_w = document.getElementById('add-cust-national-id')) === null || _w === void 0 ? void 0 : _w.addEventListener('blur', async () => {
             var _a;
             const nid = (_a = document.getElementById('add-cust-national-id')) === null || _a === void 0 ? void 0 : _a.value.trim();
-            if (!nid || !NID_REGEX.test(nid))
+            if (!nid) {
+                delete addCustAsyncErrors['add-cust-national-id'];
+                validateAddCustomerField('add-cust-national-id');
+                return;
+            }
+            if (!NID_REGEX.test(nid))
                 return;
             const chk = await cmValidateRequest('nationalId', { value: nid });
             if (chk && chk.valid === false)
