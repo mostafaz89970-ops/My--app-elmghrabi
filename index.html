@@ -426,27 +426,42 @@
             border-radius: 50%;
             animation: loaderSpinReverse 0.85s linear infinite;
         }
-        #modal-add-customer .form-control.is-invalid {
+        #modal-add-customer .form-control.is-invalid,
+        #modal-add-project .form-control.is-invalid,
+        #modal-add-fixed-assay .form-control.is-invalid,
+        #modal-building-structure .form-control.is-invalid {
             border-color: #f64e60 !important;
             box-shadow: 0 0 0 2px rgba(246, 78, 96, 0.14) !important;
         }
-        #modal-add-customer .form-control.is-valid {
+        #modal-add-customer .form-control.is-valid,
+        #modal-add-project .form-control.is-valid,
+        #modal-add-fixed-assay .form-control.is-valid,
+        #modal-building-structure .form-control.is-valid {
             border-color: #1bc5bd !important;
             box-shadow: 0 0 0 2px rgba(27, 197, 189, 0.12) !important;
         }
         #modal-add-customer .form-control:disabled,
-        #modal-add-customer .form-control[readonly] {
+        #modal-add-customer .form-control[readonly],
+        #modal-add-project .form-control:disabled,
+        #modal-add-project .form-control[readonly],
+        #modal-add-fixed-assay .form-control:disabled,
+        #modal-add-fixed-assay .form-control[readonly] {
             background-color: #f3f6f9 !important;
             color: #64748b;
         }
-        #modal-add-customer .meedco-field-err {
+        #modal-add-customer .meedco-field-err,
+        #modal-add-project .meedco-field-err,
+        #modal-add-fixed-assay .meedco-field-err,
+        #modal-building-structure .meedco-field-err {
             color: #f64e60;
             font-size: 0.76rem;
             font-weight: 700;
             margin-top: 3px;
             line-height: 1.35;
         }
-        #modal-add-customer .meedco-field-ok {
+        #modal-add-customer .meedco-field-ok,
+        #modal-add-project .meedco-field-ok,
+        #modal-add-fixed-assay .meedco-field-ok {
             color: #1bc5bd;
             font-size: 0.74rem;
             font-weight: 700;
@@ -8877,20 +8892,21 @@
         </div>
 
         <!-- Modal: اضافة مشترك مشروع - مطابق تماماً للمنظومة customer/addbulk -->
+        <!-- Modal: اضافة مشروع - مطابق تماماً للمنظومة customer/addbulk -->
         <div id="modal-add-project" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 10005; align-items: center; justify-content: center; padding: 16px;">
-            <div style="background: #f8fafc; border-radius: 12px; width: 100%; max-width: 1120px; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
+            <div style="background: #f8fafc; border-radius: 12px; width: 100%; max-width: 1180px; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
                 <div style="padding: 14px 22px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #ffffff;">
+                    <h3 style="margin: 0; font-size: 1.3rem; font-weight: 800; color: #0f172a;">اضافة مشروع</h3>
                     <button type="button" id="btn-cancel-add-project" class="btn secondary btn-close-modal" data-modal="modal-add-project" onclick="document.getElementById('modal-add-project').style.display='none';" style="padding: 6px 14px; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer;">رجوع</button>
-                    <h3 style="margin: 0; font-size: 1.3rem; font-weight: 800; color: #0f172a;">اضافة مشترك مشروع</h3>
                 </div>
 
                 <div style="padding: 16px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
-                        <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 800; color: #1e3a8a;">البيانات العامة للمشروع</h5>
-                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                        <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 800; color: #1e3a8a;">بيانات المشروع الأساسية</h5>
+                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">اسم المشروع *</label>
-                                <input type="text" id="add-proj-name" placeholder="اسم المشروع (على الأقل 7 أحرف)" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">اسم المشترك / المشروع *</label>
+                                <input type="text" id="add-proj-name" placeholder="اسم العميل (7 أحرف فأكثر)" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">نوع المشترك *</label>
@@ -8900,32 +8916,27 @@
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم التليفون</label>
                                 <input type="text" id="add-proj-phone" placeholder="رقم التليفون" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">الحساب الفرعى *</label>
-                                <input type="text" id="add-proj-sub-acc" value="0" maxlength="4" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px;">
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">العنوان *</label>
                                 <input type="text" id="add-proj-address" placeholder="العنوان" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم المقايسة</label>
-                                <input type="text" id="add-proj-assay" maxlength="8" placeholder="8 أرقام" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                                <input type="text" id="add-proj-assay" maxlength="8" placeholder="رقم المقايسة (حتى 8 أرقام)" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">تاريخ المقايسة</label>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">تاريخ المقايسة / التركيب</label>
                                 <input type="date" id="add-proj-date" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">كود اليومية (كبار)</label>
-                                <input type="text" id="add-proj-daily-code" maxlength="4" placeholder="كود اليومية" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
                         </div>
+                    </div>
 
-                        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 10px;">
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
+                        <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 800; color: #1e3a8a;">البيانات الإدارية وموقع الحساب</h5>
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px;">
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">القطاع *</label>
                                 <select id="add-proj-sector" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر القطاع ...</option></select>
@@ -8938,82 +8949,95 @@
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">الادارة الفرعية *</label>
                                 <select id="add-proj-sub-admin" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر الادارة الفرعية ...</option></select>
                             </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">منطقة *</label>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 10px;">
+                            <div id="add-proj-small-region-wrap">
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">المنطقة *</label>
                                 <select id="add-proj-region" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر المنطقة ...</option></select>
                             </div>
-                            <div>
+                            <div id="add-proj-small-daily-wrap">
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">اليومية *</label>
                                 <select id="add-proj-daily" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر اليومية ...</option></select>
                             </div>
-                        </div>
-
-                        <div id="add-proj-big-row" style="display: none; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px;">
-                            <div>
+                            <div id="add-proj-big-comm-wrap" style="display: none;">
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">القطاع التجارى *</label>
-                                <select id="add-proj-comm-sector" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #c4b5fd; border-radius: 6px;"><option value="">اختر القطاع التجارى ...</option></select>
+                                <select id="add-proj-comm-sector" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #c4b5fd; border-radius: 6px;"><option value="">اختر قطاع تجاري...</option></select>
+                            </div>
+                            <div id="add-proj-big-purpose-wrap" style="display: none;">
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">غرض الاستخدام *</label>
+                                <select id="add-proj-purpose" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #c4b5fd; border-radius: 6px;"><option value="">اختر غرض الاستخدام...</option></select>
+                            </div>
+                            <div id="add-proj-big-region-wrap" style="display: none;">
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">كود منطقة كبار *</label>
+                                <select id="add-proj-big-region" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #c4b5fd; border-radius: 6px;"><option value="">اختر كود منطقة كبار...</option></select>
+                            </div>
+                            <div id="add-proj-big-daily-wrap" style="display: none;">
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">اليومية *</label>
+                                <input type="text" id="add-proj-daily-code" maxlength="4" placeholder="اليومية (1-4 أرقام)" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #c4b5fd; border-radius: 6px;" />
                             </div>
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">غرض الاستخدام</label>
-                                <select id="add-proj-purpose" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #c4b5fd; border-radius: 6px;"><option value="">اختر غرض الاستخدام ...</option></select>
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">رقم المنطقة (كبار)</label>
-                                <select id="add-proj-big-region" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #c4b5fd; border-radius: 6px;"><option value="">اختر المنطقة ...</option></select>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">فرعي *</label>
+                                <input type="text" id="add-proj-sub-acc" value="0" maxlength="4" placeholder="فرعي" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                         </div>
                     </div>
 
                     <!-- مباني / وحدات المشروع -->
-                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                            <h5 style="margin: 0; font-size: 0.95rem; font-weight: 800; color: #1e3a8a;">بيانات العمارات والعدادات المطلوبة</h5>
-                            <button type="button" id="btn-proj-add-resource" class="btn secondary" style="padding: 5px 12px; font-weight: 700; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; border-radius: 6px; cursor: pointer;">+ إضافة مبنى آخر</button>
-                        </div>
-                        <div id="add-proj-resources-container" style="display: flex; flex-direction: column; gap: 12px;"></div>
+                    <div id="add-proj-resources-container" style="display: flex; flex-direction: column; gap: 12px;"></div>
+                    <div style="display: flex; justify-content: flex-start;">
+                        <button type="button" id="btn-proj-add-resource" class="btn secondary" style="padding: 8px 16px; font-weight: 700; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; border-radius: 6px; cursor: pointer;">+ اضافة اخرى</button>
+                    </div>
+
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;">
+                        <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">ملاحظات</label>
+                        <textarea id="add-proj-notes" rows="2" maxlength="1024" placeholder="ملاحظات" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"></textarea>
                     </div>
                 </div>
 
                 <div style="padding: 12px 22px; border-top: 1px solid #e2e8f0; background: #ffffff; display: flex; justify-content: flex-end; gap: 10px;">
                     <button type="button" class="btn secondary btn-close-modal" data-modal="modal-add-project" onclick="document.getElementById('modal-add-project').style.display='none';" style="padding: 8px 20px; font-weight: 700; cursor: pointer;">إلغاء</button>
                     <button type="button" id="btn-save-new-project" class="btn primary" style="background: #1e3a8a; color: #ffffff; border: none; padding: 8px 28px; border-radius: 6px; font-weight: 800; cursor: pointer;">
-                        <span>💾 حفظ المشروع</span>
+                        <span>💾 حفظ</span>
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- Modal: اضافة مشترك مقايسة - مطابق تماماً للمنظومة customer/fixedAssay -->
+        <!-- Modal: اضافة مقايسة - مطابق تماماً للمنظومة customer/fixedAssay -->
         <div id="modal-add-fixed-assay" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 10005; align-items: center; justify-content: center; padding: 16px;">
-            <div style="background: #f8fafc; border-radius: 12px; width: 100%; max-width: 1120px; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
+            <div style="background: #f8fafc; border-radius: 12px; width: 100%; max-width: 1180px; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.35); text-align: right; direction: rtl;">
                 <div style="padding: 14px 22px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #ffffff;">
+                    <h3 style="margin: 0; font-size: 1.3rem; font-weight: 800; color: #0f172a;">اضافة مقايسة</h3>
                     <button type="button" class="btn secondary btn-close-modal" data-modal="modal-add-fixed-assay" onclick="document.getElementById('modal-add-fixed-assay').style.display='none';" style="padding: 6px 14px; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer;">رجوع</button>
-                    <h3 style="margin: 0; font-size: 1.3rem; font-weight: 800; color: #0f172a;">اضافة مشترك مقايسة</h3>
                 </div>
 
                 <div style="padding: 16px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
-                        <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 800; color: #1e3a8a;">بيانات التعاقد والمقايسة</h5>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px;">
+                        <div style="display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 12px; margin-bottom: 12px;">
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">نوع التعاقد *</label>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">نوع الاشتراك *</label>
                                 <select id="add-assay-sub-type" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"></select>
+                            </div>
+                            <div>
+                                <label id="add-assay-name-label" style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">اسم العميل *</label>
+                                <input type="text" id="add-assay-name" placeholder="اسم العميل" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">نوع المشترك *</label>
                                 <select id="add-assay-type" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"></select>
                             </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم التعاقد *</label>
-                                <input type="text" id="add-assay-contract-no" placeholder="رقم التعاقد" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">اسم العميل / الكودى *</label>
-                                <input type="text" id="add-assay-name" placeholder="اسم العميل (7 أحرف فأكثر)" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 12px;">
+                            <div>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم المقايسة</label>
+                                <input type="text" id="add-assay-number" maxlength="8" placeholder="8 أرقام" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                            </div>
+                            <div>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم التعاقد *</label>
+                                <input type="text" id="add-assay-contract-no" maxlength="12" placeholder="رقم التعاقد" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                            </div>
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">الرقم القومى</label>
                                 <input type="text" id="add-assay-national-id" maxlength="14" placeholder="14 رقم" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
@@ -9023,16 +9047,52 @@
                                 <input type="text" id="add-assay-phone" placeholder="رقم التليفون" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم المقايسة</label>
-                                <input type="text" id="add-assay-number" maxlength="8" placeholder="8 أرقام" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">تاريخ المقايسة</label>
-                                <input type="date" id="add-assay-date" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">المحول *</label>
+                                <select id="add-assay-transformer" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر محول ...</option></select>
                             </div>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px;">
+                        <div id="add-assay-cody-wrap" style="display: none; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 10px;">
+                            <div>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #0369a1; margin-bottom: 4px; display: block;">الاسم الكودي الثنائي *</label>
+                                <input type="text" id="add-assay-cody-second-name" placeholder="الاسم الكودي الثنائي (7 أحرف فأكثر)" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #7dd3fc; border-radius: 6px;" />
+                            </div>
+                            <div>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #0369a1; margin-bottom: 4px; display: block;">كود الإدارة تلقائياً (الاسم الكودى)</label>
+                                <input type="text" id="add-assay-pub-code" readonly class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: monospace;" />
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 0.8fr 2fr 0.8fr 0.8fr 1.4fr; gap: 12px; align-items: start;">
+                            <div>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم المبني *</label>
+                                <input type="number" id="add-assay-bld-no" value="1" placeholder="رقم المبني" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                            </div>
+                            <div>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">العنوان *</label>
+                                <input type="text" id="add-assay-address" placeholder="العنوان" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                            </div>
+                            <div>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">عدد الطوابق *</label>
+                                <input type="number" id="add-assay-floors-count" value="1" min="1" placeholder="عدد الطوابق" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                            </div>
+                            <div>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">عدد الوحدات *</label>
+                                <input type="number" id="add-assay-units-count" value="1" min="1" placeholder="عدد الوحدات" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 10px; padding-top: 26px;">
+                                <label style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.83rem; color: #334155; cursor: pointer;">
+                                    <input type="checkbox" id="add-assay-normally-dist" style="width: 16px; height: 16px;" />
+                                    <span>توزيع بالتساوي</span>
+                                </label>
+                                <button type="button" id="btn-assay-building-details" style="background: #1e3a8a; color: #ffffff; border: none; border-radius: 6px; padding: 5px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">تفاصيل</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
+                        <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 800; color: #1e3a8a;">البيانات الإدارية والحساب</h5>
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px;">
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">القطاع *</label>
                                 <select id="add-assay-sector" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر القطاع ...</option></select>
@@ -9045,112 +9105,138 @@
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">الادارة الفرعية *</label>
                                 <select id="add-assay-sub-admin" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر الادارة الفرعية ...</option></select>
                             </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">منطقة *</label>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                            <div id="add-assay-small-region-wrap">
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">المنطقة *</label>
                                 <select id="add-assay-region" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر المنطقة ...</option></select>
                             </div>
-                            <div>
+                            <div id="add-assay-small-daily-wrap">
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">اليومية *</label>
                                 <select id="add-assay-daily" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر اليومية ...</option></select>
                             </div>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 12px;">
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">العنوان *</label>
-                                <input type="text" id="add-assay-address" placeholder="العنوان التفصيلي" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                            <div id="add-assay-big-comm-wrap" style="display: none;">
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">القطاع التجارى *</label>
+                                <select id="add-assay-comm-sector" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #c4b5fd; border-radius: 6px;"><option value="">اختر قطاع تجاري...</option></select>
+                            </div>
+                            <div id="add-assay-big-purpose-wrap" style="display: none;">
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">غرض الاستخدام *</label>
+                                <select id="add-assay-purpose" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #c4b5fd; border-radius: 6px;"><option value="">اختر غرض الاستخدام...</option></select>
+                            </div>
+                            <div id="add-assay-big-region-wrap" style="display: none;">
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">كود منطقة كبار *</label>
+                                <select id="add-assay-big-region" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #c4b5fd; border-radius: 6px;"><option value="">اختر كود منطقة كبار...</option></select>
+                            </div>
+                            <div id="add-assay-big-daily-wrap" style="display: none;">
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">اليومية *</label>
+                                <input type="text" id="add-assay-daily-code" maxlength="4" placeholder="اليومية (1-4 أرقام)" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #c4b5fd; border-radius: 6px;" />
                             </div>
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">كود الإدارة / العام</label>
-                                <input type="text" id="add-assay-pub-code" placeholder="كود الإدارة" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">حساب *</label>
+                                <input type="text" id="add-assay-acc-num" maxlength="4" placeholder="حساب" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم الحساب *</label>
-                                <input type="text" id="add-assay-acc-num" maxlength="4" placeholder="رقم الحساب" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">الحساب الفرعى *</label>
-                                <input type="text" id="add-assay-sub-acc" value="0" maxlength="4" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">فرعي *</label>
+                                <input type="text" id="add-assay-sub-acc" value="0" maxlength="4" placeholder="فرعي" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                         </div>
                     </div>
 
-                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
-                        <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 800; color: #1e3a8a;">بيانات الوحدة والمبنى والعدادات</h5>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px;">
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم المبنى *</label>
-                                <input type="number" id="add-assay-bld-no" value="1" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">عدد الادوار *</label>
-                                <input type="number" id="add-assay-floors-count" value="1" min="1" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">عدد الوحدات / الشقق *</label>
-                                <input type="number" id="add-assay-units-count" value="1" min="1" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
-                            <div style="display: flex; align-items: center; padding-top: 22px;">
-                                <label style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.85rem; color: #334155; cursor: pointer;">
-                                    <input type="checkbox" id="add-assay-normally-dist" checked style="width: 16px; height: 16px;" />
-                                    <span>توزيع الوحدات بالتساوى</span>
-                                </label>
-                            </div>
-                        </div>
+                    <div id="add-assay-resources-container" style="display: flex; flex-direction: column; gap: 12px;"></div>
+                    <div style="display: flex; justify-content: flex-start;">
+                        <button type="button" id="btn-assay-add-resource" class="btn secondary" style="padding: 8px 16px; font-weight: 700; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; border-radius: 6px; cursor: pointer;">+ اضافة اخرى</button>
+                    </div>
 
-                        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px;">
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">النشاط *</label>
-                                <select id="add-assay-activity" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر النشاط ...</option></select>
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">وصف المكان *</label>
-                                <select id="add-assay-place-desc" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر وصف المكان ...</option></select>
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">شركة التوريد *</label>
-                                <select id="add-assay-meter-company" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر الشركة ...</option></select>
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">نوع العداد (الطور) *</label>
-                                <select id="add-assay-phase" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر النوع ...</option></select>
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">طراز العداد *</label>
-                                <select id="add-assay-meter-id" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر الطراز ...</option></select>
-                            </div>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;">
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">طريقة القدرة *</label>
-                                <select id="add-assay-cap-method" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"></select>
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">القدرة *</label>
-                                <input type="number" step="0.01" id="add-assay-capacity" placeholder="القدرة" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">الشحنة المبدئية *</label>
-                                <input type="number" step="0.01" id="add-assay-init-charge" value="0" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">نوع الدفع *</label>
-                                <select id="add-assay-payment-type" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"></select>
-                            </div>
-                            <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم الايصال</label>
-                                <input type="text" id="add-assay-receipt" placeholder="رقم الايصال" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                            </div>
-                        </div>
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;">
+                        <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">ملاحظات</label>
+                        <textarea id="add-assay-notes" rows="2" maxlength="1024" placeholder="ملاحظات" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"></textarea>
                     </div>
                 </div>
 
                 <div style="padding: 12px 22px; border-top: 1px solid #e2e8f0; background: #ffffff; display: flex; justify-content: flex-end; gap: 10px;">
                     <button type="button" class="btn secondary btn-close-modal" data-modal="modal-add-fixed-assay" onclick="document.getElementById('modal-add-fixed-assay').style.display='none';" style="padding: 8px 20px; font-weight: 700; cursor: pointer;">إلغاء</button>
                     <button type="button" id="btn-save-fixed-assay" class="btn primary" style="background: #0f766e; color: #ffffff; border: none; padding: 8px 28px; border-radius: 6px; font-weight: 800; cursor: pointer;">
-                        <span>💾 حفظ تثبيت المقايسة</span>
+                        <span>💾 حفظ</span>
                     </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal: هيكل المبنى (توزيع الوحدات على الأدوار) - مطابق تماماً لـ Lx في المنظومة -->
+        <div id="modal-building-structure" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 10020; align-items: center; justify-content: center; padding: 16px;">
+            <div style="background: #ffffff; border-radius: 12px; width: 100%; max-width: 620px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.45); text-align: right; direction: rtl;">
+                <div style="padding: 14px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                    <h4 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0f172a;">هيكل المبني</h4>
+                    <button type="button" onclick="document.getElementById('modal-building-structure').style.display='none';" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-weight: 700;">إغلاق</button>
+                </div>
+                <div style="padding: 16px 20px; overflow-y: auto; max-height: 440px;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="background: #f8fafc; border-bottom: 2px solid #cbd5e1;">
+                                <th style="padding: 8px 10px; text-align: center; width: 110px;">الدور</th>
+                                <th style="padding: 8px 10px; text-align: right;">عدد الوحدات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="building-structure-tbody"></tbody>
+                    </table>
+                    <div id="building-structure-sum-err" class="meedco-field-err" style="display: none; margin-top: 10px; font-size: 0.86rem;"></div>
+                </div>
+                <div style="padding: 12px 20px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" onclick="document.getElementById('modal-building-structure').style.display='none';" class="btn secondary" style="padding: 7px 18px; font-weight: 700; cursor: pointer;">إلغاء</button>
+                    <button type="button" id="btn-save-building-structure" class="btn primary" style="background: #1e3a8a; color: #ffffff; border: none; padding: 7px 22px; border-radius: 6px; font-weight: 700; cursor: pointer;">حفظ التوزيع</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal: الحسابات المتكررة (wx) -->
+        <div id="modal-duplicated-accounts" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 10022; align-items: center; justify-content: center; padding: 16px;">
+            <div style="background: #ffffff; border-radius: 12px; width: 100%; max-width: 560px; max-height: 82vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.45); text-align: right; direction: rtl;">
+                <div style="padding: 14px 20px; border-bottom: 1px solid #e2e8f0; background: #fef2f2;">
+                    <h4 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #b91c1c;">الحسابات المتكررة</h4>
+                </div>
+                <div style="padding: 16px 20px; overflow-y: auto; max-height: 400px;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="background: #f8fafc; border-bottom: 2px solid #cbd5e1;">
+                                <th style="padding: 8px; text-align: right;">كود المشترك</th>
+                                <th style="padding: 8px; text-align: right;">رقم الحساب</th>
+                            </tr>
+                        </thead>
+                        <tbody id="duplicated-accounts-tbody"></tbody>
+                    </table>
+                </div>
+                <div style="padding: 12px 20px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end;">
+                    <button type="button" onclick="document.getElementById('modal-duplicated-accounts').style.display='none';" class="btn secondary" style="padding: 7px 20px; font-weight: 700; cursor: pointer;">إلغاء</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal: بيانات تثبيت مقايسة (نتيجة الحفظ fixedAssayCustomer) -->
+        <div id="modal-fixed-assay-result" class="modal-dialog-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 10022; align-items: center; justify-content: center; padding: 16px;">
+            <div style="background: #ffffff; border-radius: 12px; width: 100%; max-width: 960px; max-height: 86vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 35px -5px rgba(0,0,0,0.45); text-align: right; direction: rtl;">
+                <div style="padding: 14px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #ecfdf5;">
+                    <div>
+                        <h4 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #065f46;">بيانات تثبيت مقايسة</h4>
+                        <span id="fixed-assay-result-count" style="font-size: 0.84rem; font-weight: 700; color: #047857;"></span>
+                    </div>
+                    <button type="button" onclick="document.getElementById('modal-fixed-assay-result').style.display='none';" class="btn secondary" style="padding: 6px 16px; font-weight: 700; cursor: pointer;">إغلاق</button>
+                </div>
+                <div style="padding: 16px 20px; overflow-y: auto;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+                        <thead>
+                            <tr style="background: #f8fafc; border-bottom: 2px solid #cbd5e1;">
+                                <th style="padding: 8px; text-align: right;">رقم المشترك</th>
+                                <th style="padding: 8px; text-align: right;">مرجع الحساب</th>
+                                <th style="padding: 8px; text-align: right;">الاسم</th>
+                                <th style="padding: 8px; text-align: right;">رقم التعاقد</th>
+                                <th style="padding: 8px; text-align: right;">الشحنة المبدئية</th>
+                                <th style="padding: 8px; text-align: right;">نوع العداد</th>
+                                <th style="padding: 8px; text-align: right;">شركة العداد</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fixed-assay-result-tbody"></tbody>
+                    </table>
                 </div>
             </div>
         </div>

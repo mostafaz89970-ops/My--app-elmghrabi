@@ -4830,11 +4830,18 @@ async function addPrimaryBulkProjectLive(payload) {
     }
     try {
         const res = await apiMeedcoRequest('/Customer/AddBulk', 'POST', payload, false, 30000);
-        const ok = res && (res.status === 201 || res.status === 200);
+        const st = Number(res?.status);
+        const ok = res && (st === 201 || st === 200 || st === 202);
+        const msg = String(res?.message || '');
+        const isDuplicate = !ok && st === 400 && (msg.includes('تكرار') || Array.isArray(res?.data));
         return {
             success: Boolean(ok),
             status: res?.status,
-            message: res?.message || (ok ? 'تم حفظ بيانات المشروع بنجاح' : 'تعذر حفظ بيانات المشروع'),
+            isDuplicate,
+            duplicatedCustomers: isDuplicate && Array.isArray(res?.data) ? res.data : [],
+            message: ok
+                ? (msg || 'تم حفظ بيانات المشروع بنجاح')
+                : extractMeedcoErrorMessage(res, 'تعذر حفظ بيانات المشروع'),
             data: res?.data || null
         };
     } catch (err) {
@@ -4848,15 +4855,33 @@ async function addPrimaryFixedAssayLive(payload) {
     }
     try {
         const res = await apiMeedcoRequest('/Customer/AddFixedAssay', 'POST', payload, false, 30000);
-        const ok = res && (res.status === 201 || res.status === 200);
+        const st = Number(res?.status);
+        const ok = res && (st === 201 || st === 200 || st === 202);
+        const msg = String(res?.message || '');
+        const isDuplicate = !ok && st === 400 && (msg.includes('تكرار') || Array.isArray(res?.data));
         return {
             success: Boolean(ok),
             status: res?.status,
-            message: res?.message || (ok ? 'تم حفظ تثبيت المقايسة بنجاح' : 'تعذر حفظ تثبيت المقايسة'),
+            isDuplicate,
+            duplicatedCustomers: isDuplicate && Array.isArray(res?.data) ? res.data : [],
+            message: ok
+                ? (msg || 'تم حفظ تثبيت المقايسة بنجاح')
+                : extractMeedcoErrorMessage(res, 'تعذر حفظ تثبيت المقايسة'),
             data: res?.data || null
         };
     } catch (err) {
         return { success: false, message: err.message || 'تعذر الاتصال بالنظام لحفظ المقايسة' };
+    }
+}
+
+async function getFixedAssayCustomersLive(fixedAssayId) {
+    if (!fixedAssayId) return { success: false, message: 'معرف المقايسة غير متوفر', data: [] };
+    try {
+        const res = await apiMeedcoRequest('/Customer/GetFixedAssayCustomer/' + encodeURIComponent(String(fixedAssayId)), 'GET', null, false, 20000);
+        const list = Array.isArray(res?.data) ? res.data : [];
+        return { success: true, data: list, message: res?.message || '' };
+    } catch (err) {
+        return { success: false, message: err.message || 'تعذر جلب بيانات وحدات المقايسة', data: [] };
     }
 }
 
@@ -8273,6 +8298,7 @@ module.exports = {
     createPrimaryCustomerLive,
     addPrimaryBulkProjectLive,
     addPrimaryFixedAssayLive,
+    getFixedAssayCustomersLive,
     getCustomerContractPDFLive,
     getExchangeCustomerOrderPDFLive,
     prepareIssueInitialCardLive,

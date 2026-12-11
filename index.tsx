@@ -70139,17 +70139,16 @@ const setupOrgHierarchyEvents = () => {
 
         const NID_REGEX = /^(2|3)[0-9][0-9][0-1][0-9][0-3][0-9](01|02|03|04|11|12|13|14|15|16|17|18|19|21|22|23|24|25|26|27|28|29|31|32|33|34|35|88)[0-9]{5}$/;
 
-        const setAddCustFieldFeedback = (fieldId: string, errorMsg: string | null, okMsg: string | null = null) => {
-            const el = document.getElementById(fieldId) as HTMLInputElement | HTMLSelectElement | null;
+        const setElementFeedback = (el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null, errorMsg: string | null, okMsg: string | null = null) => {
             if (!el) return;
             const parent = el.parentElement;
             if (!parent) return;
-
-            let errEl = parent.querySelector(`.meedco-field-err[data-err-for="${fieldId}"]`) as HTMLDivElement | null;
-            let okEl = parent.querySelector(`.meedco-field-ok[data-ok-for="${fieldId}"]`) as HTMLDivElement | null;
+            const key = el.id || el.getAttribute('data-fb-key') || (el.className || 'fld').split(' ')[0];
+            let errEl = parent.querySelector(`.meedco-field-err[data-err-for="${key}"]`) as HTMLDivElement | null;
+            let okEl = parent.querySelector(`.meedco-field-ok[data-ok-for="${key}"]`) as HTMLDivElement | null;
 
             el.classList.remove('is-invalid', 'is-valid');
-            if (el.disabled) {
+            if ((el as HTMLInputElement).disabled) {
                 if (errEl) errEl.style.display = 'none';
                 if (okEl) okEl.style.display = 'none';
                 return;
@@ -70160,7 +70159,7 @@ const setupOrgHierarchyEvents = () => {
                 if (!errEl) {
                     errEl = document.createElement('div');
                     errEl.className = 'meedco-field-err';
-                    errEl.setAttribute('data-err-for', fieldId);
+                    errEl.setAttribute('data-err-for', key);
                     el.insertAdjacentElement('afterend', errEl);
                 }
                 errEl.textContent = errorMsg;
@@ -70174,7 +70173,7 @@ const setupOrgHierarchyEvents = () => {
                     if (!okEl) {
                         okEl = document.createElement('div');
                         okEl.className = 'meedco-field-ok';
-                        okEl.setAttribute('data-ok-for', fieldId);
+                        okEl.setAttribute('data-ok-for', key);
                         el.insertAdjacentElement('afterend', okEl);
                     }
                     okEl.textContent = okMsg;
@@ -70183,6 +70182,152 @@ const setupOrgHierarchyEvents = () => {
                     okEl.style.display = 'none';
                 }
             }
+        };
+
+        const clearModalValidationUI = (modalId: string) => {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            modal.querySelectorAll('.form-control').forEach(el => el.classList.remove('is-invalid', 'is-valid'));
+            modal.querySelectorAll('.meedco-field-err, .meedco-field-ok').forEach(el => {
+                (el as HTMLElement).style.display = 'none';
+            });
+        };
+
+        // Shared MEEDCO initialCapacityMethod -> maxCapacity & Amp equivalence (CalculatInitialCapacity / initialCapacityChange)
+        const computeMeedcoCapacity = (maxAmp: number, method: number, phase: number, cap: number) => {
+            const isThree = phase === 1 || phase === 2;
+            let maxCap = 0;
+            if (maxAmp > 0) {
+                if (method === 135) maxCap = maxAmp;
+                else if (method === 134) {
+                    maxCap = (220 * maxAmp) / 1000;
+                    if (isThree) maxCap *= 3;
+                } else if (method === 136) {
+                    maxCap = ((220 * maxAmp) / 1000) / 0.7457;
+                    if (isThree) maxCap *= 3;
+                }
+                maxCap = Number(maxCap.toFixed(2));
+            }
+            const unitLabel = method === 135 ? 'A' : (method === 134 ? 'kW' : 'HP');
+            let ampValue = 0;
+            if (cap > 0) {
+                let rawAmp = cap;
+                if (method === 134) rawAmp = (cap * 1000) / (isThree ? 660 : 220);
+                else if (method === 136) rawAmp = (0.7457 * cap * 1000) / (isThree ? 660 : 220);
+                ampValue = Math.round(rawAmp);
+            }
+            const ampDisplay = cap > 0 ? `${ampValue}` + (maxAmp > 0 ? ` / أقصى ${maxAmp}A` : '') : '-';
+            return { maxCap, unitLabel, ampValue, ampDisplay };
+        };
+
+        // Shared Building Structure Modal (هيكل المبني - Lx) for Add Project & Add Fixed Assay
+        let _bldStructOnSave: ((floors: number[]) => void) | null = null;
+        let _bldStructMaxUnits = 0;
+        const openBuildingStructureModal = (maxFloors: number, maxUnits: number, currentFloors: number[], onSave: (floors: number[]) => void) => {
+            const modal = document.getElementById('modal-building-structure');
+            const tbody = document.getElementById('building-structure-tbody');
+            const sumErrEl = document.getElementById('building-structure-sum-err');
+            const saveBtn = document.getElementById('btn-save-building-structure') as HTMLButtonElement | null;
+            if (!modal || !tbody) return;
+
+            const nFloors = Math.max(1, Number(maxFloors) || 1);
+            const nUnits = Math.max(1, Number(maxUnits) || 1);
+            _bldStructMaxUnits = nUnits;
+            _bldStructOnSave = onSave;
+
+            let floors = Array.isArray(currentFloors) && currentFloors.length === nFloors
+                ? currentFloors.map(v => Number(v) || 0)
+                : new Array(nFloors).fill(Math.floor(nUnits / nFloors));
+            // Keep remainder if default zeros or uneven initial distribution? Preserve MEEDCO behavior while pre-filling if 0
+            if (floors.every(v => v === 0)) floors = new Array(nFloors).fill(0);
+
+            tbody.innerHTML = '';
+            const validateStruct = () => {
+                const inputs = Array.from(tbody.querySelectorAll('.bld-floor-input')) as HTMLInputElement[];
+                let sum = 0;
+                let hasBadFloor = false;
+                inputs.forEach(inp => {
+                    const v = Number(inp.value);
+                    const bad = !Number.isInteger(v) || v < 1;
+                    setElementFeedback(inp, bad ? 'يجب اختيار عدد وحدات اكبر من صفر' : null);
+                    if (bad) hasBadFloor = true;
+                    sum += Number.isFinite(v) ? v : 0;
+                });
+                const sumMismatch = sum !== _bldStructMaxUnits;
+                if (sumErrEl) {
+                    if (sumMismatch) {
+                        sumErrEl.textContent = `مجموع عدد الوحدات الحالي ${sum} ، مجموع عدد الوحدات يجب ان يساوي ${_bldStructMaxUnits}`;
+                        sumErrEl.style.display = 'block';
+                    } else {
+                        sumErrEl.style.display = 'none';
+                    }
+                }
+                if (saveBtn) saveBtn.disabled = hasBadFloor || sumMismatch;
+            };
+
+            floors.forEach((val, idx) => {
+                const tr = document.createElement('tr');
+                tr.style.borderBottom = '1px solid #e2e8f0';
+                tr.innerHTML = `
+                    <td style="padding:8px 10px;text-align:center;font-weight:700;">${idx + 1}</td>
+                    <td style="padding:6px 10px;">
+                        <input type="number" min="1" step="1" data-fb-key="floor-${idx}" class="form-control bld-floor-input" value="${val}" style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;" />
+                    </td>
+                `;
+                tr.querySelector('.bld-floor-input')?.addEventListener('input', validateStruct);
+                tbody.appendChild(tr);
+            });
+
+            if (saveBtn) {
+                saveBtn.onclick = () => {
+                    const vals = Array.from(tbody.querySelectorAll('.bld-floor-input')).map(inp => Number((inp as HTMLInputElement).value) || 0);
+                    if (vals.some(v => v < 1) || vals.reduce((a, b) => a + b, 0) !== _bldStructMaxUnits) return;
+                    modal.style.display = 'none';
+                    if (_bldStructOnSave) _bldStructOnSave(vals);
+                };
+            }
+
+            validateStruct();
+            modal.style.display = 'flex';
+        };
+
+        const openDuplicatedAccountsModal = (list: any[]) => {
+            const modal = document.getElementById('modal-duplicated-accounts');
+            const tbody = document.getElementById('duplicated-accounts-tbody');
+            if (!modal || !tbody) return;
+            tbody.innerHTML = (Array.isArray(list) ? list : []).map(item => `
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:8px;font-family:monospace;">${item.code ?? '-'}</td>
+                    <td style="padding:8px;font-family:monospace;">${item.accountNumber ?? '-'}</td>
+                </tr>
+            `).join('');
+            modal.style.display = 'flex';
+        };
+
+        const openFixedAssayResultModal = (rows: any[]) => {
+            const modal = document.getElementById('modal-fixed-assay-result');
+            const tbody = document.getElementById('fixed-assay-result-tbody');
+            const cntEl = document.getElementById('fixed-assay-result-count');
+            if (!modal || !tbody) return;
+            const list = Array.isArray(rows) ? rows : [];
+            if (cntEl) cntEl.textContent = `عدد النتائج : ${list.length}`;
+            tbody.innerHTML = list.map(t => `
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:8px;font-family:monospace;">${t.code ?? '-'}</td>
+                    <td style="padding:8px;font-family:monospace;">${t.accountNumber ?? '-'}</td>
+                    <td style="padding:8px;font-weight:700;">${t.name ?? '-'}</td>
+                    <td style="padding:8px;">${t.contractNumber ?? '-'}</td>
+                    <td style="padding:8px;">${t.initialRechargeAmount ?? 0}</td>
+                    <td style="padding:8px;">${t.meterTypeName ?? '-'}</td>
+                    <td style="padding:8px;">${t.meterCompanyName ?? '-'}</td>
+                </tr>
+            `).join('');
+            modal.style.display = 'flex';
+        };
+
+        const setAddCustFieldFeedback = (fieldId: string, errorMsg: string | null, okMsg: string | null = null) => {
+            const el = document.getElementById(fieldId) as HTMLInputElement | HTMLSelectElement | null;
+            setElementFeedback(el, errorMsg, okMsg);
         };
 
         const clearAddCustomerValidationUI = () => {
@@ -70488,7 +70633,8 @@ const setupOrgHierarchyEvents = () => {
                     }
                 } else if (prefix === 'add-assay') {
                     const pubCodeInp = document.getElementById('add-assay-pub-code') as HTMLInputElement | null;
-                    if (pubCodeInp && defs.engineerCode != null && !pubCodeInp.value) pubCodeInp.value = String(defs.engineerCode);
+                    const codeVal = defs.subAdminAutoCode?.code ?? defs.engineerCode;
+                    if (pubCodeInp && codeVal != null) pubCodeInp.value = String(codeVal);
                 }
             }
 
@@ -70533,12 +70679,10 @@ const setupOrgHierarchyEvents = () => {
             if (assayModal && assayModal.style.display === 'flex') {
                 cmPopulateSelect(document.getElementById('add-assay-sub-type') as HTMLSelectElement | null, init.subscribtionTypes || [], '');
                 cmPopulateSelect(document.getElementById('add-assay-type') as HTMLSelectElement | null, init.customerTypes || [], '');
+                cmPopulateSelect(document.getElementById('add-assay-transformer') as HTMLSelectElement | null, init.transformers || [], 'اختر محول ...');
                 cmPopulateSelect(document.getElementById('add-assay-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...');
-                cmPopulateSelect(document.getElementById('add-assay-activity') as HTMLSelectElement | null, init.activities || [], 'اختر النشاط ...');
-                cmPopulateSelect(document.getElementById('add-assay-meter-company') as HTMLSelectElement | null, init.meterCompanies || [], 'اختر الشركة ...');
-                cmPopulateSelect(document.getElementById('add-assay-phase') as HTMLSelectElement | null, init.phaseTypes || [], 'اختر النوع ...');
-                cmPopulateSelect(document.getElementById('add-assay-cap-method') as HTMLSelectElement | null, init.initialCapacityMethods || [], '');
-                cmPopulateSelect(document.getElementById('add-assay-payment-type') as HTMLSelectElement | null, init.paymentTypes || [], '');
+                cmPopulateSelect(document.getElementById('add-assay-comm-sector') as HTMLSelectElement | null, init.commercialSectors || [], 'اختر قطاع تجاري...');
+                cmPopulateSelect(document.getElementById('add-assay-big-region') as HTMLSelectElement | null, init.bigRegionCodes || [], 'اختر كود منطقة كبار...');
             }
         };
 
@@ -70826,6 +70970,10 @@ const setupOrgHierarchyEvents = () => {
                         showToast('لا يوجد كود هندسي لهذه الادارة الفرعية', 'error');
                     }
                     updateAddCustomerAccountRef();
+                } else if (prefix === 'add-assay' && auto) {
+                    const pubCodeInp = document.getElementById('add-assay-pub-code') as HTMLInputElement | null;
+                    if (pubCodeInp && auto.code != null) pubCodeInp.value = String(auto.code);
+                    if (typeof (window as any).__syncAssayCodyName === 'function') (window as any).__syncAssayCodyName();
                 }
             });
 
@@ -71092,74 +71240,517 @@ const setupOrgHierarchyEvents = () => {
             toggleAddCustomerDynamicRules();
         });
 
-        // Project Add Resources Builder (customer/addbulk)
+        // Project Add Resources Builder (customer/addbulk - 1:1 MEEDCO Parity)
         let projEventsBound = false;
         let projResourceCounter = 0;
+        let projShowBigRegion = false;
+
+        const updateProjResCapacityUI = (card: HTMLElement) => {
+            const maxAmp = Number(card.getAttribute('data-max-amp') || 0);
+            const method = Number((card.querySelector('.proj-r-capm') as HTMLSelectElement)?.value || 135);
+            const phase = Number((card.querySelector('.proj-r-phase') as HTMLSelectElement)?.value || 0);
+            const capInp = card.querySelector('.proj-r-cap') as HTMLInputElement | null;
+            const ampOut = card.querySelector('.proj-r-cap-amp') as HTMLInputElement | null;
+            const hintEl = card.querySelector('.proj-r-max-cap-hint') as HTMLElement | null;
+            const cap = Number(capInp?.value || 0);
+            const res = computeMeedcoCapacity(maxAmp, method, phase, cap);
+            card.setAttribute('data-max-cap', String(res.maxCap));
+            if (hintEl) hintEl.textContent = res.maxCap > 0 ? `(الحد الأقصى ${res.maxCap} ${res.unitLabel})` : '';
+            if (ampOut) ampOut.value = res.ampDisplay;
+            return res;
+        };
+
+        const validateProjResourceField = (card: HTMLElement, cls: string): string | null => {
+            const el = card.querySelector('.' + cls) as HTMLInputElement | HTMLSelectElement | null;
+            if (!el || el.disabled) { if (el) setElementFeedback(el, null); return null; }
+            const val = (el.value || '').trim();
+            let err: string | null = null;
+            switch (cls) {
+                case 'proj-r-bld':
+                    if (!val) err = 'رقم المبنى مطلوب';
+                    else if (val.length > 255) err = 'الحد الأقصى 255 حرف';
+                    else if (!/^[0-9][0-9]*$/.test(val)) err = 'يجب أن يحتوي على أرقام فقط';
+                    break;
+                case 'proj-r-floors':
+                    if (!val) err = 'عدد الطوابق مطلوب';
+                    else if (!/^[0-9]*$/.test(val) || Number(val) < 1) err = 'يجب أن يكون رقم صحيح أكبر من 0';
+                    break;
+                case 'proj-r-flats': {
+                    if (!val) err = 'عدد الوحدات مطلوب';
+                    else if (!/^[0-9][0-9]*$/.test(val)) err = 'أرقام فقط';
+                    else if (Number(val) < 1) err = 'الحد الأدنى 1';
+                    else if (Number(val) > 5001) err = 'الحد الأقصى 5001';
+                    break;
+                }
+                case 'proj-r-act':
+                    if (!val) err = 'يجب اختيار النشاط';
+                    break;
+                case 'proj-r-phase':
+                    if (val === '') err = 'يجب اختيار نوع العداد';
+                    break;
+                case 'proj-r-init': {
+                    const minInit = Number(card.getAttribute('data-min-init') || 0);
+                    if (val !== '' && !/^[0-9]*([.][0-9]+)?$/.test(val)) err = 'أرقام فقط';
+                    else if (Number(val || 0) < minInit) err = `الحد الأدنى للشحنة المبدئية ${minInit}`;
+                    break;
+                }
+                case 'proj-r-capm':
+                    if (!val) err = 'طريقة حساب القدرة مطلوبة';
+                    break;
+                case 'proj-r-cap': {
+                    const maxCap = Number(card.getAttribute('data-max-cap') || 0);
+                    if (!val) err = 'القدرة التعاقدية مطلوبة';
+                    else if (!/^(0|[1-9]\d*)(\.\d+)?$/.test(val)) err = 'أرقام موجبة فقط';
+                    else if (Number(val) < 1) err = 'الحد الأدنى 1';
+                    else if (maxCap > 0 && Number(val) > maxCap) err = `القدرة تتجاوز الحد الأقصى (${maxCap})`;
+                    break;
+                }
+                case 'proj-r-pay':
+                    if (!val) err = 'طريقة الدفع مطلوبة';
+                    break;
+                case 'proj-r-receipt':
+                    if (val !== '') {
+                        if (!/^[0-9][0-9]*$/.test(val)) err = 'أرقام فقط';
+                        else if (val.length < 14) err = 'الحد الأدنى 14 رقم';
+                        else if (val.length > 255) err = 'الحد الأقصى 255 حرف';
+                    }
+                    break;
+            }
+            setElementFeedback(el, err);
+            return err;
+        };
+
+        const syncProjDistributionState = (card: HTMLElement, fromCheckbox = false) => {
+            const floorsInp = card.querySelector('.proj-r-floors') as HTMLInputElement | null;
+            const flatsInp = card.querySelector('.proj-r-flats') as HTMLInputElement | null;
+            const distChk = card.querySelector('.proj-r-dist') as HTMLInputElement | null;
+            const detailsBtn = card.querySelector('.btn-proj-bld-details') as HTMLButtonElement | null;
+            const distInfoEl = card.querySelector('.proj-r-dist-info') as HTMLElement | null;
+            const nFloors = parseInt(floorsInp?.value || '0', 10) || 0;
+            const nFlats = parseInt(flatsInp?.value || '0', 10) || 0;
+
+            if (distChk?.checked && nFloors > 0 && nFlats > 0 && (nFlats % nFloors !== 0)) {
+                if (fromCheckbox) showToast('عدد الوحدات لا يمكن توزيعها بالتساوي علي الطوابق', 'error');
+                distChk.checked = false;
+            }
+            if (detailsBtn) detailsBtn.style.display = distChk?.checked ? 'none' : 'inline-block';
+
+            let floors: number[] = [];
+            try { floors = JSON.parse(card.getAttribute('data-floors') || '[]'); } catch { floors = []; }
+            if (nFloors > 0 && nFlats > 0) {
+                if (distChk?.checked && nFlats % nFloors === 0) {
+                    floors = new Array(nFloors).fill(nFlats / nFloors);
+                } else if (!Array.isArray(floors) || floors.length !== nFloors) {
+                    floors = new Array(nFloors).fill(Math.floor(nFlats / nFloors));
+                }
+                card.setAttribute('data-floors', JSON.stringify(floors));
+            }
+            if (distInfoEl && nFloors > 0 && nFlats > 0) {
+                const s = floors.reduce((a, b) => a + (Number(b) || 0), 0);
+                distInfoEl.textContent = distChk?.checked
+                    ? `(${nFlats / Math.max(1, nFloors)} وحدة/دور)`
+                    : `(موزع: ${s} / ${nFlats})`;
+                distInfoEl.style.color = s === nFlats ? '#059669' : '#dc2626';
+            }
+        };
+
+        const toggleProjectDynamicRules = () => {
+            const custTypeId = Number((document.getElementById('add-proj-type') as HTMLSelectElement)?.value || 46);
+            const isBig = custTypeId === 47;
+            const setDisp = (id: string, show: boolean) => { const e = document.getElementById(id); if (e) e.style.display = show ? 'block' : 'none'; };
+
+            const secEl = document.getElementById('add-proj-sector') as HTMLSelectElement | null;
+            const pubEl = document.getElementById('add-proj-pub-admin') as HTMLSelectElement | null;
+            const regEl = document.getElementById('add-proj-region') as HTMLSelectElement | null;
+            const dlyEl = document.getElementById('add-proj-daily') as HTMLSelectElement | null;
+            const commEl = document.getElementById('add-proj-comm-sector') as HTMLSelectElement | null;
+            const purpEl = document.getElementById('add-proj-purpose') as HTMLSelectElement | null;
+            const bigRegEl = document.getElementById('add-proj-big-region') as HTMLSelectElement | null;
+            const dlyCodeEl = document.getElementById('add-proj-daily-code') as HTMLInputElement | null;
+
+            setDisp('add-proj-small-region-wrap', !isBig);
+            setDisp('add-proj-small-daily-wrap', !isBig);
+            setDisp('add-proj-big-comm-wrap', isBig);
+            setDisp('add-proj-big-purpose-wrap', isBig && !projShowBigRegion);
+            setDisp('add-proj-big-region-wrap', isBig && projShowBigRegion);
+            setDisp('add-proj-big-daily-wrap', isBig);
+
+            if (secEl) secEl.disabled = !isBig;
+            if (pubEl) pubEl.disabled = !isBig;
+            if (regEl) { regEl.disabled = isBig; if (isBig) setElementFeedback(regEl, null); }
+            if (dlyEl) { dlyEl.disabled = isBig; if (isBig) setElementFeedback(dlyEl, null); }
+            if (commEl) { commEl.disabled = !isBig; if (!isBig) { commEl.value = ''; setElementFeedback(commEl, null); } }
+            if (purpEl) { purpEl.disabled = !(isBig && !projShowBigRegion); if (!isBig || projShowBigRegion) { purpEl.value = ''; setElementFeedback(purpEl, null); } }
+            if (bigRegEl) { bigRegEl.disabled = !(isBig && projShowBigRegion); if (!isBig || !projShowBigRegion) { bigRegEl.value = ''; setElementFeedback(bigRegEl, null); } }
+            if (dlyCodeEl) { dlyCodeEl.disabled = !isBig; if (!isBig) { dlyCodeEl.value = ''; setElementFeedback(dlyCodeEl, null); } }
+        };
+
+        const projAsyncErrors: Record<string, string> = {};
+        const validateProjectField = (fieldId: string): string | null => {
+            const el = document.getElementById(fieldId) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+            if (!el || el.disabled) { if (el) setElementFeedback(el, null); return null; }
+            const val = (el.value || '').trim();
+            let err: string | null = null;
+            switch (fieldId) {
+                case 'add-proj-name':
+                    if (!val) err = 'اسم المشروع / العميل مطلوب';
+                    else if (val.length < 7) err = 'الاسم يجب ألا يقل عن 7 أحرف';
+                    else if (val.length > 100) err = 'الحد الأقصى 100 حرف';
+                    else if (projAsyncErrors[fieldId]) err = projAsyncErrors[fieldId];
+                    break;
+                case 'add-proj-type':
+                    if (!val) err = 'نوع المشترك مطلوب';
+                    break;
+                case 'add-proj-phone':
+                    if (val.length > 255) err = 'الحد الأقصى 255 حرف';
+                    else if (val !== '' && !/^[0-9]*$/.test(val)) err = 'أرقام فقط';
+                    break;
+                case 'add-proj-address':
+                    if (!val) err = 'العنوان مطلوب';
+                    else if (val.length > 200) err = 'الحد الأقصى 200 حرف';
+                    break;
+                case 'add-proj-assay':
+                    if (val !== '') {
+                        if (!/^[0-9][0-9]*$/.test(val)) err = 'أرقام فقط';
+                        else if (val.length > 8) err = 'الحد الأقصى 8 أرقام';
+                    }
+                    break;
+                case 'add-proj-sector':
+                    if (!val) err = 'القطاع مطلوب';
+                    break;
+                case 'add-proj-pub-admin':
+                    if (!val) err = 'الإدارة العامة مطلوبة';
+                    break;
+                case 'add-proj-sub-admin':
+                    if (!val) err = 'الإدارة الفرعية مطلوبة';
+                    break;
+                case 'add-proj-region':
+                    if (!val) err = 'المنطقة مطلوبة';
+                    break;
+                case 'add-proj-daily':
+                    if (!val) err = 'اليومية مطلوبة';
+                    break;
+                case 'add-proj-comm-sector':
+                    if (!val) err = 'القطاع التجاري مطلوب';
+                    break;
+                case 'add-proj-purpose':
+                    if (!val) err = 'غرض الاستخدام مطلوب';
+                    break;
+                case 'add-proj-big-region':
+                    if (!val) err = 'كود منطقة كبار مطلوب';
+                    break;
+                case 'add-proj-daily-code':
+                    if (!val) err = 'كود اليومية مطلوب';
+                    else if (!/^[0-9]*$/.test(val) || val.length > 4) err = 'من 1 إلى 4 أرقام فقط';
+                    break;
+                case 'add-proj-sub-acc':
+                    if (!val) err = 'الفرعي مطلوب';
+                    else if (val.length > 4) err = 'الحد الأقصى 4 أرقام';
+                    break;
+                case 'add-proj-notes':
+                    if (val.length > 1024) err = 'الحد الأقصى 1024 حرف';
+                    break;
+            }
+            setElementFeedback(el, err);
+            return err;
+        };
+
         const addProjectResourceRow = (init: any) => {
             const container = document.getElementById('add-proj-resources-container');
             if (!container) return;
             const rIdx = projResourceCounter++;
-            const row = document.createElement('div');
-            row.className = 'proj-resource-card';
-            row.setAttribute('data-ridx', String(rIdx));
-            row.style.cssText = 'border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; background: #f8fafc;';
-            row.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                    <strong style="color:#1e3a8a;">مبنى #${rIdx + 1}</strong>
-                    ${rIdx > 0 ? `<button type="button" class="btn-remove-proj-res" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:4px;padding:3px 10px;cursor:pointer;font-weight:700;">حذف</button>` : ''}
+            const card = document.createElement('div');
+            card.className = 'proj-resource-card';
+            card.setAttribute('data-ridx', String(rIdx));
+            card.setAttribute('data-floors', JSON.stringify([1]));
+            card.style.cssText = 'background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px;';
+            card.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #e2e8f0;">
+                    <strong style="color:#1e3a8a; font-size:0.95rem;">مبنى #${rIdx + 1}</strong>
+                    <button type="button" class="btn-remove-proj-res" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;padding:4px 12px;cursor:pointer;font-weight:700;display:${container.children.length > 0 ? 'inline-block' : 'none'};">حذف</button>
                 </div>
                 <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; margin-bottom:10px;">
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">رقم المبنى *</label><input type="number" class="proj-r-bld form-control" value="${rIdx + 1}" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></div>
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">عدد الادوار *</label><input type="number" min="1" class="proj-r-floors form-control" value="1" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></div>
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">عدد الشقق *</label><input type="number" min="1" class="proj-r-flats form-control" value="1" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></div>
-                    <div style="display:flex;align-items:flex-end;padding-bottom:6px;"><label style="display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:0.8rem;cursor:pointer;"><input type="checkbox" class="proj-r-dist" checked /><span>توزيع بالتساوى</span></label></div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">رقم مبنى *</label>
+                        <input type="text" data-fb-key="bld" class="proj-r-bld form-control" value="${rIdx + 1}" placeholder="رقم مبنى" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">عدد الطوابق *</label>
+                        <input type="number" min="1" data-fb-key="floors" class="proj-r-floors form-control" value="1" placeholder="عدد الطوابق" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">عدد الوحدات *</label>
+                        <input type="text" data-fb-key="flats" class="proj-r-flats form-control" value="1" placeholder="عدد الوحدات" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;padding-top:20px;flex-wrap:wrap;">
+                        <label style="display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:0.8rem;cursor:pointer;">
+                            <input type="checkbox" class="proj-r-dist" /><span>توزيع بالتساوي</span>
+                        </label>
+                        <button type="button" class="btn-proj-bld-details" style="background:#1e3a8a;color:#fff;border:none;border-radius:5px;padding:4px 10px;font-size:0.76rem;font-weight:700;cursor:pointer;">تفاصيل</button>
+                        <span class="proj-r-dist-info" style="font-size:0.74rem;font-weight:700;"></span>
+                    </div>
                 </div>
-                <div style="display:grid; grid-template-columns: repeat(5, 1fr); gap:8px; margin-bottom:8px;">
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">النشاط *</label><select class="proj-r-act form-control" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></select></div>
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">وصف المكان</label><select class="proj-r-place form-control" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">اختر وصف المكان ...</option></select></div>
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">المحول</label><select class="proj-r-trans form-control" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></select></div>
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">شركة التوريد</label><select class="proj-r-comp form-control" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></select></div>
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">نوع العداد *</label><select class="proj-r-phase form-control" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></select></div>
+                <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; margin-bottom:10px;">
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">النشاط *</label>
+                        <select data-fb-key="act" class="proj-r-act form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">وصف المكان <span class="proj-r-cleaning-badge" style="color:#b45309;font-size:0.72rem;"></span></label>
+                        <select data-fb-key="place" class="proj-r-place form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">اختر وصف المكان ...</option></select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">شركة التوريد</label>
+                        <select data-fb-key="comp" class="proj-r-comp form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">نوع العداد *</label>
+                        <select data-fb-key="phase" class="proj-r-phase form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+                    </div>
                 </div>
-                <div style="display:grid; grid-template-columns: repeat(5, 1fr); gap:8px;">
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">طراز العداد</label><select class="proj-r-meter form-control" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">اختر الطراز ...</option></select></div>
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">وحدة القدرة *</label><select class="proj-r-capm form-control" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></select></div>
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">القدرة *</label><input type="number" step="0.01" class="proj-r-cap form-control" value="40" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;" /></div>
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">الشحنة المبدئية</label><input type="number" step="0.01" class="proj-r-init form-control" value="0" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;" /></div>
-                    <div><label style="font-size:0.78rem;font-weight:700;color:#475569;">نوع الدفع *</label><select class="proj-r-pay form-control" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></select></div>
+                <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; margin-bottom:10px;">
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">طراز العداد</label>
+                        <select data-fb-key="meter" class="proj-r-meter form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">اختر العداد ...</option></select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">محول</label>
+                        <select data-fb-key="trans" class="proj-r-trans form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">الشحنة المبدئية <span class="proj-r-min-init-hint" style="color:#0369a1;font-size:0.72rem;"></span></label>
+                        <input type="number" step="0.01" data-fb-key="init" class="proj-r-init form-control" value="0" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">طريقة حساب القدرة التعاقدية *</label>
+                        <select data-fb-key="capm" class="proj-r-capm form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+                    </div>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; margin-bottom:10px;">
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">القدرة التعاقدية * <span class="proj-r-max-cap-hint" style="color:#0369a1;font-size:0.72rem;"></span></label>
+                        <input type="number" step="0.01" data-fb-key="cap" class="proj-r-cap form-control" placeholder="القدرة التعاقدية" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">القدرة التعاقدية بالأمبير</label>
+                        <input type="text" readonly class="proj-r-cap-amp form-control" value="-" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">طريقة الدفع *</label>
+                        <select data-fb-key="pay" class="proj-r-pay form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">ايصال الشحنة</label>
+                        <input type="text" data-fb-key="receipt" maxlength="255" placeholder="ايصال الشحنة (14 رقم فأكثر)" class="proj-r-receipt form-control" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+                    </div>
+                </div>
+                <div style="background:#f8fafc;border:1px dashed #94a3b8;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                    <div style="font-size:0.8rem;">
+                        <strong style="color:#334155;">ادراج ملف ارقام العدادات:</strong>
+                        <span style="color:#64748b;margin-right:6px;">برجاء اتباع هذا القالب</span>
+                        <a href="http://127.0.0.1:5002/api/customer/meter-template" download="meter_number_template.xlsx" style="color:#1d4ed8;font-weight:700;text-decoration:underline;">تنزيلها من هنا</a>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <input type="file" accept=".xlsx,.csv,.txt" class="proj-r-file" style="font-size:0.78rem;" />
+                        <span class="proj-r-file-status" style="font-size:0.78rem;font-weight:700;"></span>
+                    </div>
                 </div>
             `;
-            container.appendChild(row);
+            container.appendChild(card);
 
-            cmPopulateSelect(row.querySelector('.proj-r-act'), init.activities || [], 'اختر النشاط ...');
-            cmPopulateSelect(row.querySelector('.proj-r-trans'), init.transformers || [], 'اختر المحول ...');
-            cmPopulateSelect(row.querySelector('.proj-r-comp'), init.meterCompanies || [], 'اختر الشركة ...');
-            cmPopulateSelect(row.querySelector('.proj-r-phase'), init.phaseTypes || [], 'اختر النوع ...', '0');
-            cmPopulateSelect(row.querySelector('.proj-r-capm'), init.initialCapacityMethods || [], '', '135');
-            cmPopulateSelect(row.querySelector('.proj-r-pay'), init.paymentTypes || [], '', '37');
+            const custTypeId = Number((document.getElementById('add-proj-type') as HTMLSelectElement)?.value || 46);
+            cmPopulateSelect(card.querySelector('.proj-r-act'), init.activities || [], 'اختر النشاط ...');
+            if (custTypeId) {
+                cmCascadeRequest('activitiesByType', { customerTypeId: custTypeId }).then(acts => {
+                    if (Array.isArray(acts) && acts.length > 0) cmPopulateSelect(card.querySelector('.proj-r-act'), acts, 'اختر النشاط ...');
+                });
+            }
+            cmPopulateSelect(card.querySelector('.proj-r-trans'), init.transformers || [], 'اختر محول ...');
+            cmPopulateSelect(card.querySelector('.proj-r-comp'), init.meterCompanies || [], 'اختر شركة التوريد ...');
+            cmPopulateSelect(card.querySelector('.proj-r-phase'), init.phaseTypes || [], 'اختر نوع العداد ...', '0');
+            cmPopulateSelect(card.querySelector('.proj-r-capm'), init.initialCapacityMethods || [], '', '135');
+            cmPopulateSelect(card.querySelector('.proj-r-pay'), init.paymentTypes || [], '', '37');
 
-            row.querySelector('.btn-remove-proj-res')?.addEventListener('click', () => row.remove());
-            row.querySelector('.proj-r-act')?.addEventListener('change', async (e) => {
+            const refreshRemoveBtns = () => {
+                const cards = Array.from(container.querySelectorAll('.proj-resource-card'));
+                cards.forEach((c, i) => {
+                    const b = c.querySelector('.btn-remove-proj-res') as HTMLElement | null;
+                    if (b) b.style.display = cards.length > 1 ? 'inline-block' : 'none';
+                    const title = c.querySelector('strong');
+                    if (title) title.textContent = `مبنى #${i + 1}`;
+                });
+            };
+            refreshRemoveBtns();
+
+            card.querySelector('.btn-remove-proj-res')?.addEventListener('click', () => {
+                if (container.children.length > 1) { card.remove(); refreshRemoveBtns(); }
+            });
+
+            card.querySelector('.proj-r-floors')?.addEventListener('input', () => { syncProjDistributionState(card, false); validateProjResourceField(card, 'proj-r-floors'); });
+            card.querySelector('.proj-r-flats')?.addEventListener('input', () => { syncProjDistributionState(card, false); validateProjResourceField(card, 'proj-r-flats'); });
+            card.querySelector('.proj-r-dist')?.addEventListener('change', () => syncProjDistributionState(card, true));
+            card.querySelector('.btn-proj-bld-details')?.addEventListener('click', () => {
+                const maxF = parseInt((card.querySelector('.proj-r-floors') as HTMLInputElement)?.value || '0', 10) || 1;
+                const maxU = parseInt((card.querySelector('.proj-r-flats') as HTMLInputElement)?.value || '0', 10) || 1;
+                let cur: number[] = [];
+                try { cur = JSON.parse(card.getAttribute('data-floors') || '[]'); } catch { cur = []; }
+                openBuildingStructureModal(maxF, maxU, cur, (floors) => {
+                    card.setAttribute('data-floors', JSON.stringify(floors));
+                    syncProjDistributionState(card, false);
+                });
+            });
+
+            const refreshProjInitCharge = async () => {
+                const meterId = (card.querySelector('.proj-r-meter') as HTMLSelectElement)?.value;
+                const activityId = (card.querySelector('.proj-r-act') as HTMLSelectElement)?.value;
+                if (!meterId || !activityId) return;
+                const r = await cmCascadeRequest('initialCharge', { meterId, activityId, subscribtionTypeId: 49 });
+                const minVal = Number(r?.value || 0);
+                card.setAttribute('data-min-init', String(minVal));
+                const hint = card.querySelector('.proj-r-min-init-hint');
+                const inp = card.querySelector('.proj-r-init') as HTMLInputElement | null;
+                if (hint) hint.textContent = minVal > 0 ? `(الحد الأدنى ${minVal})` : '';
+                if (inp) {
+                    inp.value = String(minVal);
+                    inp.readOnly = Boolean(r?.isAddInitialCharge);
+                    validateProjResourceField(card, 'proj-r-init');
+                }
+            };
+
+            card.querySelector('.proj-r-act')?.addEventListener('change', async (e) => {
                 const actId = (e.target as HTMLSelectElement).value;
-                const plSel = row.querySelector('.proj-r-place') as HTMLSelectElement | null;
+                const plSel = card.querySelector('.proj-r-place') as HTMLSelectElement | null;
+                const cBadge = card.querySelector('.proj-r-cleaning-badge');
+                if (cBadge) cBadge.textContent = '';
                 cmPopulateSelect(plSel, [], 'اختر وصف المكان ...');
+                validateProjResourceField(card, 'proj-r-act');
                 if (actId) {
                     const places = await cmCascadeRequest('placeDescs', { activityId: actId });
                     cmPopulateSelect(plSel, places, 'اختر وصف المكان ...');
+                    refreshProjInitCharge();
                 }
             });
+
+            card.querySelector('.proj-r-place')?.addEventListener('change', async (e) => {
+                const pId = (e.target as HTMLSelectElement).value;
+                const cBadge = card.querySelector('.proj-r-cleaning-badge');
+                if (cBadge) cBadge.textContent = '';
+                if (!pId) return;
+                const fee = await cmCascadeRequest('cleaningFee', { placeDescriptionId: pId });
+                if (cBadge && fee != null && !Array.isArray(fee)) {
+                    const minF = fee.cleaningFee ?? fee.cleaningFeeMin ?? fee;
+                    const maxF = fee.cleaningFeeMax;
+                    cBadge.textContent = maxF != null ? `(نظافة: ${minF} إلى ${maxF})` : `(نظافة: ${minF})`;
+                }
+            });
+
             const loadResMeters = async () => {
-                const compId = (row.querySelector('.proj-r-comp') as HTMLSelectElement)?.value;
-                const phase = (row.querySelector('.proj-r-phase') as HTMLSelectElement)?.value;
-                const mSel = row.querySelector('.proj-r-meter') as HTMLSelectElement | null;
-                cmPopulateSelect(mSel, [], 'اختر الطراز ...');
-                if (compId) {
+                const compId = (card.querySelector('.proj-r-comp') as HTMLSelectElement)?.value;
+                const phase = (card.querySelector('.proj-r-phase') as HTMLSelectElement)?.value;
+                const mSel = card.querySelector('.proj-r-meter') as HTMLSelectElement | null;
+                const capInp = card.querySelector('.proj-r-cap') as HTMLInputElement | null;
+                card.setAttribute('data-max-amp', '0');
+                card.setAttribute('data-max-cap', '0');
+                if (capInp) capInp.value = '';
+                updateProjResCapacityUI(card);
+                cmPopulateSelect(mSel, [], 'اختر العداد ...');
+                validateProjResourceField(card, 'proj-r-phase');
+                if (compId && phase !== '') {
                     const ms = await cmCascadeRequest('meters', { meterCompanyId: compId, singleOrTripple: phase });
-                    cmPopulateSelect(mSel, ms, 'اختر الطراز ...');
+                    cmPopulateSelect(mSel, ms, 'اختر العداد ...');
                 }
             };
-            row.querySelector('.proj-r-comp')?.addEventListener('change', loadResMeters);
-            row.querySelector('.proj-r-phase')?.addEventListener('change', loadResMeters);
+            card.querySelector('.proj-r-comp')?.addEventListener('change', loadResMeters);
+            card.querySelector('.proj-r-phase')?.addEventListener('change', loadResMeters);
+
+            card.querySelector('.proj-r-meter')?.addEventListener('change', async (e) => {
+                const meterId = (e.target as HTMLSelectElement).value;
+                const capInp = card.querySelector('.proj-r-cap') as HTMLInputElement | null;
+                const capmSel = card.querySelector('.proj-r-capm') as HTMLSelectElement | null;
+                if (capmSel) capmSel.value = '135';
+                if (capInp) capInp.value = '';
+                card.setAttribute('data-max-amp', '0');
+                if (meterId) {
+                    const maxCur = await cmCascadeRequest('maxCurrent', { meterId });
+                    card.setAttribute('data-max-amp', String(Number(maxCur) || 0));
+                    refreshProjInitCharge();
+                }
+                updateProjResCapacityUI(card);
+            });
+
+            card.querySelector('.proj-r-capm')?.addEventListener('change', () => {
+                const capInp = card.querySelector('.proj-r-cap') as HTMLInputElement | null;
+                if (capInp) capInp.value = '';
+                updateProjResCapacityUI(card);
+                validateProjResourceField(card, 'proj-r-capm');
+            });
+            card.querySelector('.proj-r-cap')?.addEventListener('input', () => {
+                updateProjResCapacityUI(card);
+                validateProjResourceField(card, 'proj-r-cap');
+            });
+            ['proj-r-bld', 'proj-r-init', 'proj-r-pay', 'proj-r-receipt'].forEach(cls => {
+                const el = card.querySelector('.' + cls);
+                el?.addEventListener('input', () => validateProjResourceField(card, cls));
+                el?.addEventListener('change', () => validateProjResourceField(card, cls));
+            });
+
+            card.querySelector('.proj-r-file')?.addEventListener('change', async (e) => {
+                const fileInp = e.target as HTMLInputElement;
+                const statusEl = card.querySelector('.proj-r-file-status') as HTMLElement | null;
+                const flatesVal = parseInt((card.querySelector('.proj-r-flats') as HTMLInputElement)?.value || '0', 10) || 0;
+                if (!flatesVal) {
+                    showToast('يجب ادخال عدد الوحدات اولا', 'error');
+                    fileInp.value = '';
+                    return;
+                }
+                const file = fileInp.files?.[0];
+                if (!file) { card.setAttribute('data-meter-numbers', '[]'); if (statusEl) statusEl.textContent = ''; return; }
+                const arrBuf = await file.arrayBuffer();
+                let bin = '';
+                const bytes = new Uint8Array(arrBuf);
+                for (let k = 0; k < bytes.length; k++) bin += String.fromCharCode(bytes[k]);
+                const base64 = btoa(bin);
+                const parsed = await fetch('http://127.0.0.1:5002/api/customer/parse-meter-excel', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fileName: file.name, base64 })
+                }).then(r => r.json()).catch(() => ({ success: false, message: 'تعذر قراءة الملف' }));
+
+                if (!parsed || !parsed.success) {
+                    showToast(parsed?.message || 'تمبلت غير صحيحة', 'error');
+                    fileInp.value = '';
+                    card.setAttribute('data-meter-numbers', '[]');
+                    if (statusEl) { statusEl.textContent = parsed?.message || 'تمبلت غير صحيحة'; statusEl.style.color = '#dc2626'; }
+                    return;
+                }
+                const nums: string[] = Array.isArray(parsed.numbers) ? parsed.numbers.map((x: any) => String(x).trim()) : [];
+                if (nums.length !== flatesVal) {
+                    showToast('يجب ادخال عدد الوحدات مساوي لعدد العدادات', 'error');
+                    fileInp.value = '';
+                    card.setAttribute('data-meter-numbers', '[]');
+                    if (statusEl) { statusEl.textContent = `عدد العدادات (${nums.length}) لا يساوي الوحدات (${flatesVal})`; statusEl.style.color = '#dc2626'; }
+                    return;
+                }
+                const seen = new Set<string>();
+                const errs: string[] = [];
+                nums.forEach(d => {
+                    if (d.length !== 8) errs.push(`${d} يجب ان يكون 8 ارقام فقط`);
+                    else if (!/^[1-9][0-9]*$/.test(d)) errs.push(`${d} يجب ان يكون ارقام فقط`);
+                    else if (seen.has(d)) errs.push(`${d} مكرر`);
+                    else seen.add(d);
+                });
+                if (errs.length > 0) {
+                    showToast('الملف يحتوي علي بيانات غير صحيحة', 'error');
+                    fileInp.value = '';
+                    card.setAttribute('data-meter-numbers', '[]');
+                    if (statusEl) { statusEl.textContent = errs.join(' , '); statusEl.style.color = '#dc2626'; }
+                    return;
+                }
+                card.setAttribute('data-meter-numbers', JSON.stringify(nums));
+                if (statusEl) { statusEl.textContent = `✓ تم استيراد ${nums.length} عداد بنجاح`; statusEl.style.color = '#059669'; }
+            });
+
+            syncProjDistributionState(card, false);
         };
 
         // Open Add Project Modal (customer/addbulk)
@@ -71167,88 +71758,638 @@ const setupOrgHierarchyEvents = () => {
             const modal = document.getElementById('modal-add-project');
             if (!modal) return;
             modal.style.display = 'flex';
+            clearModalValidationUI('modal-add-project');
+            Object.keys(projAsyncErrors).forEach(k => delete projAsyncErrors[k]);
+            projShowBigRegion = false;
+
             const dateInp = document.getElementById('add-proj-date') as HTMLInputElement | null;
             if (dateInp && !dateInp.value) dateInp.value = new Date().toISOString().split('T')[0];
 
             const init = await ensureCustomerFormInit(true);
-            cmPopulateSelect(document.getElementById('add-proj-type') as HTMLSelectElement | null, init.customerTypes || [], '', String(init.authDefaults?.defaultCustomerTypeId || 46));
+            const levelType = Number(init.authProfile?.levelType ?? 2);
+            let allowedTypes = init.customerTypes || [];
+            if (levelType === 0) allowedTypes = allowedTypes.filter((t: any) => Number(t.id) === 46);
+            else if (levelType === 1) allowedTypes = allowedTypes.filter((t: any) => Number(t.id) === 47);
+
+            cmPopulateSelect(document.getElementById('add-proj-type') as HTMLSelectElement | null, allowedTypes, '', String(init.authDefaults?.defaultCustomerTypeId || (levelType === 1 ? 47 : 46)));
             cmPopulateSelect(document.getElementById('add-proj-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...', init.authProfile?.sectorId || undefined);
-            cmPopulateSelect(document.getElementById('add-proj-comm-sector') as HTMLSelectElement | null, init.commercialSectors || [], 'اختر القطاع التجارى ...');
-            cmPopulateSelect(document.getElementById('add-proj-big-region') as HTMLSelectElement | null, init.bigRegionCodes || [], 'اختر المنطقة ...');
+            cmPopulateSelect(document.getElementById('add-proj-comm-sector') as HTMLSelectElement | null, init.commercialSectors || [], 'اختر قطاع تجاري...');
+            cmPopulateSelect(document.getElementById('add-proj-big-region') as HTMLSelectElement | null, init.bigRegionCodes || [], 'اختر كود منطقة كبار...');
             await applyLoggedInUserDefaultsToForm('add-proj', init);
+            toggleProjectDynamicRules();
 
             if (!projEventsBound) {
                 projEventsBound = true;
                 bindOrgHierarchyCascade('add-proj');
-                document.getElementById('add-proj-type')?.addEventListener('change', (e) => {
-                    const isBig = Number((e.target as HTMLSelectElement).value) === 47;
-                    const bigRow = document.getElementById('add-proj-big-row');
-                    if (bigRow) bigRow.style.display = isBig ? 'grid' : 'none';
+
+                ['add-proj-name', 'add-proj-phone', 'add-proj-address', 'add-proj-assay', 'add-proj-daily-code', 'add-proj-sub-acc', 'add-proj-notes'].forEach(id => {
+                    document.getElementById(id)?.addEventListener('input', () => validateProjectField(id));
+                    document.getElementById(id)?.addEventListener('blur', () => validateProjectField(id));
                 });
+                ['add-proj-sector', 'add-proj-pub-admin', 'add-proj-sub-admin', 'add-proj-region', 'add-proj-daily', 'add-proj-comm-sector', 'add-proj-purpose', 'add-proj-big-region'].forEach(id => {
+                    document.getElementById(id)?.addEventListener('change', () => validateProjectField(id));
+                });
+
+                document.getElementById('add-proj-name')?.addEventListener('blur', async () => {
+                    const inp = document.getElementById('add-proj-name') as HTMLInputElement | null;
+                    if (!inp) return;
+                    const v = inp.value.trim();
+                    inp.value = v;
+                    if (!v) { delete projAsyncErrors['add-proj-name']; validateProjectField('add-proj-name'); return; }
+                    const chk = await cmValidateRequest('duplicate', { flag: 1, value: v });
+                    if (chk && chk.valid === false) {
+                        projAsyncErrors['add-proj-name'] = chk.message || 'الاسم مكرر';
+                        showToast(chk.message || 'الاسم مكرر', 'error');
+                        inp.value = '';
+                    } else delete projAsyncErrors['add-proj-name'];
+                    validateProjectField('add-proj-name');
+                });
+
+                document.getElementById('add-proj-type')?.addEventListener('change', async (e) => {
+                    const custTypeId = Number((e.target as HTMLSelectElement).value || 46);
+                    toggleProjectDynamicRules();
+                    validateProjectField('add-proj-type');
+                    const curInit = await ensureCustomerFormInit();
+                    if (custTypeId === 46) await applyLoggedInUserDefaultsToForm('add-proj', curInit);
+                    const pubId = (document.getElementById('add-proj-pub-admin') as HTMLSelectElement)?.value;
+                    if (pubId) {
+                        const subs = await cmCascadeRequest('subAdmins', { publicAdministrationId: pubId, customerTypeId: custTypeId });
+                        cmPopulateSelect(document.getElementById('add-proj-sub-admin') as HTMLSelectElement | null, subs, 'اختر الادارة الفرعية ...');
+                    }
+                    const acts = await cmCascadeRequest('activitiesByType', { customerTypeId: custTypeId });
+                    document.querySelectorAll('#add-proj-resources-container .proj-resource-card').forEach(c => {
+                        cmPopulateSelect(c.querySelector('.proj-r-act'), acts || [], 'اختر النشاط ...');
+                        cmPopulateSelect(c.querySelector('.proj-r-place'), [], 'اختر وصف المكان ...');
+                    });
+                });
+
                 document.getElementById('add-proj-comm-sector')?.addEventListener('change', async (e) => {
                     const csId = (e.target as HTMLSelectElement).value;
                     const purpEl = document.getElementById('add-proj-purpose') as HTMLSelectElement | null;
-                    cmPopulateSelect(purpEl, [], 'اختر غرض الاستخدام ...');
+                    cmPopulateSelect(purpEl, [], 'اختر غرض الاستخدام...');
+                    projShowBigRegion = false;
+                    toggleProjectDynamicRules();
                     if (csId) {
                         const ps = await cmCascadeRequest('purposesOfUse', { commercialSectorId: csId });
-                        cmPopulateSelect(purpEl, ps, 'اختر غرض الاستخدام ...');
+                        cmPopulateSelect(purpEl, ps, 'اختر غرض الاستخدام...');
+                        projShowBigRegion = (ps.length === 0);
+                        toggleProjectDynamicRules();
                     }
+                    validateProjectField('add-proj-comm-sector');
                 });
+
                 document.getElementById('btn-proj-add-resource')?.addEventListener('click', async () => {
                     addProjectResourceRow(await ensureCustomerFormInit());
                 });
             }
             const container = document.getElementById('add-proj-resources-container');
-            if (container && container.children.length === 0) {
+            if (container) {
+                container.innerHTML = '';
                 projResourceCounter = 0;
                 addProjectResourceRow(init);
             }
         });
 
-        // Open Add Fixed Assay Modal (customer/fixedAssay)
+        // Fixed Assay State & Dynamic Resource Builder (customer/fixedAssay - 1:1 MEEDCO Parity)
         let assayEventsBound = false;
+        let assayResourceCounter = 0;
+        let assayShowBigRegion = false;
+        let assayBuildingFloors: number[] = [1];
+        const assayAsyncErrors: Record<string, string> = {};
+
+        const isAssayCody = () => {
+            const subTypeId = Number((document.getElementById('add-assay-sub-type') as HTMLSelectElement)?.value || 49);
+            return CODY_SUBSCRIPTION_IDS.includes(subTypeId);
+        };
+
+        const syncAssayCodyName = () => {
+            const nameInp = document.getElementById('add-assay-name') as HTMLInputElement | null;
+            const nameLbl = document.getElementById('add-assay-name-label');
+            const codyWrap = document.getElementById('add-assay-cody-wrap');
+            const codySecInp = document.getElementById('add-assay-cody-second-name') as HTMLInputElement | null;
+            const cody = isAssayCody();
+            if (codyWrap) codyWrap.style.display = cody ? 'grid' : 'none';
+            if (nameLbl) nameLbl.textContent = cody ? 'اسم كودي *' : 'اسم العميل *';
+            if (codySecInp) {
+                codySecInp.disabled = !cody;
+                if (!cody) { codySecInp.value = ''; setElementFeedback(codySecInp, null); }
+            }
+            if (nameInp) {
+                nameInp.readOnly = cody;
+                nameInp.placeholder = cody ? 'اسم كودي (يُحتسب تلقائياً)' : 'اسم العميل (7 أحرف فأكثر)';
+                if (cody) {
+                    const pubCode = (document.getElementById('add-assay-pub-code') as HTMLInputElement)?.value.trim() || '';
+                    const contractNo = (document.getElementById('add-assay-contract-no') as HTMLInputElement)?.value.trim() || '';
+                    const yr = new Date().getFullYear().toString();
+                    nameInp.value = `${pubCode}${yr}${contractNo}`;
+                }
+            }
+        };
+        (window as any).__syncAssayCodyName = syncAssayCodyName;
+
+        const toggleAssayDynamicRules = () => {
+            const custTypeId = Number((document.getElementById('add-assay-type') as HTMLSelectElement)?.value || 46);
+            const isBig = custTypeId === 47;
+            const setDisp = (id: string, show: boolean) => { const e = document.getElementById(id); if (e) e.style.display = show ? 'block' : 'none'; };
+
+            const secEl = document.getElementById('add-assay-sector') as HTMLSelectElement | null;
+            const pubEl = document.getElementById('add-assay-pub-admin') as HTMLSelectElement | null;
+            const regEl = document.getElementById('add-assay-region') as HTMLSelectElement | null;
+            const dlyEl = document.getElementById('add-assay-daily') as HTMLSelectElement | null;
+            const commEl = document.getElementById('add-assay-comm-sector') as HTMLSelectElement | null;
+            const purpEl = document.getElementById('add-assay-purpose') as HTMLSelectElement | null;
+            const bigRegEl = document.getElementById('add-assay-big-region') as HTMLSelectElement | null;
+            const dlyCodeEl = document.getElementById('add-assay-daily-code') as HTMLInputElement | null;
+
+            setDisp('add-assay-small-region-wrap', !isBig);
+            setDisp('add-assay-small-daily-wrap', !isBig);
+            setDisp('add-assay-big-comm-wrap', isBig);
+            setDisp('add-assay-big-purpose-wrap', isBig && !assayShowBigRegion);
+            setDisp('add-assay-big-region-wrap', isBig && assayShowBigRegion);
+            setDisp('add-assay-big-daily-wrap', isBig);
+
+            if (secEl) secEl.disabled = !isBig;
+            if (pubEl) pubEl.disabled = !isBig;
+            if (regEl) { regEl.disabled = isBig; if (isBig) setElementFeedback(regEl, null); }
+            if (dlyEl) { dlyEl.disabled = isBig; if (isBig) setElementFeedback(dlyEl, null); }
+            if (commEl) { commEl.disabled = !isBig; if (!isBig) { commEl.value = ''; setElementFeedback(commEl, null); } }
+            if (purpEl) { purpEl.disabled = !(isBig && !assayShowBigRegion); if (!isBig || assayShowBigRegion) { purpEl.value = ''; setElementFeedback(purpEl, null); } }
+            if (bigRegEl) { bigRegEl.disabled = !(isBig && assayShowBigRegion); if (!isBig || !assayShowBigRegion) { bigRegEl.value = ''; setElementFeedback(bigRegEl, null); } }
+            if (dlyCodeEl) { dlyCodeEl.disabled = !isBig; if (!isBig) { dlyCodeEl.value = ''; setElementFeedback(dlyCodeEl, null); } }
+
+            syncAssayCodyName();
+        };
+
+        const syncAssayDistributionState = (fromCheckbox = false) => {
+            const floorsInp = document.getElementById('add-assay-floors-count') as HTMLInputElement | null;
+            const unitsInp = document.getElementById('add-assay-units-count') as HTMLInputElement | null;
+            const distChk = document.getElementById('add-assay-normally-dist') as HTMLInputElement | null;
+            const detailsBtn = document.getElementById('btn-assay-building-details') as HTMLButtonElement | null;
+            const nFloors = parseInt(floorsInp?.value || '0', 10) || 0;
+            const nUnits = parseInt(unitsInp?.value || '0', 10) || 0;
+
+            if (distChk?.checked && nFloors > 0 && nUnits > 0 && (nUnits % nFloors !== 0)) {
+                if (fromCheckbox) showToast('عدد الوحدات لا يمكن توزيعها بالتساوي علي الطوابق', 'error');
+                distChk.checked = false;
+            }
+            if (detailsBtn) detailsBtn.style.display = distChk?.checked ? 'none' : 'inline-block';
+
+            if (nFloors > 0 && nUnits > 0) {
+                if (distChk?.checked && nUnits % nFloors === 0) {
+                    assayBuildingFloors = new Array(nFloors).fill(nUnits / nFloors);
+                } else if (!Array.isArray(assayBuildingFloors) || assayBuildingFloors.length !== nFloors) {
+                    assayBuildingFloors = new Array(nFloors).fill(Math.floor(nUnits / nFloors));
+                }
+            }
+        };
+
+        const validateAssayField = (fieldId: string): string | null => {
+            const el = document.getElementById(fieldId) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+            if (!el || el.disabled) { if (el) setElementFeedback(el, null); return null; }
+            const val = (el.value || '').trim();
+            let err: string | null = null;
+            switch (fieldId) {
+                case 'add-assay-sub-type':
+                    if (!val) err = 'نوع الاشتراك مطلوب';
+                    break;
+                case 'add-assay-name':
+                    if (!val) err = 'اسم العميل مطلوب';
+                    else if (val.length < 7) err = 'الاسم يجب ألا يقل عن 7 أحرف';
+                    else if (val.length > 100) err = 'الحد الأقصى 100 حرف';
+                    else if (assayAsyncErrors[fieldId]) err = assayAsyncErrors[fieldId];
+                    break;
+                case 'add-assay-cody-second-name':
+                    if (isAssayCody()) {
+                        if (!val) err = 'الاسم الكودي الثنائي مطلوب';
+                        else if (val.length < 7) err = 'الحد الأدنى 7 أحرف';
+                        else if (val.length > 100) err = 'الحد الأقصى 100 حرف';
+                    }
+                    break;
+                case 'add-assay-type':
+                    if (!val) err = 'نوع المشترك مطلوب';
+                    break;
+                case 'add-assay-number':
+                    if (val !== '') {
+                        if (!/^[0-9][0-9]*$/.test(val)) err = 'أرقام فقط';
+                        else if (val.length !== 8) err = 'رقم المقايسة يجب أن يكون 8 أرقام';
+                    }
+                    break;
+                case 'add-assay-contract-no':
+                    if (!val) err = 'رقم التعاقد مطلوب';
+                    else if (!/^(1|2|3|4|5|6|7|8|9)[0-9]*$/.test(val)) err = 'أرقام فقط ولا يبدأ بصفر';
+                    else if (val.length > 12) err = 'الحد الأقصى 12 رقم';
+                    else if (assayAsyncErrors[fieldId]) err = assayAsyncErrors[fieldId];
+                    break;
+                case 'add-assay-national-id':
+                    if (val !== '') {
+                        if (val.length !== 14) err = 'الرقم القومي يجب أن يكون 14 رقم';
+                        else if (!NID_REGEX.test(val)) err = 'الرقم القومي غير صحيح';
+                    }
+                    break;
+                case 'add-assay-phone':
+                    if (val.length > 255) err = 'الحد الأقصى 255 حرف';
+                    break;
+                case 'add-assay-transformer':
+                    if (!val) err = 'يجب اختيار المحول';
+                    break;
+                case 'add-assay-bld-no':
+                    if (!val || !/^[0-9]*$/.test(val)) err = 'رقم المبنى مطلوب (أرقام فقط)';
+                    break;
+                case 'add-assay-address':
+                    if (!val) err = 'العنوان مطلوب';
+                    else if (val.length > 512) err = 'الحد الأقصى 512 حرف';
+                    break;
+                case 'add-assay-floors-count':
+                    if (!val || !/^[0-9]*$/.test(val) || Number(val) < 1) err = 'عدد الطوابق مطلوب';
+                    break;
+                case 'add-assay-units-count':
+                    if (!val || !/^[0-9]*$/.test(val) || Number(val) < 1) err = 'عدد الوحدات مطلوب';
+                    break;
+                case 'add-assay-sector':
+                    if (!val) err = 'القطاع مطلوب';
+                    break;
+                case 'add-assay-pub-admin':
+                    if (!val) err = 'الإدارة العامة مطلوبة';
+                    break;
+                case 'add-assay-sub-admin':
+                    if (!val) err = 'الإدارة الفرعية مطلوبة';
+                    break;
+                case 'add-assay-region':
+                    if (!val) err = 'المنطقة مطلوبة';
+                    break;
+                case 'add-assay-daily':
+                    if (!val) err = 'اليومية مطلوبة';
+                    break;
+                case 'add-assay-comm-sector':
+                    if (!val) err = 'القطاع التجاري مطلوب';
+                    break;
+                case 'add-assay-purpose':
+                    if (!val) err = 'غرض الاستخدام مطلوب';
+                    break;
+                case 'add-assay-big-region':
+                    if (!val) err = 'كود منطقة كبار مطلوب';
+                    break;
+                case 'add-assay-daily-code':
+                    if (!val) err = 'كود اليومية مطلوب';
+                    else if (!/^[0-9]*$/.test(val) || val.length > 4) err = 'من 1 إلى 4 أرقام فقط';
+                    break;
+                case 'add-assay-acc-num':
+                    if (!val) err = 'رقم الحساب مطلوب';
+                    else if (val.length > 4) err = 'الحد الأقصى 4 أرقام';
+                    break;
+                case 'add-assay-sub-acc':
+                    if (!val) err = 'الفرعي مطلوب';
+                    else if (val.length > 4) err = 'الحد الأقصى 4 أرقام';
+                    break;
+                case 'add-assay-notes':
+                    if (val.length > 1024) err = 'الحد الأقصى 1024 حرف';
+                    break;
+            }
+            setElementFeedback(el, err);
+            return err;
+        };
+
+        const updateAssayResCapacityUI = (card: HTMLElement) => {
+            const maxAmp = Number(card.getAttribute('data-max-amp') || 0);
+            const method = Number((card.querySelector('.assay-r-capm') as HTMLSelectElement)?.value || 135);
+            const phase = Number((card.querySelector('.assay-r-phase') as HTMLSelectElement)?.value || 0);
+            const capInp = card.querySelector('.assay-r-cap') as HTMLInputElement | null;
+            const ampOut = card.querySelector('.assay-r-cap-amp') as HTMLInputElement | null;
+            const hintEl = card.querySelector('.assay-r-max-cap-hint') as HTMLElement | null;
+            const cap = Number(capInp?.value || 0);
+            const res = computeMeedcoCapacity(maxAmp, method, phase, cap);
+            card.setAttribute('data-max-cap', String(res.maxCap));
+            if (hintEl) hintEl.textContent = res.maxCap > 0 ? `(أقصى ${res.maxCap} ${res.unitLabel})` : '';
+            if (ampOut) ampOut.value = res.ampDisplay;
+            return res;
+        };
+
+        const validateAssayResourceField = (card: HTMLElement, cls: string): string | null => {
+            const el = card.querySelector('.' + cls) as HTMLInputElement | HTMLSelectElement | null;
+            if (!el || el.disabled) { if (el) setElementFeedback(el, null); return null; }
+            const val = (el.value || '').trim();
+            let err: string | null = null;
+            switch (cls) {
+                case 'assay-r-act': if (!val) err = 'النشاط مطلوب'; break;
+                case 'assay-r-place': if (!val) err = 'وصف المكان مطلوب'; break;
+                case 'assay-r-comp': if (!val) err = 'شركة العداد مطلوبة'; break;
+                case 'assay-r-phase': if (val === '') err = 'أحادي / ثلاثي مطلوب'; break;
+                case 'assay-r-meter': if (!val) err = 'نوع العداد مطلوب'; break;
+                case 'assay-r-capm': if (!val) err = 'طريقة حساب القدرة مطلوبة'; break;
+                case 'assay-r-cap': {
+                    const maxCap = Number(card.getAttribute('data-max-cap') || 0);
+                    if (!val) err = 'القدرة التعاقدية مطلوبة';
+                    else if (!/^[0-9]*[.]?[0-9]+$/.test(val)) err = 'أرقام فقط';
+                    else if (Number(val) < 1) err = 'الحد الأدنى 1';
+                    else if (maxCap > 0 && Number(val) > maxCap) err = `الحد الأقصى ${maxCap}`;
+                    break;
+                }
+                case 'assay-r-flats':
+                    if (!val) err = 'عدد الوحدات مطلوب';
+                    else if (!/^[0-9][0-9]*$/.test(val)) err = 'أرقام فقط';
+                    else if (Number(val) < 1) err = 'الحد الأدنى 1';
+                    else if (Number(val) > 5001) err = 'الحد الأقصى 5001';
+                    break;
+            }
+            setElementFeedback(el, err);
+            return err;
+        };
+
+        const addAssayResourceRow = (init: any) => {
+            const container = document.getElementById('add-assay-resources-container');
+            if (!container) return;
+            const rIdx = assayResourceCounter++;
+            const card = document.createElement('div');
+            card.className = 'assay-resource-card';
+            card.setAttribute('data-ridx', String(rIdx));
+            card.setAttribute('data-min-init', '0');
+            card.style.cssText = 'background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px;';
+            card.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #e2e8f0;">
+                    <strong style="color:#0f766e; font-size:0.95rem;">مجموعة وحدات #${rIdx + 1}</strong>
+                    <button type="button" class="btn-remove-assay-res" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;padding:4px 12px;cursor:pointer;font-weight:700;display:${container.children.length > 0 ? 'inline-block' : 'none'};">حذف</button>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(5, 1fr); gap:10px; margin-bottom:10px;">
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">النشاط *</label>
+                        <select data-fb-key="act" class="assay-r-act form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">وصف المكان * <span class="assay-r-cleaning-badge" style="color:#b45309;font-size:0.72rem;"></span></label>
+                        <select data-fb-key="place" class="assay-r-place form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">اختر وصف المكان ...</option></select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">شركة العداد *</label>
+                        <select data-fb-key="comp" class="assay-r-comp form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">احادي / ثلاثي *</label>
+                        <select data-fb-key="phase" class="assay-r-phase form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">العداد *</label>
+                        <select data-fb-key="meter" class="assay-r-meter form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">اختر العداد ...</option></select>
+                    </div>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px;">
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">طريقة حساب القدرة التعاقدية *</label>
+                        <select data-fb-key="capm" class="assay-r-capm form-control" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">القدرة التعاقدية * <span class="assay-r-max-cap-hint" style="color:#0369a1;font-size:0.72rem;"></span></label>
+                        <input type="number" step="0.01" data-fb-key="cap" class="assay-r-cap form-control" placeholder="القدرة التعاقدية" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">القدرة التعاقدية بالأمبير</label>
+                        <input type="text" readonly class="assay-r-cap-amp form-control" value="-" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+                    </div>
+                    <div>
+                        <label style="font-size:0.78rem;font-weight:700;color:#475569;display:block;margin-bottom:3px;">عدد الوحدات *</label>
+                        <input type="number" min="1" data-fb-key="flats" class="assay-r-flats form-control" value="1" placeholder="عدد الوحدات" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;" />
+                    </div>
+                </div>
+            `;
+            container.appendChild(card);
+
+            const custTypeId = Number((document.getElementById('add-assay-type') as HTMLSelectElement)?.value || 46);
+            cmPopulateSelect(card.querySelector('.assay-r-act'), init.activities || [], 'اختر النشاط ...');
+            if (custTypeId) {
+                cmCascadeRequest('activitiesByType', { customerTypeId: custTypeId }).then(acts => {
+                    if (Array.isArray(acts) && acts.length > 0) cmPopulateSelect(card.querySelector('.assay-r-act'), acts, 'اختر النشاط ...');
+                });
+            }
+            cmPopulateSelect(card.querySelector('.assay-r-comp'), init.meterCompanies || [], 'اختر شركة التوريد ...');
+            cmPopulateSelect(card.querySelector('.assay-r-phase'), init.phaseTypes || [], 'اختر احادي / ثلاثي ...', '0');
+            cmPopulateSelect(card.querySelector('.assay-r-capm'), init.initialCapacityMethods || [], '', '135');
+
+            const refreshRemoveBtns = () => {
+                const cards = Array.from(container.querySelectorAll('.assay-resource-card'));
+                cards.forEach((c, i) => {
+                    const b = c.querySelector('.btn-remove-assay-res') as HTMLElement | null;
+                    if (b) b.style.display = cards.length > 1 ? 'inline-block' : 'none';
+                    const title = c.querySelector('strong');
+                    if (title) title.textContent = `مجموعة وحدات #${i + 1}`;
+                });
+            };
+            refreshRemoveBtns();
+
+            card.querySelector('.btn-remove-assay-res')?.addEventListener('click', () => {
+                if (container.children.length > 1) { card.remove(); refreshRemoveBtns(); }
+            });
+
+            const refreshAssayInitCharge = async () => {
+                const meterId = (card.querySelector('.assay-r-meter') as HTMLSelectElement)?.value;
+                const activityId = (card.querySelector('.assay-r-act') as HTMLSelectElement)?.value;
+                const subTypeId = (document.getElementById('add-assay-sub-type') as HTMLSelectElement)?.value || '49';
+                if (!meterId || !activityId) return;
+                const r = await cmCascadeRequest('initialCharge', { meterId, activityId, subscribtionTypeId: subTypeId });
+                card.setAttribute('data-min-init', String(Number(r?.value || 0)));
+            };
+
+            card.querySelector('.assay-r-act')?.addEventListener('change', async (e) => {
+                const actId = (e.target as HTMLSelectElement).value;
+                const plSel = card.querySelector('.assay-r-place') as HTMLSelectElement | null;
+                const cBadge = card.querySelector('.assay-r-cleaning-badge');
+                if (cBadge) cBadge.textContent = '';
+                cmPopulateSelect(plSel, [], 'اختر وصف المكان ...');
+                validateAssayResourceField(card, 'assay-r-act');
+                if (actId) {
+                    const places = await cmCascadeRequest('placeDescs', { activityId: actId });
+                    cmPopulateSelect(plSel, places, 'اختر وصف المكان ...');
+                    refreshAssayInitCharge();
+                }
+            });
+
+            card.querySelector('.assay-r-place')?.addEventListener('change', async (e) => {
+                const pId = (e.target as HTMLSelectElement).value;
+                const cBadge = card.querySelector('.assay-r-cleaning-badge');
+                if (cBadge) cBadge.textContent = '';
+                validateAssayResourceField(card, 'assay-r-place');
+                if (!pId) return;
+                const fee = await cmCascadeRequest('cleaningFee', { placeDescriptionId: pId });
+                if (cBadge && fee != null && !Array.isArray(fee)) {
+                    const minF = fee.cleaningFee ?? fee.cleaningFeeMin ?? fee;
+                    const maxF = fee.cleaningFeeMax;
+                    cBadge.textContent = maxF != null ? `(نظافة: ${minF} إلى ${maxF})` : `(نظافة: ${minF})`;
+                }
+            });
+
+            const loadAssayResMeters = async () => {
+                const compId = (card.querySelector('.assay-r-comp') as HTMLSelectElement)?.value;
+                const phase = (card.querySelector('.assay-r-phase') as HTMLSelectElement)?.value;
+                const mSel = card.querySelector('.assay-r-meter') as HTMLSelectElement | null;
+                const capInp = card.querySelector('.assay-r-cap') as HTMLInputElement | null;
+                card.setAttribute('data-max-amp', '0');
+                card.setAttribute('data-max-cap', '0');
+                if (capInp) capInp.value = '';
+                updateAssayResCapacityUI(card);
+                cmPopulateSelect(mSel, [], 'اختر العداد ...');
+                validateAssayResourceField(card, 'assay-r-comp');
+                validateAssayResourceField(card, 'assay-r-phase');
+                if (compId && phase !== '') {
+                    const ms = await cmCascadeRequest('meters', { meterCompanyId: compId, singleOrTripple: phase });
+                    cmPopulateSelect(mSel, ms, 'اختر العداد ...');
+                }
+            };
+            card.querySelector('.assay-r-comp')?.addEventListener('change', loadAssayResMeters);
+            card.querySelector('.assay-r-phase')?.addEventListener('change', loadAssayResMeters);
+
+            card.querySelector('.assay-r-meter')?.addEventListener('change', async (e) => {
+                const meterId = (e.target as HTMLSelectElement).value;
+                const capInp = card.querySelector('.assay-r-cap') as HTMLInputElement | null;
+                const capmSel = card.querySelector('.assay-r-capm') as HTMLSelectElement | null;
+                if (capmSel) capmSel.value = '135';
+                if (capInp) capInp.value = '';
+                card.setAttribute('data-max-amp', '0');
+                validateAssayResourceField(card, 'assay-r-meter');
+                if (meterId) {
+                    const maxCur = await cmCascadeRequest('maxCurrent', { meterId });
+                    card.setAttribute('data-max-amp', String(Number(maxCur) || 0));
+                    refreshAssayInitCharge();
+                }
+                updateAssayResCapacityUI(card);
+            });
+
+            card.querySelector('.assay-r-capm')?.addEventListener('change', () => {
+                const capInp = card.querySelector('.assay-r-cap') as HTMLInputElement | null;
+                if (capInp) capInp.value = '';
+                updateAssayResCapacityUI(card);
+                validateAssayResourceField(card, 'assay-r-capm');
+            });
+            card.querySelector('.assay-r-cap')?.addEventListener('input', () => {
+                updateAssayResCapacityUI(card);
+                validateAssayResourceField(card, 'assay-r-cap');
+            });
+            card.querySelector('.assay-r-flats')?.addEventListener('input', () => validateAssayResourceField(card, 'assay-r-flats'));
+        };
+
+        // Open Add Fixed Assay Modal (customer/fixedAssay)
         document.getElementById('btn-cm-add-assay')?.addEventListener('click', async () => {
             const modal = document.getElementById('modal-add-fixed-assay');
             if (!modal) return;
             modal.style.display = 'flex';
-            const dateInp = document.getElementById('add-assay-date') as HTMLInputElement | null;
-            if (dateInp && !dateInp.value) dateInp.value = new Date().toISOString().split('T')[0];
+            clearModalValidationUI('modal-add-fixed-assay');
+            Object.keys(assayAsyncErrors).forEach(k => delete assayAsyncErrors[k]);
+            assayShowBigRegion = false;
+            assayBuildingFloors = [1];
 
             const init = await ensureCustomerFormInit(true);
+            const levelType = Number(init.authProfile?.levelType ?? 2);
+            let allowedTypes = init.customerTypes || [];
+            if (levelType === 0) allowedTypes = allowedTypes.filter((t: any) => Number(t.id) === 46);
+            else if (levelType === 1) allowedTypes = allowedTypes.filter((t: any) => Number(t.id) === 47);
+
             cmPopulateSelect(document.getElementById('add-assay-sub-type') as HTMLSelectElement | null, init.subscribtionTypes || [], '', '49');
-            cmPopulateSelect(document.getElementById('add-assay-type') as HTMLSelectElement | null, init.customerTypes || [], '', String(init.authDefaults?.defaultCustomerTypeId || 46));
+            cmPopulateSelect(document.getElementById('add-assay-type') as HTMLSelectElement | null, allowedTypes, '', String(init.authDefaults?.defaultCustomerTypeId || (levelType === 1 ? 47 : 46)));
+            cmPopulateSelect(document.getElementById('add-assay-transformer') as HTMLSelectElement | null, init.transformers || [], 'اختر محول ...');
             cmPopulateSelect(document.getElementById('add-assay-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...', init.authProfile?.sectorId || undefined);
-            cmPopulateSelect(document.getElementById('add-assay-activity') as HTMLSelectElement | null, init.activities || [], 'اختر النشاط ...');
-            cmPopulateSelect(document.getElementById('add-assay-meter-company') as HTMLSelectElement | null, init.meterCompanies || [], 'اختر الشركة ...');
-            cmPopulateSelect(document.getElementById('add-assay-phase') as HTMLSelectElement | null, init.phaseTypes || [], 'اختر النوع ...', '0');
-            cmPopulateSelect(document.getElementById('add-assay-cap-method') as HTMLSelectElement | null, init.initialCapacityMethods || [], '', '135');
-            cmPopulateSelect(document.getElementById('add-assay-payment-type') as HTMLSelectElement | null, init.paymentTypes || [], '', '37');
+            cmPopulateSelect(document.getElementById('add-assay-comm-sector') as HTMLSelectElement | null, init.commercialSectors || [], 'اختر قطاع تجاري...');
+            cmPopulateSelect(document.getElementById('add-assay-big-region') as HTMLSelectElement | null, init.bigRegionCodes || [], 'اختر كود منطقة كبار...');
             await applyLoggedInUserDefaultsToForm('add-assay', init);
+            toggleAssayDynamicRules();
+            syncAssayDistributionState(false);
 
             if (!assayEventsBound) {
                 assayEventsBound = true;
                 bindOrgHierarchyCascade('add-assay');
-                document.getElementById('add-assay-activity')?.addEventListener('change', async (e) => {
-                    const actId = (e.target as HTMLSelectElement).value;
-                    const plSel = document.getElementById('add-assay-place-desc') as HTMLSelectElement | null;
-                    cmPopulateSelect(plSel, [], 'اختر وصف المكان ...');
-                    if (actId) {
-                        const pls = await cmCascadeRequest('placeDescs', { activityId: actId });
-                        cmPopulateSelect(plSel, pls, 'اختر وصف المكان ...');
-                    }
+
+                ['add-assay-name', 'add-assay-cody-second-name', 'add-assay-number', 'add-assay-contract-no', 'add-assay-national-id', 'add-assay-phone', 'add-assay-bld-no', 'add-assay-address', 'add-assay-floors-count', 'add-assay-units-count', 'add-assay-daily-code', 'add-assay-acc-num', 'add-assay-sub-acc', 'add-assay-notes'].forEach(id => {
+                    document.getElementById(id)?.addEventListener('input', () => validateAssayField(id));
+                    document.getElementById(id)?.addEventListener('blur', () => validateAssayField(id));
                 });
-                const loadAssayMeters = async () => {
-                    const compId = (document.getElementById('add-assay-meter-company') as HTMLSelectElement)?.value;
-                    const phase = (document.getElementById('add-assay-phase') as HTMLSelectElement)?.value;
-                    const mSel = document.getElementById('add-assay-meter-id') as HTMLSelectElement | null;
-                    cmPopulateSelect(mSel, [], 'اختر الطراز ...');
-                    if (compId) {
-                        const ms = await cmCascadeRequest('meters', { meterCompanyId: compId, singleOrTripple: phase });
-                        cmPopulateSelect(mSel, ms, 'اختر الطراز ...');
+                ['add-assay-sub-type', 'add-assay-transformer', 'add-assay-sector', 'add-assay-pub-admin', 'add-assay-sub-admin', 'add-assay-region', 'add-assay-daily', 'add-assay-comm-sector', 'add-assay-purpose', 'add-assay-big-region'].forEach(id => {
+                    document.getElementById(id)?.addEventListener('change', () => validateAssayField(id));
+                });
+
+                document.getElementById('add-assay-sub-type')?.addEventListener('change', () => {
+                    syncAssayCodyName();
+                    validateAssayField('add-assay-sub-type');
+                    validateAssayField('add-assay-name');
+                    validateAssayField('add-assay-cody-second-name');
+                });
+
+                document.getElementById('add-assay-type')?.addEventListener('change', async (e) => {
+                    const custTypeId = Number((e.target as HTMLSelectElement).value || 46);
+                    toggleAssayDynamicRules();
+                    validateAssayField('add-assay-type');
+                    const curInit = await ensureCustomerFormInit();
+                    if (custTypeId === 46) await applyLoggedInUserDefaultsToForm('add-assay', curInit);
+                    const pubId = (document.getElementById('add-assay-pub-admin') as HTMLSelectElement)?.value;
+                    if (pubId) {
+                        const subs = await cmCascadeRequest('subAdmins', { publicAdministrationId: pubId, customerTypeId: custTypeId });
+                        cmPopulateSelect(document.getElementById('add-assay-sub-admin') as HTMLSelectElement | null, subs, 'اختر الادارة الفرعية ...');
                     }
-                };
-                document.getElementById('add-assay-meter-company')?.addEventListener('change', loadAssayMeters);
-                document.getElementById('add-assay-phase')?.addEventListener('change', loadAssayMeters);
+                    const acts = await cmCascadeRequest('activitiesByType', { customerTypeId: custTypeId });
+                    document.querySelectorAll('#add-assay-resources-container .assay-resource-card').forEach(c => {
+                        cmPopulateSelect(c.querySelector('.assay-r-act'), acts || [], 'اختر النشاط ...');
+                        cmPopulateSelect(c.querySelector('.assay-r-place'), [], 'اختر وصف المكان ...');
+                    });
+                });
+
+                document.getElementById('add-assay-comm-sector')?.addEventListener('change', async (e) => {
+                    const csId = (e.target as HTMLSelectElement).value;
+                    const purpEl = document.getElementById('add-assay-purpose') as HTMLSelectElement | null;
+                    cmPopulateSelect(purpEl, [], 'اختر غرض الاستخدام...');
+                    assayShowBigRegion = false;
+                    toggleAssayDynamicRules();
+                    if (csId) {
+                        const ps = await cmCascadeRequest('purposesOfUse', { commercialSectorId: csId });
+                        cmPopulateSelect(purpEl, ps, 'اختر غرض الاستخدام...');
+                        assayShowBigRegion = (ps.length === 0);
+                        toggleAssayDynamicRules();
+                    }
+                    validateAssayField('add-assay-comm-sector');
+                });
+
+                document.getElementById('add-assay-contract-no')?.addEventListener('input', syncAssayCodyName);
+                document.getElementById('add-assay-contract-no')?.addEventListener('blur', async () => {
+                    syncAssayCodyName();
+                    const subAdministrationId = (document.getElementById('add-assay-sub-admin') as HTMLSelectElement)?.value;
+                    const contractNumber = (document.getElementById('add-assay-contract-no') as HTMLInputElement)?.value.trim();
+                    if (subAdministrationId && contractNumber) {
+                        const chk = await cmValidateRequest('contract', { subAdministrationId, contractNumber, contractYear: new Date().getFullYear() });
+                        if (chk && chk.valid === false) assayAsyncErrors['add-assay-contract-no'] = chk.message || 'رقم التعاقد مكرر';
+                        else delete assayAsyncErrors['add-assay-contract-no'];
+                    } else delete assayAsyncErrors['add-assay-contract-no'];
+                    validateAssayField('add-assay-contract-no');
+                });
+
+                document.getElementById('add-assay-name')?.addEventListener('blur', async () => {
+                    const inp = document.getElementById('add-assay-name') as HTMLInputElement | null;
+                    if (!inp || inp.readOnly) return;
+                    const v = inp.value.trim();
+                    inp.value = v;
+                    if (!v) { delete assayAsyncErrors['add-assay-name']; validateAssayField('add-assay-name'); return; }
+                    const chk = await cmValidateRequest('duplicate', { flag: 1, value: v });
+                    if (chk && chk.valid === false) {
+                        assayAsyncErrors['add-assay-name'] = chk.message || 'الاسم مكرر';
+                        showToast(chk.message || 'الاسم مكرر', 'error');
+                        inp.value = '';
+                    } else delete assayAsyncErrors['add-assay-name'];
+                    validateAssayField('add-assay-name');
+                });
+
+                document.getElementById('add-assay-floors-count')?.addEventListener('input', () => syncAssayDistributionState(false));
+                document.getElementById('add-assay-units-count')?.addEventListener('input', () => syncAssayDistributionState(false));
+                document.getElementById('add-assay-normally-dist')?.addEventListener('change', () => syncAssayDistributionState(true));
+                document.getElementById('btn-assay-building-details')?.addEventListener('click', () => {
+                    const maxF = parseInt((document.getElementById('add-assay-floors-count') as HTMLInputElement)?.value || '0', 10) || 1;
+                    const maxU = parseInt((document.getElementById('add-assay-units-count') as HTMLInputElement)?.value || '0', 10) || 1;
+                    openBuildingStructureModal(maxF, maxU, assayBuildingFloors, (floors) => {
+                        assayBuildingFloors = floors;
+                    });
+                });
+
+                document.getElementById('btn-assay-add-resource')?.addEventListener('click', async () => {
+                    addAssayResourceRow(await ensureCustomerFormInit());
+                });
+            }
+            const container = document.getElementById('add-assay-resources-container');
+            if (container) {
+                container.innerHTML = '';
+                assayResourceCounter = 0;
+                addAssayResourceRow(init);
             }
         });
 
@@ -71682,70 +72823,111 @@ const setupOrgHierarchyEvents = () => {
             }
         });
 
-        // Save New Project -> Primary /Customer/AddBulk
+        // Save New Project -> Primary /Customer/AddBulk (1:1 MEEDCO Parity)
         document.getElementById('btn-save-new-project')?.addEventListener('click', async () => {
-            const name = (document.getElementById('add-proj-name') as HTMLInputElement | null)?.value.trim();
-            const address = (document.getElementById('add-proj-address') as HTMLInputElement | null)?.value.trim();
-            const customerTypeId = Number((document.getElementById('add-proj-type') as HTMLSelectElement | null)?.value || 46);
+            const mainFields = [
+                'add-proj-name', 'add-proj-type', 'add-proj-phone', 'add-proj-address', 'add-proj-assay',
+                'add-proj-sector', 'add-proj-pub-admin', 'add-proj-sub-admin',
+                'add-proj-region', 'add-proj-daily', 'add-proj-comm-sector',
+                'add-proj-purpose', 'add-proj-big-region', 'add-proj-daily-code',
+                'add-proj-sub-acc', 'add-proj-notes'
+            ];
+            let firstInvalid: HTMLElement | null = null;
+            const errors: string[] = [];
+            mainFields.forEach(id => {
+                const err = validateProjectField(id);
+                if (err) {
+                    errors.push(err);
+                    if (!firstInvalid) firstInvalid = document.getElementById(id);
+                }
+            });
+
+            const cards = Array.from(document.querySelectorAll('#add-proj-resources-container .proj-resource-card')) as HTMLElement[];
+            if (cards.length === 0) errors.push('يجب إضافة مبنى واحد على الأقل');
+
             const sectorId = (document.getElementById('add-proj-sector') as HTMLSelectElement | null)?.value || null;
             const publicAdministrationId = (document.getElementById('add-proj-pub-admin') as HTMLSelectElement | null)?.value || null;
-            const subAdministrationId = (document.getElementById('add-proj-sub-admin') as HTMLSelectElement | null)?.value || null;
-            const regionId = (document.getElementById('add-proj-region') as HTMLSelectElement | null)?.value || null;
-            const dailyId = (document.getElementById('add-proj-daily') as HTMLSelectElement | null)?.value || null;
-
-            if (!name || name.length < 7 || !address || !sectorId || !publicAdministrationId || !subAdministrationId) {
-                showToast('يرجى إدخال اسم المشروع (7 أحرف فأكثر)، العنوان، والتدرج الإداري الكامل.', 'error');
-                return;
-            }
-
             const resources: any[] = [];
-            document.querySelectorAll('#add-proj-resources-container .proj-resource-card').forEach(card => {
+
+            cards.forEach((card, idx) => {
+                ['proj-r-bld', 'proj-r-floors', 'proj-r-flats', 'proj-r-act', 'proj-r-phase', 'proj-r-init', 'proj-r-capm', 'proj-r-cap', 'proj-r-pay', 'proj-r-receipt'].forEach(cls => {
+                    const err = validateProjResourceField(card, cls);
+                    if (err) {
+                        errors.push(`مبنى #${idx + 1}: ${err}`);
+                        if (!firstInvalid) firstInvalid = card.querySelector('.' + cls);
+                    }
+                });
                 const floorsCount = Number((card.querySelector('.proj-r-floors') as HTMLInputElement)?.value || 1);
                 const flatesCount = Number((card.querySelector('.proj-r-flats') as HTMLInputElement)?.value || 1);
                 const normallyDistributed = Boolean((card.querySelector('.proj-r-dist') as HTMLInputElement)?.checked);
-                const perFloor = Math.floor(flatesCount / Math.max(1, floorsCount));
+                let unitsPerFloor: number[] = [];
+                try { unitsPerFloor = JSON.parse(card.getAttribute('data-floors') || '[]'); } catch { unitsPerFloor = []; }
+                if (!Array.isArray(unitsPerFloor) || unitsPerFloor.length !== floorsCount) {
+                    const per = Math.floor(flatesCount / Math.max(1, floorsCount));
+                    unitsPerFloor = new Array(floorsCount).fill(per);
+                }
+                const floorSum = unitsPerFloor.reduce((a, b) => a + (Number(b) || 0), 0);
+                if (floorSum !== flatesCount) {
+                    errors.push(`مبنى #${idx + 1}: مجموع توزيع الوحدات على الأدوار (${floorSum}) لا يساوي عدد الوحدات (${flatesCount})`);
+                }
+                let meterNumber: string[] = [];
+                try { meterNumber = JSON.parse(card.getAttribute('data-meter-numbers') || '[]'); } catch { meterNumber = []; }
+                const capInfo = updateProjResCapacityUI(card);
+
                 resources.push({
-                    buildingNumber: (card.querySelector('.proj-r-bld') as HTMLInputElement)?.value || '1',
+                    buildingNumber: (card.querySelector('.proj-r-bld') as HTMLInputElement)?.value.trim() || '1',
                     floorsCount,
                     flatesCount,
                     normallyDistributed,
-                    unitsPerFloor: Array.from({ length: floorsCount }, () => perFloor),
+                    unitsPerFloor,
                     activityId: (card.querySelector('.proj-r-act') as HTMLSelectElement)?.value || null,
                     placeDescriptionId: (card.querySelector('.proj-r-place') as HTMLSelectElement)?.value || null,
                     transformerId: (card.querySelector('.proj-r-trans') as HTMLSelectElement)?.value || null,
                     meterCompanyId: (card.querySelector('.proj-r-comp') as HTMLSelectElement)?.value || null,
                     singleOrTrippleId: Number((card.querySelector('.proj-r-phase') as HTMLSelectElement)?.value ?? 0),
                     meterId: (card.querySelector('.proj-r-meter') as HTMLSelectElement)?.value || null,
+                    meterNumber: Array.isArray(meterNumber) ? meterNumber : [],
                     initialCapacityMethodId: Number((card.querySelector('.proj-r-capm') as HTMLSelectElement)?.value || 135),
                     initialCapacity: Number((card.querySelector('.proj-r-cap') as HTMLInputElement)?.value || 0),
+                    newInitialCapacityByAmp: capInfo.ampValue || null,
                     initialRechargeAmount: Number((card.querySelector('.proj-r-init') as HTMLInputElement)?.value || 0),
                     paymentTypeId: Number((card.querySelector('.proj-r-pay') as HTMLSelectElement)?.value || 37),
+                    paymentReceipt: (card.querySelector('.proj-r-receipt') as HTMLInputElement)?.value.trim() || null,
                     sectorId,
                     publicAdministrationId
                 });
             });
 
+            if (errors.length > 0) {
+                showToast(errors[0], 'error');
+                if (firstInvalid) firstInvalid.focus();
+                return;
+            }
+
+            const name = (document.getElementById('add-proj-name') as HTMLInputElement).value.trim();
+            const customerTypeId = Number((document.getElementById('add-proj-type') as HTMLSelectElement)?.value || 46);
             const payload = {
                 name,
                 customerTypeId,
                 phoneNumber: (document.getElementById('add-proj-phone') as HTMLInputElement | null)?.value.trim() || null,
                 accountNumberSubAccount: (document.getElementById('add-proj-sub-acc') as HTMLInputElement | null)?.value.trim() || '0',
-                address,
+                address: (document.getElementById('add-proj-address') as HTMLInputElement).value.trim(),
                 assayNumber: (document.getElementById('add-proj-assay') as HTMLInputElement | null)?.value.trim() || null,
                 assayDate: (document.getElementById('add-proj-date') as HTMLInputElement | null)?.value || null,
-                dailyCode: (document.getElementById('add-proj-daily-code') as HTMLInputElement | null)?.value.trim() || null,
+                dailyCode: customerTypeId === 47 ? ((document.getElementById('add-proj-daily-code') as HTMLInputElement | null)?.value.trim() || null) : null,
                 sectorId,
                 publicAdministrationId,
-                subAdministrationId,
-                regionId: customerTypeId === 47 ? null : regionId,
-                dailyId: customerTypeId === 47 ? null : dailyId,
+                subAdministrationId: (document.getElementById('add-proj-sub-admin') as HTMLSelectElement | null)?.value || null,
+                regionId: customerTypeId === 47 ? null : ((document.getElementById('add-proj-region') as HTMLSelectElement | null)?.value || null),
+                dailyId: customerTypeId === 47 ? null : ((document.getElementById('add-proj-daily') as HTMLSelectElement | null)?.value || null),
                 commercialSectorId: customerTypeId === 47 ? ((document.getElementById('add-proj-comm-sector') as HTMLSelectElement | null)?.value || null) : null,
-                purposesOfUseId: customerTypeId === 47 ? ((document.getElementById('add-proj-purpose') as HTMLSelectElement | null)?.value || null) : null,
-                bigRegionCode: customerTypeId === 47 ? ((document.getElementById('add-proj-big-region') as HTMLSelectElement | null)?.value || null) : null,
+                purposesOfUseId: (customerTypeId === 47 && !projShowBigRegion) ? ((document.getElementById('add-proj-purpose') as HTMLSelectElement | null)?.value || null) : null,
+                bigRegionCode: (customerTypeId === 47 && projShowBigRegion) ? ((document.getElementById('add-proj-big-region') as HTMLSelectElement | null)?.value || null) : null,
+                notes: (document.getElementById('add-proj-notes') as HTMLTextAreaElement | null)?.value.trim() || '',
                 resources
             };
 
-            showToast('جاري حفظ بيانات المشروع...');
+            showToast('جاري حفظ بيانات المشروع');
             try {
                 const res = await fetch('http://127.0.0.1:5002/api/customer/create-bulk', {
                     method: 'POST',
@@ -71756,82 +72938,160 @@ const setupOrgHierarchyEvents = () => {
                     showToast(res.message || `تم حفظ بيانات المشروع "${name}" بنجاح ✓`, 'success');
                     const modal = document.getElementById('modal-add-project');
                     if (modal) modal.style.display = 'none';
+                    if (res.data && res.data.id) {
+                        lastSavedPrimaryCustomer = res.data;
+                        const setAfter = (id: string, v: string) => { const e = document.getElementById(id); if (e) e.textContent = v || '-'; };
+                        setAfter('after-save-cust-name', res.data.name || name);
+                        setAfter('after-save-cust-code', res.data.code || '-');
+                        setAfter('after-save-contract-no', res.data.contractNumber || '-');
+                        setAfter('after-save-code-no', '-');
+                        setAfter('after-save-init-charge', '-');
+                        const afterModal = document.getElementById('modal-customer-after-save');
+                        if (afterModal) afterModal.style.display = 'flex';
+                    }
                     loadCustomers(1);
+                } else if (res && res.isDuplicate && Array.isArray(res.duplicatedCustomers)) {
+                    showToast(res.message || 'توجد حسابات متكررة', 'error');
+                    openDuplicatedAccountsModal(res.duplicatedCustomers);
                 } else {
-                    showToast(res?.message || 'تعذر حفظ بيانات المشروع', 'error');
+                    showToast(res?.message || 'حدث خطأ اثناء الحفظ', 'error');
                 }
             } catch (e: any) {
                 showToast(e?.message || 'تعذر حفظ المشروع', 'error');
             }
         });
 
-        // Save New Fixed Assay -> Primary /Customer/AddFixedAssay
+        // Save New Fixed Assay -> Primary /Customer/AddFixedAssay (1:1 MEEDCO Parity)
         document.getElementById('btn-save-fixed-assay')?.addEventListener('click', async () => {
-            const name = (document.getElementById('add-assay-name') as HTMLInputElement | null)?.value.trim();
-            const subscribtionTypeId = Number((document.getElementById('add-assay-sub-type') as HTMLSelectElement | null)?.value || 49);
-            const customerTypeId = Number((document.getElementById('add-assay-type') as HTMLSelectElement | null)?.value || 46);
-            const contractNumber = (document.getElementById('add-assay-contract-no') as HTMLInputElement | null)?.value.trim();
-            const address = (document.getElementById('add-assay-address') as HTMLInputElement | null)?.value.trim();
-            const sectorId = (document.getElementById('add-assay-sector') as HTMLSelectElement | null)?.value || null;
-            const publicAdministrationId = (document.getElementById('add-assay-pub-admin') as HTMLSelectElement | null)?.value || null;
-            const subAdministrationId = (document.getElementById('add-assay-sub-admin') as HTMLSelectElement | null)?.value || null;
-            const regionId = (document.getElementById('add-assay-region') as HTMLSelectElement | null)?.value || null;
-            const dailyId = (document.getElementById('add-assay-daily') as HTMLSelectElement | null)?.value || null;
-            const floorsCount = Number((document.getElementById('add-assay-floors-count') as HTMLInputElement | null)?.value || 1);
-            const unitsCount = Number((document.getElementById('add-assay-units-count') as HTMLInputElement | null)?.value || 1);
-            const normallyDistributed = Boolean((document.getElementById('add-assay-normally-dist') as HTMLInputElement | null)?.checked);
+            syncAssayCodyName();
+            const mainFields = [
+                'add-assay-sub-type', 'add-assay-name', 'add-assay-cody-second-name', 'add-assay-type',
+                'add-assay-number', 'add-assay-contract-no', 'add-assay-national-id', 'add-assay-phone',
+                'add-assay-transformer', 'add-assay-bld-no', 'add-assay-address',
+                'add-assay-floors-count', 'add-assay-units-count',
+                'add-assay-sector', 'add-assay-pub-admin', 'add-assay-sub-admin',
+                'add-assay-region', 'add-assay-daily', 'add-assay-comm-sector',
+                'add-assay-purpose', 'add-assay-big-region', 'add-assay-daily-code',
+                'add-assay-acc-num', 'add-assay-sub-acc', 'add-assay-notes'
+            ];
+            let firstInvalid: HTMLElement | null = null;
+            const errors: string[] = [];
+            mainFields.forEach(id => {
+                const err = validateAssayField(id);
+                if (err) {
+                    errors.push(err);
+                    if (!firstInvalid) firstInvalid = document.getElementById(id);
+                }
+            });
 
-            if (!name || name.length < 7 || !contractNumber || !address || !subAdministrationId) {
-                showToast('يرجى استكمال الحقول المطلوبة: نوع التعاقد، رقم التعاقد، اسم العميل (7 أحرف+)، الإدارة الفرعية، والعنوان.', 'error');
+            const cards = Array.from(document.querySelectorAll('#add-assay-resources-container .assay-resource-card')) as HTMLElement[];
+            if (cards.length === 0) errors.push('يجب إضافة وحدة واحدة على الأقل');
+
+            const resources: any[] = [];
+            let sumFlates = 0;
+            cards.forEach((card, idx) => {
+                ['assay-r-act', 'assay-r-place', 'assay-r-comp', 'assay-r-phase', 'assay-r-meter', 'assay-r-capm', 'assay-r-cap', 'assay-r-flats'].forEach(cls => {
+                    const err = validateAssayResourceField(card, cls);
+                    if (err) {
+                        errors.push(`مجموعة #${idx + 1}: ${err}`);
+                        if (!firstInvalid) firstInvalid = card.querySelector('.' + cls);
+                    }
+                });
+                const fCount = parseInt((card.querySelector('.assay-r-flats') as HTMLInputElement)?.value || '0', 10) || 0;
+                sumFlates += fCount;
+                const capInfo = updateAssayResCapacityUI(card);
+                resources.push({
+                    flatesCount: fCount,
+                    activityId: (card.querySelector('.assay-r-act') as HTMLSelectElement)?.value || null,
+                    placeDescriptionId: (card.querySelector('.assay-r-place') as HTMLSelectElement)?.value || null,
+                    meterCompanyId: (card.querySelector('.assay-r-comp') as HTMLSelectElement)?.value || null,
+                    singleOrTrippleId: Number((card.querySelector('.assay-r-phase') as HTMLSelectElement)?.value ?? 0),
+                    meterId: (card.querySelector('.assay-r-meter') as HTMLSelectElement)?.value || null,
+                    initialCapacityMethodId: Number((card.querySelector('.assay-r-capm') as HTMLSelectElement)?.value || 135),
+                    initialCapacity: Number((card.querySelector('.assay-r-cap') as HTMLInputElement)?.value || 0),
+                    newInitialCapacityByAmp: capInfo.ampValue || null,
+                    initialRechargeAmount: Number(card.getAttribute('data-min-init') || 0),
+                    paymentTypeId: 37,
+                    paymentReceipt: null
+                });
+            });
+
+            if (errors.length > 0) {
+                showToast(errors[0], 'error');
+                if (firstInvalid) firstInvalid.focus();
                 return;
             }
 
-            const chk = await cmValidateRequest('contract', { subAdministrationId, contractNumber, contractYear: new Date().getFullYear() });
-            if (chk && chk.valid === false) return showToast(chk.message || 'رقم التعاقد مكرر', 'error');
+            const floorsCount = parseInt((document.getElementById('add-assay-floors-count') as HTMLInputElement).value, 10) || 1;
+            const unitsCount = parseInt((document.getElementById('add-assay-units-count') as HTMLInputElement).value, 10) || 1;
+            const normallyDistributed = Boolean((document.getElementById('add-assay-normally-dist') as HTMLInputElement)?.checked);
+            if (normallyDistributed && unitsCount % floorsCount === 0) {
+                assayBuildingFloors = new Array(floorsCount).fill(unitsCount / floorsCount);
+            }
+            if (sumFlates !== unitsCount) {
+                showToast('عدد الوحدات لا يساوي عدد الوحدات المدخلة', 'error');
+                return;
+            }
+            const floorSum = (Array.isArray(assayBuildingFloors) ? assayBuildingFloors : []).reduce((a, b) => a + (Number(b) || 0), 0);
+            if (floorSum !== unitsCount) {
+                showToast('عدد الوحدات الموزعة لا يساوي عدد الوحدات المدخلة', 'error');
+                return;
+            }
 
-            const perFloor = Math.floor(unitsCount / Math.max(1, floorsCount));
-            const floors = Array.from({ length: floorsCount }, () => perFloor);
-            const resource = {
-                flatesCount: unitsCount,
-                activityId: (document.getElementById('add-assay-activity') as HTMLSelectElement | null)?.value || null,
-                placeDescriptionId: (document.getElementById('add-assay-place-desc') as HTMLSelectElement | null)?.value || null,
-                meterCompanyId: (document.getElementById('add-assay-meter-company') as HTMLSelectElement | null)?.value || null,
-                singleOrTrippleId: Number((document.getElementById('add-assay-phase') as HTMLSelectElement | null)?.value ?? 0),
-                meterId: (document.getElementById('add-assay-meter-id') as HTMLSelectElement | null)?.value || null,
-                initialCapacityMethodId: Number((document.getElementById('add-assay-cap-method') as HTMLSelectElement | null)?.value || 135),
-                initialCapacity: Number((document.getElementById('add-assay-capacity') as HTMLInputElement | null)?.value || 0),
-                initialRechargeAmount: Number((document.getElementById('add-assay-init-charge') as HTMLInputElement | null)?.value || 0),
-                paymentTypeId: Number((document.getElementById('add-assay-payment-type') as HTMLSelectElement | null)?.value || 37),
-                paymentReceipt: (document.getElementById('add-assay-receipt') as HTMLInputElement | null)?.value.trim() || null
-            };
+            if (!window.confirm(`عدد الوحدات التي سيتم اضافتها هي : ${sumFlates}`)) {
+                return;
+            }
+
+            const subAdministrationId = (document.getElementById('add-assay-sub-admin') as HTMLSelectElement | null)?.value || null;
+            const contractNumber = (document.getElementById('add-assay-contract-no') as HTMLInputElement).value.trim();
+
+            showToast('جاري حفظ بيانات تثبيت مقايسة');
+            const chk = await cmValidateRequest('contract', { subAdministrationId, contractNumber, contractYear: new Date().getFullYear() });
+            if (chk && chk.valid === false) {
+                assayAsyncErrors['add-assay-contract-no'] = 'رقم التعاقد مكرر';
+                validateAssayField('add-assay-contract-no');
+                showToast(chk.message || 'رقم التعاقد مكرر', 'error');
+                return;
+            }
+
+            const name = (document.getElementById('add-assay-name') as HTMLInputElement).value.trim();
+            const subscribtionTypeId = Number((document.getElementById('add-assay-sub-type') as HTMLSelectElement)?.value || 49);
+            const customerTypeId = Number((document.getElementById('add-assay-type') as HTMLSelectElement)?.value || 46);
+            const sectorId = (document.getElementById('add-assay-sector') as HTMLSelectElement | null)?.value || null;
+            const publicAdministrationId = (document.getElementById('add-assay-pub-admin') as HTMLSelectElement | null)?.value || null;
 
             const payload = {
                 name,
+                codySecondName: isAssayCody() ? ((document.getElementById('add-assay-cody-second-name') as HTMLInputElement)?.value.trim() || '') : null,
                 subscribtionTypeId,
                 customerTypeId,
                 contractNumber,
+                assayNumber: (document.getElementById('add-assay-number') as HTMLInputElement | null)?.value.trim() || null,
                 identityNumber: (document.getElementById('add-assay-national-id') as HTMLInputElement | null)?.value.trim() || null,
                 phoneNumber: (document.getElementById('add-assay-phone') as HTMLInputElement | null)?.value.trim() || null,
-                assayNumber: (document.getElementById('add-assay-number') as HTMLInputElement | null)?.value.trim() || null,
-                assayDate: (document.getElementById('add-assay-date') as HTMLInputElement | null)?.value || null,
-                sectorId,
-                publicAdministrationId,
-                subAdministrationId,
-                regionId: customerTypeId === 47 ? null : regionId,
-                dailyId: customerTypeId === 47 ? null : dailyId,
-                address,
-                accountNumberPublicAdmin: (document.getElementById('add-assay-pub-code') as HTMLInputElement | null)?.value.trim() || null,
-                accountNumberAccount: (document.getElementById('add-assay-acc-num') as HTMLInputElement | null)?.value.trim() || '0',
-                accountNumberSubAccount: (document.getElementById('add-assay-sub-acc') as HTMLInputElement | null)?.value.trim() || '0',
-                buildingNumber: (document.getElementById('add-assay-bld-no') as HTMLInputElement | null)?.value.trim() || '1',
+                transformerId: (document.getElementById('add-assay-transformer') as HTMLSelectElement | null)?.value || null,
+                buildingNumber: (document.getElementById('add-assay-bld-no') as HTMLInputElement).value.trim(),
+                address: (document.getElementById('add-assay-address') as HTMLInputElement).value.trim(),
                 floorsCount,
                 unitsCount,
                 normallyDistributed,
-                unitsPerFloor: floors,
-                resources: [resource]
+                unitsPerFloor: assayBuildingFloors,
+                sectorId,
+                publicAdministrationId,
+                subAdministrationId,
+                regionId: customerTypeId === 47 ? null : ((document.getElementById('add-assay-region') as HTMLSelectElement | null)?.value || null),
+                dailyId: customerTypeId === 47 ? null : ((document.getElementById('add-assay-daily') as HTMLSelectElement | null)?.value || null),
+                commercialSectorId: customerTypeId === 47 ? ((document.getElementById('add-assay-comm-sector') as HTMLSelectElement | null)?.value || null) : null,
+                purposesOfUseId: (customerTypeId === 47 && !assayShowBigRegion) ? ((document.getElementById('add-assay-purpose') as HTMLSelectElement | null)?.value || null) : null,
+                bigRegionCode: (customerTypeId === 47 && assayShowBigRegion) ? ((document.getElementById('add-assay-big-region') as HTMLSelectElement | null)?.value || null) : null,
+                dailyCode: customerTypeId === 47 ? ((document.getElementById('add-assay-daily-code') as HTMLInputElement | null)?.value.trim() || null) : null,
+                accountNumberPublicAdmin: (document.getElementById('add-assay-pub-code') as HTMLInputElement | null)?.value.trim() || null,
+                accountNumberAccount: (document.getElementById('add-assay-acc-num') as HTMLInputElement).value.trim(),
+                accountNumberSubAccount: (document.getElementById('add-assay-sub-acc') as HTMLInputElement).value.trim(),
+                notes: (document.getElementById('add-assay-notes') as HTMLTextAreaElement | null)?.value.trim() || '',
+                resources
             };
 
-            showToast('جاري حفظ بيانات تثبيت المقايسة...');
             try {
                 const res = await fetch('http://127.0.0.1:5002/api/customer/create-fixed-assay', {
                     method: 'POST',
@@ -71842,9 +73102,19 @@ const setupOrgHierarchyEvents = () => {
                     showToast(res.message || `تم حفظ تثبيت المقايسة "${name}" بنجاح ✓`, 'success');
                     const modal = document.getElementById('modal-add-fixed-assay');
                     if (modal) modal.style.display = 'none';
+                    if (res.data) {
+                        const rowsRes = await fetch('http://127.0.0.1:5002/api/customer/fixed-assay-result?id=' + encodeURIComponent(String(res.data)))
+                            .then(r => r.json()).catch(() => ({ success: false, data: [] }));
+                        if (rowsRes && Array.isArray(rowsRes.data) && rowsRes.data.length > 0) {
+                            openFixedAssayResultModal(rowsRes.data);
+                        }
+                    }
                     loadCustomers(1);
+                } else if (res && res.isDuplicate && Array.isArray(res.duplicatedCustomers)) {
+                    showToast(res.message || 'توجد حسابات متكررة', 'error');
+                    openDuplicatedAccountsModal(res.duplicatedCustomers);
                 } else {
-                    showToast(res?.message || 'تعذر حفظ تثبيت المقايسة', 'error');
+                    showToast(res?.message || 'حدث خطأ اثناء الحفظ', 'error');
                 }
             } catch (e: any) {
                 showToast(e?.message || 'تعذر حفظ المقايسة', 'error');

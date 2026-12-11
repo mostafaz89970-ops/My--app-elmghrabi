@@ -7,7 +7,195 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const nativeEngine = require('./nativeCardEngine');
+
+function _zipCrc32(buf) {
+    if (typeof zlib.crc32 === 'function') return zlib.crc32(buf) >>> 0;
+    let c = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) {
+        c ^= buf[i];
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    return (c ^ 0xffffffff) >>> 0;
+}
+
+function _buildStoredZip(entries) {
+    const locals = [];
+    const centrals = [];
+    let offset = 0;
+    for (const ent of entries) {
+        const nameBuf = Buffer.from(ent.name, 'utf8');
+        const dataBuf = Buffer.isBuffer(ent.data) ? ent.data : Buffer.from(String(ent.data), 'utf8');
+        const crc = _zipCrc32(dataBuf);
+        const lh = Buffer.alloc(30);
+        lh.writeUInt32LE(0x04034b50, 0);
+        lh.writeUInt16LE(20, 4);
+        lh.writeUInt16LE(0, 8);
+        lh.writeUInt32LE(crc, 14);
+        lh.writeUInt32LE(dataBuf.length, 18);
+        lh.writeUInt32LE(dataBuf.length, 22);
+        lh.writeUInt16LE(nameBuf.length, 26);
+        locals.push(lh, nameBuf, dataBuf);
+
+        const ch = Buffer.alloc(46);
+        ch.writeUInt32LE(0x02014b50, 0);
+        ch.writeUInt16LE(20, 4);
+        ch.writeUInt16LE(20, 6);
+        ch.writeUInt16LE(0, 10);
+        ch.writeUInt32LE(crc, 16);
+        ch.writeUInt32LE(dataBuf.length, 20);
+        ch.writeUInt32LE(dataBuf.length, 24);
+        ch.writeUInt16LE(nameBuf.length, 28);
+        ch.writeUInt32LE(offset, 42);
+        centrals.push(ch, nameBuf);
+
+        offset += 30 + nameBuf.length + dataBuf.length;
+    }
+    const cdBuf = Buffer.concat(centrals);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(entries.length, 8);
+    eocd.writeUInt16LE(entries.length, 10);
+    eocd.writeUInt32LE(cdBuf.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+    return Buffer.concat([...locals, cdBuf, eocd]);
+}
+
+function _buildMeterTemplateXlsx() {
+    const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        '</Types>';
+    const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        '</Relationships>';
+    const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>';
+    const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+        '</Relationships>';
+    const sheet1 = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>meter_number</t></is></c></row>' +
+        '</sheetData></worksheet>';
+    return _buildStoredZip([
+        { name: '[Content_Types].xml', data: contentTypes },
+        { name: '_rels/.rels', data: rootRels },
+        { name: 'xl/workbook.xml', data: workbook },
+        { name: 'xl/_rels/workbook.xml.rels', data: wbRels },
+        { name: 'xl/worksheets/sheet1.xml', data: sheet1 }
+    ]);
+}
+
+function _readZipEntries(buf) {
+    const out = {};
+    let eocdOff = -1;
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65558); i--) {
+        if (buf.readUInt32LE(i) === 0x06054b50) { eocdOff = i; break; }
+    }
+    if (eocdOff < 0) return out;
+    const cdSize = buf.readUInt32LE(eocdOff + 12);
+    const cdOffset = buf.readUInt32LE(eocdOff + 16);
+    let pos = cdOffset;
+    while (pos < cdOffset + cdSize && pos + 46 <= buf.length) {
+        if (buf.readUInt32LE(pos) !== 0x02014b50) break;
+        const method = buf.readUInt16LE(pos + 10);
+        const compSize = buf.readUInt32LE(pos + 20);
+        const nameLen = buf.readUInt16LE(pos + 28);
+        const extraLen = buf.readUInt16LE(pos + 30);
+        const commentLen = buf.readUInt16LE(pos + 32);
+        const lhOff = buf.readUInt32LE(pos + 42);
+        const name = buf.slice(pos + 46, pos + 46 + nameLen).toString('utf8');
+        if (lhOff + 30 <= buf.length && buf.readUInt32LE(lhOff) === 0x04034b50) {
+            const lhNameLen = buf.readUInt16LE(lhOff + 26);
+            const lhExtraLen = buf.readUInt16LE(lhOff + 28);
+            const dataStart = lhOff + 30 + lhNameLen + lhExtraLen;
+            const rawSlice = buf.slice(dataStart, dataStart + compSize);
+            try {
+                out[name] = method === 8 ? zlib.inflateRawSync(rawSlice) : rawSlice;
+            } catch (_) {}
+        }
+        pos += 46 + nameLen + extraLen + commentLen;
+    }
+    return out;
+}
+
+function _parseMeterNumbersFile(fileName, base64Data) {
+    const buf = Buffer.from(String(base64Data || ''), 'base64');
+    const lower = String(fileName || '').toLowerCase();
+    if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
+        const text = buf.toString('utf8').replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length === 0) return { success: false, message: 'الملف فارغ' };
+        const headerCols = lines[0].split(/[,\t;]/).map(c => c.trim().replace(/^"|"$/g, ''));
+        const colIdx = headerCols.findIndex(c => c === 'meter_number');
+        if (colIdx < 0) return { success: false, message: 'تمبلت غير صحيحة (يجب وجود عمود meter_number)' };
+        const nums = lines.slice(1).map(l => {
+            const cols = l.split(/[,\t;]/).map(c => c.trim().replace(/^"|"$/g, ''));
+            return cols[colIdx] ?? '';
+        });
+        return { success: true, numbers: nums };
+    }
+    const entries = _readZipEntries(buf);
+    const sheetKey = Object.keys(entries).find(k => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k));
+    if (!sheetKey || !entries[sheetKey]) {
+        return { success: false, message: 'تعذر قراءة ملف الإكسل — يرجى استخدام قالب .xlsx أو .csv' };
+    }
+    const shared = [];
+    if (entries['xl/sharedStrings.xml']) {
+        const ssXml = entries['xl/sharedStrings.xml'].toString('utf8');
+        const siRe = /<si\b[^>]*>([\s\S]*?)<\/si>/g;
+        let sm;
+        while ((sm = siRe.exec(ssXml)) !== null) {
+            const parts = [];
+            const tRe = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
+            let tm;
+            while ((tm = tRe.exec(sm[1])) !== null) parts.push(tm[1]);
+            shared.push(parts.join('').trim());
+        }
+    }
+    const sheetXml = entries[sheetKey].toString('utf8');
+    const rows = [];
+    const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g;
+    let rm;
+    while ((rm = rowRe.exec(sheetXml)) !== null) {
+        const rowCells = {};
+        const cRe = /<c\b([^>]*)>([\s\S]*?)<\/c>/g;
+        let cm;
+        while ((cm = cRe.exec(rm[1])) !== null) {
+            const attrs = cm[1];
+            const inner = cm[2];
+            const refM = /\br="([A-Z]+)\d+"/.exec(attrs);
+            const col = refM ? refM[1] : 'A';
+            const typeM = /\bt="([^"]+)"/.exec(attrs);
+            const cType = typeM ? typeM[1] : '';
+            let val = '';
+            if (cType === 'inlineStr') {
+                const it = /<t\b[^>]*>([\s\S]*?)<\/t>/.exec(inner);
+                val = it ? it[1] : '';
+            } else {
+                const vm = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(inner);
+                val = vm ? vm[1] : '';
+                if (cType === 's') val = shared[Number(val)] ?? '';
+            }
+            rowCells[col] = String(val).trim();
+        }
+        if (Object.keys(rowCells).length > 0) rows.push(rowCells);
+    }
+    if (rows.length === 0) return { success: false, message: 'الملف فارغ' };
+    const headerRow = rows[0];
+    const targetCol = Object.keys(headerRow).find(col => headerRow[col] === 'meter_number');
+    if (!targetCol) return { success: false, message: 'تمبلت غير صحيحة (يجب وجود عمود meter_number)' };
+    const numbers = rows.slice(1).map(r => r[targetCol] ?? '').filter(v => v !== '');
+    return { success: true, numbers };
+}
 
 const debtsStorePath = path.join(__dirname, 'debts_store.json');
 
@@ -1423,6 +1611,34 @@ function startInternalServer(port = 5002) {
                 const result = await unifiedClient.addPrimaryFixedAssayLive(body);
                 res.writeHead(result.success ? 200 : 400);
                 res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer/fixed-assay-result' && req.method === 'GET') {
+                const id = url.searchParams.get('id') || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getFixedAssayCustomersLive(id);
+                res.writeHead(result.success ? 200 : 400);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/customer/meter-template' && req.method === 'GET') {
+                const buf = _buildMeterTemplateXlsx();
+                res.writeHead(200, {
+                    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'Content-Disposition': 'attachment; filename="meter_number_template.xlsx"',
+                    'Content-Length': buf.length
+                });
+                res.end(buf);
+                return;
+            }
+
+            if (pathname === '/api/customer/parse-meter-excel' && req.method === 'POST') {
+                const body = await getBody();
+                const parsed = _parseMeterNumbersFile(body.fileName, body.base64);
+                res.writeHead(parsed.success ? 200 : 400);
+                res.end(JSON.stringify(parsed));
                 return;
             }
 
