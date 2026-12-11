@@ -6694,12 +6694,136 @@
             "kind": "date"
           },
           {
-            "name": "activityId",
+            "name": "customerTypeIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع العميل",
+            "kind": "select-multi",
+            "source": "customerTypes"
+          },
+          {
+            "name": "ProvinceIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المحافظة",
+            "kind": "select-multi",
+            "source": "provinces"
+          },
+          {
+            "name": "sectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع",
+            "kind": "select-multi",
+            "source": "sectors"
+          },
+          {
+            "name": "publicAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة العامة",
+            "kind": "select-multi",
+            "source": "publicAdmins"
+          },
+          {
+            "name": "subAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة الفرعية",
+            "kind": "select-multi",
+            "source": "subAdmins"
+          },
+          {
+            "name": "commercialSectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع التجاري (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "commercialSectors"
+          },
+          {
+            "name": "purposesOfUseIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "غرض الاستخدام (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "purposesOfUses"
+          },
+          {
+            "name": "regionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المنطقة",
+            "kind": "select-multi",
+            "source": "regions"
+          },
+          {
+            "name": "engineerCode",
+            "defaultValue": "",
+            "required": false,
+            "label": "كود الهندسة",
+            "kind": "text"
+          },
+          {
+            "name": "accountRefrence",
+            "defaultValue": "",
+            "required": false,
+            "label": "المرجع الحسابي / رقم الحساب",
+            "kind": "text"
+          },
+          {
+            "name": "SubscriptionTypesIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع الاشتراك",
+            "kind": "select-multi",
+            "source": "subscriptionTypes"
+          },
+          {
+            "name": "activityIds",
             "defaultValue": null,
             "required": false,
             "label": "النشاط",
-            "kind": "select-single",
+            "kind": "select-multi",
             "source": "activities"
+          },
+          {
+            "name": "placeDescriptionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "وصف المكان",
+            "kind": "select-multi",
+            "source": "placeDescriptions"
+          },
+          {
+            "name": "meterCompanyIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "شركة العداد",
+            "kind": "select-multi",
+            "source": "meterCompanies"
+          },
+          {
+            "name": "meterIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع / موديل العداد",
+            "kind": "select-multi",
+            "source": "meters"
+          },
+          {
+            "name": "customerNumber",
+            "defaultValue": "",
+            "required": false,
+            "label": "رقم المشترك / كود العميل",
+            "kind": "text"
+          },
+          {
+            "name": "meterNumber",
+            "defaultValue": "",
+            "required": false,
+            "label": "رقم العداد",
+            "kind": "text"
           },
           {
             "name": "customerName",
@@ -6709,11 +6833,12 @@
             "kind": "text"
           },
           {
-            "name": "customerNumber",
-            "defaultValue": "",
+            "name": "reChargeCenters",
+            "defaultValue": null,
             "required": false,
-            "label": "رقم المشترك / كود العميل",
-            "kind": "text"
+            "label": "مركز الشحن",
+            "kind": "select-multi",
+            "source": "rechargeCentersByAdmin"
           },
           {
             "name": "customerStatus",
@@ -6724,18 +6849,10 @@
             "source": "customerUnitStates"
           },
           {
-            "name": "customerType",
+            "name": "technicianCardId",
             "defaultValue": null,
             "required": false,
-            "label": "نوع العميل",
-            "kind": "select-single",
-            "source": "customerTypes"
-          },
-          {
-            "name": "dailyCode",
-            "defaultValue": null,
-            "required": false,
-            "label": "كود اليومية",
+            "label": "رقم كارت الفني",
             "kind": "text"
           },
           {
@@ -6753,13 +6870,6 @@
             "kind": "number"
           },
           {
-            "name": "meterNumber",
-            "defaultValue": "",
-            "required": false,
-            "label": "رقم العداد",
-            "kind": "text"
-          },
-          {
             "name": "minAverageConsumption",
             "defaultValue": null,
             "required": false,
@@ -6772,20 +6882,6 @@
             "required": false,
             "label": "أقل قيمة استهلاك",
             "kind": "number"
-          },
-          {
-            "name": "regionCode",
-            "defaultValue": null,
-            "required": false,
-            "label": "كود المنطقة",
-            "kind": "text"
-          },
-          {
-            "name": "technicianCardId",
-            "defaultValue": null,
-            "required": false,
-            "label": "رقم كارت الفني",
-            "kind": "text"
           }
         ],
         "staticLists": {}
@@ -6821,6 +6917,153 @@
             "required": false,
             "label": "إلى تاريخ",
             "kind": "date"
+          },
+          {
+            "name": "customerTypeIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع العميل",
+            "kind": "select-multi",
+            "source": "customerTypes"
+          },
+          {
+            "name": "ProvinceIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المحافظة",
+            "kind": "select-multi",
+            "source": "provinces"
+          },
+          {
+            "name": "sectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع",
+            "kind": "select-multi",
+            "source": "sectors"
+          },
+          {
+            "name": "publicAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة العامة",
+            "kind": "select-multi",
+            "source": "publicAdmins"
+          },
+          {
+            "name": "subAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة الفرعية",
+            "kind": "select-multi",
+            "source": "subAdmins"
+          },
+          {
+            "name": "commercialSectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع التجاري (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "commercialSectors"
+          },
+          {
+            "name": "purposesOfUseIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "غرض الاستخدام (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "purposesOfUses"
+          },
+          {
+            "name": "regionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المنطقة",
+            "kind": "select-multi",
+            "source": "regions"
+          },
+          {
+            "name": "engineerCode",
+            "defaultValue": "",
+            "required": false,
+            "label": "كود الهندسة",
+            "kind": "text"
+          },
+          {
+            "name": "accountRefrence",
+            "defaultValue": "",
+            "required": false,
+            "label": "المرجع الحسابي / رقم الحساب",
+            "kind": "text"
+          },
+          {
+            "name": "SubscriptionTypesIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع الاشتراك",
+            "kind": "select-multi",
+            "source": "subscriptionTypes"
+          },
+          {
+            "name": "activityIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "النشاط",
+            "kind": "select-multi",
+            "source": "activities"
+          },
+          {
+            "name": "placeDescriptionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "وصف المكان",
+            "kind": "select-multi",
+            "source": "placeDescriptions"
+          },
+          {
+            "name": "meterCompanyIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "شركة العداد",
+            "kind": "select-multi",
+            "source": "meterCompanies"
+          },
+          {
+            "name": "meterIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع / موديل العداد",
+            "kind": "select-multi",
+            "source": "meters"
+          },
+          {
+            "name": "customerNumber",
+            "defaultValue": "",
+            "required": false,
+            "label": "رقم المشترك / كود العميل",
+            "kind": "text"
+          },
+          {
+            "name": "meterNumber",
+            "defaultValue": "",
+            "required": false,
+            "label": "رقم العداد",
+            "kind": "text"
+          },
+          {
+            "name": "customerName",
+            "defaultValue": "",
+            "required": false,
+            "label": "اسم المشترك",
+            "kind": "text"
+          },
+          {
+            "name": "reChargeCenters",
+            "defaultValue": null,
+            "required": false,
+            "label": "مركز الشحن",
+            "kind": "select-multi",
+            "source": "rechargeCentersByAdmin"
           },
           {
             "name": "transformerId",
@@ -6866,11 +7109,122 @@
             "kind": "date"
           },
           {
-            "name": "customerName",
+            "name": "customerTypeIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع العميل",
+            "kind": "select-multi",
+            "source": "customerTypes"
+          },
+          {
+            "name": "ProvinceIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المحافظة",
+            "kind": "select-multi",
+            "source": "provinces"
+          },
+          {
+            "name": "sectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع",
+            "kind": "select-multi",
+            "source": "sectors"
+          },
+          {
+            "name": "publicAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة العامة",
+            "kind": "select-multi",
+            "source": "publicAdmins"
+          },
+          {
+            "name": "subAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة الفرعية",
+            "kind": "select-multi",
+            "source": "subAdmins"
+          },
+          {
+            "name": "commercialSectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع التجاري (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "commercialSectors"
+          },
+          {
+            "name": "purposesOfUseIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "غرض الاستخدام (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "purposesOfUses"
+          },
+          {
+            "name": "regionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المنطقة",
+            "kind": "select-multi",
+            "source": "regions"
+          },
+          {
+            "name": "engineerCode",
             "defaultValue": "",
             "required": false,
-            "label": "اسم المشترك",
+            "label": "كود الهندسة",
             "kind": "text"
+          },
+          {
+            "name": "accountRefrence",
+            "defaultValue": "",
+            "required": false,
+            "label": "المرجع الحسابي / رقم الحساب",
+            "kind": "text"
+          },
+          {
+            "name": "SubscriptionTypesIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع الاشتراك",
+            "kind": "select-multi",
+            "source": "subscriptionTypes"
+          },
+          {
+            "name": "activityIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "النشاط",
+            "kind": "select-multi",
+            "source": "activities"
+          },
+          {
+            "name": "placeDescriptionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "وصف المكان",
+            "kind": "select-multi",
+            "source": "placeDescriptions"
+          },
+          {
+            "name": "meterCompanyIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "شركة العداد",
+            "kind": "select-multi",
+            "source": "meterCompanies"
+          },
+          {
+            "name": "meterIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع / موديل العداد",
+            "kind": "select-multi",
+            "source": "meters"
           },
           {
             "name": "customerNumber",
@@ -6880,18 +7234,26 @@
             "kind": "text"
           },
           {
-            "name": "regionCode",
-            "defaultValue": null,
+            "name": "meterNumber",
+            "defaultValue": "",
             "required": false,
-            "label": "كود المنطقة",
+            "label": "رقم العداد",
             "kind": "text"
           },
           {
-            "name": "dailyCode",
+            "name": "customerName",
+            "defaultValue": "",
+            "required": false,
+            "label": "اسم المشترك",
+            "kind": "text"
+          },
+          {
+            "name": "reChargeCenters",
             "defaultValue": null,
             "required": false,
-            "label": "كود اليومية",
-            "kind": "text"
+            "label": "مركز الشحن",
+            "kind": "select-multi",
+            "source": "rechargeCentersByAdmin"
           },
           {
             "name": "minAverageConsumption",
@@ -6943,11 +7305,122 @@
             "kind": "date"
           },
           {
-            "name": "customerName",
+            "name": "customerTypeIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع العميل",
+            "kind": "select-multi",
+            "source": "customerTypes"
+          },
+          {
+            "name": "ProvinceIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المحافظة",
+            "kind": "select-multi",
+            "source": "provinces"
+          },
+          {
+            "name": "sectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع",
+            "kind": "select-multi",
+            "source": "sectors"
+          },
+          {
+            "name": "publicAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة العامة",
+            "kind": "select-multi",
+            "source": "publicAdmins"
+          },
+          {
+            "name": "subAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة الفرعية",
+            "kind": "select-multi",
+            "source": "subAdmins"
+          },
+          {
+            "name": "commercialSectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع التجاري (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "commercialSectors"
+          },
+          {
+            "name": "purposesOfUseIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "غرض الاستخدام (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "purposesOfUses"
+          },
+          {
+            "name": "regionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المنطقة",
+            "kind": "select-multi",
+            "source": "regions"
+          },
+          {
+            "name": "engineerCode",
             "defaultValue": "",
             "required": false,
-            "label": "اسم المشترك",
+            "label": "كود الهندسة",
             "kind": "text"
+          },
+          {
+            "name": "accountRefrence",
+            "defaultValue": "",
+            "required": false,
+            "label": "المرجع الحسابي / رقم الحساب",
+            "kind": "text"
+          },
+          {
+            "name": "SubscriptionTypesIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع الاشتراك",
+            "kind": "select-multi",
+            "source": "subscriptionTypes"
+          },
+          {
+            "name": "activityIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "النشاط",
+            "kind": "select-multi",
+            "source": "activities"
+          },
+          {
+            "name": "placeDescriptionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "وصف المكان",
+            "kind": "select-multi",
+            "source": "placeDescriptions"
+          },
+          {
+            "name": "meterCompanyIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "شركة العداد",
+            "kind": "select-multi",
+            "source": "meterCompanies"
+          },
+          {
+            "name": "meterIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع / موديل العداد",
+            "kind": "select-multi",
+            "source": "meters"
           },
           {
             "name": "customerNumber",
@@ -6957,34 +7430,26 @@
             "kind": "text"
           },
           {
-            "name": "regionCode",
-            "defaultValue": null,
+            "name": "meterNumber",
+            "defaultValue": "",
             "required": false,
-            "label": "كود المنطقة",
+            "label": "رقم العداد",
             "kind": "text"
           },
           {
-            "name": "dailyCode",
-            "defaultValue": null,
+            "name": "customerName",
+            "defaultValue": "",
             "required": false,
-            "label": "كود اليومية",
+            "label": "اسم المشترك",
             "kind": "text"
           },
           {
-            "name": "customerType",
+            "name": "reChargeCenters",
             "defaultValue": null,
             "required": false,
-            "label": "نوع العميل",
-            "kind": "select-single",
-            "source": "customerTypes"
-          },
-          {
-            "name": "activityId",
-            "defaultValue": null,
-            "required": false,
-            "label": "النشاط",
-            "kind": "select-single",
-            "source": "activities"
+            "label": "مركز الشحن",
+            "kind": "select-multi",
+            "source": "rechargeCentersByAdmin"
           }
         ],
         "staticLists": {}
@@ -7022,18 +7487,135 @@
             "kind": "date"
           },
           {
-            "name": "customerSubType",
+            "name": "customerTypeIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع العميل",
+            "kind": "select-multi",
+            "source": "customerTypes"
+          },
+          {
+            "name": "ProvinceIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المحافظة",
+            "kind": "select-multi",
+            "source": "provinces"
+          },
+          {
+            "name": "sectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع",
+            "kind": "select-multi",
+            "source": "sectors"
+          },
+          {
+            "name": "publicAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة العامة",
+            "kind": "select-multi",
+            "source": "publicAdmins"
+          },
+          {
+            "name": "subAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة الفرعية",
+            "kind": "select-multi",
+            "source": "subAdmins"
+          },
+          {
+            "name": "commercialSectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع التجاري (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "commercialSectors"
+          },
+          {
+            "name": "purposesOfUseIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "غرض الاستخدام (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "purposesOfUses"
+          },
+          {
+            "name": "regionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المنطقة",
+            "kind": "select-multi",
+            "source": "regions"
+          },
+          {
+            "name": "engineerCode",
+            "defaultValue": "",
+            "required": false,
+            "label": "كود الهندسة",
+            "kind": "text"
+          },
+          {
+            "name": "accountRefrence",
+            "defaultValue": "",
+            "required": false,
+            "label": "المرجع الحسابي / رقم الحساب",
+            "kind": "text"
+          },
+          {
+            "name": "SubscriptionTypesIds",
             "defaultValue": null,
             "required": false,
             "label": "نوع الاشتراك",
-            "kind": "select-single",
+            "kind": "select-multi",
             "source": "subscriptionTypes"
+          },
+          {
+            "name": "activityIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "النشاط",
+            "kind": "select-multi",
+            "source": "activities"
+          },
+          {
+            "name": "placeDescriptionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "وصف المكان",
+            "kind": "select-multi",
+            "source": "placeDescriptions"
+          },
+          {
+            "name": "meterCompanyIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "شركة العداد",
+            "kind": "select-multi",
+            "source": "meterCompanies"
+          },
+          {
+            "name": "meterIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع / موديل العداد",
+            "kind": "select-multi",
+            "source": "meters"
           },
           {
             "name": "customerNumber",
             "defaultValue": "",
             "required": false,
             "label": "رقم المشترك / كود العميل",
+            "kind": "text"
+          },
+          {
+            "name": "meterNumber",
+            "defaultValue": "",
+            "required": false,
+            "label": "رقم العداد",
             "kind": "text"
           },
           {
@@ -7044,64 +7626,19 @@
             "kind": "text"
           },
           {
-            "name": "sectorId",
+            "name": "reChargeCenters",
             "defaultValue": null,
             "required": false,
-            "label": "القطاع",
-            "kind": "select-single",
-            "source": "sectors"
+            "label": "مركز الشحن",
+            "kind": "select-multi",
+            "source": "rechargeCentersByAdmin"
           },
           {
-            "name": "publicAdminId",
-            "defaultValue": null,
+            "name": "filterDate",
+            "defaultValue": "consum",
             "required": false,
-            "label": "الإدارة العامة",
-            "kind": "select-single",
-            "source": "publicAdmins"
-          },
-          {
-            "name": "regionCode",
-            "defaultValue": null,
-            "required": false,
-            "label": "كود المنطقة",
-            "kind": "text"
-          },
-          {
-            "name": "dailyCode",
-            "defaultValue": null,
-            "required": false,
-            "label": "كود اليومية",
-            "kind": "text"
-          },
-          {
-            "name": "accountNumber",
-            "defaultValue": "",
-            "required": false,
-            "label": "رقم الحساب",
-            "kind": "text"
-          },
-          {
-            "name": "subAccountNumber",
-            "defaultValue": null,
-            "required": false,
-            "label": "الحساب الفرعي",
-            "kind": "text"
-          },
-          {
-            "name": "customerType",
-            "defaultValue": null,
-            "required": false,
-            "label": "نوع العميل",
-            "kind": "select-single",
-            "source": "customerTypes"
-          },
-          {
-            "name": "activityId",
-            "defaultValue": null,
-            "required": false,
-            "label": "النشاط",
-            "kind": "select-single",
-            "source": "activities"
+            "label": "تاريخ التصفية",
+            "kind": "date"
           }
         ],
         "staticLists": {}
@@ -7139,10 +7676,135 @@
             "kind": "date"
           },
           {
+            "name": "customerTypeIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع العميل",
+            "kind": "select-multi",
+            "source": "customerTypes"
+          },
+          {
+            "name": "ProvinceIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المحافظة",
+            "kind": "select-multi",
+            "source": "provinces"
+          },
+          {
+            "name": "sectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع",
+            "kind": "select-multi",
+            "source": "sectors"
+          },
+          {
+            "name": "publicAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة العامة",
+            "kind": "select-multi",
+            "source": "publicAdmins"
+          },
+          {
+            "name": "subAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة الفرعية",
+            "kind": "select-multi",
+            "source": "subAdmins"
+          },
+          {
+            "name": "commercialSectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع التجاري (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "commercialSectors"
+          },
+          {
+            "name": "purposesOfUseIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "غرض الاستخدام (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "purposesOfUses"
+          },
+          {
+            "name": "regionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المنطقة",
+            "kind": "select-multi",
+            "source": "regions"
+          },
+          {
+            "name": "engineerCode",
+            "defaultValue": "",
+            "required": false,
+            "label": "كود الهندسة",
+            "kind": "text"
+          },
+          {
+            "name": "accountRefrence",
+            "defaultValue": "",
+            "required": false,
+            "label": "المرجع الحسابي / رقم الحساب",
+            "kind": "text"
+          },
+          {
+            "name": "SubscriptionTypesIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع الاشتراك",
+            "kind": "select-multi",
+            "source": "subscriptionTypes"
+          },
+          {
+            "name": "activityIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "النشاط",
+            "kind": "select-multi",
+            "source": "activities"
+          },
+          {
+            "name": "placeDescriptionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "وصف المكان",
+            "kind": "select-multi",
+            "source": "placeDescriptions"
+          },
+          {
+            "name": "meterCompanyIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "شركة العداد",
+            "kind": "select-multi",
+            "source": "meterCompanies"
+          },
+          {
+            "name": "meterIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع / موديل العداد",
+            "kind": "select-multi",
+            "source": "meters"
+          },
+          {
             "name": "customerNumber",
             "defaultValue": "",
             "required": false,
             "label": "رقم المشترك / كود العميل",
+            "kind": "text"
+          },
+          {
+            "name": "meterNumber",
+            "defaultValue": "",
+            "required": false,
+            "label": "رقم العداد",
             "kind": "text"
           },
           {
@@ -7153,51 +7815,12 @@
             "kind": "text"
           },
           {
-            "name": "customerType",
+            "name": "reChargeCenters",
             "defaultValue": null,
             "required": false,
-            "label": "نوع العميل",
-            "kind": "select-single",
-            "source": "customerTypes"
-          },
-          {
-            "name": "activityId",
-            "defaultValue": null,
-            "required": false,
-            "label": "النشاط",
-            "kind": "select-single",
-            "source": "activities"
-          },
-          {
-            "name": "placeDescriptionId",
-            "defaultValue": null,
-            "required": false,
-            "label": "وصف المكان",
-            "kind": "select-single",
-            "source": "placeDescriptions"
-          },
-          {
-            "name": "meterCompanyId",
-            "defaultValue": null,
-            "required": false,
-            "label": "شركة العداد",
-            "kind": "select-single",
-            "source": "meterCompanies"
-          },
-          {
-            "name": "meterTypeId",
-            "defaultValue": null,
-            "required": false,
-            "label": "نوع العداد",
-            "kind": "select-single",
-            "source": "meterTypes"
-          },
-          {
-            "name": "meterNumber",
-            "defaultValue": "",
-            "required": false,
-            "label": "رقم العداد",
-            "kind": "text"
+            "label": "مركز الشحن",
+            "kind": "select-multi",
+            "source": "rechargeCentersByAdmin"
           },
           {
             "name": "minAverageConsumption",
@@ -7222,7 +7845,7 @@
         "permissionName": "Elec.Permissions.Reports.Statistics.TypeOfActivity",
         "checkReport": {
           "permission": "Elec.Permissions.Reports.Statistics.TypeOfActivity",
-          "reportTitle": "نوع الاستعمال",
+          "reportTitle": "نوع النشاط",
           "exportTypeMask": 3
         },
         "pdf": {
@@ -7249,10 +7872,135 @@
             "kind": "date"
           },
           {
+            "name": "customerTypeIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع العميل",
+            "kind": "select-multi",
+            "source": "customerTypes"
+          },
+          {
+            "name": "ProvinceIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المحافظة",
+            "kind": "select-multi",
+            "source": "provinces"
+          },
+          {
+            "name": "sectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع",
+            "kind": "select-multi",
+            "source": "sectors"
+          },
+          {
+            "name": "publicAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة العامة",
+            "kind": "select-multi",
+            "source": "publicAdmins"
+          },
+          {
+            "name": "subAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة الفرعية",
+            "kind": "select-multi",
+            "source": "subAdmins"
+          },
+          {
+            "name": "commercialSectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع التجاري (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "commercialSectors"
+          },
+          {
+            "name": "purposesOfUseIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "غرض الاستخدام (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "purposesOfUses"
+          },
+          {
+            "name": "regionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المنطقة",
+            "kind": "select-multi",
+            "source": "regions"
+          },
+          {
+            "name": "engineerCode",
+            "defaultValue": "",
+            "required": false,
+            "label": "كود الهندسة",
+            "kind": "text"
+          },
+          {
+            "name": "accountRefrence",
+            "defaultValue": "",
+            "required": false,
+            "label": "المرجع الحسابي / رقم الحساب",
+            "kind": "text"
+          },
+          {
+            "name": "SubscriptionTypesIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع الاشتراك",
+            "kind": "select-multi",
+            "source": "subscriptionTypes"
+          },
+          {
+            "name": "activityIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "النشاط",
+            "kind": "select-multi",
+            "source": "activities"
+          },
+          {
+            "name": "placeDescriptionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "وصف المكان",
+            "kind": "select-multi",
+            "source": "placeDescriptions"
+          },
+          {
+            "name": "meterCompanyIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "شركة العداد",
+            "kind": "select-multi",
+            "source": "meterCompanies"
+          },
+          {
+            "name": "meterIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع / موديل العداد",
+            "kind": "select-multi",
+            "source": "meters"
+          },
+          {
             "name": "customerNumber",
             "defaultValue": "",
             "required": false,
             "label": "رقم المشترك / كود العميل",
+            "kind": "text"
+          },
+          {
+            "name": "meterNumber",
+            "defaultValue": "",
+            "required": false,
+            "label": "رقم العداد",
             "kind": "text"
           },
           {
@@ -7263,51 +8011,12 @@
             "kind": "text"
           },
           {
-            "name": "customerType",
+            "name": "reChargeCenters",
             "defaultValue": null,
             "required": false,
-            "label": "نوع العميل",
-            "kind": "select-single",
-            "source": "customerTypes"
-          },
-          {
-            "name": "activityId",
-            "defaultValue": null,
-            "required": false,
-            "label": "النشاط",
-            "kind": "select-single",
-            "source": "activities"
-          },
-          {
-            "name": "placeDescriptionId",
-            "defaultValue": null,
-            "required": false,
-            "label": "وصف المكان",
-            "kind": "select-single",
-            "source": "placeDescriptions"
-          },
-          {
-            "name": "meterCompanyId",
-            "defaultValue": null,
-            "required": false,
-            "label": "شركة العداد",
-            "kind": "select-single",
-            "source": "meterCompanies"
-          },
-          {
-            "name": "meterTypeId",
-            "defaultValue": null,
-            "required": false,
-            "label": "نوع العداد",
-            "kind": "select-single",
-            "source": "meterTypes"
-          },
-          {
-            "name": "meterNumber",
-            "defaultValue": "",
-            "required": false,
-            "label": "رقم العداد",
-            "kind": "text"
+            "label": "مركز الشحن",
+            "kind": "select-multi",
+            "source": "rechargeCentersByAdmin"
           },
           {
             "name": "minAverageConsumption",
@@ -7331,8 +8040,8 @@
         "label": "غرامات معامل القدرة",
         "permissionName": "Elec.Permissions.Reports.Statistics.PowerFactor",
         "checkReport": {
-          "permission": "Elec.Permissions.Reports.Statistics.PowerFactor",
-          "reportTitle": "غرامات معامل القدرة",
+          "permission": "Elec.Permissions.Reports.Statistics.PowerFactorFull",
+          "reportTitle": "اجمالي غرامات معامل القدرة للقطاعات التجارية",
           "exportTypeMask": 3
         },
         "pdf": {
@@ -7359,6 +8068,124 @@
             "kind": "date"
           },
           {
+            "name": "customerTypeIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع العميل",
+            "kind": "select-multi",
+            "source": "customerTypes"
+          },
+          {
+            "name": "ProvinceIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المحافظة",
+            "kind": "select-multi",
+            "source": "provinces"
+          },
+          {
+            "name": "sectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع",
+            "kind": "select-multi",
+            "source": "sectors"
+          },
+          {
+            "name": "publicAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة العامة",
+            "kind": "select-multi",
+            "source": "publicAdmins"
+          },
+          {
+            "name": "subAdminIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "الإدارة الفرعية",
+            "kind": "select-multi",
+            "source": "subAdmins"
+          },
+          {
+            "name": "commercialSectorIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "القطاع التجاري (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "commercialSectors"
+          },
+          {
+            "name": "purposesOfUseIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "غرض الاستخدام (كبار المشتركين)",
+            "kind": "select-multi",
+            "source": "purposesOfUses"
+          },
+          {
+            "name": "regionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "المنطقة",
+            "kind": "select-multi",
+            "source": "regions"
+          },
+          {
+            "name": "engineerCode",
+            "defaultValue": "",
+            "required": false,
+            "label": "كود الهندسة",
+            "kind": "text"
+          },
+          {
+            "name": "accountRefrence",
+            "defaultValue": "",
+            "required": false,
+            "label": "المرجع الحسابي / رقم الحساب",
+            "kind": "text"
+          },
+          {
+            "name": "SubscriptionTypesIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع الاشتراك",
+            "kind": "select-multi",
+            "source": "subscriptionTypes"
+          },
+          {
+            "name": "activityIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "النشاط",
+            "kind": "select-multi",
+            "source": "activities"
+          },
+          {
+            "name": "placeDescriptionIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "وصف المكان",
+            "kind": "select-multi",
+            "source": "placeDescriptions"
+          },
+          {
+            "name": "meterCompanyIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "شركة العداد",
+            "kind": "select-multi",
+            "source": "meterCompanies"
+          },
+          {
+            "name": "meterIds",
+            "defaultValue": null,
+            "required": false,
+            "label": "نوع / موديل العداد",
+            "kind": "select-multi",
+            "source": "meters"
+          },
+          {
             "name": "customerNumber",
             "defaultValue": "",
             "required": false,
@@ -7366,27 +8193,34 @@
             "kind": "text"
           },
           {
-            "name": "regionCode",
-            "defaultValue": null,
+            "name": "meterNumber",
+            "defaultValue": "",
             "required": false,
-            "label": "كود المنطقة",
+            "label": "رقم العداد",
             "kind": "text"
           },
           {
-            "name": "customerType",
-            "defaultValue": null,
+            "name": "customerName",
+            "defaultValue": "",
             "required": false,
-            "label": "نوع العميل",
-            "kind": "select-single",
-            "source": "customerTypes"
+            "label": "اسم المشترك",
+            "kind": "text"
           },
           {
-            "name": "activityId",
+            "name": "reChargeCenters",
             "defaultValue": null,
             "required": false,
-            "label": "النشاط",
+            "label": "مركز الشحن",
+            "kind": "select-multi",
+            "source": "rechargeCentersByAdmin"
+          },
+          {
+            "name": "reportType",
+            "defaultValue": 2,
+            "required": false,
+            "label": "نوع التقرير (تفصيلي / إجمالي)",
             "kind": "select-single",
-            "source": "activities"
+            "staticKey": "reportTypes"
           }
         ],
         "staticLists": {}
