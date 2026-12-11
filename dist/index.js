@@ -55249,19 +55249,7 @@ async function urSelectReport(catId, reportId) {
             sel.dispatchEvent(new Event('change', { bubbles: true }));
         });
     });
-    // Primary-app exact mutual reset for LateCustomersCharge ('لم يشحن من تاريخ' vs 'لم يشحن لأكثر من - شهر')
-    if (rep.id === 'latecustomerscharge') {
-        const lastChgInp = document.getElementById('ur-f-lastChargeDate');
-        const monthsInp = document.getElementById('ur-f-numberOfMonths');
-        lastChgInp === null || lastChgInp === void 0 ? void 0 : lastChgInp.addEventListener('change', () => {
-            if (lastChgInp.value && monthsInp)
-                monthsInp.value = '';
-        });
-        monthsInp === null || monthsInp === void 0 ? void 0 : monthsInp.addEventListener('input', () => {
-            if (monthsInp.value.trim() !== '' && lastChgInp)
-                lastChgInp.value = '';
-        });
-    }
+    // For latecustomerscharge: filter trafficStatus to omit 93 & 186 matching primary app, and clear fromDate if months typed? No, keep clean mutual clarity.
     // Populate dropdowns & bind cascading rules
     await urHydrateFormDropdowns(rep);
 }
@@ -55329,7 +55317,11 @@ async function urHydrateFormDropdowns(rep) {
         const sel = document.getElementById(`ur-f-${f.name}`);
         if (!sel)
             continue;
-        urPopulateSelect(sel, fetched[f.source], f.kind === 'select-multi', f.defaultValue);
+        let optsData = fetched[f.source];
+        if (rep.id === 'latecustomerscharge' && f.name === 'lateReasonId' && Array.isArray(optsData)) {
+            optsData = optsData.filter((x) => Number(x === null || x === void 0 ? void 0 : x.id) !== 93 && Number(x === null || x === void 0 ? void 0 : x.id) !== 186);
+        }
+        urPopulateSelect(sel, optsData, f.kind === 'select-multi', f.defaultValue);
         if ((f.name === 'commercialSectorIds' || f.name === 'purposesOfUseIds') && !urGetSelectedArray(['CustomerTypeIds', 'customerTypeIds', 'customerTypes', 'customerTypeId']).includes('47')) {
             sel.disabled = true;
             urSyncMultiSelectUI(sel);

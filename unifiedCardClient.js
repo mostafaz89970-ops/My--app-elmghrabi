@@ -9797,13 +9797,10 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
         const sf = String(payload.structureFilter || '').trim().toLowerCase();
         payload.structureFilter = (sf === 'customer') ? 'customer' : 'charging';
     } else if (report.id === 'latecustomerscharge') {
-        // Match primary portal app-late-customers-charge:
-        // - numberOfMonths & lastChargeDate are mutually exclusive (months wins if lastChargeDate wasn't set)
-        // - lastChargeDate means "لم يشحن من تاريخ" (inclusive end of day -> <= date)
-        if (payload.numberOfMonths !== null && payload.numberOfMonths !== undefined && !filters.lastChargeDate) {
+        if (payload.dailyCode === '') payload.dailyCode = null;
+        if (payload.regionCode === '') payload.regionCode = null;
+        if (payload.numberOfMonths !== null && payload.numberOfMonths !== undefined && String(filters.numberOfMonths ?? '').trim() !== '') {
             payload.lastChargeDate = null;
-        } else if (payload.lastChargeDate && typeof payload.lastChargeDate === 'string' && payload.lastChargeDate.endsWith('T00:00:00.000Z')) {
-            payload.lastChargeDate = payload.lastChargeDate.slice(0, 10) + 'T23:59:59.999Z';
         }
     }
 
@@ -9977,6 +9974,165 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
                 }
             } catch (avgErr) {
                 console.warn('AverageConsumption address enrichment fallback notice:', avgErr.message);
+            }
+        }
+
+        // Strict date-range & multi-filter handler for Late Customers Charge ('المشتركين المتأخرين عن الشحن'):
+        // - UI exposes 'من تاريخ' (fromDate) and 'إلى تاريخ' (toDate) + 'لم يشحن لأكثر من (عدد الشهور)' + all 25+ filters.
+        // - When 'numberOfMonths' is entered, lastChargeDate MUST be null so upstream filters strictly by months.
+        // - When 'fromDate' is entered, upstream fetches rows up to 'toDate' (via lastChargeDate, with fromDate/toDate cleared upstream
+        //   so upstream doesn't treat them as contract dates), then strictly keeps rows whose 'تاريخ اخر شحنة' falls within [fromDate..toDate]
+        //   (and >= numberOfMonths if also specified), and recalculates 'الاجمالي' for both Excel & PDF.
+        if (report.id === 'latecustomerscharge' && (exportType === 1 || exportType === 2)) {
+            const rawFromYmd = parseArabicYmdToInt(filters.fromDate);
+            const rawToYmd = parseArabicYmdToInt(filters.toDate);
+            const rawLastYmd = parseArabicYmdToInt(filters.lastChargeDate);
+            if (rawFromYmd && rawToYmd && rawFromYmd > rawToYmd) {
+                return {
+                    success: false,
+                    statusCode: 400,
+                    validationError: true,
+                    message: 'تاريخ البداية (من تاريخ) يجب أن يكون قبل أو يساوي تاريخ النهاية (إلى تاريخ)'
+                };
+            }
+            const hasMonths = payload.numberOfMonths !== null && payload.numberOfMonths !== undefined && String(filters.numberOfMonths ?? '').trim() !== '';
+            const upperYmd = rawToYmd || rawLastYmd;
+            const ymdToIsoEnd = (ymd) => {
+                if (!ymd) return null;
+                const y = Math.floor(ymd / 10000);
+                const m = String(Math.floor((ymd % 10000) / 100)).padStart(2, '0');
+                const d = String(ymd % 100).padStart(2, '0');
+                return `${y}-${m}-${d}T23:59:59.999Z`;
+            };
+            const ymdToStr = (ymd) => {
+                if (!ymd) return '';
+                const y = Math.floor(ymd / 10000);
+                const m = String(Math.floor((ymd % 10000) / 100)).padStart(2, '0');
+                const d = String(ymd % 100).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            };
+
+            const upstreamPayload = { ...payload, fromDate: null, toDate: null };
+            if (hasMonths) {
+                upstreamPayload.lastChargeDate = null;
+            } else if (upperYmd) {
+                upstreamPayload.lastChargeDate = ymdToIsoEnd(upperYmd);
+            } else {
+                upstreamPayload.lastChargeDate = new Date().toISOString().slice(0, 10) + 'T23:59:59.999Z';
+            }
+
+            const excelEp = (report.excel && report.excel.endpoint) || '/MonitorReports/LateCustomersChargeExcel';
+            const pdfEp = (report.pdf && report.pdf.endpoint) || '/MonitorReports/LateCustomersChargePDF';
+
+            // Fast path when no fromDate window post-filtering is needed
+            if (!rawFromYmd && exportType === 1) {
+                try {
+                    const pdfTimeout = hasMonths ? 20000 : 35000;
+                    const pdfRes = await apiMeedcoReportRequest(pdfEp, 'POST', upstreamPayload, { responseType: 'binary', timeoutMs: pdfTimeout });
+                    if (pdfRes.statusCode === 200 && pdfRes.buffer && isBinaryValid(pdfRes.buffer, 1)) {
+                        return {
+                            success: true,
+                            mode: 'binary',
+                            buffer: pdfRes.buffer,
+                            contentType: 'application/pdf',
+                            filename: `${report.id}.pdf`
+                        };
+                    }
+                } catch (_) {}
+            }
+
+            try {
+                const xlsRes = await apiMeedcoReportRequest(excelEp, 'POST', upstreamPayload, { responseType: 'binary', timeoutMs: 90000 });
+                if (xlsRes.statusCode === 200 && xlsRes.buffer && isBinaryValid(xlsRes.buffer, 2)) {
+                    if (!rawFromYmd && exportType === 2) {
+                        return {
+                            success: true,
+                            mode: 'binary',
+                            buffer: xlsRes.buffer,
+                            contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                            filename: `${report.id}.xlsx`
+                        };
+                    }
+                    const parsed = parseAvgConsumptionXlsx(xlsRes.buffer);
+                    let rows = parsed.rows || [];
+                    if (rows.length > 0 && rawFromYmd) {
+                        const hdr = rows[0] || [];
+                        const findIdx = (pred) => hdr.findIndex(c => pred(String(c?.value || '').trim()));
+                        const lastChgIdx = findIdx(s => s.includes('تاريخ اخر شحنة') || s.includes('اخر شحنة') || s.includes('آخر شحنة'));
+                        const monthsIdx = findIdx(s => s.includes('عدد الشهور') || s.includes('لم شحن لاكثر من'));
+                        const lastAmtIdx = findIdx(s => s.includes('قيمة اخر شحنة') || s.includes('قيمة آخر شحنة'));
+                        const isTotalRow = (r) => r.some(c => /^الاجمالي$|^الإجمالي$|^إلاجمالي$|^المجموع$/i.test(String(c?.value || '').trim()));
+
+                        const filteredData = [];
+                        let sumLastAmt = 0;
+                        const minMonths = hasMonths ? Number(payload.numberOfMonths) : null;
+                        for (let i = 1; i < rows.length; i++) {
+                            const r = rows[i];
+                            if (!Array.isArray(r) || r.length === 0) continue;
+                            if (isTotalRow(r)) continue;
+                            const rawDateCell = lastChgIdx >= 0 ? r[lastChgIdx]?.value : '';
+                            const rowYmd = parseArabicYmdToInt(rawDateCell);
+                            if (rowYmd === null) continue;
+                            if (rowYmd < rawFromYmd) continue;
+                            if (upperYmd && rowYmd > upperYmd) continue;
+                            if (minMonths !== null && Number.isFinite(minMonths) && monthsIdx >= 0) {
+                                const rowM = Number(String(r[monthsIdx]?.value ?? '').trim());
+                                if (Number.isFinite(rowM) && rowM < minMonths) continue;
+                            }
+                            const cleanRow = hdr.map((_, ci) => {
+                                const cell = r[ci] || { value: '', isNum: false };
+                                const v = typeof cell.value === 'string' ? cell.value.trim() : cell.value;
+                                return { value: v, isNum: cell.isNum };
+                            });
+                            if (lastAmtIdx >= 0) {
+                                const numAmt = Number(String(cleanRow[lastAmtIdx]?.value ?? '').replace(/,/g, ''));
+                                if (Number.isFinite(numAmt)) sumLastAmt += numAmt;
+                            }
+                            filteredData.push(cleanRow);
+                        }
+
+                        const totalRow = hdr.map((_, ci) => {
+                            if (ci === 0) return { value: 'الاجمالي', isNum: false };
+                            if (ci === lastAmtIdx) return { value: Number(sumLastAmt.toFixed(2)), isNum: true };
+                            return { value: '', isNum: false };
+                        });
+                        rows = [hdr.map(h => ({ value: String(h?.value || '').trim(), isNum: false })), ...filteredData, totalRow];
+                    }
+
+                    if (exportType === 2) {
+                        const outBuf = buildAvgConsumptionXlsx({ headerRowIdx: 0, rows });
+                        return {
+                            success: true,
+                            mode: 'binary',
+                            buffer: outBuf,
+                            contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                            filename: `${report.id}.xlsx`
+                        };
+                    }
+                    if (exportType === 1) {
+                        const html = buildLateCustomersHtml(rows, payload, {
+                            fromStr: ymdToStr(rawFromYmd),
+                            toStr: ymdToStr(upperYmd)
+                        });
+                        const pdfBuf = await renderHtmlToPdfBuffer(html);
+                        return {
+                            success: true,
+                            mode: 'binary',
+                            buffer: pdfBuf,
+                            contentType: 'application/pdf',
+                            filename: `${report.id}.pdf`
+                        };
+                    }
+                } else if (xlsRes.statusCode === 400 && xlsRes.buffer) {
+                    return {
+                        success: false,
+                        statusCode: 400,
+                        validationError: true,
+                        message: parseJsonBufferError(xlsRes.buffer, 'بيانات الفلتر غير مكتملة')
+                    };
+                }
+            } catch (lateErr) {
+                console.warn('LateCustomersCharge strict filter notice:', lateErr.message);
             }
         }
 

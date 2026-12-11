@@ -12197,7 +12197,7 @@
             "name": "numberOfMonths",
             "defaultValue": null,
             "required": false,
-            "label": "لم يشحن لأكثر من - شهر",
+            "label": "لم يشحن لأكثر من (عدد الشهور)",
             "kind": "number"
           },
           {
@@ -12213,20 +12213,23 @@
             "required": false,
             "label": "حالة العميل",
             "kind": "select-single",
-            "source": "customerUnitStates"
-          },
-          {
-            "name": "lastChargeDate",
-            "defaultValue": "__TODAY_UTC__",
-            "required": false,
-            "label": "لم يشحن من تاريخ",
-            "kind": "date"
+            "source": "static",
+            "options": [
+              { "id": 1, "name": "متعاقد" },
+              { "id": 2, "name": "نشط" },
+              { "id": 3, "name": "عداد مسروق" },
+              { "id": 4, "name": "موقوف من الشحن" },
+              { "id": 5, "name": "موقوف" },
+              { "id": 6, "name": "اشتراك منتهي" },
+              { "id": 7, "name": "إعادة" },
+              { "id": 8, "name": "استخدام شحنة مبدئية" }
+            ]
           },
           {
             "name": "lateReasonId",
             "defaultValue": null,
             "required": false,
-            "label": "سبب تأخير الشحن",
+            "label": "سبب التأخير",
             "kind": "select-single",
             "source": "trafficStatus"
           },
@@ -12241,14 +12244,14 @@
             "name": "fromDate",
             "defaultValue": null,
             "required": false,
-            "label": "تاريخ التعاقد",
+            "label": "من تاريخ",
             "kind": "date"
           },
           {
             "name": "toDate",
             "defaultValue": "__TODAY_UTC__",
             "required": false,
-            "label": "إلى تاريخ التعاقد",
+            "label": "إلى تاريخ",
             "kind": "date"
           },
           {
