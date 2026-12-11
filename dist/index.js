@@ -2420,8 +2420,13 @@ const applyLogoSize = (size) => {
 
  */
 const updateUI = () => {
+    var _a, _b;
     if (loggedInUser) {
         updateAdminScopeUI();
+        try {
+            (_b = (_a = window).__refreshMeedcoGatewayRoleUI) === null || _b === void 0 ? void 0 : _b.call(_a);
+        }
+        catch (_) { }
         // App container elements
         document.getElementById('sidebar-user-name').textContent = loggedInUser.fullName;
         const hInfo = getDynamicReceiptHeader();
@@ -3013,7 +3018,7 @@ function getSectionIcon(targetId) {
     return '⚡';
 }
 const handleLogin = async (event) => {
-    var _a, _b, _c;
+    var _a, _b, _c, _d, _e;
     event.preventDefault();
     const form = event.target;
     const usernameSelect = form.elements.namedItem('username');
@@ -3136,6 +3141,10 @@ const handleLogin = async (event) => {
     }
     else {
         loggedInUser = null;
+        try {
+            (_e = (_d = window).__refreshMeedcoGatewayRoleUI) === null || _e === void 0 ? void 0 : _e.call(_d);
+        }
+        catch (_) { }
         if (errorElement) {
             errorElement.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
             errorElement.classList.remove('hidden');
@@ -3148,7 +3157,12 @@ const handleLogin = async (event) => {
  * Handles the logout process.
  */
 const handleLogout = () => {
+    var _a, _b;
     loggedInUser = null;
+    try {
+        (_b = (_a = window).__refreshMeedcoGatewayRoleUI) === null || _b === void 0 ? void 0 : _b.call(_a);
+    }
+    catch (_) { }
     localStorage.removeItem('currentUser');
     localStorage.removeItem('lastActiveSection');
     // تنظيف جميع الأقسام النشطة عند الخروج
@@ -9511,7 +9525,7 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
                 const detailsText = relevantWarnings.map((item) => `${esc(item.source === 'MEEDCO' ? 'المنظومة الموحدة' : item.source)}: ${esc(item.message)}`).join(' | ');
                 const needsMeedcoLogin = relevantWarnings.some((w) => w.source === 'MEEDCO' && /كلمة المرور|جلسة|تسجيل الدخول|401/.test(String(w.message || '')));
                 renderSpStatusAlert('warning', `<span>⚠️ <strong>تنبيه جلب البيانات:</strong> ${detailsText}</span>` +
-                    (needsMeedcoLogin
+                    (needsMeedcoLogin && isSystemAdmin()
                         ? `<button type="button" id="btn-sp-open-meedco-login" style="background:#0284c7;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:800;font-size:0.78rem;cursor:pointer;">🔐 تسجيل الدخول للمنظومة</button>`
                         : ''));
                 (_c = document.getElementById('btn-sp-open-meedco-login')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
@@ -50860,7 +50874,7 @@ const printPermissionsAuditReport = () => {
     }, 400);
 };
 const initTechniciansSectionListeners = () => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8;
     // Tab Switching
     document.querySelectorAll('.tab-btn-tech').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -50957,17 +50971,22 @@ const initTechniciansSectionListeners = () => {
     });
     // MEEDCO Live Sync, Gateway Account Switch & Excel Export
     (_g = document.getElementById('btn-sync-tech-meedco')) === null || _g === void 0 ? void 0 : _g.addEventListener('click', () => syncStaffAndRolesFromMeedco(true));
-    (_h = document.getElementById('btn-tech-switch-admin-gw')) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => {
+    const switchAdminBtn = document.getElementById('btn-tech-switch-admin-gw');
+    if (switchAdminBtn)
+        switchAdminBtn.style.display = isSystemAdmin() ? '' : 'none';
+    switchAdminBtn === null || switchAdminBtn === void 0 ? void 0 : switchAdminBtn.addEventListener('click', () => {
         var _a;
+        if (!isSystemAdmin())
+            return;
         (_a = document.getElementById('btn-meedco-gateway')) === null || _a === void 0 ? void 0 : _a.click();
     });
-    (_j = document.getElementById('btn-export-tech-excel')) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => exportStaffExcel());
+    (_h = document.getElementById('btn-export-tech-excel')) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => exportStaffExcel());
     // Modal Staff Dynamic Hierarchy & Checkboxes
-    (_k = document.getElementById('tech-staff-sector-select')) === null || _k === void 0 ? void 0 : _k.addEventListener('change', async (e) => {
+    (_j = document.getElementById('tech-staff-sector-select')) === null || _j === void 0 ? void 0 : _j.addEventListener('change', async (e) => {
         const sectorId = e.currentTarget.value;
         await setSelectAndCascade(sectorId, '', '', false);
     });
-    (_l = document.getElementById('tech-staff-pubadmin-select')) === null || _l === void 0 ? void 0 : _l.addEventListener('change', async (e) => {
+    (_k = document.getElementById('tech-staff-pubadmin-select')) === null || _k === void 0 ? void 0 : _k.addEventListener('change', async (e) => {
         var _a, _b, _c;
         const pubSel = e.currentTarget;
         const pubId = pubSel.value;
@@ -50984,7 +51003,7 @@ const initTechniciansSectionListeners = () => {
             syncHierarchySelectOptions(document.getElementById('tech-staff-subadmin-select'), [], 'اختر الإدارة الفرعية...');
         }
     });
-    (_m = document.getElementById('tech-staff-subadmin-select')) === null || _m === void 0 ? void 0 : _m.addEventListener('change', (e) => {
+    (_l = document.getElementById('tech-staff-subadmin-select')) === null || _l === void 0 ? void 0 : _l.addEventListener('change', (e) => {
         var _a, _b;
         const subSel = e.currentTarget;
         const subName = ((_b = (_a = subSel.selectedOptions) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.getAttribute('data-name')) || '';
@@ -50992,10 +51011,10 @@ const initTechniciansSectionListeners = () => {
         if (subInp && subName)
             subInp.value = subName;
     });
-    (_o = document.getElementById('tech-staff-is-company')) === null || _o === void 0 ? void 0 : _o.addEventListener('change', () => updateStaffModalDynamicFields());
-    (_p = document.getElementById('tech-staff-monitor-flag')) === null || _p === void 0 ? void 0 : _p.addEventListener('change', () => updateStaffModalDynamicFields());
+    (_m = document.getElementById('tech-staff-is-company')) === null || _m === void 0 ? void 0 : _m.addEventListener('change', () => updateStaffModalDynamicFields());
+    (_o = document.getElementById('tech-staff-monitor-flag')) === null || _o === void 0 ? void 0 : _o.addEventListener('change', () => updateStaffModalDynamicFields());
     // Open / Close Staff Modal
-    (_q = document.getElementById('btn-open-tech-staff-modal')) === null || _q === void 0 ? void 0 : _q.addEventListener('click', () => openAddStaffModal());
+    (_p = document.getElementById('btn-open-tech-staff-modal')) === null || _p === void 0 ? void 0 : _p.addEventListener('click', () => openAddStaffModal());
     ['btn-close-tech-staff-modal', 'btn-cancel-tech-staff'].forEach(id => {
         var _a;
         (_a = document.getElementById(id)) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => {
@@ -51005,7 +51024,7 @@ const initTechniciansSectionListeners = () => {
         });
     });
     // Save Staff Form
-    (_r = document.getElementById('tech-staff-form')) === null || _r === void 0 ? void 0 : _r.addEventListener('submit', async (e) => {
+    (_q = document.getElementById('tech-staff-form')) === null || _q === void 0 ? void 0 : _q.addEventListener('submit', async (e) => {
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1;
         e.preventDefault();
         const editId = ((_a = document.getElementById('tech-staff-edit-id')) === null || _a === void 0 ? void 0 : _a.value) || '';
@@ -51174,8 +51193,8 @@ const initTechniciansSectionListeners = () => {
         populateStaffRoleDropdowns();
     });
     // Open / Close Role Modal
-    (_s = document.getElementById('btn-open-tech-role-modal')) === null || _s === void 0 ? void 0 : _s.addEventListener('click', () => openAddRoleModal());
-    (_t = document.getElementById('btn-quick-add-role')) === null || _t === void 0 ? void 0 : _t.addEventListener('click', () => openAddRoleModal());
+    (_r = document.getElementById('btn-open-tech-role-modal')) === null || _r === void 0 ? void 0 : _r.addEventListener('click', () => openAddRoleModal());
+    (_s = document.getElementById('btn-quick-add-role')) === null || _s === void 0 ? void 0 : _s.addEventListener('click', () => openAddRoleModal());
     ['btn-close-tech-role-modal', 'btn-cancel-tech-role'].forEach(id => {
         var _a;
         (_a = document.getElementById(id)) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => {
@@ -51185,7 +51204,7 @@ const initTechniciansSectionListeners = () => {
         });
     });
     // Save Add / Edit Role
-    (_u = document.getElementById('tech-role-form')) === null || _u === void 0 ? void 0 : _u.addEventListener('submit', async (e) => {
+    (_t = document.getElementById('tech-role-form')) === null || _t === void 0 ? void 0 : _t.addEventListener('submit', async (e) => {
         var _a, _b, _c, _d, _e, _f, _g;
         e.preventDefault();
         const editRoleId = ((_a = document.getElementById('tech-role-edit-id')) === null || _a === void 0 ? void 0 : _a.value) || '';
@@ -51270,18 +51289,18 @@ const initTechniciansSectionListeners = () => {
             m.style.display = 'none';
     });
     // Search inside Role Permissions Tree
-    (_v = document.getElementById('tech-perms-search-input')) === null || _v === void 0 ? void 0 : _v.addEventListener('input', () => {
+    (_u = document.getElementById('tech-perms-search-input')) === null || _u === void 0 ? void 0 : _u.addEventListener('input', () => {
         renderPermissionsTreeForActiveRole(false);
     });
     // Select All / Deselect All Role Permissions
-    (_w = document.getElementById('btn-select-all-tech-perms')) === null || _w === void 0 ? void 0 : _w.addEventListener('click', () => {
+    (_v = document.getElementById('btn-select-all-tech-perms')) === null || _v === void 0 ? void 0 : _v.addEventListener('click', () => {
         document.querySelectorAll('.cb-tech-perm-item').forEach(cb => {
             cb.checked = true;
             activeRoleDraftPermsSet.add(cb.value);
         });
         updateRolePermsCounterAndCatStates();
     });
-    (_x = document.getElementById('btn-deselect-all-tech-perms')) === null || _x === void 0 ? void 0 : _x.addEventListener('click', () => {
+    (_w = document.getElementById('btn-deselect-all-tech-perms')) === null || _w === void 0 ? void 0 : _w.addEventListener('click', () => {
         document.querySelectorAll('.cb-tech-perm-item').forEach(cb => {
             cb.checked = false;
             activeRoleDraftPermsSet.delete(cb.value);
@@ -51289,7 +51308,7 @@ const initTechniciansSectionListeners = () => {
         updateRolePermsCounterAndCatStates();
     });
     // Save Role Permissions
-    (_y = document.getElementById('btn-save-role-perms')) === null || _y === void 0 ? void 0 : _y.addEventListener('click', async () => {
+    (_x = document.getElementById('btn-save-role-perms')) === null || _x === void 0 ? void 0 : _x.addEventListener('click', async () => {
         const role = meedcoRolesList.find(r => r.id === activeSelectedRoleId);
         if (!role)
             return;
@@ -51324,9 +51343,9 @@ const initTechniciansSectionListeners = () => {
             showToast(`تم حفظ صلاحيات الدور "${role.nameAr}" بنجاح! (${selectedPerms.length} صلاحية)${out.remoteMsg}`, 'success');
     });
     // User Direct Perms Search, Granted Only Filter, Select All, Close & Save
-    (_z = document.getElementById('tech-user-perms-search')) === null || _z === void 0 ? void 0 : _z.addEventListener('input', () => renderUserDirectPermsTree());
-    (_0 = document.getElementById('tech-user-perms-granted-only')) === null || _0 === void 0 ? void 0 : _0.addEventListener('change', () => renderUserDirectPermsTree());
-    (_1 = document.getElementById('btn-user-perms-open-assign-roles')) === null || _1 === void 0 ? void 0 : _1.addEventListener('click', () => {
+    (_y = document.getElementById('tech-user-perms-search')) === null || _y === void 0 ? void 0 : _y.addEventListener('input', () => renderUserDirectPermsTree());
+    (_z = document.getElementById('tech-user-perms-granted-only')) === null || _z === void 0 ? void 0 : _z.addEventListener('change', () => renderUserDirectPermsTree());
+    (_0 = document.getElementById('btn-user-perms-open-assign-roles')) === null || _0 === void 0 ? void 0 : _0.addEventListener('click', () => {
         if (!activeEditingUserPermsId)
             return;
         const uid = activeEditingUserPermsId;
@@ -51335,7 +51354,7 @@ const initTechniciansSectionListeners = () => {
             m.style.display = 'none';
         openAssignRolesModal(uid);
     });
-    (_2 = document.getElementById('btn-user-select-all-perms')) === null || _2 === void 0 ? void 0 : _2.addEventListener('click', () => {
+    (_1 = document.getElementById('btn-user-select-all-perms')) === null || _1 === void 0 ? void 0 : _1.addEventListener('click', () => {
         document.querySelectorAll('.cb-user-direct-perm').forEach(cb => {
             cb.checked = true;
             activeUserDirectPermsSet.add(cb.value);
@@ -51344,7 +51363,7 @@ const initTechniciansSectionListeners = () => {
         if (badge)
             badge.textContent = `${activeUserDirectPermsSet.size} صلاحية مفعلة`;
     });
-    (_3 = document.getElementById('btn-user-deselect-all-perms')) === null || _3 === void 0 ? void 0 : _3.addEventListener('click', () => {
+    (_2 = document.getElementById('btn-user-deselect-all-perms')) === null || _2 === void 0 ? void 0 : _2.addEventListener('click', () => {
         document.querySelectorAll('.cb-user-direct-perm').forEach(cb => {
             cb.checked = false;
             activeUserDirectPermsSet.delete(cb.value);
@@ -51361,7 +51380,7 @@ const initTechniciansSectionListeners = () => {
                 m.style.display = 'none';
         });
     });
-    (_4 = document.getElementById('btn-save-user-direct-perms')) === null || _4 === void 0 ? void 0 : _4.addEventListener('click', async () => {
+    (_3 = document.getElementById('btn-save-user-direct-perms')) === null || _3 === void 0 ? void 0 : _3.addEventListener('click', async () => {
         var _a;
         if (!activeEditingUserPermsId)
             return;
@@ -51420,7 +51439,7 @@ const initTechniciansSectionListeners = () => {
                 m.style.display = 'none';
         });
     });
-    (_5 = document.getElementById('btn-save-assign-roles')) === null || _5 === void 0 ? void 0 : _5.addEventListener('click', async () => {
+    (_4 = document.getElementById('btn-save-assign-roles')) === null || _4 === void 0 ? void 0 : _4.addEventListener('click', async () => {
         var _a;
         const userId = ((_a = document.getElementById('assign-roles-user-id')) === null || _a === void 0 ? void 0 : _a.value) || '';
         const staff = meedcoStaffList.find(s => s.id === userId);
@@ -51472,7 +51491,7 @@ const initTechniciansSectionListeners = () => {
                 m.style.display = 'none';
         });
     });
-    (_6 = document.getElementById('btn-save-tech-cp')) === null || _6 === void 0 ? void 0 : _6.addEventListener('click', async () => {
+    (_5 = document.getElementById('btn-save-tech-cp')) === null || _5 === void 0 ? void 0 : _5.addEventListener('click', async () => {
         var _a, _b, _c, _d;
         const userId = ((_a = document.getElementById('cp-user-id')) === null || _a === void 0 ? void 0 : _a.value) || '';
         const oldPassword = ((_b = document.getElementById('cp-old-password')) === null || _b === void 0 ? void 0 : _b.value) || '';
@@ -51522,7 +51541,7 @@ const initTechniciansSectionListeners = () => {
                 m.style.display = 'none';
         });
     });
-    (_7 = document.getElementById('btn-save-tech-ll')) === null || _7 === void 0 ? void 0 : _7.addEventListener('click', async () => {
+    (_6 = document.getElementById('btn-save-tech-ll')) === null || _6 === void 0 ? void 0 : _6.addEventListener('click', async () => {
         var _a, _b, _c;
         const userId = ((_a = document.getElementById('ll-user-id')) === null || _a === void 0 ? void 0 : _a.value) || '';
         const logLevel = Number((_c = (_b = document.getElementById('ll-select')) === null || _b === void 0 ? void 0 : _b.value) !== null && _c !== void 0 ? _c : 2);
@@ -51556,8 +51575,8 @@ const initTechniciansSectionListeners = () => {
             showToast(`تم تحديث مستوى السجل إلى ${lvlName} بنجاح${out.remoteMsg}!`, 'success');
     });
     // Print Audit Reports
-    (_8 = document.getElementById('btn-print-tech-audit-report')) === null || _8 === void 0 ? void 0 : _8.addEventListener('click', () => printPermissionsAuditReport());
-    (_9 = document.getElementById('btn-print-audit-table')) === null || _9 === void 0 ? void 0 : _9.addEventListener('click', () => printPermissionsAuditReport());
+    (_7 = document.getElementById('btn-print-tech-audit-report')) === null || _7 === void 0 ? void 0 : _7.addEventListener('click', () => printPermissionsAuditReport());
+    (_8 = document.getElementById('btn-print-audit-table')) === null || _8 === void 0 ? void 0 : _8.addEventListener('click', () => printPermissionsAuditReport());
 };
 // ============================================================================
 // المنظومة الموحدة Direct Live Gateway - تشغيل المنظومة وجلب البيانات فعلياً دون فتح المتصفح
@@ -51586,7 +51605,17 @@ function initMeedcoGateway() {
     const connectTokenBtn = document.getElementById('btn-meedco-connect-token');
     const currentInfoBox = document.getElementById('meedco-gw-current-info');
     const disconnectBrowserBtn = document.getElementById('btn-meedco-disconnect-browser');
+    let lastGatewayStatus = null;
     const updateStatusUI = (st) => {
+        lastGatewayStatus = st;
+        const adminAllowed = isSystemAdmin();
+        const switchAdminBtn = document.getElementById('btn-tech-switch-admin-gw');
+        if (switchAdminBtn)
+            switchAdminBtn.style.display = adminAllowed ? '' : 'none';
+        if (!adminAllowed && modal && modal.style.display === 'flex') {
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
         if (standaloneCheckbox && (st === null || st === void 0 ? void 0 : st.config) && typeof st.config.standaloneOnly === 'boolean') {
             standaloneCheckbox.checked = st.config.standaloneOnly;
         }
@@ -51610,31 +51639,47 @@ function initMeedcoGateway() {
                 dot.style.background = '#10b981';
             if (statusText) {
                 const roleSuffix = st.role ? ` [${st.role}]` : '';
-                statusText.textContent = `المنظومة المركزية: متصل (${st.user || 'نشط'}${roleSuffix})`;
+                statusText.textContent = adminAllowed
+                    ? `المنظومة المركزية: متصل (${st.user || 'نشط'}${roleSuffix})`
+                    : 'المنظومة المركزية: متصل';
             }
             if (btn) {
                 btn.style.borderColor = '#10b981';
                 btn.style.background = '#ecfdf5';
                 btn.style.color = '#065f46';
-                btn.title = `متصل بالمنظومة المركزية - المشغل: ${st.user} (${st.rechargeCenterName || ''})`;
+                btn.style.cursor = adminAllowed ? 'pointer' : 'default';
+                btn.setAttribute('aria-disabled', adminAllowed ? 'false' : 'true');
+                btn.title = adminAllowed
+                    ? `متصل بالمنظومة المركزية - المشغل: ${st.user} (${st.rechargeCenterName || ''})`
+                    : 'حالة الاتصال بالمنظومة المركزية: متصل';
             }
         }
         else {
             if (dot)
                 dot.style.background = '#ef4444';
-            if (statusText)
-                statusText.textContent = (st && st.sessionError)
-                    ? 'المنظومة المركزية: يلزم إعادة الدخول (اضغط للربط)'
-                    : 'المنظومة المركزية: غير متصل (اضغط للربط)';
+            if (statusText) {
+                statusText.textContent = adminAllowed
+                    ? ((st && st.sessionError)
+                        ? 'المنظومة المركزية: يلزم إعادة الدخول (اضغط للربط)'
+                        : 'المنظومة المركزية: غير متصل (اضغط للربط)')
+                    : 'المنظومة المركزية: غير متصل';
+            }
             if (btn) {
                 btn.style.borderColor = '#ef4444';
                 btn.style.background = '#fef2f2';
                 btn.style.color = '#991b1b';
-                btn.title = (st && st.sessionError)
-                    ? st.sessionError
-                    : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية';
+                btn.style.cursor = adminAllowed ? 'pointer' : 'default';
+                btn.setAttribute('aria-disabled', adminAllowed ? 'false' : 'true');
+                btn.title = adminAllowed
+                    ? ((st && st.sessionError)
+                        ? st.sessionError
+                        : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية')
+                    : 'حالة الاتصال بالمنظومة المركزية: غير متصل';
             }
         }
+    };
+    window.__refreshMeedcoGatewayRoleUI = () => {
+        updateStatusUI(lastGatewayStatus);
     };
     const fetchStatus = async () => {
         try {
@@ -51761,6 +51806,8 @@ function initMeedcoGateway() {
             loadSubsAndCenters(publicAdminSelect.value);
     });
     const openModal = () => {
+        if (!isSystemAdmin())
+            return;
         if (alertBox)
             alertBox.style.display = 'none';
         if (modal) {

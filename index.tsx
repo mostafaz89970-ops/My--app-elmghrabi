@@ -4456,6 +4456,8 @@ const updateUI = () => {
 
         updateAdminScopeUI();
 
+        try { (window as any).__refreshMeedcoGatewayRoleUI?.(); } catch (_) {}
+
         // App container elements
 
         document.getElementById('sidebar-user-name')!.textContent = loggedInUser.fullName;
@@ -5534,6 +5536,7 @@ const handleLogin = async (event: Event) => {
 
     } else {
         loggedInUser = null;
+    try { (window as any).__refreshMeedcoGatewayRoleUI?.(); } catch (_) {}
         if (errorElement) {
             errorElement.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
             errorElement.classList.remove('hidden');
@@ -5548,6 +5551,7 @@ const handleLogin = async (event: Event) => {
  */
 const handleLogout = () => {
     loggedInUser = null;
+    try { (window as any).__refreshMeedcoGatewayRoleUI?.(); } catch (_) {}
     localStorage.removeItem('currentUser');
     localStorage.removeItem('lastActiveSection');
     // تنظيف جميع الأقسام النشطة عند الخروج
@@ -14214,7 +14218,7 @@ const handlePrintJudicialControlDetails = () => {
                     renderSpStatusAlert(
                         'warning',
                         `<span>⚠️ <strong>تنبيه جلب البيانات:</strong> ${detailsText}</span>` +
-                        (needsMeedcoLogin
+                        (needsMeedcoLogin && isSystemAdmin()
                             ? `<button type="button" id="btn-sp-open-meedco-login" style="background:#0284c7;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:800;font-size:0.78rem;cursor:pointer;">🔐 تسجيل الدخول للمنظومة</button>`
                             : '')
                     );
@@ -77130,7 +77134,10 @@ if (document.readyState === 'loading') {
 
         // MEEDCO Live Sync, Gateway Account Switch & Excel Export
         document.getElementById('btn-sync-tech-meedco')?.addEventListener('click', () => syncStaffAndRolesFromMeedco(true));
-        document.getElementById('btn-tech-switch-admin-gw')?.addEventListener('click', () => {
+        const switchAdminBtn = document.getElementById('btn-tech-switch-admin-gw');
+        if (switchAdminBtn) switchAdminBtn.style.display = isSystemAdmin() ? '' : 'none';
+        switchAdminBtn?.addEventListener('click', () => {
+            if (!isSystemAdmin()) return;
             document.getElementById('btn-meedco-gateway')?.click();
         });
         document.getElementById('btn-export-tech-excel')?.addEventListener('click', () => exportStaffExcel());
@@ -77788,7 +77795,19 @@ function initMeedcoGateway() {
 
 
 
+    let lastGatewayStatus: any = null;
+
     const updateStatusUI = (st: any) => {
+        lastGatewayStatus = st;
+        const adminAllowed = isSystemAdmin();
+        const switchAdminBtn = document.getElementById('btn-tech-switch-admin-gw');
+        if (switchAdminBtn) switchAdminBtn.style.display = adminAllowed ? '' : 'none';
+
+        if (!adminAllowed && modal && modal.style.display === 'flex') {
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
+
         if (standaloneCheckbox && st?.config && typeof st.config.standaloneOnly === 'boolean') {
             standaloneCheckbox.checked = st.config.standaloneOnly;
         }
@@ -77813,7 +77832,9 @@ function initMeedcoGateway() {
 
             if (statusText) {
                 const roleSuffix = st.role ? ` [${st.role}]` : '';
-                statusText.textContent = `المنظومة المركزية: متصل (${st.user || 'نشط'}${roleSuffix})`;
+                statusText.textContent = adminAllowed
+                    ? `المنظومة المركزية: متصل (${st.user || 'نشط'}${roleSuffix})`
+                    : 'المنظومة المركزية: متصل';
             }
 
             if (btn) {
@@ -77824,7 +77845,13 @@ function initMeedcoGateway() {
 
                 btn.style.color = '#065f46';
 
-                btn.title = `متصل بالمنظومة المركزية - المشغل: ${st.user} (${st.rechargeCenterName || ''})`;
+                btn.style.cursor = adminAllowed ? 'pointer' : 'default';
+
+                btn.setAttribute('aria-disabled', adminAllowed ? 'false' : 'true');
+
+                btn.title = adminAllowed
+                    ? `متصل بالمنظومة المركزية - المشغل: ${st.user} (${st.rechargeCenterName || ''})`
+                    : 'حالة الاتصال بالمنظومة المركزية: متصل';
 
             }
 
@@ -77832,9 +77859,13 @@ function initMeedcoGateway() {
 
             if (dot) dot.style.background = '#ef4444';
 
-            if (statusText) statusText.textContent = (st && st.sessionError)
-                ? 'المنظومة المركزية: يلزم إعادة الدخول (اضغط للربط)'
-                : 'المنظومة المركزية: غير متصل (اضغط للربط)';
+            if (statusText) {
+                statusText.textContent = adminAllowed
+                    ? ((st && st.sessionError)
+                        ? 'المنظومة المركزية: يلزم إعادة الدخول (اضغط للربط)'
+                        : 'المنظومة المركزية: غير متصل (اضغط للربط)')
+                    : 'المنظومة المركزية: غير متصل';
+            }
 
             if (btn) {
 
@@ -77844,14 +77875,24 @@ function initMeedcoGateway() {
 
                 btn.style.color = '#991b1b';
 
-                btn.title = (st && st.sessionError)
-                    ? st.sessionError
-                    : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية';
+                btn.style.cursor = adminAllowed ? 'pointer' : 'default';
+
+                btn.setAttribute('aria-disabled', adminAllowed ? 'false' : 'true');
+
+                btn.title = adminAllowed
+                    ? ((st && st.sessionError)
+                        ? st.sessionError
+                        : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية')
+                    : 'حالة الاتصال بالمنظومة المركزية: غير متصل';
 
             }
 
         }
 
+    };
+
+    (window as any).__refreshMeedcoGatewayRoleUI = () => {
+        updateStatusUI(lastGatewayStatus);
     };
 
 
@@ -78078,6 +78119,8 @@ function initMeedcoGateway() {
 
 
     const openModal = () => {
+
+        if (!isSystemAdmin()) return;
 
         if (alertBox) alertBox.style.display = 'none';
 
