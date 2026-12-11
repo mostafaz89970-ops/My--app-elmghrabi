@@ -81204,6 +81204,18 @@ async function urSelectReport(catId: string, reportId: string) {
         });
     });
 
+    // Primary-app exact mutual reset for LateCustomersCharge ('لم يشحن من تاريخ' vs 'لم يشحن لأكثر من - شهر')
+    if (rep.id === 'latecustomerscharge') {
+        const lastChgInp = document.getElementById('ur-f-lastChargeDate') as HTMLInputElement | null;
+        const monthsInp = document.getElementById('ur-f-numberOfMonths') as HTMLInputElement | null;
+        lastChgInp?.addEventListener('change', () => {
+            if (lastChgInp.value && monthsInp) monthsInp.value = '';
+        });
+        monthsInp?.addEventListener('input', () => {
+            if (monthsInp.value.trim() !== '' && lastChgInp) lastChgInp.value = '';
+        });
+    }
+
     // Populate dropdowns & bind cascading rules
     await urHydrateFormDropdowns(rep);
 }

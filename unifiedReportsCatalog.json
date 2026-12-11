@@ -12197,7 +12197,7 @@
             "name": "numberOfMonths",
             "defaultValue": null,
             "required": false,
-            "label": "عدد الشهور",
+            "label": "لم يشحن لأكثر من - شهر",
             "kind": "number"
           },
           {
@@ -12217,16 +12217,16 @@
           },
           {
             "name": "lastChargeDate",
-            "defaultValue": null,
+            "defaultValue": "__TODAY_UTC__",
             "required": false,
-            "label": "لم يشحن من تاريخ (تاريخ واحد اختياري)",
+            "label": "لم يشحن من تاريخ",
             "kind": "date"
           },
           {
             "name": "lateReasonId",
             "defaultValue": null,
             "required": false,
-            "label": "سبب التأخير",
+            "label": "سبب تأخير الشحن",
             "kind": "select-single",
             "source": "trafficStatus"
           },
@@ -12234,21 +12234,21 @@
             "name": "notChargeYet",
             "defaultValue": false,
             "required": false,
-            "label": "لم يشحن بعد",
+            "label": "لم يشحن مطلقاً",
             "kind": "checkbox"
           },
           {
             "name": "fromDate",
             "defaultValue": null,
             "required": false,
-            "label": "من تاريخ (آخر شحنة)",
+            "label": "تاريخ التعاقد",
             "kind": "date"
           },
           {
             "name": "toDate",
             "defaultValue": "__TODAY_UTC__",
             "required": false,
-            "label": "إلى تاريخ (آخر شحنة)",
+            "label": "إلى تاريخ التعاقد",
             "kind": "date"
           },
           {
