@@ -2778,8 +2778,8 @@ function showAppLoading(actionTitle, subtext, icon) {
     const iconEl = document.getElementById('global-loader-center-icon');
     if (actionText)
         actionText.textContent = actionTitle;
-    if (subtextEl && subtext)
-        subtextEl.textContent = subtext;
+    if (subtextEl)
+        subtextEl.textContent = subtext || '';
     if (iconEl && icon)
         iconEl.textContent = icon;
     if (loader) {
@@ -2813,7 +2813,7 @@ async function hideAppLoading(delayMs = 0) {
             doHide();
     });
 }
-async function withAppLoading(actionTitle, operation, subtext = 'تحديث فوري للسحابة وجميع الأجهزة المتصلة ☁️', icon = '⚡') {
+async function withAppLoading(actionTitle, operation, subtext = '', icon = '⚡') {
     var _a, _b;
     showAppLoading(actionTitle, subtext, icon);
     try {
@@ -2830,6 +2830,168 @@ async function withAppLoading(actionTitle, operation, subtext = 'تحديث فو
 window.showAppLoading = showAppLoading;
 window.hideAppLoading = hideAppLoading;
 window.withAppLoading = withAppLoading;
+// =======================================================
+// Global MEEDCO Pulse Overlay for Search & Loading Operations
+// (النبض التوضيحي التلقائي أثناء البحث والتحميل - مطابق للتطبيق الأساسي الموحد)
+// =======================================================
+(() => {
+    if (window.__pulseFetchInstalled || typeof window.fetch !== 'function')
+        return;
+    window.__pulseFetchInstalled = true;
+    const silentPrefixes = [
+        '/api/status',
+        '/api/meedco/status',
+        '/api/maasara/status',
+        '/api/meedco/current-token',
+        '/api/meedco/auto-renew-session',
+        '/api/maasara/sync-customers',
+        '/api/staff/hydration-status',
+        '/api/reports/comprehensive-cache',
+        '/api/customers-dropdown/',
+        '/api/charges/sequence-dropdowns',
+        '/api/charges/sequence-engineering',
+        '/api/reports/complaints-dropdowns',
+        '/api/reports/complaints-cascade',
+        '/api/settings/new-card-price',
+        '/api/debts/types',
+        '/api/debt-types',
+        '/api/meter-types',
+        '/api/control-card-metadata',
+        '/api/meter-companies-with-code'
+    ];
+    const resolvePulseMessage = (pathStr) => {
+        if (/\/(read-control-card|tech-collect-card\/read|customer-card\/read|read-customer-card|read-smart-card|read-card|customer-service\/read-card)\b/.test(pathStr)) {
+            return { msg: 'جاري قراءة الكارت.. برجاء عدم تحريك الكارت أو سحبه قبل انتهاء العملية', immediate: true };
+        }
+        if (/\/(customer-card\/(write|clear|replace|replacement)|write-customer-card|clear-smart-card|issue-replacement|renew-control-card|issue-control-card|clear-control-card|tech-collect-card\/renew|issue-initial-card\/execute)/.test(pathStr)) {
+            return { msg: 'جاري تنفيذ العملية والكتابة على الكارت.. برجاء عدم سحب الكارت', immediate: true };
+        }
+        if (/\/(customer\/search|customer-search|customer-charging\/details|customer-charging-details|customer\/check-status|customer\/details|customer-details|customer\/load-data|customers-inquiry)/.test(pathStr)) {
+            return { msg: 'جاري البحث عن المشترك واستدعاء البيانات من المنظومة...', immediate: false };
+        }
+        if (/\/customer\/account-statement/.test(pathStr)) {
+            return { msg: 'جاري تحميل كشف حساب المشترك من المنظومة...', immediate: false };
+        }
+        if (/\/customer\/(movements|meter-movements|charges-by-year|last-charge)/.test(pathStr)) {
+            return { msg: 'جاري تحميل حركات وسجل شحنات العداد...', immediate: false };
+        }
+        if (/\/customer\/sequence\b|\/customer-sequence\b/.test(pathStr)) {
+            return { msg: 'جاري جلب بيانات تسلسل الشحنات...', immediate: false };
+        }
+        if (/\/customer\/update-sequence|\/customer-sequence\/update/.test(pathStr)) {
+            return { msg: 'جاري حفظ وتحديث تسلسل الشحنات...', immediate: true };
+        }
+        if (/\/(customers|maasara\/customers)/.test(pathStr)) {
+            return { msg: 'جاري تحميل بيانات المشتركين من المنظومة...', immediate: false };
+        }
+        if (/\/debts\/(pay-|delay|create)/.test(pathStr)) {
+            return { msg: 'جاري تنفيذ عملية المديونية بالمنظومة...', immediate: true };
+        }
+        if (/\/(debts|customer-debts)/.test(pathStr)) {
+            return { msg: 'جاري البحث وتحميل بيانات الديون والمديونيات...', immediate: false };
+        }
+        if (/\/charges\/(sequence-report|last-order|correct|rollback|pull|return|cancel)|\/customer\/refund-charge/.test(pathStr)) {
+            return { msg: 'جاري معالجة وتحميل بيانات الشحنات...', immediate: false };
+        }
+        if (/\/customer-service\//.test(pathStr)) {
+            return { msg: 'جاري تحميل بيانات الشحنات المفقودة من المنظومة...', immediate: false };
+        }
+        if (/\/reports\//.test(pathStr)) {
+            return { msg: 'جاري تحميل التقرير من المنظومة...', immediate: false };
+        }
+        if (/\/staff\//.test(pathStr)) {
+            return { msg: 'جاري تحميل بيانات الموظفين والصلاحيات...', immediate: false };
+        }
+        if (/\/customer\/action-/.test(pathStr)) {
+            return { msg: 'جاري تحميل وتنفيذ إجراء المشترك...', immediate: false };
+        }
+        if (/\/(receipt-pdf|movements-pdf|initial-charge-pdf|contract-pdf|exchange-order-pdf|report-pdf)/.test(pathStr)) {
+            return { msg: 'جاري تحميل المستند الرسمي للطباعة...', immediate: false };
+        }
+        return { msg: 'جاري التحميل...', immediate: false };
+    };
+    const origFetch = window.fetch.bind(window);
+    let activeRequests = 0;
+    let showTimer = null;
+    const showOverlay = (msg) => {
+        const appLoader = document.getElementById('global-app-loader');
+        if (appLoader && appLoader.style.display === 'flex')
+            return;
+        const overlay = document.getElementById('meedco-loading-overlay');
+        const msgEl = document.getElementById('meedco-loading-message');
+        if (msgEl && msg)
+            msgEl.textContent = msg;
+        if (overlay) {
+            if (overlay.parentElement !== document.body)
+                document.body.appendChild(overlay);
+            overlay.style.display = 'flex';
+            overlay.style.alignItems = 'center';
+            overlay.style.justifyContent = 'center';
+        }
+    };
+    const hideOverlay = () => {
+        if (window.__manualMeedcoSpinnerActive)
+            return;
+        const overlay = document.getElementById('meedco-loading-overlay');
+        if (overlay)
+            overlay.style.display = 'none';
+    };
+    window.__showFetchPulse = showOverlay;
+    window.__hideFetchPulse = hideOverlay;
+    window.fetch = async (input, init) => {
+        var _a, _b, _c;
+        const urlStr = typeof input === 'string' ? input : (input instanceof Request ? input.url : String(input || ''));
+        let pathname = '';
+        if (urlStr.startsWith('http://127.0.0.1:5002/api/') || urlStr.startsWith('/api/')) {
+            try {
+                pathname = new URL(urlStr, 'http://127.0.0.1:5002').pathname;
+            }
+            catch (_) {
+                pathname = '';
+            }
+        }
+        const isSilentHeader = Boolean((init === null || init === void 0 ? void 0 : init.headers) && (init.headers['X-Silent-Fetch'] || ((_b = (_a = init.headers) === null || _a === void 0 ? void 0 : _a.get) === null || _b === void 0 ? void 0 : _b.call(_a, 'X-Silent-Fetch'))));
+        const shouldTrack = Boolean(pathname) && !isSilentHeader && !silentPrefixes.some(p => pathname === p || pathname.startsWith(p));
+        if (!shouldTrack) {
+            return origFetch(input, init);
+        }
+        const { msg, immediate } = resolvePulseMessage(pathname);
+        activeRequests++;
+        if (!window.__manualMeedcoSpinnerActive) {
+            if (immediate) {
+                if (showTimer) {
+                    clearTimeout(showTimer);
+                    showTimer = null;
+                }
+                showOverlay(msg);
+            }
+            else if (activeRequests === 1 && !showTimer) {
+                showTimer = setTimeout(() => {
+                    showTimer = null;
+                    if (activeRequests > 0 && !window.__manualMeedcoSpinnerActive) {
+                        showOverlay(msg);
+                    }
+                }, 150);
+            }
+            else if (((_c = document.getElementById('meedco-loading-overlay')) === null || _c === void 0 ? void 0 : _c.style.display) === 'flex') {
+                showOverlay(msg);
+            }
+        }
+        try {
+            return await origFetch(input, init);
+        }
+        finally {
+            activeRequests = Math.max(0, activeRequests - 1);
+            if (activeRequests === 0) {
+                if (showTimer) {
+                    clearTimeout(showTimer);
+                    showTimer = null;
+                }
+                hideOverlay();
+            }
+        }
+    };
+})();
 function getSectionIcon(targetId) {
     if (!targetId)
         return '⚡';
@@ -23945,11 +24107,11 @@ const loadCustomers = async (page = 1, filterByCustomerId) => {
 
                     <td colspan="12" style="padding: 3rem; text-align: center; color: #94a3b8;">
 
-                        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
 
-                            <span style="display:inline-block; width:24px; height:24px; border:3px solid #0284c7; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
+                            <img src="./assets/meedco_pulse.gif" alt="جاري التحميل" style="width: 96px; height: auto; mix-blend-mode: multiply;">
 
-                            <span>جاري تحميل بيانات المشتركين من المنظومة...</span>
+                            <span style="font-weight: 700; color: #5e6278;">جاري تحميل بيانات المشتركين من المنظومة...</span>
 
                         </div>
 
@@ -24247,8 +24409,8 @@ const openCustomerOperationModal = async (action, customer) => {
     };
     const setLoading = (msg) => {
         contentEl.innerHTML = `
-                <div style="padding: 32px; text-align: center; color: #0284c7; font-weight: 700;">
-                    <div style="display:inline-block; width:26px; height:26px; border:3px solid #0284c7; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; margin-bottom:10px;"></div>
+                <div style="padding: 28px; text-align: center; color: #5e6278; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                    <img src="./assets/meedco_pulse.gif" alt="جاري التحميل" style="width: 120px; height: auto; mix-blend-mode: multiply;">
                     <div>${cmEscapeHtml(msg)}</div>
                 </div>`;
     };
@@ -26364,9 +26526,9 @@ const loadCustomerInquiry = async (page = 1, filterByCustomerId) => {
         tbody.innerHTML = `
                 <tr>
                     <td colspan="10" style="padding: 3rem; text-align: center; color: #64748b;">
-                        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-                            <span style="display:inline-block; width:24px; height:24px; border:3px solid #0284c7; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
-                            <span>جاري جلب بيانات الاستعلام من المنظومة...</span>
+                        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
+                            <img src="./assets/meedco_pulse.gif" alt="جاري التحميل" style="width: 96px; height: auto; mix-blend-mode: multiply;">
+                            <span style="font-weight: 700; color: #5e6278;">جاري جلب بيانات الاستعلام من المنظومة...</span>
                         </div>
                     </td>
                 </tr>
@@ -27222,7 +27384,7 @@ const loadChargingCustomer = async (customerId) => {
 
                 <div style="display: flex; align-items: center; gap: 8px;">
 
-                    <span style="display:inline-block; width:16px; height:16px; border:2px solid #1d4ed8; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
+                    <img src="./assets/meedco_pulse.gif" alt="جاري التحميل" style="width: 44px; height: auto; mix-blend-mode: multiply;">
 
                     <span>جاري جلب الملف المالي والتعاقدي للمشترك من المنظومة...</span>
 
@@ -28293,6 +28455,7 @@ const generateThermalChargingReceiptHTML = (data, paperWidth = 80) => {
 </html>`;
 };
 const showMeedcoSpinner = (message = 'جاري التحميل...') => {
+    window.__manualMeedcoSpinnerActive = true;
     const overlay = document.getElementById('meedco-loading-overlay');
     const msgEl = document.getElementById('meedco-loading-message');
     if (msgEl)
@@ -28306,6 +28469,7 @@ const showMeedcoSpinner = (message = 'جاري التحميل...') => {
     }
 };
 const hideMeedcoSpinner = () => {
+    window.__manualMeedcoSpinnerActive = false;
     const overlay = document.getElementById('meedco-loading-overlay');
     if (overlay)
         overlay.style.display = 'none';
@@ -29698,7 +29862,7 @@ const searchCustomerForNewCardNoCharge = async (term) => {
     }
     showStatusBanner('nc-status-banner', '#eff6ff', '#1d4ed8', '1px solid #bfdbfe', `
             <div style="display:flex; align-items:center; gap:8px;">
-                <span style="display:inline-block; width:16px; height:16px; border:2px solid #1d4ed8; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
+                <img src="./assets/meedco_pulse.gif" alt="جاري البحث" style="width: 44px; height: auto; mix-blend-mode: multiply;">
                 <span>جاري البحث عن المشترك واستدعاء البيانات الفعلية من المنظومة...</span>
             </div>
         `);
@@ -30056,7 +30220,7 @@ const searchCustomerForNewCardWithCharge = async (term) => {
     }
     showStatusBanner('ncc-status-banner', '#eff6ff', '#1d4ed8', '1px solid #bfdbfe', `
             <div style="display:flex; align-items:center; gap:8px;">
-                <span style="display:inline-block; width:16px; height:16px; border:2px solid #1d4ed8; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
+                <img src="./assets/meedco_pulse.gif" alt="جاري البحث" style="width: 44px; height: auto; mix-blend-mode: multiply;">
                 <span>جاري البحث واستدعاء الملف المالي والتعاقدي للمشترك...</span>
             </div>
         `);
