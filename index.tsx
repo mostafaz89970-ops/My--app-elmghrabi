@@ -37995,6 +37995,41 @@ const handlePrintJudicialControlDetails = () => {
                 break;
             }
 
+            case 'delete-customer': {
+                const isAdminUser = Boolean(loggedInUser && (loggedInUser.role === 'admin' || loggedInUser.username === 'admin' || loggedInUser.username === 'المدير'));
+                if (!isAdminUser) {
+                    setError('هذا الإجراء مخصص لمدير النظام (الأدمن) فقط.');
+                    break;
+                }
+                titleEl.textContent = 'حذف المشترك (صلاحية الأدمن)';
+                contentEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:12px 14px; border-radius:8px; font-weight:700; font-size:0.9rem;">
+                            ⚠️ تحذير: سيتم حذف هذا المشترك نهائياً من التطبيق الأساسي ومن التطبيق المحلي ولا يمكن التراجع بعد الحذف.
+                        </div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #e2e8f0;">
+                            ${fieldBox('الاسم', `<input type="text" readonly value="${cmEscapeHtml(liveCust.name || '-')}" style="${inpStyle} background:#f1f5f9;">`)}
+                            ${fieldBox('كود المشترك', `<input type="text" readonly value="${cmEscapeHtml(liveCust.code || '-')}" style="${inpStyle} background:#f1f5f9; font-family:monospace;">`)}
+                            ${fieldBox('مرجع الحساب', `<input type="text" readonly value="${cmEscapeHtml(liveCust.accountNumberReferenceCustomer || '-')}" style="${inpStyle} background:#f1f5f9; font-family:monospace;">`)}
+                            ${fieldBox('رقم العداد', `<input type="text" readonly value="${cmEscapeHtml(liveCust.meterNumber || '-')}" style="${inpStyle} background:#f1f5f9; font-family:monospace;">`)}
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
+                            <button type="button" id="btn-confirm-delete-cust" style="background:#dc2626;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:800;cursor:pointer;">🗑️ تأكيد حذف المشترك نهائياً</button>
+                        </div>
+                    </div>`;
+                document.getElementById('btn-confirm-delete-cust')?.addEventListener('click', () => cmSubmitBtnRun('btn-confirm-delete-cust', 'جاري الحذف...', async () => {
+                    const res = await cmPostActionExecute('delete-customer', { id: liveCust.id });
+                    if (!res?.success) {
+                        showToast(res?.message || 'تعذر حذف المشترك', 'error');
+                        return;
+                    }
+                    showToast(res?.message || 'تم حذف المشترك بنجاح ✓', 'success');
+                    closeAndRefresh();
+                }));
+                break;
+            }
+
             default:
                 setError('الإجراء المطلوب غير معرف: ' + action);
                 break;
@@ -38007,6 +38042,7 @@ const handlePrintJudicialControlDetails = () => {
         visible: boolean;
         disabled?: boolean;
         accent?: boolean;
+        danger?: boolean;
         icon: string;
     }
 
@@ -38041,9 +38077,11 @@ const handlePrintJudicialControlDetails = () => {
         const icEdit = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
         const icWrench = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>';
         const icAlert = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+        const icTrash = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>';
+        const isAdminUser = Boolean(loggedInUser && (loggedInUser.role === 'admin' || loggedInUser.username === 'admin' || loggedInUser.username === 'المدير'));
 
-        // Exact 47 Primary App Gear Menu Items (yp slots 6..52)
-        return [
+        // Exact 47 Primary App Gear Menu Items (yp slots 6..52) + Admin-only Delete
+        const items: CmGearItem[] = [
             { action: 'edit-main-data', label: 'تعديل البيانات الأساسية', visible: true, icon: icEdit },
             { action: 'cancel-charge-card', label: 'الغاء الشحنة', visible: isActive && !isStolen && !isStopCharge && hasCharge, disabled: monDisabled, icon: icCard },
             { action: 'cancel-charge-nocard', label: 'الغاء الشحنة بدون كارت', visible: isActive && !isStolen && !isStopCharge && hasCharge, disabled: monDisabled, icon: icDoc },
@@ -38092,6 +38130,10 @@ const handlePrintJudicialControlDetails = () => {
             { action: 'meter-read', label: 'قراءات عداد', visible: hasMeter, disabled: monDisabled, icon: icDoc },
             { action: 'meter-movements', label: 'حركات عداد', visible: !isContracted, icon: icDoc }
         ];
+        if (isAdminUser) {
+            items.push({ action: 'delete-customer', label: 'حذف المشترك (أدمن)', visible: true, danger: true, icon: icTrash });
+        }
+        return items;
     };
 
     const renderCustomersTable = () => {
@@ -38137,7 +38179,7 @@ const handlePrintJudicialControlDetails = () => {
             const gearItemsHtml = gearItems.map(gi => `
                 <a href="#" class="cm-act-item${gi.visible ? '' : ' cm-act-hidden-by-state'}" data-action="${gi.action}" data-cust-idx="${idx}" data-visible="${gi.visible ? '1' : '0'}" data-disabled="${gi.disabled ? '1' : '0'}" style="display:${gi.visible ? 'flex' : 'none'};${gi.disabled ? 'opacity:0.55;' : ''}">
                     ${gi.icon}
-                    <span style="${gi.accent ? 'color:#0369a1;font-weight:700;' : ''}">${cmEscapeHtml(gi.label)}</span>
+                    <span style="${gi.danger ? 'color:#dc2626;font-weight:800;' : (gi.accent ? 'color:#0369a1;font-weight:700;' : '')}">${cmEscapeHtml(gi.label)}</span>
                 </a>
             `).join('');
 

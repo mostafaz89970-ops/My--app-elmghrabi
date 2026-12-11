@@ -8234,6 +8234,32 @@ async function executeCustomerActionLive(action, payload = {}) {
                 }
                 return { success: true, message: res?.message || 'تم سحب وتحويل الشحنة بنجاح', data: res?.data };
             }
+            case 'delete-customer': {
+                const mcDel = require('./maasaraClient');
+                if (mcDel.isMaasaraId(custId)) {
+                    return { success: false, message: 'حذف مشتركي المعصرة غير متاح من هذه الأداة — يتم الحذف من تطبيق المعصرة فقط.' };
+                }
+                const res = await apiMeedcoRequest('/Customer/Delete/' + encodeURIComponent(custId), 'DELETE', null, false, 15000);
+                const ok = isPrimaryOkStatus(res);
+                if (ok) {
+                    try {
+                        const custFile = path.join(__dirname, 'customers_store.json');
+                        if (fs.existsSync(custFile)) {
+                            const arr = JSON.parse(fs.readFileSync(custFile, 'utf8'));
+                            const filtered = (Array.isArray(arr) ? arr : []).filter(c => String(c.id) !== String(custId));
+                            if (filtered.length !== arr.length) {
+                                fs.writeFileSync(custFile, JSON.stringify(filtered, null, 2), 'utf8');
+                            }
+                        }
+                    } catch (_) {}
+                }
+                return {
+                    success: ok,
+                    status: res?.status,
+                    message: ok ? (res?.message || 'تم حذف المشترك بنجاح') : extractMeedcoErrorMessage(res, 'تعذر حذف المشترك من المنظومة'),
+                    data: res?.data
+                };
+            }
             default:
                 return { success: false, message: 'إجراء غير معرف: ' + action };
         }
