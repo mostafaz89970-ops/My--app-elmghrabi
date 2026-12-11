@@ -44,6 +44,7 @@
       "nativeCardEngine.js",
       "internalCardServer.js",
       "unifiedCardClient.js",
+      "unifiedReportsCatalog.json",
       "iskra_driver_payload.txt",
       "debts_store.json",
       "card_store.json",

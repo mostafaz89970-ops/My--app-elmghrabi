@@ -2688,6 +2688,91 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            // ================================================================
+            // 12. تقارير الموحد (MEEDCO Report Portal: 9 أقسام / 104 تقارير)
+            // ================================================================
+            if (pathname === '/api/unified-reports/catalog' && req.method === 'GET') {
+                const unifiedClient = require('./unifiedCardClient');
+                const catalog = unifiedClient.loadUnifiedReportsCatalog();
+                res.writeHead(200);
+                res.end(JSON.stringify({ success: true, categories: catalog }));
+                return;
+            }
+
+            if (pathname === '/api/unified-reports/dropdown') {
+                const body = req.method === 'POST' ? await getBody() : {};
+                const source = url.searchParams.get('source') || body.source || '';
+                const params = Object.assign({}, Object.fromEntries(url.searchParams.entries()), body.params || body);
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getUnifiedReportDropdownLive(source, params);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/unified-reports/completed' && req.method === 'GET') {
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getUnifiedCompletedReportsLive();
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/unified-reports/file-password' && req.method === 'GET') {
+                const requestId = url.searchParams.get('requestId') || '';
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.getUnifiedReportFilePasswordLive(requestId);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/unified-reports/download' && req.method === 'GET') {
+                const fileUrl = url.searchParams.get('url') || '';
+                const disposition = url.searchParams.get('disposition') === 'attachment' ? 'attachment' : 'inline';
+                const filename = (url.searchParams.get('filename') || 'report.pdf').replace(/[^\w.\- ]+/g, '_');
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.proxyDownloadUnifiedReportUrlLive(fileUrl);
+                if (result && result.success && result.buffer) {
+                    res.writeHead(200, {
+                        'Content-Type': result.contentType || 'application/pdf',
+                        'Content-Disposition': `${disposition}; filename="${filename}"`,
+                        'Content-Length': result.buffer.length,
+                        'Access-Control-Allow-Origin': '*'
+                    });
+                    res.end(result.buffer);
+                } else {
+                    res.writeHead(400);
+                    res.end(JSON.stringify({ success: false, message: result?.message || 'تعذر تنزيل التقرير' }));
+                }
+                return;
+            }
+
+            if (pathname === '/api/unified-reports/run' && req.method === 'POST') {
+                const body = await getBody();
+                const unifiedClient = require('./unifiedCardClient');
+                const result = await unifiedClient.executeUnifiedReportLive(body || {});
+                if (result && result.success && result.mode === 'binary' && result.buffer) {
+                    const fname = String(result.filename || 'report.pdf').replace(/[^\w.\-]+/g, '_');
+                    const isInline = (body?.disposition !== 'attachment') && fname.endsWith('.pdf');
+                    res.writeHead(200, {
+                        'Content-Type': result.contentType || 'application/pdf',
+                        'Content-Disposition': `${isInline ? 'inline' : 'attachment'}; filename="${fname}"`,
+                        'Content-Length': result.buffer.length,
+                        'Access-Control-Allow-Origin': '*',
+                        'Access-Control-Expose-Headers': 'Content-Disposition, Content-Type'
+                    });
+                    res.end(result.buffer);
+                } else if (result && result.success && result.mode === 'async_queued') {
+                    res.writeHead(202, { 'Content-Type': 'application/json; charset=utf-8' });
+                    res.end(JSON.stringify(result));
+                } else {
+                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+                    res.end(JSON.stringify(result || { success: false, message: 'تعذر إنشاء التقرير' }));
+                }
+                return;
+            }
+
             // 404
             res.writeHead(404);
             res.end(JSON.stringify({ success: false, message: 'Not found: ' + pathname }));

@@ -8382,5 +8382,578 @@ module.exports = {
     checkPrimaryReturnLastChargeLive,
     getCustomerReportPdfLive,
     getCustomerActionBootstrapLive,
-    executeCustomerActionLive
+    executeCustomerActionLive,
+    loadUnifiedReportsCatalog,
+    getReportApiToken,
+    getUnifiedReportDropdownLive,
+    executeUnifiedReportLive,
+    getUnifiedCompletedReportsLive,
+    getUnifiedReportFilePasswordLive,
+    proxyDownloadUnifiedReportUrlLive
 };
+
+// ============================================================================
+//  تقارير الموحد (MEEDCO Report Portal: report-prod.meedco.cyuni.net)
+//  جلسة معزولة تماماً لـ report-api-prod.meedco.cyuni.net بدون أي مساس بجلسة الشحن
+// ============================================================================
+let cachedReportApiToken = null;
+let reportApiTokenAt = 0;
+let reportApiLoginPromise = null;
+let cachedUnifiedReportsCatalog = null;
+const REPORT_TOKEN_TTL_MS = 1000 * 60 * 35;
+
+function loadUnifiedReportsCatalog() {
+    if (cachedUnifiedReportsCatalog) return cachedUnifiedReportsCatalog;
+    const p = path.join(__dirname, 'unifiedReportsCatalog.json');
+    const raw = fs.readFileSync(p, 'utf8');
+    cachedUnifiedReportsCatalog = JSON.parse(raw);
+    return cachedUnifiedReportsCatalog;
+}
+
+async function getReportApiToken(forceRefresh = false) {
+    if (!forceRefresh && cachedReportApiToken && (Date.now() - reportApiTokenAt < REPORT_TOKEN_TTL_MS)) {
+        return cachedReportApiToken;
+    }
+    if (reportApiLoginPromise) {
+        return await reportApiLoginPromise;
+    }
+
+    reportApiLoginPromise = (async () => {
+        const cfg = getMeedcoConfig() || {};
+        const creds = reportSessionCredentials || {};
+        const username = cfg.username || creds.username;
+        const password = cfg.password || creds.password;
+        if (!username || !password) {
+            throw new Error('بيانات تسجيل الدخول للمنظومة غير مضبوطة في meedco_config.json');
+        }
+        const payload = JSON.stringify({
+            subAdministrationId: cfg.subAdministrationId ?? cfg.subAdminId ?? creds.subAdminId ?? null,
+            publicAdministrationId: cfg.publicAdministrationId ?? cfg.publicAdminId ?? creds.publicAdminId ?? null,
+            rechargeCenterId: cfg.rechargeCenterId ?? creds.rechargeCenterId ?? null,
+            sectorId: cfg.sectorId ?? creds.sectorId ?? null,
+            username,
+            password,
+            IPAddress: '127.0.0.1'
+        });
+
+        const token = await new Promise((resolve, reject) => {
+            const req = https.request({
+                hostname: MEEDCO_REPORT_API_HOST,
+                port: 443,
+                path: '/Accounts/login',
+                method: 'POST',
+                rejectUnauthorized: false,
+                headers: {
+                    'Content-Type': 'application/json; charset=utf-8',
+                    'Content-Length': Buffer.byteLength(payload),
+                    'Origin': MEEDCO_REPORT_APP_ORIGIN,
+                    'Referer': MEEDCO_REPORT_APP_ORIGIN + '/',
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+                }
+            }, (res) => {
+                let raw = '';
+                res.on('data', c => raw += c);
+                res.on('end', () => {
+                    try {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && parsed.data && parsed.data.token) {
+                            resolve(parsed.data.token);
+                        } else {
+                            reject(new Error(parsed?.message || `فشل مصادقة خادم التقارير (${res.statusCode})`));
+                        }
+                    } catch (e) {
+                        reject(new Error(`استجابة غير صالحة من خادم التقارير (${res.statusCode})`));
+                    }
+                });
+            });
+            req.on('error', err => reject(new Error('تعذر الاتصال بخادم التقارير: ' + err.message)));
+            req.setTimeout(15000, () => {
+                req.destroy();
+                reject(new Error('انتهت مهلة تسجيل الدخول لخادم التقارير'));
+            });
+            req.write(payload);
+            req.end();
+        });
+
+        cachedReportApiToken = token;
+        reportApiTokenAt = Date.now();
+        return token;
+    })();
+
+    try {
+        return await reportApiLoginPromise;
+    } finally {
+        reportApiLoginPromise = null;
+    }
+}
+
+async function apiMeedcoReportRequest(apiPath, method = 'GET', body = null, options = {}) {
+    const responseType = options.responseType || 'json';
+    const timeoutMs = options.timeoutMs || 60000;
+    const host = options.host || MEEDCO_REPORT_API_HOST;
+    const origin = host === MEEDCO_API_HOST ? MEEDCO_APP_ORIGIN : MEEDCO_REPORT_APP_ORIGIN;
+
+    const sendOnce = async (token) => {
+        const payload = body !== null && body !== undefined && method !== 'GET' ? JSON.stringify(body) : null;
+        return new Promise((resolve, reject) => {
+            const headers = {
+                'Authorization': 'Bearer ' + token,
+                'Origin': origin,
+                'Referer': origin + '/',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+            };
+            if (payload !== null) {
+                headers['Content-Type'] = 'application/json; charset=utf-8';
+                headers['Content-Length'] = Buffer.byteLength(payload);
+            }
+            const req = https.request({
+                hostname: host,
+                port: 443,
+                path: apiPath,
+                method,
+                agent: meedcoHttpsAgent,
+                rejectUnauthorized: false,
+                headers
+            }, (res) => {
+                const chunks = [];
+                res.on('data', c => chunks.push(c));
+                res.on('end', () => {
+                    const buf = Buffer.concat(chunks);
+                    if (responseType === 'binary') {
+                        resolve({ statusCode: res.statusCode, headers: res.headers, buffer: buf });
+                    } else {
+                        const text = buf.toString('utf8');
+                        let parsed = null;
+                        try { parsed = text ? JSON.parse(text) : null; } catch (_) { parsed = text; }
+                        resolve({ statusCode: res.statusCode, headers: res.headers, data: parsed, rawText: text });
+                    }
+                });
+            });
+            req.on('error', err => reject(err));
+            req.setTimeout(timeoutMs, () => {
+                req.destroy();
+                reject(new Error('انتهت مهلة استدعاء خادم التقارير'));
+            });
+            if (payload !== null) req.write(payload);
+            req.end();
+        });
+    };
+
+    let token = host === MEEDCO_API_HOST ? getActiveAuthToken() : await getReportApiToken(false);
+    let res = await sendOnce(token);
+    if (res.statusCode === 401) {
+        token = host === MEEDCO_API_HOST ? await refreshMeedcoSession() : await getReportApiToken(true);
+        res = await sendOnce(token);
+    }
+    return res;
+}
+
+const REPORT_DROPDOWN_PAGE = { pageSize: 9999, pageNumber: 1, searchCriteria: '', filter: { searchCriteria: '' } };
+
+async function getUnifiedReportDropdownLive(source, params = {}) {
+    const toArr = (v) => (Array.isArray(v) ? v : (v !== undefined && v !== null && v !== '' ? [v] : []))
+        .map(x => String(x ?? '').trim()).filter(x => x !== '' && x !== 'all');
+    const toNumOrStr = (arr) => arr.map(x => (/^\d+$/.test(x) ? Number(x) : x));
+    const unpack = (res) => {
+        const d = res?.data;
+        if (Array.isArray(d)) return d;
+        if (Array.isArray(d?.result?.data)) return d.result.data;
+        if (Array.isArray(d?.data)) return d.data;
+        return [];
+    };
+
+    try {
+        let res = null;
+        if (source === 'provinces') {
+            res = await apiMeedcoReportRequest('/BigList/GetProvincesDropDown/', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'sectors') {
+            res = await apiMeedcoReportRequest('/sector/getDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'publicAdmins') {
+            const ProvinceIds = toNumOrStr(toArr(params.provinceIds ?? params.ProvinceIds));
+            const SectorIds = toArr(params.sectorIds ?? params.SectorIds);
+            if (!ProvinceIds.length && !SectorIds.length) return { success: true, data: [] };
+            res = await apiMeedcoReportRequest('/publicAdministration/getPublicAdminByProvinceIdsDropDown', 'POST', { ProvinceIds, SectorIds });
+        } else if (source === 'subAdmins') {
+            const ids = toArr(params.publicAdminIds ?? params.PublicAdminIds);
+            if (!ids.length) return { success: true, data: [] };
+            res = await apiMeedcoReportRequest('/subAdministration/getByPublicAdministrationIdsDropDown', 'POST', ids);
+        } else if (source === 'regions') {
+            const ids = toArr(params.subAdminIds ?? params.SubAdminIds);
+            if (!ids.length) return { success: true, data: [] };
+            res = await apiMeedcoReportRequest('/region/getbySubAdminstrationIdsDropDown/', 'POST', ids);
+        } else if (source === 'dailys') {
+            const ids = toArr(params.regionIds ?? params.RegionIds);
+            if (!ids.length) return { success: true, data: [] };
+            res = await apiMeedcoReportRequest('/daily/GetByRegionIdsDropDown/', 'POST', ids);
+        } else if (source === 'rechargeCentersByAdmin') {
+            const ids = toArr(params.publicAdminIds ?? params.PublicAdminIds);
+            if (!ids.length) return { success: true, data: [] };
+            res = await apiMeedcoReportRequest('/RechargeCenter/GetDropDownByPublicAdminIds', 'POST', ids);
+        } else if (source === 'rechargeCentersAll') {
+            res = await apiMeedcoReportRequest('/RechargeCenter/GetAllDropDown', 'GET');
+        } else if (source === 'customerTypes') {
+            res = await apiMeedcoReportRequest('/BigList/GetCustomerTypeDropDown', 'POST', { ...REPORT_DROPDOWN_PAGE, flag: 1 });
+            const arr = unpack(res);
+            return { success: true, data: arr.length ? arr : [{ id: 46, name: 'صغار مشتركين' }, { id: 47, name: 'كبار مشتركين' }] };
+        } else if (source === 'activities') {
+            const ctIds = toNumOrStr(toArr(params.customerTypeIds ?? params.CustomerTypeIds));
+            if (ctIds.length) {
+                res = await apiMeedcoReportRequest('/Activities/getDropDownByCustomerTypes', 'POST', ctIds);
+            } else {
+                res = await apiMeedcoReportRequest('/Activities/getDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+            }
+        } else if (source === 'placeDescriptions') {
+            const actIds = toArr(params.activityIds ?? params.ActivityIds);
+            if (!actIds.length) return { success: true, data: [] };
+            res = await apiMeedcoReportRequest('/placeDescription/GetByActivityIdsDropDown/', 'POST', actIds);
+        } else if (source === 'subscriptionTypes') {
+            res = await apiMeedcoReportRequest('/BigList/GetCustomerSubscribtionTypeDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'commercialSectors') {
+            res = await apiMeedcoReportRequest('/commercialSector/getDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'purposesOfUses') {
+            const csIds = toArr(params.commercialSectorIds);
+            if (!csIds.length) return { success: true, data: [] };
+            res = await apiMeedcoReportRequest('/PurposesOfUse/getDropDownByCommercialSectors', 'POST', csIds);
+        } else if (source === 'meterCompanies') {
+            res = await apiMeedcoReportRequest('/MeterCompany/getDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'meters') {
+            const mcIds = toNumOrStr(toArr(params.meterCompanyIds ?? params.MeterCompanyIds));
+            if (!mcIds.length) return { success: true, data: [] };
+            res = await apiMeedcoReportRequest('/Meter/GetMeterByMeterCompanyIds/', 'POST', mcIds);
+        } else if (source === 'meterTypes') {
+            res = await apiMeedcoReportRequest('/BigList/GetMeterTypesDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'singleTriple') {
+            res = await apiMeedcoReportRequest('/BigList/GetSingleTripleDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'meterClasses') {
+            res = await apiMeedcoReportRequest('/BigList/GetMeterClassDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'customerUnitStates') {
+            res = await apiMeedcoReportRequest('/BigList/GetCustomerUnitStateDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'users') {
+            const body = {
+                pageSize: 9999,
+                pageNumber: 1,
+                searchCriteria: '',
+                filter: {
+                    searchCriteria: '',
+                    sectorIds: toArr(params.sectorIds),
+                    publicAdministrationIds: toArr(params.publicAdminIds),
+                    subAdministrationIds: toArr(params.subAdminIds)
+                }
+            };
+            res = await apiMeedcoReportRequest('/Users/GetUsersListWithFilterDropDown', 'POST', body);
+        } else if (source === 'chargerUsers') {
+            res = await apiMeedcoReportRequest('/Users/GetDropDownChargesUserOnly', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'technicians') {
+            const body = {
+                pageSize: 9999,
+                pageNumber: 1,
+                searchCriteria: '',
+                filter: {
+                    searchCriteria: '',
+                    sectorIds: toArr(params.sectorIds),
+                    publicAdministrationIds: toArr(params.publicAdminIds),
+                    subAdministrationIds: toArr(params.subAdminIds)
+                }
+            };
+            res = await apiMeedcoReportRequest('/Technicians/GetTechniciansListWithFilterDropDown', 'POST', body);
+        } else if (source === 'examiners') {
+            const body = {
+                pageSize: 9999,
+                pageNumber: 1,
+                searchCriteria: '',
+                filter: {
+                    searchCriteria: '',
+                    sectorIds: toArr(params.sectorIds),
+                    publicAdministrationIds: toArr(params.publicAdminIds),
+                    subAdministrationIds: toArr(params.subAdminIds)
+                }
+            };
+            res = await apiMeedcoReportRequest('/Examiners/GetExaminersListWithFilterDropDown', 'POST', body);
+        } else if (source === 'techJobLevels') {
+            res = await apiMeedcoReportRequest('/Technicians/GetTechJobLevelDropDown', 'GET');
+        } else if (source === 'transformers') {
+            res = await apiMeedcoReportRequest('/Transformer/GetTransformerDropDown', 'POST', {
+                sectorIds: toArr(params.sectorIds),
+                publicAdminIds: toArr(params.publicAdminIds),
+                subAdminIds: toArr(params.subAdminIds),
+                provinceIds: toNumOrStr(toArr(params.provinceIds)),
+                regionIds: toArr(params.regionIds)
+            });
+        } else if (source === 'debtTypes') {
+            res = await apiMeedcoReportRequest('/BigList/GetDebtTypesDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'debtCategories') {
+            res = await apiMeedcoReportRequest('/BigList/GetCategoryOfDebtTypeDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'debtPayStatus') {
+            res = await apiMeedcoReportRequest('/BigList/GetDebtPayStatusDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'creditTypes') {
+            res = await apiMeedcoReportRequest('/BigList/GetCreditTypesDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'paymentTypes') {
+            res = await apiMeedcoReportRequest('/BigList/GetPaymentTypeDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'directPaymentWays') {
+            res = await apiMeedcoReportRequest('/BigList/GetDirectPaymentWay', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'externalPayments') {
+            res = await apiMeedcoReportRequest('/BigList/GetExtrenalPayemntDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'initialChargeTypes') {
+            res = await apiMeedcoReportRequest('/BigList/GetInitialChargeTypeDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'abuseTypes') {
+            res = await apiMeedcoReportRequest('/CustomizeAbuses/GetAbuseTypesDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'controlOperationTypes') {
+            res = await apiMeedcoReportRequest('/MeterCheckResult/GetControlOperationTypeDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'controlCardTypes') {
+            res = await apiMeedcoReportRequest('/Meter/GetControlCardTypesDropDown', 'GET');
+        } else if (source === 'cardTypes') {
+            res = await apiMeedcoReportRequest('/BigList/GetCardTypesDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else if (source === 'modifiedColumns') {
+            res = await apiMeedcoReportRequest('/BigList/GetModifyTypeDropDown', 'GET');
+        } else if (source === 'trafficStatus') {
+            res = await apiMeedcoReportRequest('/BigList/GetTrafficStatusDropDown', 'GET');
+        } else if (source === 'verificationTypes') {
+            res = await apiMeedcoReportRequest('/BigList/GetCustomerVerificationTypeDropDown', 'POST', REPORT_DROPDOWN_PAGE);
+        } else {
+            return { success: false, data: [], message: 'مصدر قائمة غير معروف: ' + source };
+        }
+        return { success: true, data: unpack(res) };
+    } catch (e) {
+        return { success: false, data: [], message: e.message };
+    }
+}
+
+function buildUnifiedReportPayload(report, rawFilters = {}) {
+    const payload = {};
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+    const normDateVal = (val, fieldName) => {
+        if (val === null || val === undefined || String(val).trim() === '') return null;
+        const s = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+            const isEnd = /to|end/i.test(fieldName);
+            return s + (isEnd ? 'T23:59:59.999Z' : 'T00:00:00.000Z');
+        }
+        const d = new Date(s);
+        return isNaN(d.getTime()) ? null : d.toISOString();
+    };
+    const isUuid = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s).trim());
+
+    for (const f of (report.fields || [])) {
+        let v = Object.prototype.hasOwnProperty.call(rawFilters, f.name) ? rawFilters[f.name] : f.defaultValue;
+        if (v === '__TODAY_UTC__') v = todayStr;
+
+        if (f.kind === 'date') {
+            payload[f.name] = normDateVal(v, f.name);
+        } else if (f.kind === 'select-multi') {
+            const arr = Array.isArray(v)
+                ? v.map(x => String(x ?? '').trim()).filter(x => x !== '' && x !== 'all')
+                : (v !== null && v !== undefined && String(v).trim() !== '' && String(v).trim() !== 'all' ? [String(v).trim()] : []);
+            if (arr.length === 0) {
+                payload[f.name] = null;
+            } else {
+                payload[f.name] = arr.map(x => (/^\d+$/.test(x) && !isUuid(x) ? Number(x) : x));
+            }
+        } else if (f.kind === 'select-single') {
+            if (v === null || v === undefined || String(v).trim() === '' || String(v).trim() === 'all') {
+                payload[f.name] = null;
+            } else {
+                const s = String(v).trim();
+                payload[f.name] = (/^\d+$/.test(s) && !isUuid(s)) ? Number(s) : (s === 'true' ? true : (s === 'false' ? false : s));
+            }
+        } else if (f.kind === 'checkbox') {
+            payload[f.name] = Boolean(v === true || v === 'true' || v === 1 || v === '1');
+        } else if (f.kind === 'number' || f.kind === 'month' || f.kind === 'year') {
+            payload[f.name] = (v === null || v === undefined || String(v).trim() === '') ? null : Number(v);
+        } else {
+            payload[f.name] = (v === null || v === undefined) ? '' : String(v).trim();
+        }
+    }
+    return payload;
+}
+
+async function getUnifiedCompletedReportsLive() {
+    try {
+        const res = await apiMeedcoReportRequest('/CheckReport/CheckCompletedReports', 'GET');
+        const list = Array.isArray(res?.data?.data) ? res.data.data : (Array.isArray(res?.data) ? res.data : []);
+        return { success: true, data: list, message: res?.data?.message || '' };
+    } catch (e) {
+        return { success: false, data: [], message: e.message };
+    }
+}
+
+async function getUnifiedReportFilePasswordLive(requestId) {
+    if (!requestId) return { success: false, message: 'معرف الطلب مطلوب' };
+    try {
+        const res = await apiMeedcoReportRequest('/CheckReport/GetFilePassword?requestId=' + encodeURIComponent(requestId), 'GET');
+        return { success: true, filePassword: res?.data?.filePassword || '' };
+    } catch (e) {
+        return { success: false, message: e.message };
+    }
+}
+
+async function proxyDownloadUnifiedReportUrlLive(fileUrl) {
+    if (!fileUrl || typeof fileUrl !== 'string') {
+        return { success: false, message: 'رابط الملف غير صالح' };
+    }
+    let parsed;
+    try { parsed = new URL(fileUrl); } catch (_) {
+        return { success: false, message: 'صيغة رابط الملف غير صحيحة' };
+    }
+    if (!parsed.hostname.endsWith('.meedco.cyuni.net')) {
+        return { success: false, message: 'نطاق التحميل غير مسموح به' };
+    }
+    return new Promise((resolve) => {
+        const req = https.request({
+            hostname: parsed.hostname,
+            port: parsed.port || 443,
+            path: parsed.pathname + parsed.search,
+            method: 'GET',
+            rejectUnauthorized: false
+        }, (res) => {
+            const chunks = [];
+            res.on('data', c => chunks.push(c));
+            res.on('end', () => {
+                const buf = Buffer.concat(chunks);
+                if (res.statusCode === 200 && buf.length > 0) {
+                    resolve({
+                        success: true,
+                        buffer: buf,
+                        contentType: res.headers['content-type'] || 'application/octet-stream'
+                    });
+                } else {
+                    resolve({ success: false, message: `تعذر تنزيل الملف (${res.statusCode})` });
+                }
+            });
+        });
+        req.on('error', err => resolve({ success: false, message: err.message }));
+        req.setTimeout(60000, () => { req.destroy(); resolve({ success: false, message: 'انتهت مهلة تنزيل التقرير' }); });
+        req.end();
+    });
+}
+
+async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', filters = {}, forceCheckQueue = false } = {}) {
+    const catalog = loadUnifiedReportsCatalog();
+    let cat = catalog.find(c => c.id === categoryId);
+    let report = cat ? cat.reports.find(r => r.id === reportId) : null;
+    if (!report) {
+        for (const c of catalog) {
+            const found = c.reports.find(r => r.id === reportId);
+            if (found) { cat = c; report = found; break; }
+        }
+    }
+    if (!report) {
+        return { success: false, message: 'التقرير المطلوب غير موجود في الكتالوج' };
+    }
+
+    const fmtLower = String(format || 'pdf').toLowerCase();
+    const exportType = fmtLower === 'excel' || fmtLower === 'xlsx' ? 2 : (fmtLower === 'csv' ? 4 : (fmtLower === 'txt' ? 5 : 1));
+    const ext = exportType === 2 ? 'xlsx' : (exportType === 4 ? 'csv' : (exportType === 5 ? 'txt' : 'pdf'));
+    const mime = exportType === 2
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : (exportType === 4 ? 'text/csv; charset=utf-8' : (exportType === 5 ? 'text/plain; charset=utf-8' : 'application/pdf'));
+
+    const payload = buildUnifiedReportPayload(report, filters);
+
+    // Build CheckReport payload when checkReport is present (or requested via forceCheckQueue)
+    const runCheckReport = async () => {
+        let perm = report.checkReport?.permission || report.permissionName || '';
+        if ((payload.reportType === 2 || payload.reportType === '2') && perm && !perm.endsWith('.total')) {
+            perm += '.total';
+        }
+        const checkBody = {
+            reportPermissionName: perm,
+            filter: { ...payload, reportExportType: exportType },
+            exportType
+        };
+        const res = await apiMeedcoReportRequest('/CheckReport/Check', 'POST', checkBody, { responseType: 'json', timeoutMs: 90000 });
+        if (res.statusCode >= 200 && res.statusCode < 300 && res.data && typeof res.data === 'object') {
+            const d = res.data;
+            if (d.file) {
+                const buf = Array.isArray(d.file)
+                    ? Buffer.from(d.file)
+                    : (typeof d.file === 'string' ? Buffer.from(d.file, 'base64') : null);
+                if (buf && buf.length > 0) {
+                    return {
+                        success: true,
+                        mode: 'binary',
+                        buffer: buf,
+                        contentType: mime,
+                        filename: `${report.id}.${ext}`,
+                        alertMessage: d.alertMessage || null
+                    };
+                }
+            }
+            const completed = await getUnifiedCompletedReportsLive().catch(() => ({ data: [] }));
+            return {
+                success: true,
+                mode: 'async_queued',
+                alertMessage: d.alertMessage || 'يرجي الانتظار قريبا سيظهر التقرير في التنبيهات',
+                completedReports: completed.data || []
+            };
+        }
+        return null;
+    };
+
+    const runDirectEndpoint = async () => {
+        const ep = exportType === 2 ? (report.excel || report.pdf) : (report.pdf || report.excel);
+        if (!ep || !ep.endpoint) return null;
+        const res = await apiMeedcoReportRequest(ep.endpoint, ep.httpMethod || 'POST', payload, { responseType: 'binary', timeoutMs: 90000 });
+        if (res.statusCode === 200 && res.buffer && res.buffer.length > 50) {
+            return {
+                success: true,
+                mode: 'binary',
+                buffer: res.buffer,
+                contentType: res.headers['content-type'] || mime,
+                filename: `${report.id}.${ext}`
+            };
+        }
+        return {
+            success: false,
+            statusCode: res.statusCode,
+            message: (() => {
+                try {
+                    const j = JSON.parse(res.buffer.toString('utf8'));
+                    return j.message || j.title || (j.errors ? JSON.stringify(j.errors) : '') || `كود ${res.statusCode}`;
+                } catch (_) {
+                    return `فشل تنفيذ التقرير (${res.statusCode})`;
+                }
+            })()
+        };
+    };
+
+    try {
+        if (report.checkReport && (forceCheckQueue || !report.pdf)) {
+            const cr = await runCheckReport();
+            if (cr) return cr;
+        }
+        if (report.checkReport) {
+            // Try CheckReport first (official Angular path for checkReport components), returns sync binary or async queue
+            const cr = await runCheckReport();
+            if (cr) return cr;
+        }
+        // Fallback or primary direct endpoint (e.g. ConsumptionReports)
+        const dirRes = await runDirectEndpoint();
+        if (dirRes && dirRes.success) return dirRes;
+
+        // Second fallback: try direct endpoint on primary charging host if report host returned 404
+        if (dirRes && dirRes.statusCode === 404 && getActiveAuthToken()) {
+            const ep = exportType === 2 ? (report.excel || report.pdf) : (report.pdf || report.excel);
+            if (ep && ep.endpoint) {
+                const priRes = await apiMeedcoReportRequest(ep.endpoint, ep.httpMethod || 'POST', payload, {
+                    host: MEEDCO_API_HOST,
+                    responseType: 'binary',
+                    timeoutMs: 90000
+                }).catch(() => null);
+                if (priRes && priRes.statusCode === 200 && priRes.buffer && priRes.buffer.length > 50) {
+                    return {
+                        success: true,
+                        mode: 'binary',
+                        buffer: priRes.buffer,
+                        contentType: priRes.headers['content-type'] || mime,
+                        filename: `${report.id}.${ext}`
+                    };
+                }
+            }
+        }
+        return dirRes || { success: false, message: 'تعذر استخراج التقرير من الخادم' };
+    } catch (e) {
+        return { success: false, message: e.message };
+    }
+}
+

@@ -839,6 +839,8 @@ let state = {
 
             'view_reports': { name: 'عرض وتوليد التقارير', roles: ['admin', 'supervisor', 'reports'] },
 
+            'view_unified_meedco_reports': { name: 'عرض تقارير الموحد (منظومة التقارير المركزية)', roles: ['admin', 'supervisor', 'reports'] },
+
             'view_lost_meter_memos_section': { name: 'عرض قسم مذكرات الفقد', roles: ['admin', 'supervisor'] },
 
             'manage_lost_meter_memos': { name: 'إدارة مذكرات الفقد', roles: ['admin', 'supervisor'] },
@@ -68363,6 +68365,10 @@ const setupOrgHierarchyEvents = () => {
 
             }
 
+        } else if (targetId === 'unified-meedco-reports') {
+
+            renderUnifiedMeedcoReportsSection();
+
         } else if (targetId === 'user-management') {
 
             renderUserManagementSection();
@@ -80491,3 +80497,847 @@ function initMeedcoGateway() {
     setInterval(fetchStatus, 30000);
 
 }
+
+// ============================================================================
+//  تقارير الموحد — الداشبورد التفاعلية و 104 تقارير حية من report-api-prod
+// ============================================================================
+const UNIFIED_REPORTS_API_BASE = 'http://127.0.0.1:5002';
+let urCatalogCache: any[] = [];
+const urDropdownCache: Record<string, any[]> = {};
+let urActiveCategoryId: string | null = null;
+let urActiveReportId: string | null = null;
+let urCurrentPdfBlobUrl: string | null = null;
+let urCompletedPollTimer: any = null;
+let urEventsBound = false;
+
+const UR_CAT_PALETTE = [
+    { grad: 'linear-gradient(135deg,#1d4ed8,#3b82f6)', icon: '💰' },
+    { grad: 'linear-gradient(135deg,#0f766e,#14b8a6)', icon: '🧮' },
+    { grad: 'linear-gradient(135deg,#7c3aed,#a855f7)', icon: '🏛️' },
+    { grad: 'linear-gradient(135deg,#b45309,#f59e0b)', icon: '🛠️' },
+    { grad: 'linear-gradient(135deg,#0369a1,#0ea5e9)', icon: '⚡' },
+    { grad: 'linear-gradient(135deg,#4338ca,#6366f1)', icon: '📊' },
+    { grad: 'linear-gradient(135deg,#be123c,#f43f5e)', icon: '🔎' },
+    { grad: 'linear-gradient(135deg,#15803d,#22c55e)', icon: '🔌' },
+    { grad: 'linear-gradient(135deg,#334155,#64748b)', icon: '👥' }
+];
+
+const UR_STATIC_OPTIONS: Record<string, Array<{ id: any; name: string }>> = {
+    chargeTypes: [
+        { id: 1, name: 'شحنات داخلية (مراكز الشحن)' },
+        { id: 2, name: 'شحنات الدفع الإلكتروني' },
+        { id: 3, name: 'جميع الشحنات' }
+    ],
+    customerCategories: [
+        { id: 1, name: 'الجميع' },
+        { id: 2, name: 'مشتركي الإدارة فقط' },
+        { id: 3, name: 'مشتركين آخرين' }
+    ],
+    reportTypes: [
+        { id: 1, name: 'تفصيلي' },
+        { id: 2, name: 'إجمالي' }
+    ],
+    cancelTypes: [
+        { id: 0, name: 'صلاحية عادية' },
+        { id: 1, name: 'صلاحية استثنائية' }
+    ],
+    installStatuses: [
+        { id: '', name: 'الكل' },
+        { id: 1, name: 'غير مهيأ' },
+        { id: 2, name: 'مهيأ' },
+        { id: 3, name: 'مهيأ ومركب' }
+    ]
+};
+
+const UR_MONTHS = [
+    { id: 1, name: '1 - يناير' }, { id: 2, name: '2 - فبراير' }, { id: 3, name: '3 - مارس' },
+    { id: 4, name: '4 - أبريل' }, { id: 5, name: '5 - مايو' }, { id: 6, name: '6 - يونيو' },
+    { id: 7, name: '7 - يوليو' }, { id: 8, name: '8 - أغسطس' }, { id: 9, name: '9 - سبتمبر' },
+    { id: 10, name: '10 - أكتوبر' }, { id: 11, name: '11 - نوفمبر' }, { id: 12, name: '12 - ديسمبر' }
+];
+
+function urSetStatus(msg: string, type: 'info' | 'success' | 'error' | 'hide' = 'info') {
+    const box = document.getElementById('ur-status-box');
+    if (!box) return;
+    if (type === 'hide' || !msg) {
+        box.className = 'ur-status-box';
+        box.style.display = 'none';
+        box.textContent = '';
+        return;
+    }
+    box.className = `ur-status-box ${type}`;
+    box.style.display = 'block';
+    box.textContent = msg;
+}
+
+async function urFetchDropdown(source: string, params: Record<string, any> = {}, useCache = true): Promise<any[]> {
+    const cacheKey = useCache && Object.keys(params).length === 0 ? source : '';
+    if (cacheKey && Array.isArray(urDropdownCache[cacheKey])) {
+        return urDropdownCache[cacheKey];
+    }
+    try {
+        const res = await fetch(`${UNIFIED_REPORTS_API_BASE}/api/unified-reports/dropdown`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ source, params })
+        }).then(r => r.json());
+        const list = Array.isArray(res?.data) ? res.data : [];
+        if (cacheKey && list.length > 0) urDropdownCache[cacheKey] = list;
+        return list;
+    } catch (_) {
+        return [];
+    }
+}
+
+function urPopulateSelect(sel: HTMLSelectElement, items: any[], isMulti: boolean, currentVals?: any) {
+    const prevVals = new Set(
+        Array.isArray(currentVals)
+            ? currentVals.map(String)
+            : (currentVals !== undefined && currentVals !== null && currentVals !== '' ? [String(currentVals)] : [])
+    );
+    sel.innerHTML = '';
+    if (!isMulti) {
+        const allOpt = document.createElement('option');
+        allOpt.value = '';
+        allOpt.textContent = '-- الكل / غير محدد --';
+        sel.appendChild(allOpt);
+    }
+    for (const item of (items || [])) {
+        if (!item) continue;
+        const val = item.id ?? item.value ?? item.code ?? '';
+        const text = item.name ?? item.title ?? item.displayName ?? item.text ?? String(val);
+        const opt = document.createElement('option');
+        opt.value = String(val);
+        opt.textContent = String(text);
+        if (prevVals.has(opt.value)) opt.selected = true;
+        sel.appendChild(opt);
+    }
+}
+
+async function renderUnifiedMeedcoReportsSection() {
+    if (!urEventsBound) {
+        urEventsBound = true;
+        document.getElementById('ur-open-dashboard-btn')?.addEventListener('click', () => urShowDashboardView());
+        document.getElementById('ur-toggle-completed-btn')?.addEventListener('click', () => {
+            const p = document.getElementById('ur-completed-panel');
+            if (!p) return;
+            const show = p.style.display === 'none';
+            p.style.display = show ? 'block' : 'none';
+            if (show) urRefreshCompletedReports();
+        });
+        document.getElementById('ur-close-completed-btn')?.addEventListener('click', () => {
+            const p = document.getElementById('ur-completed-panel');
+            if (p) p.style.display = 'none';
+        });
+        document.getElementById('ur-refresh-completed-btn')?.addEventListener('click', () => urRefreshCompletedReports());
+        document.getElementById('ur-reload-catalog-btn')?.addEventListener('click', async () => {
+            Object.keys(urDropdownCache).forEach(k => delete urDropdownCache[k]);
+            await urRefreshCompletedReports();
+            showToast('تم تحديث القوائم وطلبات التقارير', 'success');
+            if (urActiveCategoryId && urActiveReportId) urSelectReport(urActiveCategoryId, urActiveReportId);
+        });
+        document.getElementById('ur-global-search')?.addEventListener('input', (e) => {
+            urFilterGlobalReports((e.target as HTMLInputElement).value || '');
+        });
+        document.getElementById('ur-run-pdf-preview-btn')?.addEventListener('click', () => urExecuteActiveReport('pdf', true));
+        document.getElementById('ur-run-pdf-download-btn')?.addEventListener('click', () => urExecuteActiveReport('pdf', false));
+        document.getElementById('ur-run-excel-btn')?.addEventListener('click', () => urExecuteActiveReport('excel', false));
+        document.getElementById('ur-run-txt-btn')?.addEventListener('click', () => urExecuteActiveReport('txt', false));
+        document.getElementById('ur-reset-filters-btn')?.addEventListener('click', () => {
+            if (urActiveCategoryId && urActiveReportId) urSelectReport(urActiveCategoryId, urActiveReportId);
+        });
+        document.getElementById('ur-pdf-close-btn')?.addEventListener('click', () => {
+            const card = document.getElementById('ur-pdf-viewer-card');
+            if (card) card.style.display = 'none';
+        });
+        document.getElementById('ur-pdf-open-tab-btn')?.addEventListener('click', () => {
+            if (urCurrentPdfBlobUrl) window.open(urCurrentPdfBlobUrl, '_blank');
+        });
+        document.getElementById('ur-pdf-print-btn')?.addEventListener('click', () => {
+            const frame = document.getElementById('ur-pdf-frame') as HTMLIFrameElement | null;
+            if (frame?.contentWindow) {
+                try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (_) {
+                    if (urCurrentPdfBlobUrl) window.open(urCurrentPdfBlobUrl, '_blank');
+                }
+            }
+        });
+    }
+
+    if (urCatalogCache.length === 0) {
+        try {
+            const res = await fetch(`${UNIFIED_REPORTS_API_BASE}/api/unified-reports/catalog`).then(r => r.json());
+            if (res?.success && Array.isArray(res.categories)) {
+                urCatalogCache = res.categories;
+            }
+        } catch (err: any) {
+            urSetStatus('تعذر تحميل كتالوج تقارير الموحد: ' + (err?.message || ''), 'error');
+        }
+    }
+
+    const totalReports = urCatalogCache.reduce((s, c) => s + (c.reports?.length || 0), 0);
+    const catsEl = document.getElementById('ur-stat-cats');
+    const repsEl = document.getElementById('ur-stat-reports');
+    if (catsEl) catsEl.textContent = String(urCatalogCache.length);
+    if (repsEl) repsEl.textContent = String(totalReports);
+
+    urShowDashboardView();
+    urRefreshCompletedReports();
+}
+
+function urShowDashboardView() {
+    const dash = document.getElementById('ur-dashboard-view');
+    const work = document.getElementById('ur-workspace-view');
+    const backDashBtn = document.getElementById('ur-open-dashboard-btn');
+    if (dash) dash.style.display = 'block';
+    if (work) work.style.display = 'none';
+    if (backDashBtn) backDashBtn.style.display = 'none';
+    urRenderDashboardCards();
+}
+
+function urRenderDashboardCards() {
+    const grid = document.getElementById('ur-cat-grid');
+    if (!grid) return;
+    grid.innerHTML = urCatalogCache.map((cat, idx) => {
+        const pal = UR_CAT_PALETTE[idx % UR_CAT_PALETTE.length];
+        const previewReports = (cat.reports || []).slice(0, 4);
+        const quickHtml = previewReports.map((r: any, rIdx: number) => `
+            <button type="button" class="ur-quick-link" onclick="window.__urOpenReport('${cat.id}','${r.id}')">
+                <span>${rIdx + 1}. ${r.label}</span>
+                <span style="color:#64748b;font-size:0.78rem;">←</span>
+            </button>
+        `).join('');
+        return `
+            <div class="ur-cat-card">
+                <div class="ur-cat-card-head" style="background:${pal.grad};">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <span style="font-size:1.3rem;">${pal.icon}</span>
+                        <h4>${cat.title}</h4>
+                    </div>
+                    <span class="ur-cat-count">${(cat.reports || []).length} تقرير</span>
+                </div>
+                <div class="ur-cat-card-body">
+                    ${quickHtml}
+                </div>
+                <div class="ur-cat-card-foot">
+                    <button type="button" class="btn btn-primary" style="padding:7px 14px;font-size:0.84rem;font-weight:700;" onclick="window.__urOpenCategory('${cat.id}')">
+                        فتح جميع تقارير القسم (${(cat.reports || []).length})
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function urFilterGlobalReports(query: string) {
+    const q = query.trim().toLowerCase();
+    const resBox = document.getElementById('ur-search-results-box');
+    const resGrid = document.getElementById('ur-search-results-grid');
+    if (!resBox || !resGrid) return;
+    if (!q) {
+        resBox.style.display = 'none';
+        resGrid.innerHTML = '';
+        return;
+    }
+    const matches: Array<{ cat: any; rep: any }> = [];
+    for (const cat of urCatalogCache) {
+        for (const rep of (cat.reports || [])) {
+            if (`${rep.label} ${rep.id} ${cat.title}`.toLowerCase().includes(q)) {
+                matches.push({ cat, rep });
+            }
+        }
+    }
+    resBox.style.display = 'block';
+    if (matches.length === 0) {
+        resGrid.innerHTML = '<div style="color:#64748b;font-weight:700;">لا توجد تقارير مطابقة لبحثك.</div>';
+        return;
+    }
+    resGrid.innerHTML = matches.slice(0, 36).map(({ cat, rep }) => `
+        <button type="button" class="ur-quick-link" onclick="window.__urOpenReport('${cat.id}','${rep.id}')">
+            <div>
+                <div style="font-weight:800;color:#0f172a;">${rep.label}</div>
+                <small style="color:#64748b;">${cat.title}</small>
+            </div>
+            <span style="color:#2563eb;">فتح</span>
+        </button>
+    `).join('');
+}
+
+function urOpenCategory(catId: string, preferredReportId?: string) {
+    const cat = urCatalogCache.find(c => c.id === catId) || urCatalogCache[0];
+    if (!cat) return;
+    urActiveCategoryId = cat.id;
+
+    const dash = document.getElementById('ur-dashboard-view');
+    const work = document.getElementById('ur-workspace-view');
+    const backDashBtn = document.getElementById('ur-open-dashboard-btn');
+    const resBox = document.getElementById('ur-search-results-box');
+    if (dash) dash.style.display = 'none';
+    if (work) work.style.display = 'block';
+    if (backDashBtn) backDashBtn.style.display = 'inline-flex';
+    if (resBox) resBox.style.display = 'none';
+
+    const tabsEl = document.getElementById('ur-cat-tabs');
+    if (tabsEl) {
+        tabsEl.innerHTML = urCatalogCache.map(c => `
+            <button type="button" class="ur-cat-tab ${c.id === cat.id ? 'active' : ''}" onclick="window.__urOpenCategory('${c.id}')">
+                ${c.title} (${(c.reports || []).length})
+            </button>
+        `).join('');
+    }
+
+    const titleEl = document.getElementById('ur-active-cat-title');
+    const countEl = document.getElementById('ur-active-cat-count');
+    if (titleEl) titleEl.textContent = cat.title;
+    if (countEl) countEl.textContent = String((cat.reports || []).length);
+
+    const repId = preferredReportId || (cat.reports?.[0]?.id || '');
+    urRenderReportsList(cat, repId);
+    if (repId) urSelectReport(cat.id, repId);
+}
+
+function urRenderReportsList(cat: any, activeRepId: string) {
+    const listEl = document.getElementById('ur-reports-list');
+    if (!listEl) return;
+    listEl.innerHTML = (cat.reports || []).map((r: any, i: number) => `
+        <button type="button" class="ur-report-item ${r.id === activeRepId ? 'active' : ''}" onclick="window.__urOpenReport('${cat.id}','${r.id}')">
+            <span>${i + 1}- ${r.label}</span>
+        </button>
+    `).join('');
+}
+
+async function urSelectReport(catId: string, reportId: string) {
+    const cat = urCatalogCache.find(c => c.id === catId);
+    const rep = cat?.reports?.find((r: any) => r.id === reportId);
+    if (!cat || !rep) return;
+
+    urActiveCategoryId = cat.id;
+    urActiveReportId = rep.id;
+    urRenderReportsList(cat, rep.id);
+    urSetStatus('', 'hide');
+    const pdfCard = document.getElementById('ur-pdf-viewer-card');
+    if (pdfCard) pdfCard.style.display = 'none';
+
+    const titleEl = document.getElementById('ur-selected-report-title');
+    const subEl = document.getElementById('ur-selected-report-sub');
+    const badgeEl = document.getElementById('ur-selected-report-badge');
+    if (titleEl) titleEl.textContent = rep.label;
+    if (subEl) subEl.textContent = `${cat.title} • ${rep.permissionName || rep.id}`;
+    if (badgeEl) badgeEl.textContent = rep.checkReport ? 'دعم الفحص + الطابور الموحد' : 'تقرير مباشر';
+
+    const txtBtn = document.getElementById('ur-run-txt-btn');
+    const excelBtn = document.getElementById('ur-run-excel-btn');
+    const pdfPrevBtn = document.getElementById('ur-run-pdf-preview-btn');
+    const pdfDlBtn = document.getElementById('ur-run-pdf-download-btn');
+    const isTxtOnly = rep.id === 'shoaacompanydata';
+    if (txtBtn) txtBtn.style.display = isTxtOnly ? 'inline-flex' : 'none';
+    if (excelBtn) excelBtn.style.display = isTxtOnly ? 'none' : 'inline-flex';
+    if (pdfPrevBtn) pdfPrevBtn.style.display = isTxtOnly ? 'none' : 'inline-flex';
+    if (pdfDlBtn) pdfDlBtn.style.display = isTxtOnly ? 'none' : 'inline-flex';
+
+    const grid = document.getElementById('ur-filters-grid');
+    if (!grid) return;
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const curYear = new Date().getFullYear();
+    const curMonth = new Date().getMonth() + 1;
+    const fields = rep.fields || [];
+
+    grid.innerHTML = fields.map((f: any) => {
+        const fid = `ur-f-${f.name}`;
+        const reqBadge = f.required ? ' <span style="color:#dc2626;">*</span>' : '';
+        if (f.kind === 'checkbox') {
+            const chk = f.defaultValue === true ? 'checked' : '';
+            return `
+                <div class="ur-field-box" style="justify-content:center;">
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding-top:14px;">
+                        <input type="checkbox" id="${fid}" data-fname="${f.name}" data-fkind="checkbox" style="width:18px;height:18px;" ${chk}>
+                        <span>${f.label}${reqBadge}</span>
+                    </label>
+                </div>
+            `;
+        }
+        if (f.kind === 'date') {
+            const val = f.defaultValue === '__TODAY_UTC__' ? todayStr : (typeof f.defaultValue === 'string' && /^\d{4}-\d{2}-\d{2}/.test(f.defaultValue) ? f.defaultValue.slice(0, 10) : '');
+            return `
+                <div class="ur-field-box">
+                    <label for="${fid}">${f.label}${reqBadge}</label>
+                    <input type="date" id="${fid}" data-fname="${f.name}" data-fkind="date" value="${val}">
+                </div>
+            `;
+        }
+        if (f.kind === 'month') {
+            const opts = UR_MONTHS.map(m => `<option value="${m.id}" ${m.id === (f.defaultValue || curMonth) ? 'selected' : ''}>${m.name}</option>`).join('');
+            return `
+                <div class="ur-field-box">
+                    <label for="${fid}">${f.label}${reqBadge}</label>
+                    <select id="${fid}" data-fname="${f.name}" data-fkind="month"><option value="">-- الكل --</option>${opts}</select>
+                </div>
+            `;
+        }
+        if (f.kind === 'year') {
+            const val = f.defaultValue ?? curYear;
+            return `
+                <div class="ur-field-box">
+                    <label for="${fid}">${f.label}${reqBadge}</label>
+                    <input type="number" id="${fid}" data-fname="${f.name}" data-fkind="year" min="2000" max="2040" value="${val}">
+                </div>
+            `;
+        }
+        if (f.kind === 'number') {
+            const val = (f.defaultValue !== null && f.defaultValue !== undefined) ? f.defaultValue : '';
+            return `
+                <div class="ur-field-box">
+                    <label for="${fid}">${f.label}${reqBadge}</label>
+                    <input type="number" step="any" id="${fid}" data-fname="${f.name}" data-fkind="number" value="${val}" placeholder="${f.label}">
+                </div>
+            `;
+        }
+        if (f.kind === 'select-multi' || f.kind === 'select-single') {
+            const isMulti = f.kind === 'select-multi';
+            const multiHint = isMulti ? ' <small style="color:#64748b;font-weight:500;">(متعدد - Ctrl)</small>' : '';
+            return `
+                <div class="ur-field-box">
+                    <label for="${fid}">${f.label}${reqBadge}${multiHint}</label>
+                    <select id="${fid}" data-fname="${f.name}" data-fkind="${f.kind}" data-fsource="${f.source || ''}" data-statickey="${f.staticKey || ''}" ${isMulti ? 'multiple' : ''}>
+                        <option value="">-- جاري التحميل / الكل --</option>
+                    </select>
+                </div>
+            `;
+        }
+        const txtVal = (f.defaultValue !== null && f.defaultValue !== undefined) ? String(f.defaultValue) : '';
+        return `
+            <div class="ur-field-box">
+                <label for="${fid}">${f.label}${reqBadge}</label>
+                <input type="text" id="${fid}" data-fname="${f.name}" data-fkind="text" value="${txtVal}" placeholder="${f.label}">
+            </div>
+        `;
+    }).join('');
+
+    // Populate dropdowns & bind cascading rules
+    await urHydrateFormDropdowns(rep);
+}
+
+function urGetSelectedArray(fieldNames: string[]): string[] {
+    const out: string[] = [];
+    for (const fn of fieldNames) {
+        const el = document.getElementById(`ur-f-${fn}`) as HTMLSelectElement | null;
+        if (!el) continue;
+        if (el.multiple) {
+            Array.from(el.selectedOptions).forEach(o => { if (o.value) out.push(o.value); });
+        } else if (el.value) {
+            out.push(el.value);
+        }
+    }
+    return out;
+}
+
+async function urHydrateFormDropdowns(rep: any) {
+    const fields = rep.fields || [];
+    const independentSources = new Set([
+        'provinces', 'sectors', 'customerTypes', 'subscriptionTypes', 'meterCompanies',
+        'commercialSectors', 'meterTypes', 'singleTriple', 'meterClasses', 'customerUnitStates',
+        'chargerUsers', 'rechargeCentersAll', 'techJobLevels', 'debtTypes', 'debtCategories',
+        'debtPayStatus', 'creditTypes', 'paymentTypes', 'directPaymentWays', 'externalPayments',
+        'initialChargeTypes', 'abuseTypes', 'controlOperationTypes', 'controlCardTypes',
+        'cardTypes', 'modifiedColumns', 'trafficStatus', 'verificationTypes', 'activities'
+    ]);
+
+    // 1. Fill static options immediately
+    const componentStaticValues = Object.values(rep.staticLists || {});
+    for (const f of fields) {
+        if (f.kind !== 'select-single' && f.kind !== 'select-multi') continue;
+        const sel = document.getElementById(`ur-f-${f.name}`) as HTMLSelectElement | null;
+        if (!sel) continue;
+        if (f.staticKey && UR_STATIC_OPTIONS[f.staticKey]) {
+            urPopulateSelect(sel, UR_STATIC_OPTIONS[f.staticKey], f.kind === 'select-multi', f.defaultValue);
+        } else if (Array.isArray(f.options)) {
+            urPopulateSelect(sel, f.options, f.kind === 'select-multi', f.defaultValue);
+        } else if (f.source === 'static' && componentStaticValues.length > 0) {
+            urPopulateSelect(sel, componentStaticValues[0] as any[], f.kind === 'select-multi', f.defaultValue);
+        }
+    }
+
+    // 2. Load independent API dropdowns in parallel
+    const neededSources = new Set<string>();
+    for (const f of fields) {
+        if (f.source && independentSources.has(f.source)) neededSources.add(f.source);
+        if (f.source === 'users' || f.source === 'technicians' || f.source === 'examiners' || f.source === 'transformers') {
+            neededSources.add(f.source);
+        }
+    }
+
+    const fetched: Record<string, any[]> = {};
+    await Promise.all(Array.from(neededSources).map(async src => {
+        fetched[src] = await urFetchDropdown(src, {});
+    }));
+
+    for (const f of fields) {
+        if (!f.source || !fetched[f.source]) continue;
+        const sel = document.getElementById(`ur-f-${f.name}`) as HTMLSelectElement | null;
+        if (!sel) continue;
+        urPopulateSelect(sel, fetched[f.source], f.kind === 'select-multi', f.defaultValue);
+        if ((f.name === 'commercialSectorIds' || f.name === 'purposesOfUseIds') && !urGetSelectedArray(['CustomerTypeIds', 'customerTypeIds', 'customerTypes', 'customerTypeId']).includes('47')) {
+            sel.disabled = true;
+        }
+    }
+
+    // 3. Wire cascades on provinces/sectors -> publicAdmins -> subAdmins/rechargeCenters -> regions -> dailys
+    const bindCascade = (names: string[], handler: () => Promise<void>) => {
+        for (const nm of names) {
+            document.getElementById(`ur-f-${nm}`)?.addEventListener('change', () => { handler(); });
+        }
+    };
+
+    const reloadPublicAdmins = async () => {
+        const provinceIds = urGetSelectedArray(['ProvinceIds', 'provinceIds', 'provinces', 'provinceId', 'ProvinceId']);
+        const sectorIds = urGetSelectedArray(['sectorIds', 'SectorIds', 'sectors', 'sectorId', 'SectorId', 'fromSectorIds']);
+        const data = (provinceIds.length || sectorIds.length)
+            ? await urFetchDropdown('publicAdmins', { provinceIds, sectorIds }, false)
+            : [];
+        for (const nm of ['publicAdminIds', 'PublicAdminIds', 'publicAdmins', 'publicAdminId', 'PublicAdminId', 'subPublicAdminId', 'fromPublicAdminIds']) {
+            const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+            if (el) urPopulateSelect(el, data, el.multiple);
+        }
+        await reloadUsersTechsTransformers();
+    };
+
+    const reloadSubAdminsAndCenters = async () => {
+        const publicAdminIds = urGetSelectedArray(['publicAdminIds', 'PublicAdminIds', 'publicAdmins', 'publicAdminId', 'PublicAdminId']);
+        const [subs, centers] = publicAdminIds.length
+            ? await Promise.all([
+                urFetchDropdown('subAdmins', { publicAdminIds }, false),
+                urFetchDropdown('rechargeCentersByAdmin', { publicAdminIds }, false)
+            ])
+            : [[], []];
+        for (const nm of ['subAdminIds', 'SubAdminIds', 'subAdmins', 'subAdminId', 'SubAdminId', 'subAdministrationId']) {
+            const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+            if (el) urPopulateSelect(el, subs, el.multiple);
+        }
+        for (const nm of ['reChargeCenters', 'reChargeCenterIds', 'rechargeCenterId', 'reChargeCenterId', 'reChargeCenter']) {
+            const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+            if (el) urPopulateSelect(el, centers, el.multiple);
+        }
+        await reloadUsersTechsTransformers();
+    };
+
+    const reloadRegions = async () => {
+        const subAdminIds = urGetSelectedArray(['subAdminIds', 'SubAdminIds', 'subAdmins', 'subAdminId', 'SubAdminId', 'subAdministrationId']);
+        const data = subAdminIds.length ? await urFetchDropdown('regions', { subAdminIds }, false) : [];
+        for (const nm of ['regionIds', 'RegionIds', 'regionId']) {
+            const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+            if (el) urPopulateSelect(el, data, el.multiple);
+        }
+        await reloadUsersTechsTransformers();
+    };
+
+    const reloadDailys = async () => {
+        const regionIds = urGetSelectedArray(['regionIds', 'RegionIds', 'regionId']);
+        const data = regionIds.length ? await urFetchDropdown('dailys', { regionIds }, false) : [];
+        for (const nm of ['dailyIds', 'dailyId']) {
+            const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+            if (el) urPopulateSelect(el, data, el.multiple);
+        }
+    };
+
+    const reloadUsersTechsTransformers = async () => {
+        const sectorIds = urGetSelectedArray(['sectorIds', 'SectorIds', 'sectorId']);
+        const publicAdminIds = urGetSelectedArray(['publicAdminIds', 'PublicAdminIds', 'publicAdminId']);
+        const subAdminIds = urGetSelectedArray(['subAdminIds', 'SubAdminIds', 'subAdminId']);
+        const provinceIds = urGetSelectedArray(['ProvinceIds', 'provinceIds', 'provinceId']);
+        const regionIds = urGetSelectedArray(['regionIds', 'RegionIds', 'regionId']);
+
+        const tasks: Promise<void>[] = [];
+        const hasUsers = fields.some((f: any) => f.source === 'users');
+        const hasTechs = fields.some((f: any) => f.source === 'technicians');
+        const hasExaminers = fields.some((f: any) => f.source === 'examiners');
+        const hasTrans = fields.some((f: any) => f.source === 'transformers');
+
+        if (hasUsers) tasks.push(urFetchDropdown('users', { sectorIds, publicAdminIds, subAdminIds }, false).then(d => {
+            for (const nm of ['userId', 'userIds', 'UserIds']) {
+                const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+                if (el) urPopulateSelect(el, d, el.multiple);
+            }
+        }));
+        if (hasTechs) tasks.push(urFetchDropdown('technicians', { sectorIds, publicAdminIds, subAdminIds }, false).then(d => {
+            for (const nm of ['technicianIds', 'TechnicianIds', 'technicianId']) {
+                const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+                if (el) urPopulateSelect(el, d, el.multiple);
+            }
+        }));
+        if (hasExaminers) tasks.push(urFetchDropdown('examiners', { sectorIds, publicAdminIds, subAdminIds }, false).then(d => {
+            for (const nm of ['examinerIds', 'examinerId']) {
+                const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+                if (el) urPopulateSelect(el, d, el.multiple);
+            }
+        }));
+        if (hasTrans) tasks.push(urFetchDropdown('transformers', { sectorIds, publicAdminIds, subAdminIds, provinceIds, regionIds }, false).then(d => {
+            for (const nm of ['transformerId', 'transformerIds', 'TransformerIds']) {
+                const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+                if (el) urPopulateSelect(el, d, el.multiple);
+            }
+        }));
+        await Promise.all(tasks);
+    };
+
+    bindCascade(['ProvinceIds', 'provinceIds', 'provinces', 'provinceId', 'ProvinceId', 'sectorIds', 'SectorIds', 'sectors', 'sectorId', 'SectorId', 'fromSectorIds'], reloadPublicAdmins);
+    bindCascade(['publicAdminIds', 'PublicAdminIds', 'publicAdmins', 'publicAdminId', 'PublicAdminId'], reloadSubAdminsAndCenters);
+    bindCascade(['subAdminIds', 'SubAdminIds', 'subAdmins', 'subAdminId', 'SubAdminId', 'subAdministrationId'], reloadRegions);
+    bindCascade(['regionIds', 'RegionIds', 'regionId'], reloadDailys);
+
+    bindCascade(['CustomerTypeIds', 'customerTypeIds', 'customerTypes', 'customerTypeId', 'customerType'], async () => {
+        const customerTypeIds = urGetSelectedArray(['CustomerTypeIds', 'customerTypeIds', 'customerTypes', 'customerTypeId', 'customerType']);
+        const actData = await urFetchDropdown('activities', { customerTypeIds }, false);
+        for (const nm of ['activityIds', 'ActivityIds', 'activityId', 'activityType']) {
+            const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+            if (el) urPopulateSelect(el, actData, el.multiple);
+        }
+        const isBig = customerTypeIds.includes('47');
+        for (const nm of ['commercialSectorIds', 'commercialSectorId', 'purposesOfUseIds', 'purposesOfUseId']) {
+            const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+            if (el) {
+                el.disabled = !isBig;
+                if (!isBig) el.selectedIndex = -1;
+            }
+        }
+    });
+
+    bindCascade(['activityIds', 'ActivityIds', 'activityId', 'activityType'], async () => {
+        const activityIds = urGetSelectedArray(['activityIds', 'ActivityIds', 'activityId', 'activityType']);
+        const data = activityIds.length ? await urFetchDropdown('placeDescriptions', { activityIds }, false) : [];
+        for (const nm of ['placeDescriptionIds', 'PlaceDescriptionIds', 'placeDescriptionId', 'placeDescriptions']) {
+            const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+            if (el) urPopulateSelect(el, data, el.multiple);
+        }
+    });
+
+    bindCascade(['commercialSectorIds', 'commercialSectorId'], async () => {
+        const commercialSectorIds = urGetSelectedArray(['commercialSectorIds', 'commercialSectorId']);
+        const data = commercialSectorIds.length ? await urFetchDropdown('purposesOfUses', { commercialSectorIds }, false) : [];
+        for (const nm of ['purposesOfUseIds', 'purposesOfUseId']) {
+            const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+            if (el) urPopulateSelect(el, data, el.multiple);
+        }
+    });
+
+    bindCascade(['meterCompanyIds', 'MeterCompanyIds', 'meterCompanyId'], async () => {
+        const meterCompanyIds = urGetSelectedArray(['meterCompanyIds', 'MeterCompanyIds', 'meterCompanyId']);
+        const data = meterCompanyIds.length ? await urFetchDropdown('meters', { meterCompanyIds }, false) : [];
+        for (const nm of ['meterIds', 'MeterIds', 'meterId']) {
+            const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
+            if (el) urPopulateSelect(el, data, el.multiple);
+        }
+    });
+}
+
+function urCollectFilters(rep: any): { filters: Record<string, any>; missingRequired: string[] } {
+    const filters: Record<string, any> = {};
+    const missingRequired: string[] = [];
+    for (const f of (rep.fields || [])) {
+        const el = document.getElementById(`ur-f-${f.name}`) as HTMLInputElement | HTMLSelectElement | null;
+        if (!el) continue;
+        if (f.kind === 'checkbox') {
+            filters[f.name] = (el as HTMLInputElement).checked;
+        } else if (f.kind === 'select-multi') {
+            const vals = Array.from((el as HTMLSelectElement).selectedOptions).map(o => o.value).filter(Boolean);
+            filters[f.name] = vals.length > 0 ? vals : null;
+            if (f.required && vals.length === 0) missingRequired.push(f.label);
+        } else if (f.kind === 'select-single' || f.kind === 'month') {
+            const val = el.value;
+            filters[f.name] = val !== '' ? val : null;
+            if (f.required && !val) missingRequired.push(f.label);
+        } else if (f.kind === 'number' || f.kind === 'year') {
+            const val = el.value.trim();
+            filters[f.name] = val !== '' ? Number(val) : null;
+            if (f.required && val === '') missingRequired.push(f.label);
+        } else {
+            const val = el.value.trim();
+            filters[f.name] = val;
+            if (f.required && val === '') missingRequired.push(f.label);
+        }
+    }
+    return { filters, missingRequired };
+}
+
+async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInline: boolean) {
+    if (!urActiveCategoryId || !urActiveReportId) return;
+    const cat = urCatalogCache.find(c => c.id === urActiveCategoryId);
+    const rep = cat?.reports?.find((r: any) => r.id === urActiveReportId);
+    if (!rep) return;
+
+    const { filters, missingRequired } = urCollectFilters(rep);
+    if (missingRequired.length > 0) {
+        const msg = `يرجى استكمال الحقول المطلوبة: ${missingRequired.join('، ')}`;
+        urSetStatus(msg, 'error');
+        showToast(msg, 'warning');
+        return;
+    }
+
+    urSetStatus('جاري طلب التقرير من خادم تقارير الموحد...', 'info');
+    try {
+        const resp = await fetch(`${UNIFIED_REPORTS_API_BASE}/api/unified-reports/run`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                categoryId: urActiveCategoryId,
+                reportId: urActiveReportId,
+                format,
+                disposition: previewInline ? 'inline' : 'attachment',
+                filters
+            })
+        });
+
+        const ct = resp.headers.get('content-type') || '';
+        if (resp.status === 200 && !ct.includes('application/json')) {
+            const blob = await resp.blob();
+            const ext = format === 'excel' ? 'xlsx' : (format === 'txt' ? 'txt' : 'pdf');
+            const url = URL.createObjectURL(blob);
+            if (format === 'pdf' && previewInline) {
+                if (urCurrentPdfBlobUrl) URL.revokeObjectURL(urCurrentPdfBlobUrl);
+                urCurrentPdfBlobUrl = url;
+                const frame = document.getElementById('ur-pdf-frame') as HTMLIFrameElement | null;
+                const card = document.getElementById('ur-pdf-viewer-card');
+                const vtitle = document.getElementById('ur-pdf-viewer-title');
+                if (vtitle) vtitle.textContent = `معاينة: ${rep.label}`;
+                if (frame) frame.src = url;
+                if (card) card.style.display = 'block';
+                urSetStatus(`تم إنشاء ومعاينة تقرير "${rep.label}" بنجاح.`, 'success');
+            } else {
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${rep.label || rep.id}.${ext}`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 10000);
+                urSetStatus(`تم تنزيل تقرير "${rep.label}" بنجاح.`, 'success');
+            }
+            showToast('تم استخراج التقرير بنجاح', 'success');
+            return;
+        }
+
+        const json = await resp.json().catch(() => ({}));
+        if (resp.status === 202 && json?.mode === 'async_queued') {
+            const msg = json.alertMessage || 'تم إرسال طلب التقرير إلى طابور التجهيز، وسيظهر في قائمة التنبيهات فور جاهزيته.';
+            urSetStatus(msg + ' — تم فتح قائمة الطلبات لمتابعته تلقائياً.', 'info');
+            showToast(msg, 'info');
+            const panel = document.getElementById('ur-completed-panel');
+            if (panel) panel.style.display = 'block';
+            await urRefreshCompletedReports(json.completedReports);
+            return;
+        }
+
+        const errMsg = json?.message || `تعذر استخراج التقرير (${resp.status})`;
+        urSetStatus(errMsg, 'error');
+        showToast(errMsg, 'error');
+    } catch (err: any) {
+        const msg = 'تعذر الاتصال بخادم التقارير: ' + (err?.message || '');
+        urSetStatus(msg, 'error');
+        showToast(msg, 'error');
+    }
+}
+
+async function urRefreshCompletedReports(preloadedList?: any[]) {
+    let list = Array.isArray(preloadedList) ? preloadedList : null;
+    if (!list) {
+        try {
+            const res = await fetch(`${UNIFIED_REPORTS_API_BASE}/api/unified-reports/completed`).then(r => r.json());
+            list = Array.isArray(res?.data) ? res.data : [];
+        } catch (_) {
+            list = [];
+        }
+    }
+
+    const badge = document.getElementById('ur-completed-badge');
+    if (badge) badge.textContent = String(list.length);
+
+    const tbody = document.getElementById('ur-completed-tbody');
+    if (tbody) {
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;">لا توجد طلبات تقارير محفوظة حالياً للمستخدم.</td></tr>';
+        } else {
+            tbody.innerHTML = list.map((item: any) => {
+                const typeLabel = item.reportExportType === 2 ? 'Excel' : (item.reportExportType === 4 ? 'CSV' : (item.reportExportType === 5 ? 'TXT' : 'PDF'));
+                let stText = 'غير معروف', stColor = '#64748b', stBg = '#f1f5f9';
+                if (item.status === 311) { stText = 'طلب جديد'; stColor = '#1d4ed8'; stBg = '#dbeafe'; }
+                else if (item.status === 312) { stText = 'قيد التنفيذ'; stColor = '#b45309'; stBg = '#fef3c7'; }
+                else if (item.status === 313) { stText = 'تم الانتهاء'; stColor = '#047857'; stBg = '#d1fae5'; }
+                else if (item.status === 314) { stText = 'طلب غير مكتمل'; stColor = '#b91c1c'; stBg = '#fee2e2'; }
+
+                const safeUrl = String(item.url || '').replace(/'/g, '%27');
+                const safeName = String(item.name || 'report').replace(/'/g, '');
+                const passHtml = item.hasPassword && item.status === 313
+                    ? `<button type="button" class="btn" style="padding:3px 9px;font-size:0.78rem;background:#f1f5f9;color:#0f172a;" onclick="window.__urRevealFilePassword('${item.id}', this)">إظهار/نسخ كلمة السر</button>`
+                    : '<span style="color:#94a3b8;">—</span>';
+                const actionHtml = (item.status === 313 && item.url)
+                    ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${item.reportExportType === 1 ? `<button type="button" class="btn btn-primary" style="padding:4px 10px;font-size:0.78rem;" onclick="window.__urPreviewRemotePdf('${safeUrl}','${safeName}')">معاينة</button>` : ''}
+                        <button type="button" class="btn" style="background:#16a34a;color:#fff;padding:4px 10px;font-size:0.78rem;" onclick="window.__urDownloadRemoteFile('${safeUrl}','${safeName}',${item.reportExportType})">تحميل</button>
+                       </div>`
+                    : '<span style="color:#94a3b8;">بانتظار الخادم...</span>';
+
+                return `
+                    <tr>
+                        <td style="font-weight:700;">${item.name || ''}</td>
+                        <td><span style="background:#eff6ff;color:#1d4ed8;padding:2px 8px;border-radius:6px;font-weight:700;font-size:0.78rem;">${typeLabel}</span></td>
+                        <td dir="ltr" style="font-size:0.82rem;">${item.createdDate || ''}</td>
+                        <td><span style="background:${stBg};color:${stColor};padding:3px 9px;border-radius:999px;font-weight:700;font-size:0.78rem;">${stText}</span></td>
+                        <td>${passHtml}</td>
+                        <td>${actionHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+
+    const hasPending = list.some((i: any) => i.status === 311 || i.status === 312);
+    if (urCompletedPollTimer) { clearTimeout(urCompletedPollTimer); urCompletedPollTimer = null; }
+    const section = document.getElementById('unified-meedco-reports');
+    if (hasPending && section && section.classList.contains('active')) {
+        urCompletedPollTimer = setTimeout(() => urRefreshCompletedReports(), 8000);
+    }
+}
+
+(window as any).__urOpenCategory = (catId: string) => urOpenCategory(catId);
+(window as any).__urOpenReport = (catId: string, repId: string) => urOpenCategory(catId, repId);
+(window as any).__urRevealFilePassword = async (reqId: string, btn: HTMLButtonElement) => {
+    try {
+        const res = await fetch(`${UNIFIED_REPORTS_API_BASE}/api/unified-reports/file-password?requestId=${encodeURIComponent(reqId)}`).then(r => r.json());
+        const pwd = res?.filePassword || '';
+        if (pwd) {
+            btn.textContent = pwd;
+            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(pwd).catch(() => {});
+            showToast(`كلمة مرور الملف: ${pwd} (تم النسخ)`, 'success');
+        } else {
+            showToast('لا توجد كلمة مرور لهذا الملف', 'info');
+        }
+    } catch (_) {
+        showToast('تعذر جلب كلمة مرور الملف', 'error');
+    }
+};
+(window as any).__urPreviewRemotePdf = (url: string, title: string) => {
+    const proxyUrl = `${UNIFIED_REPORTS_API_BASE}/api/unified-reports/download?url=${encodeURIComponent(url)}&disposition=inline&filename=${encodeURIComponent(title + '.pdf')}`;
+    const work = document.getElementById('ur-workspace-view');
+    const dash = document.getElementById('ur-dashboard-view');
+    const backDashBtn = document.getElementById('ur-open-dashboard-btn');
+    if (dash) dash.style.display = 'none';
+    if (work) work.style.display = 'block';
+    if (backDashBtn) backDashBtn.style.display = 'inline-flex';
+    const frame = document.getElementById('ur-pdf-frame') as HTMLIFrameElement | null;
+    const card = document.getElementById('ur-pdf-viewer-card');
+    const vtitle = document.getElementById('ur-pdf-viewer-title');
+    if (vtitle) vtitle.textContent = `معاينة: ${title}`;
+    urCurrentPdfBlobUrl = proxyUrl;
+    if (frame) frame.src = proxyUrl;
+    if (card) card.style.display = 'block';
+};
+(window as any).__urDownloadRemoteFile = (url: string, title: string, exportType: number) => {
+    const ext = exportType === 2 ? 'xlsx' : (exportType === 4 ? 'csv' : (exportType === 5 ? 'txt' : 'pdf'));
+    const proxyUrl = `${UNIFIED_REPORTS_API_BASE}/api/unified-reports/download?url=${encodeURIComponent(url)}&disposition=attachment&filename=${encodeURIComponent(title + '.' + ext)}`;
+    const a = document.createElement('a');
+    a.href = proxyUrl;
+    a.download = `${title}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+};
+
