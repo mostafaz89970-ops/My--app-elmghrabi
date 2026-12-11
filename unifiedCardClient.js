@@ -8580,6 +8580,31 @@ async function getUnifiedReportDropdownLive(source, params = {}) {
         return [];
     };
 
+    const loadHierarchyItems = () => {
+        try {
+            const p = path.join(__dirname, 'meedco_hierarchy_cache.json');
+            if (fs.existsSync(p)) {
+                return JSON.parse(fs.readFileSync(p, 'utf8')) || {};
+            }
+        } catch (_) {}
+        return {};
+    };
+    const mergeUnique = (...lists) => {
+        const map = new Map();
+        for (const list of lists) {
+            for (const item of (list || [])) {
+                if (!item || !item.id) continue;
+                const key = String(item.id).toLowerCase();
+                if (!map.has(key)) map.set(key, item);
+            }
+        }
+        return Array.from(map.values()).sort((a, b) => {
+            const ca = Number(a.code), cb = Number(b.code);
+            if (!isNaN(ca) && !isNaN(cb) && ca !== cb) return ca - cb;
+            return String(a.name || '').localeCompare(String(b.name || ''), 'ar');
+        });
+    };
+
     try {
         let res = null;
         if (source === 'provinces') {
@@ -8587,14 +8612,46 @@ async function getUnifiedReportDropdownLive(source, params = {}) {
         } else if (source === 'sectors') {
             res = await apiMeedcoReportRequest('/sector/getDropDown', 'POST', REPORT_DROPDOWN_PAGE);
         } else if (source === 'publicAdmins') {
+            const cfg = getMeedcoConfig() || {};
             const ProvinceIds = toNumOrStr(toArr(params.provinceIds ?? params.ProvinceIds));
-            const SectorIds = toArr(params.sectorIds ?? params.SectorIds);
+            let SectorIds = toArr(params.sectorIds ?? params.SectorIds);
+            if (!SectorIds.length && !ProvinceIds.length && cfg.sectorId) {
+                SectorIds = [String(cfg.sectorId)];
+            }
             if (!ProvinceIds.length && !SectorIds.length) return { success: true, data: [] };
-            res = await apiMeedcoReportRequest('/publicAdministration/getPublicAdminByProvinceIdsDropDown', 'POST', { ProvinceIds, SectorIds });
+
+            const [provRes, genRes] = await Promise.all([
+                apiMeedcoReportRequest('/publicAdministration/getPublicAdminByProvinceIdsDropDown', 'POST', { ProvinceIds, SectorIds }).catch(() => null),
+                SectorIds.length ? apiMeedcoReportRequest('/publicAdministration/getBySectorIdsDropDownGeneral', 'POST', SectorIds).catch(() => null) : Promise.resolve(null)
+            ]);
+            const hc = loadHierarchyItems();
+            const secSet = new Set(SectorIds.map(x => x.toLowerCase()));
+            const hcPubs = Object.values(hc.pubAdminById || {}).filter(p => !secSet.size || secSet.has(String(p.sectorId || '').toLowerCase()));
+            return { success: true, data: mergeUnique(unpack(genRes), unpack(provRes), hcPubs) };
         } else if (source === 'subAdmins') {
-            const ids = toArr(params.publicAdminIds ?? params.PublicAdminIds);
-            if (!ids.length) return { success: true, data: [] };
-            res = await apiMeedcoReportRequest('/subAdministration/getByPublicAdministrationIdsDropDown', 'POST', ids);
+            const cfg = getMeedcoConfig() || {};
+            const pubIds = toArr(params.publicAdminIds ?? params.PublicAdminIds);
+            let sectorIds = toArr(params.sectorIds ?? params.SectorIds);
+            if (!pubIds.length && !sectorIds.length && cfg.sectorId) {
+                sectorIds = [String(cfg.sectorId)];
+            }
+            const hc = loadHierarchyItems();
+            const apiSubs = pubIds.length
+                ? unpack(await apiMeedcoReportRequest('/subAdministration/getByPublicAdministrationIdsDropDown', 'POST', pubIds).catch(() => null))
+                : [];
+            const pubSet = new Set(pubIds.map(x => x.toLowerCase()));
+            const secSet = new Set(sectorIds.map(x => x.toLowerCase()));
+            const hcSubs = Object.values(hc.subAdminById || {}).filter(s => {
+                if (pubSet.size > 0) return pubSet.has(String(s.publicAdminId || '').toLowerCase());
+                if (secSet.size > 0) return secSet.has(String(s.sectorId || '').toLowerCase());
+                return false;
+            });
+            // If hierarchy cache has matching publicAdminIds not returned by restricted API, also query GetAllDropDown if needed
+            let allSubsFallback = [];
+            if (!apiSubs.length && !hcSubs.length) {
+                allSubsFallback = unpack(await apiMeedcoReportRequest('/subAdministration/GetAllDropDown/', 'GET').catch(() => null));
+            }
+            return { success: true, data: mergeUnique(apiSubs, hcSubs, allSubsFallback) };
         } else if (source === 'regions') {
             const ids = toArr(params.subAdminIds ?? params.SubAdminIds);
             if (!ids.length) return { success: true, data: [] };
@@ -8605,8 +8662,11 @@ async function getUnifiedReportDropdownLive(source, params = {}) {
             res = await apiMeedcoReportRequest('/daily/GetByRegionIdsDropDown/', 'POST', ids);
         } else if (source === 'rechargeCentersByAdmin') {
             const ids = toArr(params.publicAdminIds ?? params.PublicAdminIds);
-            if (!ids.length) return { success: true, data: [] };
-            res = await apiMeedcoReportRequest('/RechargeCenter/GetDropDownByPublicAdminIds', 'POST', ids);
+            if (!ids.length) {
+                res = await apiMeedcoReportRequest('/RechargeCenter/GetAllDropDown', 'GET');
+            } else {
+                res = await apiMeedcoReportRequest('/RechargeCenter/GetDropDownByPublicAdminIds', 'POST', ids);
+            }
         } else if (source === 'rechargeCentersAll') {
             res = await apiMeedcoReportRequest('/RechargeCenter/GetAllDropDown', 'GET');
         } else if (source === 'customerTypes') {

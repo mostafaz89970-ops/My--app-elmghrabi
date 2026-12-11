@@ -81128,7 +81128,8 @@ function urGetSelectedArray(fieldNames: string[]): string[] {
 async function urHydrateFormDropdowns(rep: any) {
     const fields = rep.fields || [];
     const independentSources = new Set([
-        'provinces', 'sectors', 'customerTypes', 'subscriptionTypes', 'meterCompanies',
+        'provinces', 'sectors', 'publicAdmins', 'subAdmins', 'rechargeCentersByAdmin',
+        'customerTypes', 'subscriptionTypes', 'meterCompanies',
         'commercialSectors', 'meterTypes', 'singleTriple', 'meterClasses', 'customerUnitStates',
         'chargerUsers', 'rechargeCentersAll', 'techJobLevels', 'debtTypes', 'debtCategories',
         'debtPayStatus', 'creditTypes', 'paymentTypes', 'directPaymentWays', 'externalPayments',
@@ -81186,24 +81187,21 @@ async function urHydrateFormDropdowns(rep: any) {
     const reloadPublicAdmins = async () => {
         const provinceIds = urGetSelectedArray(['ProvinceIds', 'provinceIds', 'provinces', 'provinceId', 'ProvinceId']);
         const sectorIds = urGetSelectedArray(['sectorIds', 'SectorIds', 'sectors', 'sectorId', 'SectorId', 'fromSectorIds']);
-        const data = (provinceIds.length || sectorIds.length)
-            ? await urFetchDropdown('publicAdmins', { provinceIds, sectorIds }, false)
-            : [];
+        const data = await urFetchDropdown('publicAdmins', { provinceIds, sectorIds }, false);
         for (const nm of ['publicAdminIds', 'PublicAdminIds', 'publicAdmins', 'publicAdminId', 'PublicAdminId', 'subPublicAdminId', 'fromPublicAdminIds']) {
             const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
             if (el) urPopulateSelect(el, data, el.multiple);
         }
-        await reloadUsersTechsTransformers();
+        await reloadSubAdminsAndCenters();
     };
 
     const reloadSubAdminsAndCenters = async () => {
         const publicAdminIds = urGetSelectedArray(['publicAdminIds', 'PublicAdminIds', 'publicAdmins', 'publicAdminId', 'PublicAdminId']);
-        const [subs, centers] = publicAdminIds.length
-            ? await Promise.all([
-                urFetchDropdown('subAdmins', { publicAdminIds }, false),
-                urFetchDropdown('rechargeCentersByAdmin', { publicAdminIds }, false)
-            ])
-            : [[], []];
+        const sectorIds = urGetSelectedArray(['sectorIds', 'SectorIds', 'sectors', 'sectorId', 'SectorId', 'fromSectorIds']);
+        const [subs, centers] = await Promise.all([
+            urFetchDropdown('subAdmins', { publicAdminIds, sectorIds }, false),
+            urFetchDropdown('rechargeCentersByAdmin', { publicAdminIds }, false)
+        ]);
         for (const nm of ['subAdminIds', 'SubAdminIds', 'subAdmins', 'subAdminId', 'SubAdminId', 'subAdministrationId']) {
             const el = document.getElementById(`ur-f-${nm}`) as HTMLSelectElement | null;
             if (el) urPopulateSelect(el, subs, el.multiple);
