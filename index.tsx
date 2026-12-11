@@ -80666,8 +80666,8 @@ async function urFetchServer(apiPath: string, init?: RequestInit): Promise<Respo
 }
 
 async function urFetchDropdown(source: string, params: Record<string, any> = {}, useCache = true): Promise<any[]> {
-    const cacheKey = useCache && Object.keys(params).length === 0 ? source : '';
-    if (cacheKey && Array.isArray(urDropdownCache[cacheKey])) {
+    const cacheKey = `${source}:${JSON.stringify(params || {})}`;
+    if (useCache && Array.isArray(urDropdownCache[cacheKey])) {
         return urDropdownCache[cacheKey];
     }
     try {
@@ -80677,7 +80677,7 @@ async function urFetchDropdown(source: string, params: Record<string, any> = {},
             body: JSON.stringify({ source, params })
         }).then(r => r.json());
         const list = Array.isArray(res?.data) ? res.data : [];
-        if (cacheKey && list.length > 0) urDropdownCache[cacheKey] = list;
+        if (list.length > 0) urDropdownCache[cacheKey] = list;
         return list;
     } catch (_) {
         return [];
@@ -81473,7 +81473,14 @@ async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInl
     }
 
     urIsRunningReport = true;
-    urSetStatus('جاري طلب التقرير من خادم تقارير الموحد...', 'info');
+    const execStartTs = Date.now();
+    const actionBtns = Array.from(document.querySelectorAll('#ur-actions-bar button, .ur-actions-row button')) as HTMLButtonElement[];
+    actionBtns.forEach(b => { b.disabled = true; b.style.opacity = '0.7'; });
+    urSetStatus('جاري تجهيز التقرير وفتحه بأسرع ما يمكن...', 'info');
+    const progressTimer = window.setInterval(() => {
+        const sec = Math.floor((Date.now() - execStartTs) / 1000);
+        if (sec >= 1) urSetStatus(`جاري تجهيز التقرير (${sec} ث)... يرجى الانتظار`, 'info');
+    }, 1000);
     try {
         const wantsTabView = format === 'pdf' && previewInline;
         const resp = await urFetchServer('/api/unified-reports/run', {
@@ -81547,6 +81554,8 @@ async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInl
         urSetStatus(msg, 'error');
         showToast(msg, 'error');
     } finally {
+        window.clearInterval(progressTimer);
+        actionBtns.forEach(b => { b.disabled = false; b.style.opacity = ''; });
         urIsRunningReport = false;
     }
 }

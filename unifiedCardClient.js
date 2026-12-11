@@ -8402,6 +8402,22 @@ let reportApiLoginPromise = null;
 let cachedUnifiedReportsCatalog = null;
 let cachedUnifiedReportsMtime = 0;
 const REPORT_TOKEN_TTL_MS = 1000 * 60 * 35;
+const _meedcoReportHttpsAgent = new https.Agent({
+    keepAlive: true,
+    keepAliveMsecs: 30000,
+    maxSockets: 16,
+    maxFreeSockets: 6,
+    rejectUnauthorized: false
+});
+const _urDropdownCache = new Map();
+const _urDropdownInflight = new Map();
+const UR_DROPDOWN_TTL_MS = 1000 * 60 * 10;
+const _urExecCache = new Map();
+const _urExecInflight = new Map();
+const UR_EXEC_CACHE_TTL_MS = 1000 * 90;
+const _lateRawXlsCache = new Map();
+const LATE_RAW_CACHE_TTL_MS = 1000 * 90;
+const _preferExcelToPdfReports = new Set(['debtsrepayment']);
 
 function loadUnifiedReportsCatalog() {
     const p = path.join(__dirname, 'unifiedReportsCatalog.json');
@@ -8447,6 +8463,7 @@ async function getReportApiToken(forceRefresh = false) {
                 port: 443,
                 path: '/Accounts/login',
                 method: 'POST',
+                agent: _meedcoReportHttpsAgent,
                 rejectUnauthorized: false,
                 headers: {
                     'Content-Type': 'application/json; charset=utf-8',
@@ -8505,7 +8522,6 @@ async function apiMeedcoReportRequest(apiPath, method = 'GET', body = null, opti
                 'Authorization': 'Bearer ' + token,
                 'Origin': origin,
                 'Referer': origin + '/',
-                'Connection': 'close',
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
             };
             if (payload !== null) {
@@ -8517,7 +8533,7 @@ async function apiMeedcoReportRequest(apiPath, method = 'GET', body = null, opti
                 port: 443,
                 path: apiPath,
                 method,
-                agent: false,
+                agent: _meedcoReportHttpsAgent,
                 rejectUnauthorized: false,
                 headers
             }, (res) => {
@@ -8569,6 +8585,34 @@ async function apiMeedcoReportRequest(apiPath, method = 'GET', body = null, opti
 const REPORT_DROPDOWN_PAGE = { pageSize: 9999, pageNumber: 1, searchCriteria: '', filter: { searchCriteria: '' } };
 
 async function getUnifiedReportDropdownLive(source, params = {}) {
+    const cacheKey = `${String(source || '')}:${JSON.stringify(params || {})}`;
+    const cached = _urDropdownCache.get(cacheKey);
+    if (cached && (Date.now() - cached.ts < UR_DROPDOWN_TTL_MS)) {
+        return cached.result;
+    }
+    if (_urDropdownInflight.has(cacheKey)) {
+        return await _urDropdownInflight.get(cacheKey);
+    }
+    const runner = (async () => {
+        const res = await fetchUnifiedReportDropdownUncached(source, params);
+        if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
+            if (_urDropdownCache.size > 150) {
+                const firstKey = _urDropdownCache.keys().next().value;
+                if (firstKey !== undefined) _urDropdownCache.delete(firstKey);
+            }
+            _urDropdownCache.set(cacheKey, { ts: Date.now(), result: res });
+        }
+        return res;
+    })();
+    _urDropdownInflight.set(cacheKey, runner);
+    try {
+        return await runner;
+    } finally {
+        _urDropdownInflight.delete(cacheKey);
+    }
+}
+
+async function fetchUnifiedReportDropdownUncached(source, params = {}) {
     const toArr = (v) => (Array.isArray(v) ? v : (v !== undefined && v !== null && v !== '' ? [v] : []))
         .map(x => String(x ?? '').trim()).filter(x => x !== '' && x !== 'all');
     const toNumOrStr = (arr) => arr.map(x => (/^\d+$/.test(x) ? Number(x) : x));
@@ -9521,17 +9565,175 @@ function buildAverageConsumptionHtml(enriched, payload = {}) {
 </html>`;
 }
 
-async function renderHtmlToPdfBuffer(html) {
-    const os = require('os');
-    const { execFile } = require('child_process');
-    const { pathToFileURL } = require('url');
+const _cdpPdfState = {
+    proc: null,
+    ws: null,
+    pending: new Map(),
+    nextId: 1,
+    sessionId: null,
+    frameId: null,
+    profileDir: null,
+    launchPromise: null,
+    queue: Promise.resolve(),
+    exitHookBound: false
+};
+
+function findChromiumExecutable() {
     const browserPaths = [
         'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
         'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
         'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
         'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
     ];
-    const exePath = browserPaths.find(p => { try { return fs.existsSync(p); } catch (_) { return false; } });
+    return browserPaths.find(p => { try { return fs.existsSync(p); } catch (_) { return false; } });
+}
+
+function resetWarmCdpBrowser() {
+    try {
+        if (_cdpPdfState.ws) {
+            try { _cdpPdfState.ws.close(); } catch (_) {}
+        }
+    } catch (_) {}
+    for (const [, p] of _cdpPdfState.pending.entries()) {
+        try { p.reject(new Error('CDP connection reset')); } catch (_) {}
+    }
+    _cdpPdfState.pending.clear();
+    _cdpPdfState.ws = null;
+    _cdpPdfState.sessionId = null;
+    _cdpPdfState.frameId = null;
+    try {
+        if (_cdpPdfState.proc && !_cdpPdfState.proc.killed) {
+            _cdpPdfState.proc.kill();
+        }
+    } catch (_) {}
+    _cdpPdfState.proc = null;
+    if (_cdpPdfState.profileDir) {
+        const dirToDel = _cdpPdfState.profileDir;
+        _cdpPdfState.profileDir = null;
+        setTimeout(() => { try { fs.rmSync(dirToDel, { recursive: true, force: true }); } catch (_) {} }, 1500).unref();
+    }
+}
+
+async function ensureWarmCdpPage() {
+    if (_cdpPdfState.ws && _cdpPdfState.ws.readyState === 1 && _cdpPdfState.sessionId && _cdpPdfState.frameId) {
+        return { sessionId: _cdpPdfState.sessionId, frameId: _cdpPdfState.frameId };
+    }
+    if (_cdpPdfState.launchPromise) {
+        return await _cdpPdfState.launchPromise;
+    }
+
+    _cdpPdfState.launchPromise = (async () => {
+        resetWarmCdpBrowser();
+        const exePath = findChromiumExecutable();
+        if (!exePath) throw new Error('لم يتم العثور على Chrome أو Edge لطباعة التقرير PDF');
+        if (typeof WebSocket !== 'function') throw new Error('WebSocket غير مدعوم في إصدار Node');
+
+        const os = require('os');
+        const { spawn } = require('child_process');
+        const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ur-cdp-pdf-'));
+        _cdpPdfState.profileDir = profileDir;
+
+        const proc = spawn(
+            exePath,
+            [
+                '--headless=new',
+                '--disable-gpu',
+                '--no-sandbox',
+                '--disable-extensions',
+                '--disable-background-networking',
+                '--disable-sync',
+                '--metrics-recording-only',
+                '--remote-debugging-port=0',
+                '--user-data-dir=' + profileDir,
+                'about:blank'
+            ],
+            { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }
+        );
+        _cdpPdfState.proc = proc;
+
+        if (!_cdpPdfState.exitHookBound) {
+            _cdpPdfState.exitHookBound = true;
+            process.once('exit', () => {
+                try { if (_cdpPdfState.proc && !_cdpPdfState.proc.killed) _cdpPdfState.proc.kill(); } catch (_) {}
+            });
+        }
+
+        const wsUrl = await new Promise((resolve, reject) => {
+            let errBuf = '';
+            const tm = setTimeout(() => reject(new Error('CDP launch timeout')), 15000);
+            proc.stderr.on('data', (d) => {
+                errBuf += d.toString();
+                const m = errBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+                if (m) { clearTimeout(tm); resolve(m[1]); }
+            });
+            proc.once('exit', (code) => {
+                clearTimeout(tm);
+                if (_cdpPdfState.proc === proc) resetWarmCdpBrowser();
+                reject(new Error(`CDP exited (${code})`));
+            });
+        });
+
+        const ws = new WebSocket(wsUrl);
+        await new Promise((resolve, reject) => {
+            const tm = setTimeout(() => reject(new Error('CDP websocket timeout')), 8000);
+            ws.onopen = () => { clearTimeout(tm); resolve(); };
+            ws.onerror = (e) => { clearTimeout(tm); reject(new Error(e?.message || 'CDP websocket error')); };
+        });
+        ws.onmessage = (ev) => {
+            try {
+                const msg = JSON.parse(ev.data);
+                if (msg.id && _cdpPdfState.pending.has(msg.id)) {
+                    const { resolve, reject, timer } = _cdpPdfState.pending.get(msg.id);
+                    _cdpPdfState.pending.delete(msg.id);
+                    clearTimeout(timer);
+                    if (msg.error) reject(new Error(msg.error.message || 'CDP error'));
+                    else resolve(msg.result);
+                }
+            } catch (_) {}
+        };
+        ws.onclose = () => {
+            if (_cdpPdfState.ws === ws) resetWarmCdpBrowser();
+        };
+        _cdpPdfState.ws = ws;
+
+        const { targetInfos } = await sendCdpCommand('Target.getTargets', {});
+        const pageTarget = (targetInfos || []).find(t => t.type === 'page');
+        const targetId = pageTarget ? pageTarget.targetId : (await sendCdpCommand('Target.createTarget', { url: 'about:blank' })).targetId;
+        const { sessionId } = await sendCdpCommand('Target.attachToTarget', { targetId, flatten: true });
+        await sendCdpCommand('Page.enable', {}, sessionId);
+        const { frameTree } = await sendCdpCommand('Page.getFrameTree', {}, sessionId);
+        _cdpPdfState.sessionId = sessionId;
+        _cdpPdfState.frameId = frameTree.frame.id;
+        return { sessionId, frameId: _cdpPdfState.frameId };
+    })();
+
+    try {
+        return await _cdpPdfState.launchPromise;
+    } finally {
+        _cdpPdfState.launchPromise = null;
+    }
+}
+
+function sendCdpCommand(method, params = {}, sessionId = null, timeoutMs = 45000) {
+    return new Promise((resolve, reject) => {
+        const ws = _cdpPdfState.ws;
+        if (!ws || ws.readyState !== 1) return reject(new Error('CDP socket not open'));
+        const id = _cdpPdfState.nextId++;
+        const timer = setTimeout(() => {
+            _cdpPdfState.pending.delete(id);
+            reject(new Error(`CDP timeout: ${method}`));
+        }, timeoutMs);
+        _cdpPdfState.pending.set(id, { resolve, reject, timer });
+        const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
+        ws.send(JSON.stringify(payload));
+    });
+}
+
+async function renderHtmlToPdfOneShot(html) {
+    const os = require('os');
+    const { execFile } = require('child_process');
+    const { pathToFileURL } = require('url');
+    const exePath = findChromiumExecutable();
     if (!exePath) throw new Error('لم يتم العثور على Chrome أو Edge لطباعة التقرير PDF');
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ur-avg-pdf-'));
@@ -9570,6 +9772,37 @@ async function renderHtmlToPdfBuffer(html) {
     } finally {
         try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) {}
     }
+}
+
+async function renderHtmlToPdfBuffer(html) {
+    const job = _cdpPdfState.queue.then(async () => {
+        try {
+            const { sessionId, frameId } = await ensureWarmCdpPage();
+            await sendCdpCommand('Page.setDocumentContent', { frameId, html }, sessionId, 20000);
+            const res = await sendCdpCommand('Page.printToPDF', {
+                landscape: true,
+                paperWidth: 11.69,
+                paperHeight: 8.27,
+                printBackground: true,
+                preferCSSPageSize: true,
+                marginTop: 0.27,
+                marginBottom: 0.27,
+                marginLeft: 0.24,
+                marginRight: 0.24
+            }, sessionId, 45000);
+            const buf = Buffer.from(res.data || '', 'base64');
+            if (!buf || buf.length < 20 || buf.slice(0, 5).toString('ascii') !== '%PDF-') {
+                throw new Error('استجابة PDF غير صالحة من المتصفح');
+            }
+            return buf;
+        } catch (cdpErr) {
+            console.warn('Warm CDP PDF fallback to one-shot Chrome:', cdpErr.message);
+            resetWarmCdpBrowser();
+            return await renderHtmlToPdfOneShot(html);
+        }
+    });
+    _cdpPdfState.queue = job.catch(() => {});
+    return await job;
 }
 
 function parseArabicYmdToInt(raw) {
@@ -9706,7 +9939,7 @@ function buildLateCustomersHtml(parsedRows, payload = {}, rangeInfo = {}) {
 </html>`;
 }
 
-function buildGenericReportHtml(parsedRows, title, payload = {}, maxDataRows = 2000) {
+function buildGenericReportHtml(parsedRows, title, payload = {}, maxDataRows = 1000) {
     const rows = Array.isArray(parsedRows) ? parsedRows : [];
     const hdr = rows[0] || [];
     const allNonEmpty = rows.slice(1).filter(r => r.some(c => String(c?.value ?? '').trim() !== ''));
@@ -9798,6 +10031,41 @@ function buildGenericReportHtml(parsedRows, title, payload = {}, maxDataRows = 2
 }
 
 async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', filters = {}, forceCheckQueue = false } = {}) {
+    const execKey = !forceCheckQueue
+        ? JSON.stringify({
+            categoryId: categoryId || '',
+            reportId: reportId || '',
+            format: String(format || 'pdf').toLowerCase(),
+            filters: filters || {}
+        })
+        : '';
+    if (execKey) {
+        const cached = _urExecCache.get(execKey);
+        if (cached && (Date.now() - cached.ts < UR_EXEC_CACHE_TTL_MS)) {
+            return cached.result;
+        }
+        if (_urExecInflight.has(execKey)) {
+            return await _urExecInflight.get(execKey);
+        }
+    }
+    const runner = executeUnifiedReportLiveUncached({ categoryId, reportId, format, filters, forceCheckQueue });
+    if (execKey) _urExecInflight.set(execKey, runner);
+    try {
+        const res = await runner;
+        if (execKey && res && res.success && res.mode === 'binary' && res.buffer) {
+            if (_urExecCache.size >= 12) {
+                const firstKey = _urExecCache.keys().next().value;
+                if (firstKey !== undefined) _urExecCache.delete(firstKey);
+            }
+            _urExecCache.set(execKey, { ts: Date.now(), result: res });
+        }
+        return res;
+    } finally {
+        if (execKey) _urExecInflight.delete(execKey);
+    }
+}
+
+async function executeUnifiedReportLiveUncached({ categoryId, reportId, format = 'pdf', filters = {}, forceCheckQueue = false } = {}) {
     const catalog = loadUnifiedReportsCatalog();
     let cat = catalog.find(c => c.id === categoryId);
     let report = cat ? cat.reports.find(r => r.id === reportId) : null;
@@ -10056,44 +10324,66 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
             }
 
             const excelEp = (report.excel && report.excel.endpoint) || '/MonitorReports/LateCustomersChargeExcel';
-            const delayedPayload = { ...baseUpstream, notChargeYet: false };
-            const initialPayload = { ...baseUpstream, notChargeYet: true };
+            const fetchLateParsed = async (kind, subPayload, timeoutMs) => {
+                const rawKey = JSON.stringify({ excelEp, subPayload });
+                const cachedRaw = _lateRawXlsCache.get(rawKey);
+                if (cachedRaw && (Date.now() - cachedRaw.ts < LATE_RAW_CACHE_TTL_MS)) {
+                    return { kind, ...cachedRaw.data };
+                }
+                try {
+                    const res = await apiMeedcoReportRequest(excelEp, 'POST', subPayload, { responseType: 'binary', timeoutMs });
+                    const valid = res?.statusCode === 200 && res?.buffer && isBinaryValid(res.buffer, 2);
+                    if (valid) {
+                        const rows = parseAvgConsumptionXlsx(res.buffer).rows || [];
+                        const data = { ok: true, valid: true, statusCode: 200, rows, v400Buffer: null, errMsg: '' };
+                        if (_lateRawXlsCache.size >= 8) {
+                            const fk = _lateRawXlsCache.keys().next().value;
+                            if (fk !== undefined) _lateRawXlsCache.delete(fk);
+                        }
+                        _lateRawXlsCache.set(rawKey, { ts: Date.now(), data });
+                        return { kind, ...data };
+                    }
+                    return {
+                        kind,
+                        ok: true,
+                        valid: false,
+                        statusCode: res?.statusCode || 500,
+                        rows: [],
+                        v400Buffer: res?.statusCode === 400 ? res.buffer : null,
+                        errMsg: ''
+                    };
+                } catch (err) {
+                    return { kind, ok: false, valid: false, statusCode: 504, rows: [], v400Buffer: null, errMsg: err?.message || 'timeout' };
+                }
+            };
 
             try {
                 const tasks = [];
                 if (!onlyInitial) {
-                    tasks.push(
-                        apiMeedcoReportRequest(excelEp, 'POST', delayedPayload, { responseType: 'binary', timeoutMs: 120000 })
-                            .then(res => ({ kind: 'delayed', ok: true, res }))
-                            .catch(err => ({ kind: 'delayed', ok: false, err }))
-                    );
+                    tasks.push(fetchLateParsed('delayed', { ...baseUpstream, notChargeYet: false }, 120000));
                 }
                 if (includeInitial) {
-                    tasks.push(
-                        apiMeedcoReportRequest(excelEp, 'POST', initialPayload, { responseType: 'binary', timeoutMs: 60000 })
-                            .then(res => ({ kind: 'initial', ok: true, res }))
-                            .catch(err => ({ kind: 'initial', ok: false, err }))
-                    );
+                    tasks.push(fetchLateParsed('initial', { ...baseUpstream, notChargeYet: true }, 60000));
                 }
 
                 const settled = await Promise.all(tasks);
                 const delayedRes = settled.find(t => t.kind === 'delayed');
                 const initialRes = settled.find(t => t.kind === 'initial');
 
-                const delayedValid = delayedRes?.ok && delayedRes.res?.statusCode === 200 && delayedRes.res?.buffer && isBinaryValid(delayedRes.res.buffer, 2);
-                const initialValid = initialRes?.ok && initialRes.res?.statusCode === 200 && initialRes.res?.buffer && isBinaryValid(initialRes.res.buffer, 2);
+                const delayedValid = Boolean(delayedRes?.valid);
+                const initialValid = Boolean(initialRes?.valid);
 
                 if (!delayedValid && !initialValid) {
-                    const v400 = [delayedRes?.res, initialRes?.res].find(r => r && r.statusCode === 400 && r.buffer);
-                    if (v400) {
+                    const v400Buf = delayedRes?.v400Buffer || initialRes?.v400Buffer;
+                    if (v400Buf) {
                         return {
                             success: false,
                             statusCode: 400,
                             validationError: true,
-                            message: parseJsonBufferError(v400.buffer, 'بيانات الفلتر غير مكتملة')
+                            message: parseJsonBufferError(v400Buf, 'بيانات الفلتر غير مكتملة')
                         };
                     }
-                    const errMsg = delayedRes?.err?.message || initialRes?.err?.message || 'تعذر جلب بيانات التقرير من الخادم الرئيسي';
+                    const errMsg = delayedRes?.errMsg || initialRes?.errMsg || 'تعذر جلب بيانات التقرير من الخادم الرئيسي';
                     return {
                         success: false,
                         statusCode: 504,
@@ -10101,8 +10391,8 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
                     };
                 }
 
-                const delayedRows = delayedValid ? (parseAvgConsumptionXlsx(delayedRes.res.buffer).rows || []) : [];
-                const initialRows = initialValid ? (parseAvgConsumptionXlsx(initialRes.res.buffer).rows || []) : [];
+                const delayedRows = delayedValid ? delayedRes.rows : [];
+                const initialRows = initialValid ? initialRes.rows : [];
                 const hdr = (delayedRows.length > 0 ? delayedRows[0] : (initialRows[0] || [])) || [];
 
                 if (hdr.length === 0) {
@@ -10228,7 +10518,7 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
                         delayedCount,
                         initialCount,
                         notice: delayedFailedNotice,
-                        maxDataRows: 2000
+                        maxDataRows: 1000
                     });
                     const pdfBuf = await renderHtmlToPdfBuffer(html);
                     return {
@@ -10250,25 +10540,23 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
         }
 
         // For all other categories (Consumption, Statistics, Calculations, Meter, Monitor, Technicians, Minister, Customers):
-        // Try Direct Endpoint FIRST to bypass CheckReport async queue + password-locked ObjectStore files!
-        let directTimeout = 120000;
-        if (exportType === 1 && report.excel && report.excel.endpoint) {
-            if (report.id === 'latecustomerscharge') {
-                directTimeout = (payload.numberOfMonths !== null && payload.numberOfMonths !== undefined) ? 15000 : 35000;
-            } else if (report.id === 'debtsrepayment') {
-                directTimeout = 45000;
+        // Skip known-slow/blocked native PDF endpoints straight to Excel->PDF; otherwise bound native PDF wait to 20s when Excel fallback exists.
+        const hasExcelFallback = exportType === 1 && Boolean(report.excel && report.excel.endpoint);
+        const skipNativePdf = hasExcelFallback && _preferExcelToPdfReports.has(report.id);
+        let dirRes = null;
+        if (!skipNativePdf) {
+            const directTimeout = hasExcelFallback ? 20000 : 120000;
+            dirRes = await runDirectEndpoint(directTimeout);
+            if (dirRes && dirRes.success) return dirRes;
+
+            if (dirRes && dirRes.statusCode === 404) {
+                const priRes = await tryPrimaryHostDirect();
+                if (priRes) return priRes;
             }
         }
-        const dirRes = await runDirectEndpoint(directTimeout);
-        if (dirRes && dirRes.success) return dirRes;
 
-        if (dirRes && dirRes.statusCode === 404) {
-            const priRes = await tryPrimaryHostDirect();
-            if (priRes) return priRes;
-        }
-
-        // If native PDF timed out or failed on large/restricted datasets, fetch unlocked Excel & convert directly to PDF!
-        if (exportType === 1 && report.excel && report.excel.endpoint) {
+        // If native PDF was skipped, timed out, or failed on large/restricted datasets, fetch unlocked Excel & convert via warm CDP to PDF!
+        if (hasExcelFallback) {
             try {
                 const xlsRes = await apiMeedcoReportRequest(report.excel.endpoint, report.excel.httpMethod || 'POST', payload, {
                     responseType: 'binary',
@@ -10277,7 +10565,8 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
                 if (xlsRes.statusCode === 200 && xlsRes.buffer && isBinaryValid(xlsRes.buffer, 2)) {
                     const parsed = parseAvgConsumptionXlsx(xlsRes.buffer);
                     if (parsed.rows && parsed.rows.length > 0) {
-                        const html = buildGenericReportHtml(parsed.rows, report.label || report.id, payload, 2000);
+                        if (!skipNativePdf && report.id) _preferExcelToPdfReports.add(report.id);
+                        const html = buildGenericReportHtml(parsed.rows, report.label || report.id, payload, 1000);
                         const pdfBuf = await renderHtmlToPdfBuffer(html);
                         return {
                             success: true,
@@ -10302,5 +10591,31 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
     } catch (e) {
         return { success: false, message: e.message };
     }
+}
+
+let _urPrewarmed = false;
+function prewarmUnifiedReports() {
+    if (_urPrewarmed) return;
+    _urPrewarmed = true;
+    setTimeout(async () => {
+        try { getLocalCustomerAddressIndex(); } catch (_) {}
+        try { await getReportApiToken(false); } catch (_) {}
+        try {
+            await Promise.allSettled([
+                getUnifiedReportDropdownLive('provinces'),
+                getUnifiedReportDropdownLive('sectors'),
+                getUnifiedReportDropdownLive('customerTypes'),
+                getUnifiedReportDropdownLive('activities'),
+                getUnifiedReportDropdownLive('subscriptionTypes'),
+                getUnifiedReportDropdownLive('meterCompanies'),
+                getUnifiedReportDropdownLive('trafficStatus')
+            ]);
+        } catch (_) {}
+        try { await ensureWarmCdpPage(); } catch (_) {}
+    }, 1500).unref();
+}
+
+if (require.main && /internalCardServer\.js$/i.test(require.main.filename || '')) {
+    prewarmUnifiedReports();
 }
 
