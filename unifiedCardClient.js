@@ -9333,15 +9333,18 @@ function buildAvgConsumptionXlsx(enriched) {
     let sheetRowsXml = '';
     for (let rIdx = 0; rIdx < rows.length; rIdx++) {
         const r = rows[rIdx];
+        const isBanner = rIdx < headerRowIdx;
         const isHeader = rIdx === headerRowIdx;
         const isTotal = rIdx > headerRowIdx && r.some(c => /إلاجمالي|الإجمالي|الاجمالي|المجموع/i.test(String(c?.value || '')));
-        const ht = isHeader ? ' ht="26" customHeight="1"' : ' ht="20" customHeight="1"';
+        const ht = isHeader ? ' ht="26" customHeight="1"' : (isBanner ? ' ht="22" customHeight="1"' : ' ht="20" customHeight="1"');
         let cellsXml = '';
         for (let cIdx = 0; cIdx < r.length; cIdx++) {
             const cell = r[cIdx] || { value: '', isNum: false };
             const cellRef = `${idxToXlsxColLetters(cIdx)}${rIdx + 1}`;
             if (isHeader) {
                 cellsXml += `<c r="${cellRef}" t="inlineStr" s="1"><is><t>${xmlEscapeAvg(cell.value)}</t></is></c>`;
+            } else if (isBanner) {
+                cellsXml += `<c r="${cellRef}" t="inlineStr" s="4"><is><t>${xmlEscapeAvg(cell.value)}</t></is></c>`;
             } else if (cell.isNum && typeof cell.value === 'number' && Number.isFinite(cell.value)) {
                 const styleId = isTotal ? 5 : 3;
                 cellsXml += `<c r="${cellRef}" t="n" s="${styleId}"><v>${cell.value}</v></c>`;
@@ -9552,7 +9555,7 @@ async function renderHtmlToPdfBuffer(html) {
                     '--print-to-pdf=' + pdfPath,
                     pathToFileURL(htmlPath).href
                 ],
-                { timeout: 35000, windowsHide: true },
+                { timeout: 60000, windowsHide: true },
                 (err) => {
                     if (err && !fs.existsSync(pdfPath)) return reject(err);
                     resolve();
@@ -9603,43 +9606,62 @@ function buildLateCustomersHtml(parsedRows, payload = {}, rangeInfo = {}) {
 
     const ltrCols = new Set();
     const rightCols = new Set();
+    let lastChgColIdx = -1;
     hdr.forEach((h, idx) => {
         const t = String(h?.value || '').trim();
         if (t.includes('كود المشترك') || t.includes('مرجع الحساب') || t.includes('رقم العداد') || t.includes('الهاتف')) ltrCols.add(idx);
         if (t.includes('اسم') || t.includes('العنوان') || t.includes('النشاط') || t.includes('وصف المكان')) rightCols.add(idx);
+        if (t.includes('تاريخ اخر شحنة') || t.includes('اخر شحنة') || t.includes('آخر شحنة')) lastChgColIdx = idx;
     });
+
+    const isTotalRow = (r) => r.some(c => /^الاجمالي$|^الإجمالي$|^إلاجمالي$|^المجموع$/i.test(String(c?.value || '').trim()));
+    const totalRows = bodyRows.filter(isTotalRow);
+    const dataRows = bodyRows.filter(r => !isTotalRow(r));
+    const totalDataCount = dataRows.length;
+    const maxDataRows = Number(rangeInfo.maxDataRows) > 0 ? Number(rangeInfo.maxDataRows) : 2000;
+    const truncated = totalDataCount > maxDataRows;
+    const visibleDataRows = truncated ? dataRows.slice(0, maxDataRows) : dataRows;
+    const rowsToRender = [...visibleDataRows, ...totalRows];
 
     const thHtml = hdr.map(h => `<th>${escHtml(String(h?.value || '').trim())}</th>`).join('');
     let trHtml = '';
-    let dataCount = 0;
-    for (const r of bodyRows) {
-        const isTotal = r.some(c => /^الاجمالي$|^الإجمالي$|^إلاجمالي$|^المجموع$/i.test(String(c?.value || '').trim()));
-        if (!isTotal) dataCount++;
+    for (const r of rowsToRender) {
+        const isTotal = isTotalRow(r);
+        const isInitialRow = !isTotal && lastChgColIdx >= 0 && String(r[lastChgColIdx]?.value || '').includes('الشحنة الابتدائية');
         const tds = hdr.map((_, cIdx) => {
             const cell = r[cIdx] || { value: '', isNum: false };
             const valStr = (cell.isNum && typeof cell.value === 'number')
                 ? formatNum(cell.value)
                 : String(cell.value ?? '').trim();
-            const cls = isTotal ? 'tot-cell' : (rightCols.has(cIdx) ? 'txt-right' : '');
+            const isInitCell = isInitialRow && cIdx === lastChgColIdx;
+            const cls = isTotal ? 'tot-cell' : (isInitCell ? 'init-cell' : (rightCols.has(cIdx) ? 'txt-right' : ''));
             const dir = (ltrCols.has(cIdx) || cell.isNum) ? ' dir="ltr"' : '';
             return `<td class="${cls}"${dir}>${escHtml(valStr)}</td>`;
         }).join('');
-        trHtml += `<tr class="${isTotal ? 'total-row' : ''}">${tds}</tr>`;
+        trHtml += `<tr class="${isTotal ? 'total-row' : (isInitialRow ? 'init-row' : '')}">${tds}</tr>`;
     }
-    if (bodyRows.length === 0) {
+    if (rowsToRender.length === 0) {
         trHtml = `<tr><td colspan="${Math.max(hdr.length, 1)}" style="padding:18px;color:#64748b;">لا توجد بيانات مطابقة للفترة المحددة</td></tr>`;
     }
 
     const fromStr = rangeInfo.fromStr || '';
     const toStr = rangeInfo.toStr || '';
+    const startDisplay = rangeInfo.startDateDisplay || fromStr || 'غير محدد (الكل)';
+    const endDisplay = rangeInfo.endDateDisplay || toStr || new Date().toISOString().slice(0, 10);
     const metaParts = [
-        fromStr && toStr ? `فترة آخر شحنة: من ${fromStr} إلى ${toStr}`
-            : (fromStr ? `من تاريخ آخر شحنة: ${fromStr}` : (toStr ? `حتى تاريخ آخر شحنة: ${toStr}` : '')),
-        payload.customerNumber ? `كود المشترك: ${payload.customerNumber}` : '',
+        `تاريخ البداية: ${startDisplay}`,
+        `تاريخ النهاية: ${endDisplay}`,
         payload.numberOfMonths != null ? `لم يشحن لأكثر من: ${payload.numberOfMonths} شهر` : '',
-        `عدد المشتركين: ${dataCount}`,
+        payload.customerNumber ? `كود المشترك: ${payload.customerNumber}` : '',
+        rangeInfo.delayedCount != null ? `المتأخرون عن الشحن: ${rangeInfo.delayedCount}` : '',
+        rangeInfo.initialCount != null ? `متوقف على الشحنة الابتدائية: ${rangeInfo.initialCount}` : '',
+        `إجمالي المشتركين: ${totalDataCount}`,
+        truncated ? `المعروض في PDF: أول ${visibleDataRows.length} سجل (صدّر Excel لعرض الكل)` : '',
         `تاريخ الطباعة: ${new Date().toLocaleString('ar-EG')}`
     ].filter(Boolean);
+    const noticeHtml = rangeInfo.notice
+        ? `<div class="notice-bar">${escHtml(rangeInfo.notice)}</div>`
+        : '';
 
     return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -9653,12 +9675,15 @@ function buildLateCustomersHtml(parsedRows, payload = {}, rangeInfo = {}) {
   .header-box { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e3a5f; padding-bottom: 6px; margin-bottom: 8px; }
   .header-title { font-size: 16px; font-weight: 700; color: #1e3a5f; margin: 0; }
   .header-sub { font-size: 10.5px; color: #475569; margin-top: 2px; }
-  .meta-bar { display: flex; flex-wrap: wrap; gap: 14px; font-size: 10.5px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 5px; padding: 5px 10px; margin-bottom: 8px; }
+  .meta-bar { display: flex; flex-wrap: wrap; gap: 14px; font-size: 10.5px; color: #1e293b; font-weight: 600; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 6px 10px; margin-bottom: 8px; }
+  .notice-bar { font-size: 10.5px; color: #92400e; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 5px; padding: 5px 10px; margin-bottom: 8px; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; font-size: 8.5px; table-layout: auto; }
   thead { display: table-header-group; }
   th { background: #1e3a5f; color: #ffffff; font-weight: 700; padding: 5px 4px; border: 1px solid #334155; text-align: center; }
   td { padding: 4px 4px; border: 1px solid #cbd5e1; text-align: center; vertical-align: middle; word-break: break-word; }
   tbody tr:nth-child(even) { background: #f8fafc; }
+  tbody tr.init-row { background: #fffbeb; }
+  td.init-cell { color: #b45309; font-weight: 700; }
   td.txt-right { text-align: right; }
   tr.total-row { background: #e2e8f0 !important; font-weight: 700; color: #0f172a; }
   tr.total-row td { border-top: 2px solid #1e3a5f; }
@@ -9667,11 +9692,12 @@ function buildLateCustomersHtml(parsedRows, payload = {}, rangeInfo = {}) {
 <body>
   <div class="header-box">
     <div>
-      <h1 class="header-title">تقرير المشتركين المتأخرين عن الشحن</h1>
+      <h1 class="header-title">تقرير المشتركين المتأخرين عن الشحن والمتوقفين على الشحنة الابتدائية</h1>
       <div class="header-sub">شركة مصر الوسطى لتوزيع الكهرباء - المنظومة الموحدة</div>
     </div>
   </div>
   <div class="meta-bar">${metaParts.map(p => `<span>${escHtml(p)}</span>`).join('')}</div>
+  ${noticeHtml}
   <table>
     <thead><tr>${thHtml}</tr></thead>
     <tbody>${trHtml}</tbody>
@@ -9996,7 +10022,8 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
                 };
             }
             const hasMonths = payload.numberOfMonths !== null && payload.numberOfMonths !== undefined && String(filters.numberOfMonths ?? '').trim() !== '';
-            const upperYmd = rawToYmd || rawLastYmd;
+            const todayYmd = parseArabicYmdToInt(new Date().toISOString().slice(0, 10));
+            const upperYmd = rawToYmd || rawLastYmd || todayYmd;
             const ymdToIsoEnd = (ymd) => {
                 if (!ymd) return null;
                 const y = Math.floor(ymd / 10000);
@@ -10012,127 +10039,213 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
                 return `${y}-${m}-${d}`;
             };
 
-            const upstreamPayload = { ...payload, fromDate: null, toDate: null };
+            const rawStatusNum = payload.customerStatus != null ? Number(payload.customerStatus) : null;
+            const statusIsInitial = rawStatusNum === 8;
+            const onlyInitial = Boolean(payload.notChargeYet === true || statusIsInitial);
+            const includeInitial = onlyInitial || (filters.includeInitialCharge !== false && filters.includeInitialCharge !== 'false');
+
+            const baseUpstream = { ...payload, fromDate: null, toDate: null };
+            delete baseUpstream.includeInitialCharge;
+            if (statusIsInitial) baseUpstream.customerStatus = null;
             if (hasMonths) {
-                upstreamPayload.lastChargeDate = null;
+                baseUpstream.lastChargeDate = null;
             } else if (upperYmd) {
-                upstreamPayload.lastChargeDate = ymdToIsoEnd(upperYmd);
+                baseUpstream.lastChargeDate = ymdToIsoEnd(upperYmd);
             } else {
-                upstreamPayload.lastChargeDate = new Date().toISOString().slice(0, 10) + 'T23:59:59.999Z';
+                baseUpstream.lastChargeDate = new Date().toISOString().slice(0, 10) + 'T23:59:59.999Z';
             }
 
             const excelEp = (report.excel && report.excel.endpoint) || '/MonitorReports/LateCustomersChargeExcel';
-            const pdfEp = (report.pdf && report.pdf.endpoint) || '/MonitorReports/LateCustomersChargePDF';
-
-            // Fast path when no fromDate window post-filtering is needed
-            if (!rawFromYmd && exportType === 1) {
-                try {
-                    const pdfTimeout = hasMonths ? 20000 : 35000;
-                    const pdfRes = await apiMeedcoReportRequest(pdfEp, 'POST', upstreamPayload, { responseType: 'binary', timeoutMs: pdfTimeout });
-                    if (pdfRes.statusCode === 200 && pdfRes.buffer && isBinaryValid(pdfRes.buffer, 1)) {
-                        return {
-                            success: true,
-                            mode: 'binary',
-                            buffer: pdfRes.buffer,
-                            contentType: 'application/pdf',
-                            filename: `${report.id}.pdf`
-                        };
-                    }
-                } catch (_) {}
-            }
+            const delayedPayload = { ...baseUpstream, notChargeYet: false };
+            const initialPayload = { ...baseUpstream, notChargeYet: true };
 
             try {
-                const xlsRes = await apiMeedcoReportRequest(excelEp, 'POST', upstreamPayload, { responseType: 'binary', timeoutMs: 90000 });
-                if (xlsRes.statusCode === 200 && xlsRes.buffer && isBinaryValid(xlsRes.buffer, 2)) {
-                    if (!rawFromYmd && exportType === 2) {
+                const tasks = [];
+                if (!onlyInitial) {
+                    tasks.push(
+                        apiMeedcoReportRequest(excelEp, 'POST', delayedPayload, { responseType: 'binary', timeoutMs: 120000 })
+                            .then(res => ({ kind: 'delayed', ok: true, res }))
+                            .catch(err => ({ kind: 'delayed', ok: false, err }))
+                    );
+                }
+                if (includeInitial) {
+                    tasks.push(
+                        apiMeedcoReportRequest(excelEp, 'POST', initialPayload, { responseType: 'binary', timeoutMs: 60000 })
+                            .then(res => ({ kind: 'initial', ok: true, res }))
+                            .catch(err => ({ kind: 'initial', ok: false, err }))
+                    );
+                }
+
+                const settled = await Promise.all(tasks);
+                const delayedRes = settled.find(t => t.kind === 'delayed');
+                const initialRes = settled.find(t => t.kind === 'initial');
+
+                const delayedValid = delayedRes?.ok && delayedRes.res?.statusCode === 200 && delayedRes.res?.buffer && isBinaryValid(delayedRes.res.buffer, 2);
+                const initialValid = initialRes?.ok && initialRes.res?.statusCode === 200 && initialRes.res?.buffer && isBinaryValid(initialRes.res.buffer, 2);
+
+                if (!delayedValid && !initialValid) {
+                    const v400 = [delayedRes?.res, initialRes?.res].find(r => r && r.statusCode === 400 && r.buffer);
+                    if (v400) {
                         return {
-                            success: true,
-                            mode: 'binary',
-                            buffer: xlsRes.buffer,
-                            contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                            filename: `${report.id}.xlsx`
+                            success: false,
+                            statusCode: 400,
+                            validationError: true,
+                            message: parseJsonBufferError(v400.buffer, 'بيانات الفلتر غير مكتملة')
                         };
                     }
-                    const parsed = parseAvgConsumptionXlsx(xlsRes.buffer);
-                    let rows = parsed.rows || [];
-                    if (rows.length > 0 && rawFromYmd) {
-                        const hdr = rows[0] || [];
-                        const findIdx = (pred) => hdr.findIndex(c => pred(String(c?.value || '').trim()));
-                        const lastChgIdx = findIdx(s => s.includes('تاريخ اخر شحنة') || s.includes('اخر شحنة') || s.includes('آخر شحنة'));
-                        const monthsIdx = findIdx(s => s.includes('عدد الشهور') || s.includes('لم شحن لاكثر من'));
-                        const lastAmtIdx = findIdx(s => s.includes('قيمة اخر شحنة') || s.includes('قيمة آخر شحنة'));
-                        const isTotalRow = (r) => r.some(c => /^الاجمالي$|^الإجمالي$|^إلاجمالي$|^المجموع$/i.test(String(c?.value || '').trim()));
-
-                        const filteredData = [];
-                        let sumLastAmt = 0;
-                        const minMonths = hasMonths ? Number(payload.numberOfMonths) : null;
-                        for (let i = 1; i < rows.length; i++) {
-                            const r = rows[i];
-                            if (!Array.isArray(r) || r.length === 0) continue;
-                            if (isTotalRow(r)) continue;
-                            const rawDateCell = lastChgIdx >= 0 ? r[lastChgIdx]?.value : '';
-                            const rowYmd = parseArabicYmdToInt(rawDateCell);
-                            if (rowYmd === null) continue;
-                            if (rowYmd < rawFromYmd) continue;
-                            if (upperYmd && rowYmd > upperYmd) continue;
-                            if (minMonths !== null && Number.isFinite(minMonths) && monthsIdx >= 0) {
-                                const rowM = Number(String(r[monthsIdx]?.value ?? '').trim());
-                                if (Number.isFinite(rowM) && rowM < minMonths) continue;
-                            }
-                            const cleanRow = hdr.map((_, ci) => {
-                                const cell = r[ci] || { value: '', isNum: false };
-                                const v = typeof cell.value === 'string' ? cell.value.trim() : cell.value;
-                                return { value: v, isNum: cell.isNum };
-                            });
-                            if (lastAmtIdx >= 0) {
-                                const numAmt = Number(String(cleanRow[lastAmtIdx]?.value ?? '').replace(/,/g, ''));
-                                if (Number.isFinite(numAmt)) sumLastAmt += numAmt;
-                            }
-                            filteredData.push(cleanRow);
-                        }
-
-                        const totalRow = hdr.map((_, ci) => {
-                            if (ci === 0) return { value: 'الاجمالي', isNum: false };
-                            if (ci === lastAmtIdx) return { value: Number(sumLastAmt.toFixed(2)), isNum: true };
-                            return { value: '', isNum: false };
-                        });
-                        rows = [hdr.map(h => ({ value: String(h?.value || '').trim(), isNum: false })), ...filteredData, totalRow];
-                    }
-
-                    if (exportType === 2) {
-                        const outBuf = buildAvgConsumptionXlsx({ headerRowIdx: 0, rows });
-                        return {
-                            success: true,
-                            mode: 'binary',
-                            buffer: outBuf,
-                            contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                            filename: `${report.id}.xlsx`
-                        };
-                    }
-                    if (exportType === 1) {
-                        const html = buildLateCustomersHtml(rows, payload, {
-                            fromStr: ymdToStr(rawFromYmd),
-                            toStr: ymdToStr(upperYmd)
-                        });
-                        const pdfBuf = await renderHtmlToPdfBuffer(html);
-                        return {
-                            success: true,
-                            mode: 'binary',
-                            buffer: pdfBuf,
-                            contentType: 'application/pdf',
-                            filename: `${report.id}.pdf`
-                        };
-                    }
-                } else if (xlsRes.statusCode === 400 && xlsRes.buffer) {
+                    const errMsg = delayedRes?.err?.message || initialRes?.err?.message || 'تعذر جلب بيانات التقرير من الخادم الرئيسي';
                     return {
                         success: false,
-                        statusCode: 400,
-                        validationError: true,
-                        message: parseJsonBufferError(xlsRes.buffer, 'بيانات الفلتر غير مكتملة')
+                        statusCode: 504,
+                        message: `تعذر استخراج تقرير المتأخرين عن الشحن (${errMsg}). جرب تحديد كود المنطقة/اليومية أو عدد الشهور أو تضييق الفترة.`
+                    };
+                }
+
+                const delayedRows = delayedValid ? (parseAvgConsumptionXlsx(delayedRes.res.buffer).rows || []) : [];
+                const initialRows = initialValid ? (parseAvgConsumptionXlsx(initialRes.res.buffer).rows || []) : [];
+                const hdr = (delayedRows.length > 0 ? delayedRows[0] : (initialRows[0] || [])) || [];
+
+                if (hdr.length === 0) {
+                    return {
+                        success: false,
+                        statusCode: 502,
+                        message: 'استجابة التقرير غير صالحة أو خالية من الأعمدة'
+                    };
+                }
+
+                const findIdx = (pred) => hdr.findIndex(c => pred(String(c?.value || '').trim()));
+                const codeIdx = findIdx(s => s.includes('كود المشترك'));
+                const lastChgIdx = findIdx(s => s.includes('تاريخ اخر شحنة') || s.includes('اخر شحنة') || s.includes('آخر شحنة'));
+                const monthsIdx = findIdx(s => s.includes('عدد الشهور') || s.includes('لم شحن لاكثر من'));
+                const lastAmtIdx = findIdx(s => s.includes('قيمة اخر شحنة') || s.includes('قيمة آخر شحنة'));
+                const isTotalRow = (r) => r.some(c => /^الاجمالي$|^الإجمالي$|^إلاجمالي$|^المجموع$/i.test(String(c?.value || '').trim()));
+
+                const mergedData = [];
+                const seenCodes = new Set();
+                let sumLastAmt = 0;
+                let delayedCount = 0;
+                let initialCount = 0;
+                const minMonths = hasMonths ? Number(payload.numberOfMonths) : null;
+
+                const normalizeRow = (r, isInitialRow) => hdr.map((_, ci) => {
+                    const cell = r[ci] || { value: '', isNum: false };
+                    let v = typeof cell.value === 'string' ? cell.value.trim() : cell.value;
+                    if (isInitialRow && ci === lastChgIdx) {
+                        const ymd = parseArabicYmdToInt(v);
+                        if (ymd === null || String(v || '').trim() === '' || String(v || '').trim() === '-') {
+                            return { value: 'متوقف على الشحنة الابتدائية', isNum: false };
+                        }
+                    }
+                    return { value: v, isNum: cell.isNum };
+                });
+
+                for (let i = 1; i < delayedRows.length; i++) {
+                    const r = delayedRows[i];
+                    if (!Array.isArray(r) || r.length === 0 || isTotalRow(r)) continue;
+                    const rawDateCell = lastChgIdx >= 0 ? r[lastChgIdx]?.value : '';
+                    const rowYmd = parseArabicYmdToInt(rawDateCell);
+                    if (rawFromYmd) {
+                        if (rowYmd === null || rowYmd < rawFromYmd) continue;
+                    }
+                    if (upperYmd && (rawToYmd || rawLastYmd)) {
+                        if (rowYmd !== null && rowYmd > upperYmd) continue;
+                    }
+                    if (minMonths !== null && Number.isFinite(minMonths) && monthsIdx >= 0) {
+                        const rowM = Number(String(r[monthsIdx]?.value ?? '').trim());
+                        if (Number.isFinite(rowM) && rowM < minMonths) continue;
+                    }
+                    const code = codeIdx >= 0 ? String(r[codeIdx]?.value ?? '').trim() : '';
+                    if (code) seenCodes.add(code);
+                    const cleanRow = normalizeRow(r, false);
+                    if (lastAmtIdx >= 0) {
+                        const numAmt = Number(String(cleanRow[lastAmtIdx]?.value ?? '').replace(/,/g, ''));
+                        if (Number.isFinite(numAmt)) sumLastAmt += numAmt;
+                    }
+                    mergedData.push(cleanRow);
+                    delayedCount++;
+                }
+
+                for (let i = 1; i < initialRows.length; i++) {
+                    const r = initialRows[i];
+                    if (!Array.isArray(r) || r.length === 0 || isTotalRow(r)) continue;
+                    const code = codeIdx >= 0 ? String(r[codeIdx]?.value ?? '').trim() : '';
+                    if (code && seenCodes.has(code)) continue;
+                    if (code) seenCodes.add(code);
+                    const cleanRow = normalizeRow(r, true);
+                    if (lastAmtIdx >= 0) {
+                        const numAmt = Number(String(cleanRow[lastAmtIdx]?.value ?? '').replace(/,/g, ''));
+                        if (Number.isFinite(numAmt)) sumLastAmt += numAmt;
+                    }
+                    mergedData.push(cleanRow);
+                    initialCount++;
+                }
+
+                const cleanHdr = hdr.map(h => ({ value: String(h?.value || '').trim(), isNum: false }));
+                const totalRow = hdr.map((_, ci) => {
+                    if (ci === 0) return { value: 'الاجمالي', isNum: false };
+                    if (ci === lastAmtIdx) return { value: Number(sumLastAmt.toFixed(2)), isNum: true };
+                    return { value: '', isNum: false };
+                });
+
+                const startDateDisplay = rawFromYmd ? ymdToStr(rawFromYmd) : 'غير محدد (الكل)';
+                const endDateDisplay = ymdToStr(upperYmd);
+                let delayedFailedNotice = '';
+                if (!onlyInitial && delayedRes && !delayedValid) {
+                    delayedFailedNotice = 'ملاحظة: تعذر جلب سجلات المتأخرين عن الشحن لأن النطاق المحدد كبير جداً على الخادم الرئيسي؛ يفضل تحديد كود المنطقة/اليومية أو عدد الشهور أو تاريخ أقدم — وتم عرض العدادات المتوقفة على الشحنة الابتدائية.';
+                }
+
+                if (exportType === 2) {
+                    const padBanner = (items) => cleanHdr.map((_, ci) => items[ci] || { value: '', isNum: false });
+                    const bannerRow0 = padBanner([
+                        { value: 'تقرير المشتركين المتأخرين عن الشحن والمتوقفين على الشحنة الابتدائية', isNum: false },
+                        delayedFailedNotice ? { value: delayedFailedNotice, isNum: false } : { value: `تاريخ الطباعة: ${new Date().toLocaleDateString('ar-EG')}`, isNum: false }
+                    ]);
+                    const bannerRow1 = padBanner([
+                        { value: `تاريخ البداية: ${startDateDisplay}`, isNum: false },
+                        { value: `تاريخ النهاية: ${endDateDisplay}`, isNum: false },
+                        { value: `المتأخرون: ${delayedCount}`, isNum: false },
+                        { value: `الشحنة الابتدائية: ${initialCount}`, isNum: false },
+                        { value: `إجمالي المشتركين: ${mergedData.length}`, isNum: false }
+                    ]);
+                    const outBuf = buildAvgConsumptionXlsx({
+                        headerRowIdx: 2,
+                        rows: [bannerRow0, bannerRow1, cleanHdr, ...mergedData, totalRow]
+                    });
+                    return {
+                        success: true,
+                        mode: 'binary',
+                        buffer: outBuf,
+                        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        filename: `${report.id}.xlsx`
+                    };
+                }
+                if (exportType === 1) {
+                    const html = buildLateCustomersHtml([cleanHdr, ...mergedData, totalRow], payload, {
+                        fromStr: ymdToStr(rawFromYmd),
+                        toStr: ymdToStr(upperYmd),
+                        startDateDisplay,
+                        endDateDisplay,
+                        delayedCount,
+                        initialCount,
+                        notice: delayedFailedNotice,
+                        maxDataRows: 2000
+                    });
+                    const pdfBuf = await renderHtmlToPdfBuffer(html);
+                    return {
+                        success: true,
+                        mode: 'binary',
+                        buffer: pdfBuf,
+                        contentType: 'application/pdf',
+                        filename: `${report.id}.pdf`
                     };
                 }
             } catch (lateErr) {
                 console.warn('LateCustomersCharge strict filter notice:', lateErr.message);
+                return {
+                    success: false,
+                    statusCode: 500,
+                    message: `تعذر إعداد تقرير المتأخرين عن الشحن: ${lateErr.message}`
+                };
             }
         }
 

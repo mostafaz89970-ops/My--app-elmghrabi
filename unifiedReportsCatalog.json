@@ -12241,6 +12241,13 @@
             "kind": "checkbox"
           },
           {
+            "name": "includeInitialCharge",
+            "defaultValue": true,
+            "required": false,
+            "label": "تضمين المتوقفين على الشحنة الابتدائية",
+            "kind": "checkbox"
+          },
+          {
             "name": "fromDate",
             "defaultValue": null,
             "required": false,
