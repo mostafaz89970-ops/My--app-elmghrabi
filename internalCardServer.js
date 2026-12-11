@@ -2734,16 +2734,41 @@ function startInternalServer(port = 5002) {
                 const unifiedClient = require('./unifiedCardClient');
                 const result = await unifiedClient.proxyDownloadUnifiedReportUrlLive(fileUrl);
                 if (result && result.success && result.buffer) {
+                    const isPdf = filename.toLowerCase().endsWith('.pdf') || result.buffer.slice(0, 5).toString('ascii') === '%PDF-';
+                    const contentType = (disposition === 'inline' && isPdf)
+                        ? 'application/pdf'
+                        : (result.contentType || (isPdf ? 'application/pdf' : 'application/octet-stream'));
                     res.writeHead(200, {
-                        'Content-Type': result.contentType || 'application/pdf',
+                        'Content-Type': contentType,
                         'Content-Disposition': `${disposition}; filename="${filename}"`,
                         'Content-Length': result.buffer.length,
+                        'Cache-Control': 'private, max-age=300',
                         'Access-Control-Allow-Origin': '*'
                     });
                     res.end(result.buffer);
                 } else {
                     res.writeHead(400);
                     res.end(JSON.stringify({ success: false, message: result?.message || 'تعذر تنزيل التقرير' }));
+                }
+                return;
+            }
+
+            if (pathname.startsWith('/api/unified-reports/view/') && req.method === 'GET') {
+                const tokenKey = decodeURIComponent(pathname.slice('/api/unified-reports/view/'.length)).replace(/\.pdf$/i, '');
+                global.__urCachedViewPdfs = global.__urCachedViewPdfs || new Map();
+                const entry = global.__urCachedViewPdfs.get(tokenKey);
+                if (entry && entry.buffer && (Date.now() - entry.ts < 15 * 60 * 1000)) {
+                    res.writeHead(200, {
+                        'Content-Type': entry.contentType || 'application/pdf',
+                        'Content-Disposition': `inline; filename="${entry.filename || 'report.pdf'}"`,
+                        'Content-Length': entry.buffer.length,
+                        'Cache-Control': 'private, max-age=300',
+                        'Access-Control-Allow-Origin': '*'
+                    });
+                    res.end(entry.buffer);
+                } else {
+                    res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+                    res.end('<h3 dir="rtl" style="font-family:sans-serif;text-align:center;margin-top:40px;">انتهت صلاحية رابط العرض أو التقرير غير موجود. يرجى إعادة طلب العرض من التطبيق.</h3>');
                 }
                 return;
             }
@@ -2755,6 +2780,28 @@ function startInternalServer(port = 5002) {
                 if (result && result.success && result.mode === 'binary' && result.buffer) {
                     const fname = String(result.filename || 'report.pdf').replace(/[^\w.\-]+/g, '_');
                     const isInline = (body?.disposition !== 'attachment') && fname.endsWith('.pdf');
+                    if (body?.returnViewUrl && isInline) {
+                        global.__urCachedViewPdfs = global.__urCachedViewPdfs || new Map();
+                        const viewToken = 'ur_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+                        global.__urCachedViewPdfs.set(viewToken, {
+                            buffer: result.buffer,
+                            contentType: 'application/pdf',
+                            filename: fname,
+                            ts: Date.now()
+                        });
+                        if (global.__urCachedViewPdfs.size > 30) {
+                            const oldest = global.__urCachedViewPdfs.keys().next().value;
+                            if (oldest) global.__urCachedViewPdfs.delete(oldest);
+                        }
+                        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+                        res.end(JSON.stringify({
+                            success: true,
+                            mode: 'view_url',
+                            viewUrl: `http://127.0.0.1:${port}/api/unified-reports/view/${viewToken}.pdf`,
+                            filename: fname
+                        }));
+                        return;
+                    }
                     res.writeHead(200, {
                         'Content-Type': result.contentType || 'application/pdf',
                         'Content-Disposition': `${isInline ? 'inline' : 'attachment'}; filename="${fname}"`,

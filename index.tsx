@@ -80758,7 +80758,10 @@ async function renderUnifiedMeedcoReportsSection() {
     if (catsEl) catsEl.textContent = String(urCatalogCache.length);
     if (repsEl) repsEl.textContent = String(totalReports);
 
-    urShowDashboardView();
+    // Keep current open report workspace stable instead of resetting on re-entry
+    if (!urActiveCategoryId || !urActiveReportId) {
+        urShowDashboardView();
+    }
     urRefreshCompletedReports();
 }
 
@@ -81300,7 +81303,11 @@ function urCollectFilters(rep: any): { filters: Record<string, any>; missingRequ
     return { filters, missingRequired };
 }
 
+let urIsRunningReport = false;
+let urLastCompletedSig = '';
+
 async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInline: boolean) {
+    if (urIsRunningReport) return;
     if (!urActiveCategoryId || !urActiveReportId) return;
     const cat = urCatalogCache.find(c => c.id === urActiveCategoryId);
     const rep = cat?.reports?.find((r: any) => r.id === urActiveReportId);
@@ -81314,8 +81321,10 @@ async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInl
         return;
     }
 
+    urIsRunningReport = true;
     urSetStatus('جاري طلب التقرير من خادم تقارير الموحد...', 'info');
     try {
+        const wantsTabView = format === 'pdf' && previewInline;
         const resp = await urFetchServer('/api/unified-reports/run', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -81324,6 +81333,7 @@ async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInl
                 reportId: urActiveReportId,
                 format,
                 disposition: previewInline ? 'inline' : 'attachment',
+                returnViewUrl: wantsTabView,
                 filters
             })
         });
@@ -81333,16 +81343,9 @@ async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInl
             const blob = await resp.blob();
             const ext = format === 'excel' ? 'xlsx' : (format === 'txt' ? 'txt' : 'pdf');
             const url = URL.createObjectURL(blob);
-            if (format === 'pdf' && previewInline) {
-                if (urCurrentPdfBlobUrl) URL.revokeObjectURL(urCurrentPdfBlobUrl);
-                urCurrentPdfBlobUrl = url;
-                const frame = document.getElementById('ur-pdf-frame') as HTMLIFrameElement | null;
-                const card = document.getElementById('ur-pdf-viewer-card');
-                const vtitle = document.getElementById('ur-pdf-viewer-title');
-                if (vtitle) vtitle.textContent = `معاينة: ${rep.label}`;
-                if (frame) frame.src = url;
-                if (card) card.style.display = 'block';
-                urSetStatus(`تم إنشاء ومعاينة تقرير "${rep.label}" بنجاح.`, 'success');
+            if (wantsTabView) {
+                window.open(url, '_blank', 'noopener');
+                urSetStatus(`تم فتح تقرير "${rep.label}" في تبويب جديد.`, 'success');
             } else {
                 const a = document.createElement('a');
                 a.href = url;
@@ -81358,9 +81361,25 @@ async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInl
         }
 
         const json = await resp.json().catch(() => ({}));
+        if (resp.status === 200 && json?.mode === 'view_url' && json?.viewUrl) {
+            window.open(json.viewUrl, '_blank', 'noopener');
+            urSetStatus(`تم فتح تقرير "${rep.label}" للعرض في تبويب جديد بالمتصفح (بدون تنزيل).`, 'success');
+            const box = document.getElementById('ur-status-box');
+            if (box) {
+                const link = document.createElement('a');
+                link.href = json.viewUrl;
+                link.target = '_blank';
+                link.rel = 'noopener';
+                link.textContent = ' — اضغط هنا لإعادة فتح التبويب';
+                link.style.cssText = 'color:#1d4ed8;text-decoration:underline;margin-right:8px;';
+                box.appendChild(link);
+            }
+            showToast('تم فتح التقرير في تبويب جديد', 'success');
+            return;
+        }
         if (resp.status === 202 && json?.mode === 'async_queued') {
             const msg = json.alertMessage || 'تم إرسال طلب التقرير إلى طابور التجهيز، وسيظهر في قائمة التنبيهات فور جاهزيته.';
-            urSetStatus(msg + ' — تم فتح قائمة الطلبات لمتابعته تلقائياً.', 'info');
+            urSetStatus(msg + ' — تم فتح قائمة الطلبات لمتابعته.', 'info');
             showToast(msg, 'info');
             const panel = document.getElementById('ur-completed-panel');
             if (panel) panel.style.display = 'block';
@@ -81375,6 +81394,8 @@ async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInl
         const msg = 'تعذر الاتصال بخادم التقارير: ' + (err?.message || '');
         urSetStatus(msg, 'error');
         showToast(msg, 'error');
+    } finally {
+        urIsRunningReport = false;
     }
 }
 
@@ -81392,8 +81413,10 @@ async function urRefreshCompletedReports(preloadedList?: any[]) {
     const badge = document.getElementById('ur-completed-badge');
     if (badge) badge.textContent = String(list.length);
 
+    const nextSig = JSON.stringify(list.map((i: any) => `${i.id}:${i.status}:${i.url ? 1 : 0}`));
     const tbody = document.getElementById('ur-completed-tbody');
-    if (tbody) {
+    if (tbody && nextSig !== urLastCompletedSig) {
+        urLastCompletedSig = nextSig;
         if (list.length === 0) {
             tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;">لا توجد طلبات تقارير محفوظة حالياً للمستخدم.</td></tr>';
         } else {
@@ -81412,7 +81435,7 @@ async function urRefreshCompletedReports(preloadedList?: any[]) {
                     : '<span style="color:#94a3b8;">—</span>';
                 const actionHtml = (item.status === 313 && item.url)
                     ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
-                        ${item.reportExportType === 1 ? `<button type="button" class="btn btn-primary" style="padding:4px 10px;font-size:0.78rem;" onclick="window.__urPreviewRemotePdf('${safeUrl}','${safeName}')">معاينة</button>` : ''}
+                        ${item.reportExportType === 1 ? `<button type="button" class="btn btn-primary" style="padding:4px 10px;font-size:0.78rem;" onclick="window.__urPreviewRemotePdf('${safeUrl}','${safeName}')">عرض في تبويب</button>` : ''}
                         <button type="button" class="btn" style="background:#16a34a;color:#fff;padding:4px 10px;font-size:0.78rem;" onclick="window.__urDownloadRemoteFile('${safeUrl}','${safeName}',${item.reportExportType})">تحميل</button>
                        </div>`
                     : '<span style="color:#94a3b8;">بانتظار الخادم...</span>';
@@ -81434,8 +81457,9 @@ async function urRefreshCompletedReports(preloadedList?: any[]) {
     const hasPending = list.some((i: any) => i.status === 311 || i.status === 312);
     if (urCompletedPollTimer) { clearTimeout(urCompletedPollTimer); urCompletedPollTimer = null; }
     const section = document.getElementById('unified-meedco-reports');
-    if (hasPending && section && section.classList.contains('active')) {
-        urCompletedPollTimer = setTimeout(() => urRefreshCompletedReports(), 4000);
+    const panel = document.getElementById('ur-completed-panel');
+    if (hasPending && section && section.classList.contains('active') && panel && panel.style.display !== 'none') {
+        urCompletedPollTimer = setTimeout(() => urRefreshCompletedReports(), 8000);
     }
 }
 
@@ -81458,19 +81482,8 @@ async function urRefreshCompletedReports(preloadedList?: any[]) {
 };
 (window as any).__urPreviewRemotePdf = (url: string, title: string) => {
     const proxyUrl = `${UNIFIED_REPORTS_API_BASE}/api/unified-reports/download?url=${encodeURIComponent(url)}&disposition=inline&filename=${encodeURIComponent(title + '.pdf')}`;
-    const work = document.getElementById('ur-workspace-view');
-    const dash = document.getElementById('ur-dashboard-view');
-    const backDashBtn = document.getElementById('ur-open-dashboard-btn');
-    if (dash) dash.style.display = 'none';
-    if (work) work.style.display = 'block';
-    if (backDashBtn) backDashBtn.style.display = 'inline-flex';
-    const frame = document.getElementById('ur-pdf-frame') as HTMLIFrameElement | null;
-    const card = document.getElementById('ur-pdf-viewer-card');
-    const vtitle = document.getElementById('ur-pdf-viewer-title');
-    if (vtitle) vtitle.textContent = `معاينة: ${title}`;
-    urCurrentPdfBlobUrl = proxyUrl;
-    if (frame) frame.src = proxyUrl;
-    if (card) card.style.display = 'block';
+    window.open(proxyUrl, '_blank', 'noopener');
+    urSetStatus(`تم فتح التقرير "${title}" للعرض في تبويب جديد.`, 'success');
 };
 (window as any).__urDownloadRemoteFile = (url: string, title: string, exportType: number) => {
     const ext = exportType === 2 ? 'xlsx' : (exportType === 4 ? 'csv' : (exportType === 5 ? 'txt' : 'pdf'));
