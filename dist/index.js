@@ -27238,7 +27238,7 @@ const updateChargingCardFields = (cust, card, fin) => {
     const fees = Number((fin === null || fin === void 0 ? void 0 : fin.fees) || 0);
     const fines = Number((fin === null || fin === void 0 ? void 0 : fin.abuses) || (card === null || card === void 0 ? void 0 : card.meterTotalDebit) || 0);
     const payments = Number((fin === null || fin === void 0 ? void 0 : fin.credits) || 0);
-    const minCharge = Math.max(10, Number((fin === null || fin === void 0 ? void 0 : fin.minCharge) || 10));
+    const minCharge = (fin === null || fin === void 0 ? void 0 : fin.minCharge) != null ? Number(fin.minCharge) : 10;
     const fmtCompactMoney = formatCompactMoney;
     const fmtChgDate = formatMeedcoDateDMY;
     // 4 Stat cards
@@ -27438,7 +27438,7 @@ const loadChargingCustomer = async (customerId) => {
             fees: Number(fin.fees || 0),
             credits: Number(fin.credits || 0),
             abuses: Number(fin.abuses || 0),
-            minCharge: Math.max(10, Number(fin.minCharge || 10)),
+            minCharge: fin.minCharge != null ? Number(fin.minCharge) : 10,
             monthlyInstallment: Number(fin.monthlyInstallment || 0),
             debtsDetails: Array.isArray(fin.debtsDetails) ? fin.debtsDetails : [],
             creditsDetails: Array.isArray(fin.creditsDetails) ? fin.creditsDetails : []
@@ -27964,7 +27964,7 @@ const readChargingSmartCard = async () => {
             fees: Number(fin.fees || 0),
             credits: Number(fin.credits || 0),
             abuses: Number(fin.abuses || card.meterTotalDebit || 0),
-            minCharge: Math.max(10, Number(fin.minCharge || 10)),
+            minCharge: fin.minCharge != null ? Number(fin.minCharge) : 10,
             monthlyInstallment: Number(fin.monthlyInstallment || 0),
             debtsDetails: Array.isArray(fin.debtsDetails) ? fin.debtsDetails : [],
             creditsDetails: Array.isArray(fin.creditsDetails) ? fin.creditsDetails : []
@@ -30163,7 +30163,7 @@ const applyNewCardWithChargeData = (cust, fin = {}, card = {}, searchHint) => {
         abuses: Number((fin === null || fin === void 0 ? void 0 : fin.abuses) || (card === null || card === void 0 ? void 0 : card.meterTotalDebit) || 0),
         credits: Number((fin === null || fin === void 0 ? void 0 : fin.credits) || 0),
         cardPrice: 0,
-        minCharge: Math.max(10, Number((fin === null || fin === void 0 ? void 0 : fin.minCharge) || 10))
+        minCharge: (fin === null || fin === void 0 ? void 0 : fin.minCharge) != null ? Number(fin.minCharge) : 10
     };
     currentNewChargeDebtsXmin = Array.isArray(fin === null || fin === void 0 ? void 0 : fin.debtsDetails) ? fin.debtsDetails : [];
     currentNewChargeCreditsXmin = Array.isArray(fin === null || fin === void 0 ? void 0 : fin.creditsDetails) ? fin.creditsDetails : [];
@@ -44660,13 +44660,83 @@ function handleNavigation(event) {
         section.style.display = 'none';
         section.style.removeProperty('display');
     });
-    // Always clear and empty fields if leaving meter-movements section
-    if (targetId !== 'meter-movements') {
+    const resetGenericContainerInputs = (container) => {
+        if (!container)
+            return;
+        const skipIds = new Set(['settings', 'about-app', 'developer-info', 'help-error-codes', 'help-meter-pages', 'dashboard']);
+        if (skipIds.has(container.id))
+            return;
+        container.querySelectorAll('input, textarea').forEach(el => {
+            const inp = el;
+            if (inp.type === 'hidden' || inp.getAttribute('data-no-auto-reset') === 'true')
+                return;
+            if (inp.type === 'checkbox' || inp.type === 'radio') {
+                inp.checked = inp.defaultChecked;
+            }
+            else if (inp.type === 'file') {
+                inp.value = '';
+            }
+            else if (inp.type === 'date') {
+                inp.value = '';
+            }
+            else {
+                inp.value = inp.defaultValue || '';
+            }
+            inp.classList.remove('is-invalid', 'is-valid');
+        });
+        container.querySelectorAll('select').forEach(el => {
+            const sel = el;
+            if (sel.getAttribute('data-no-auto-reset') === 'true' || sel.id === 'report-type')
+                return;
+            const defOptIdx = Array.from(sel.options).findIndex(o => o.defaultSelected);
+            if (defOptIdx >= 0)
+                sel.selectedIndex = defOptIdx;
+            else if (sel.options.length > 0)
+                sel.selectedIndex = 0;
+            sel.classList.remove('is-invalid', 'is-valid');
+        });
+        container.querySelectorAll('.meedco-field-err, .meedco-field-ok').forEach(el => {
+            el.style.display = 'none';
+        });
+    };
+    const cleanupSectionOnLeave = (leavingSection, nextTargetId) => {
+        if (!leavingSection || leavingSection.id === nextTargetId)
+            return;
+        const prevId = leavingSection.id;
         try {
-            resetMeterMovementsUI();
+            if (prevId === 'meter-movements')
+                resetMeterMovementsUI();
+            else if (prevId === 'account-statement')
+                resetAccountStatementUI();
+            else if (prevId === 'charging-card')
+                resetChargingCardUI();
+            else if (prevId === 'clear-card')
+                resetClearCardUI();
+            else if (prevId === 'new-card-no-charge')
+                resetNewCardNoChargeUI();
+            else if (prevId === 'new-card-with-charge')
+                resetNewCardWithChargeUI();
+            if (prevId === 'read-control-card')
+                currentControlCardData = null;
+            else if (prevId === 'tech-collect-card')
+                currentTechCollectData = null;
+            else if (prevId === 'debts-management')
+                currentSelectedDebtCustomer = null;
+            else if (prevId === 'cleaning-fee-exceptions')
+                currentSelectedCeSubscriber = null;
+            else if (prevId === 'supply-portfolio-new')
+                currentEditingSupplyPortfolio = null;
+            resetGenericContainerInputs(leavingSection);
+            ['#cust-inq-result-card', '#cs-customer-details', '#rcc-results-area', '#cc-cancel-result-card', '#ccwc-result-card', '#lc-result-area', '#tcc-results-area', '#debts-cust-banner', '.status-banner'].forEach(sel => {
+                leavingSection.querySelectorAll(sel).forEach(box => {
+                    box.style.display = 'none';
+                });
+            });
         }
         catch (e) { }
-    }
+    };
+    // Always clear and empty fields when leaving any section with inputs or search
+    cleanupSectionOnLeave(currentActiveSection, targetId);
     const targetSection = document.getElementById(targetId);
     if (targetSection) {
         targetSection.classList.add('active');
@@ -46232,8 +46302,8 @@ const setupEventListeners = () => {
                 const num = Number(val);
                 if (val === '')
                     err = 'يجب ادخال الشحنة المبدئية';
-                else if (!/^[0-9]+$/.test(val))
-                    err = 'اعداد صحيحة فقط';
+                else if (!/^(0|[1-9]\d*)(\.\d+)?$/.test(val))
+                    err = 'اعداد رقمية فقط';
                 else if (addCustMinInitCharge > 0 && num < addCustMinInitCharge)
                     err = `اصغر قيمة للشحنة المبدئية ${addCustMinInitCharge}`;
                 break;
@@ -46642,23 +46712,41 @@ const setupEventListeners = () => {
         ampOut.value = String(rounded) + (addCustMaxAmp > 0 ? ` / أقصى ${addCustMaxAmp}A` : '');
         return rounded;
     };
+    const resetSingleMeterInitialCharge = () => {
+        addCustMinInitCharge = 0;
+        const hint = document.getElementById('add-cust-min-init-hint');
+        const inp = document.getElementById('add-cust-init-charge');
+        if (hint)
+            hint.textContent = '';
+        if (inp) {
+            inp.value = '0';
+            inp.readOnly = false;
+        }
+        validateAddCustomerField('add-cust-init-charge');
+    };
     const refreshSingleMeterInitialCharge = async () => {
-        var _a, _b, _c;
+        var _a, _b, _c, _d, _e;
         const meterId = (_a = document.getElementById('add-cust-meter-id')) === null || _a === void 0 ? void 0 : _a.value;
         const activityId = (_b = document.getElementById('add-cust-activity')) === null || _b === void 0 ? void 0 : _b.value;
         const subscribtionTypeId = (_c = document.getElementById('add-cust-sub-type')) === null || _c === void 0 ? void 0 : _c.value;
-        if (!meterId || !activityId || !subscribtionTypeId)
+        if (!meterId || !activityId || !subscribtionTypeId) {
+            resetSingleMeterInitialCharge();
             return;
+        }
         const res = await cmCascadeRequest('initialCharge', { meterId, activityId, subscribtionTypeId });
-        const minVal = Number((res === null || res === void 0 ? void 0 : res.value) || 0);
+        const ok200 = Number((_d = res === null || res === void 0 ? void 0 : res._status) !== null && _d !== void 0 ? _d : 200) === 200;
+        const minVal = ok200 ? Number((_e = res === null || res === void 0 ? void 0 : res.value) !== null && _e !== void 0 ? _e : 0) : 0;
+        const isRO = ok200 ? Boolean(res === null || res === void 0 ? void 0 : res.isAddInitialCharge) : false;
         addCustMinInitCharge = minVal;
         const hint = document.getElementById('add-cust-min-init-hint');
         const inp = document.getElementById('add-cust-init-charge');
         if (hint)
             hint.textContent = minVal > 0 ? `(الحد الأدنى ${minVal})` : '';
-        if (inp && (Number(inp.value || 0) < minVal || Number(inp.value || 0) === 0)) {
+        if (inp) {
             inp.value = String(minVal);
+            inp.readOnly = isRO;
         }
+        validateAddCustomerField('add-cust-init-charge');
     };
     // Shared Org Cascade binder for Add Customer / Add Project / Add Fixed Assay
     const bindOrgHierarchyCascade = (prefix) => {
@@ -46773,6 +46861,11 @@ const setupEventListeners = () => {
             const custTypeId = (_a = document.getElementById('add-cust-type')) === null || _a === void 0 ? void 0 : _a.value;
             const pubAdminId = (_b = document.getElementById('add-cust-pub-admin')) === null || _b === void 0 ? void 0 : _b.value;
             const actEl = document.getElementById('add-cust-activity');
+            cmPopulateSelect(document.getElementById('add-cust-place-desc'), [], 'اختر وصف المكان ...');
+            const cBadge = document.getElementById('add-cust-cleaning-fee-badge');
+            if (cBadge)
+                cBadge.textContent = '';
+            resetSingleMeterInitialCharge();
             const acts = await cmCascadeRequest('activitiesByType', { customerTypeId: custTypeId });
             cmPopulateSelect(actEl, acts, 'اختر النشاط ...');
             if (pubAdminId) {
@@ -46806,8 +46899,13 @@ const setupEventListeners = () => {
             updateAddCustomerAccountRef();
             const placeEl = document.getElementById('add-cust-place-desc');
             cmPopulateSelect(placeEl, [], 'اختر وصف المكان ...');
-            if (!sel.value)
+            const cBadge = document.getElementById('add-cust-cleaning-fee-badge');
+            if (cBadge)
+                cBadge.textContent = '';
+            if (!sel.value) {
+                resetSingleMeterInitialCharge();
                 return;
+            }
             const [places, actInfo] = await Promise.all([
                 cmCascadeRequest('placeDescs', { activityId: sel.value }),
                 cmCascadeRequest('activityCode', { activityId: sel.value })
@@ -46820,15 +46918,27 @@ const setupEventListeners = () => {
             refreshSingleMeterInitialCharge();
         });
         (_f = document.getElementById('add-cust-place-desc')) === null || _f === void 0 ? void 0 : _f.addEventListener('change', async (e) => {
+            var _a, _b, _c, _d, _e, _f, _g, _h;
             const pId = e.target.value;
             const badge = document.getElementById('add-cust-cleaning-fee-badge');
             if (badge)
                 badge.textContent = '';
             if (!pId)
                 return;
-            const fee = await cmCascadeRequest('cleaningFee', { placeDescriptionId: pId });
-            if (badge && fee != null && !Array.isArray(fee))
-                badge.textContent = `(نظافة: ${fee} ج.م)`;
+            const fee = await cmCascadeRequest('cleaningFee', {
+                placeDescriptionId: pId,
+                activityId: ((_a = document.getElementById('add-cust-activity')) === null || _a === void 0 ? void 0 : _a.value) || null,
+                sectorId: ((_b = document.getElementById('add-cust-sector')) === null || _b === void 0 ? void 0 : _b.value) || null,
+                publicAdministrationId: ((_c = document.getElementById('add-cust-pub-admin')) === null || _c === void 0 ? void 0 : _c.value) || null,
+                subAdministrationId: ((_d = document.getElementById('add-cust-sub-admin')) === null || _d === void 0 ? void 0 : _d.value) || null,
+                regionId: ((_e = document.getElementById('add-cust-region')) === null || _e === void 0 ? void 0 : _e.value) || null,
+                dailyId: ((_f = document.getElementById('add-cust-daily')) === null || _f === void 0 ? void 0 : _f.value) || null
+            });
+            if (badge && fee != null && !Array.isArray(fee)) {
+                const minF = (_h = (_g = fee.cleaningFee) !== null && _g !== void 0 ? _g : fee.cleaningFeeMin) !== null && _h !== void 0 ? _h : fee;
+                const maxF = fee.cleaningFeeMax;
+                badge.textContent = maxF != null ? `(نظافة: ${minF} إلى ${maxF} ج.م)` : `(نظافة: ${minF} ج.م)`;
+            }
         });
         const loadSingleMeters = async () => {
             var _a, _b;
@@ -46836,6 +46946,12 @@ const setupEventListeners = () => {
             const phase = (_b = document.getElementById('add-cust-phase')) === null || _b === void 0 ? void 0 : _b.value;
             const meterSel = document.getElementById('add-cust-meter-id');
             cmPopulateSelect(meterSel, [], 'اختر طراز العداد ...');
+            addCustMaxAmp = 0;
+            const capHint = document.getElementById('add-cust-max-cap-hint');
+            if (capHint)
+                capHint.textContent = '';
+            computeSingleCapAmp();
+            resetSingleMeterInitialCharge();
             if (!compId)
                 return;
             const list = await cmCascadeRequest('meters', { meterCompanyId: compId, singleOrTripple: phase });
@@ -46986,15 +47102,61 @@ const setupEventListeners = () => {
             validateAddCustomerField('add-cust-national-id');
         });
     };
+    // Reset helper for #modal-add-customer
+    const resetAddCustomerModalUI = () => {
+        const modal = document.getElementById('modal-add-customer');
+        if (!modal)
+            return;
+        modal.querySelectorAll('input, textarea').forEach(el => {
+            const inp = el;
+            if (inp.type === 'hidden' || inp.getAttribute('data-no-auto-reset') === 'true')
+                return;
+            if (inp.type === 'checkbox' || inp.type === 'radio')
+                inp.checked = inp.defaultChecked;
+            else if (inp.type === 'date')
+                inp.value = '';
+            else
+                inp.value = inp.defaultValue || '';
+        });
+        modal.querySelectorAll('select').forEach(el => {
+            const sel = el;
+            if (sel.options.length > 0)
+                sel.selectedIndex = 0;
+        });
+        addCustEngCode = '';
+        addCustSubCode = '';
+        addCustRegionCode = '';
+        addCustDailyCode = '';
+        addCustActivityCode = '';
+        addCustCommCode = '';
+        addCustMaxAmp = 0;
+        addCustMaxCap = 0;
+        addCustShowBigRegion = false;
+        resetSingleMeterInitialCharge();
+        const capHint = document.getElementById('add-cust-max-cap-hint');
+        if (capHint)
+            capHint.textContent = '';
+        const cFee = document.getElementById('add-cust-cleaning-fee-badge');
+        if (cFee)
+            cFee.textContent = '';
+        const refEl = document.getElementById('add-cust-account-ref');
+        if (refEl)
+            refEl.value = '-';
+        const ampOut = document.getElementById('add-cust-cap-amp');
+        if (ampOut)
+            ampOut.value = '-';
+        clearAddCustomerValidationUI();
+    };
     // Open Add Customer Modal (customer/add)
     (_90 = document.getElementById('btn-cm-add-customer')) === null || _90 === void 0 ? void 0 : _90.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f;
         const modal = document.getElementById('modal-add-customer');
         if (!modal)
             return;
+        resetAddCustomerModalUI();
         modal.style.display = 'flex';
         const dateInp = document.getElementById('add-cust-contract-date');
-        if (dateInp && !dateInp.value)
+        if (dateInp)
             dateInp.value = new Date().toISOString().split('T')[0];
         const yrInp = document.getElementById('add-cust-contract-year');
         if (yrInp)
@@ -47004,14 +47166,20 @@ const setupEventListeners = () => {
         if (nextCodePreviewEl) {
             nextCodePreviewEl.value = ((_a = init.sequencePreview) === null || _a === void 0 ? void 0 : _a.nextCode) || ((_b = init.sequencePreview) === null || _b === void 0 ? void 0 : _b.latestCode) || 'تلقائي من المنظومة';
         }
+        const defaultCustType = String(((_c = init.authDefaults) === null || _c === void 0 ? void 0 : _c.defaultCustomerTypeId) || 46);
         cmPopulateSelect(document.getElementById('add-cust-sub-type'), init.subscribtionTypes || [], '', '49');
-        cmPopulateSelect(document.getElementById('add-cust-type'), init.customerTypes || [], '', String(((_c = init.authDefaults) === null || _c === void 0 ? void 0 : _c.defaultCustomerTypeId) || 46));
+        cmPopulateSelect(document.getElementById('add-cust-type'), init.customerTypes || [], '', defaultCustType);
         cmPopulateSelect(document.getElementById('add-cust-unit-status'), init.unitStates || [], '', '401');
         cmPopulateSelect(document.getElementById('add-cust-auth-type'), init.verificationTypes || [], '', '404');
         cmPopulateSelect(document.getElementById('add-cust-sector'), init.sectors || [], 'اختر القطاع ...', ((_d = init.authProfile) === null || _d === void 0 ? void 0 : _d.sectorId) || undefined);
         cmPopulateSelect(document.getElementById('add-cust-comm-sector'), init.commercialSectors || [], 'اختر القطاع التجارى ...');
         cmPopulateSelect(document.getElementById('add-cust-big-region'), init.bigRegionCodes || [], 'اختر المنطقة ...');
         cmPopulateSelect(document.getElementById('add-cust-activity'), init.activities || [], 'اختر النشاط ...');
+        cmCascadeRequest('activitiesByType', { customerTypeId: defaultCustType }).then(acts => {
+            if (Array.isArray(acts) && acts.length > 0) {
+                cmPopulateSelect(document.getElementById('add-cust-activity'), acts, 'اختر النشاط ...');
+            }
+        });
         cmPopulateSelect(document.getElementById('add-cust-transformer'), init.transformers || [], 'اختر المحول ...', ((_f = (_e = init.transformers) === null || _e === void 0 ? void 0 : _e[0]) === null || _f === void 0 ? void 0 : _f.id) || undefined);
         cmPopulateSelect(document.getElementById('add-cust-meter-company'), init.meterCompanies || [], 'اختر الشركة ...');
         cmPopulateSelect(document.getElementById('add-cust-phase'), init.phaseTypes || [], 'اختر نوع العداد ...', '0');
@@ -47482,21 +47650,32 @@ const setupEventListeners = () => {
             });
         });
         const refreshProjInitCharge = async () => {
-            var _a, _b;
+            var _a, _b, _c, _d;
             const meterId = (_a = card.querySelector('.proj-r-meter')) === null || _a === void 0 ? void 0 : _a.value;
             const activityId = (_b = card.querySelector('.proj-r-act')) === null || _b === void 0 ? void 0 : _b.value;
-            if (!meterId || !activityId)
-                return;
-            const r = await cmCascadeRequest('initialCharge', { meterId, activityId, subscribtionTypeId: 49 });
-            const minVal = Number((r === null || r === void 0 ? void 0 : r.value) || 0);
-            card.setAttribute('data-min-init', String(minVal));
             const hint = card.querySelector('.proj-r-min-init-hint');
             const inp = card.querySelector('.proj-r-init');
+            if (!meterId || !activityId) {
+                card.setAttribute('data-min-init', '0');
+                if (hint)
+                    hint.textContent = '';
+                if (inp) {
+                    inp.value = '0';
+                    inp.readOnly = false;
+                    validateProjResourceField(card, 'proj-r-init');
+                }
+                return;
+            }
+            const r = await cmCascadeRequest('initialCharge', { meterId, activityId, subscribtionTypeId: 49 });
+            const ok200 = Number((_c = r === null || r === void 0 ? void 0 : r._status) !== null && _c !== void 0 ? _c : 200) === 200;
+            const minVal = ok200 ? Number((_d = r === null || r === void 0 ? void 0 : r.value) !== null && _d !== void 0 ? _d : 0) : 0;
+            const isRO = ok200 ? Boolean(r === null || r === void 0 ? void 0 : r.isAddInitialCharge) : false;
+            card.setAttribute('data-min-init', String(minVal));
             if (hint)
                 hint.textContent = minVal > 0 ? `(الحد الأدنى ${minVal})` : '';
             if (inp) {
                 inp.value = String(minVal);
-                inp.readOnly = Boolean(r === null || r === void 0 ? void 0 : r.isAddInitialCharge);
+                inp.readOnly = isRO;
                 validateProjResourceField(card, 'proj-r-init');
             }
         };
@@ -47511,20 +47690,28 @@ const setupEventListeners = () => {
             if (actId) {
                 const places = await cmCascadeRequest('placeDescs', { activityId: actId });
                 cmPopulateSelect(plSel, places, 'اختر وصف المكان ...');
-                refreshProjInitCharge();
             }
+            refreshProjInitCharge();
         });
         (_h = card.querySelector('.proj-r-place')) === null || _h === void 0 ? void 0 : _h.addEventListener('change', async (e) => {
-            var _a, _b;
+            var _a, _b, _c, _d, _e, _f, _g, _h;
             const pId = e.target.value;
             const cBadge = card.querySelector('.proj-r-cleaning-badge');
             if (cBadge)
                 cBadge.textContent = '';
             if (!pId)
                 return;
-            const fee = await cmCascadeRequest('cleaningFee', { placeDescriptionId: pId });
+            const fee = await cmCascadeRequest('cleaningFee', {
+                placeDescriptionId: pId,
+                activityId: ((_a = card.querySelector('.proj-r-act')) === null || _a === void 0 ? void 0 : _a.value) || null,
+                sectorId: ((_b = document.getElementById('add-proj-sector')) === null || _b === void 0 ? void 0 : _b.value) || null,
+                publicAdministrationId: ((_c = document.getElementById('add-proj-pub-admin')) === null || _c === void 0 ? void 0 : _c.value) || null,
+                subAdministrationId: ((_d = document.getElementById('add-proj-sub-admin')) === null || _d === void 0 ? void 0 : _d.value) || null,
+                regionId: ((_e = document.getElementById('add-proj-region')) === null || _e === void 0 ? void 0 : _e.value) || null,
+                dailyId: ((_f = document.getElementById('add-proj-daily')) === null || _f === void 0 ? void 0 : _f.value) || null
+            });
             if (cBadge && fee != null && !Array.isArray(fee)) {
-                const minF = (_b = (_a = fee.cleaningFee) !== null && _a !== void 0 ? _a : fee.cleaningFeeMin) !== null && _b !== void 0 ? _b : fee;
+                const minF = (_h = (_g = fee.cleaningFee) !== null && _g !== void 0 ? _g : fee.cleaningFeeMin) !== null && _h !== void 0 ? _h : fee;
                 const maxF = fee.cleaningFeeMax;
                 cBadge.textContent = maxF != null ? `(نظافة: ${minF} إلى ${maxF})` : `(نظافة: ${minF})`;
             }
@@ -47541,6 +47728,7 @@ const setupEventListeners = () => {
                 capInp.value = '';
             updateProjResCapacityUI(card);
             cmPopulateSelect(mSel, [], 'اختر العداد ...');
+            refreshProjInitCharge();
             validateProjResourceField(card, 'proj-r-phase');
             if (compId && phase !== '') {
                 const ms = await cmCascadeRequest('meters', { meterCompanyId: compId, singleOrTripple: phase });
@@ -48204,15 +48392,19 @@ const setupEventListeners = () => {
             }
         });
         const refreshAssayInitCharge = async () => {
-            var _a, _b, _c;
+            var _a, _b, _c, _d, _e;
             const meterId = (_a = card.querySelector('.assay-r-meter')) === null || _a === void 0 ? void 0 : _a.value;
             const activityId = (_b = card.querySelector('.assay-r-act')) === null || _b === void 0 ? void 0 : _b.value;
             const subTypeId = ((_c = document.getElementById('add-assay-sub-type')) === null || _c === void 0 ? void 0 : _c.value) || '49';
-            if (!meterId || !activityId)
+            if (!meterId || !activityId) {
+                card.setAttribute('data-min-init', '0');
                 return;
+            }
             const r = await cmCascadeRequest('initialCharge', { meterId, activityId, subscribtionTypeId: subTypeId });
-            card.setAttribute('data-min-init', String(Number((r === null || r === void 0 ? void 0 : r.value) || 0)));
+            const ok200 = Number((_d = r === null || r === void 0 ? void 0 : r._status) !== null && _d !== void 0 ? _d : 200) === 200;
+            card.setAttribute('data-min-init', String(ok200 ? Number((_e = r === null || r === void 0 ? void 0 : r.value) !== null && _e !== void 0 ? _e : 0) : 0));
         };
+        card.__refreshAssayInitCharge = refreshAssayInitCharge;
         (_c = card.querySelector('.assay-r-act')) === null || _c === void 0 ? void 0 : _c.addEventListener('change', async (e) => {
             const actId = e.target.value;
             const plSel = card.querySelector('.assay-r-place');
@@ -48224,11 +48416,11 @@ const setupEventListeners = () => {
             if (actId) {
                 const places = await cmCascadeRequest('placeDescs', { activityId: actId });
                 cmPopulateSelect(plSel, places, 'اختر وصف المكان ...');
-                refreshAssayInitCharge();
             }
+            refreshAssayInitCharge();
         });
         (_d = card.querySelector('.assay-r-place')) === null || _d === void 0 ? void 0 : _d.addEventListener('change', async (e) => {
-            var _a, _b;
+            var _a, _b, _c, _d, _e, _f, _g, _h;
             const pId = e.target.value;
             const cBadge = card.querySelector('.assay-r-cleaning-badge');
             if (cBadge)
@@ -48236,9 +48428,17 @@ const setupEventListeners = () => {
             validateAssayResourceField(card, 'assay-r-place');
             if (!pId)
                 return;
-            const fee = await cmCascadeRequest('cleaningFee', { placeDescriptionId: pId });
+            const fee = await cmCascadeRequest('cleaningFee', {
+                placeDescriptionId: pId,
+                activityId: ((_a = card.querySelector('.assay-r-act')) === null || _a === void 0 ? void 0 : _a.value) || null,
+                sectorId: ((_b = document.getElementById('add-assay-sector')) === null || _b === void 0 ? void 0 : _b.value) || null,
+                publicAdministrationId: ((_c = document.getElementById('add-assay-pub-admin')) === null || _c === void 0 ? void 0 : _c.value) || null,
+                subAdministrationId: ((_d = document.getElementById('add-assay-sub-admin')) === null || _d === void 0 ? void 0 : _d.value) || null,
+                regionId: ((_e = document.getElementById('add-assay-region')) === null || _e === void 0 ? void 0 : _e.value) || null,
+                dailyId: ((_f = document.getElementById('add-assay-daily')) === null || _f === void 0 ? void 0 : _f.value) || null
+            });
             if (cBadge && fee != null && !Array.isArray(fee)) {
-                const minF = (_b = (_a = fee.cleaningFee) !== null && _a !== void 0 ? _a : fee.cleaningFeeMin) !== null && _b !== void 0 ? _b : fee;
+                const minF = (_h = (_g = fee.cleaningFee) !== null && _g !== void 0 ? _g : fee.cleaningFeeMin) !== null && _h !== void 0 ? _h : fee;
                 const maxF = fee.cleaningFeeMax;
                 cBadge.textContent = maxF != null ? `(نظافة: ${minF} إلى ${maxF})` : `(نظافة: ${minF})`;
             }
@@ -48255,6 +48455,7 @@ const setupEventListeners = () => {
                 capInp.value = '';
             updateAssayResCapacityUI(card);
             cmPopulateSelect(mSel, [], 'اختر العداد ...');
+            refreshAssayInitCharge();
             validateAssayResourceField(card, 'assay-r-comp');
             validateAssayResourceField(card, 'assay-r-phase');
             if (compId && phase !== '') {
@@ -48338,6 +48539,10 @@ const setupEventListeners = () => {
                 validateAssayField('add-assay-sub-type');
                 validateAssayField('add-assay-name');
                 validateAssayField('add-assay-cody-second-name');
+                document.querySelectorAll('#add-assay-resources-container .assay-resource-card').forEach(c => {
+                    if (typeof c.__refreshAssayInitCharge === 'function')
+                        c.__refreshAssayInitCharge();
+                });
             });
             (_f = document.getElementById('add-assay-type')) === null || _f === void 0 ? void 0 : _f.addEventListener('change', async (e) => {
                 var _a;
@@ -49192,6 +49397,114 @@ const setupEventListeners = () => {
         catch (e) {
             showToast((e === null || e === void 0 ? void 0 : e.message) || 'تعذر حفظ المقايسة', 'error');
         }
+    });
+    // Auto-clear fields whenever ANY input/search modal closes (display transitions from visible -> 'none')
+    const resetProjectModalUI = () => {
+        const m = document.getElementById('modal-add-project');
+        if (!m)
+            return;
+        Object.keys(projAsyncErrors).forEach(k => delete projAsyncErrors[k]);
+        projShowBigRegion = false;
+        m.querySelectorAll('input, textarea').forEach(el => {
+            const inp = el;
+            if (inp.type === 'checkbox' || inp.type === 'radio')
+                inp.checked = inp.defaultChecked;
+            else if (inp.type === 'date' || inp.type === 'file')
+                inp.value = '';
+            else
+                inp.value = inp.defaultValue || '';
+        });
+        m.querySelectorAll('select').forEach(el => {
+            const sel = el;
+            if (sel.options.length > 0)
+                sel.selectedIndex = 0;
+        });
+        const rc = document.getElementById('add-proj-resources-container');
+        if (rc)
+            rc.innerHTML = '';
+        projResourceCounter = 0;
+        clearModalValidationUI('modal-add-project');
+    };
+    const resetFixedAssayModalUI = () => {
+        const m = document.getElementById('modal-add-fixed-assay');
+        if (!m)
+            return;
+        Object.keys(assayAsyncErrors).forEach(k => delete assayAsyncErrors[k]);
+        assayShowBigRegion = false;
+        assayBuildingFloors = [1];
+        m.querySelectorAll('input, textarea').forEach(el => {
+            const inp = el;
+            if (inp.type === 'checkbox' || inp.type === 'radio')
+                inp.checked = inp.defaultChecked;
+            else if (inp.type === 'date' || inp.type === 'file')
+                inp.value = '';
+            else
+                inp.value = inp.defaultValue || '';
+        });
+        m.querySelectorAll('select').forEach(el => {
+            const sel = el;
+            if (sel.options.length > 0)
+                sel.selectedIndex = 0;
+        });
+        const rc = document.getElementById('add-assay-resources-container');
+        if (rc)
+            rc.innerHTML = '';
+        assayResourceCounter = 0;
+        clearModalValidationUI('modal-add-fixed-assay');
+    };
+    const skipResetModalIds = new Set([
+        'modal-customer-after-save',
+        'modal-fixed-assay-result',
+        'modal-duplicated-accounts',
+        'modal-cm-operation-viewer',
+        'modal-receipt-preview',
+        'modal-charging-receipt',
+        'print-receipt-modal'
+    ]);
+    document.querySelectorAll('.modal, .modal-dialog-backdrop').forEach(el => {
+        const modalEl = el;
+        if (!modalEl.id || skipResetModalIds.has(modalEl.id))
+            return;
+        let wasOpen = modalEl.style.display !== '' && modalEl.style.display !== 'none';
+        const obs = new MutationObserver(() => {
+            const isOpen = (modalEl.style.display !== '' && modalEl.style.display !== 'none') || modalEl.classList.contains('show');
+            if (wasOpen && !isOpen) {
+                if (modalEl.id === 'modal-add-customer')
+                    resetAddCustomerModalUI();
+                else if (modalEl.id === 'modal-add-project')
+                    resetProjectModalUI();
+                else if (modalEl.id === 'modal-add-fixed-assay')
+                    resetFixedAssayModalUI();
+                else {
+                    modalEl.querySelectorAll('input, textarea').forEach(f => {
+                        const inp = f;
+                        if (inp.type === 'hidden' || inp.getAttribute('data-no-auto-reset') === 'true')
+                            return;
+                        if (inp.type === 'checkbox' || inp.type === 'radio')
+                            inp.checked = inp.defaultChecked;
+                        else if (inp.type === 'date' || inp.type === 'file')
+                            inp.value = '';
+                        else
+                            inp.value = inp.defaultValue || '';
+                        inp.classList.remove('is-invalid', 'is-valid');
+                    });
+                    modalEl.querySelectorAll('select').forEach(s => {
+                        const sel = s;
+                        if (sel.getAttribute('data-no-auto-reset') === 'true')
+                            return;
+                        const defIdx = Array.from(sel.options).findIndex(o => o.defaultSelected);
+                        if (defIdx >= 0)
+                            sel.selectedIndex = defIdx;
+                        else if (sel.options.length > 0)
+                            sel.selectedIndex = 0;
+                        sel.classList.remove('is-invalid', 'is-valid');
+                    });
+                    clearModalValidationUI(modalEl.id);
+                }
+            }
+            wasOpen = isOpen;
+        });
+        obs.observe(modalEl, { attributes: true, attributeFilter: ['style', 'class'] });
     });
     (_104 = document.getElementById('btn-cm-card-search')) === null || _104 === void 0 ? void 0 : _104.addEventListener('click', () => {
         handleCustomerCardSearch();

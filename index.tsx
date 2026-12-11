@@ -39788,7 +39788,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const payments = Number(fin?.credits || 0);
 
-        const minCharge = Math.max(10, Number(fin?.minCharge || 10));
+        const minCharge = fin?.minCharge != null ? Number(fin.minCharge) : 10;
 
 
 
@@ -40161,7 +40161,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 abuses: Number(fin.abuses || 0),
 
-                minCharge: Math.max(10, Number(fin.minCharge || 10)),
+                minCharge: fin.minCharge != null ? Number(fin.minCharge) : 10,
 
                 monthlyInstallment: Number(fin.monthlyInstallment || 0),
 
@@ -41163,7 +41163,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 abuses: Number(fin.abuses || card.meterTotalDebit || 0),
 
-                minCharge: Math.max(10, Number(fin.minCharge || 10)),
+                minCharge: fin.minCharge != null ? Number(fin.minCharge) : 10,
 
                 monthlyInstallment: Number(fin.monthlyInstallment || 0),
 
@@ -43763,7 +43763,7 @@ const handlePrintJudicialControlDetails = () => {
             abuses: Number(fin?.abuses || card?.meterTotalDebit || 0),
             credits: Number(fin?.credits || 0),
             cardPrice: 0,
-            minCharge: Math.max(10, Number(fin?.minCharge || 10))
+            minCharge: fin?.minCharge != null ? Number(fin.minCharge) : 10
         };
         currentNewChargeDebtsXmin = Array.isArray(fin?.debtsDetails) ? fin.debtsDetails : [];
         currentNewChargeCreditsXmin = Array.isArray(fin?.creditsDetails) ? fin.creditsDetails : [];
@@ -68165,10 +68165,67 @@ const setupOrgHierarchyEvents = () => {
             (section as HTMLElement).style.removeProperty('display');
         });
 
-        // Always clear and empty fields if leaving meter-movements section
-        if (targetId !== 'meter-movements') {
-            try { resetMeterMovementsUI(); } catch(e) {}
-        }
+        const resetGenericContainerInputs = (container: HTMLElement | null) => {
+            if (!container) return;
+            const skipIds = new Set(['settings', 'about-app', 'developer-info', 'help-error-codes', 'help-meter-pages', 'dashboard']);
+            if (skipIds.has(container.id)) return;
+
+            container.querySelectorAll('input, textarea').forEach(el => {
+                const inp = el as HTMLInputElement;
+                if (inp.type === 'hidden' || inp.getAttribute('data-no-auto-reset') === 'true') return;
+                if (inp.type === 'checkbox' || inp.type === 'radio') {
+                    inp.checked = inp.defaultChecked;
+                } else if (inp.type === 'file') {
+                    inp.value = '';
+                } else if (inp.type === 'date') {
+                    inp.value = '';
+                } else {
+                    inp.value = inp.defaultValue || '';
+                }
+                inp.classList.remove('is-invalid', 'is-valid');
+            });
+            container.querySelectorAll('select').forEach(el => {
+                const sel = el as HTMLSelectElement;
+                if (sel.getAttribute('data-no-auto-reset') === 'true' || sel.id === 'report-type') return;
+                const defOptIdx = Array.from(sel.options).findIndex(o => o.defaultSelected);
+                if (defOptIdx >= 0) sel.selectedIndex = defOptIdx;
+                else if (sel.options.length > 0) sel.selectedIndex = 0;
+                sel.classList.remove('is-invalid', 'is-valid');
+            });
+            container.querySelectorAll('.meedco-field-err, .meedco-field-ok').forEach(el => {
+                (el as HTMLElement).style.display = 'none';
+            });
+        };
+
+        const cleanupSectionOnLeave = (leavingSection: HTMLElement | null, nextTargetId: string) => {
+            if (!leavingSection || leavingSection.id === nextTargetId) return;
+            const prevId = leavingSection.id;
+            try {
+                if (prevId === 'meter-movements') resetMeterMovementsUI();
+                else if (prevId === 'account-statement') resetAccountStatementUI();
+                else if (prevId === 'charging-card') resetChargingCardUI();
+                else if (prevId === 'clear-card') resetClearCardUI();
+                else if (prevId === 'new-card-no-charge') resetNewCardNoChargeUI();
+                else if (prevId === 'new-card-with-charge') resetNewCardWithChargeUI();
+
+                if (prevId === 'read-control-card') currentControlCardData = null;
+                else if (prevId === 'tech-collect-card') currentTechCollectData = null;
+                else if (prevId === 'debts-management') currentSelectedDebtCustomer = null;
+                else if (prevId === 'cleaning-fee-exceptions') currentSelectedCeSubscriber = null;
+                else if (prevId === 'supply-portfolio-new') currentEditingSupplyPortfolio = null;
+
+                resetGenericContainerInputs(leavingSection);
+
+                ['#cust-inq-result-card', '#cs-customer-details', '#rcc-results-area', '#cc-cancel-result-card', '#ccwc-result-card', '#lc-result-area', '#tcc-results-area', '#debts-cust-banner', '.status-banner'].forEach(sel => {
+                    leavingSection.querySelectorAll(sel).forEach(box => {
+                        (box as HTMLElement).style.display = 'none';
+                    });
+                });
+            } catch (e) {}
+        };
+
+        // Always clear and empty fields when leaving any section with inputs or search
+        cleanupSectionOnLeave(currentActiveSection as HTMLElement | null, targetId);
 
         const targetSection = document.getElementById(targetId);
 
@@ -70529,7 +70586,7 @@ const setupOrgHierarchyEvents = () => {
                 case 'add-cust-init-charge': {
                     const num = Number(val);
                     if (val === '') err = 'يجب ادخال الشحنة المبدئية';
-                    else if (!/^[0-9]+$/.test(val)) err = 'اعداد صحيحة فقط';
+                    else if (!/^(0|[1-9]\d*)(\.\d+)?$/.test(val)) err = 'اعداد رقمية فقط';
                     else if (addCustMinInitCharge > 0 && num < addCustMinInitCharge) err = `اصغر قيمة للشحنة المبدئية ${addCustMinInitCharge}`;
                     break;
                 }
@@ -70897,20 +70954,39 @@ const setupOrgHierarchyEvents = () => {
             return rounded;
         };
 
+        const resetSingleMeterInitialCharge = () => {
+            addCustMinInitCharge = 0;
+            const hint = document.getElementById('add-cust-min-init-hint');
+            const inp = document.getElementById('add-cust-init-charge') as HTMLInputElement | null;
+            if (hint) hint.textContent = '';
+            if (inp) {
+                inp.value = '0';
+                inp.readOnly = false;
+            }
+            validateAddCustomerField('add-cust-init-charge');
+        };
+
         const refreshSingleMeterInitialCharge = async () => {
             const meterId = (document.getElementById('add-cust-meter-id') as HTMLSelectElement)?.value;
             const activityId = (document.getElementById('add-cust-activity') as HTMLSelectElement)?.value;
             const subscribtionTypeId = (document.getElementById('add-cust-sub-type') as HTMLSelectElement)?.value;
-            if (!meterId || !activityId || !subscribtionTypeId) return;
+            if (!meterId || !activityId || !subscribtionTypeId) {
+                resetSingleMeterInitialCharge();
+                return;
+            }
             const res = await cmCascadeRequest('initialCharge', { meterId, activityId, subscribtionTypeId });
-            const minVal = Number(res?.value || 0);
+            const ok200 = Number(res?._status ?? 200) === 200;
+            const minVal = ok200 ? Number(res?.value ?? 0) : 0;
+            const isRO = ok200 ? Boolean(res?.isAddInitialCharge) : false;
             addCustMinInitCharge = minVal;
             const hint = document.getElementById('add-cust-min-init-hint');
             const inp = document.getElementById('add-cust-init-charge') as HTMLInputElement | null;
             if (hint) hint.textContent = minVal > 0 ? `(الحد الأدنى ${minVal})` : '';
-            if (inp && (Number(inp.value || 0) < minVal || Number(inp.value || 0) === 0)) {
+            if (inp) {
                 inp.value = String(minVal);
+                inp.readOnly = isRO;
             }
+            validateAddCustomerField('add-cust-init-charge');
         };
 
         // Shared Org Cascade binder for Add Customer / Add Project / Add Fixed Assay
@@ -71017,6 +71093,10 @@ const setupOrgHierarchyEvents = () => {
                 const custTypeId = (document.getElementById('add-cust-type') as HTMLSelectElement)?.value;
                 const pubAdminId = (document.getElementById('add-cust-pub-admin') as HTMLSelectElement)?.value;
                 const actEl = document.getElementById('add-cust-activity') as HTMLSelectElement | null;
+                cmPopulateSelect(document.getElementById('add-cust-place-desc') as HTMLSelectElement | null, [], 'اختر وصف المكان ...');
+                const cBadge = document.getElementById('add-cust-cleaning-fee-badge');
+                if (cBadge) cBadge.textContent = '';
+                resetSingleMeterInitialCharge();
                 const acts = await cmCascadeRequest('activitiesByType', { customerTypeId: custTypeId });
                 cmPopulateSelect(actEl, acts, 'اختر النشاط ...');
                 if (pubAdminId) {
@@ -71048,7 +71128,12 @@ const setupOrgHierarchyEvents = () => {
                 updateAddCustomerAccountRef();
                 const placeEl = document.getElementById('add-cust-place-desc') as HTMLSelectElement | null;
                 cmPopulateSelect(placeEl, [], 'اختر وصف المكان ...');
-                if (!sel.value) return;
+                const cBadge = document.getElementById('add-cust-cleaning-fee-badge');
+                if (cBadge) cBadge.textContent = '';
+                if (!sel.value) {
+                    resetSingleMeterInitialCharge();
+                    return;
+                }
                 const [places, actInfo] = await Promise.all([
                     cmCascadeRequest('placeDescs', { activityId: sel.value }),
                     cmCascadeRequest('activityCode', { activityId: sel.value })
@@ -71066,8 +71151,20 @@ const setupOrgHierarchyEvents = () => {
                 const badge = document.getElementById('add-cust-cleaning-fee-badge');
                 if (badge) badge.textContent = '';
                 if (!pId) return;
-                const fee = await cmCascadeRequest('cleaningFee', { placeDescriptionId: pId });
-                if (badge && fee != null && !Array.isArray(fee)) badge.textContent = `(نظافة: ${fee} ج.م)`;
+                const fee = await cmCascadeRequest('cleaningFee', {
+                    placeDescriptionId: pId,
+                    activityId: (document.getElementById('add-cust-activity') as HTMLSelectElement)?.value || null,
+                    sectorId: (document.getElementById('add-cust-sector') as HTMLSelectElement)?.value || null,
+                    publicAdministrationId: (document.getElementById('add-cust-pub-admin') as HTMLSelectElement)?.value || null,
+                    subAdministrationId: (document.getElementById('add-cust-sub-admin') as HTMLSelectElement)?.value || null,
+                    regionId: (document.getElementById('add-cust-region') as HTMLSelectElement)?.value || null,
+                    dailyId: (document.getElementById('add-cust-daily') as HTMLSelectElement)?.value || null
+                });
+                if (badge && fee != null && !Array.isArray(fee)) {
+                    const minF = fee.cleaningFee ?? fee.cleaningFeeMin ?? fee;
+                    const maxF = fee.cleaningFeeMax;
+                    badge.textContent = maxF != null ? `(نظافة: ${minF} إلى ${maxF} ج.م)` : `(نظافة: ${minF} ج.م)`;
+                }
             });
 
             const loadSingleMeters = async () => {
@@ -71075,6 +71172,11 @@ const setupOrgHierarchyEvents = () => {
                 const phase = (document.getElementById('add-cust-phase') as HTMLSelectElement)?.value;
                 const meterSel = document.getElementById('add-cust-meter-id') as HTMLSelectElement | null;
                 cmPopulateSelect(meterSel, [], 'اختر طراز العداد ...');
+                addCustMaxAmp = 0;
+                const capHint = document.getElementById('add-cust-max-cap-hint');
+                if (capHint) capHint.textContent = '';
+                computeSingleCapAmp();
+                resetSingleMeterInitialCharge();
                 if (!compId) return;
                 const list = await cmCascadeRequest('meters', { meterCompanyId: compId, singleOrTripple: phase });
                 cmPopulateSelect(meterSel, list, 'اختر طراز العداد ...');
@@ -71205,13 +71307,50 @@ const setupOrgHierarchyEvents = () => {
             });
         };
 
+        // Reset helper for #modal-add-customer
+        const resetAddCustomerModalUI = () => {
+            const modal = document.getElementById('modal-add-customer');
+            if (!modal) return;
+            modal.querySelectorAll('input, textarea').forEach(el => {
+                const inp = el as HTMLInputElement;
+                if (inp.type === 'hidden' || inp.getAttribute('data-no-auto-reset') === 'true') return;
+                if (inp.type === 'checkbox' || inp.type === 'radio') inp.checked = inp.defaultChecked;
+                else if (inp.type === 'date') inp.value = '';
+                else inp.value = inp.defaultValue || '';
+            });
+            modal.querySelectorAll('select').forEach(el => {
+                const sel = el as HTMLSelectElement;
+                if (sel.options.length > 0) sel.selectedIndex = 0;
+            });
+            addCustEngCode = '';
+            addCustSubCode = '';
+            addCustRegionCode = '';
+            addCustDailyCode = '';
+            addCustActivityCode = '';
+            addCustCommCode = '';
+            addCustMaxAmp = 0;
+            addCustMaxCap = 0;
+            addCustShowBigRegion = false;
+            resetSingleMeterInitialCharge();
+            const capHint = document.getElementById('add-cust-max-cap-hint');
+            if (capHint) capHint.textContent = '';
+            const cFee = document.getElementById('add-cust-cleaning-fee-badge');
+            if (cFee) cFee.textContent = '';
+            const refEl = document.getElementById('add-cust-account-ref') as HTMLInputElement | null;
+            if (refEl) refEl.value = '-';
+            const ampOut = document.getElementById('add-cust-cap-amp') as HTMLInputElement | null;
+            if (ampOut) ampOut.value = '-';
+            clearAddCustomerValidationUI();
+        };
+
         // Open Add Customer Modal (customer/add)
         document.getElementById('btn-cm-add-customer')?.addEventListener('click', async () => {
             const modal = document.getElementById('modal-add-customer');
             if (!modal) return;
+            resetAddCustomerModalUI();
             modal.style.display = 'flex';
             const dateInp = document.getElementById('add-cust-contract-date') as HTMLInputElement | null;
-            if (dateInp && !dateInp.value) dateInp.value = new Date().toISOString().split('T')[0];
+            if (dateInp) dateInp.value = new Date().toISOString().split('T')[0];
             const yrInp = document.getElementById('add-cust-contract-year') as HTMLInputElement | null;
             if (yrInp) yrInp.value = String(new Date().getFullYear());
 
@@ -71220,14 +71359,20 @@ const setupOrgHierarchyEvents = () => {
             if (nextCodePreviewEl) {
                 nextCodePreviewEl.value = init.sequencePreview?.nextCode || init.sequencePreview?.latestCode || 'تلقائي من المنظومة';
             }
+            const defaultCustType = String(init.authDefaults?.defaultCustomerTypeId || 46);
             cmPopulateSelect(document.getElementById('add-cust-sub-type') as HTMLSelectElement | null, init.subscribtionTypes || [], '', '49');
-            cmPopulateSelect(document.getElementById('add-cust-type') as HTMLSelectElement | null, init.customerTypes || [], '', String(init.authDefaults?.defaultCustomerTypeId || 46));
+            cmPopulateSelect(document.getElementById('add-cust-type') as HTMLSelectElement | null, init.customerTypes || [], '', defaultCustType);
             cmPopulateSelect(document.getElementById('add-cust-unit-status') as HTMLSelectElement | null, init.unitStates || [], '', '401');
             cmPopulateSelect(document.getElementById('add-cust-auth-type') as HTMLSelectElement | null, init.verificationTypes || [], '', '404');
             cmPopulateSelect(document.getElementById('add-cust-sector') as HTMLSelectElement | null, init.sectors || [], 'اختر القطاع ...', init.authProfile?.sectorId || undefined);
             cmPopulateSelect(document.getElementById('add-cust-comm-sector') as HTMLSelectElement | null, init.commercialSectors || [], 'اختر القطاع التجارى ...');
             cmPopulateSelect(document.getElementById('add-cust-big-region') as HTMLSelectElement | null, init.bigRegionCodes || [], 'اختر المنطقة ...');
             cmPopulateSelect(document.getElementById('add-cust-activity') as HTMLSelectElement | null, init.activities || [], 'اختر النشاط ...');
+            cmCascadeRequest('activitiesByType', { customerTypeId: defaultCustType }).then(acts => {
+                if (Array.isArray(acts) && acts.length > 0) {
+                    cmPopulateSelect(document.getElementById('add-cust-activity') as HTMLSelectElement | null, acts, 'اختر النشاط ...');
+                }
+            });
             cmPopulateSelect(document.getElementById('add-cust-transformer') as HTMLSelectElement | null, init.transformers || [], 'اختر المحول ...', init.transformers?.[0]?.id || undefined);
             cmPopulateSelect(document.getElementById('add-cust-meter-company') as HTMLSelectElement | null, init.meterCompanies || [], 'اختر الشركة ...');
             cmPopulateSelect(document.getElementById('add-cust-phase') as HTMLSelectElement | null, init.phaseTypes || [], 'اختر نوع العداد ...', '0');
@@ -71603,16 +71748,23 @@ const setupOrgHierarchyEvents = () => {
             const refreshProjInitCharge = async () => {
                 const meterId = (card.querySelector('.proj-r-meter') as HTMLSelectElement)?.value;
                 const activityId = (card.querySelector('.proj-r-act') as HTMLSelectElement)?.value;
-                if (!meterId || !activityId) return;
-                const r = await cmCascadeRequest('initialCharge', { meterId, activityId, subscribtionTypeId: 49 });
-                const minVal = Number(r?.value || 0);
-                card.setAttribute('data-min-init', String(minVal));
                 const hint = card.querySelector('.proj-r-min-init-hint');
                 const inp = card.querySelector('.proj-r-init') as HTMLInputElement | null;
+                if (!meterId || !activityId) {
+                    card.setAttribute('data-min-init', '0');
+                    if (hint) hint.textContent = '';
+                    if (inp) { inp.value = '0'; inp.readOnly = false; validateProjResourceField(card, 'proj-r-init'); }
+                    return;
+                }
+                const r = await cmCascadeRequest('initialCharge', { meterId, activityId, subscribtionTypeId: 49 });
+                const ok200 = Number(r?._status ?? 200) === 200;
+                const minVal = ok200 ? Number(r?.value ?? 0) : 0;
+                const isRO = ok200 ? Boolean(r?.isAddInitialCharge) : false;
+                card.setAttribute('data-min-init', String(minVal));
                 if (hint) hint.textContent = minVal > 0 ? `(الحد الأدنى ${minVal})` : '';
                 if (inp) {
                     inp.value = String(minVal);
-                    inp.readOnly = Boolean(r?.isAddInitialCharge);
+                    inp.readOnly = isRO;
                     validateProjResourceField(card, 'proj-r-init');
                 }
             };
@@ -71627,8 +71779,8 @@ const setupOrgHierarchyEvents = () => {
                 if (actId) {
                     const places = await cmCascadeRequest('placeDescs', { activityId: actId });
                     cmPopulateSelect(plSel, places, 'اختر وصف المكان ...');
-                    refreshProjInitCharge();
                 }
+                refreshProjInitCharge();
             });
 
             card.querySelector('.proj-r-place')?.addEventListener('change', async (e) => {
@@ -71636,7 +71788,15 @@ const setupOrgHierarchyEvents = () => {
                 const cBadge = card.querySelector('.proj-r-cleaning-badge');
                 if (cBadge) cBadge.textContent = '';
                 if (!pId) return;
-                const fee = await cmCascadeRequest('cleaningFee', { placeDescriptionId: pId });
+                const fee = await cmCascadeRequest('cleaningFee', {
+                    placeDescriptionId: pId,
+                    activityId: (card.querySelector('.proj-r-act') as HTMLSelectElement)?.value || null,
+                    sectorId: (document.getElementById('add-proj-sector') as HTMLSelectElement)?.value || null,
+                    publicAdministrationId: (document.getElementById('add-proj-pub-admin') as HTMLSelectElement)?.value || null,
+                    subAdministrationId: (document.getElementById('add-proj-sub-admin') as HTMLSelectElement)?.value || null,
+                    regionId: (document.getElementById('add-proj-region') as HTMLSelectElement)?.value || null,
+                    dailyId: (document.getElementById('add-proj-daily') as HTMLSelectElement)?.value || null
+                });
                 if (cBadge && fee != null && !Array.isArray(fee)) {
                     const minF = fee.cleaningFee ?? fee.cleaningFeeMin ?? fee;
                     const maxF = fee.cleaningFeeMax;
@@ -71654,6 +71814,7 @@ const setupOrgHierarchyEvents = () => {
                 if (capInp) capInp.value = '';
                 updateProjResCapacityUI(card);
                 cmPopulateSelect(mSel, [], 'اختر العداد ...');
+                refreshProjInitCharge();
                 validateProjResourceField(card, 'proj-r-phase');
                 if (compId && phase !== '') {
                     const ms = await cmCascadeRequest('meters', { meterCompanyId: compId, singleOrTripple: phase });
@@ -72182,10 +72343,15 @@ const setupOrgHierarchyEvents = () => {
                 const meterId = (card.querySelector('.assay-r-meter') as HTMLSelectElement)?.value;
                 const activityId = (card.querySelector('.assay-r-act') as HTMLSelectElement)?.value;
                 const subTypeId = (document.getElementById('add-assay-sub-type') as HTMLSelectElement)?.value || '49';
-                if (!meterId || !activityId) return;
+                if (!meterId || !activityId) {
+                    card.setAttribute('data-min-init', '0');
+                    return;
+                }
                 const r = await cmCascadeRequest('initialCharge', { meterId, activityId, subscribtionTypeId: subTypeId });
-                card.setAttribute('data-min-init', String(Number(r?.value || 0)));
+                const ok200 = Number(r?._status ?? 200) === 200;
+                card.setAttribute('data-min-init', String(ok200 ? Number(r?.value ?? 0) : 0));
             };
+            (card as any).__refreshAssayInitCharge = refreshAssayInitCharge;
 
             card.querySelector('.assay-r-act')?.addEventListener('change', async (e) => {
                 const actId = (e.target as HTMLSelectElement).value;
@@ -72197,8 +72363,8 @@ const setupOrgHierarchyEvents = () => {
                 if (actId) {
                     const places = await cmCascadeRequest('placeDescs', { activityId: actId });
                     cmPopulateSelect(plSel, places, 'اختر وصف المكان ...');
-                    refreshAssayInitCharge();
                 }
+                refreshAssayInitCharge();
             });
 
             card.querySelector('.assay-r-place')?.addEventListener('change', async (e) => {
@@ -72207,7 +72373,15 @@ const setupOrgHierarchyEvents = () => {
                 if (cBadge) cBadge.textContent = '';
                 validateAssayResourceField(card, 'assay-r-place');
                 if (!pId) return;
-                const fee = await cmCascadeRequest('cleaningFee', { placeDescriptionId: pId });
+                const fee = await cmCascadeRequest('cleaningFee', {
+                    placeDescriptionId: pId,
+                    activityId: (card.querySelector('.assay-r-act') as HTMLSelectElement)?.value || null,
+                    sectorId: (document.getElementById('add-assay-sector') as HTMLSelectElement)?.value || null,
+                    publicAdministrationId: (document.getElementById('add-assay-pub-admin') as HTMLSelectElement)?.value || null,
+                    subAdministrationId: (document.getElementById('add-assay-sub-admin') as HTMLSelectElement)?.value || null,
+                    regionId: (document.getElementById('add-assay-region') as HTMLSelectElement)?.value || null,
+                    dailyId: (document.getElementById('add-assay-daily') as HTMLSelectElement)?.value || null
+                });
                 if (cBadge && fee != null && !Array.isArray(fee)) {
                     const minF = fee.cleaningFee ?? fee.cleaningFeeMin ?? fee;
                     const maxF = fee.cleaningFeeMax;
@@ -72225,6 +72399,7 @@ const setupOrgHierarchyEvents = () => {
                 if (capInp) capInp.value = '';
                 updateAssayResCapacityUI(card);
                 cmPopulateSelect(mSel, [], 'اختر العداد ...');
+                refreshAssayInitCharge();
                 validateAssayResourceField(card, 'assay-r-comp');
                 validateAssayResourceField(card, 'assay-r-phase');
                 if (compId && phase !== '') {
@@ -72307,6 +72482,9 @@ const setupOrgHierarchyEvents = () => {
                     validateAssayField('add-assay-sub-type');
                     validateAssayField('add-assay-name');
                     validateAssayField('add-assay-cody-second-name');
+                    document.querySelectorAll('#add-assay-resources-container .assay-resource-card').forEach(c => {
+                        if (typeof (c as any).__refreshAssayInitCharge === 'function') (c as any).__refreshAssayInitCharge();
+                    });
                 });
 
                 document.getElementById('add-assay-type')?.addEventListener('change', async (e) => {
@@ -73119,6 +73297,94 @@ const setupOrgHierarchyEvents = () => {
             } catch (e: any) {
                 showToast(e?.message || 'تعذر حفظ المقايسة', 'error');
             }
+        });
+
+        // Auto-clear fields whenever ANY input/search modal closes (display transitions from visible -> 'none')
+        const resetProjectModalUI = () => {
+            const m = document.getElementById('modal-add-project');
+            if (!m) return;
+            Object.keys(projAsyncErrors).forEach(k => delete projAsyncErrors[k]);
+            projShowBigRegion = false;
+            m.querySelectorAll('input, textarea').forEach(el => {
+                const inp = el as HTMLInputElement;
+                if (inp.type === 'checkbox' || inp.type === 'radio') inp.checked = inp.defaultChecked;
+                else if (inp.type === 'date' || inp.type === 'file') inp.value = '';
+                else inp.value = inp.defaultValue || '';
+            });
+            m.querySelectorAll('select').forEach(el => {
+                const sel = el as HTMLSelectElement;
+                if (sel.options.length > 0) sel.selectedIndex = 0;
+            });
+            const rc = document.getElementById('add-proj-resources-container');
+            if (rc) rc.innerHTML = '';
+            projResourceCounter = 0;
+            clearModalValidationUI('modal-add-project');
+        };
+
+        const resetFixedAssayModalUI = () => {
+            const m = document.getElementById('modal-add-fixed-assay');
+            if (!m) return;
+            Object.keys(assayAsyncErrors).forEach(k => delete assayAsyncErrors[k]);
+            assayShowBigRegion = false;
+            assayBuildingFloors = [1];
+            m.querySelectorAll('input, textarea').forEach(el => {
+                const inp = el as HTMLInputElement;
+                if (inp.type === 'checkbox' || inp.type === 'radio') inp.checked = inp.defaultChecked;
+                else if (inp.type === 'date' || inp.type === 'file') inp.value = '';
+                else inp.value = inp.defaultValue || '';
+            });
+            m.querySelectorAll('select').forEach(el => {
+                const sel = el as HTMLSelectElement;
+                if (sel.options.length > 0) sel.selectedIndex = 0;
+            });
+            const rc = document.getElementById('add-assay-resources-container');
+            if (rc) rc.innerHTML = '';
+            assayResourceCounter = 0;
+            clearModalValidationUI('modal-add-fixed-assay');
+        };
+
+        const skipResetModalIds = new Set([
+            'modal-customer-after-save',
+            'modal-fixed-assay-result',
+            'modal-duplicated-accounts',
+            'modal-cm-operation-viewer',
+            'modal-receipt-preview',
+            'modal-charging-receipt',
+            'print-receipt-modal'
+        ]);
+        document.querySelectorAll('.modal, .modal-dialog-backdrop').forEach(el => {
+            const modalEl = el as HTMLElement;
+            if (!modalEl.id || skipResetModalIds.has(modalEl.id)) return;
+            let wasOpen = modalEl.style.display !== '' && modalEl.style.display !== 'none';
+            const obs = new MutationObserver(() => {
+                const isOpen = (modalEl.style.display !== '' && modalEl.style.display !== 'none') || modalEl.classList.contains('show');
+                if (wasOpen && !isOpen) {
+                    if (modalEl.id === 'modal-add-customer') resetAddCustomerModalUI();
+                    else if (modalEl.id === 'modal-add-project') resetProjectModalUI();
+                    else if (modalEl.id === 'modal-add-fixed-assay') resetFixedAssayModalUI();
+                    else {
+                        modalEl.querySelectorAll('input, textarea').forEach(f => {
+                            const inp = f as HTMLInputElement;
+                            if (inp.type === 'hidden' || inp.getAttribute('data-no-auto-reset') === 'true') return;
+                            if (inp.type === 'checkbox' || inp.type === 'radio') inp.checked = inp.defaultChecked;
+                            else if (inp.type === 'date' || inp.type === 'file') inp.value = '';
+                            else inp.value = inp.defaultValue || '';
+                            inp.classList.remove('is-invalid', 'is-valid');
+                        });
+                        modalEl.querySelectorAll('select').forEach(s => {
+                            const sel = s as HTMLSelectElement;
+                            if (sel.getAttribute('data-no-auto-reset') === 'true') return;
+                            const defIdx = Array.from(sel.options).findIndex(o => o.defaultSelected);
+                            if (defIdx >= 0) sel.selectedIndex = defIdx;
+                            else if (sel.options.length > 0) sel.selectedIndex = 0;
+                            sel.classList.remove('is-invalid', 'is-valid');
+                        });
+                        clearModalValidationUI(modalEl.id);
+                    }
+                }
+                wasOpen = isOpen;
+            });
+            obs.observe(modalEl, { attributes: true, attributeFilter: ['style', 'class'] });
         });
 
 

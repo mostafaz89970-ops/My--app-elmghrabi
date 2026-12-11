@@ -4642,7 +4642,7 @@ async function getCustomerFormCascadeLive(type, params = {}) {
             }
             case 'activitiesByType': {
                 if (!params.customerTypeId) {
-                    const list = await fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000);
+                    const list = await fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, true);
                     return { success: true, data: list };
                 }
                 try {
@@ -4650,7 +4650,7 @@ async function getCustomerFormCascadeLive(type, params = {}) {
                     const list = _extractDropdownList(res);
                     if (list.length > 0) return { success: true, data: list };
                 } catch (_) {}
-                const fallback = await fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 180000);
+                const fallback = await fetchDropdownCached('activities', '/Activities/getDropDown', 'POST', _DEFAULT_PAGINATION_OPTS, 0, true);
                 return { success: true, data: fallback };
             }
             case 'activityCode': {
@@ -4671,6 +4671,20 @@ async function getCustomerFormCascadeLive(type, params = {}) {
             }
             case 'cleaningFee': {
                 if (!params.placeDescriptionId) return { success: true, data: null };
+                if (params.activityId) {
+                    try {
+                        const feeRes = await apiMeedcoRequest('/Customer/GetCustomerCleaningFee', 'POST', {
+                            activityId: params.activityId || null,
+                            placeDescriptionId: params.placeDescriptionId || null,
+                            sectorId: params.sectorId || null,
+                            publicAdministrationId: params.publicAdministrationId || null,
+                            subAdministrationId: params.subAdministrationId || null,
+                            regionId: params.regionId || null,
+                            dailyId: params.dailyId || null
+                        });
+                        if (feeRes && feeRes.data != null) return { success: true, data: feeRes.data };
+                    } catch (_) {}
+                }
                 const res = await apiMeedcoRequest('/placeDescription/GetCleaningFee/' + encodeURIComponent(params.placeDescriptionId), 'GET');
                 return { success: true, data: res?.data ?? null };
             }
@@ -4699,13 +4713,19 @@ async function getCustomerFormCascadeLive(type, params = {}) {
                 return { success: true, data: res?.data ?? null };
             }
             case 'initialCharge': {
-                if (!params.meterId || !params.activityId || !params.subscribtionTypeId) return { success: true, data: { value: 0, isAddInitialCharge: false } };
+                if (!params.meterId || !params.activityId || !params.subscribtionTypeId) {
+                    return { success: true, data: { value: 0, isAddInitialCharge: false, _status: 0 } };
+                }
                 const res = await apiMeedcoRequest('/MeterPrice/GetMeterInitialCharge/', 'POST', {
                     MeterTypeId: String(params.meterId),
                     ActivityId: String(params.activityId),
                     SubscriptionTypeId: Number(params.subscribtionTypeId)
                 });
-                return { success: true, data: res?.data || { value: 0, isAddInitialCharge: false }, status: res?.status };
+                const ok200 = Number(res?.status) === 200;
+                const d = (ok200 && res?.data && typeof res.data === 'object')
+                    ? { value: Number(res.data.value ?? 0), isAddInitialCharge: Boolean(res.data.isAddInitialCharge), _status: 200 }
+                    : { value: 0, isAddInitialCharge: false, _status: Number(res?.status || 0) };
+                return { success: true, data: d, status: res?.status };
             }
             case 'technicianDetail': {
                 if (!params.techcianId) return { success: true, data: null };
@@ -4816,7 +4836,7 @@ async function createPrimaryCustomerLive(payload) {
         return {
             success: Boolean(ok),
             status: res?.status,
-            message: res?.message || (ok ? 'تم حفظ المشترك بنجاح' : 'حدث خطأ أثناء حفظ المشترك'),
+            message: ok ? (res?.message || 'تم حفظ المشترك بنجاح') : extractMeedcoErrorMessage(res, 'حدث خطأ أثناء حفظ المشترك'),
             data: savedData
         };
     } catch (err) {
