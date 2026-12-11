@@ -80602,22 +80602,34 @@ async function urFetchDropdown(source: string, params: Record<string, any> = {},
     }
 }
 
+function urNormSearchText(str: string): string {
+    return String(str || '')
+        .toLowerCase()
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
 function urSyncMultiSelectUI(sel: HTMLSelectElement) {
     const msWrap = sel.closest('.ur-ms') as HTMLElement | null;
     if (!msWrap) return;
     msWrap.classList.toggle('disabled', sel.disabled);
+    const isSingle = !sel.multiple || msWrap.getAttribute('data-single') === '1';
 
     const listEl = msWrap.querySelector('.ur-ms-list') as HTMLElement | null;
     const labelEl = msWrap.querySelector('.ur-ms-label') as HTMLElement | null;
     const badgeEl = msWrap.querySelector('.ur-ms-badge') as HTMLElement | null;
     const searchEl = msWrap.querySelector('.ur-ms-search') as HTMLInputElement | null;
-    const q = (searchEl?.value || '').trim().toLowerCase();
+    const qRaw = searchEl?.value || '';
+    const q = urNormSearchText(qRaw);
 
     const opts = Array.from(sel.options);
     const selectedOpts = opts.filter(o => o.selected && o.value !== '');
     if (labelEl) {
         if (selectedOpts.length === 0) {
-            labelEl.textContent = opts.length === 0 ? '-- لا توجد خيارات --' : 'الكل (اضغط للاختيار)';
+            labelEl.textContent = opts.length === 0 ? '-- لا توجد خيارات --' : (isSingle ? '-- الكل / غير محدد --' : 'الكل (اضغط للاختيار)');
         } else if (selectedOpts.length === 1) {
             labelEl.textContent = selectedOpts[0].textContent || '';
         } else {
@@ -80626,12 +80638,25 @@ function urSyncMultiSelectUI(sel: HTMLSelectElement) {
     }
     if (badgeEl) {
         badgeEl.textContent = String(selectedOpts.length);
-        badgeEl.style.display = selectedOpts.length > 0 ? 'inline-block' : 'none';
+        badgeEl.style.display = (!isSingle && selectedOpts.length > 0) ? 'inline-block' : 'none';
     }
     if (!listEl) return;
 
     listEl.innerHTML = '';
-    const filtered = opts.filter(o => !q || (o.textContent || '').toLowerCase().includes(q));
+    let filtered = opts.filter(o => {
+        if (!q) return true;
+        return urNormSearchText(o.textContent || '').includes(q);
+    });
+    if (q) {
+        filtered = filtered.slice().sort((a, b) => {
+            const na = urNormSearchText(a.textContent || '');
+            const nb = urNormSearchText(b.textContent || '');
+            const sa = na.startsWith(q) ? 0 : (na.split(' ').some(w => w.startsWith(q)) ? 1 : 2);
+            const sb = nb.startsWith(q) ? 0 : (nb.split(' ').some(w => w.startsWith(q)) ? 1 : 2);
+            return sa - sb;
+        });
+    }
+
     if (filtered.length === 0) {
         const empty = document.createElement('div');
         empty.style.cssText = 'padding:8px;color:#64748b;font-size:0.8rem;text-align:center;';
@@ -80639,22 +80664,40 @@ function urSyncMultiSelectUI(sel: HTMLSelectElement) {
         listEl.appendChild(empty);
         return;
     }
+
     for (const opt of filtered) {
-        const row = document.createElement('label');
-        row.className = 'ur-ms-opt';
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = opt.selected;
-        cb.addEventListener('change', () => {
-            opt.selected = cb.checked;
-            urSyncMultiSelectUI(sel);
-            sel.dispatchEvent(new Event('change', { bubbles: true }));
-        });
-        const span = document.createElement('span');
-        span.textContent = opt.textContent || '';
-        row.appendChild(cb);
-        row.appendChild(span);
-        listEl.appendChild(row);
+        if (isSingle) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'ur-ms-opt';
+            btn.style.cssText = `width:100%;border:none;text-align:right;background:${opt.selected ? '#dbeafe' : 'transparent'};font-weight:${opt.selected ? '800' : '600'};color:${opt.selected ? '#1e40af' : '#1e293b'};`;
+            btn.textContent = opt.textContent || '';
+            btn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                Array.from(sel.options).forEach(o => { o.selected = (o === opt); });
+                sel.value = opt.value;
+                msWrap.classList.remove('open');
+                urSyncMultiSelectUI(sel);
+                sel.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            listEl.appendChild(btn);
+        } else {
+            const row = document.createElement('label');
+            row.className = 'ur-ms-opt';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = opt.selected;
+            cb.addEventListener('change', () => {
+                opt.selected = cb.checked;
+                urSyncMultiSelectUI(sel);
+                sel.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            const span = document.createElement('span');
+            span.textContent = opt.textContent || '';
+            row.appendChild(cb);
+            row.appendChild(span);
+            listEl.appendChild(row);
+        }
     }
 }
 
@@ -80681,9 +80724,7 @@ function urPopulateSelect(sel: HTMLSelectElement, items: any[], isMulti: boolean
         if (prevVals.has(opt.value)) opt.selected = true;
         sel.appendChild(opt);
     }
-    if (isMulti) {
-        urSyncMultiSelectUI(sel);
-    }
+    urSyncMultiSelectUI(sel);
 }
 
 async function renderUnifiedMeedcoReportsSection() {
@@ -80973,37 +81014,28 @@ async function urSelectReport(catId: string, reportId: string) {
                 </div>
             `;
         }
-        if (f.kind === 'select-multi') {
+        if (f.kind === 'select-multi' || f.kind === 'select-single') {
+            const isMulti = f.kind === 'select-multi';
             return `
                 <div class="ur-field-box">
                     <label for="${fid}">${f.label}${reqBadge}</label>
-                    <div class="ur-ms" id="ur-ms-${f.name}">
-                        <select id="${fid}" data-fname="${f.name}" data-fkind="${f.kind}" data-fsource="${f.source || ''}" data-statickey="${f.staticKey || ''}" multiple style="display:none;">
+                    <div class="ur-ms" id="ur-ms-${f.name}" data-single="${isMulti ? '0' : '1'}">
+                        <select id="${fid}" data-fname="${f.name}" data-fkind="${f.kind}" data-fsource="${f.source || ''}" data-statickey="${f.staticKey || ''}" ${isMulti ? 'multiple' : ''} style="display:none;">
                         </select>
                         <button type="button" class="ur-ms-trigger">
-                            <span class="ur-ms-label">الكل (اضغط للاختيار)</span>
+                            <span class="ur-ms-label">${isMulti ? 'الكل (اضغط للاختيار)' : '-- الكل / غير محدد --'}</span>
                             <span class="ur-ms-badge">0</span>
                             <span style="color:#64748b;font-size:0.75rem;">▾</span>
                         </button>
                         <div class="ur-ms-menu">
-                            <input type="text" class="ur-ms-search" placeholder="بحث في القائمة...">
+                            <input type="text" class="ur-ms-search" placeholder="اكتب أول حروف أو الاسم للبحث...">
                             <div class="ur-ms-actions">
-                                <button type="button" data-ms-act="all">تحديد الكل</button>
-                                <button type="button" data-ms-act="clear">إلغاء التحديد</button>
+                                ${isMulti ? '<button type="button" data-ms-act="all">تحديد الكل</button>' : ''}
+                                <button type="button" data-ms-act="clear">${isMulti ? 'إلغاء التحديد' : 'إلغاء / الكل'}</button>
                             </div>
                             <div class="ur-ms-list"></div>
                         </div>
                     </div>
-                </div>
-            `;
-        }
-        if (f.kind === 'select-single') {
-            return `
-                <div class="ur-field-box">
-                    <label for="${fid}">${f.label}${reqBadge}</label>
-                    <select id="${fid}" data-fname="${f.name}" data-fkind="${f.kind}" data-fsource="${f.source || ''}" data-statickey="${f.staticKey || ''}">
-                        <option value="">-- جاري التحميل / الكل --</option>
-                    </select>
                 </div>
             `;
         }
@@ -81037,6 +81069,21 @@ async function urSelectReport(catId: string, reportId: string) {
         search?.addEventListener('input', () => {
             if (sel) urSyncMultiSelectUI(sel);
         });
+        search?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (!sel) return;
+                const firstBtn = wrap.querySelector('.ur-ms-list button.ur-ms-opt') as HTMLButtonElement | null;
+                const firstCb = wrap.querySelector('.ur-ms-list input[type="checkbox"]') as HTMLInputElement | null;
+                if (firstBtn) firstBtn.click();
+                else if (firstCb) {
+                    firstCb.checked = !firstCb.checked;
+                    firstCb.dispatchEvent(new Event('change'));
+                }
+            } else if (e.key === 'Escape') {
+                wrap.classList.remove('open');
+            }
+        });
         btnAll?.addEventListener('click', (e) => {
             e.stopPropagation();
             if (!sel) return;
@@ -81050,7 +81097,11 @@ async function urSelectReport(catId: string, reportId: string) {
         btnClear?.addEventListener('click', (e) => {
             e.stopPropagation();
             if (!sel) return;
-            Array.from(sel.options).forEach(o => { o.selected = false; });
+            Array.from(sel.options).forEach(o => { o.selected = (o.value === '' && !sel.multiple); });
+            if (!sel.multiple) {
+                sel.value = '';
+                wrap.classList.remove('open');
+            }
             urSyncMultiSelectUI(sel);
             sel.dispatchEvent(new Event('change', { bubbles: true }));
         });
@@ -81241,7 +81292,7 @@ async function urHydrateFormDropdowns(rep: any) {
             if (el) {
                 el.disabled = !isBig;
                 if (!isBig) el.selectedIndex = -1;
-                if (el.multiple) urSyncMultiSelectUI(el);
+                urSyncMultiSelectUI(el);
             }
         }
     });

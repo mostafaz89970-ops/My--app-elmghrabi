@@ -6664,14 +6664,18 @@
       {
         "id": "totalconsumption",
         "label": "الاستهلاك الاجمالي",
-        "permissionName": null,
-        "checkReport": null,
+        "permissionName": "Elec.Permissions.Reports.Statistics.TotalConsumption",
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TotalConsumption",
+          "reportTitle": "الاستهلاك الاجمالي",
+          "exportTypeMask": 3
+        },
         "pdf": {
-          "endpoint": "/ConsumptionReports/TotalConsumptionPDF",
+          "endpoint": "/StatisticsReports/TotalConsumptionPDF",
           "httpMethod": "POST"
         },
         "excel": {
-          "endpoint": "/ConsumptionReports/TotalConsumptionExcel",
+          "endpoint": "/StatisticsReports/TotalConsumptionExcel",
           "httpMethod": "POST"
         },
         "fields": [
@@ -6789,14 +6793,18 @@
       {
         "id": "transformerconsumption",
         "label": "الاستهلاك بالمحول",
-        "permissionName": null,
-        "checkReport": null,
+        "permissionName": "Elec.Permissions.Reports.Statistics.TransformerConsumption",
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TransformerConsumption",
+          "reportTitle": "الاستهلاك بالمحول",
+          "exportTypeMask": 3
+        },
         "pdf": {
-          "endpoint": "/ConsumptionReports/TransformerConsumptionPDF",
+          "endpoint": "/StatisticsReports/TransformerConsumptionPDF",
           "httpMethod": "POST"
         },
         "excel": {
-          "endpoint": "/ConsumptionReports/TransformerConsumptionExcel",
+          "endpoint": "/StatisticsReports/TransformerConsumptionExcel",
           "httpMethod": "POST"
         },
         "fields": [
@@ -6828,14 +6836,18 @@
       {
         "id": "averageconsumption",
         "label": "متوسط الاستهلاك",
-        "permissionName": null,
-        "checkReport": null,
+        "permissionName": "Elec.Permissions.Reports.Statistics.AverageConsumption",
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.AverageConsumption",
+          "reportTitle": "متوسط الاستهلاك",
+          "exportTypeMask": 3
+        },
         "pdf": {
-          "endpoint": "/ConsumptionReports/AverageConsumptionPDF",
+          "endpoint": "/StatisticsReports/AverageConsumptionPDF",
           "httpMethod": "POST"
         },
         "excel": {
-          "endpoint": "/ConsumptionReports/AverageConsumptionExcel",
+          "endpoint": "/StatisticsReports/AverageConsumptionExcel",
           "httpMethod": "POST"
         },
         "fields": [
@@ -6901,14 +6913,18 @@
       {
         "id": "followconsumption",
         "label": "متابعة الاستهلاك بالعنوان",
-        "permissionName": null,
-        "checkReport": null,
+        "permissionName": "Elec.Permissions.Reports.Statistics.FollowConsumption",
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.FollowConsumption",
+          "reportTitle": "متابعة الاستهلاك بالعنوان",
+          "exportTypeMask": 3
+        },
         "pdf": {
-          "endpoint": "/ConsumptionReports/FollowConsumptionPDF",
+          "endpoint": "/StatisticsReports/FollowConsumptionPDF",
           "httpMethod": "POST"
         },
         "excel": {
-          "endpoint": "/ConsumptionReports/FollowConsumptionExcel",
+          "endpoint": "/StatisticsReports/FollowConsumptionExcel",
           "httpMethod": "POST"
         },
         "fields": [
@@ -6976,14 +6992,18 @@
       {
         "id": "imprintconsumption",
         "label": "دمغة الاستهلاك",
-        "permissionName": null,
-        "checkReport": null,
+        "permissionName": "Elec.Permissions.Reports.Statistics.ImprintConsumption",
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.ImprintConsumption",
+          "reportTitle": "دمغة الاستهلاك",
+          "exportTypeMask": 3
+        },
         "pdf": {
-          "endpoint": "/ConsumptionReports/ImprintConsumptionPDF",
+          "endpoint": "/StatisticsReports/ImprintConsumptionPDF",
           "httpMethod": "POST"
         },
         "excel": {
-          "endpoint": "/ConsumptionReports/ImprintConsumptionExcel",
+          "endpoint": "/StatisticsReports/ImprintConsumptionExcel",
           "httpMethod": "POST"
         },
         "fields": [
@@ -7089,14 +7109,18 @@
       {
         "id": "averageplacedescriptionconsumption",
         "label": "متوسط استهلاك وصف المكان",
-        "permissionName": null,
-        "checkReport": null,
+        "permissionName": "Elec.Permissions.Reports.Statistics.AveragePlaceDescriptionConsumption",
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.AveragePlaceDescriptionConsumption",
+          "reportTitle": "متوسط استهلاك وصف المكان",
+          "exportTypeMask": 3
+        },
         "pdf": {
-          "endpoint": "/ConsumptionReports/AveragePlaceDescriptionConsumptionPDF",
+          "endpoint": "/StatisticsReports/AveragePlaceDescriptionConsumptionPDF",
           "httpMethod": "POST"
         },
         "excel": {
-          "endpoint": "/ConsumptionReports/AveragePlaceDescriptionConsumptionExcel",
+          "endpoint": "/StatisticsReports/AveragePlaceDescriptionConsumptionExcel",
           "httpMethod": "POST"
         },
         "fields": [
@@ -7194,15 +7218,19 @@
       },
       {
         "id": "typeuse",
-        "label": "نوع الاستعمال",
-        "permissionName": null,
-        "checkReport": null,
+        "label": "متوسط الاستهلاك بنوع النشاط",
+        "permissionName": "Elec.Permissions.Reports.Statistics.TypeOfActivity",
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.TypeOfActivity",
+          "reportTitle": "نوع الاستعمال",
+          "exportTypeMask": 3
+        },
         "pdf": {
-          "endpoint": "/ConsumptionReports/TypeUsePDF",
+          "endpoint": "/StatisticsReports/TypeUsePDF",
           "httpMethod": "POST"
         },
         "excel": {
-          "endpoint": "/ConsumptionReports/TypeUseExcel",
+          "endpoint": "/StatisticsReports/TypeUseExcel",
           "httpMethod": "POST"
         },
         "fields": [
@@ -7301,14 +7329,18 @@
       {
         "id": "powerfactor",
         "label": "غرامات معامل القدرة",
-        "permissionName": null,
-        "checkReport": null,
+        "permissionName": "Elec.Permissions.Reports.Statistics.PowerFactor",
+        "checkReport": {
+          "permission": "Elec.Permissions.Reports.Statistics.PowerFactor",
+          "reportTitle": "غرامات معامل القدرة",
+          "exportTypeMask": 3
+        },
         "pdf": {
-          "endpoint": "/ConsumptionReports/PowerFactorPDF",
+          "endpoint": "/StatisticsReports/PowerFactorPDF",
           "httpMethod": "POST"
         },
         "excel": {
-          "endpoint": "/ConsumptionReports/PowerFactorExcel",
+          "endpoint": "/StatisticsReports/PowerFactorExcel",
           "httpMethod": "POST"
         },
         "fields": [
