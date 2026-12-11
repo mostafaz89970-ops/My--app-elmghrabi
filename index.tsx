@@ -70130,8 +70130,318 @@ const setupOrgHierarchyEvents = () => {
         let addCustRegionCode = '';
         let addCustDailyCode = '';
         let addCustActivityCode = '';
+        let addCustCommCode = '';
+        let addCustShowBigRegion = false;
         let addCustMaxAmp = 0;
+        let addCustMaxCap = 0;
         let addCustMinInitCharge = 0;
+        const addCustAsyncErrors: Record<string, string> = {};
+
+        const NID_REGEX = /^(2|3)[0-9][0-9][0-1][0-9][0-3][0-9](01|02|03|04|11|12|13|14|15|16|17|18|19|21|22|23|24|25|26|27|28|29|31|32|33|34|35|88)[0-9]{5}$/;
+
+        const setAddCustFieldFeedback = (fieldId: string, errorMsg: string | null, okMsg: string | null = null) => {
+            const el = document.getElementById(fieldId) as HTMLInputElement | HTMLSelectElement | null;
+            if (!el) return;
+            const parent = el.parentElement;
+            if (!parent) return;
+
+            let errEl = parent.querySelector(`.meedco-field-err[data-err-for="${fieldId}"]`) as HTMLDivElement | null;
+            let okEl = parent.querySelector(`.meedco-field-ok[data-ok-for="${fieldId}"]`) as HTMLDivElement | null;
+
+            el.classList.remove('is-invalid', 'is-valid');
+            if (el.disabled) {
+                if (errEl) errEl.style.display = 'none';
+                if (okEl) okEl.style.display = 'none';
+                return;
+            }
+
+            if (errorMsg) {
+                el.classList.add('is-invalid');
+                if (!errEl) {
+                    errEl = document.createElement('div');
+                    errEl.className = 'meedco-field-err';
+                    errEl.setAttribute('data-err-for', fieldId);
+                    el.insertAdjacentElement('afterend', errEl);
+                }
+                errEl.textContent = errorMsg;
+                errEl.style.display = 'block';
+                if (okEl) okEl.style.display = 'none';
+            } else {
+                const val = (el.value || '').trim();
+                if (val !== '') el.classList.add('is-valid');
+                if (errEl) errEl.style.display = 'none';
+                if (okMsg) {
+                    if (!okEl) {
+                        okEl = document.createElement('div');
+                        okEl.className = 'meedco-field-ok';
+                        okEl.setAttribute('data-ok-for', fieldId);
+                        el.insertAdjacentElement('afterend', okEl);
+                    }
+                    okEl.textContent = okMsg;
+                    okEl.style.display = 'block';
+                } else if (okEl) {
+                    okEl.style.display = 'none';
+                }
+            }
+        };
+
+        const clearAddCustomerValidationUI = () => {
+            Object.keys(addCustAsyncErrors).forEach(k => delete addCustAsyncErrors[k]);
+            const modal = document.getElementById('modal-add-customer');
+            if (!modal) return;
+            modal.querySelectorAll('.form-control').forEach(el => el.classList.remove('is-invalid', 'is-valid'));
+            modal.querySelectorAll('.meedco-field-err, .meedco-field-ok').forEach(el => {
+                (el as HTMLElement).style.display = 'none';
+            });
+            const sumEl = document.getElementById('add-cust-validation-summary');
+            if (sumEl) {
+                sumEl.style.color = '#64748b';
+                sumEl.textContent = 'جاهز للإدخال والتحقق الفوري عبر النظام الرئيسي.';
+            }
+        };
+
+        const validateAddCustomerField = (fieldId: string): string | null => {
+            const el = document.getElementById(fieldId) as HTMLInputElement | HTMLSelectElement | null;
+            if (!el || el.disabled) {
+                setAddCustFieldFeedback(fieldId, null);
+                return null;
+            }
+            const val = (el.value || '').trim();
+            const subTypeId = Number((document.getElementById('add-cust-sub-type') as HTMLSelectElement)?.value || 0);
+            const custTypeId = Number((document.getElementById('add-cust-type') as HTMLSelectElement)?.value || 46);
+            const unitStateId = Number((document.getElementById('add-cust-unit-status') as HTMLSelectElement)?.value || 0);
+            const isEhlal = EHLAL_SUBSCRIPTION_IDS.includes(subTypeId);
+            const isCody = CODY_SUBSCRIPTION_IDS.includes(subTypeId);
+            const isBig = custTypeId === 47;
+            const isContract = unitStateId === 402 || unitStateId === 403;
+            const curYear = new Date().getFullYear();
+
+            let err: string | null = null;
+            switch (fieldId) {
+                case 'add-cust-sub-type':
+                    if (!val) err = 'يجب اختيار نوع الاشتراك';
+                    break;
+                case 'add-cust-type':
+                    if (!val) err = 'يجب اختيار نوع المشترك';
+                    break;
+                case 'add-cust-contract-no':
+                    if (!val) err = 'يجب ادخال رقم التعاقد';
+                    else if (!/^[1-9][0-9]*$/.test(val)) err = 'اعداد صحيحة فقط';
+                    else if (val.length > 12) err = 'الحد الاقصي لرقم التعاقد 12';
+                    break;
+                case 'add-cust-contract-year': {
+                    const y = Number(val);
+                    if (!val || !/^\d{4}$/.test(val) || y < 1950 || y > curYear) {
+                        err = `يجب ان تكون سنة التعاقد ما بين 1950 و ${curYear}`;
+                    }
+                    break;
+                }
+                case 'add-cust-name':
+                    if (!val) err = 'يجب ادخال الاسم';
+                    else if (val.length < 7) err = 'الحد الادني للإسم 7';
+                    else if (val.length > 100) err = 'الحد الاقصي للإسم 100';
+                    break;
+                case 'add-cust-cody-second-name':
+                    if (isCody) {
+                        if (!val) err = 'يجب ادخال الاسم الكودي الثنائي';
+                        else if (val.length < 7) err = 'الحد الادني للاسم الكودي الثنائي 7';
+                        else if (val.length > 100) err = 'الحد الاقصي للاسم الكودي الثنائي 100';
+                    }
+                    break;
+                case 'add-cust-namber-cody':
+                    if (val.length > 100) err = 'الحد الاقصي 100';
+                    break;
+                case 'add-cust-national-id': {
+                    const passVal = (document.getElementById('add-cust-passport') as HTMLInputElement | null)?.value.trim() || '';
+                    if (!val && !passVal) err = 'يجب ادخال الرقم القومي أو جواز السفر';
+                    else if (val) {
+                        if (val.length < 14) err = 'الحد الادني 14';
+                        else if (val.length > 14) err = 'الحد الاقصي 14';
+                        else if (!NID_REGEX.test(val)) err = 'الرقم القومي غير صحيح';
+                    }
+                    break;
+                }
+                case 'add-cust-phone':
+                    if (val && !/^[0-9]+$/.test(val)) err = 'اعداد صحيحة فقط';
+                    else if (val.length > 255) err = 'الحد الاقصي 255';
+                    break;
+                case 'add-cust-passport':
+                    if (val && !/^[a-zA-Z0-9]+$/.test(val)) err = 'حروف وارقام انجليزية فقط';
+                    break;
+                case 'add-cust-unit-status':
+                    if (!isEhlal && !val) err = 'يجب اختيار حاله الوحده';
+                    break;
+                case 'add-cust-auth-type':
+                    if (!isEhlal && !val) err = 'يجب اختيار نوع التوثيق';
+                    break;
+                case 'add-cust-bld-nat-id':
+                    if (val && !/^\d{15}$/.test(val)) err = 'الرقم التعريفي للمبنى 15 رقم فقط';
+                    break;
+                case 'add-cust-flat-nat-id':
+                    if (val && !/^\d{4}$/.test(val)) err = 'الرقم التعريفي للوحدة 4 ارقام فقط';
+                    break;
+                case 'add-cust-unit-ref-no':
+                    if (val && !/^\d{1}$/.test(val)) err = 'الرقم المرجعى رقم واحد فقط';
+                    break;
+                case 'add-cust-assay-no':
+                    if (val) {
+                        if (!/^[0-9]+$/.test(val)) err = 'اعداد صحيحة فقط';
+                        else if (val.length < 8) err = 'الحد الادني لرقم المقايسة 8';
+                        else if (val.length > 8) err = 'الحد الاقصي لرقم المقايسة 8';
+                    }
+                    break;
+                case 'add-cust-plate-no':
+                    if (val) {
+                        if (/[-!@#%^&*()_+=[\]{}|;':",./<>?~\s`]/.test(val)) err = 'رقم اللوحة يحتوي علي حروف وارقام فقط';
+                        else if (val.length < 8) err = 'الحد الادني لرقم اللوحة 8';
+                    }
+                    break;
+                case 'add-cust-ben-name':
+                    if (subTypeId === 49 && isContract && !val) err = 'يجب اختيار اسم المنتفع';
+                    else if (val.length > 255) err = 'الحد الاقصي 255';
+                    break;
+                case 'add-cust-ben-id':
+                    if (subTypeId === 49 && isContract && !val) err = 'يجب اختيار الرقم القومي للمنتفع';
+                    else if (val) {
+                        if (val.length < 14) err = 'الحد الادني 14';
+                        else if (val.length > 14) err = 'الحد الاقصي 14';
+                        else if (!NID_REGEX.test(val)) err = 'الرقم القومي غير صحيح';
+                    }
+                    break;
+                case 'add-cust-sector':
+                    if (!val) err = 'يجب اختيار القطاع';
+                    break;
+                case 'add-cust-pub-admin':
+                    if (!val) err = 'يجب اختيار الادارة العامة';
+                    break;
+                case 'add-cust-sub-admin':
+                    if (!val) err = 'يجب اختيار الادارة الفرعية';
+                    break;
+                case 'add-cust-region':
+                    if (!isBig && !val) err = 'يجب اختيار المنطقة';
+                    break;
+                case 'add-cust-daily':
+                    if (!isBig && !val) err = 'يجب اختيار اليومية';
+                    break;
+                case 'add-cust-big-region':
+                    if (isBig && addCustShowBigRegion && !val) err = 'يجب اختيار كود منطقة كبار';
+                    break;
+                case 'add-cust-activity':
+                    if (!val) err = 'يجب اختيار النشاط';
+                    break;
+                case 'add-cust-place-desc':
+                    if (!val) err = 'يجب اختيار وصف المكان';
+                    break;
+                case 'add-cust-acc-num':
+                    if (!val) err = 'يجب ادخال رقم الحساب';
+                    else if (!/^[0-9]+$/.test(val)) err = 'اعداد صحيحة فقط';
+                    else if (val.length > 4) err = 'الحد الاقصي 4';
+                    break;
+                case 'add-cust-sub-acc':
+                    if (val === '') err = 'يجب ادخال رقم فرعى';
+                    else if (!/^[0-9]+$/.test(val)) err = 'اعداد صحيحة فقط';
+                    else if (val.length > 4) err = 'الحد الاقصي 4';
+                    break;
+                case 'add-cust-address':
+                    if (!val) err = 'يجب ادخال العنوان';
+                    else if (val.length > 512) err = 'الحد الاقصي 512';
+                    break;
+                case 'add-cust-meter-company':
+                    if (!val) err = 'يجب اختيار شركة التوريد';
+                    break;
+                case 'add-cust-phase':
+                    if (val === '') err = 'يجب اختيار النوع';
+                    break;
+                case 'add-cust-meter-id':
+                    if (!val) err = 'يجب اختيار العداد';
+                    break;
+                case 'add-cust-meter-no':
+                    if (val) {
+                        if (!/^[0-9]+$/.test(val)) err = 'اعداد صحيحة فقط';
+                        else if (val.length < 7) err = 'الحد الادني لرقم العداد 7';
+                        else if (val.length > 8) err = 'الحد الاقصي لرقم العداد 8';
+                    }
+                    break;
+                case 'add-cust-prev-meter':
+                    if (isEhlal) {
+                        if (!val) err = 'يجب ادخال رقم العداد السابق';
+                        else if (!/^[0-9]+$/.test(val)) err = 'اعداد صحيحة فقط';
+                        else if (val.length < 4) err = 'الحد الادني لرقم العداد السابق 4';
+                        else if (val.length > 8) err = 'الحد الاقصي لرقم العداد السابق 8';
+                    }
+                    break;
+                case 'add-cust-cap-method':
+                    if (!val) err = 'يجب اختيار طريقة حساب القدرة التعاقدية';
+                    break;
+                case 'add-cust-capacity': {
+                    const num = Number(val);
+                    if (!val) err = 'يجب ادخال القدرة التعاقدية';
+                    else if (!/^(0|[1-9]\d*)(\.\d+)?$/.test(val)) err = 'اعداد عشرية فقط';
+                    else if (num < 1) err = 'اصغر قيمة 1';
+                    else if (addCustMaxCap > 0 && num > addCustMaxCap) err = `اكبر قيمة ${addCustMaxCap}`;
+                    break;
+                }
+                case 'add-cust-init-charge': {
+                    const num = Number(val);
+                    if (val === '') err = 'يجب ادخال الشحنة المبدئية';
+                    else if (!/^[0-9]+$/.test(val)) err = 'اعداد صحيحة فقط';
+                    else if (addCustMinInitCharge > 0 && num < addCustMinInitCharge) err = `اصغر قيمة للشحنة المبدئية ${addCustMinInitCharge}`;
+                    break;
+                }
+                case 'add-cust-payment-type':
+                    if (!val) err = 'يجب اختيار طريقة الدفع';
+                    break;
+                case 'add-cust-payment-receipt':
+                    if (val) {
+                        if (!/^[0-9]+$/.test(val)) err = 'اعداد صحيحة فقط';
+                        else if (val.length < 14) err = 'الحد الادني 14';
+                    }
+                    break;
+            }
+
+            if (!err && addCustAsyncErrors[fieldId]) {
+                err = addCustAsyncErrors[fieldId];
+            }
+            setAddCustFieldFeedback(fieldId, err);
+            return err;
+        };
+
+        const validateAllAddCustomerFields = (): { valid: boolean; firstInvalidId: string | null; errors: string[] } => {
+            const ids = [
+                'add-cust-sub-type', 'add-cust-type', 'add-cust-contract-no', 'add-cust-contract-year',
+                'add-cust-name', 'add-cust-cody-second-name', 'add-cust-namber-cody',
+                'add-cust-national-id', 'add-cust-phone', 'add-cust-passport',
+                'add-cust-unit-status', 'add-cust-auth-type',
+                'add-cust-bld-nat-id', 'add-cust-flat-nat-id', 'add-cust-unit-ref-no',
+                'add-cust-assay-no', 'add-cust-plate-no', 'add-cust-ben-name', 'add-cust-ben-id',
+                'add-cust-sector', 'add-cust-pub-admin', 'add-cust-sub-admin',
+                'add-cust-region', 'add-cust-daily', 'add-cust-big-region',
+                'add-cust-activity', 'add-cust-place-desc', 'add-cust-acc-num', 'add-cust-sub-acc',
+                'add-cust-address', 'add-cust-meter-company', 'add-cust-phase', 'add-cust-meter-id',
+                'add-cust-meter-no', 'add-cust-prev-meter', 'add-cust-cap-method', 'add-cust-capacity',
+                'add-cust-init-charge', 'add-cust-payment-type', 'add-cust-payment-receipt'
+            ];
+            let firstInvalidId: string | null = null;
+            const errors: string[] = [];
+            for (const id of ids) {
+                const msg = validateAddCustomerField(id);
+                if (msg) {
+                    if (!firstInvalidId) firstInvalidId = id;
+                    errors.push(msg);
+                }
+            }
+            const sumEl = document.getElementById('add-cust-validation-summary');
+            if (sumEl) {
+                if (errors.length > 0) {
+                    sumEl.style.color = '#f64e60';
+                    sumEl.textContent = `يرجى مراجعة الحقول المظللة بالأحمر (${errors[0]})`;
+                } else {
+                    sumEl.style.color = '#1bc5bd';
+                    sumEl.textContent = 'جميع الحقول مستوفاة وصحيحة ✓';
+                }
+            }
+            return { valid: errors.length === 0, firstInvalidId, errors };
+        };
 
         const CODY_SUBSCRIPTION_IDS = [50, 56, 163, 318, 319, 410, 411];
         const EHLAL_SUBSCRIPTION_IDS = [56, 73, 74, 163];
@@ -70298,37 +70608,105 @@ const setupOrgHierarchyEvents = () => {
             const isCody = CODY_SUBSCRIPTION_IDS.includes(subTypeId);
             const isEhlal = EHLAL_SUBSCRIPTION_IDS.includes(subTypeId);
             const isBig = custTypeId === 47;
+            const isContract = unitStateId === 402 || unitStateId === 403;
 
             const condRow = document.getElementById('add-cust-conditional-row');
             const codyNameWrap = document.getElementById('add-cust-cody-name-wrap');
             const codyNumWrap = document.getElementById('add-cust-cody-num-wrap');
-            const prevMeterWrap = document.getElementById('add-cust-prev-meter-wrap');
+            const codySecInp = document.getElementById('add-cust-cody-second-name') as HTMLInputElement | null;
+            const codyNumInp = document.getElementById('add-cust-namber-cody') as HTMLInputElement | null;
+            const nameInp = document.getElementById('add-cust-name') as HTMLInputElement | null;
             const nameLabel = document.getElementById('add-cust-name-label');
 
-            if (condRow) condRow.style.display = (isCody || isEhlal) ? 'grid' : 'none';
+            if (condRow) condRow.style.display = isCody ? 'grid' : 'none';
             if (codyNameWrap) codyNameWrap.style.display = isCody ? 'block' : 'none';
             if (codyNumWrap) codyNumWrap.style.display = isCody ? 'block' : 'none';
-            if (prevMeterWrap) prevMeterWrap.style.display = isEhlal ? 'block' : 'none';
+            if (codySecInp) {
+                codySecInp.disabled = !isCody;
+                if (!isCody) { codySecInp.value = ''; setAddCustFieldFeedback('add-cust-cody-second-name', null); }
+            }
+            if (codyNumInp) {
+                codyNumInp.disabled = !isCody;
+                if (!isCody) { codyNumInp.value = ''; setAddCustFieldFeedback('add-cust-namber-cody', null); }
+            }
             if (nameLabel) nameLabel.textContent = isCody ? 'اسم كودي *' : 'اسم المشترك *';
+            if (nameInp) nameInp.readOnly = isCody;
 
+            // رقم العداد السابق وسنة التعاقد وحالة الوحدة والتوثيق (مطابق تماماً لـ isEhlal في المنظومة)
+            const prevMeterInp = document.getElementById('add-cust-prev-meter') as HTMLInputElement | null;
+            const prevMeterLbl = document.getElementById('add-cust-prev-meter-label');
+            if (prevMeterInp) {
+                prevMeterInp.disabled = !isEhlal;
+                if (!isEhlal) {
+                    prevMeterInp.value = '';
+                    delete addCustAsyncErrors['add-cust-prev-meter'];
+                    setAddCustFieldFeedback('add-cust-prev-meter', null);
+                }
+            }
+            if (prevMeterLbl) {
+                prevMeterLbl.textContent = isEhlal ? 'رقم العداد السابق *' : 'رقم العداد السابق';
+                prevMeterLbl.style.color = isEhlal ? '#b45309' : '#475569';
+            }
+            const yrInp = document.getElementById('add-cust-contract-year') as HTMLInputElement | null;
+            if (yrInp) {
+                yrInp.readOnly = !isEhlal;
+                if (!isEhlal && !yrInp.value) yrInp.value = String(new Date().getFullYear());
+            }
+
+            // حالة الوحدة والتوثيق وبيانات المنتفع (مطابق لـ onsubscribtionTypeIdChanged & onUnitStateChanged)
+            const benRequired = subTypeId === 49 && isContract;
+            const benDisabled = subTypeId === 49 && !isContract;
+            const benNameEl = document.getElementById('add-cust-ben-name') as HTMLInputElement | null;
+            const benIdEl = document.getElementById('add-cust-ben-id') as HTMLInputElement | null;
+            const benPhoneEl = document.getElementById('add-cust-ben-phone') as HTMLInputElement | null;
+            const benNameLbl = document.getElementById('add-cust-ben-name-label');
+            const benIdLbl = document.getElementById('add-cust-ben-id-label');
+            if (benNameEl) {
+                benNameEl.disabled = benDisabled;
+                if (benDisabled) { benNameEl.value = ''; setAddCustFieldFeedback('add-cust-ben-name', null); }
+                benNameEl.placeholder = benRequired ? 'اسم المنتفع (مطلوب لعقد الإيجار) *' : 'اسم المنتفع';
+            }
+            if (benIdEl) {
+                benIdEl.disabled = benDisabled;
+                if (benDisabled) { benIdEl.value = ''; setAddCustFieldFeedback('add-cust-ben-id', null); }
+            }
+            if (benPhoneEl) {
+                benPhoneEl.disabled = benDisabled;
+                if (benDisabled) benPhoneEl.value = '';
+            }
+            if (benNameLbl) benNameLbl.textContent = benRequired ? 'اسم المنتفع *' : 'اسم المنتفع';
+            if (benIdLbl) benIdLbl.textContent = benRequired ? 'الرقم القومي للمنتفع *' : 'الرقم القومي للمنتفع';
+
+            // صغار vs كبار مشتركين (preOnCustomerTypeIdChanged)
             const regWrap = document.getElementById('add-cust-region-wrap');
             const dailyWrap = document.getElementById('add-cust-daily-wrap');
+            const regEl = document.getElementById('add-cust-region') as HTMLSelectElement | null;
+            const dailyEl = document.getElementById('add-cust-daily') as HTMLSelectElement | null;
             const commWrap = document.getElementById('add-cust-comm-sector-wrap');
+            const commEl = document.getElementById('add-cust-comm-sector') as HTMLSelectElement | null;
             const purpWrap = document.getElementById('add-cust-purpose-wrap');
+            const purpEl = document.getElementById('add-cust-purpose') as HTMLSelectElement | null;
             const bigRegWrap = document.getElementById('add-cust-big-region-wrap');
+            const engCodeWrap = document.getElementById('add-cust-eng-code-wrap');
+            const commCodeWrap = document.getElementById('add-cust-comm-code-wrap');
+            const engCodeInp = document.getElementById('add-cust-eng-code') as HTMLInputElement | null;
+            const commCodeInp = document.getElementById('add-cust-comm-code') as HTMLInputElement | null;
 
             if (regWrap) regWrap.style.display = isBig ? 'none' : 'block';
             if (dailyWrap) dailyWrap.style.display = isBig ? 'none' : 'block';
-            if (commWrap) commWrap.style.display = isBig ? 'block' : 'none';
-            if (purpWrap) purpWrap.style.display = isBig ? 'block' : 'none';
-            if (bigRegWrap) bigRegWrap.style.display = isBig ? 'block' : 'none';
+            if (regEl) { regEl.disabled = isBig; if (isBig) setAddCustFieldFeedback('add-cust-region', null); }
+            if (dailyEl) { dailyEl.disabled = isBig; if (isBig) setAddCustFieldFeedback('add-cust-daily', null); }
 
-            const benRequired = subTypeId === 49 && (unitStateId === 402 || unitStateId === 403);
-            const benNameEl = document.getElementById('add-cust-ben-name') as HTMLInputElement | null;
-            if (benNameEl) {
-                benNameEl.placeholder = benRequired ? 'اسم المنتفع (مطلوب لعقد الإيجار) *' : 'اسم المنتفع (اختياري)';
-                benNameEl.style.borderColor = benRequired ? '#f59e0b' : '#cbd5e1';
-            }
+            if (commWrap) commWrap.style.display = isBig ? 'block' : 'none';
+            if (commEl) commEl.disabled = !isBig;
+            if (purpWrap) purpWrap.style.display = (isBig && !addCustShowBigRegion) ? 'block' : 'none';
+            if (purpEl) purpEl.disabled = !(isBig && !addCustShowBigRegion);
+            if (bigRegWrap) bigRegWrap.style.display = (isBig && addCustShowBigRegion) ? 'block' : 'none';
+            if (engCodeWrap) engCodeWrap.style.display = isBig ? 'block' : 'none';
+            if (commCodeWrap) commCodeWrap.style.display = isBig ? 'block' : 'none';
+            if (engCodeInp) engCodeInp.value = addCustEngCode || '-';
+            if (commCodeInp) commCodeInp.value = addCustCommCode || '-';
+
             updateAddCustomerAccountRef();
         };
 
@@ -70337,21 +70715,41 @@ const setupOrgHierarchyEvents = () => {
             const method = Number((document.getElementById('add-cust-cap-method') as HTMLSelectElement)?.value || 135);
             const phase = Number((document.getElementById('add-cust-phase') as HTMLSelectElement)?.value || 0);
             const ampOut = document.getElementById('add-cust-cap-amp') as HTMLInputElement | null;
+            const hint = document.getElementById('add-cust-max-cap-hint');
+
+            // Exact MEEDCO CalculatInitialCapacity in selected unit
+            let maxCap = 0;
+            if (addCustMaxAmp > 0) {
+                if (method === 135) maxCap = addCustMaxAmp;
+                else if (method === 134) {
+                    maxCap = (220 * addCustMaxAmp) / 1000;
+                    if (phase === 1 || phase === 2) maxCap *= 3;
+                } else if (method === 136) {
+                    maxCap = ((220 * addCustMaxAmp) / 1000) / 0.7457;
+                    if (phase === 1 || phase === 2) maxCap *= 3;
+                }
+                maxCap = Number(maxCap.toFixed(2));
+            }
+            addCustMaxCap = maxCap;
+            if (hint) {
+                const unitLbl = method === 135 ? 'A' : (method === 134 ? 'kW' : 'HP');
+                hint.textContent = maxCap > 0 ? `(الحد الأقصى ${maxCap} ${unitLbl})` : '';
+            }
+
             if (!ampOut) return 0;
             if (!cap || cap <= 0) {
                 ampOut.value = '-';
                 return 0;
             }
             let amp = cap;
-            const volt = phase === 0 ? 220 : 380;
-            const factor = phase === 0 ? 1 : Math.sqrt(3);
-            if (method === 134) { // kW -> Amp
-                amp = (cap * 1000) / (volt * factor * 0.85);
-            } else if (method === 136) { // Horse -> Amp
-                amp = (cap * 746) / (volt * factor * 0.85);
+            const isThree = phase === 1 || phase === 2;
+            if (method === 134) {
+                amp = (cap * 1000) / (isThree ? 660 : 220);
+            } else if (method === 136) {
+                amp = (0.7457 * cap * 1000) / (isThree ? 660 : 220);
             }
-            const rounded = Math.round(amp * 100) / 100;
-            ampOut.value = String(rounded) + (addCustMaxAmp > 0 ? ` / الحد الأقصى ${addCustMaxAmp}` : '');
+            const rounded = Math.round(amp);
+            ampOut.value = String(rounded) + (addCustMaxAmp > 0 ? ` / أقصى ${addCustMaxAmp}A` : '');
             return rounded;
         };
 
@@ -70421,6 +70819,12 @@ const setupOrgHierarchyEvents = () => {
                 if (prefix === 'add-cust' && auto) {
                     addCustSubCode = auto.code != null ? String(auto.code) : '';
                     if (auto.engineerCode != null) addCustEngCode = String(auto.engineerCode);
+                    const engCodeInp = document.getElementById('add-cust-eng-code') as HTMLInputElement | null;
+                    if (engCodeInp) engCodeInp.value = addCustEngCode || '-';
+                    const custTypeId = Number((document.getElementById('add-cust-type') as HTMLSelectElement)?.value || 46);
+                    if (custTypeId === 47 && !addCustEngCode) {
+                        showToast('لا يوجد كود هندسي لهذه الادارة الفرعية', 'error');
+                    }
                     updateAddCustomerAccountRef();
                 }
             });
@@ -70474,14 +70878,20 @@ const setupOrgHierarchyEvents = () => {
             });
 
             document.getElementById('add-cust-comm-sector')?.addEventListener('change', async (e) => {
-                const csId = (e.target as HTMLSelectElement).value;
+                const sel = e.target as HTMLSelectElement;
+                const csId = sel.value;
+                addCustCommCode = sel.selectedOptions?.[0]?.getAttribute('data-code') || '';
+                const commCodeInp = document.getElementById('add-cust-comm-code') as HTMLInputElement | null;
+                if (commCodeInp) commCodeInp.value = addCustCommCode || '-';
                 const purpEl = document.getElementById('add-cust-purpose') as HTMLSelectElement | null;
                 cmPopulateSelect(purpEl, [], 'اختر غرض الاستخدام ...');
+                addCustShowBigRegion = false;
+                toggleAddCustomerDynamicRules();
                 if (!csId) return;
                 const list = await cmCascadeRequest('purposesOfUse', { commercialSectorId: csId });
                 cmPopulateSelect(purpEl, list, 'اختر غرض الاستخدام ...');
-                const bigWrap = document.getElementById('add-cust-big-region-wrap');
-                if (bigWrap) bigWrap.style.display = list.length === 0 ? 'block' : 'none';
+                addCustShowBigRegion = list.length === 0;
+                toggleAddCustomerDynamicRules();
             });
 
             document.getElementById('add-cust-activity')?.addEventListener('change', async (e) => {
@@ -70538,15 +70948,112 @@ const setupOrgHierarchyEvents = () => {
                 }
                 computeSingleCapAmp();
             });
-            document.getElementById('add-cust-cap-method')?.addEventListener('change', computeSingleCapAmp);
-            document.getElementById('add-cust-capacity')?.addEventListener('input', computeSingleCapAmp);
+            document.getElementById('add-cust-cap-method')?.addEventListener('change', () => { computeSingleCapAmp(); validateAddCustomerField('add-cust-capacity'); });
+            document.getElementById('add-cust-capacity')?.addEventListener('input', () => { computeSingleCapAmp(); validateAddCustomerField('add-cust-capacity'); });
             document.getElementById('add-cust-acc-num')?.addEventListener('input', updateAddCustomerAccountRef);
             document.getElementById('add-cust-sub-acc')?.addEventListener('input', updateAddCustomerAccountRef);
             document.getElementById('add-cust-big-region')?.addEventListener('change', updateAddCustomerAccountRef);
             document.getElementById('add-cust-contract-no')?.addEventListener('input', updateAddCustomerAccountRef);
             document.getElementById('add-cust-contract-year')?.addEventListener('input', updateAddCustomerAccountRef);
-            document.getElementById('add-cust-type')?.addEventListener('change', () => {
-                if (cachedCustomerFormInit) applyLoggedInUserDefaultsToForm('add-cust', cachedCustomerFormInit);
+            document.getElementById('add-cust-type')?.addEventListener('change', async () => {
+                if (cachedCustomerFormInit) await applyLoggedInUserDefaultsToForm('add-cust', cachedCustomerFormInit);
+                toggleAddCustomerDynamicRules();
+            });
+
+            // Live per-field validation (input / change / blur) matching Primary App
+            const validatedFields = [
+                'add-cust-sub-type', 'add-cust-type', 'add-cust-contract-no', 'add-cust-contract-year',
+                'add-cust-name', 'add-cust-cody-second-name', 'add-cust-namber-cody',
+                'add-cust-national-id', 'add-cust-phone', 'add-cust-passport',
+                'add-cust-unit-status', 'add-cust-auth-type',
+                'add-cust-bld-nat-id', 'add-cust-flat-nat-id', 'add-cust-unit-ref-no',
+                'add-cust-assay-no', 'add-cust-plate-no', 'add-cust-ben-name', 'add-cust-ben-id',
+                'add-cust-sector', 'add-cust-pub-admin', 'add-cust-sub-admin',
+                'add-cust-region', 'add-cust-daily', 'add-cust-big-region',
+                'add-cust-activity', 'add-cust-place-desc', 'add-cust-acc-num', 'add-cust-sub-acc',
+                'add-cust-address', 'add-cust-meter-company', 'add-cust-phase', 'add-cust-meter-id',
+                'add-cust-meter-no', 'add-cust-prev-meter', 'add-cust-cap-method', 'add-cust-capacity',
+                'add-cust-init-charge', 'add-cust-payment-type', 'add-cust-payment-receipt'
+            ];
+            validatedFields.forEach((fid) => {
+                const el = document.getElementById(fid);
+                if (!el) return;
+                const evtName = el.tagName === 'SELECT' ? 'change' : 'input';
+                el.addEventListener(evtName, () => {
+                    delete addCustAsyncErrors[fid];
+                    validateAddCustomerField(fid);
+                    if (fid === 'add-cust-passport') validateAddCustomerField('add-cust-national-id');
+                });
+                el.addEventListener('blur', () => validateAddCustomerField(fid));
+            });
+
+            // Focusout remote duplicate checks (exactly like isMeterNumberExist / isMeterNumberReplaced)
+            document.getElementById('add-cust-meter-no')?.addEventListener('blur', async (e) => {
+                const inp = e.target as HTMLInputElement;
+                inp.value = inp.value.trim();
+                const val = inp.value;
+                if (!val) { delete addCustAsyncErrors['add-cust-meter-no']; validateAddCustomerField('add-cust-meter-no'); return; }
+                const compId = (document.getElementById('add-cust-meter-company') as HTMLSelectElement | null)?.value;
+                if (!compId) {
+                    inp.value = '';
+                    showToast('اختر شركه عداد', 'error');
+                    addCustAsyncErrors['add-cust-meter-no'] = 'اختر شركه عداد';
+                    validateAddCustomerField('add-cust-meter-no');
+                    return;
+                }
+                const chk = await cmValidateRequest('meterNumber', { meterNumber: val, meterCompanyId: compId });
+                if (chk && chk.valid === false) {
+                    addCustAsyncErrors['add-cust-meter-no'] = chk.message || 'رقم العداد موجود مسبقا';
+                    showToast(addCustAsyncErrors['add-cust-meter-no'], 'error');
+                    inp.value = '';
+                } else {
+                    delete addCustAsyncErrors['add-cust-meter-no'];
+                }
+                validateAddCustomerField('add-cust-meter-no');
+            });
+
+            document.getElementById('add-cust-prev-meter')?.addEventListener('blur', async (e) => {
+                const inp = e.target as HTMLInputElement;
+                inp.value = inp.value.trim();
+                const val = inp.value;
+                if (!val || inp.disabled) { delete addCustAsyncErrors['add-cust-prev-meter']; validateAddCustomerField('add-cust-prev-meter'); return; }
+                const compId = (document.getElementById('add-cust-meter-company') as HTMLSelectElement | null)?.value;
+                if (!compId) {
+                    inp.value = '';
+                    showToast('اختر شركه عداد', 'error');
+                    addCustAsyncErrors['add-cust-prev-meter'] = 'اختر شركه عداد';
+                    validateAddCustomerField('add-cust-prev-meter');
+                    return;
+                }
+                const chk = await cmValidateRequest('stolenMeter', { meterNumber: val });
+                if (chk && chk.valid === false) {
+                    addCustAsyncErrors['add-cust-prev-meter'] = chk.message || 'رقم العداد مستبدل مسبقا';
+                    showToast(addCustAsyncErrors['add-cust-prev-meter'], 'error');
+                    inp.value = '';
+                } else {
+                    delete addCustAsyncErrors['add-cust-prev-meter'];
+                }
+                validateAddCustomerField('add-cust-prev-meter');
+            });
+
+            document.getElementById('add-cust-contract-no')?.addEventListener('blur', async () => {
+                const subId = (document.getElementById('add-cust-sub-admin') as HTMLSelectElement | null)?.value;
+                const num = (document.getElementById('add-cust-contract-no') as HTMLInputElement | null)?.value.trim();
+                const yr = (document.getElementById('add-cust-contract-year') as HTMLInputElement | null)?.value.trim() || String(new Date().getFullYear());
+                if (!subId || !num) return;
+                const chk = await cmValidateRequest('contract', { subAdministrationId: subId, contractNumber: num, contractYear: yr });
+                if (chk && chk.valid === false) addCustAsyncErrors['add-cust-contract-no'] = chk.message || 'رقم التعاقد مكرر';
+                else delete addCustAsyncErrors['add-cust-contract-no'];
+                validateAddCustomerField('add-cust-contract-no');
+            });
+
+            document.getElementById('add-cust-national-id')?.addEventListener('blur', async () => {
+                const nid = (document.getElementById('add-cust-national-id') as HTMLInputElement | null)?.value.trim();
+                if (!nid || !NID_REGEX.test(nid)) return;
+                const chk = await cmValidateRequest('nationalId', { value: nid });
+                if (chk && chk.valid === false) addCustAsyncErrors['add-cust-national-id'] = chk.message || 'الرقم القومي مسجل مسبقاً';
+                else delete addCustAsyncErrors['add-cust-national-id'];
+                validateAddCustomerField('add-cust-national-id');
             });
         };
 
@@ -70580,6 +71087,7 @@ const setupOrgHierarchyEvents = () => {
             cmPopulateSelect(document.getElementById('add-cust-payment-type') as HTMLSelectElement | null, init.paymentTypes || [], '', '37');
 
             bindSingleCustomerModalEvents();
+            clearAddCustomerValidationUI();
             await applyLoggedInUserDefaultsToForm('add-cust', init);
             toggleAddCustomerDynamicRules();
         });
@@ -71045,12 +71553,12 @@ const setupOrgHierarchyEvents = () => {
             const meterNumber = (document.getElementById('add-cust-meter-no') as HTMLInputElement | null)?.value.trim() || null;
             const isFixedAssy = Boolean((document.getElementById('add-cust-fixed') as HTMLInputElement | null)?.checked);
 
-            if (!name || !address || !contractNumber || !subAdministrationId || !activityId || !meterId || !initialCapacity) {
-                showToast('يرجى استكمال الحقول الإجبارية: نوع التعاقد، اسم المشترك، رقم التعاقد، الإدارة الفرعية، النشاط، العنوان، طراز العداد، والقدرة.', 'error');
-                return;
-            }
-            if (!identityNumber && !passportNumber) {
-                showToast('من فضلك أدخل الرقم القومى (14 رقم) أو جواز السفر.', 'error');
+            const validation = validateAllAddCustomerFields();
+            if (!validation.valid) {
+                const firstEl = validation.firstInvalidId ? document.getElementById(validation.firstInvalidId) : null;
+                firstEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                firstEl?.focus();
+                showToast(validation.errors[0] || 'يرجى استكمال وتصحيح الحقول المظللة بالأحمر.', 'error');
                 return;
             }
 

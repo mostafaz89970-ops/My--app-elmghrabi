@@ -426,6 +426,33 @@
             border-radius: 50%;
             animation: loaderSpinReverse 0.85s linear infinite;
         }
+        #modal-add-customer .form-control.is-invalid {
+            border-color: #f64e60 !important;
+            box-shadow: 0 0 0 2px rgba(246, 78, 96, 0.14) !important;
+        }
+        #modal-add-customer .form-control.is-valid {
+            border-color: #1bc5bd !important;
+            box-shadow: 0 0 0 2px rgba(27, 197, 189, 0.12) !important;
+        }
+        #modal-add-customer .form-control:disabled,
+        #modal-add-customer .form-control[readonly] {
+            background-color: #f3f6f9 !important;
+            color: #64748b;
+        }
+        #modal-add-customer .meedco-field-err {
+            color: #f64e60;
+            font-size: 0.76rem;
+            font-weight: 700;
+            margin-top: 3px;
+            line-height: 1.35;
+        }
+        #modal-add-customer .meedco-field-ok {
+            color: #1bc5bd;
+            font-size: 0.74rem;
+            font-weight: 700;
+            margin-top: 3px;
+            line-height: 1.35;
+        }
         #charges-complaints-hub .form-control,
         #cancel-charge-with-card .form-control,
         #cancel-charge-without-card .form-control,
@@ -8542,7 +8569,7 @@
                         <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 800; color: #1e3a8a; border-bottom: 1px solid #f1f5f9; padding-bottom: 6px;">البيانات الأساسية والتعاقد</h5>
                         <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px;">
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">نوع التعاقد *</label>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">نوع الاشتراك *</label>
                                 <select id="add-cust-sub-type" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"></select>
                             </div>
                             <div>
@@ -8563,19 +8590,15 @@
                             </div>
                         </div>
 
-                        <!-- صف كودي / إحلال الشرطي -->
-                        <div id="add-cust-conditional-row" style="display: none; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px dashed #cbd5e1;">
+                        <!-- صف كودي الشرطي -->
+                        <div id="add-cust-conditional-row" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 12px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px dashed #cbd5e1;">
                             <div id="add-cust-cody-name-wrap" style="display: none;">
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #0369a1; margin-bottom: 4px; display: block;">الاسم الكودى الثانوى *</label>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #0369a1; margin-bottom: 4px; display: block;">الاسم الكودي الثنائي *</label>
                                 <input type="text" id="add-cust-cody-second-name" placeholder="الاسم الفعلي للمنتفع / العميل" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #93c5fd; border-radius: 6px;" />
                             </div>
                             <div id="add-cust-cody-num-wrap" style="display: none;">
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #0369a1; margin-bottom: 4px; display: block;">الرقم الكودى / رقم المنصة</label>
                                 <input type="text" id="add-cust-namber-cody" placeholder="رقم المنصة / الرقم الكودي" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #93c5fd; border-radius: 6px;" />
-                            </div>
-                            <div id="add-cust-prev-meter-wrap" style="display: none;">
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #b45309; margin-bottom: 4px; display: block;">رقم العداد السابق *</label>
-                                <input type="text" id="add-cust-prev-meter" placeholder="رقم العداد الميكانيكي / السابق" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #fcd34d; border-radius: 6px;" />
                             </div>
                         </div>
 
@@ -8640,25 +8663,28 @@
                             </div>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px;">
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم المقايسة</label>
-                                <input type="text" id="add-cust-assay-no" maxlength="8" class="form-control" placeholder="رقم المقايسة" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                                <input type="text" id="add-cust-assay-no" maxlength="8" class="form-control" placeholder="رقم المقايسة (8 أرقام)" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">تاريخ المقايسة</label>
                                 <input type="date" id="add-cust-assay-date" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">اسم المنتفع</label>
-                                <input type="text" id="add-cust-ben-name" class="form-control" placeholder="اسم المنتفع (عند الإيجار)" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                                <label id="add-cust-ben-name-label" style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">اسم المنتفع</label>
+                                <input type="text" id="add-cust-ben-name" class="form-control" placeholder="اسم المنتفع" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">الرقم القومى للمنتفع / التليفون</label>
-                                <div style="display: flex; gap: 6px;">
-                                    <input type="text" id="add-cust-ben-id" maxlength="14" class="form-control" placeholder="قومي المنتفع" style="width: 60%; padding: 8px 8px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                                    <input type="text" id="add-cust-ben-phone" class="form-control" placeholder="التليفون" style="width: 40%; padding: 8px 8px; border: 1px solid #cbd5e1; border-radius: 6px;" />
-                                </div>
+                                <label id="add-cust-ben-id-label" style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">الرقم القومي للمنتفع</label>
+                                <input type="text" id="add-cust-ben-id" maxlength="14" class="form-control" placeholder="الرقم القومي للمنتفع (14 رقم)" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
+                            </div>
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                            <div>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">تليفون المنتفع</label>
+                                <input type="text" id="add-cust-ben-phone" class="form-control" placeholder="رقم تليفون المنتفع" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;" />
                             </div>
                         </div>
                     </div>
@@ -8717,7 +8743,15 @@
                         </div>
 
                         <!-- رقم الحساب الآلي -->
-                        <div style="display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 12px; margin-bottom: 12px; background: #f8fafc; padding: 10px; border-radius: 8px;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 12px; background: #f8fafc; padding: 10px; border-radius: 8px;">
+                            <div id="add-cust-eng-code-wrap" style="display: none;">
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">كود الهندسة *</label>
+                                <input type="text" id="add-cust-eng-code" readonly placeholder="-" class="form-control" style="width: 100%; padding: 7px 10px; border: 1px solid #c4b5fd; border-radius: 6px; font-family: monospace;" />
+                            </div>
+                            <div id="add-cust-comm-code-wrap" style="display: none;">
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #7c3aed; margin-bottom: 4px; display: block;">القطاع التجارى *</label>
+                                <input type="text" id="add-cust-comm-code" readonly placeholder="-" class="form-control" style="width: 100%; padding: 7px 10px; border: 1px solid #c4b5fd; border-radius: 6px; font-family: monospace;" />
+                            </div>
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم الحساب *</label>
                                 <input type="text" id="add-cust-acc-num" maxlength="4" placeholder="مثال: 105" class="form-control" style="width: 100%; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: monospace;" />
@@ -8726,7 +8760,7 @@
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم فرعى *</label>
                                 <input type="text" id="add-cust-sub-acc" maxlength="4" value="0" placeholder="0" class="form-control" style="width: 100%; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: monospace;" />
                             </div>
-                            <div>
+                            <div style="grid-column: span 2;">
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">مرجع الحساب المجمع</label>
                                 <input type="text" id="add-cust-account-ref" readonly placeholder="الإدارة/المنطقة/اليومية/الحساب/الفرعى/النشاط" class="form-control" style="width: 100%; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: monospace; background: #eef2f6; font-weight: 700;" />
                             </div>
@@ -8774,13 +8808,13 @@
                     <!-- Card 4: بيانات العداد والشحنة المبدئية والسداد -->
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;">
                         <h5 style="margin: 0 0 12px 0; font-size: 0.95rem; font-weight: 800; color: #1e3a8a; border-bottom: 1px solid #f1f5f9; padding-bottom: 6px;">بيانات العداد والشحنة المبدئية والدفع</h5>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 12px;">
                             <div>
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">شركة التوريد *</label>
                                 <select id="add-cust-meter-company" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر الشركة ...</option></select>
                             </div>
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">نوع العداد (الطور) *</label>
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">نوع العداد *</label>
                                 <select id="add-cust-phase" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر نوع العداد ...</option></select>
                             </div>
                             <div>
@@ -8788,8 +8822,12 @@
                                 <select id="add-cust-meter-id" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;"><option value="">اختر طراز العداد ...</option></select>
                             </div>
                             <div>
-                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم العداد (اختياري قبل التهيئة)</label>
-                                <input type="text" id="add-cust-meter-no" placeholder="رقم العداد (8 أرقام)" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: bold; font-family: monospace;" />
+                                <label style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم العداد</label>
+                                <input type="text" id="add-cust-meter-no" maxlength="8" placeholder="رقم العداد (7-8 أرقام)" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: bold; font-family: monospace;" />
+                            </div>
+                            <div id="add-cust-prev-meter-wrap">
+                                <label id="add-cust-prev-meter-label" style="font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 4px; display: block;">رقم العداد السابق</label>
+                                <input type="text" id="add-cust-prev-meter" maxlength="8" disabled placeholder="رقم العداد السابق" class="form-control" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: bold; font-family: monospace;" />
                             </div>
                         </div>
 

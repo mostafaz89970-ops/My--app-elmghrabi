@@ -4754,14 +4754,27 @@ async function validateCustomerFieldLive(type, params = {}) {
             case 'meterNumber': {
                 const payload = {
                     meterNumber: String(params.meterNumber || '').trim(),
+                    customerId: params.customerId || undefined,
                     meterCompanyId: params.meterCompanyId ? String(params.meterCompanyId) : null
                 };
                 const res = await apiMeedcoRequest('/Customer/CheckMeterNumberWithCompanyDuplicate', 'POST', payload);
-                return { success: true, valid: Boolean(res?.data !== false && res?.status !== 400 && res?.status !== 409), data: res?.data, message: res?.message || '' };
+                const isDuplicate = res?.data === true;
+                return {
+                    success: true,
+                    valid: !isDuplicate && res?.status !== 400 && res?.status !== 409,
+                    data: res?.data,
+                    message: isDuplicate ? 'رقم العداد موجود مسبقا' : (res?.message || '')
+                };
             }
             case 'stolenMeter': {
                 const res = await apiMeedcoRequest('/Customer/CheckStolenMeterIsReplaced/' + encodeURIComponent(params.meterNumber || ''), 'GET');
-                return { success: true, valid: Boolean(res?.data), data: res?.data, message: res?.message || '' };
+                const isReplaced = res?.data === true;
+                return {
+                    success: true,
+                    valid: !isReplaced && res?.status !== 400 && res?.status !== 409,
+                    data: res?.data,
+                    message: isReplaced ? 'رقم العداد مستبدل مسبقا' : (res?.message || '')
+                };
             }
             case 'receipt': {
                 const res = await apiMeedcoRequest('/Customer/CheckReciebtNumber/' + encodeURIComponent(params.receiptNumber || ''), 'GET');
