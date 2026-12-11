@@ -9680,6 +9680,97 @@ function buildLateCustomersHtml(parsedRows, payload = {}, rangeInfo = {}) {
 </html>`;
 }
 
+function buildGenericReportHtml(parsedRows, title, payload = {}, maxDataRows = 2000) {
+    const rows = Array.isArray(parsedRows) ? parsedRows : [];
+    const hdr = rows[0] || [];
+    const allNonEmpty = rows.slice(1).filter(r => r.some(c => String(c?.value ?? '').trim() !== ''));
+    const isTotalRow = (r) => r.some(c => /^الاجمالي$|^الإجمالي$|^إلاجمالي$|^المجموع$/i.test(String(c?.value || '').trim()));
+    const totalRows = allNonEmpty.filter(isTotalRow);
+    const dataOnly = allNonEmpty.filter(r => !isTotalRow(r));
+    const truncated = dataOnly.length > maxDataRows;
+    const shownData = truncated ? dataOnly.slice(0, maxDataRows) : dataOnly;
+    const bodyRows = [...shownData, ...totalRows];
+
+    const formatNum = (n) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const escHtml = (s) => String(s == null ? '' : s)
+        .replace(/[\u200E\u200F]/g, '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const ltrCols = new Set();
+    const rightCols = new Set();
+    hdr.forEach((h, idx) => {
+        const t = String(h?.value || '').trim();
+        if (t.includes('كود') || t.includes('مرجع') || t.includes('رقم العداد') || t.includes('الهاتف')) ltrCols.add(idx);
+        if (t.includes('اسم') || t.includes('العنوان') || t.includes('النشاط') || t.includes('وصف المكان')) rightCols.add(idx);
+    });
+
+    const thHtml = hdr.map(h => `<th>${escHtml(String(h?.value || '').trim())}</th>`).join('');
+    let trHtml = '';
+    for (const r of bodyRows) {
+        const isTotal = isTotalRow(r);
+        const tds = hdr.map((_, cIdx) => {
+            const cell = r[cIdx] || { value: '', isNum: false };
+            const valStr = (cell.isNum && typeof cell.value === 'number')
+                ? formatNum(cell.value)
+                : String(cell.value ?? '').trim();
+            const cls = isTotal ? 'tot-cell' : (rightCols.has(cIdx) ? 'txt-right' : '');
+            const dir = (ltrCols.has(cIdx) || cell.isNum) ? ' dir="ltr"' : '';
+            return `<td class="${cls}"${dir}>${escHtml(valStr)}</td>`;
+        }).join('');
+        trHtml += `<tr class="${isTotal ? 'total-row' : ''}">${tds}</tr>`;
+    }
+    if (bodyRows.length === 0) {
+        trHtml = `<tr><td colspan="${Math.max(hdr.length, 1)}" style="padding:18px;color:#64748b;">لا توجد بيانات مطابقة للمعايير المحددة</td></tr>`;
+    }
+
+    const fromStr = payload.fromDate ? String(payload.fromDate).slice(0, 10) : '';
+    const toStr = payload.toDate ? String(payload.toDate).slice(0, 10) : '';
+    const metaParts = [
+        fromStr || toStr ? `الفترة: من ${fromStr || '...'} إلى ${toStr || '...'}` : '',
+        payload.customerNumber ? `كود المشترك: ${payload.customerNumber}` : '',
+        `إجمالي السجلات: ${dataOnly.length}${truncated ? ` (معروض أول ${maxDataRows} سجل — للتقرير الكامل استخدم تصدير Excel)` : ''}`,
+        `تاريخ الطباعة: ${new Date().toLocaleString('ar-EG')}`
+    ].filter(Boolean);
+
+    return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<title>${escHtml(title || 'تقرير')}</title>
+<style>
+  @page { size: A4 landscape; margin: 7mm 6mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; direction: rtl; background: #fff; }
+  .header-box { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e3a5f; padding-bottom: 6px; margin-bottom: 8px; }
+  .header-title { font-size: 16px; font-weight: 700; color: #1e3a5f; margin: 0; }
+  .header-sub { font-size: 10.5px; color: #475569; margin-top: 2px; }
+  .meta-bar { display: flex; flex-wrap: wrap; gap: 14px; font-size: 10.5px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 5px; padding: 5px 10px; margin-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.5px; table-layout: auto; }
+  thead { display: table-header-group; }
+  th { background: #1e3a5f; color: #ffffff; font-weight: 700; padding: 5px 4px; border: 1px solid #334155; text-align: center; }
+  td { padding: 4px 4px; border: 1px solid #cbd5e1; text-align: center; vertical-align: middle; word-break: break-word; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  td.txt-right { text-align: right; }
+  tr.total-row { background: #e2e8f0 !important; font-weight: 700; color: #0f172a; }
+  tr.total-row td { border-top: 2px solid #1e3a5f; }
+</style>
+</head>
+<body>
+  <div class="header-box">
+    <div>
+      <h1 class="header-title">${escHtml(title || 'تقرير المنظومة الموحدة')}</h1>
+      <div class="header-sub">شركة مصر الوسطى لتوزيع الكهرباء - المنظومة الموحدة</div>
+    </div>
+  </div>
+  <div class="meta-bar">${metaParts.map(p => `<span>${escHtml(p)}</span>`).join('')}</div>
+  <table>
+    <thead><tr>${thHtml}</tr></thead>
+    <tbody>${trHtml}</tbody>
+  </table>
+</body>
+</html>`;
+}
+
 async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', filters = {}, forceCheckQueue = false } = {}) {
     const catalog = loadUnifiedReportsCatalog();
     let cat = catalog.find(c => c.id === categoryId);
@@ -9702,6 +9793,10 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
         : (exportType === 4 ? 'text/csv; charset=utf-8' : (exportType === 5 ? 'text/plain; charset=utf-8' : 'application/pdf'));
 
     const payload = buildUnifiedReportPayload(report, filters);
+    if (report.id === 'debtsrepayment') {
+        const sf = String(payload.structureFilter || '').trim().toLowerCase();
+        payload.structureFilter = (sf === 'customer') ? 'customer' : 'charging';
+    }
 
     const isBinaryValid = (buf, expType) => {
         if (!buf || buf.length < 20) return false;
@@ -9804,7 +9899,7 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
         const priRes = await apiMeedcoReportRequest(ep.endpoint, ep.httpMethod || 'POST', payload, {
             host: MEEDCO_API_HOST,
             responseType: 'binary',
-            timeoutMs: 30000
+            timeoutMs: 120000
         }).catch(() => null);
         if (priRes && priRes.statusCode === 200 && priRes.buffer && isBinaryValid(priRes.buffer, exportType)) {
             return {
@@ -10030,12 +10125,38 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
 
         // For all other categories (Consumption, Statistics, Calculations, Meter, Monitor, Technicians, Minister, Customers):
         // Try Direct Endpoint FIRST to bypass CheckReport async queue + password-locked ObjectStore files!
-        const dirRes = await runDirectEndpoint(30000);
+        const dirRes = await runDirectEndpoint(120000);
         if (dirRes && dirRes.success) return dirRes;
 
         if (dirRes && dirRes.statusCode === 404) {
             const priRes = await tryPrimaryHostDirect();
             if (priRes) return priRes;
+        }
+
+        // If native PDF timed out or failed on large/restricted datasets, fetch unlocked Excel & convert directly to PDF!
+        if (exportType === 1 && report.excel && report.excel.endpoint) {
+            try {
+                const xlsRes = await apiMeedcoReportRequest(report.excel.endpoint, report.excel.httpMethod || 'POST', payload, {
+                    responseType: 'binary',
+                    timeoutMs: 120000
+                });
+                if (xlsRes.statusCode === 200 && xlsRes.buffer && isBinaryValid(xlsRes.buffer, 2)) {
+                    const parsed = parseAvgConsumptionXlsx(xlsRes.buffer);
+                    if (parsed.rows && parsed.rows.length > 0) {
+                        const html = buildGenericReportHtml(parsed.rows, report.label || report.id, payload, 2000);
+                        const pdfBuf = await renderHtmlToPdfBuffer(html);
+                        return {
+                            success: true,
+                            mode: 'binary',
+                            buffer: pdfBuf,
+                            contentType: 'application/pdf',
+                            filename: `${report.id}.pdf`
+                        };
+                    }
+                }
+            } catch (pdfFallbackErr) {
+                console.warn('Direct Excel->PDF fallback notice:', pdfFallbackErr.message);
+            }
         }
 
         if (report.checkReport) {

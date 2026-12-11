@@ -4984,7 +4984,21 @@
             "required": false,
             "label": "أسلوب الدفع المباشر",
             "kind": "select-single",
-            "source": "directPaymentWays"
+            "source": "static",
+            "options": [
+              {
+                "id": 1,
+                "name": "مباشر"
+              },
+              {
+                "id": 2,
+                "name": "شحن"
+              },
+              {
+                "id": 3,
+                "name": "الجميع"
+              }
+            ]
           },
           {
             "name": "debtCategoryId",
@@ -5000,25 +5014,20 @@
             "required": false,
             "label": "تجميع / هيكلة التقرير",
             "kind": "select-single",
-            "source": "static"
+            "source": "static",
+            "options": [
+              {
+                "id": "charging",
+                "name": "على مستوى الشحن"
+              },
+              {
+                "id": "customer",
+                "name": "على مستوى المشترك"
+              }
+            ]
           }
         ],
-        "staticLists": {
-          "paymentWays": [
-            {
-              "id": 1,
-              "name": "مباشر"
-            },
-            {
-              "id": 2,
-              "name": "شحن"
-            },
-            {
-              "id": 3,
-              "name": "الجميع"
-            }
-          ]
-        }
+        "staticLists": {}
       },
       {
         "id": "deletedDebts",
