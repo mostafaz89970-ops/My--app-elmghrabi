@@ -8890,101 +8890,127 @@ async function executeUnifiedReportLive({ categoryId, reportId, format = 'pdf', 
 
     // Build CheckReport payload when checkReport is present (or requested via forceCheckQueue)
     const runCheckReport = async () => {
-        let perm = report.checkReport?.permission || report.permissionName || '';
-        if ((payload.reportType === 2 || payload.reportType === '2') && perm && !perm.endsWith('.total')) {
-            perm += '.total';
-        }
-        const checkBody = {
-            reportPermissionName: perm,
-            filter: { ...payload, reportExportType: exportType },
-            exportType
-        };
-        const res = await apiMeedcoReportRequest('/CheckReport/Check', 'POST', checkBody, { responseType: 'json', timeoutMs: 180000 });
-        if (res.statusCode >= 200 && res.statusCode < 300 && res.data && typeof res.data === 'object') {
-            const d = res.data;
-            if (d.file) {
-                const buf = Array.isArray(d.file)
-                    ? Buffer.from(d.file)
-                    : (typeof d.file === 'string' ? Buffer.from(d.file, 'base64') : null);
-                if (buf && buf.length > 0) {
-                    if (isBinaryValid(buf, exportType)) {
-                        return {
-                            success: true,
-                            mode: 'binary',
-                            buffer: buf,
-                            contentType: mime,
-                            filename: `${report.id}.${ext}`,
-                            alertMessage: d.alertMessage || null
-                        };
-                    }
-                    // If server returned JSON validation errors serialized inside file[]
-                    const errMsg = parseJsonBufferError(buf, '');
-                    if (errMsg) {
-                        return { success: false, message: errMsg, validationError: true };
+        try {
+            let perm = report.checkReport?.permission || report.permissionName || '';
+            if ((payload.reportType === 2 || payload.reportType === '2') && perm && !perm.endsWith('.total')) {
+                perm += '.total';
+            }
+            const checkBody = {
+                reportPermissionName: perm,
+                filter: { ...payload, reportExportType: exportType },
+                exportType
+            };
+            const res = await apiMeedcoReportRequest('/CheckReport/Check', 'POST', checkBody, { responseType: 'json', timeoutMs: 180000 });
+            if (res.statusCode >= 200 && res.statusCode < 300 && res.data && typeof res.data === 'object') {
+                const d = res.data;
+                if (d.file) {
+                    const buf = Array.isArray(d.file)
+                        ? Buffer.from(d.file)
+                        : (typeof d.file === 'string' ? Buffer.from(d.file, 'base64') : null);
+                    if (buf && buf.length > 0) {
+                        if (isBinaryValid(buf, exportType)) {
+                            return {
+                                success: true,
+                                mode: 'binary',
+                                buffer: buf,
+                                contentType: mime,
+                                filename: `${report.id}.${ext}`,
+                                alertMessage: d.alertMessage || null
+                            };
+                        }
+                        const errMsg = parseJsonBufferError(buf, '');
+                        if (errMsg) {
+                            return { success: false, message: errMsg, validationError: true };
+                        }
                     }
                 }
+                const completed = await getUnifiedCompletedReportsLive().catch(() => ({ data: [] }));
+                return {
+                    success: true,
+                    mode: 'async_queued',
+                    alertMessage: d.alertMessage || 'يرجي الانتظار قريبا سيظهر التقرير في التنبيهات',
+                    completedReports: completed.data || []
+                };
             }
-            const completed = await getUnifiedCompletedReportsLive().catch(() => ({ data: [] }));
+            return null;
+        } catch (err) {
+            return { success: false, message: err.message };
+        }
+    };
+
+    const runDirectEndpoint = async (timeoutMs = 30000) => {
+        const ep = exportType === 2 ? (report.excel || report.pdf) : (report.pdf || report.excel);
+        if (!ep || !ep.endpoint) return null;
+        try {
+            const res = await apiMeedcoReportRequest(ep.endpoint, ep.httpMethod || 'POST', payload, { responseType: 'binary', timeoutMs });
+            if (res.statusCode === 200 && res.buffer && isBinaryValid(res.buffer, exportType)) {
+                return {
+                    success: true,
+                    mode: 'binary',
+                    buffer: res.buffer,
+                    contentType: res.headers['content-type'] || mime,
+                    filename: `${report.id}.${ext}`
+                };
+            }
+            return {
+                success: false,
+                statusCode: res.statusCode,
+                message: parseJsonBufferError(res.buffer || Buffer.alloc(0), `فشل تنفيذ التقرير (${res.statusCode})`)
+            };
+        } catch (err) {
+            return { success: false, timeout: true, message: err.message };
+        }
+    };
+
+    const tryPrimaryHostDirect = async () => {
+        if (!getActiveAuthToken()) return null;
+        const ep = exportType === 2 ? (report.excel || report.pdf) : (report.pdf || report.excel);
+        if (!ep || !ep.endpoint) return null;
+        const priRes = await apiMeedcoReportRequest(ep.endpoint, ep.httpMethod || 'POST', payload, {
+            host: MEEDCO_API_HOST,
+            responseType: 'binary',
+            timeoutMs: 30000
+        }).catch(() => null);
+        if (priRes && priRes.statusCode === 200 && priRes.buffer && isBinaryValid(priRes.buffer, exportType)) {
             return {
                 success: true,
-                mode: 'async_queued',
-                alertMessage: d.alertMessage || 'يرجي الانتظار قريبا سيظهر التقرير في التنبيهات',
-                completedReports: completed.data || []
+                mode: 'binary',
+                buffer: priRes.buffer,
+                contentType: priRes.headers['content-type'] || mime,
+                filename: `${report.id}.${ext}`
             };
         }
         return null;
     };
 
-    const runDirectEndpoint = async (timeoutMs = 25000) => {
-        const ep = exportType === 2 ? (report.excel || report.pdf) : (report.pdf || report.excel);
-        if (!ep || !ep.endpoint) return null;
-        const res = await apiMeedcoReportRequest(ep.endpoint, ep.httpMethod || 'POST', payload, { responseType: 'binary', timeoutMs });
-        if (res.statusCode === 200 && res.buffer && isBinaryValid(res.buffer, exportType)) {
-            return {
-                success: true,
-                mode: 'binary',
-                buffer: res.buffer,
-                contentType: res.headers['content-type'] || mime,
-                filename: `${report.id}.${ext}`
-            };
-        }
-        return {
-            success: false,
-            statusCode: res.statusCode,
-            message: parseJsonBufferError(res.buffer || Buffer.alloc(0), `فشل تنفيذ التقرير (${res.statusCode})`)
-        };
-    };
-
     try {
-        // Primary path for 96 portal reports that use <elec-web-export-report>
+        // For Charge category: CheckReport returns unlocked PDF/Excel synchronously right in d.file
+        if (cat && cat.id === 'charge') {
+            if (report.checkReport) {
+                const cr = await runCheckReport();
+                if (cr && (cr.success && cr.mode === 'binary' || cr.validationError)) return cr;
+                const dirRes = await runDirectEndpoint(25000);
+                if (dirRes && dirRes.success) return dirRes;
+                if (cr && cr.success) return cr;
+                return dirRes || cr || { success: false, message: 'تعذر استخراج التقرير من الخادم' };
+            }
+        }
+
+        // For all other categories (Consumption, Statistics, Calculations, Meter, Monitor, Technicians, Minister, Customers):
+        // Try Direct Endpoint FIRST to bypass CheckReport async queue + password-locked ObjectStore files!
+        const dirRes = await runDirectEndpoint(30000);
+        if (dirRes && dirRes.success) return dirRes;
+
+        if (dirRes && dirRes.statusCode === 404) {
+            const priRes = await tryPrimaryHostDirect();
+            if (priRes) return priRes;
+        }
+
         if (report.checkReport) {
             const cr = await runCheckReport();
             if (cr && (cr.success || cr.validationError)) return cr;
         }
-        // Fallback or primary direct endpoint (e.g. ConsumptionReports)
-        const dirRes = await runDirectEndpoint(120000);
-        if (dirRes && dirRes.success) return dirRes;
 
-        // Second fallback: try direct endpoint on primary charging host if report host returned 404
-        if (dirRes && dirRes.statusCode === 404 && getActiveAuthToken()) {
-            const ep = exportType === 2 ? (report.excel || report.pdf) : (report.pdf || report.excel);
-            if (ep && ep.endpoint) {
-                const priRes = await apiMeedcoReportRequest(ep.endpoint, ep.httpMethod || 'POST', payload, {
-                    host: MEEDCO_API_HOST,
-                    responseType: 'binary',
-                    timeoutMs: 30000
-                }).catch(() => null);
-                if (priRes && priRes.statusCode === 200 && priRes.buffer && isBinaryValid(priRes.buffer, exportType)) {
-                    return {
-                        success: true,
-                        mode: 'binary',
-                        buffer: priRes.buffer,
-                        contentType: priRes.headers['content-type'] || mime,
-                        filename: `${report.id}.${ext}`
-                    };
-                }
-            }
-        }
         return dirRes || { success: false, message: 'تعذر استخراج التقرير من الخادم' };
     } catch (e) {
         return { success: false, message: e.message };
