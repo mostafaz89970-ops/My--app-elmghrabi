@@ -376,31 +376,25 @@
             position: fixed;
             inset: 0;
             z-index: 9999999;
-            background: rgba(255, 255, 255, 0.82);
-            backdrop-filter: blur(2px);
-            -webkit-backdrop-filter: blur(2px);
+            background-color: hsla(0, 0%, 100%, 0.8);
             display: none;
             align-items: center;
             justify-content: center;
             direction: rtl;
             font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
-            transition: opacity 0.2s ease;
         }
         .global-loader-card {
             background: transparent;
             border: none;
-            padding: 24px 28px;
-            max-width: 540px;
-            width: 90%;
+            width: 600px;
+            max-width: 92vw;
             text-align: center;
-            color: #5e6278;
+            color: #7e8299;
             position: relative;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 10px;
-            animation: loaderPopInAnim 0.22s cubic-bezier(0.16, 1, 0.3, 1);
         }
         .global-loader-glow {
             position: absolute;
@@ -568,13 +562,9 @@
     <div id="global-app-loader" class="global-loader-overlay">
         <div class="global-loader-card">
             <span id="global-loader-center-icon" style="display: none;">⚡</span>
-            <img src="./assets/meedco_pulse.gif" alt="جاري التحميل..." width="220" style="width: 220px; max-width: 65vw; height: auto; display: block; margin: 0 auto; mix-blend-mode: multiply; pointer-events: none;" />
-            <h6 id="global-loader-action-text" style="margin: 4px 0 0 0; font-size: 1.08rem; font-weight: 700; color: #5e6278; min-height: 1.5em; line-height: 1.6;">
-                جاري التحميل...
-            </h6>
-            <div id="global-loader-subtext" style="font-size: 0.85rem; color: #7e8299; display: flex; align-items: center; justify-content: center; gap: 6px;">
-                <span id="global-loader-subtext-label"></span>
-            </div>
+            <img src="./assets/meedco_pulse.gif" alt="loading" width="220" style="width: 220px; height: auto; display: block; margin: 0 auto; mix-blend-mode: multiply; pointer-events: none;" />
+            <h6 id="global-loader-action-text" style="margin: 0; font-size: 1rem; font-weight: 500; color: #7e8299; text-align: center;">جاري التحميل</h6>
+            <span id="global-loader-subtext-label" style="display: none;"></span>
         </div>
     </div>
 
@@ -5847,10 +5837,12 @@
             </div>
         </div>
 
-        <!-- المنظومة الموحدة Spinner Overlay (مطابق للنبض الرسمي في المنظومة الأساسية) -->
-        <div id="meedco-loading-overlay" style="display: none; position: fixed; inset: 0; background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(2px); z-index: 10050; align-items: center; justify-content: center; flex-direction: column; gap: 10px; direction: rtl; font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;">
-            <img src="./assets/meedco_pulse.gif" alt="جاري التحميل..." width="220" style="width: 220px; max-width: 65vw; height: auto; display: block; margin: 0 auto; mix-blend-mode: multiply; pointer-events: none;">
-            <h6 id="meedco-loading-message" style="margin: 4px 0 0 0; font-weight: 700; font-size: 1.08rem; color: #5e6278; text-align: center; padding: 0 24px;">جاري التحميل...</h6>
+        <!-- المنظومة الموحدة Spinner Overlay (مطابق تماماً لـ app-spinner-overlay في المنظومة الأساسية) -->
+        <div id="meedco-loading-overlay" style="display: none; position: fixed; inset: 0; background-color: hsla(0, 0%, 100%, 0.8); z-index: 10050; align-items: center; justify-content: center; flex-direction: column; direction: rtl; font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;">
+            <div style="width: 600px; max-width: 92vw; background-color: transparent; text-align: center;">
+                <img src="./assets/meedco_pulse.gif" alt="loading" width="220" style="width: 220px; height: auto; display: block; margin: 0 auto; mix-blend-mode: multiply; pointer-events: none;">
+                <h6 id="meedco-loading-message" style="margin: 0; font-weight: 500; font-size: 1rem; color: #7e8299; text-align: center;">جاري التحميل</h6>
+            </div>
         </div>
 
         <!-- المنظومة الموحدة Print Preview Modal (عارض مباشر بالصفحات للطباعة الفورية بدون تنزيل ملفات) -->

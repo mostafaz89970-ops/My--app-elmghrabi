@@ -5240,54 +5240,45 @@ async function withAppLoading<T>(
 
     const resolvePulseMessage = (pathStr: string): { msg: string; immediate: boolean } => {
         if (/\/(read-control-card|tech-collect-card\/read|customer-card\/read|read-customer-card|read-smart-card|read-card|customer-service\/read-card)\b/.test(pathStr)) {
-            return { msg: 'جاري قراءة الكارت.. برجاء عدم تحريك الكارت أو سحبه قبل انتهاء العملية', immediate: true };
+            return { msg: 'جاري قراءة الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة', immediate: true };
         }
-        if (/\/(customer-card\/(write|clear|replace|replacement)|write-customer-card|clear-smart-card|issue-replacement|renew-control-card|issue-control-card|clear-control-card|tech-collect-card\/renew|issue-initial-card\/execute)/.test(pathStr)) {
-            return { msg: 'جاري تنفيذ العملية والكتابة على الكارت.. برجاء عدم سحب الكارت', immediate: true };
+        if (/\/(renew-control-card|tech-collect-card\/renew)/.test(pathStr)) {
+            return { msg: 'جاري تحديث الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة', immediate: true };
+        }
+        if (/\/(customer-card\/clear|clear-smart-card|clear-control-card)/.test(pathStr)) {
+            return { msg: 'جاري مسح الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة', immediate: true };
+        }
+        if (/\/(charges\/(correct|rollback|pull)|customer\/refund-charge|charges\/cancel)/.test(pathStr)) {
+            return { msg: 'جاري استرجاع الشحنة من الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة', immediate: false };
+        }
+        if (/\/charges\/return/.test(pathStr)) {
+            return { msg: 'جاري استرجاع الشحنة بدون كارت', immediate: false };
+        }
+        if (/\/(customer-card\/(write|replace|replacement)|write-customer-card|issue-replacement|issue-control-card|issue-initial-card\/execute)/.test(pathStr)) {
+            return { msg: 'جاري الكتابة على الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة', immediate: true };
         }
         if (/\/(customer\/search|customer-search|customer-charging\/details|customer-charging-details|customer\/check-status|customer\/details|customer-details|customer\/load-data|customers-inquiry)/.test(pathStr)) {
-            return { msg: 'جاري البحث عن المشترك واستدعاء البيانات من المنظومة...', immediate: false };
+            return { msg: 'جاري البحث عن المشترك .......', immediate: false };
         }
-        if (/\/customer\/account-statement/.test(pathStr)) {
-            return { msg: 'جاري تحميل كشف حساب المشترك من المنظومة...', immediate: false };
+        if (/\/debts\/(pay-installment|pay-payoff)/.test(pathStr)) {
+            return { msg: 'يتم الأن دفع القسط .....', immediate: true };
         }
-        if (/\/customer\/(movements|meter-movements|charges-by-year|last-charge)/.test(pathStr)) {
-            return { msg: 'جاري تحميل حركات وسجل شحنات العداد...', immediate: false };
+        if (/\/debts\/(delay|create)/.test(pathStr)) {
+            return { msg: 'يتم الآن الدفع .....', immediate: true };
         }
-        if (/\/customer\/sequence\b|\/customer-sequence\b/.test(pathStr)) {
-            return { msg: 'جاري جلب بيانات تسلسل الشحنات...', immediate: false };
-        }
-        if (/\/customer\/update-sequence|\/customer-sequence\/update/.test(pathStr)) {
-            return { msg: 'جاري حفظ وتحديث تسلسل الشحنات...', immediate: true };
-        }
-        if (/\/(customers|maasara\/customers)/.test(pathStr)) {
-            return { msg: 'جاري تحميل بيانات المشتركين من المنظومة...', immediate: false };
-        }
-        if (/\/debts\/(pay-|delay|create)/.test(pathStr)) {
-            return { msg: 'جاري تنفيذ عملية المديونية بالمنظومة...', immediate: true };
-        }
-        if (/\/(debts|customer-debts)/.test(pathStr)) {
-            return { msg: 'جاري البحث وتحميل بيانات الديون والمديونيات...', immediate: false };
-        }
-        if (/\/charges\/(sequence-report|last-order|correct|rollback|pull|return|cancel)|\/customer\/refund-charge/.test(pathStr)) {
-            return { msg: 'جاري معالجة وتحميل بيانات الشحنات...', immediate: false };
-        }
-        if (/\/customer-service\//.test(pathStr)) {
-            return { msg: 'جاري تحميل بيانات الشحنات المفقودة من المنظومة...', immediate: false };
-        }
-        if (/\/reports\//.test(pathStr)) {
-            return { msg: 'جاري تحميل التقرير من المنظومة...', immediate: false };
+        if (/\/(customer\/update-sequence|customer-sequence\/update|customer\/create-|customer\/action-execute)/.test(pathStr)) {
+            return { msg: ' يتم حفظ البيانات ...', immediate: true };
         }
         if (/\/staff\//.test(pathStr)) {
-            return { msg: 'جاري تحميل بيانات الموظفين والصلاحيات...', immediate: false };
+            return { msg: 'جاري تحميل كل المستخدمين....', immediate: false };
         }
-        if (/\/customer\/action-/.test(pathStr)) {
-            return { msg: 'جاري تحميل وتنفيذ إجراء المشترك...', immediate: false };
+        if (/\/(receipt-pdf|meedco\/receipt-pdf)/.test(pathStr)) {
+            return { msg: 'جاري طباعة اخر ايصال شحن', immediate: false };
         }
-        if (/\/(receipt-pdf|movements-pdf|initial-charge-pdf|contract-pdf|exchange-order-pdf|report-pdf)/.test(pathStr)) {
-            return { msg: 'جاري تحميل المستند الرسمي للطباعة...', immediate: false };
+        if (/\/(movements-pdf|initial-charge-pdf|contract-pdf|exchange-order-pdf|report-pdf)/.test(pathStr)) {
+            return { msg: 'جاري طباعة بيانات المشترك...', immediate: false };
         }
-        return { msg: 'جاري التحميل...', immediate: false };
+        return { msg: 'جاري التحميل..', immediate: false };
     };
 
     const origFetch = window.fetch.bind(window);
@@ -10597,7 +10588,7 @@ const handlePrintJudicialControlDetails = () => {
 
                     <span style="display:inline-block; width:16px; height:16px; border:2px solid #1e40af; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
 
-                    <span>يتم تحميل البيانات الآن... جاري استدعاء سجل حركات العداد من المنظومة الأساسية</span>
+                    <span>جاري التحميل..</span>
 
                 </div>
 
@@ -11288,7 +11279,7 @@ const handlePrintJudicialControlDetails = () => {
             searchInp.value = displayNum;
         }
 
-        showToast(`تمت قراءة الكارت بنجاح${displayNum ? ' (عداد: ' + displayNum + ')' : ''}! جاري جلب الحركات...`, 'success');
+        showToast(`تمت قراءة الكارت بنجاح${displayNum ? ' (عداد: ' + displayNum + ')' : ''}`, 'success');
         searchMeterMovements(queryVal);
     };
 
@@ -11789,7 +11780,7 @@ const handlePrintJudicialControlDetails = () => {
             banner.innerHTML = `
                 <div style="display:flex; align-items:center; gap:8px;">
                     <span style="display:inline-block; width:16px; height:16px; border:2px solid #1e40af; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite;"></span>
-                    <span>جاري استدعاء كشف الحساب الفعلي من المنظومة وقاعدة البيانات...</span>
+                    <span>جاري التحميل..</span>
                 </div>
             `;
         }
@@ -34581,7 +34572,7 @@ const handlePrintJudicialControlDetails = () => {
         if (statusEl) {
             statusEl.style.display = 'block';
             statusEl.style.color = '#1e40af';
-            statusEl.textContent = 'جاري جلب بيانات آخر شحنة للمشترك...';
+            statusEl.textContent = 'جاري التحميل..';
         }
         try {
             const res = await fetch(`http://127.0.0.1:5002/api/charges/last-order?q=${encodeURIComponent(cleanQ)}`).then(r => r.json());
@@ -35727,7 +35718,7 @@ const handlePrintJudicialControlDetails = () => {
         if (statusEl) {
             statusEl.style.display = 'block';
             statusEl.style.color = '#1e40af';
-            statusEl.textContent = 'جاري جلب بيانات الشحنات المفقودة...';
+            statusEl.textContent = 'جاري التحميل..';
         }
         try {
             const res = await fetch(`http://127.0.0.1:5002/api/customer-service/data?q=${encodeURIComponent(q)}`).then(r => r.json());
@@ -36312,7 +36303,7 @@ const handlePrintJudicialControlDetails = () => {
 
                             <img src="./assets/meedco_pulse.gif" alt="جاري التحميل" style="width: 96px; height: auto; mix-blend-mode: multiply;">
 
-                            <span style="font-weight: 700; color: #5e6278;">جاري تحميل بيانات المشتركين من المنظومة...</span>
+                            <span style="font-weight: 700; color: #5e6278;">جاري التحميل..</span>
 
                         </div>
 
@@ -36798,7 +36789,7 @@ const handlePrintJudicialControlDetails = () => {
             document.getElementById('op-seq-meter')?.addEventListener('input', updateCompBanner);
 
             const syncSeq = async (silent: boolean) => {
-                if (!silent) showToast('جاري جلب المسلسل الفعلي...', 'info');
+                if (!silent) showToast('جاري التحميل..', 'info');
                 try {
                     const cardRes = await fetch('http://127.0.0.1:5002/api/customer-card/read').then(r => r.json()).catch(() => null);
                     const cardSeq = Number(cardRes?.data?.sequenceOnMeter || cardRes?.data?.chargeSequence || 0);
@@ -36857,7 +36848,7 @@ const handlePrintJudicialControlDetails = () => {
         }
 
         // All other modal actions load live bootstrap from Primary App first
-        setLoading('جاري تحميل بيانات العملية الحقيقية من التطبيق الأساسي...');
+        setLoading('جاري التحميل..');
         let boot: any = {};
         try {
             boot = await cmFetchActionBootstrap(action, custTarget);
@@ -38832,7 +38823,7 @@ const handlePrintJudicialControlDetails = () => {
                     <td colspan="10" style="padding: 3rem; text-align: center; color: #64748b;">
                         <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
                             <img src="./assets/meedco_pulse.gif" alt="جاري التحميل" style="width: 96px; height: auto; mix-blend-mode: multiply;">
-                            <span style="font-weight: 700; color: #5e6278;">جاري جلب بيانات الاستعلام من المنظومة...</span>
+                            <span style="font-weight: 700; color: #5e6278;">جاري التحميل..</span>
                         </div>
                     </td>
                 </tr>
@@ -40048,7 +40039,7 @@ const handlePrintJudicialControlDetails = () => {
 
                     <img src="./assets/meedco_pulse.gif" alt="جاري التحميل" style="width: 44px; height: auto; mix-blend-mode: multiply;">
 
-                    <span>جاري جلب الملف المالي والتعاقدي للمشترك من المنظومة...</span>
+                    <span>جاري البحث عن المشترك .......</span>
 
                 </div>
 
@@ -43482,7 +43473,7 @@ const handlePrintJudicialControlDetails = () => {
         showStatusBanner('nc-status-banner', '#eff6ff', '#1d4ed8', '1px solid #bfdbfe', `
             <div style="display:flex; align-items:center; gap:8px;">
                 <img src="./assets/meedco_pulse.gif" alt="جاري البحث" style="width: 44px; height: auto; mix-blend-mode: multiply;">
-                <span>جاري البحث عن المشترك واستدعاء البيانات الفعلية من المنظومة...</span>
+                <span>جاري البحث عن المشترك .......</span>
             </div>
         `);
 
@@ -43839,7 +43830,7 @@ const handlePrintJudicialControlDetails = () => {
         showStatusBanner('ncc-status-banner', '#eff6ff', '#1d4ed8', '1px solid #bfdbfe', `
             <div style="display:flex; align-items:center; gap:8px;">
                 <img src="./assets/meedco_pulse.gif" alt="جاري البحث" style="width: 44px; height: auto; mix-blend-mode: multiply;">
-                <span>جاري البحث واستدعاء الملف المالي والتعاقدي للمشترك...</span>
+                <span>جاري البحث عن المشترك .......</span>
             </div>
         `);
 
@@ -46636,7 +46627,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-        await withAppLoading('جارٍ استدعاء بيانات المشترك والديون والمديونيات...', async () => {
+        await withAppLoading('جاري البحث عن المشترك .......', async () => {
 
             // 1. Try querying live MEEDCO backend via internal bridge
 
@@ -46890,7 +46881,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
             }
 
-            showToast(`تمت قراءة الكارت بنجاح${displayNum ? ' (عداد: ' + displayNum + ')' : ''}! جاري جلب الديون...`, 'success');
+            showToast(`تمت قراءة الكارت بنجاح${displayNum ? ' (عداد: ' + displayNum + ')' : ''}`, 'success');
 
             await executeDebtsCustomerRetrieval(lookupTerm, cardRes.customer);
 
@@ -68092,7 +68083,7 @@ const setupOrgHierarchyEvents = () => {
 
         const pageIcon = getSectionIcon(targetId);
 
-        showAppLoading(`جارٍ فتح ${pageLabel.trim()}...`, 'المنظومة الموحدة للعدادات', pageIcon);
+        showAppLoading('جاري التحميل..');
 
 
 
