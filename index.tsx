@@ -950,6 +950,8 @@ let state = {
 
             'show_supply_portfolio_card': { name: 'عرض بطاقات حافظات التوريد والتقرير المالي', roles: ['admin', 'supervisor'] },
 
+            'show_unified_reports_card': { name: 'عرض بطاقة تقارير الموحد المركزية', roles: ['admin', 'supervisor', 'reports'] },
+
         },
 
         buttonPermissions: {
@@ -1006,6 +1008,24 @@ let state = {
 
             'view_charge_receipts': { name: 'عرض وطباعة إيصالات الشحن (Print Charge Receipt)', roles: ['admin', 'supervisor', 'user'] },
 
+            'cm_add_customer_btn': { name: 'زر "إضافة مشترك" (إدارة المشتركين)', roles: ['admin', 'supervisor'] },
+
+            'cm_add_project_btn': { name: 'زر "إضافة مشروع" (إدارة المشتركين)', roles: ['admin', 'supervisor'] },
+
+            'cm_add_assay_btn': { name: 'زر "إضافة مقايسة" (إدارة المشتركين)', roles: ['admin', 'supervisor', 'معاينات'] },
+
+            'cm_delete_customer_btn': { name: 'زر "حذف المشترك" من أدوات الترس (إدارة المشتركين)', roles: ['admin'] },
+
+            'ur_view_pdf_btn': { name: 'زر "عرض / معاينة PDF" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_download_pdf_btn': { name: 'زر "تحميل PDF" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_export_excel_btn': { name: 'زر "تصدير Excel" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_completed_drawer_btn': { name: 'زر "التقارير الجاهزة / التنبيهات" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_reload_catalog_btn': { name: 'زر "تحديث القوائم" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
+
         },
 
         reportPermissions: {
@@ -1043,6 +1063,24 @@ let state = {
             'transformers': { name: 'تقرير بيانات المحولات', roles: ['admin', 'supervisor', 'reports'] },
 
             'citizen-complaints': { name: 'تقرير شكاوى المواطنين (التطبيق الأساسي)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_cat_charge': { name: 'تقارير الموحد — تقارير المالية للشحن (23)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_cat_calculations': { name: 'تقارير الموحد — تقارير الحسابات (4)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_cat_minister': { name: 'تقارير الموحد — تقارير الوزير / المتابعة (3)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_cat_technicians': { name: 'تقارير الموحد — تقارير الفنيين والكشافين (5)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_cat_consumption': { name: 'تقارير الموحد — تقارير الاستهلاك (8)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_cat_statistics': { name: 'تقارير الموحد — تقارير البحوث والإحصاء (20)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_cat_monitor': { name: 'تقارير الموحد — تقارير التفتيش والمتابعة (9)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_cat_meter': { name: 'تقارير الموحد — تقارير العداد (6)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_cat_customers': { name: 'تقارير الموحد — تقارير العملاء (26)', roles: ['admin', 'supervisor', 'reports'] },
 
         },
 
@@ -6000,6 +6038,8 @@ const renderDashboard = () => {
                 { id: 'technicians', title: 'إدارة الفنيين', permission: 'view_technicians', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/>', tileColor: 'tile-teal' },
 
                 { id: 'reports', title: 'التقارير العامة', permission: 'view_reports', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/>', tileColor: 'tile-indigo' },
+
+                { id: 'unified-meedco-reports', title: 'تقارير الموحد المركزية', permission: 'view_unified_meedco_reports', dashboardPermission: 'show_unified_reports_card', icon: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>', tileColor: 'tile-blue' },
 
             ]
 
@@ -29815,11 +29855,21 @@ const handlePrintJudicialControlDetails = () => {
 
             {
 
+                title: 'تقارير الموحد المركزية',
+
+                icon: '📈',
+
+                keys: ['view_unified_meedco_reports']
+
+            },
+
+            {
+
                 title: 'الإدارة والنظام والتقارير العامة',
 
                 icon: '⚙️',
 
-                keys: ['manage_users', 'manage_settings', 'view_activity_log', 'view_technicians', 'view_reports', 'view_excel_import', 'view_help_section']
+                keys: ['manage_users', 'manage_settings', 'view_activity_log', 'view_technicians', 'view_reports', 'view_mukayasat_report', 'view_judicial_control_report', 'view_excel_import', 'view_help_section']
 
             }
 
@@ -30008,7 +30058,27 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'buttonPermissions', key: 'execute_cancel_charge_without_card_btn' },
         { cat: 'buttonPermissions', key: 'approve_lost_charge_btn' },
         { cat: 'buttonPermissions', key: 'write_lost_charge_card_btn' },
-        { cat: 'reportPermissions', key: 'citizen-complaints' }
+        { cat: 'buttonPermissions', key: 'cm_add_customer_btn' },
+        { cat: 'buttonPermissions', key: 'cm_add_project_btn' },
+        { cat: 'buttonPermissions', key: 'cm_add_assay_btn' },
+        { cat: 'buttonPermissions', key: 'cm_delete_customer_btn' },
+        { cat: 'buttonPermissions', key: 'ur_view_pdf_btn' },
+        { cat: 'buttonPermissions', key: 'ur_download_pdf_btn' },
+        { cat: 'buttonPermissions', key: 'ur_export_excel_btn' },
+        { cat: 'buttonPermissions', key: 'ur_completed_drawer_btn' },
+        { cat: 'buttonPermissions', key: 'ur_reload_catalog_btn' },
+        { cat: 'permissions', key: 'view_unified_meedco_reports' },
+        { cat: 'dashboardPermissions', key: 'show_unified_reports_card' },
+        { cat: 'reportPermissions', key: 'citizen-complaints' },
+        { cat: 'reportPermissions', key: 'ur_cat_charge' },
+        { cat: 'reportPermissions', key: 'ur_cat_calculations' },
+        { cat: 'reportPermissions', key: 'ur_cat_minister' },
+        { cat: 'reportPermissions', key: 'ur_cat_technicians' },
+        { cat: 'reportPermissions', key: 'ur_cat_consumption' },
+        { cat: 'reportPermissions', key: 'ur_cat_statistics' },
+        { cat: 'reportPermissions', key: 'ur_cat_monitor' },
+        { cat: 'reportPermissions', key: 'ur_cat_meter' },
+        { cat: 'reportPermissions', key: 'ur_cat_customers' }
     ];
 
     const renderPerUserPermissionsSection = () => {
@@ -37998,9 +38068,9 @@ const handlePrintJudicialControlDetails = () => {
             }
 
             case 'delete-customer': {
-                const isAdminUser = Boolean(loggedInUser && (loggedInUser.role === 'admin' || loggedInUser.username === 'admin' || loggedInUser.username === 'المدير'));
-                if (!isAdminUser) {
-                    setError('هذا الإجراء مخصص لمدير النظام (الأدمن) فقط.');
+                const canDeleteCust = Boolean(isSystemAdmin() || hasButtonPermission('cm_delete_customer_btn'));
+                if (!canDeleteCust) {
+                    setError('ليس لديك صلاحية حذف المشترك.');
                     break;
                 }
                 titleEl.textContent = 'حذف المشترك (صلاحية الأدمن)';
@@ -38132,7 +38202,7 @@ const handlePrintJudicialControlDetails = () => {
             { action: 'meter-read', label: 'قراءات عداد', visible: hasMeter, disabled: monDisabled, icon: icDoc },
             { action: 'meter-movements', label: 'حركات عداد', visible: !isContracted, icon: icDoc }
         ];
-        if (isAdminUser) {
+        if (isAdminUser || hasButtonPermission('cm_delete_customer_btn')) {
             items.push({ action: 'delete-customer', label: 'حذف المشترك (أدمن)', visible: true, danger: true, icon: icTrash });
         }
         return items;
@@ -71396,6 +71466,10 @@ const setupOrgHierarchyEvents = () => {
 
         // Open Add Customer Modal (customer/add)
         document.getElementById('btn-cm-add-customer')?.addEventListener('click', async () => {
+            if (!hasButtonPermission('cm_add_customer_btn')) {
+                showToast('ليس لديك صلاحية إضافة مشترك جديد.', 'error');
+                return;
+            }
             const modal = document.getElementById('modal-add-customer');
             if (!modal) return;
             resetAddCustomerModalUI();
@@ -71967,6 +72041,10 @@ const setupOrgHierarchyEvents = () => {
 
         // Open Add Project Modal (customer/addbulk)
         document.getElementById('btn-cm-add-project')?.addEventListener('click', async () => {
+            if (!hasButtonPermission('cm_add_project_btn')) {
+                showToast('ليس لديك صلاحية إضافة مشروع.', 'error');
+                return;
+            }
             const modal = document.getElementById('modal-add-project');
             if (!modal) return;
             modal.style.display = 'flex';
@@ -72492,6 +72570,10 @@ const setupOrgHierarchyEvents = () => {
 
         // Open Add Fixed Assay Modal (customer/fixedAssay)
         document.getElementById('btn-cm-add-assay')?.addEventListener('click', async () => {
+            if (!hasButtonPermission('cm_add_assay_btn')) {
+                showToast('ليس لديك صلاحية إضافة مقايسة.', 'error');
+                return;
+            }
             const modal = document.getElementById('modal-add-fixed-assay');
             if (!modal) return;
             modal.style.display = 'flex';
@@ -80793,17 +80875,26 @@ async function renderUnifiedMeedcoReportsSection() {
         }
     }
 
-    const totalReports = urCatalogCache.reduce((s, c) => s + (c.reports?.length || 0), 0);
+    const visibleCats = urGetVisibleCategories();
+    const totalReports = visibleCats.reduce((s, c) => s + (c.reports?.length || 0), 0);
     const catsEl = document.getElementById('ur-stat-cats');
     const repsEl = document.getElementById('ur-stat-reports');
-    if (catsEl) catsEl.textContent = String(urCatalogCache.length);
+    if (catsEl) catsEl.textContent = String(visibleCats.length);
     if (repsEl) repsEl.textContent = String(totalReports);
 
     // Keep current open report workspace stable instead of resetting on re-entry
-    if (!urActiveCategoryId || !urActiveReportId) {
+    if (!urActiveCategoryId || !urActiveReportId || !visibleCats.some(c => c.id === urActiveCategoryId)) {
+        urActiveCategoryId = '';
+        urActiveReportId = '';
         urShowDashboardView();
+    } else {
+        urRenderDashboardCards();
     }
     urRefreshCompletedReports();
+}
+
+function urGetVisibleCategories() {
+    return urCatalogCache.filter(cat => hasReportPermission(('ur_cat_' + cat.id) as any));
 }
 
 function urShowDashboardView() {
@@ -80819,7 +80910,12 @@ function urShowDashboardView() {
 function urRenderDashboardCards() {
     const grid = document.getElementById('ur-cat-grid');
     if (!grid) return;
-    grid.innerHTML = urCatalogCache.map((cat, idx) => {
+    const visibleCats = urGetVisibleCategories();
+    if (visibleCats.length === 0) {
+        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#64748b;font-weight:700;background:#fff;border-radius:12px;border:1px solid #e2e8f0;">لا توجد أقسام تقارير موحدة مصرح لك بعرضها حالياً. تواصل مع مدير النظام لتفعيل الصلاحيات.</div>';
+        return;
+    }
+    grid.innerHTML = visibleCats.map((cat, idx) => {
         const pal = UR_CAT_PALETTE[idx % UR_CAT_PALETTE.length];
         const previewReports = (cat.reports || []).slice(0, 4);
         const quickHtml = previewReports.map((r: any, rIdx: number) => `
@@ -80861,7 +80957,7 @@ function urFilterGlobalReports(query: string) {
         return;
     }
     const matches: Array<{ cat: any; rep: any }> = [];
-    for (const cat of urCatalogCache) {
+    for (const cat of urGetVisibleCategories()) {
         for (const rep of (cat.reports || [])) {
             if (`${rep.label} ${rep.id} ${cat.title}`.toLowerCase().includes(q)) {
                 matches.push({ cat, rep });
@@ -80885,8 +80981,9 @@ function urFilterGlobalReports(query: string) {
 }
 
 function urOpenCategory(catId: string, preferredReportId?: string) {
-    const cat = urCatalogCache.find(c => c.id === catId) || urCatalogCache[0];
-    if (!cat) return;
+    const visibleCats = urGetVisibleCategories();
+    const cat = visibleCats.find(c => c.id === catId) || visibleCats[0];
+    if (!cat) { urShowDashboardView(); return; }
     urActiveCategoryId = cat.id;
 
     const dash = document.getElementById('ur-dashboard-view');
@@ -80900,7 +80997,7 @@ function urOpenCategory(catId: string, preferredReportId?: string) {
 
     const tabsEl = document.getElementById('ur-cat-tabs');
     if (tabsEl) {
-        tabsEl.innerHTML = urCatalogCache.map(c => `
+        tabsEl.innerHTML = visibleCats.map(c => `
             <button type="button" class="ur-cat-tab ${c.id === cat.id ? 'active' : ''}" onclick="window.__urOpenCategory('${c.id}')">
                 ${c.title} (${(c.reports || []).length})
             </button>
@@ -80952,9 +81049,9 @@ async function urSelectReport(catId: string, reportId: string) {
     const pdfDlBtn = document.getElementById('ur-run-pdf-download-btn');
     const isTxtOnly = rep.id === 'shoaacompanydata';
     if (txtBtn) txtBtn.style.display = isTxtOnly ? 'inline-flex' : 'none';
-    if (excelBtn) excelBtn.style.display = isTxtOnly ? 'none' : 'inline-flex';
-    if (pdfPrevBtn) pdfPrevBtn.style.display = isTxtOnly ? 'none' : 'inline-flex';
-    if (pdfDlBtn) pdfDlBtn.style.display = isTxtOnly ? 'none' : 'inline-flex';
+    if (excelBtn) excelBtn.style.display = (!isTxtOnly && hasButtonPermission('ur_export_excel_btn')) ? 'inline-flex' : 'none';
+    if (pdfPrevBtn) pdfPrevBtn.style.display = (!isTxtOnly && hasButtonPermission('ur_view_pdf_btn')) ? 'inline-flex' : 'none';
+    if (pdfDlBtn) pdfDlBtn.style.display = (!isTxtOnly && hasButtonPermission('ur_download_pdf_btn')) ? 'inline-flex' : 'none';
 
     const grid = document.getElementById('ur-filters-grid');
     if (!grid) return;

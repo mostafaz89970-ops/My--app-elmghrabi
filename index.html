@@ -4368,13 +4368,6 @@
                 .ur-status-box.error { display: block; background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; }
             </style>
 
-            <div class="section-header" style="margin-bottom: 12px;">
-                <h3>تقارير الموحد</h3>
-                <button class="btn btn-back-page" title="رجوع">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg><span>رجوع</span>
-                </button>
-            </div>
-
             <!-- Hero / Official Dashboard Header -->
             <div class="ur-hero">
                 <div class="ur-hero-title">
@@ -4384,12 +4377,16 @@
                 <div class="ur-hero-stats">
                     <span class="ur-stat-pill">الأقسام: <strong id="ur-stat-cats">9</strong></span>
                     <span class="ur-stat-pill">التقارير: <strong id="ur-stat-reports">104</strong></span>
-                    <button type="button" id="ur-toggle-completed-btn" class="btn" style="background:#f59e0b;color:#fff;font-weight:700;padding:8px 14px;border-radius:10px;">
+                    <button type="button" id="ur-toggle-completed-btn" data-button-permission="ur_completed_drawer_btn" class="btn" style="background:#f59e0b;color:#fff;font-weight:700;padding:8px 14px;border-radius:10px;">
                         <span>التقارير الجاهزة / التنبيهات</span>
                         <span id="ur-completed-badge" style="background:#fff;color:#b45309;padding:1px 7px;border-radius:999px;font-size:0.78rem;margin-right:6px;">0</span>
                     </button>
                     <button type="button" id="ur-open-dashboard-btn" class="btn" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.35);font-weight:700;padding:8px 14px;border-radius:10px;display:none;">
                         الرئيسية (Dashboard)
+                    </button>
+                    <button type="button" class="btn btn-back-page" title="رجوع" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.42);font-weight:700;padding:8px 14px;border-radius:10px;display:inline-flex;align-items:center;gap:6px;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                        <span>رجوع</span>
                     </button>
                 </div>
             </div>
@@ -4429,7 +4426,7 @@
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                     <span id="ur-dropdown-cache-status" style="font-size:0.82rem; color:#64748b; font-weight:600;">القوائم المرجعية: جاهزة</span>
-                    <button type="button" id="ur-reload-catalog-btn" class="btn" style="background:#f1f5f9; color:#334155; padding:8px 12px; font-size:0.84rem; font-weight:700;">تحديث القوائم</button>
+                    <button type="button" id="ur-reload-catalog-btn" data-button-permission="ur_reload_catalog_btn" class="btn" style="background:#f1f5f9; color:#334155; padding:8px 12px; font-size:0.84rem; font-weight:700;">تحديث القوائم</button>
                 </div>
             </div>
 
@@ -4472,13 +4469,13 @@
                             <div id="ur-filters-grid" class="ur-filters-grid"></div>
 
                             <div class="ur-actions-bar">
-                                <button type="button" id="ur-run-pdf-preview-btn" class="btn btn-primary" style="font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+                                <button type="button" id="ur-run-pdf-preview-btn" data-button-permission="ur_view_pdf_btn" class="btn btn-primary" style="font-weight:700; display:inline-flex; align-items:center; gap:6px;">
                                     <span>عرض / معاينة PDF</span>
                                 </button>
-                                <button type="button" id="ur-run-pdf-download-btn" class="btn" style="background:#0284c7; color:#fff; font-weight:700;">
+                                <button type="button" id="ur-run-pdf-download-btn" data-button-permission="ur_download_pdf_btn" class="btn" style="background:#0284c7; color:#fff; font-weight:700;">
                                     <span>تحميل PDF</span>
                                 </button>
-                                <button type="button" id="ur-run-excel-btn" class="btn" style="background:#16a34a; color:#fff; font-weight:700;">
+                                <button type="button" id="ur-run-excel-btn" data-button-permission="ur_export_excel_btn" class="btn" style="background:#16a34a; color:#fff; font-weight:700;">
                                     <span>تصدير Excel</span>
                                 </button>
                                 <button type="button" id="ur-run-txt-btn" class="btn" style="background:#475569; color:#fff; font-weight:700; display:none;">
@@ -5515,15 +5512,15 @@
                 <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 1.25rem;">
                     <!-- Left: 4 Action Buttons -->
                     <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                        <button type="button" id="btn-cm-add-customer" class="btn" style="background-color: #0284c7; color: white; border: none; padding: 7px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2,132,199,0.2);">
+                        <button type="button" id="btn-cm-add-customer" data-button-permission="cm_add_customer_btn" class="btn" style="background-color: #0284c7; color: white; border: none; padding: 7px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2,132,199,0.2);">
                             <span style="font-size: 1.15rem; font-weight: 900; line-height: 1;">+</span>
                             <span>اضافه</span>
                         </button>
-                        <button type="button" id="btn-cm-add-project" class="btn" style="background-color: #1e3a8a; color: white; border: none; padding: 7px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(30,58,138,0.2);">
+                        <button type="button" id="btn-cm-add-project" data-button-permission="cm_add_project_btn" class="btn" style="background-color: #1e3a8a; color: white; border: none; padding: 7px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(30,58,138,0.2);">
                             <span style="font-size: 1.15rem; font-weight: 900; line-height: 1;">+</span>
                             <span>اضافه مشروع</span>
                         </button>
-                        <button type="button" id="btn-cm-add-assay" class="btn" style="background-color: #9333ea; color: white; border: none; padding: 7px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(147,51,234,0.2);">
+                        <button type="button" id="btn-cm-add-assay" data-button-permission="cm_add_assay_btn" class="btn" style="background-color: #9333ea; color: white; border: none; padding: 7px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(147,51,234,0.2);">
                             <span style="font-size: 1.15rem; font-weight: 900; line-height: 1;">+</span>
                             <span>اضافه مقايسه</span>
                         </button>
