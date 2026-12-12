@@ -38449,9 +38449,9 @@ const handlePrintJudicialControlDetails = () => {
             const showChargeBtn = isSystemAdmin() || hasButtonPermission('charging_card_access');
             const gearItems = showGearMenu ? buildCustomerGearMenuItems(cust) : [];
             const gearItemsHtml = gearItems.map(gi => `
-                <a href="#" class="cm-act-item${gi.visible ? '' : ' cm-act-hidden-by-state'}" data-action="${gi.action}" data-cust-idx="${idx}" data-visible="${gi.visible ? '1' : '0'}" data-disabled="${gi.disabled ? '1' : '0'}" style="display:${gi.visible ? 'flex' : 'none'};${gi.disabled ? 'opacity:0.55;' : ''}">
+                <a href="#" class="cm-act-item${gi.visible ? '' : ' cm-act-state-other'}" data-action="${gi.action}" data-cust-idx="${idx}" data-visible="${gi.visible ? '1' : '0'}" data-disabled="${gi.disabled ? '1' : '0'}" style="display:flex;${gi.disabled ? 'opacity:0.55;' : ''}">
                     ${gi.icon}
-                    <span style="${gi.danger ? 'color:#dc2626;font-weight:800;' : (gi.accent ? 'color:#0369a1;font-weight:700;' : '')}">${cmEscapeHtml(gi.label)}</span>
+                    <span style="${gi.danger ? 'color:#dc2626;font-weight:800;' : (gi.accent ? 'color:#0369a1;font-weight:700;' : (gi.visible ? 'color:#0f172a;font-weight:700;' : 'color:#475569;font-weight:600;'))}">${cmEscapeHtml(gi.label)}</span>
                 </a>
             `).join('');
 
@@ -38480,7 +38480,7 @@ const handlePrintJudicialControlDetails = () => {
                                 <div class="cm-actions-popup" id="cm-actions-popup-${idx}" style="display: none; position: absolute; left: 0; top: 100%; width: 260px; max-height: 410px; overflow-y: auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 12px 28px -5px rgba(0,0,0,0.22); z-index: 999999; text-align: right; padding: 0 0 4px 0; direction: rtl;">
                                     <div style="position:sticky; top:0; background:#f8fafc; padding:6px 8px; border-bottom:1px solid #e2e8f0; z-index:2; display:flex; gap:4px; align-items:center;" onclick="event.stopPropagation()">
                                         <input type="text" class="cm-act-search-input" placeholder="ابحث في الإجراءات..." style="flex:1; padding:4px 8px; font-size:0.78rem; border:1px solid #cbd5e1; border-radius:4px; min-width:0;">
-                                        <button type="button" class="cm-act-toggle-all" data-showing-all="0" title="عرض جميع الإجراءات المتاحة لصلاحياتك أو المتاح لحالة المشترك فقط" style="padding:4px 7px; font-size:0.72rem; font-weight:700; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; border-radius:4px; cursor:pointer; white-space:nowrap;">الكل</button>
+                                        <button type="button" class="cm-act-toggle-all" data-showing-all="1" title="التبديل بين عرض جميع أزرار الترس المتاحة أو المتاح لحالة المشترك فقط" style="padding:4px 7px; font-size:0.72rem; font-weight:700; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; border-radius:4px; cursor:pointer; white-space:nowrap;">المتاح</button>
                                     </div>
                                     ${gearItemsHtml}
                                 </div>
@@ -38554,6 +38554,7 @@ const handlePrintJudicialControlDetails = () => {
                     const inp = popup.querySelector('.cm-act-search-input') as HTMLInputElement | null;
                     if (inp) {
                         inp.value = '';
+                        applyPopupFilter(popup);
                         setTimeout(() => inp.focus(), 50);
                     }
                 }
