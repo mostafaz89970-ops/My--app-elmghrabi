@@ -25038,7 +25038,7 @@ const cmSubmitBtnRun = async (btnId, busyLabel, work) => {
     }
 };
 const openCustomerOperationModal = async (action, customer) => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60;
     if (!customer)
         return;
     const modal = document.getElementById('modal-cm-operation-viewer');
@@ -25370,11 +25370,19 @@ const openCustomerOperationModal = async (action, customer) => {
             const instDateVal = cmInputDateVal(liveCust.installationDate);
             const rawInitSrc = liveCust.initializationDate || liveCust.initDate || liveCust.initialChargeDate || liveCust.meterInitializationDate || (liveCust.hasInitialCharge ? (liveCust.lastReadDate || liveCust.contractDate) : '');
             const initDateVal = cmInputDateVal(rawInitSrc);
+            const formatIsoToDmyLabel = (iso) => {
+                const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (!m)
+                    return { dmy: '', hint: '' };
+                return { dmy: `${m[3]}/${m[2]}/${m[1]}`, hint: `اليوم: ${m[3]} | الشهر: ${m[2]} | السنة: ${m[1]}` };
+            };
+            const initFmt = formatIsoToDmyLabel(initDateVal);
+            const instFmt = formatIsoToDmyLabel(instDateVal);
             contentEl.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-                            ${fieldBox('تاريخ التركيب *', `<input type="date" id="op-aid-inst" value="${instDateVal}" style="${inpStyle} border:2px solid #0284c7;">`)}
-                            ${fieldBox('تاريخ التهيئة', `<input type="date" id="op-aid-init" value="${initDateVal}" style="${inpStyle}" ${initDateVal ? 'title="تاريخ التهيئة الفعلي من المنظومة"' : ''}>`)}
+                            ${fieldBox('تاريخ التركيب *', `<input type="date" id="op-aid-inst" value="${instDateVal}" style="${inpStyle} border:2px solid #0284c7;"><small id="op-aid-inst-preview" style="display:block;margin-top:4px;color:#0369a1;font-weight:700;">${instFmt.dmy ? `${instFmt.dmy} (${instFmt.hint})` : 'اختر تاريخ التركيب'}</small>`)}
+                            ${fieldBox('تاريخ التهيئة (يوم/شهر/سنة)', `<input type="text" id="op-aid-init-dmy" dir="ltr" value="${initFmt.dmy}" placeholder="DD/MM/YYYY" ${initDateVal ? 'readonly' : ''} style="${inpStyle} text-align:right; font-weight:700; ${initDateVal ? 'background:#eef2f6;' : ''}"><small style="display:block;margin-top:4px;color:#0369a1;font-weight:700;">${initFmt.hint || 'غير محدد'}</small>`)}
                             ${fieldBox('قيمة الشحنة المبدئية', `<input type="number" id="op-aid-amt" value="${Number((_u = liveCust.initialRechargeAmount) !== null && _u !== void 0 ? _u : 0)}" style="${inpStyle}">`)}
                         </div>
                         <div style="display:flex; justify-content:flex-end; gap:10px;">
@@ -25382,15 +25390,24 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-aid" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ تاريخ التركيب ✓</button>
                         </div>
                     </div>`;
-            (_v = document.getElementById('btn-save-aid')) === null || _v === void 0 ? void 0 : _v.addEventListener('click', () => cmSubmitBtnRun('btn-save-aid', 'جاري الحفظ...', async () => {
-                var _a, _b, _c;
+            (_v = document.getElementById('op-aid-inst')) === null || _v === void 0 ? void 0 : _v.addEventListener('change', (ev) => {
+                var _a;
+                const v = ((_a = ev.target) === null || _a === void 0 ? void 0 : _a.value) || '';
+                const pv = document.getElementById('op-aid-inst-preview');
+                const f = formatIsoToDmyLabel(v);
+                if (pv)
+                    pv.textContent = f.dmy ? `${f.dmy} (${f.hint})` : 'اختر تاريخ التركيب';
+            });
+            (_w = document.getElementById('btn-save-aid')) === null || _w === void 0 ? void 0 : _w.addEventListener('click', () => cmSubmitBtnRun('btn-save-aid', 'جاري الحفظ...', async () => {
+                var _a, _b, _c, _d;
                 const installationDate = (_a = document.getElementById('op-aid-inst')) === null || _a === void 0 ? void 0 : _a.value;
                 if (!installationDate) {
                     showToast('يرجى إدخال تاريخ التركيب', 'warning');
                     return;
                 }
-                const initializationDate = ((_b = document.getElementById('op-aid-init')) === null || _b === void 0 ? void 0 : _b.value) || initDateVal || liveCust.initializationDate || null;
-                const initialRechargeAmount = Number(((_c = document.getElementById('op-aid-amt')) === null || _c === void 0 ? void 0 : _c.value) || 0);
+                const initDmyInput = ((_c = (_b = document.getElementById('op-aid-init-dmy')) === null || _b === void 0 ? void 0 : _b.value) === null || _c === void 0 ? void 0 : _c.trim()) || '';
+                const initializationDate = initDateVal || cmInputDateVal(initDmyInput) || liveCust.initializationDate || null;
+                const initialRechargeAmount = Number(((_d = document.getElementById('op-aid-amt')) === null || _d === void 0 ? void 0 : _d.value) || 0);
                 const res = await cmPostActionExecute('add-installation-date', Object.assign({}, liveCust, { installationDate, initializationDate, initialRechargeAmount }));
                 if (!(res === null || res === void 0 ? void 0 : res.success)) {
                     showToast((res === null || res === void 0 ? void 0 : res.message) || 'تعذر حفظ تاريخ التركيب', 'error');
@@ -25407,14 +25424,14 @@ const openCustomerOperationModal = async (action, customer) => {
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
                             ${fieldBox('رقم العداد', `<input type="text" value="${cmEscapeHtml(liveCust.meterNumber)}" readonly style="${inpStyle} background:#eef2f6;">`)}
-                            ${fieldBox('قيمة الشحنة المبدئية الجديدة (ج.م) *', `<input type="number" id="op-cic-amt" min="0" value="${Number((_w = liveCust.initialRechargeAmount) !== null && _w !== void 0 ? _w : 0)}" style="${inpStyle} border:2px solid #0284c7; font-weight:700;">`)}
+                            ${fieldBox('قيمة الشحنة المبدئية الجديدة (ج.م) *', `<input type="number" id="op-cic-amt" min="0" value="${Number((_x = liveCust.initialRechargeAmount) !== null && _x !== void 0 ? _x : 0)}" style="${inpStyle} border:2px solid #0284c7; font-weight:700;">`)}
                         </div>
                         <div style="display:flex; justify-content:flex-end; gap:10px;">
                             <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
                             <button type="button" id="btn-save-cic" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ القيمة ✓</button>
                         </div>
                     </div>`;
-            (_x = document.getElementById('btn-save-cic')) === null || _x === void 0 ? void 0 : _x.addEventListener('click', () => cmSubmitBtnRun('btn-save-cic', 'جاري الحفظ...', async () => {
+            (_y = document.getElementById('btn-save-cic')) === null || _y === void 0 ? void 0 : _y.addEventListener('click', () => cmSubmitBtnRun('btn-save-cic', 'جاري الحفظ...', async () => {
                 var _a;
                 const initialRechargeAmount = Number(((_a = document.getElementById('op-cic-amt')) === null || _a === void 0 ? void 0 : _a.value) || 0);
                 const res = await cmPostActionExecute('change-init-charge', Object.assign({}, liveCust, { initialRechargeAmount }));
@@ -25433,14 +25450,14 @@ const openCustomerOperationModal = async (action, customer) => {
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
                             ${fieldBox('النشاط', `<input type="text" value="${cmEscapeHtml(liveCust.activityName)}" readonly style="${inpStyle} background:#eef2f6;">`)}
-                            ${fieldBox('مدة الاشتراك (بالأشهر) *', `<input type="number" id="op-usd-dur" min="1" value="${Number((_y = liveCust.subscriptionDuration) !== null && _y !== void 0 ? _y : 12)}" style="${inpStyle} border:2px solid #0284c7; font-weight:700;">`)}
+                            ${fieldBox('مدة الاشتراك (بالأشهر) *', `<input type="number" id="op-usd-dur" min="1" value="${Number((_z = liveCust.subscriptionDuration) !== null && _z !== void 0 ? _z : 12)}" style="${inpStyle} border:2px solid #0284c7; font-weight:700;">`)}
                         </div>
                         <div style="display:flex; justify-content:flex-end; gap:10px;">
                             <button type="button" onclick="document.getElementById('modal-cm-operation-viewer').style.display='none';" style="background:#cbd5e1;color:#1e293b;padding:9px 20px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">إلغاء</button>
                             <button type="button" id="btn-save-usd" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ الفترة ✓</button>
                         </div>
                     </div>`;
-            (_z = document.getElementById('btn-save-usd')) === null || _z === void 0 ? void 0 : _z.addEventListener('click', () => cmSubmitBtnRun('btn-save-usd', 'جاري الحفظ...', async () => {
+            (_0 = document.getElementById('btn-save-usd')) === null || _0 === void 0 ? void 0 : _0.addEventListener('click', () => cmSubmitBtnRun('btn-save-usd', 'جاري الحفظ...', async () => {
                 var _a;
                 const subscriptionDuration = Number(((_a = document.getElementById('op-usd-dur')) === null || _a === void 0 ? void 0 : _a.value) || 0);
                 if (subscriptionDuration <= 0) {
@@ -25475,19 +25492,19 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-ua" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ تعديل النشاط ✓</button>
                         </div>
                     </div>`;
-            (_0 = document.getElementById('op-ua-ctype')) === null || _0 === void 0 ? void 0 : _0.addEventListener('change', async (e) => {
+            (_1 = document.getElementById('op-ua-ctype')) === null || _1 === void 0 ? void 0 : _1.addEventListener('change', async (e) => {
                 const acts = await cmCascade('activitiesByType', { customerTypeId: e.target.value });
                 const actSel = document.getElementById('op-ua-act');
                 if (actSel)
                     actSel.innerHTML = cmOptList(acts);
             });
-            (_1 = document.getElementById('op-ua-act')) === null || _1 === void 0 ? void 0 : _1.addEventListener('change', async (e) => {
+            (_2 = document.getElementById('op-ua-act')) === null || _2 === void 0 ? void 0 : _2.addEventListener('change', async (e) => {
                 const places = await cmCascade('placeDescs', { activityId: e.target.value });
                 const pSel = document.getElementById('op-ua-place');
                 if (pSel)
                     pSel.innerHTML = cmOptList(places);
             });
-            (_2 = document.getElementById('btn-save-ua')) === null || _2 === void 0 ? void 0 : _2.addEventListener('click', () => cmSubmitBtnRun('btn-save-ua', 'جاري الحفظ...', async () => {
+            (_3 = document.getElementById('btn-save-ua')) === null || _3 === void 0 ? void 0 : _3.addEventListener('click', () => cmSubmitBtnRun('btn-save-ua', 'جاري الحفظ...', async () => {
                 var _a, _b, _c, _d, _e, _f;
                 const activityId = (_a = document.getElementById('op-ua-act')) === null || _a === void 0 ? void 0 : _a.value;
                 if (!activityId) {
@@ -25519,11 +25536,11 @@ const openCustomerOperationModal = async (action, customer) => {
             contentEl.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 14px; font-size:0.85rem; color:#1e40af;">
-                            العداد: <b>${cmEscapeHtml(m.meterName || liveCust.meterNumber)}</b> | الفاز: <b>${cmEscapeHtml(m.singleOrTripple || liveCust.meterSingleOrTripple)}</b> | أقصى تيار مسموح: <b>${(_3 = boot.maxInitialCapacity) !== null && _3 !== void 0 ? _3 : '-'}</b>
+                            العداد: <b>${cmEscapeHtml(m.meterName || liveCust.meterNumber)}</b> | الفاز: <b>${cmEscapeHtml(m.singleOrTripple || liveCust.meterSingleOrTripple)}</b> | أقصى تيار مسموح: <b>${(_4 = boot.maxInitialCapacity) !== null && _4 !== void 0 ? _4 : '-'}</b>
                         </div>
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
                             ${fieldBox('طريقة حساب القدرة', `<select id="op-ic-method" style="${inpStyle}">${cmOptList(dd.capacityMethods, m.initialCapacityMethodId)}</select>`)}
-                            ${fieldBox('القدرة التعاقدية الجديدة *', `<input type="number" id="op-ic-val" step="0.1" value="${cmEscapeHtml((_5 = (_4 = m.newInitialCapacity) !== null && _4 !== void 0 ? _4 : m.initialCapacity) !== null && _5 !== void 0 ? _5 : '')}" style="${inpStyle} border:2px solid #0284c7;">`)}
+                            ${fieldBox('القدرة التعاقدية الجديدة *', `<input type="number" id="op-ic-val" step="0.1" value="${cmEscapeHtml((_6 = (_5 = m.newInitialCapacity) !== null && _5 !== void 0 ? _5 : m.initialCapacity) !== null && _6 !== void 0 ? _6 : '')}" style="${inpStyle} border:2px solid #0284c7;">`)}
                             ${fieldBox('رقم إيصال فرق القدرة *', `<input type="text" id="op-ic-rcpt" value="${cmEscapeHtml(m.diffPaymentReceiptNumber)}" style="${inpStyle}">`)}
                             ${fieldBox('تاريخ السداد *', `<input type="date" id="op-ic-pdate" value="${cmInputDateVal(m.paymentDate) || new Date().toISOString().slice(0, 10)}" style="${inpStyle}">`)}
                             ${fieldBox('سبب زيادة القدرة *', `<input type="text" id="op-ic-reason" value="${cmEscapeHtml(m.reason)}" style="${inpStyle}">`, true)}
@@ -25533,7 +25550,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-ic" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 اعتماد زيادة القدرة ✓</button>
                         </div>
                     </div>`;
-            (_6 = document.getElementById('btn-save-ic')) === null || _6 === void 0 ? void 0 : _6.addEventListener('click', () => cmSubmitBtnRun('btn-save-ic', 'جاري التنفيذ...', async () => {
+            (_7 = document.getElementById('btn-save-ic')) === null || _7 === void 0 ? void 0 : _7.addEventListener('click', () => cmSubmitBtnRun('btn-save-ic', 'جاري التنفيذ...', async () => {
                 var _a, _b, _c, _d, _e, _f, _g;
                 const newInitialCapacity = Number(((_a = document.getElementById('op-ic-val')) === null || _a === void 0 ? void 0 : _a.value) || 0);
                 const diffPaymentReceiptNumber = (_c = (_b = document.getElementById('op-ic-rcpt')) === null || _b === void 0 ? void 0 : _b.value) === null || _c === void 0 ? void 0 : _c.trim();
@@ -25579,7 +25596,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-sc" style="background:${isCurrentlyStopped ? '#16a34a' : '#dc2626'};color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">${isCurrentlyStopped ? 'تأكيد تفعيل الشحن ✓' : 'تأكيد إيقاف الشحن ⚠️'}</button>
                         </div>
                     </div>`;
-            (_7 = document.getElementById('btn-save-sc')) === null || _7 === void 0 ? void 0 : _7.addEventListener('click', () => cmSubmitBtnRun('btn-save-sc', 'جاري التحديث...', async () => {
+            (_8 = document.getElementById('btn-save-sc')) === null || _8 === void 0 ? void 0 : _8.addEventListener('click', () => cmSubmitBtnRun('btn-save-sc', 'جاري التحديث...', async () => {
                 var _a, _b, _c;
                 const reasonId = ((_a = document.getElementById('op-sc-reason')) === null || _a === void 0 ? void 0 : _a.value) || null;
                 const notes = ((_c = (_b = document.getElementById('op-sc-notes')) === null || _b === void 0 ? void 0 : _b.value) === null || _c === void 0 ? void 0 : _c.trim()) || '';
@@ -25605,7 +25622,7 @@ const openCustomerOperationModal = async (action, customer) => {
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
                             ${fieldBox('حالة الاستثناء', `<select id="op-ce-flag" style="${inpStyle}"><option value="true"${isEx ? ' selected' : ''}>مستثنى من رسوم النظافة</option><option value="false"${!isEx ? ' selected' : ''}>غير مستثنى (تطبيق الرسوم)</option></select>`)}
                             ${fieldBox('السبب *', `<select id="op-ce-reason" style="${inpStyle}">${cmOptList(dd.reasons, liveCust.cleaningFeeExceptionReasonId)}</select>`)}
-                            ${fieldBox('قيمة الاستثناء (إن وجدت)', `<input type="number" id="op-ce-val" value="${(_8 = liveCust.cleaningFeeExceptionValue) !== null && _8 !== void 0 ? _8 : ''}" style="${inpStyle}">`)}
+                            ${fieldBox('قيمة الاستثناء (إن وجدت)', `<input type="number" id="op-ce-val" value="${(_9 = liveCust.cleaningFeeExceptionValue) !== null && _9 !== void 0 ? _9 : ''}" style="${inpStyle}">`)}
                             ${fieldBox('ملاحظات', `<input type="text" id="op-ce-notes" value="${cmEscapeHtml(liveCust.notes)}" style="${inpStyle}">`)}
                         </div>
                         <div style="display:flex; justify-content:flex-end; gap:10px;">
@@ -25613,7 +25630,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-ce" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ استثناء النظافة ✓</button>
                         </div>
                     </div>`;
-            (_9 = document.getElementById('btn-save-ce')) === null || _9 === void 0 ? void 0 : _9.addEventListener('click', () => cmSubmitBtnRun('btn-save-ce', 'جاري الحفظ...', async () => {
+            (_10 = document.getElementById('btn-save-ce')) === null || _10 === void 0 ? void 0 : _10.addEventListener('click', () => cmSubmitBtnRun('btn-save-ce', 'جاري الحفظ...', async () => {
                 var _a, _b, _c, _d;
                 const isCleaningFeeException = ((_a = document.getElementById('op-ce-flag')) === null || _a === void 0 ? void 0 : _a.value) === 'true';
                 const reasonId = ((_b = document.getElementById('op-ce-reason')) === null || _b === void 0 ? void 0 : _b.value) || null;
@@ -25643,11 +25660,11 @@ const openCustomerOperationModal = async (action, customer) => {
                         ${fieldBox('نوع المشترك', `<input type="text" value="${cmEscapeHtml(d.customerTypeName || liveCust.customerTypeName)}" readonly style="${inpStyle} background:#eef2f6;">`)}
                         ${fieldBox('النشاط', `<input type="text" value="${cmEscapeHtml(d.activityName || liveCust.activityName)}" readonly style="${inpStyle} background:#eef2f6;">`)}
                         ${fieldBox('وصف المكان', `<input type="text" value="${cmEscapeHtml(d.placeDescriptionName || liveCust.placeDescriptionName)}" readonly style="${inpStyle} background:#eef2f6;">`)}
-                        ${fieldBox('المنطقة / الفئة', `<input type="text" value="${cmEscapeHtml((d.regionName || '-') + ' / ' + ((_10 = d.regionClass) !== null && _10 !== void 0 ? _10 : '-'))}" readonly style="${inpStyle} background:#eef2f6;">`)}
-                        ${fieldBox('اليومية / الفئة', `<input type="text" value="${cmEscapeHtml((d.dailyName || '-') + ' / ' + ((_11 = d.dailyClass) !== null && _11 !== void 0 ? _11 : '-'))}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                        ${fieldBox('المنطقة / الفئة', `<input type="text" value="${cmEscapeHtml((d.regionName || '-') + ' / ' + ((_11 = d.regionClass) !== null && _11 !== void 0 ? _11 : '-'))}" readonly style="${inpStyle} background:#eef2f6;">`)}
+                        ${fieldBox('اليومية / الفئة', `<input type="text" value="${cmEscapeHtml((d.dailyName || '-') + ' / ' + ((_12 = d.dailyClass) !== null && _12 !== void 0 ? _12 : '-'))}" readonly style="${inpStyle} background:#eef2f6;">`)}
                         ${fieldBox('استثناء النظافة', `<input type="text" value="${d.isCleaningFeeException ? 'نعم (مستثنى)' : 'لا (غير مستثنى)'}" readonly style="${inpStyle} background:#eef2f6; font-weight:700;">`)}
-                        ${fieldBox('الحد الأدنى لرسوم النظافة', `<input type="text" value="${(_12 = d.cleaningFeeMin) !== null && _12 !== void 0 ? _12 : 0} ج.م" readonly style="${inpStyle} background:#eef2f6; font-weight:700;">`)}
-                        ${fieldBox('الحد الأقصى لرسوم النظافة', `<input type="text" value="${(_13 = d.cleaningFeeMax) !== null && _13 !== void 0 ? _13 : 0} ج.م" readonly style="${inpStyle} background:#eef2f6; font-weight:700;">`)}
+                        ${fieldBox('الحد الأدنى لرسوم النظافة', `<input type="text" value="${(_13 = d.cleaningFeeMin) !== null && _13 !== void 0 ? _13 : 0} ج.م" readonly style="${inpStyle} background:#eef2f6; font-weight:700;">`)}
+                        ${fieldBox('الحد الأقصى لرسوم النظافة', `<input type="text" value="${(_14 = d.cleaningFeeMax) !== null && _14 !== void 0 ? _14 : 0} ج.م" readonly style="${inpStyle} background:#eef2f6; font-weight:700;">`)}
                     </div>`;
             break;
         }
@@ -25672,7 +25689,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-blk" style="background:${isUnblock ? '#16a34a' : '#dc2626'};color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">${isUnblock ? 'اعتماد الاسترجاع ✓' : 'اعتماد التصفية ✓'}</button>
                         </div>
                     </div>`;
-            (_14 = document.getElementById('btn-save-blk')) === null || _14 === void 0 ? void 0 : _14.addEventListener('click', () => cmSubmitBtnRun('btn-save-blk', 'جاري التنفيذ...', async () => {
+            (_15 = document.getElementById('btn-save-blk')) === null || _15 === void 0 ? void 0 : _15.addEventListener('click', () => cmSubmitBtnRun('btn-save-blk', 'جاري التنفيذ...', async () => {
                 var _a, _b;
                 const reasonId = (_a = document.getElementById('op-blk-reason')) === null || _a === void 0 ? void 0 : _a.value;
                 if (!reasonId) {
@@ -25712,24 +25729,24 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-mv" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 تنفيذ نقل المشترك ✓</button>
                         </div>
                     </div>`;
-            (_15 = document.getElementById('op-mv-sec')) === null || _15 === void 0 ? void 0 : _15.addEventListener('change', async (e) => {
+            (_16 = document.getElementById('op-mv-sec')) === null || _16 === void 0 ? void 0 : _16.addEventListener('change', async (e) => {
                 const list = await cmCascade('publicAdmins', { sectorId: e.target.value });
                 document.getElementById('op-mv-pub').innerHTML = cmOptList(list);
                 document.getElementById('op-mv-sub').innerHTML = cmOptList([]);
             });
-            (_16 = document.getElementById('op-mv-pub')) === null || _16 === void 0 ? void 0 : _16.addEventListener('change', async (e) => {
+            (_17 = document.getElementById('op-mv-pub')) === null || _17 === void 0 ? void 0 : _17.addEventListener('change', async (e) => {
                 const list = await cmCascade('subAdmins', { publicAdministrationId: e.target.value });
                 document.getElementById('op-mv-sub').innerHTML = cmOptList(list);
             });
-            (_17 = document.getElementById('op-mv-sub')) === null || _17 === void 0 ? void 0 : _17.addEventListener('change', async (e) => {
+            (_18 = document.getElementById('op-mv-sub')) === null || _18 === void 0 ? void 0 : _18.addEventListener('change', async (e) => {
                 const list = await cmCascade('regions', { subAdministrationId: e.target.value });
                 document.getElementById('op-mv-reg').innerHTML = cmOptList(list);
             });
-            (_18 = document.getElementById('op-mv-reg')) === null || _18 === void 0 ? void 0 : _18.addEventListener('change', async (e) => {
+            (_19 = document.getElementById('op-mv-reg')) === null || _19 === void 0 ? void 0 : _19.addEventListener('change', async (e) => {
                 const list = await cmCascade('dailys', { regionId: e.target.value });
                 document.getElementById('op-mv-day').innerHTML = cmOptList(list);
             });
-            (_19 = document.getElementById('btn-save-mv')) === null || _19 === void 0 ? void 0 : _19.addEventListener('click', () => cmSubmitBtnRun('btn-save-mv', 'جاري النقل...', async () => {
+            (_20 = document.getElementById('btn-save-mv')) === null || _20 === void 0 ? void 0 : _20.addEventListener('click', () => cmSubmitBtnRun('btn-save-mv', 'جاري النقل...', async () => {
                 var _a, _b, _c, _d, _e, _f, _g, _h, _j;
                 const payload = Object.assign({}, liveCust, {
                     sectorId: (_a = document.getElementById('op-mv-sec')) === null || _a === void 0 ? void 0 : _a.value,
@@ -25772,15 +25789,15 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-no" style="background:#047857;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">✓ اعتماد ونقل الملكية</button>
                         </div>
                     </div>`;
-            (_20 = document.getElementById('op-no-sec')) === null || _20 === void 0 ? void 0 : _20.addEventListener('change', async (e) => {
+            (_21 = document.getElementById('op-no-sec')) === null || _21 === void 0 ? void 0 : _21.addEventListener('change', async (e) => {
                 const list = await cmCascade('publicAdmins', { sectorId: e.target.value });
                 document.getElementById('op-no-pub').innerHTML = cmOptList(list);
             });
-            (_21 = document.getElementById('op-no-pub')) === null || _21 === void 0 ? void 0 : _21.addEventListener('change', async (e) => {
+            (_22 = document.getElementById('op-no-pub')) === null || _22 === void 0 ? void 0 : _22.addEventListener('change', async (e) => {
                 const list = await cmCascade('subAdmins', { publicAdministrationId: e.target.value });
                 document.getElementById('op-no-sub').innerHTML = cmOptList(list);
             });
-            (_22 = document.getElementById('btn-save-no')) === null || _22 === void 0 ? void 0 : _22.addEventListener('click', () => cmSubmitBtnRun('btn-save-no', 'جاري الاعتماد...', async () => {
+            (_23 = document.getElementById('btn-save-no')) === null || _23 === void 0 ? void 0 : _23.addEventListener('click', () => cmSubmitBtnRun('btn-save-no', 'جاري الاعتماد...', async () => {
                 var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q;
                 const newName = (_b = (_a = document.getElementById('op-no-name')) === null || _a === void 0 ? void 0 : _a.value) === null || _b === void 0 ? void 0 : _b.trim();
                 const identityNumber = (_d = (_c = document.getElementById('op-no-nid')) === null || _c === void 0 ? void 0 : _c.value) === null || _d === void 0 ? void 0 : _d.trim();
@@ -25818,7 +25835,7 @@ const openCustomerOperationModal = async (action, customer) => {
             contentEl.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
-                            ${fieldBox('رقم المحضر / البلاغ *', `<input type="text" id="op-sm-report" value="${cmEscapeHtml(((_23 = boot.stolenInfo) === null || _23 === void 0 ? void 0 : _23.reportNumber) || '')}" style="${inpStyle} border:2px solid #dc2626;">`)}
+                            ${fieldBox('رقم المحضر / البلاغ *', `<input type="text" id="op-sm-report" value="${cmEscapeHtml(((_24 = boot.stolenInfo) === null || _24 === void 0 ? void 0 : _24.reportNumber) || '')}" style="${inpStyle} border:2px solid #dc2626;">`)}
                             ${fieldBox('رقم الهاتف', `<input type="text" id="op-sm-phone" value="${cmEscapeHtml(liveCust.phoneNumber)}" style="${inpStyle}">`)}
                             ${fieldBox('القطاع *', `<select id="op-sm-sec" style="${inpStyle}">${cmOptList(dd.sectors, liveCust.sectorId)}</select>`)}
                             ${fieldBox('الإدارة العامة *', `<select id="op-sm-pub" style="${inpStyle}">${cmOptList(dd.pubAdmins, liveCust.publicAdministrationId)}</select>`)}
@@ -25829,7 +25846,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-sm" style="background:#dc2626;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">${isRet ? 'اعتماد استرجاع العداد ✓' : 'تسجيل سرقة العداد ⚠️'}</button>
                         </div>
                     </div>`;
-            (_24 = document.getElementById('btn-save-sm')) === null || _24 === void 0 ? void 0 : _24.addEventListener('click', () => cmSubmitBtnRun('btn-save-sm', 'جاري الحفظ...', async () => {
+            (_25 = document.getElementById('btn-save-sm')) === null || _25 === void 0 ? void 0 : _25.addEventListener('click', () => cmSubmitBtnRun('btn-save-sm', 'جاري الحفظ...', async () => {
                 var _a, _b, _c, _d, _e, _f, _g;
                 const reportNumber = (_b = (_a = document.getElementById('op-sm-report')) === null || _a === void 0 ? void 0 : _a.value) === null || _b === void 0 ? void 0 : _b.trim();
                 if (!reportNumber) {
@@ -25851,12 +25868,12 @@ const openCustomerOperationModal = async (action, customer) => {
                 showToast((res === null || res === void 0 ? void 0 : res.message) || 'تم تحديث حالة السرقة بنجاح ✓', 'success');
                 closeAndRefresh();
             }));
-            (_25 = document.getElementById('op-sm-sec')) === null || _25 === void 0 ? void 0 : _25.addEventListener('change', async (e) => {
+            (_26 = document.getElementById('op-sm-sec')) === null || _26 === void 0 ? void 0 : _26.addEventListener('change', async (e) => {
                 const list = await cmCascade('publicAdmins', { sectorId: e.target.value });
                 document.getElementById('op-sm-pub').innerHTML = cmOptList(list);
                 document.getElementById('op-sm-sub').innerHTML = cmOptList([]);
             });
-            (_26 = document.getElementById('op-sm-pub')) === null || _26 === void 0 ? void 0 : _26.addEventListener('change', async (e) => {
+            (_27 = document.getElementById('op-sm-pub')) === null || _27 === void 0 ? void 0 : _27.addEventListener('change', async (e) => {
                 const list = await cmCascade('subAdmins', { publicAdministrationId: e.target.value });
                 document.getElementById('op-sm-sub').innerHTML = cmOptList(list);
             });
@@ -25904,7 +25921,7 @@ const openCustomerOperationModal = async (action, customer) => {
                 else
                     showToast((res === null || res === void 0 ? void 0 : res.message) || 'تعذر الحذف', 'error');
             }));
-            (_27 = document.getElementById('btn-save-mcr')) === null || _27 === void 0 ? void 0 : _27.addEventListener('click', () => cmSubmitBtnRun('btn-save-mcr', 'جاري الإضافة...', async () => {
+            (_28 = document.getElementById('btn-save-mcr')) === null || _28 === void 0 ? void 0 : _28.addEventListener('click', () => cmSubmitBtnRun('btn-save-mcr', 'جاري الإضافة...', async () => {
                 var _a, _b, _c, _d;
                 const trafficStatusId = (_a = document.getElementById('op-mcr-status')) === null || _a === void 0 ? void 0 : _a.value;
                 const trafficExaminerId = (_b = document.getElementById('op-mcr-exam')) === null || _b === void 0 ? void 0 : _b.value;
@@ -25937,7 +25954,7 @@ const openCustomerOperationModal = async (action, customer) => {
             contentEl.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                            <div style="background:#fef2f2; color:#991b1b; padding:6px 12px; border-radius:6px; font-weight:700;">إجمالي التلاعبات المستحقة: ${Number((_28 = boot.totalAbuse) !== null && _28 !== void 0 ? _28 : 0).toFixed(2)} ج.م</div>
+                            <div style="background:#fef2f2; color:#991b1b; padding:6px 12px; border-radius:6px; font-weight:700;">إجمالي التلاعبات المستحقة: ${Number((_29 = boot.totalAbuse) !== null && _29 !== void 0 ? _29 : 0).toFixed(2)} ج.م</div>
                             <button type="button" id="btn-add-cust-abuse" style="background:#dc2626;color:#fff;padding:8px 16px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">+ إضافة تلاعب للعداد</button>
                         </div>
                         <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
@@ -25958,7 +25975,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             </table>
                         </div>
                     </div>`;
-            (_29 = document.getElementById('btn-add-cust-abuse')) === null || _29 === void 0 ? void 0 : _29.addEventListener('click', () => cmSubmitBtnRun('btn-add-cust-abuse', 'جاري الإضافة...', async () => {
+            (_30 = document.getElementById('btn-add-cust-abuse')) === null || _30 === void 0 ? void 0 : _30.addEventListener('click', () => cmSubmitBtnRun('btn-add-cust-abuse', 'جاري الإضافة...', async () => {
                 const res = await cmPostActionExecute('customer-abuses-add', { customerId: liveCust.id });
                 if (!(res === null || res === void 0 ? void 0 : res.success)) {
                     showToast((res === null || res === void 0 ? void 0 : res.message) || 'تعذر إضافة التلاعب', 'error');
@@ -25976,7 +25993,7 @@ const openCustomerOperationModal = async (action, customer) => {
             contentEl.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                            <div style="font-weight:800; color:#b91c1c;">إجمالي المديونيات المتبقية: ${Number((_30 = boot.totalDebt) !== null && _30 !== void 0 ? _30 : 0).toFixed(2)} ج.م</div>
+                            <div style="font-weight:800; color:#b91c1c;">إجمالي المديونيات المتبقية: ${Number((_31 = boot.totalDebt) !== null && _31 !== void 0 ? _31 : 0).toFixed(2)} ج.م</div>
                             <button type="button" id="btn-op-goto-debts" style="background:#0284c7;color:#fff;padding:7px 14px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">الانتقال لإدارة الديون الكاملة ➔</button>
                         </div>
                         <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
@@ -25998,7 +26015,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             </table>
                         </div>
                     </div>`;
-            (_31 = document.getElementById('btn-op-goto-debts')) === null || _31 === void 0 ? void 0 : _31.addEventListener('click', () => cmNavigateSectionWithCustomer('debts-management', () => {
+            (_32 = document.getElementById('btn-op-goto-debts')) === null || _32 === void 0 ? void 0 : _32.addEventListener('click', () => cmNavigateSectionWithCustomer('debts-management', () => {
                 setTimeout(() => {
                     var _a;
                     const mInp = document.getElementById('debts-filter-meter');
@@ -26015,7 +26032,7 @@ const openCustomerOperationModal = async (action, customer) => {
             const rows = Array.isArray(boot.items) ? boot.items : [];
             contentEl.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:14px;">
-                        <div style="font-weight:800; color:#047857;">إجمالي الدفعات المتاحة: ${Number((_32 = boot.totalCredit) !== null && _32 !== void 0 ? _32 : 0).toFixed(2)} ج.م</div>
+                        <div style="font-weight:800; color:#047857;">إجمالي الدفعات المتاحة: ${Number((_33 = boot.totalCredit) !== null && _33 !== void 0 ? _33 : 0).toFixed(2)} ج.م</div>
                         <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
                             <table style="width:100%; border-collapse:collapse; font-size:0.84rem; text-align:center;">
                                 <thead><tr style="background:#f8fafc; font-weight:800;"><th style="padding:8px;">نوع الدفعة</th><th style="padding:8px;">قيمة التسوية</th><th style="padding:8px;">المتبقي</th><th style="padding:8px;">تاريخ البدء</th><th style="padding:8px;">حذف</th></tr></thead>
@@ -26054,7 +26071,7 @@ const openCustomerOperationModal = async (action, customer) => {
                 else
                     showToast((res === null || res === void 0 ? void 0 : res.message) || 'تعذر الحذف', 'error');
             }));
-            (_33 = document.getElementById('btn-save-cred')) === null || _33 === void 0 ? void 0 : _33.addEventListener('click', () => cmSubmitBtnRun('btn-save-cred', 'جاري الحفظ...', async () => {
+            (_34 = document.getElementById('btn-save-cred')) === null || _34 === void 0 ? void 0 : _34.addEventListener('click', () => cmSubmitBtnRun('btn-save-cred', 'جاري الحفظ...', async () => {
                 var _a, _b, _c;
                 const creditAdjustingTypeId = (_a = document.getElementById('op-cr-type')) === null || _a === void 0 ? void 0 : _a.value;
                 const adjustingAmount = Number(((_b = document.getElementById('op-cr-amt')) === null || _b === void 0 ? void 0 : _b.value) || 0);
@@ -26120,7 +26137,7 @@ const openCustomerOperationModal = async (action, customer) => {
             contentEl.querySelectorAll('.btn-print-cert-pdf').forEach(b => b.addEventListener('click', () => {
                 cmOpenPdfReport('certificate', b.getAttribute('data-cert-id') || '', `&certificateType=${certType}`);
             }));
-            (_34 = document.getElementById('btn-save-cert')) === null || _34 === void 0 ? void 0 : _34.addEventListener('click', () => cmSubmitBtnRun('btn-save-cert', 'جاري الإصدار...', async () => {
+            (_35 = document.getElementById('btn-save-cert')) === null || _35 === void 0 ? void 0 : _35.addEventListener('click', () => cmSubmitBtnRun('btn-save-cert', 'جاري الإصدار...', async () => {
                 var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
                 const receiptNo = (_b = (_a = document.getElementById('op-cert-rcpt')) === null || _a === void 0 ? void 0 : _a.value) === null || _b === void 0 ? void 0 : _b.trim();
                 const paymentDate = (_c = document.getElementById('op-cert-pdate')) === null || _c === void 0 ? void 0 : _c.value;
@@ -26186,7 +26203,7 @@ const openCustomerOperationModal = async (action, customer) => {
             contentEl.querySelectorAll('.btn-print-cody-pdf').forEach(b => b.addEventListener('click', () => {
                 cmOpenPdfReport('cody-template', b.getAttribute('data-cody-id') || '');
             }));
-            (_35 = document.getElementById('btn-save-cody')) === null || _35 === void 0 ? void 0 : _35.addEventListener('click', () => cmSubmitBtnRun('btn-save-cody', 'جاري الحفظ...', async () => {
+            (_36 = document.getElementById('btn-save-cody')) === null || _36 === void 0 ? void 0 : _36.addEventListener('click', () => cmSubmitBtnRun('btn-save-cody', 'جاري الحفظ...', async () => {
                 var _a, _b, _c, _d, _e;
                 const receiptNo = (_b = (_a = document.getElementById('op-cody-rcpt')) === null || _a === void 0 ? void 0 : _a.value) === null || _b === void 0 ? void 0 : _b.trim();
                 const paymentDate = (_c = document.getElementById('op-cody-date')) === null || _c === void 0 ? void 0 : _c.value;
@@ -26221,11 +26238,11 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-acp" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ إذن الغيار ✓</button>
                         </div>
                     </div>`;
-            (_36 = document.getElementById('op-acp-comp')) === null || _36 === void 0 ? void 0 : _36.addEventListener('change', async (e) => {
+            (_37 = document.getElementById('op-acp-comp')) === null || _37 === void 0 ? void 0 : _37.addEventListener('change', async (e) => {
                 const list = await cmCascade('meters', { meterCompanyId: e.target.value });
                 document.getElementById('op-acp-meter').innerHTML = cmOptList(list);
             });
-            (_37 = document.getElementById('btn-save-acp')) === null || _37 === void 0 ? void 0 : _37.addEventListener('click', () => cmSubmitBtnRun('btn-save-acp', 'جاري الحفظ...', async () => {
+            (_38 = document.getElementById('btn-save-acp')) === null || _38 === void 0 ? void 0 : _38.addEventListener('click', () => cmSubmitBtnRun('btn-save-acp', 'جاري الحفظ...', async () => {
                 var _a, _b, _c, _d, _e, _f, _g;
                 const permissionNumber = (_b = (_a = document.getElementById('op-acp-num')) === null || _a === void 0 ? void 0 : _a.value) === null || _b === void 0 ? void 0 : _b.trim();
                 const reasonId = (_c = document.getElementById('op-acp-reason')) === null || _c === void 0 ? void 0 : _c.value;
@@ -26302,7 +26319,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             ${entries.map(([k, v]) => fieldBox(k, `<input type="text" value="${cmEscapeHtml(v)}" readonly style="${inpStyle} background:#f8fafc; font-weight:700;">`)).join('')}
                         </div>
                     </div>`;
-            (_38 = document.getElementById('btn-mr-pdf')) === null || _38 === void 0 ? void 0 : _38.addEventListener('click', async () => {
+            (_39 = document.getElementById('btn-mr-pdf')) === null || _39 === void 0 ? void 0 : _39.addEventListener('click', async () => {
                 const resp = await fetch('http://127.0.0.1:5002/api/customer/report-pdf?type=meter-read-pdf', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -26321,12 +26338,12 @@ const openCustomerOperationModal = async (action, customer) => {
         case 'init-charge-retrieval-no-card': {
             const noCard = action === 'init-charge-retrieval-no-card';
             titleEl.textContent = noCard ? 'استعادة الشحنة المبدئية بدون كارت' : 'استعادة الشحنة المبدئية (بالكارت)';
-            const chkMsg = ((_39 = boot.check) === null || _39 === void 0 ? void 0 : _39.message) || '';
+            const chkMsg = ((_40 = boot.check) === null || _40 === void 0 ? void 0 : _40.message) || '';
             contentEl.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         ${chkMsg ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;padding:10px 14px;border-radius:8px;color:#1e40af;font-weight:700;">ℹ️ ${cmEscapeHtml(chkMsg)}</div>` : ''}
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
-                            ${fieldBox('قيمة الشحنة المبدئية', `<input type="text" value="${Number((_40 = liveCust.initialRechargeAmount) !== null && _40 !== void 0 ? _40 : 0)} ج.م" readonly style="${inpStyle} background:#eef2f6; font-weight:700;">`)}
+                            ${fieldBox('قيمة الشحنة المبدئية', `<input type="text" value="${Number((_41 = liveCust.initialRechargeAmount) !== null && _41 !== void 0 ? _41 : 0)} ج.م" readonly style="${inpStyle} background:#eef2f6; font-weight:700;">`)}
                             ${fieldBox('السبب *', `<select id="op-icr-reason" style="${inpStyle} border:2px solid #0284c7;">${cmOptList(dd.reasons)}</select>`)}
                         </div>
                         <div style="display:flex; justify-content:flex-end; gap:10px;">
@@ -26334,7 +26351,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-icr" style="background:#dc2626;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">${noCard ? 'استعادة الشحنة المبدئية بدون كارت ✓' : '💳 استعادة الشحنة المبدئية وكتابة الكارت ✓'}</button>
                         </div>
                     </div>`;
-            (_41 = document.getElementById('btn-save-icr')) === null || _41 === void 0 ? void 0 : _41.addEventListener('click', () => cmSubmitBtnRun('btn-save-icr', 'جاري التنفيذ...', async () => {
+            (_42 = document.getElementById('btn-save-icr')) === null || _42 === void 0 ? void 0 : _42.addEventListener('click', () => cmSubmitBtnRun('btn-save-icr', 'جاري التنفيذ...', async () => {
                 var _a;
                 const reasonId = (_a = document.getElementById('op-icr-reason')) === null || _a === void 0 ? void 0 : _a.value;
                 if (!reasonId) {
@@ -26365,7 +26382,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-ucm" style="background:#dc2626;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">تأكيد إلغاء تغيير العداد ✓</button>
                         </div>
                     </div>`;
-            (_42 = document.getElementById('btn-save-ucm')) === null || _42 === void 0 ? void 0 : _42.addEventListener('click', () => cmSubmitBtnRun('btn-save-ucm', 'جاري التنفيذ...', async () => {
+            (_43 = document.getElementById('btn-save-ucm')) === null || _43 === void 0 ? void 0 : _43.addEventListener('click', () => cmSubmitBtnRun('btn-save-ucm', 'جاري التنفيذ...', async () => {
                 const res = await cmPostActionExecute(action, { id: liveCust.id, meterNumber: liveCust.meterNumber });
                 if (!(res === null || res === void 0 ? void 0 : res.success)) {
                     showToast((res === null || res === void 0 ? void 0 : res.message) || 'تعذر إلغاء تغيير العداد', 'error');
@@ -26395,7 +26412,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             ${fieldBox('الفني القائم بالتركيب *', `<select id="op-chm-tech" style="${inpStyle}">${cmOptList(dd.technicians)}</select>`)}
                             ${fieldBox('طريقة القدرة التعاقدية *', `<select id="op-chm-capm" style="${inpStyle}">${cmOptList(dd.capacityMethods, liveCust.initialCapacityMethodId)}</select>`)}
                             ${fieldBox('القدرة التعاقدية *', `<input type="number" id="op-chm-cap" value="80" style="${inpStyle}">`)}
-                            ${fieldBox('قيمة الشحنة المبدئية (ج.م)', `<input type="number" id="op-chm-init" value="${Number((_44 = (_43 = ci.initialRechargeAmount) !== null && _43 !== void 0 ? _43 : liveCust.initialRechargeAmount) !== null && _44 !== void 0 ? _44 : 0)}" style="${inpStyle}">`)}
+                            ${fieldBox('قيمة الشحنة المبدئية (ج.م)', `<input type="number" id="op-chm-init" value="${Number((_45 = (_44 = ci.initialRechargeAmount) !== null && _44 !== void 0 ? _44 : liveCust.initialRechargeAmount) !== null && _45 !== void 0 ? _45 : 0)}" style="${inpStyle}">`)}
                             ${fieldBox('مديونية / فروق', `<input type="number" id="op-chm-debt" value="0" style="${inpStyle}">`)}
                         </div>
                         <div style="display:flex; justify-content:flex-end; gap:10px;">
@@ -26410,10 +26427,10 @@ const openCustomerOperationModal = async (action, customer) => {
                 const list = await cmCascade('meters', { meterCompanyId: compId, singleOrTripple: ph });
                 document.getElementById('op-chm-meter').innerHTML = cmOptList(list, liveCust.meterId);
             };
-            (_45 = document.getElementById('op-chm-comp')) === null || _45 === void 0 ? void 0 : _45.addEventListener('change', loadChmMeters);
-            (_46 = document.getElementById('op-chm-phase')) === null || _46 === void 0 ? void 0 : _46.addEventListener('change', loadChmMeters);
+            (_46 = document.getElementById('op-chm-comp')) === null || _46 === void 0 ? void 0 : _46.addEventListener('change', loadChmMeters);
+            (_47 = document.getElementById('op-chm-phase')) === null || _47 === void 0 ? void 0 : _47.addEventListener('change', loadChmMeters);
             loadChmMeters();
-            (_47 = document.getElementById('btn-save-chm')) === null || _47 === void 0 ? void 0 : _47.addEventListener('click', () => cmSubmitBtnRun('btn-save-chm', 'جاري الكتابة على الكارت...', async () => {
+            (_48 = document.getElementById('btn-save-chm')) === null || _48 === void 0 ? void 0 : _48.addEventListener('click', () => cmSubmitBtnRun('btn-save-chm', 'جاري الكتابة على الكارت...', async () => {
                 var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
                 const techcianId = (_a = document.getElementById('op-chm-tech')) === null || _a === void 0 ? void 0 : _a.value;
                 const meterId = (_b = document.getElementById('op-chm-meter')) === null || _b === void 0 ? void 0 : _b.value;
@@ -26448,14 +26465,14 @@ const openCustomerOperationModal = async (action, customer) => {
         }
         case 'transfer-charge': {
             titleEl.textContent = 'سحب وتحويل الشحنة';
-            const chkMsg = ((_48 = boot.check) === null || _48 === void 0 ? void 0 : _48.message) || '';
+            const chkMsg = ((_49 = boot.check) === null || _49 === void 0 ? void 0 : _49.message) || '';
             contentEl.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         ${chkMsg ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;padding:10px;border-radius:8px;color:#1e40af;font-weight:700;">ℹ️ ${cmEscapeHtml(chkMsg)}</div>` : ''}
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
                             ${fieldBox('نوع العملية *', `<select id="op-tc-type" style="${inpStyle}"><option value="1">سحب الشحنة على النظام</option><option value="2">تحويل الشحنة لمشترك آخر</option></select>`)}
-                            ${fieldBox('إجمالي المدفوع (ج.م) *', `<input type="number" id="op-tc-paid" value="${Number((_51 = (_50 = (_49 = boot.check) === null || _49 === void 0 ? void 0 : _49.data) === null || _50 === void 0 ? void 0 : _50.chargeValue) !== null && _51 !== void 0 ? _51 : 0)}" style="${inpStyle}">`)}
-                            ${fieldBox('صافي الشحنة (ج.م) *', `<input type="number" id="op-tc-net" value="${Number((_57 = (_54 = (_53 = (_52 = boot.check) === null || _52 === void 0 ? void 0 : _52.data) === null || _53 === void 0 ? void 0 : _53.netPrice) !== null && _54 !== void 0 ? _54 : (_56 = (_55 = boot.check) === null || _55 === void 0 ? void 0 : _55.data) === null || _56 === void 0 ? void 0 : _56.chargeValue) !== null && _57 !== void 0 ? _57 : 0)}" style="${inpStyle}">`)}
+                            ${fieldBox('إجمالي المدفوع (ج.م) *', `<input type="number" id="op-tc-paid" value="${Number((_52 = (_51 = (_50 = boot.check) === null || _50 === void 0 ? void 0 : _50.data) === null || _51 === void 0 ? void 0 : _51.chargeValue) !== null && _52 !== void 0 ? _52 : 0)}" style="${inpStyle}">`)}
+                            ${fieldBox('صافي الشحنة (ج.م) *', `<input type="number" id="op-tc-net" value="${Number((_58 = (_55 = (_54 = (_53 = boot.check) === null || _53 === void 0 ? void 0 : _53.data) === null || _54 === void 0 ? void 0 : _54.netPrice) !== null && _55 !== void 0 ? _55 : (_57 = (_56 = boot.check) === null || _56 === void 0 ? void 0 : _56.data) === null || _57 === void 0 ? void 0 : _57.chargeValue) !== null && _58 !== void 0 ? _58 : 0)}" style="${inpStyle}">`)}
                             ${fieldBox('رقم الهاتف *', `<input type="text" id="op-tc-phone" value="${cmEscapeHtml(liveCust.phoneNumber)}" style="${inpStyle}">`)}
                             ${fieldBox('الرقم القومي (14 رقم) *', `<input type="text" id="op-tc-nid" maxlength="14" value="${cmEscapeHtml(liveCust.nationalId || liveCust.identityNumber)}" style="${inpStyle}">`)}
                             ${fieldBox('كود / رقم عداد المشترك المحول إليه (عند التحويل)', `<input type="text" id="op-tc-targetq" placeholder="ابحث عن المشترك المستلم..." style="${inpStyle}">`)}
@@ -26465,7 +26482,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-save-tc" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💳 تنفيذ سحب/تحويل الشحنة</button>
                         </div>
                     </div>`;
-            (_58 = document.getElementById('btn-save-tc')) === null || _58 === void 0 ? void 0 : _58.addEventListener('click', () => cmSubmitBtnRun('btn-save-tc', 'جاري التنفيذ...', async () => {
+            (_59 = document.getElementById('btn-save-tc')) === null || _59 === void 0 ? void 0 : _59.addEventListener('click', () => cmSubmitBtnRun('btn-save-tc', 'جاري التنفيذ...', async () => {
                 var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
                 const transferType = Number(((_a = document.getElementById('op-tc-type')) === null || _a === void 0 ? void 0 : _a.value) || 1);
                 let transferCustomerId = '';
@@ -26523,7 +26540,7 @@ const openCustomerOperationModal = async (action, customer) => {
                             <button type="button" id="btn-confirm-delete-cust" style="background:#dc2626;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:800;cursor:pointer;">🗑️ تأكيد حذف المشترك نهائياً</button>
                         </div>
                     </div>`;
-            (_59 = document.getElementById('btn-confirm-delete-cust')) === null || _59 === void 0 ? void 0 : _59.addEventListener('click', () => cmSubmitBtnRun('btn-confirm-delete-cust', 'جاري الحذف...', async () => {
+            (_60 = document.getElementById('btn-confirm-delete-cust')) === null || _60 === void 0 ? void 0 : _60.addEventListener('click', () => cmSubmitBtnRun('btn-confirm-delete-cust', 'جاري الحذف...', async () => {
                 const res = await cmPostActionExecute('delete-customer', { id: liveCust.id });
                 if (!(res === null || res === void 0 ? void 0 : res.success)) {
                     showToast((res === null || res === void 0 ? void 0 : res.message) || 'تعذر حذف المشترك', 'error');

@@ -37632,11 +37632,18 @@ const handlePrintJudicialControlDetails = () => {
                 const instDateVal = cmInputDateVal(liveCust.installationDate);
                 const rawInitSrc = liveCust.initializationDate || liveCust.initDate || liveCust.initialChargeDate || liveCust.meterInitializationDate || (liveCust.hasInitialCharge ? (liveCust.lastReadDate || liveCust.contractDate) : '');
                 const initDateVal = cmInputDateVal(rawInitSrc);
+                const formatIsoToDmyLabel = (iso: string) => {
+                    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                    if (!m) return { dmy: '', hint: '' };
+                    return { dmy: `${m[3]}/${m[2]}/${m[1]}`, hint: `اليوم: ${m[3]} | الشهر: ${m[2]} | السنة: ${m[1]}` };
+                };
+                const initFmt = formatIsoToDmyLabel(initDateVal);
+                const instFmt = formatIsoToDmyLabel(instDateVal);
                 contentEl.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-                            ${fieldBox('تاريخ التركيب *', `<input type="date" id="op-aid-inst" value="${instDateVal}" style="${inpStyle} border:2px solid #0284c7;">`)}
-                            ${fieldBox('تاريخ التهيئة', `<input type="date" id="op-aid-init" value="${initDateVal}" style="${inpStyle}" ${initDateVal ? 'title="تاريخ التهيئة الفعلي من المنظومة"' : ''}>`)}
+                            ${fieldBox('تاريخ التركيب *', `<input type="date" id="op-aid-inst" value="${instDateVal}" style="${inpStyle} border:2px solid #0284c7;"><small id="op-aid-inst-preview" style="display:block;margin-top:4px;color:#0369a1;font-weight:700;">${instFmt.dmy ? `${instFmt.dmy} (${instFmt.hint})` : 'اختر تاريخ التركيب'}</small>`)}
+                            ${fieldBox('تاريخ التهيئة (يوم/شهر/سنة)', `<input type="text" id="op-aid-init-dmy" dir="ltr" value="${initFmt.dmy}" placeholder="DD/MM/YYYY" ${initDateVal ? 'readonly' : ''} style="${inpStyle} text-align:right; font-weight:700; ${initDateVal ? 'background:#eef2f6;' : ''}"><small style="display:block;margin-top:4px;color:#0369a1;font-weight:700;">${initFmt.hint || 'غير محدد'}</small>`)}
                             ${fieldBox('قيمة الشحنة المبدئية', `<input type="number" id="op-aid-amt" value="${Number(liveCust.initialRechargeAmount ?? 0)}" style="${inpStyle}">`)}
                         </div>
                         <div style="display:flex; justify-content:flex-end; gap:10px;">
@@ -37644,10 +37651,17 @@ const handlePrintJudicialControlDetails = () => {
                             <button type="button" id="btn-save-aid" style="background:#0284c7;color:#fff;padding:9px 24px;border:none;border-radius:6px;font-weight:700;cursor:pointer;">💾 حفظ تاريخ التركيب ✓</button>
                         </div>
                     </div>`;
+                document.getElementById('op-aid-inst')?.addEventListener('change', (ev) => {
+                    const v = (ev.target as HTMLInputElement)?.value || '';
+                    const pv = document.getElementById('op-aid-inst-preview');
+                    const f = formatIsoToDmyLabel(v);
+                    if (pv) pv.textContent = f.dmy ? `${f.dmy} (${f.hint})` : 'اختر تاريخ التركيب';
+                });
                 document.getElementById('btn-save-aid')?.addEventListener('click', () => cmSubmitBtnRun('btn-save-aid', 'جاري الحفظ...', async () => {
                     const installationDate = (document.getElementById('op-aid-inst') as HTMLInputElement)?.value;
                     if (!installationDate) { showToast('يرجى إدخال تاريخ التركيب', 'warning'); return; }
-                    const initializationDate = (document.getElementById('op-aid-init') as HTMLInputElement)?.value || initDateVal || liveCust.initializationDate || null;
+                    const initDmyInput = (document.getElementById('op-aid-init-dmy') as HTMLInputElement)?.value?.trim() || '';
+                    const initializationDate = initDateVal || cmInputDateVal(initDmyInput) || liveCust.initializationDate || null;
                     const initialRechargeAmount = Number((document.getElementById('op-aid-amt') as HTMLInputElement)?.value || 0);
                     const res = await cmPostActionExecute('add-installation-date', Object.assign({}, liveCust, { installationDate, initializationDate, initialRechargeAmount }));
                     if (!res?.success) { showToast(res?.message || 'تعذر حفظ تاريخ التركيب', 'error'); return; }
