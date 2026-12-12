@@ -332,7 +332,55 @@ let state = {
             'cm_add_customer_btn': { name: 'زر "إضافة مشترك" (إدارة المشتركين)', roles: ['admin', 'supervisor'] },
             'cm_add_project_btn': { name: 'زر "إضافة مشروع" (إدارة المشتركين)', roles: ['admin', 'supervisor'] },
             'cm_add_assay_btn': { name: 'زر "إضافة مقايسة" (إدارة المشتركين)', roles: ['admin', 'supervisor', 'معاينات'] },
-            'cm_delete_customer_btn': { name: 'زر "حذف المشترك" من أدوات الترس (إدارة المشتركين)', roles: ['admin'] },
+            'cm_gear_menu_btn': { name: 'أدوات الترس: زر قائمة "إجراءات المشترك" بالكامل (إدارة المشتركين)', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_edit_main_data': { name: 'أدوات الترس: تعديل البيانات الأساسية', roles: ['admin', 'supervisor'] },
+            'cm_gear_cancel_charge_card': { name: 'أدوات الترس: الغاء الشحنة (بكارت)', roles: ['admin', 'supervisor'] },
+            'cm_gear_cancel_charge_nocard': { name: 'أدوات الترس: الغاء الشحنة بدون كارت', roles: ['admin', 'supervisor'] },
+            'cm_gear_transfer_charge': { name: 'أدوات الترس: سحب و تحويل الشحنة', roles: ['admin', 'supervisor'] },
+            'cm_gear_update_subscription_duration': { name: 'أدوات الترس: تعديل فترة الاشتراك', roles: ['admin', 'supervisor'] },
+            'cm_gear_init_charge_retrieval': { name: 'أدوات الترس: استعادة الشحنة المبدئية', roles: ['admin', 'supervisor'] },
+            'cm_gear_init_charge_retrieval_no_card': { name: 'أدوات الترس: استعادة الشحنة المبدئية بدون كارت', roles: ['admin', 'supervisor'] },
+            'cm_gear_change_meter_number': { name: 'أدوات الترس: تغيير رقم العداد', roles: ['admin', 'supervisor'] },
+            'cm_gear_add_installation_date': { name: 'أدوات الترس: اضافة تاريخ التركيب', roles: ['admin', 'supervisor'] },
+            'cm_gear_change_init_charge': { name: 'أدوات الترس: تغيير قيمة الشحنة المبدئية', roles: ['admin', 'supervisor'] },
+            'cm_gear_customer_debts': { name: 'أدوات الترس: ديون', roles: ['admin', 'supervisor', 'user'] },
+            'cm_gear_credits': { name: 'أدوات الترس: دفعات', roles: ['admin', 'supervisor', 'user'] },
+            'cm_gear_activate_charge': { name: 'أدوات الترس: تفعيل الشحن', roles: ['admin', 'supervisor'] },
+            'cm_gear_stop_charge': { name: 'أدوات الترس: ايقاف الشحن', roles: ['admin', 'supervisor'] },
+            'cm_gear_cleaning_exception': { name: 'أدوات الترس: إستثناء من رسوم النظافة', roles: ['admin', 'supervisor'] },
+            'cm_gear_cleaning_fee_details': { name: 'أدوات الترس: تفاصيل رسوم النظافة', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'cm_gear_replace_card_charge': { name: 'أدوات الترس: كارت بديل بشحن', roles: ['admin', 'supervisor'] },
+            'cm_gear_replace_card_no_charge': { name: 'أدوات الترس: كارت بديل بدون شحن', roles: ['admin', 'supervisor'] },
+            'cm_gear_issue_initial_card': { name: 'أدوات الترس: كارت الشحنة المبدئية (اصدار كارت المشترك)', roles: ['admin', 'supervisor', 'user'] },
+            'cm_gear_print_contract': { name: 'أدوات الترس: ايصال التعاقد (طباعة العقد)', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'cm_gear_print_init_charge_receipt': { name: 'أدوات الترس: ايصال الشحنة المبدائية', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'cm_gear_print_exchange_order': { name: 'أدوات الترس: اذونات الصرف', roles: ['admin', 'supervisor', 'user'] },
+            'cm_gear_print_meter_permission': { name: 'أدوات الترس: طباعة اذن الغيار', roles: ['admin', 'supervisor', 'user', 'معاينات'] },
+            'cm_gear_change_meter': { name: 'أدوات الترس: تغيير عداد', roles: ['admin', 'supervisor'] },
+            'cm_gear_undo_change_meter': { name: 'أدوات الترس: إلغاء تغيير عداد', roles: ['admin', 'supervisor'] },
+            'cm_gear_undo_change_meter_no_card': { name: 'أدوات الترس: إلغاء تغيير عداد بدون كارت', roles: ['admin', 'supervisor'] },
+            'cm_gear_update_activity': { name: 'أدوات الترس: تعديل النشاط', roles: ['admin', 'supervisor'] },
+            'cm_gear_cody_template': { name: 'أدوات الترس: نموذج بيانات عداد كودي مؤقت', roles: ['admin', 'supervisor', 'user'] },
+            'cm_gear_update_meter_sequence': { name: 'أدوات الترس: تحديث مسلسل عداد', roles: ['admin', 'supervisor'] },
+            'cm_gear_stolen_meter': { name: 'أدوات الترس: عداد مسروق', roles: ['admin', 'supervisor'] },
+            'cm_gear_return_stolen_meter': { name: 'أدوات الترس: استرجاع عداد مسروق', roles: ['admin', 'supervisor'] },
+            'cm_gear_move_customer': { name: 'أدوات الترس: نقل المشترك', roles: ['admin', 'supervisor'] },
+            'cm_gear_meter_check_result': { name: 'أدوات الترس: تسجيل نتيجة المرور', roles: ['admin', 'supervisor', 'معاينات'] },
+            'cm_gear_customer_abuses': { name: 'أدوات الترس: تلاعبات', roles: ['admin', 'supervisor'] },
+            'cm_gear_customer_liquidation': { name: 'أدوات الترس: تصفية', roles: ['admin'] },
+            'cm_gear_account_statement': { name: 'أدوات الترس: كشف حساب', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'cm_gear_assignment': { name: 'أدوات الترس: تنازل', roles: ['admin', 'supervisor'] },
+            'cm_gear_admin_cert': { name: 'أدوات الترس: شهادة إدارية', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'cm_gear_consumption_cert': { name: 'أدوات الترس: شهادة إستهلاك', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'cm_gear_recovery': { name: 'أدوات الترس: استرجاع', roles: ['admin', 'supervisor'] },
+            'cm_gear_edit_change_permission': { name: 'أدوات الترس: تعديل اذونات الغيار', roles: ['admin', 'supervisor'] },
+            'cm_gear_add_change_permission': { name: 'أدوات الترس: اذن غيار لعداد جديد', roles: ['admin', 'supervisor'] },
+            'cm_gear_print_last_charge_receipt': { name: 'أدوات الترس: اخر ايصال الشحن', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'cm_gear_print_thermal_receipt': { name: 'أدوات الترس: اخر ايصال شحن حراري', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'cm_gear_increase_capacity': { name: 'أدوات الترس: زيادة القدرة التعاقدية', roles: ['admin', 'supervisor'] },
+            'cm_gear_meter_read': { name: 'أدوات الترس: قراءات عداد', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_meter_movements': { name: 'أدوات الترس: حركات عداد', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'cm_delete_customer_btn': { name: 'أدوات الترس: زر "حذف المشترك" (إدارة المشتركين)', roles: ['admin'] },
             'ur_view_pdf_btn': { name: 'زر "عرض / معاينة PDF" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
             'ur_download_pdf_btn': { name: 'زر "تحميل PDF" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
             'ur_export_excel_btn': { name: 'زر "تصدير Excel" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
@@ -19167,6 +19215,54 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'buttonPermissions', key: 'cm_add_customer_btn' },
     { cat: 'buttonPermissions', key: 'cm_add_project_btn' },
     { cat: 'buttonPermissions', key: 'cm_add_assay_btn' },
+    { cat: 'buttonPermissions', key: 'cm_gear_menu_btn' },
+    { cat: 'buttonPermissions', key: 'cm_gear_edit_main_data' },
+    { cat: 'buttonPermissions', key: 'cm_gear_cancel_charge_card' },
+    { cat: 'buttonPermissions', key: 'cm_gear_cancel_charge_nocard' },
+    { cat: 'buttonPermissions', key: 'cm_gear_transfer_charge' },
+    { cat: 'buttonPermissions', key: 'cm_gear_update_subscription_duration' },
+    { cat: 'buttonPermissions', key: 'cm_gear_init_charge_retrieval' },
+    { cat: 'buttonPermissions', key: 'cm_gear_init_charge_retrieval_no_card' },
+    { cat: 'buttonPermissions', key: 'cm_gear_change_meter_number' },
+    { cat: 'buttonPermissions', key: 'cm_gear_add_installation_date' },
+    { cat: 'buttonPermissions', key: 'cm_gear_change_init_charge' },
+    { cat: 'buttonPermissions', key: 'cm_gear_customer_debts' },
+    { cat: 'buttonPermissions', key: 'cm_gear_credits' },
+    { cat: 'buttonPermissions', key: 'cm_gear_activate_charge' },
+    { cat: 'buttonPermissions', key: 'cm_gear_stop_charge' },
+    { cat: 'buttonPermissions', key: 'cm_gear_cleaning_exception' },
+    { cat: 'buttonPermissions', key: 'cm_gear_cleaning_fee_details' },
+    { cat: 'buttonPermissions', key: 'cm_gear_replace_card_charge' },
+    { cat: 'buttonPermissions', key: 'cm_gear_replace_card_no_charge' },
+    { cat: 'buttonPermissions', key: 'cm_gear_issue_initial_card' },
+    { cat: 'buttonPermissions', key: 'cm_gear_print_contract' },
+    { cat: 'buttonPermissions', key: 'cm_gear_print_init_charge_receipt' },
+    { cat: 'buttonPermissions', key: 'cm_gear_print_exchange_order' },
+    { cat: 'buttonPermissions', key: 'cm_gear_print_meter_permission' },
+    { cat: 'buttonPermissions', key: 'cm_gear_change_meter' },
+    { cat: 'buttonPermissions', key: 'cm_gear_undo_change_meter' },
+    { cat: 'buttonPermissions', key: 'cm_gear_undo_change_meter_no_card' },
+    { cat: 'buttonPermissions', key: 'cm_gear_update_activity' },
+    { cat: 'buttonPermissions', key: 'cm_gear_cody_template' },
+    { cat: 'buttonPermissions', key: 'cm_gear_update_meter_sequence' },
+    { cat: 'buttonPermissions', key: 'cm_gear_stolen_meter' },
+    { cat: 'buttonPermissions', key: 'cm_gear_return_stolen_meter' },
+    { cat: 'buttonPermissions', key: 'cm_gear_move_customer' },
+    { cat: 'buttonPermissions', key: 'cm_gear_meter_check_result' },
+    { cat: 'buttonPermissions', key: 'cm_gear_customer_abuses' },
+    { cat: 'buttonPermissions', key: 'cm_gear_customer_liquidation' },
+    { cat: 'buttonPermissions', key: 'cm_gear_account_statement' },
+    { cat: 'buttonPermissions', key: 'cm_gear_assignment' },
+    { cat: 'buttonPermissions', key: 'cm_gear_admin_cert' },
+    { cat: 'buttonPermissions', key: 'cm_gear_consumption_cert' },
+    { cat: 'buttonPermissions', key: 'cm_gear_recovery' },
+    { cat: 'buttonPermissions', key: 'cm_gear_edit_change_permission' },
+    { cat: 'buttonPermissions', key: 'cm_gear_add_change_permission' },
+    { cat: 'buttonPermissions', key: 'cm_gear_print_last_charge_receipt' },
+    { cat: 'buttonPermissions', key: 'cm_gear_print_thermal_receipt' },
+    { cat: 'buttonPermissions', key: 'cm_gear_increase_capacity' },
+    { cat: 'buttonPermissions', key: 'cm_gear_meter_read' },
+    { cat: 'buttonPermissions', key: 'cm_gear_meter_movements' },
     { cat: 'buttonPermissions', key: 'cm_delete_customer_btn' },
     { cat: 'buttonPermissions', key: 'ur_view_pdf_btn' },
     { cat: 'buttonPermissions', key: 'ur_download_pdf_btn' },
@@ -19186,6 +19282,7 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'reportPermissions', key: 'ur_cat_customers' }
 ];
 const renderPerUserPermissionsSection = () => {
+    var _a, _b;
     const userSelect = document.getElementById('perm-user-select');
     const container = document.getElementById('user-direct-permissions-container');
     const badge = document.getElementById('perm-user-role-badge');
@@ -19241,7 +19338,7 @@ const renderPerUserPermissionsSection = () => {
             activeUser[fields.deny].push(permKey);
     };
     const commitUserPerms = () => {
-        var _a;
+        var _a, _b, _c;
         const liu = loggedInUser;
         if (liu && ((liu.id !== undefined && liu.id === activeUser.id) || liu.username === activeUser.username)) {
             Object.assign(loggedInUser, {
@@ -19259,11 +19356,39 @@ const renderPerUserPermissionsSection = () => {
         updateUI();
         if ((_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))
             renderDashboard();
+        try {
+            (_c = (_b = window).__refreshCustomerManagementTable) === null || _c === void 0 ? void 0 : _c.call(_b);
+        }
+        catch (_) { }
     };
     const newKeySet = new Set(NEW_CARD_AND_BUTTON_KEYS.map(x => `${x.cat}:${x.key}`));
+    const isGearPermKey = (k) => k === 'cm_delete_customer_btn' || k.startsWith('cm_gear_');
+    const renderUserPermsGrid = (cat, entries) => `
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:8px; padding:12px;">
+                ${entries.map(([key, val]) => {
+        const checked = resolveUserPermissionFor(activeUser, cat, key, cat === 'dashboardPermissions' || cat === 'reportPermissions');
+        const fields = USER_PERM_FIELDS[cat];
+        const isAllow = Array.isArray(activeUser[fields.allow]) && activeUser[fields.allow].includes(key);
+        const isDeny = Array.isArray(activeUser[fields.deny]) && activeUser[fields.deny].includes(key);
+        const isNew = newKeySet.has(`${cat}:${key}`);
+        const tag = isAllow
+            ? '<span style="font-size:0.72rem;background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:10px;font-weight:700;">ممنوح فردياً</span>'
+            : (isDeny ? '<span style="font-size:0.72rem;background:#fee2e2;color:#b91c1c;padding:1px 6px;border-radius:10px;font-weight:700;">محظور فردياً</span>' : '');
+        const newTag = isNew ? '<span style="font-size:0.7rem;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:10px;font-weight:700;">جديد</span>' : '';
+        return `
+                        <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; cursor:${isTargetAdmin ? 'not-allowed' : 'pointer'}; background:#f8fafc;">
+                            <span style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:0.86rem; font-weight:600; color:#1e293b;">
+                                <input type="checkbox" class="cb-user-direct-perm" data-cat="${cat}" data-key="${key}" ${checked ? 'checked' : ''} ${isTargetAdmin ? 'disabled' : ''} style="width:17px; height:17px; accent-color:#1e40af;">
+                                <span>${(val === null || val === void 0 ? void 0 : val.name) || key}</span>
+                                ${newTag}
+                            </span>
+                            ${tag}
+                        </label>
+                    `;
+    }).join('')}
+            </div>`;
     container.innerHTML = cats.map(({ cat, title }) => {
         const dict = state.settings[cat] || {};
-        const fields = USER_PERM_FIELDS[cat];
         const entries = Object.entries(dict).filter(([k, v]) => {
             if (!q)
                 return true;
@@ -19271,31 +19396,32 @@ const renderPerUserPermissionsSection = () => {
         });
         if (entries.length === 0)
             return '';
+        if (cat === 'buttonPermissions') {
+            const generalEntries = entries.filter(([k]) => !isGearPermKey(k));
+            const gearEntries = entries.filter(([k]) => isGearPermKey(k));
+            return `
+                    ${generalEntries.length ? `
+                    <div style="margin-bottom:1.25rem; border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; background:#fff;">
+                        <div style="background:#f1f5f9; padding:10px 14px; font-weight:800; color:#0f172a; border-bottom:1px solid #cbd5e1;">${title} (${generalEntries.length})</div>
+                        ${renderUserPermsGrid(cat, generalEntries)}
+                    </div>` : ''}
+                    ${gearEntries.length ? `
+                    <div style="margin-bottom:1.25rem; border:1px solid #93c5fd; border-radius:10px; overflow:hidden; background:#fff;">
+                        <div style="background:linear-gradient(135deg,#eff6ff 0%,#dbeafe 100%); padding:10px 14px; font-weight:800; color:#1e3a8a; border-bottom:1px solid #93c5fd; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                            <span>⚙️ صلاحيات قائمة الترس — عامود إجراءات إدارة المشتركين (${gearEntries.length})</span>
+                            ${!isTargetAdmin ? `<span style="display:inline-flex; gap:6px;">
+                                <button type="button" class="btn-perm-user-gear-all" style="padding:3px 10px;font-size:0.76rem;font-weight:700;border:none;border-radius:6px;background:#1d4ed8;color:#fff;cursor:pointer;">✓ منح كل الترس</button>
+                                <button type="button" class="btn-perm-user-gear-none" style="padding:3px 10px;font-size:0.76rem;font-weight:700;border:none;border-radius:6px;background:#dc2626;color:#fff;cursor:pointer;">✕ إخفاء كل الترس</button>
+                            </span>` : ''}
+                        </div>
+                        ${renderUserPermsGrid(cat, gearEntries)}
+                    </div>` : ''}
+                `;
+        }
         return `
                 <div style="margin-bottom:1.25rem; border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; background:#fff;">
                     <div style="background:#f1f5f9; padding:10px 14px; font-weight:800; color:#0f172a; border-bottom:1px solid #cbd5e1;">${title} (${entries.length})</div>
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:8px; padding:12px;">
-                        ${entries.map(([key, val]) => {
-            const checked = resolveUserPermissionFor(activeUser, cat, key, cat === 'dashboardPermissions' || cat === 'reportPermissions');
-            const isAllow = Array.isArray(activeUser[fields.allow]) && activeUser[fields.allow].includes(key);
-            const isDeny = Array.isArray(activeUser[fields.deny]) && activeUser[fields.deny].includes(key);
-            const isNew = newKeySet.has(`${cat}:${key}`);
-            const tag = isAllow
-                ? '<span style="font-size:0.72rem;background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:10px;font-weight:700;">ممنوح فردياً</span>'
-                : (isDeny ? '<span style="font-size:0.72rem;background:#fee2e2;color:#b91c1c;padding:1px 6px;border-radius:10px;font-weight:700;">محظور فردياً</span>' : '');
-            const newTag = isNew ? '<span style="font-size:0.7rem;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:10px;font-weight:700;">جديد</span>' : '';
-            return `
-                                <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; cursor:${isTargetAdmin ? 'not-allowed' : 'pointer'}; background:#f8fafc;">
-                                    <span style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:0.86rem; font-weight:600; color:#1e293b;">
-                                        <input type="checkbox" class="cb-user-direct-perm" data-cat="${cat}" data-key="${key}" ${checked ? 'checked' : ''} ${isTargetAdmin ? 'disabled' : ''} style="width:17px; height:17px; accent-color:#1e40af;">
-                                        <span>${(val === null || val === void 0 ? void 0 : val.name) || key}</span>
-                                        ${newTag}
-                                    </span>
-                                    ${tag}
-                                </label>
-                            `;
-        }).join('')}
-                    </div>
+                    ${renderUserPermsGrid(cat, entries)}
                 </div>
             `;
     }).join('');
@@ -19316,6 +19442,22 @@ const renderPerUserPermissionsSection = () => {
             renderPerUserPermissionsSection();
             showToast(`تم تحديث صلاحية "${activeUser.fullName}" بنجاح.`);
         });
+    });
+    (_a = container.querySelector('.btn-perm-user-gear-all')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => {
+        if (isTargetAdmin)
+            return;
+        Object.keys(state.settings.buttonPermissions || {}).filter(isGearPermKey).forEach(k => syncUserOverride('buttonPermissions', k, true));
+        commitUserPerms();
+        renderPerUserPermissionsSection();
+        showToast(`تم منح جميع صلاحيات قائمة الترس للمستخدم "${activeUser.fullName}".`);
+    });
+    (_b = container.querySelector('.btn-perm-user-gear-none')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => {
+        if (isTargetAdmin)
+            return;
+        Object.keys(state.settings.buttonPermissions || {}).filter(isGearPermKey).forEach(k => syncUserOverride('buttonPermissions', k, false));
+        commitUserPerms();
+        renderPerUserPermissionsSection();
+        showToast(`تم إخفاء جميع صلاحيات قائمة الترس عن المستخدم "${activeUser.fullName}".`);
     });
     const grantAllBtn = document.getElementById('btn-perm-user-grant-all');
     const grantNewBtn = document.getElementById('btn-perm-user-grant-new');
@@ -25957,7 +26099,15 @@ const buildCustomerGearMenuItems = (cust) => {
     const icAlert = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
     const icTrash = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>';
     const isAdminUser = Boolean(loggedInUser && (loggedInUser.role === 'admin' || loggedInUser.username === 'admin' || loggedInUser.username === 'المدير'));
-    // Exact 47 Primary App Gear Menu Items (yp slots 6..52) + Admin-only Delete
+    const getGearPermKey = (action) => action === 'delete-customer'
+        ? 'cm_delete_customer_btn'
+        : `cm_gear_${String(action || '').replace(/-/g, '_')}`;
+    const canUseGearAction = (action) => {
+        if (isSystemAdmin())
+            return true;
+        return hasButtonPermission(getGearPermKey(action));
+    };
+    // Exact 47 Primary App Gear Menu Items (yp slots 6..52) + Delete, filtered by buttonPermissions
     const items = [
         { action: 'edit-main-data', label: 'تعديل البيانات الأساسية', visible: true, icon: icEdit },
         { action: 'cancel-charge-card', label: 'الغاء الشحنة', visible: isActive && !isStolen && !isStopCharge && hasCharge, disabled: monDisabled, icon: icCard },
@@ -26010,7 +26160,7 @@ const buildCustomerGearMenuItems = (cust) => {
     if (isAdminUser || hasButtonPermission('cm_delete_customer_btn')) {
         items.push({ action: 'delete-customer', label: 'حذف المشترك (أدمن)', visible: true, danger: true, icon: icTrash });
     }
-    return items;
+    return items.filter(it => canUseGearAction(it.action));
 };
 const renderCustomersTable = () => {
     const tbody = document.getElementById('cm-table-tbody');
@@ -26051,7 +26201,9 @@ const renderCustomersTable = () => {
         const region = cust.regionName || cust.region || '-';
         const rawStatus = cust.statusCode !== undefined ? cust.statusCode : ((_a = cust.status) !== null && _a !== void 0 ? _a : 'مركب');
         const stInfo = getCustomerStatusLabel(rawStatus, cust.installationDate);
-        const gearItems = buildCustomerGearMenuItems(cust);
+        const showGearMenu = isSystemAdmin() || hasButtonPermission('cm_gear_menu_btn');
+        const showChargeBtn = isSystemAdmin() || hasButtonPermission('charging_card_access');
+        const gearItems = showGearMenu ? buildCustomerGearMenuItems(cust) : [];
         const gearItemsHtml = gearItems.map(gi => `
                 <a href="#" class="cm-act-item${gi.visible ? '' : ' cm-act-hidden-by-state'}" data-action="${gi.action}" data-cust-idx="${idx}" data-visible="${gi.visible ? '1' : '0'}" data-disabled="${gi.disabled ? '1' : '0'}" style="display:${gi.visible ? 'flex' : 'none'};${gi.disabled ? 'opacity:0.55;' : ''}">
                     ${gi.icon}
@@ -26076,21 +26228,21 @@ const renderCustomersTable = () => {
                     </td>
                     <td style="padding: 10px; text-align: center; white-space: nowrap;">
                         <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: center; position: relative;">
-                            <div class="dropdown-wrapper" style="position: relative; display: inline-block; overflow: visible;">
-                                <button type="button" class="cm-actions-menu-btn" data-cust-idx="${idx}" title="خيارات وإجراءات المشترك (47 إجراء)" style="background: #0284c7; color: #ffffff; border: none; width: 34px; height: 34px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 4px rgba(2,132,199,0.2);">
+                            ${(showGearMenu && gearItems.length > 0) ? `<div class="dropdown-wrapper" style="position: relative; display: inline-block; overflow: visible;">
+                                <button type="button" class="cm-actions-menu-btn" data-cust-idx="${idx}" title="خيارات وإجراءات المشترك (${gearItems.length} إجراء متاح)" style="background: #0284c7; color: #ffffff; border: none; width: 34px; height: 34px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 4px rgba(2,132,199,0.2);">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                                 </button>
                                 <div class="cm-actions-popup" id="cm-actions-popup-${idx}" style="display: none; position: absolute; left: 0; top: 100%; width: 260px; max-height: 410px; overflow-y: auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 12px 28px -5px rgba(0,0,0,0.22); z-index: 999999; text-align: right; padding: 0 0 4px 0; direction: rtl;">
                                     <div style="position:sticky; top:0; background:#f8fafc; padding:6px 8px; border-bottom:1px solid #e2e8f0; z-index:2; display:flex; gap:4px; align-items:center;" onclick="event.stopPropagation()">
                                         <input type="text" class="cm-act-search-input" placeholder="ابحث في الإجراءات..." style="flex:1; padding:4px 8px; font-size:0.78rem; border:1px solid #cbd5e1; border-radius:4px; min-width:0;">
-                                        <button type="button" class="cm-act-toggle-all" data-showing-all="0" title="عرض جميع الـ 47 إجراءً أو المتاح لحالة المشترك فقط" style="padding:4px 7px; font-size:0.72rem; font-weight:700; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; border-radius:4px; cursor:pointer; white-space:nowrap;">الكل</button>
+                                        <button type="button" class="cm-act-toggle-all" data-showing-all="0" title="عرض جميع الإجراءات المتاحة لصلاحياتك أو المتاح لحالة المشترك فقط" style="padding:4px 7px; font-size:0.72rem; font-weight:700; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; border-radius:4px; cursor:pointer; white-space:nowrap;">الكل</button>
                                     </div>
                                     ${gearItemsHtml}
                                 </div>
-                            </div>
-                            <button type="button" class="btn btn-sm cm-charge-btn" data-cust-idx="${idx}" title="شحن كارت العداد" style="background: #14b8a6; color: #ffffff; padding: 6px 14px; font-size: 0.85rem; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 4px rgba(20,184,166,0.25);">
+                            </div>` : ''}
+                            ${showChargeBtn ? `<button type="button" class="btn btn-sm cm-charge-btn" data-cust-idx="${idx}" title="شحن كارت العداد" style="background: #14b8a6; color: #ffffff; padding: 6px 14px; font-size: 0.85rem; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 4px rgba(20,184,166,0.25);">
                                 <span>شحن</span>
-                            </button>
+                            </button>` : ''}
                         </div>
                     </td>
                 </tr>
@@ -26202,6 +26354,11 @@ const renderCustomersTable = () => {
             document.querySelectorAll('.cm-actions-popup').forEach(p => p.style.display = 'none');
             if (!customer || !action)
                 return;
+            const actPermKey = action === 'delete-customer' ? 'cm_delete_customer_btn' : `cm_gear_${action.replace(/-/g, '_')}`;
+            if (!isSystemAdmin() && (!hasButtonPermission('cm_gear_menu_btn') || !hasButtonPermission(actPermKey))) {
+                showToast('ليس لديك صلاحية تنفيذ هذا الإجراء من قائمة الترس.', 'warning');
+                return;
+            }
             if (item.getAttribute('data-disabled') === '1') {
                 showToast('صلاحية المتابعة تمنع تنفيذ هذا الإجراء لهذا المشترك حالياً.', 'warning');
                 return;
@@ -26273,6 +26430,13 @@ const renderCustomersTable = () => {
         document.querySelectorAll('.cm-actions-popup').forEach(p => p.style.display = 'none');
     }, { once: true });
     renderPaginatorPageButtons(totalPages);
+};
+window.__refreshCustomerManagementTable = () => {
+    try {
+        if (document.getElementById('cm-table-tbody'))
+            renderCustomersTable();
+    }
+    catch (_) { }
 };
 const renderPaginatorPageButtons = (totalPages) => {
     const container = document.getElementById('cm-page-numbers');
@@ -42795,32 +42959,63 @@ const renderButtonPermissionsSection = () => {
     container.innerHTML = ''; // Clear previous content
     const roles = state.settings.roles;
     const permissions = state.settings.buttonPermissions;
+    const isGearPerm = (k) => k === 'cm_delete_customer_btn' || k.startsWith('cm_gear_');
+    const filterWrap = document.createElement('div');
+    filterWrap.style.cssText = 'margin-bottom:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;';
+    filterWrap.innerHTML = `<input type="text" id="btn-perm-role-search" placeholder="🔍 ابحث في صلاحيات الأزرار أو قائمة الترس..." style="flex:1; min-width:240px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem;">`;
+    container.appendChild(filterWrap);
     const table = document.createElement('table');
     table.className = 'permissions-table';
-    // Header Row
     const thead = document.createElement('thead');
     let headerRow = '<tr><th>الصلاحية</th>';
-    roles.forEach(role => {
-        headerRow += `<th>${role.name}</th>`;
-    });
+    roles.forEach(role => { headerRow += `<th>${role.name}</th>`; });
     headerRow += '</tr>';
     thead.innerHTML = headerRow;
     table.appendChild(thead);
-    // Body Rows
     const tbody = document.createElement('tbody');
-    Object.keys(permissions).forEach(permissionKey => {
-        const permission = permissions[permissionKey];
-        let bodyRow = `<tr><td>${permission.name}</td>`;
-        roles.forEach(role => {
-            const isChecked = permission.roles.includes(role.key);
-            const isDisabled = role.key === 'admin'; // Admin role is always checked and disabled
-            bodyRow += `<td><label class="switch"><input type="checkbox" data-type="button" data-role="${role.key}" data-permission="${permissionKey}" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''}><span class="slider round"></span></label></td>`;
+    const allKeys = Object.keys(permissions);
+    const generalKeys = allKeys.filter(k => !isGearPerm(k));
+    const gearKeys = allKeys.filter(k => isGearPerm(k));
+    const appendGroup = (groupTitle, keys, bgColor) => {
+        if (keys.length === 0)
+            return;
+        const grpTr = document.createElement('tr');
+        grpTr.className = 'perm-btn-group-row';
+        grpTr.innerHTML = `<th colspan="${roles.length + 1}" style="background:${bgColor}; text-align:right; padding:10px 14px; font-weight:800; color:#0f172a;">${groupTitle} (${keys.length})</th>`;
+        tbody.appendChild(grpTr);
+        keys.forEach(permissionKey => {
+            const permission = permissions[permissionKey];
+            if (!permission)
+                return;
+            const tr = document.createElement('tr');
+            tr.dataset.permSearch = `${permission.name} ${permissionKey}`.toLowerCase();
+            let rowHtml = `<td style="padding-right:1.25rem; font-weight:600;">${permission.name}</td>`;
+            roles.forEach(role => {
+                const isChecked = (permission.roles || []).includes(role.key);
+                const isDisabled = role.key === 'admin';
+                rowHtml += `<td><label class="switch"><input type="checkbox" data-type="button" data-role="${role.key}" data-permission="${permissionKey}" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''}><span class="slider round"></span></label></td>`;
+            });
+            tr.innerHTML = rowHtml;
+            tbody.appendChild(tr);
         });
-        bodyRow += '</tr>';
-        tbody.innerHTML += bodyRow;
-    });
+    };
+    appendGroup('🔘 صلاحيات الأزرار والعمليات العامة', generalKeys, 'rgba(241, 245, 249, 0.9)');
+    appendGroup('⚙️ صلاحيات قائمة الترس — عامود إجراءات إدارة المشتركين', gearKeys, 'rgba(219, 234, 254, 0.75)');
     table.appendChild(tbody);
     container.appendChild(table);
+    const searchEl = document.getElementById('btn-perm-role-search');
+    searchEl === null || searchEl === void 0 ? void 0 : searchEl.addEventListener('input', (e) => {
+        e.stopPropagation();
+        const q = (searchEl.value || '').trim().toLowerCase();
+        tbody.querySelectorAll('tr').forEach(tr => {
+            if (tr.classList.contains('perm-btn-group-row')) {
+                tr.style.display = q ? 'none' : '';
+                return;
+            }
+            const txt = tr.dataset.permSearch || '';
+            tr.style.display = (!q || txt.includes(q)) ? '' : 'none';
+        });
+    });
 };
 const renderReportPermissionsSection = () => {
     const container = document.getElementById('report-permissions-container');
