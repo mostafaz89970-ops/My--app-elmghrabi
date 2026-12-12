@@ -333,53 +333,53 @@ let state = {
             'cm_add_project_btn': { name: 'زر "إضافة مشروع" (إدارة المشتركين)', roles: ['admin', 'supervisor'] },
             'cm_add_assay_btn': { name: 'زر "إضافة مقايسة" (إدارة المشتركين)', roles: ['admin', 'supervisor', 'معاينات'] },
             'cm_gear_menu_btn': { name: 'أدوات الترس: زر قائمة "إجراءات المشترك" بالكامل (إدارة المشتركين)', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
-            'cm_gear_edit_main_data': { name: 'أدوات الترس: تعديل البيانات الأساسية', roles: ['admin', 'supervisor'] },
-            'cm_gear_cancel_charge_card': { name: 'أدوات الترس: الغاء الشحنة (بكارت)', roles: ['admin', 'supervisor'] },
-            'cm_gear_cancel_charge_nocard': { name: 'أدوات الترس: الغاء الشحنة بدون كارت', roles: ['admin', 'supervisor'] },
-            'cm_gear_transfer_charge': { name: 'أدوات الترس: سحب و تحويل الشحنة', roles: ['admin', 'supervisor'] },
-            'cm_gear_update_subscription_duration': { name: 'أدوات الترس: تعديل فترة الاشتراك', roles: ['admin', 'supervisor'] },
-            'cm_gear_init_charge_retrieval': { name: 'أدوات الترس: استعادة الشحنة المبدئية', roles: ['admin', 'supervisor'] },
-            'cm_gear_init_charge_retrieval_no_card': { name: 'أدوات الترس: استعادة الشحنة المبدئية بدون كارت', roles: ['admin', 'supervisor'] },
-            'cm_gear_change_meter_number': { name: 'أدوات الترس: تغيير رقم العداد', roles: ['admin', 'supervisor'] },
-            'cm_gear_add_installation_date': { name: 'أدوات الترس: اضافة تاريخ التركيب', roles: ['admin', 'supervisor'] },
-            'cm_gear_change_init_charge': { name: 'أدوات الترس: تغيير قيمة الشحنة المبدئية', roles: ['admin', 'supervisor'] },
-            'cm_gear_customer_debts': { name: 'أدوات الترس: ديون', roles: ['admin', 'supervisor', 'user'] },
-            'cm_gear_credits': { name: 'أدوات الترس: دفعات', roles: ['admin', 'supervisor', 'user'] },
-            'cm_gear_activate_charge': { name: 'أدوات الترس: تفعيل الشحن', roles: ['admin', 'supervisor'] },
-            'cm_gear_stop_charge': { name: 'أدوات الترس: ايقاف الشحن', roles: ['admin', 'supervisor'] },
-            'cm_gear_cleaning_exception': { name: 'أدوات الترس: إستثناء من رسوم النظافة', roles: ['admin', 'supervisor'] },
-            'cm_gear_cleaning_fee_details': { name: 'أدوات الترس: تفاصيل رسوم النظافة', roles: ['admin', 'supervisor', 'user', 'reports'] },
-            'cm_gear_replace_card_charge': { name: 'أدوات الترس: كارت بديل بشحن', roles: ['admin', 'supervisor'] },
-            'cm_gear_replace_card_no_charge': { name: 'أدوات الترس: كارت بديل بدون شحن', roles: ['admin', 'supervisor'] },
-            'cm_gear_issue_initial_card': { name: 'أدوات الترس: كارت الشحنة المبدئية (اصدار كارت المشترك)', roles: ['admin', 'supervisor', 'user'] },
-            'cm_gear_print_contract': { name: 'أدوات الترس: ايصال التعاقد (طباعة العقد)', roles: ['admin', 'supervisor', 'user', 'reports'] },
-            'cm_gear_print_init_charge_receipt': { name: 'أدوات الترس: ايصال الشحنة المبدائية', roles: ['admin', 'supervisor', 'user', 'reports'] },
-            'cm_gear_print_exchange_order': { name: 'أدوات الترس: اذونات الصرف', roles: ['admin', 'supervisor', 'user'] },
-            'cm_gear_print_meter_permission': { name: 'أدوات الترس: طباعة اذن الغيار', roles: ['admin', 'supervisor', 'user', 'معاينات'] },
-            'cm_gear_change_meter': { name: 'أدوات الترس: تغيير عداد', roles: ['admin', 'supervisor'] },
-            'cm_gear_undo_change_meter': { name: 'أدوات الترس: إلغاء تغيير عداد', roles: ['admin', 'supervisor'] },
-            'cm_gear_undo_change_meter_no_card': { name: 'أدوات الترس: إلغاء تغيير عداد بدون كارت', roles: ['admin', 'supervisor'] },
-            'cm_gear_update_activity': { name: 'أدوات الترس: تعديل النشاط', roles: ['admin', 'supervisor'] },
-            'cm_gear_cody_template': { name: 'أدوات الترس: نموذج بيانات عداد كودي مؤقت', roles: ['admin', 'supervisor', 'user'] },
-            'cm_gear_update_meter_sequence': { name: 'أدوات الترس: تحديث مسلسل عداد', roles: ['admin', 'supervisor'] },
-            'cm_gear_stolen_meter': { name: 'أدوات الترس: عداد مسروق', roles: ['admin', 'supervisor'] },
-            'cm_gear_return_stolen_meter': { name: 'أدوات الترس: استرجاع عداد مسروق', roles: ['admin', 'supervisor'] },
-            'cm_gear_move_customer': { name: 'أدوات الترس: نقل المشترك', roles: ['admin', 'supervisor'] },
-            'cm_gear_meter_check_result': { name: 'أدوات الترس: تسجيل نتيجة المرور', roles: ['admin', 'supervisor', 'معاينات'] },
-            'cm_gear_customer_abuses': { name: 'أدوات الترس: تلاعبات', roles: ['admin', 'supervisor'] },
-            'cm_gear_customer_liquidation': { name: 'أدوات الترس: تصفية', roles: ['admin'] },
-            'cm_gear_account_statement': { name: 'أدوات الترس: كشف حساب', roles: ['admin', 'supervisor', 'user', 'reports'] },
-            'cm_gear_assignment': { name: 'أدوات الترس: تنازل', roles: ['admin', 'supervisor'] },
-            'cm_gear_admin_cert': { name: 'أدوات الترس: شهادة إدارية', roles: ['admin', 'supervisor', 'user', 'reports'] },
-            'cm_gear_consumption_cert': { name: 'أدوات الترس: شهادة إستهلاك', roles: ['admin', 'supervisor', 'user', 'reports'] },
-            'cm_gear_recovery': { name: 'أدوات الترس: استرجاع', roles: ['admin', 'supervisor'] },
-            'cm_gear_edit_change_permission': { name: 'أدوات الترس: تعديل اذونات الغيار', roles: ['admin', 'supervisor'] },
-            'cm_gear_add_change_permission': { name: 'أدوات الترس: اذن غيار لعداد جديد', roles: ['admin', 'supervisor'] },
-            'cm_gear_print_last_charge_receipt': { name: 'أدوات الترس: اخر ايصال الشحن', roles: ['admin', 'supervisor', 'user', 'reports'] },
-            'cm_gear_print_thermal_receipt': { name: 'أدوات الترس: اخر ايصال شحن حراري', roles: ['admin', 'supervisor', 'user', 'reports'] },
-            'cm_gear_increase_capacity': { name: 'أدوات الترس: زيادة القدرة التعاقدية', roles: ['admin', 'supervisor'] },
+            'cm_gear_edit_main_data': { name: 'أدوات الترس: تعديل البيانات الأساسية', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_cancel_charge_card': { name: 'أدوات الترس: الغاء الشحنة (بكارت)', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_cancel_charge_nocard': { name: 'أدوات الترس: الغاء الشحنة بدون كارت', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_transfer_charge': { name: 'أدوات الترس: سحب و تحويل الشحنة', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_update_subscription_duration': { name: 'أدوات الترس: تعديل فترة الاشتراك', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_init_charge_retrieval': { name: 'أدوات الترس: استعادة الشحنة المبدئية', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_init_charge_retrieval_no_card': { name: 'أدوات الترس: استعادة الشحنة المبدئية بدون كارت', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_change_meter_number': { name: 'أدوات الترس: تغيير رقم العداد', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_add_installation_date': { name: 'أدوات الترس: اضافة تاريخ التركيب', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_change_init_charge': { name: 'أدوات الترس: تغيير قيمة الشحنة المبدئية', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_customer_debts': { name: 'أدوات الترس: ديون', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_credits': { name: 'أدوات الترس: دفعات', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_activate_charge': { name: 'أدوات الترس: تفعيل الشحن', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_stop_charge': { name: 'أدوات الترس: ايقاف الشحن', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_cleaning_exception': { name: 'أدوات الترس: إستثناء من رسوم النظافة', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_cleaning_fee_details': { name: 'أدوات الترس: تفاصيل رسوم النظافة', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_replace_card_charge': { name: 'أدوات الترس: كارت بديل بشحن', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_replace_card_no_charge': { name: 'أدوات الترس: كارت بديل بدون شحن', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_issue_initial_card': { name: 'أدوات الترس: كارت الشحنة المبدئية (اصدار كارت المشترك)', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_print_contract': { name: 'أدوات الترس: ايصال التعاقد (طباعة العقد)', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_print_init_charge_receipt': { name: 'أدوات الترس: ايصال الشحنة المبدائية', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_print_exchange_order': { name: 'أدوات الترس: اذونات الصرف', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_print_meter_permission': { name: 'أدوات الترس: طباعة اذن الغيار', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_change_meter': { name: 'أدوات الترس: تغيير عداد', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_undo_change_meter': { name: 'أدوات الترس: إلغاء تغيير عداد', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_undo_change_meter_no_card': { name: 'أدوات الترس: إلغاء تغيير عداد بدون كارت', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_update_activity': { name: 'أدوات الترس: تعديل النشاط', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_cody_template': { name: 'أدوات الترس: نموذج بيانات عداد كودي مؤقت', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_update_meter_sequence': { name: 'أدوات الترس: تحديث مسلسل عداد', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_stolen_meter': { name: 'أدوات الترس: عداد مسروق', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_return_stolen_meter': { name: 'أدوات الترس: استرجاع عداد مسروق', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_move_customer': { name: 'أدوات الترس: نقل المشترك', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_meter_check_result': { name: 'أدوات الترس: تسجيل نتيجة المرور', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_customer_abuses': { name: 'أدوات الترس: تلاعبات', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_customer_liquidation': { name: 'أدوات الترس: تصفية', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_account_statement': { name: 'أدوات الترس: كشف حساب', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_assignment': { name: 'أدوات الترس: تنازل', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_admin_cert': { name: 'أدوات الترس: شهادة إدارية', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_consumption_cert': { name: 'أدوات الترس: شهادة إستهلاك', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_recovery': { name: 'أدوات الترس: استرجاع', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_edit_change_permission': { name: 'أدوات الترس: تعديل اذونات الغيار', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_add_change_permission': { name: 'أدوات الترس: اذن غيار لعداد جديد', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_print_last_charge_receipt': { name: 'أدوات الترس: اخر ايصال الشحن', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_print_thermal_receipt': { name: 'أدوات الترس: اخر ايصال شحن حراري', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
+            'cm_gear_increase_capacity': { name: 'أدوات الترس: زيادة القدرة التعاقدية', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
             'cm_gear_meter_read': { name: 'أدوات الترس: قراءات عداد', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
-            'cm_gear_meter_movements': { name: 'أدوات الترس: حركات عداد', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'cm_gear_meter_movements': { name: 'أدوات الترس: حركات عداد', roles: ['admin', 'supervisor', 'user', 'reports', 'معاينات'] },
             'cm_delete_customer_btn': { name: 'أدوات الترس: زر "حذف المشترك" (إدارة المشتركين)', roles: ['admin'] },
             'ur_view_pdf_btn': { name: 'زر "عرض / معاينة PDF" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
             'ur_download_pdf_btn': { name: 'زر "تحميل PDF" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
@@ -1780,10 +1780,18 @@ function ensureDefaultPermissions(settings) {
     }
     if (!settings.buttonPermissions)
         settings.buttonPermissions = {};
+    const gearAllFlag = 'cm_gear_all_roles_enabled_v1';
+    const needsGearEnableAll = !localStorage.getItem(gearAllFlag);
     for (const [key, val] of Object.entries(def.buttonPermissions)) {
-        if (!settings.buttonPermissions[key]) {
+        if (!settings.buttonPermissions[key] || (needsGearEnableAll && key.startsWith('cm_gear_'))) {
             settings.buttonPermissions[key] = JSON.parse(JSON.stringify(val));
         }
+    }
+    if (needsGearEnableAll) {
+        try {
+            localStorage.setItem(gearAllFlag, '1');
+        }
+        catch (_) { }
     }
     if (!settings.reportPermissions)
         settings.reportPermissions = {};
@@ -26089,7 +26097,7 @@ const buildCustomerGearMenuItems = (cust) => {
     const hasCharge = Boolean(cust.hasCharge);
     const hasInit = Boolean(cust.hasInitialCharge);
     const hasMeter = Boolean(cust.meterId || cust.meterNumber);
-    const isConstr = Number(cust.subscribtionTypeId) === 72;
+    const isConstr = Number(cust.subscribtionTypeId) === 72 || Boolean(cust.subscribtionTypeConstraction);
     const canTempCody = !isBlocked && [50, 319, 410, 411, 163, 56].includes(Number(cust.subscribtionTypeId));
     const monDisabled = cust.canDoActionResOfMonitoring === false;
     const icDoc = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
