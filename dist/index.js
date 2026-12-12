@@ -3411,6 +3411,7 @@ const handleLogout = () => {
 
  */
 const renderDashboard = () => {
+    var _a;
     const grid = document.querySelector('#dashboard .dashboard-panels-container, #dashboard .dashboard-grid');
     if (!grid)
         return;
@@ -3635,7 +3636,7 @@ const renderDashboard = () => {
             ]
         }
     ];
-    // Filter cards and panels according to permissions
+    const renderedPanels = [];
     panels.forEach(panel => {
         if (!isSystemAdmin(loggedInUser)) {
             if (panel.sectionPermission && !hasPermission(panel.sectionPermission))
@@ -3687,12 +3688,69 @@ const renderDashboard = () => {
 
             `;
         }).join('');
-        const dynamicAdminSpanClass = panel.id === 'panel-admin'
-            ? (visibleActions.length <= 2 ? 'panel-span-1' : (visibleActions.length <= 4 ? 'panel-span-2' : (visibleActions.length <= 6 ? 'panel-span-3' : 'panel-span-full')))
-            : '';
+        renderedPanels.push({ panel, visibleActions, tilesHtml });
+    });
+    const panelCount = renderedPanels.length;
+    const desktopCols = Math.max(1, Math.min(4, panelCount));
+    grid.classList.add(`dash-cols-${desktopCols}`);
+    const firstPanel = renderedPanels[0];
+    const useTallSubscribers = Boolean(desktopCols === 4 &&
+        firstPanel &&
+        firstPanel.panel.id === 'panel-subscribers' &&
+        firstPanel.visibleActions.length >= 5 &&
+        panelCount >= 5);
+    const spanByIdx = new Array(panelCount).fill(1);
+    const tabletFullByIdx = new Array(panelCount).fill(false);
+    if (desktopCols === 4) {
+        const restStart = useTallSubscribers ? 1 : 0;
+        const rows = [];
+        let curRow = { indices: [], capacity: useTallSubscribers ? 3 : 4, used: 0 };
+        for (let i = restStart; i < panelCount; i++) {
+            const item = renderedPanels[i];
+            const preferredSpan = item.panel.id === 'panel-admin'
+                ? (item.visibleActions.length <= 2 ? 1 : (item.visibleActions.length <= 4 ? 2 : (item.visibleActions.length <= 8 ? 3 : 4)))
+                : 1;
+            const span = Math.min(preferredSpan, curRow.capacity);
+            if (curRow.used + span > curRow.capacity && curRow.indices.length > 0) {
+                rows.push(curRow);
+                const nextRowIdx = rows.length;
+                const nextCap = (useTallSubscribers && nextRowIdx < 2) ? 3 : 4;
+                curRow = { indices: [], capacity: nextCap, used: 0 };
+            }
+            curRow.indices.push(i);
+            spanByIdx[i] = span;
+            curRow.used += span;
+        }
+        if (curRow.indices.length > 0)
+            rows.push(curRow);
+        rows.forEach(row => {
+            let leftover = row.capacity - row.used;
+            let guard = 0;
+            while (leftover > 0 && row.indices.length > 0 && guard < 20) {
+                for (let k = row.indices.length - 1; k >= 0 && leftover > 0; k--) {
+                    spanByIdx[row.indices[k]] += 1;
+                    leftover -= 1;
+                }
+                guard++;
+            }
+        });
+    }
+    if (panelCount >= 2) {
+        const tabletRestCount = useTallSubscribers ? panelCount - 1 : panelCount;
+        const remainingAfterTall = useTallSubscribers ? Math.max(0, tabletRestCount - 2) : tabletRestCount;
+        if (remainingAfterTall % 2 === 1) {
+            tabletFullByIdx[panelCount - 1] = true;
+        }
+    }
+    renderedPanels.forEach((entry, idx) => {
+        const { panel, visibleActions, tilesHtml } = entry;
+        const span = spanByIdx[idx];
+        const spanClass = span >= 4 ? 'dash-span-4' : (span >= 2 ? `dash-span-${span}` : (panel.id === 'panel-admin' ? 'panel-span-1' : ''));
+        const tallClass = (useTallSubscribers && idx === 0) ? 'dash-sub-tall' : '';
+        const tabletClass = tabletFullByIdx[idx] ? 'dash-tablet-span-full' : '';
         const panelHtml = `
 
-            <div class="dashboard-category-panel ${panel.themeClass} ${dynamicAdminSpanClass}">
+            <div class="dashboard-category-panel ${panel.themeClass} ${tallClass} ${spanClass} ${tabletClass}">
 
                 <div class="panel-header">
 
@@ -3719,23 +3777,10 @@ const renderDashboard = () => {
         `;
         grid.insertAdjacentHTML('beforeend', panelHtml);
     });
-    // Add large logo at the bottom of dashboard
+    // Remove legacy bottom dashboard logo container if present
     const dashboardSection = document.getElementById('dashboard');
     if (dashboardSection) {
-        let dashboardLogoContainer = dashboardSection.querySelector('.dashboard-logo-container');
-        if (!dashboardLogoContainer) {
-            dashboardLogoContainer = document.createElement('div');
-            dashboardLogoContainer.className = 'dashboard-logo-container';
-            dashboardLogoContainer.style.cssText = 'text-align: center; margin-top: 3cm; padding: 20px;';
-            dashboardSection.appendChild(dashboardLogoContainer);
-        }
-        const defaultLogoSVG = `<svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L2 7V17L12 22L22 17V7L12 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M2 7L12 12M22 7L12 12M12 22V12M17 4.5L7 9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
-        if (state.settings.companyLogo) {
-            dashboardLogoContainer.innerHTML = `<img src="${state.settings.companyLogo}" alt="${state.settings.companyName} Logo" class="dashboard-logo" style="width: 400px; height: auto;">`;
-        }
-        else {
-            dashboardLogoContainer.innerHTML = `<div class="default-logo-svg" style="width: 400px; height: 400px; margin: 0 auto;">${defaultLogoSVG}</div>`;
-        }
+        (_a = dashboardSection.querySelector('.dashboard-logo-container')) === null || _a === void 0 ? void 0 : _a.remove();
     }
     document.querySelectorAll('#dashboard .nav-link').forEach(link => {
         link.addEventListener('click', handleNavigation);
