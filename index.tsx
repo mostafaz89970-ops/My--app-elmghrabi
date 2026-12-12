@@ -6002,29 +6002,23 @@ const renderDashboard = () => {
 
             actions: [
 
-                { id: 'subscribers-all', title: 'جميع المشتركين', permission: 'view_subscribers_all', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>', tileColor: 'tile-cyan', count: scopedMeters.length },
-
                 { id: 'customer-management', title: 'إدارة المشتركين', permission: 'view_customer_management', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/>', tileColor: 'tile-blue' },
 
                 { id: 'subscriber-statement', title: 'استعلام عن مشترك', permission: 'view_subscriber_statement', icon: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', tileColor: 'tile-indigo' },
 
-                { id: 'subscribers-new', title: 'مشترك جديد', permission: 'view_subscribers_new', filter: 'جديد', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>', tileColor: 'tile-emerald', count: scopedMeters.filter(m => m.subscriberType === 'جديد').length },
+                { id: 'account-statement', title: 'كشف حساب مشترك', permission: 'view_account_statement', dashboardPermission: 'show_account_statement_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>', tileColor: 'tile-cyan' },
 
                 { id: 'charging-card', title: 'شحن كارت طاقة', permission: 'manage_charging_card', dashboardPermission: 'show_charging_card_shortcut', icon: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', tileColor: 'tile-amber' },
-                { id: 'charges-complaints-hub', title: 'تصحيح الشحنات والتسلسل والشكاوى', permission: 'view_charges_complaints_hub', dashboardPermission: 'show_charges_complaints_hub_card', icon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>', tileColor: 'tile-indigo' },
-
-                { id: 'clear-card', title: 'مسح كارت', permission: 'manage_clear_card', icon: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>', tileColor: 'tile-purple' },
 
                 { id: 'meter-movements', title: 'حركات عداد', permission: 'view_meter_movements', icon: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', tileColor: 'tile-sky' },
 
-                { id: 'account-statement', title: 'كشف حساب مشترك', permission: 'view_account_statement', dashboardPermission: 'show_account_statement_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>', tileColor: 'tile-cyan' },
-                { id: 'supply-portfolio-new', title: 'تسجيل حافظة توريد', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_portfolio_card', icon: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>', tileColor: 'tile-emerald' },
-                { id: 'supply-portfolio-archive', title: 'سجل وأرشيف الحافظات', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_portfolio_card', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tileColor: 'tile-indigo' },
+                { id: 'clear-card', title: 'مسح كارت', permission: 'manage_clear_card', icon: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>', tileColor: 'tile-purple' },
 
                 { id: 'new-card-with-charge', title: 'كارت بديل بشحن', permission: 'manage_replacement_cards', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/><path d="M12 14v4M10 16h4"/>', tileColor: 'tile-teal' },
 
-
                 { id: 'new-card-no-charge', title: 'بديل بدون شحن', permission: 'manage_replacement_cards', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>', tileColor: 'tile-slate' },
+
+                { id: 'charges-complaints-hub', title: 'تصحيح الشحنات والتسلسل والشكاوى', permission: 'view_charges_complaints_hub', dashboardPermission: 'show_charges_complaints_hub_card', icon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>', tileColor: 'tile-indigo' },
 
                 { id: 'cancel-charge-with-card', title: 'إلغاء شحنة بكارت', permission: 'manage_cancel_charge_with_card', dashboardPermission: 'show_cancel_charge_with_card', icon: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/><line x1="9" y1="14" x2="15" y2="18"/><line x1="15" y1="14" x2="9" y2="18"/>', tileColor: 'tile-red' },
 
@@ -6033,6 +6027,14 @@ const renderDashboard = () => {
                 { id: 'lost-charges', title: 'الشحنات المفقودة (خدمة العملاء)', permission: 'manage_lost_charges', dashboardPermission: 'show_lost_charges_card', icon: '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>', tileColor: 'tile-amber' },
 
                 { id: 'citizen-complaints', title: 'تقرير شكاوى المواطنين', permission: 'view_citizen_complaints', dashboardPermission: 'show_citizen_complaints_card', icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>', tileColor: 'tile-blue' },
+
+                { id: 'supply-portfolio-new', title: 'تسجيل حافظة توريد', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_portfolio_card', icon: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>', tileColor: 'tile-emerald' },
+
+                { id: 'supply-portfolio-archive', title: 'سجل وأرشيف الحافظات', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_portfolio_card', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tileColor: 'tile-indigo' },
+
+                { id: 'subscribers-all', title: 'جميع المشتركين', permission: 'view_subscribers_all', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>', tileColor: 'tile-cyan', count: scopedMeters.length },
+
+                { id: 'subscribers-new', title: 'مشترك جديد', permission: 'view_subscribers_new', filter: 'جديد', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>', tileColor: 'tile-emerald', count: scopedMeters.filter(m => m.subscriberType === 'جديد').length },
 
                 { id: 'subscribers-faults', title: 'مرفوع أعطال', permission: 'view_subscribers_faults', filter: 'مرفوع أعطال', icon: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>', tileColor: 'tile-amber', count: scopedMeters.filter(m => m.subscriberType === 'مرفوع أعطال').length },
 
@@ -6403,9 +6405,13 @@ const renderDashboard = () => {
 
 
 
+        const dynamicAdminSpanClass = panel.id === 'panel-admin'
+            ? (visibleActions.length <= 2 ? 'panel-span-1' : (visibleActions.length <= 4 ? 'panel-span-2' : (visibleActions.length <= 6 ? 'panel-span-3' : 'panel-span-full')))
+            : '';
+
         const panelHtml = `
 
-            <div class="dashboard-category-panel ${panel.themeClass}">
+            <div class="dashboard-category-panel ${panel.themeClass} ${dynamicAdminSpanClass}">
 
                 <div class="panel-header">
 
