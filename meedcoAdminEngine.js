@@ -1,0 +1,1702 @@
+/**
+ * MEEDCO Admin & Operations Bridge Engine
+ * Connects all Admin, Organization, Technical, Financial, Card, Bulk-Import,
+ * Help, and SuperAdmin modules directly to https://api-prod.meedco.cyuni.net
+ * while providing automatic reference-endpoint hydration and local persistence
+ * with pending-sync tracking whenever the active MEEDCO account returns 401.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const uc = require('./unifiedCardClient');
+
+const STORE_PATH = path.join(__dirname, 'admin_modules_store.json');
+const DEBTS_STORE_PATH = path.join(__dirname, 'debts_store.json');
+
+const PAGED_BODY = { pageSize: 500, pageNumber: 1, searchCriteria: '', filter: { searchCriteria: '' } };
+
+function readStore() {
+    try {
+        if (fs.existsSync(STORE_PATH)) {
+            const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
+            if (parsed && typeof parsed === 'object') {
+                return { modules: {}, meta: {}, ...parsed };
+            }
+        }
+    } catch (_) {}
+    return { modules: {}, meta: {} };
+}
+
+function writeStore(store) {
+    try {
+        fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
+        return true;
+    } catch (_) {
+        return false;
+    }
+}
+
+function readDebtsStoreSafe() {
+    try {
+        if (fs.existsSync(DEBTS_STORE_PATH)) {
+            return JSON.parse(fs.readFileSync(DEBTS_STORE_PATH, 'utf8')) || {};
+        }
+    } catch (_) {}
+    return {};
+}
+
+function isOkStatus(res) {
+    const st = Number(res?.status || 0);
+    return st === 200 || st === 201 || st === 202;
+}
+
+function isAuthBlocked(res) {
+    const st = Number(res?.status || 0);
+    return st === 401 || st === 403;
+}
+
+function extractList(res) {
+    if (!res) return [];
+    if (Array.isArray(res.data)) return res.data;
+    if (res.data && Array.isArray(res.data.result)) return res.data.result;
+    if (res.data && Array.isArray(res.data.items)) return res.data.items;
+    if (res.data && Array.isArray(res.data.data)) return res.data.data;
+    if (Array.isArray(res.result)) return res.result;
+    return [];
+}
+
+/**
+ * Full Registry of MEEDCO Admin & Operational Modules
+ */
+const MODULES = {
+    // 1. Organization Settings
+    sectors: {
+        title: 'القطاعات',
+        category: 'organization',
+        list: { method: 'GET', path: '/Sector/GetAll' },
+        add: { method: 'POST', path: '/Sector/Add' },
+        update: { method: 'PUT', path: '/Sector/Update' },
+        del: { method: 'DELETE', path: '/Sector/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'الكود / المعرف' },
+            { key: 'name', label: 'اسم القطاع' },
+            { key: 'code', label: 'الكود المختصر' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم القطاع', type: 'text', required: true },
+            { key: 'code', label: 'كود القطاع', type: 'text' },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'public-admins': {
+        title: 'الإدارات العامة',
+        category: 'organization',
+        list: { method: 'GET', path: '/PublicAdministration/GetAll' },
+        add: { method: 'POST', path: '/PublicAdministration/Add' },
+        update: { method: 'PUT', path: '/PublicAdministration/Update' },
+        del: { method: 'DELETE', path: '/PublicAdministration/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم الإدارة العامة' },
+            { key: 'code', label: 'الكود' },
+            { key: 'sectorName', label: 'القطاع' },
+            { key: 'cleaningFee', label: 'رسوم النظافة' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'sectorId', label: 'القطاع', type: 'select', lookup: 'sectors', required: true },
+            { key: 'name', label: 'اسم الإدارة العامة', type: 'text', required: true },
+            { key: 'code', label: 'الكود الرقمي', type: 'number', required: true },
+            { key: 'provinceId', label: 'المحافظة (ProvinceId)', type: 'number', default: 1 },
+            { key: 'cleaningFee', label: 'الحد الأدنى لرسوم النظافة', type: 'number', default: 0 },
+            { key: 'cleaningFeeMax', label: 'الحد الأقصى لرسوم النظافة', type: 'number', default: 0 },
+            { key: 'engineerCode', label: 'كود الهندسة', type: 'text' },
+            { key: 'engineer', label: 'اسم المهندس المسؤول', type: 'text' },
+            { key: 'isActive', label: 'مفعلة', type: 'checkbox', default: true }
+        ]
+    },
+    'sub-admins': {
+        title: 'الإدارات الفرعية / الهندسات',
+        category: 'organization',
+        list: { method: 'GET', path: '/SubAdministration/GetAll' },
+        add: { method: 'POST', path: '/SubAdministration/Add' },
+        update: { method: 'PUT', path: '/SubAdministration/Update' },
+        del: { method: 'DELETE', path: '/SubAdministration/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم الإدارة الفرعية' },
+            { key: 'code', label: 'الكود' },
+            { key: 'publicAdministrationName', label: 'الإدارة العامة' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'sectorId', label: 'القطاع', type: 'select', lookup: 'sectors', required: true },
+            { key: 'publicAdministrationId', label: 'الإدارة العامة', type: 'select', lookup: 'publicAdmins', required: true },
+            { key: 'name', label: 'اسم الإدارة الفرعية', type: 'text', required: true },
+            { key: 'code', label: 'الكود (1-3 أرقام)', type: 'number', required: true },
+            { key: 'cleaningFee', label: 'رسوم النظافة', type: 'number', default: 0 },
+            { key: 'cleaningFeeMax', label: 'أقصى رسوم نظافة', type: 'number', default: 0 },
+            { key: 'isActive', label: 'مفعلة', type: 'checkbox', default: true }
+        ]
+    },
+    regions: {
+        title: 'المناطق والشياخات',
+        category: 'organization',
+        list: { method: 'POST', path: '/Region/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/Region/Add' },
+        update: { method: 'PUT', path: '/Region/Update' },
+        del: { method: 'DELETE', path: '/Region/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم المنطقة' },
+            { key: 'code', label: 'كود المنطقة' },
+            { key: 'subAdministrationName', label: 'الإدارة الفرعية' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'subAdministrationId', label: 'الإدارة الفرعية', type: 'select', lookup: 'subAdmins' },
+            { key: 'name', label: 'اسم المنطقة', type: 'text', required: true },
+            { key: 'code', label: 'كود المنطقة', type: 'number', required: true },
+            { key: 'cleaningFee', label: 'رسوم النظافة', type: 'number', default: 0 },
+            { key: 'cleaningFeeMax', label: 'أقصى رسوم نظافة', type: 'number', default: 0 },
+            { key: 'isActive', label: 'مفعلة', type: 'checkbox', default: true }
+        ]
+    },
+    dailies: {
+        title: 'اليوميات',
+        category: 'organization',
+        list: { method: 'POST', path: '/Daily/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/Daily/Add' },
+        update: { method: 'PUT', path: '/Daily/Update' },
+        del: { method: 'DELETE', path: '/Daily/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم اليومية' },
+            { key: 'code', label: 'كود اليومية' },
+            { key: 'regionName', label: 'المنطقة' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'sectorId', label: 'القطاع', type: 'select', lookup: 'sectors' },
+            { key: 'publicAdministrationId', label: 'الإدارة العامة', type: 'select', lookup: 'publicAdmins' },
+            { key: 'subAdministrationId', label: 'الإدارة الفرعية', type: 'select', lookup: 'subAdmins' },
+            { key: 'regionId', label: 'المنطقة', type: 'select', lookup: 'regions' },
+            { key: 'name', label: 'اسم اليومية', type: 'text', required: true },
+            { key: 'code', label: 'كود اليومية', type: 'number', required: true },
+            { key: 'isActive', label: 'مفعلة', type: 'checkbox', default: true }
+        ]
+    },
+    'commercial-sectors': {
+        title: 'القطاعات التجارية الكبار',
+        category: 'organization',
+        list: { method: 'GET', path: '/CommercialSector/GetAll' },
+        add: { method: 'POST', path: '/CommercialSector/Add' },
+        update: { method: 'PUT', path: '/CommercialSector/Update' },
+        del: { method: 'DELETE', path: '/CommercialSector/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم القطاع التجاري' },
+            { key: 'code', label: 'الكود' },
+            { key: 'paymentTypeName', label: 'نظام الدفع' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم القطاع التجاري', type: 'text', required: true },
+            { key: 'code', label: 'الكود', type: 'number', required: true },
+            { key: 'paymentTypeId', label: 'نوع الدفع (1=نقدي/آجل)', type: 'number', default: 1 },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'purposes-use': {
+        title: 'أغراض الاستخدام',
+        category: 'organization',
+        list: { method: 'GET', path: '/PurposesOfUse/GetAll' },
+        add: { method: 'POST', path: '/PurposesOfUse/Add' },
+        update: { method: 'PUT', path: '/PurposesOfUse/Update' },
+        del: { method: 'DELETE', path: '/PurposesOfUse/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'غرض الاستخدام' },
+            { key: 'code', label: 'الكود' },
+            { key: 'commercialSectorName', label: 'القطاع التجاري' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم غرض الاستخدام', type: 'text', required: true },
+            { key: 'code', label: 'الكود', type: 'number', required: true },
+            { key: 'commercialSectorId', label: 'القطاع التجاري', type: 'select', lookup: 'commercialSectors' },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    holidays: {
+        title: 'العطلات الرسمية والراحة الأسبوعية',
+        category: 'organization',
+        list: { method: 'GET', path: '/Holidays/GetAll' },
+        add: { method: 'POST', path: '/Holidays/Add' },
+        update: { method: 'PUT', path: '/Holidays/Update' },
+        del: { method: 'DELETE', path: '/Holidays/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'holidayName', label: 'اسم الإجازة / العطلة' },
+            { key: 'holidayDate', label: 'التاريخ', type: 'date' },
+            { key: 'typeLabel', label: 'النوع' }
+        ],
+        fields: [
+            { key: 'holidayName', label: 'اسم العطلة / الإجازة', type: 'text', required: true },
+            { key: 'holidayDate', label: 'تاريخ الإجازة', type: 'date', required: true },
+            { key: 'isWeekend', label: 'راحة أسبوعية / وقت صديق', type: 'checkbox', default: false }
+        ]
+    },
+    alerts: {
+        title: 'التنبيهات والإشعارات والرسائل',
+        category: 'organization',
+        list: { method: 'GET', path: '/Alert/GetAll' },
+        add: { method: 'POST', path: '/Alert/Add' },
+        update: { method: 'PUT', path: '/Alert/Update' },
+        del: { method: 'DELETE', path: '/Alert/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'title', label: 'عنوان التنبيه / الرسالة' },
+            { key: 'body', label: 'المحتوى' },
+            { key: 'dateTo', label: 'ساري حتى', type: 'date' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'title', label: 'عنوان التنبيه', type: 'text', required: true },
+            { key: 'body', label: 'نص التنبيه / الرسالة', type: 'textarea', required: true },
+            { key: 'dateFrom', label: 'من تاريخ', type: 'date' },
+            { key: 'dateTo', label: 'إلى تاريخ', type: 'date' },
+            { key: 'isActive', label: 'نشط', type: 'checkbox', default: true }
+        ]
+    },
+    jobs: {
+        title: 'الوظائف العامة',
+        category: 'organization',
+        list: { method: 'GET', path: '/Job/GetAll' },
+        add: { method: 'POST', path: '/Job/Add' },
+        update: { method: 'PUT', path: '/Job/Update' },
+        del: { method: 'DELETE', path: '/Job/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم الوظيفة' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم الوظيفة', type: 'text', required: true },
+            { key: 'isActive', label: 'مفعلة', type: 'checkbox', default: true }
+        ]
+    },
+
+    // 2. Meters, Activities & Technical Settings
+    activities: {
+        title: 'الأنشطة (التعريفات والشرائح)',
+        category: 'technical',
+        list: { method: 'GET', path: '/activities/GetAll' },
+        add: { method: 'POST', path: '/activities/Add' },
+        update: { method: 'PUT', path: '/activities/Update' },
+        del: { method: 'DELETE', path: '/activities/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم النشاط' },
+            { key: 'customerTypeName', label: 'نوع المشترك' },
+            { key: 'minCharge', label: 'الحد الأدنى للشحن' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم النشاط / التعريفة', type: 'text', required: true },
+            { key: 'customerTypeId', label: 'نوع المشترك (46=صغار / 47=كبار)', type: 'number', default: 46 },
+            { key: 'minCharge', label: 'الحد الأدنى للشحن (ج.م)', type: 'number', default: 0 },
+            { key: 'notes', label: 'ملاحظات', type: 'text' },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'cody-tariff': {
+        title: 'تعريفات المشترك الكودي',
+        category: 'technical',
+        list: { method: 'POST', path: '/Activities/GetCodyTariffs', body: PAGED_BODY },
+        add: { method: 'POST', path: '/Activities/AddCodyTariff' },
+        update: { method: 'PUT', path: '/Activities/UpdateCodyTariff/{id}' },
+        del: { method: 'DELETE', path: '/Activities/DeleteCodyTariff/{id}' },
+        toggle: { method: 'PUT', path: '/Activities/ToggleActivationForCodyTariff/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم التعريفة' },
+            { key: 'activityName', label: 'النشاط' },
+            { key: 'price', label: 'السعر' },
+            { key: 'isActive', label: 'مفعل', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم تعريفة الكودي', type: 'text', required: true },
+            { key: 'activityId', label: 'النشاط', type: 'select', lookup: 'activities' },
+            { key: 'price', label: 'سعر الكيلووات / الرسم', type: 'number', default: 0 },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'temp-cody-tariff': {
+        title: 'تعريفات المشترك الكودي المؤقت',
+        category: 'technical',
+        list: { method: 'POST', path: '/Activities/GetTempCodyTariffs', body: PAGED_BODY },
+        add: { method: 'POST', path: '/Activities/AddTempCodyTariff' },
+        update: { method: 'PUT', path: '/Activities/UpdateTempCodyTariff/{id}' },
+        del: { method: 'DELETE', path: '/Activities/DeleteTempCodyTariff/{id}' },
+        toggle: { method: 'PUT', path: '/Activities/ToggleActivationForTempCodyTariff/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم التعريفة المؤقتة' },
+            { key: 'price', label: 'القيمة' },
+            { key: 'effectiveDate', label: 'تاريخ السريان', type: 'date' },
+            { key: 'isActive', label: 'مفعل', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم التعريفة المؤقتة', type: 'text', required: true },
+            { key: 'price', label: 'السعر الموحد (ج.م)', type: 'number', required: true },
+            { key: 'effectiveDate', label: 'تاريخ السريان', type: 'date' },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'place-descriptions': {
+        title: 'وصف المكان',
+        category: 'technical',
+        list: { method: 'GET', path: '/PlaceDescription/GetAll' },
+        add: { method: 'POST', path: '/PlaceDescription/Add' },
+        update: { method: 'PUT', path: '/PlaceDescription/Update' },
+        del: { method: 'DELETE', path: '/PlaceDescription/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'وصف المكان' },
+            { key: 'activityName', label: 'النشاط' },
+            { key: 'cleaningFee', label: 'رسوم النظافة' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'وصف المكان', type: 'text', required: true },
+            { key: 'placeDescriptionTypeId', label: 'اسم وصف المكان', type: 'select', lookup: 'placeDescriptionTypes' },
+            { key: 'activityId', label: 'النشاط', type: 'select', lookup: 'activities' },
+            { key: 'cleaningFee', label: 'رسوم النظافة (ج.م)', type: 'number', default: 0 },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'place-description-types': {
+        title: 'اسم وصف المكان',
+        category: 'technical',
+        list: { method: 'GET', path: '/PlaceDescriptionType/GetAll' },
+        add: { method: 'POST', path: '/PlaceDescriptionType/Add' },
+        update: { method: 'PUT', path: '/PlaceDescriptionType/Update' },
+        del: { method: 'DELETE', path: '/PlaceDescriptionType/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم وصف المكان' },
+            { key: 'customerTypeId', label: 'نوع المشترك' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم وصف المكان', type: 'text', required: true },
+            { key: 'customerTypeId', label: 'نوع المشترك (46=صغار / 47=كبار)', type: 'number', default: 46 },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'meter-companies': {
+        title: 'شركات توريد العدادات',
+        category: 'meters',
+        list: { method: 'GET', path: '/MeterCompany/GetAll' },
+        add: { method: 'POST', path: '/MeterCompany/Add' },
+        update: { method: 'PUT', path: '/MeterCompany/Update' },
+        del: { method: 'DELETE', path: '/MeterCompany/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم الشركة' },
+            { key: 'code', label: 'الكود' },
+            { key: 'companyCode', label: 'كود التوريد' },
+            { key: 'controlCardLevel', label: 'مستوى كارت التحكم' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم الشركة الموردة', type: 'text', required: true },
+            { key: 'code', label: 'الكود الرقمي', type: 'number', required: true },
+            { key: 'companyCode', label: 'كود الشركة', type: 'number' },
+            { key: 'indirectCompanyCode', label: 'كود غير مباشر', type: 'number' },
+            { key: 'controlCardLevel', label: 'مستوى كارت التحكم', type: 'number', default: 1 },
+            { key: 'isActive', label: 'مفعلة', type: 'checkbox', default: true }
+        ]
+    },
+    'meter-types': {
+        title: 'أنواع العدادات (أحادي / ثلاثي)',
+        category: 'meters',
+        list: { method: 'GET', path: '/MeterType/GetAll' },
+        add: { method: 'POST', path: '/MeterType/Add' },
+        update: { method: 'PUT', path: '/MeterType/Update' },
+        del: { method: 'DELETE', path: '/MeterType/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'نوع العداد' },
+            { key: 'meterCompanyName', label: 'الشركة المصنعة' },
+            { key: 'singleTripleName', label: 'الطور' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم نوع العداد', type: 'text', required: true },
+            { key: 'meterCompanyId', label: 'شركة العداد', type: 'select', lookup: 'meterCompanies', required: true },
+            { key: 'singleTripleId', label: 'الطور (1=أحادي / 2=ثلاثي)', type: 'number', default: 1, required: true }
+        ]
+    },
+    'meter-prices': {
+        title: 'أسعار العدادات والشحنات المبدئية',
+        category: 'meters',
+        list: { method: 'POST', path: '/MeterPrice/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/MeterPrice/Add' },
+        update: { method: 'PUT', path: '/MeterPrice/Update' },
+        del: { method: 'DELETE', path: '/MeterPrice/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'activityName', label: 'النشاط' },
+            { key: 'meterCompanyName', label: 'الشركة' },
+            { key: 'meterTypeName', label: 'النوع' },
+            { key: 'price', label: 'سعر العداد' },
+            { key: 'initialChargeValue', label: 'الشحنة المبدئية' },
+            { key: 'numberOfInstallments', label: 'الأقساط' }
+        ],
+        fields: [
+            { key: 'activityId', label: 'النشاط', type: 'select', lookup: 'activities', required: true },
+            { key: 'subscribtionTypeId', label: 'نوع الاشتراك (49=عادي / 50=كودي)', type: 'number', default: 49, required: true },
+            { key: 'meterCompanyId', label: 'الشركة الموردة', type: 'select', lookup: 'meterCompanies', required: true },
+            { key: 'meterTypeId', label: 'نوع العداد', type: 'select', lookup: 'meterTypes', required: true },
+            { key: 'price', label: 'سعر العداد (ج.م)', type: 'number', required: true },
+            { key: 'initialChargeValue', label: 'قيمة الشحنة المبدئية (ج.م)', type: 'number', required: true },
+            { key: 'numberOfInstallments', label: 'عدد الأقساط', type: 'number', default: 1, required: true },
+            { key: 'isAddCardPrice', label: 'إضافة ثمن الكارت', type: 'checkbox', default: true },
+            { key: 'isAddInitialCharge', label: 'إضافة الشحنة المبدئية', type: 'checkbox', default: true }
+        ]
+    },
+    'recharge-centers': {
+        title: 'مراكز الشحن',
+        category: 'technical',
+        list: { method: 'POST', path: '/RechargeCenter/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/RechargeCenter/Add' },
+        update: { method: 'PUT', path: '/RechargeCenter/Update' },
+        del: { method: 'DELETE', path: '/RechargeCenter/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم مركز الشحن' },
+            { key: 'code', label: 'الكود' },
+            { key: 'publicAdministrationName', label: 'الإدارة العامة' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم مركز الشحن', type: 'text', required: true },
+            { key: 'code', label: 'الكود', type: 'text', required: true },
+            { key: 'publicAdministrationId', label: 'الإدارة العامة', type: 'select', lookup: 'publicAdmins' },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'charge-units': {
+        title: 'وحدات الشحن ومستخدموها',
+        category: 'technical',
+        list: { method: 'GET', path: '/ChargeUnit/GetAll' },
+        add: { method: 'POST', path: '/ChargeUnit/Add' },
+        update: { method: 'PUT', path: '/ChargeUnit/Update' },
+        del: { method: 'DELETE', path: '/ChargeUnit/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'code', label: 'كود الوحدة' },
+            { key: 'description', label: 'الوصف' },
+            { key: 'ipAddress', label: 'عنوان IP' },
+            { key: 'rechargeCenterName', label: 'مركز الشحن' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'code', label: 'كود وحدة الشحن', type: 'text', required: true },
+            { key: 'description', label: 'الوصف', type: 'text' },
+            { key: 'ipAddress', label: 'عنوان IP', type: 'text' },
+            { key: 'isActive', label: 'مفعلة', type: 'checkbox', default: true }
+        ]
+    },
+    'customize-abuses': {
+        title: 'تخصيص التلاعبات والشرائح',
+        category: 'technical',
+        list: { method: 'GET', path: '/CustomizeAbuses/GetAll' },
+        add: { method: 'POST', path: '/CustomizeAbuses/Add' },
+        update: { method: 'PUT', path: '/CustomizeAbuses/Update' },
+        del: { method: 'DELETE', path: '/CustomizeAbuses/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'abuseTypeName', label: 'نوع التلاعب' },
+            { key: 'activityName', label: 'النشاط' },
+            { key: 'value', label: 'القيمة / الغرامة' },
+            { key: 'isStopCharge', label: 'إيقاف شحن', type: 'bool' },
+            { key: 'isAddedAutomatic', label: 'إضافة تلقائية', type: 'bool' }
+        ],
+        fields: [
+            { key: 'abuseTypeId', label: 'نوع التلاعب', type: 'select', lookup: 'abuseTypes', required: true },
+            { key: 'activityId', label: 'النشاط', type: 'select', lookup: 'activities', required: true },
+            { key: 'value', label: 'قيمة التلاعب / الغرامة', type: 'number', required: true },
+            { key: 'isStopCharge', label: 'يوقف الشحن', type: 'checkbox', default: false },
+            { key: 'isWarningMessage', label: 'إظهار رسالة تحذير', type: 'checkbox', default: true },
+            { key: 'isAddedAutomatic', label: 'إضافة تلقائية', type: 'checkbox', default: false }
+        ]
+    },
+    'meter-check-status': {
+        title: 'حالات المرور على العداد',
+        category: 'meters',
+        list: { method: 'POST', path: '/MeterCheckStatus/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/MeterCheckStatus/Add' },
+        update: { method: 'PUT', path: '/MeterCheckStatus/Update' },
+        del: { method: 'DELETE', path: '/MeterCheckStatus/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'حالة المرور / الفحص' },
+            { key: 'isActive', label: 'مفعلة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم حالة المرور على العداد', type: 'text', required: true },
+            { key: 'isActive', label: 'مفعلة', type: 'checkbox', default: true }
+        ]
+    },
+    'meter-logs': {
+        title: 'سجلات وحركات العدادات (Meter Logs)',
+        category: 'meters',
+        readOnly: true,
+        list: { method: 'POST', path: '/Meter/GetMeterLogs', body: PAGED_BODY },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'meterNumber', label: 'رقم العداد' },
+            { key: 'actionName', label: 'الإجراء' },
+            { key: 'userName', label: 'المستخدم' },
+            { key: 'createdDate', label: 'التاريخ', type: 'date' }
+        ],
+        fields: []
+    },
+    'contracting-companies': {
+        title: 'شركات المقاولات',
+        category: 'technical',
+        list: { method: 'GET', path: '/ContractingCompany/GetAll' },
+        add: { method: 'POST', path: '/ContractingCompany/Add' },
+        update: { method: 'PUT', path: '/ContractingCompany/Update' },
+        del: { method: 'DELETE', path: '/ContractingCompany/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم شركة المقاولات' },
+            { key: 'phone', label: 'الهاتف' },
+            { key: 'isActive', label: 'مفعلة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم شركة المقاولات', type: 'text', required: true },
+            { key: 'phone', label: 'رقم الهاتف', type: 'text' },
+            { key: 'address', label: 'العنوان', type: 'text' },
+            { key: 'isActive', label: 'مفعلة', type: 'checkbox', default: true }
+        ]
+    },
+    reasons: {
+        title: 'الأسباب',
+        category: 'technical',
+        list: { method: 'GET', path: '/Reason/GetAll' },
+        add: { method: 'POST', path: '/Reason/Add' },
+        update: { method: 'PUT', path: '/Reason/Update' },
+        del: { method: 'DELETE', path: '/Reason/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'السبب' },
+            { key: 'reasonTypeName', label: 'نوع السبب' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'وصف السبب', type: 'text', required: true },
+            { key: 'reasonTypeId', label: 'نوع السبب (رقم)', type: 'number', default: 1, required: true },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'reason-types': {
+        title: 'أنواع الأسباب',
+        category: 'technical',
+        list: { method: 'GET', path: '/ReasonType/GetAll' },
+        add: { method: 'POST', path: '/ReasonType/Add' },
+        update: { method: 'PUT', path: '/ReasonType/Update' },
+        del: { method: 'DELETE', path: '/ReasonType/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'نوع السبب' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم نوع السبب', type: 'text', required: true },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'meter-error-codes': {
+        title: 'أكواد أخطاء العدادات',
+        category: 'meters',
+        list: { method: 'POST', path: '/MeterErrorCode/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/MeterErrorCode/Add' },
+        update: { method: 'PUT', path: '/MeterErrorCode/Update' },
+        del: { method: 'DELETE', path: '/MeterErrorCode/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'code', label: 'كود الخطأ' },
+            { key: 'description', label: 'المعنى والوصف' },
+            { key: 'meterCompanyName', label: 'الشركة' },
+            { key: 'meterPhaseTypeName', label: 'الطور' }
+        ],
+        fields: [
+            { key: 'code', label: 'كود الخطأ', type: 'text', required: true },
+            { key: 'description', label: 'وصف الخطأ والإجراء', type: 'textarea', required: true },
+            { key: 'meterCompanyId', label: 'شركة العداد', type: 'select', lookup: 'meterCompanies', required: true },
+            { key: 'meterPhaseTypeId', label: 'نوع الطور (1=أحادي / 2=ثلاثي)', type: 'number', default: 1, required: true }
+        ]
+    },
+
+    // 3. Technicians & Examiners
+    'technicians-list': {
+        title: 'إدارة الفنيين والانتدابات',
+        category: 'staff',
+        list: { method: 'POST', path: '/Technicians/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/Technicians/Add' },
+        update: { method: 'PUT', path: '/Technicians/Update' },
+        del: { method: 'DELETE', path: '/Technicians/Delete/{id}' },
+        toggle: { method: 'PUT', path: '/Technicians/ToggleActivation/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم الفني' },
+            { key: 'nationalId', label: 'الرقم القومي' },
+            { key: 'phoneNumber', label: 'الهاتف' },
+            { key: 'roleTypeName', label: 'الوظيفة' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم الفني', type: 'text', required: true },
+            { key: 'nationalId', label: 'الرقم القومي', type: 'text' },
+            { key: 'phoneNumber', label: 'رقم الهاتف', type: 'text' },
+            { key: 'technicianRoleTypeId', label: 'وظيفة الفني', type: 'select', lookup: 'technicianRoles' },
+            { key: 'subAdministrationId', label: 'الإدارة الفرعية', type: 'select', lookup: 'subAdmins' },
+            { key: 'delegateToSubAdminId', label: 'انتداب إلى إدارة فرعية (اختياري)', type: 'select', lookup: 'subAdmins' },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'technician-roles': {
+        title: 'وظائف الفنيين',
+        category: 'staff',
+        list: { method: 'GET', path: '/TechniciansRolesTypes/GetAll' },
+        add: { method: 'POST', path: '/TechniciansRolesTypes/Add' },
+        update: { method: 'PUT', path: '/TechniciansRolesTypes/Update' },
+        del: { method: 'DELETE', path: '/TechniciansRolesTypes/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم وظيفة الفني' },
+            { key: 'isActive', label: 'مفعلة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم وظيفة الفني', type: 'text', required: true },
+            { key: 'isActive', label: 'مفعلة', type: 'checkbox', default: true }
+        ]
+    },
+    examiners: {
+        title: 'إدارة الكشافين',
+        category: 'staff',
+        list: { method: 'POST', path: '/Examiners/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/Examiners/Add' },
+        update: { method: 'PUT', path: '/Examiners/Update' },
+        del: { method: 'DELETE', path: '/Examiners/Delete/{id}' },
+        toggle: { method: 'PUT', path: '/Examiners/ToggleActivation/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم الكشاف' },
+            { key: 'nationalId', label: 'الرقم القومي' },
+            { key: 'phoneNumber', label: 'الهاتف' },
+            { key: 'isActive', label: 'الحالة', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم الكشاف', type: 'text', required: true },
+            { key: 'nationalId', label: 'الرقم القومي', type: 'text' },
+            { key: 'phoneNumber', label: 'رقم الهاتف', type: 'text' },
+            { key: 'subAdministrationId', label: 'الإدارة الفرعية', type: 'select', lookup: 'subAdmins' },
+            { key: 'isActive', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+
+    // 4. Financials
+    fees: {
+        title: 'الرسوم والدمغات (MEEDCO)',
+        category: 'financials',
+        list: { method: 'GET', path: '/Fees/GetAll' },
+        add: { method: 'POST', path: '/Fees/Add' },
+        update: { method: 'PUT', path: '/Fees/Update' },
+        del: { method: 'DELETE', path: '/Fees/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'اسم الرسم / الدمغة' },
+            { key: 'type', label: 'التصنيف' },
+            { key: 'value', label: 'القيمة' },
+            { key: 'unit', label: 'الوحدة' },
+            { key: 'active', label: 'مفعل', type: 'bool' }
+        ],
+        fields: [
+            { key: 'name', label: 'اسم الرسم / الدمغة', type: 'text', required: true },
+            { key: 'type', label: 'التصنيف', type: 'text', default: 'رسم إداري' },
+            { key: 'value', label: 'القيمة', type: 'number', required: true },
+            { key: 'unit', label: 'الوحدة (ج.م / %)', type: 'text', default: 'ج.م' },
+            { key: 'active', label: 'مفعل', type: 'checkbox', default: true }
+        ]
+    },
+    'cleaning-exceptions': {
+        title: 'استثناءات رسوم النظافة (MEEDCO)',
+        category: 'financials',
+        list: { method: 'POST', path: '/CleaningFeeException/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/CleaningFeeException/Add' },
+        update: { method: 'PUT', path: '/CleaningFeeException/Update' },
+        del: { method: 'DELETE', path: '/CleaningFeeException/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'customerName', label: 'اسم المشترك / البيان' },
+            { key: 'customerCode', label: 'كود المشترك' },
+            { key: 'reason', label: 'سبب الاستثناء' },
+            { key: 'minFee', label: 'الحد الأدنى' },
+            { key: 'maxFee', label: 'الحد الأقصى' },
+            { key: 'startDate', label: 'من تاريخ', type: 'date' },
+            { key: 'endDate', label: 'إلى تاريخ', type: 'date' }
+        ],
+        fields: [
+            { key: 'customerCode', label: 'كود المشترك', type: 'text', required: true },
+            { key: 'customerName', label: 'اسم المشترك', type: 'text', required: true },
+            { key: 'reason', label: 'سبب الاستثناء', type: 'text', required: true },
+            { key: 'minFee', label: 'الحد الأدنى للرسوم', type: 'number', default: 0 },
+            { key: 'maxFee', label: 'الحد الأقصى للرسوم', type: 'number', default: 0 },
+            { key: 'startDate', label: 'تاريخ البدء', type: 'date' },
+            { key: 'endDate', label: 'تاريخ الانتهاء', type: 'date' }
+        ]
+    },
+    'cleaning-classified': {
+        title: 'رسوم النظافة حسب النشاط والتصنيف',
+        category: 'financials',
+        list: { method: 'POST', path: '/CleaningFeeForActivityAndClass/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/CleaningFeeForActivityAndClass/Add' },
+        update: { method: 'PUT', path: '/CleaningFeeForActivityAndClass/Update' },
+        del: { method: 'DELETE', path: '/CleaningFeeForActivityAndClass/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'activityName', label: 'النشاط' },
+            { key: 'placeDescriptionName', label: 'وصف المكان' },
+            { key: 'feeValue', label: 'قيمة رسم النظافة' }
+        ],
+        fields: [
+            { key: 'activityId', label: 'النشاط', type: 'select', lookup: 'activities', required: true },
+            { key: 'placeDescriptionId', label: 'وصف المكان', type: 'select', lookup: 'placeDescriptions' },
+            { key: 'feeValue', label: 'قيمة رسم النظافة (ج.م)', type: 'number', required: true }
+        ]
+    },
+    'peak-debt-settings': {
+        title: 'إعدادات دين بدل فرق ذروة (MEEDCO)',
+        category: 'financials',
+        list: { method: 'POST', path: '/api/peak-debt-settings/get-all', body: PAGED_BODY },
+        add: { method: 'POST', path: '/api/peak-debt-settings/add' },
+        update: { method: 'PUT', path: '/api/peak-debt-settings/update/{id}' },
+        del: { method: 'DELETE', path: '/api/peak-debt-settings/delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'activityName', label: 'النشاط' },
+            { key: 'placeDescriptionName', label: 'وصف المكان' },
+            { key: 'consumptionKwThreshold', label: 'حد الكيلو وات (ك.و.س)' },
+            { key: 'percentage', label: 'النسبة المئوية (%)' }
+        ],
+        fields: [
+            { key: 'activityId', label: 'النشاط', type: 'select', lookup: 'activities', required: true },
+            { key: 'placeDescriptionName', label: 'وصف المكان', type: 'text', required: true },
+            { key: 'consumptionKwThreshold', label: 'كمية الكيلو وات الحدية', type: 'number', required: true },
+            { key: 'percentage', label: 'النسبة المئوية (%)', type: 'number', required: true }
+        ]
+    },
+    'broadcasting-fee': {
+        title: 'رسم الإذاعة',
+        category: 'financials',
+        list: { method: 'GET', path: '/BroadCastingFee/GetAll' },
+        add: { method: 'POST', path: '/BroadCastingFee/Add' },
+        update: { method: 'PUT', path: '/BroadCastingFee/Update' },
+        del: { method: 'DELETE', path: '/BroadCastingFee/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'activityName', label: 'النشاط' },
+            { key: 'broadcastingFeeFromKW', label: 'من (ك.و.س)' },
+            { key: 'value', label: 'قيمة الرسم' }
+        ],
+        fields: [
+            { key: 'customerTypeId', label: 'نوع المشترك (46=صغار / 47=كبار)', type: 'number', default: 46, required: true },
+            { key: 'provinceId', label: 'المحافظة (ProvinceId)', type: 'number', default: 1, required: true },
+            { key: 'activityId', label: 'النشاط', type: 'select', lookup: 'activities', required: true },
+            { key: 'broadcastingFeeFromKW', label: 'بدء احتساب الرسم من (ك.و.س)', type: 'number', default: 0, required: true },
+            { key: 'value', label: 'قيمة رسم الإذاعة', type: 'number', required: true }
+        ]
+    },
+    'cheque-distr': {
+        title: 'إذن دفع / شيك',
+        category: 'financials',
+        list: { method: 'POST', path: '/ChequeDistr/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/ChequeDistr/Add' },
+        update: { method: 'PUT', path: '/ChequeDistr/Update' },
+        del: { method: 'DELETE', path: '/ChequeDistr/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'chequeNumber', label: 'رقم الشيك / الإذن' },
+            { key: 'beneficiaryName', label: 'الجهة / المستفيد' },
+            { key: 'price', label: 'المبلغ (ج.م)' },
+            { key: 'chequeDate', label: 'التاريخ', type: 'date' }
+        ],
+        fields: [
+            { key: 'paymentTypeId', label: 'طريقة الدفع (1=شيك / 2=إذن دفع)', type: 'number', default: 1, required: true },
+            { key: 'chequeNumber', label: 'رقم الشيك / الإذن', type: 'text', required: true },
+            { key: 'beneficiaryName', label: 'اسم الجهة المستفيدة', type: 'text', required: true },
+            { key: 'price', label: 'المبلغ (ج.م)', type: 'number', required: true },
+            { key: 'chequeDate', label: 'تاريخ الاستحقاق', type: 'date' }
+        ]
+    },
+    'supply-storage': {
+        title: 'توريدات الخزنة (MEEDCO)',
+        category: 'financials',
+        list: { method: 'POST', path: '/SupplyStorage/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/SupplyStorage/Add' },
+        del: { method: 'DELETE', path: '/SupplyStorage/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'userName', label: 'المستخدم' },
+            { key: 'rechargeCenterName', label: 'مركز الشحن' },
+            { key: 'totalAmount', label: 'المبلغ المورّد (ج.م)' },
+            { key: 'dateLastPaid', label: 'تاريخ التوريد', type: 'date' }
+        ],
+        fields: [
+            { key: 'publicAdminId', label: 'الإدارة العامة', type: 'select', lookup: 'publicAdmins', required: true },
+            { key: 'rechargeCenterName', label: 'مركز الشحن', type: 'text', required: true },
+            { key: 'userName', label: 'اسم المحصل / المستخدم', type: 'text', required: true },
+            { key: 'totalAmount', label: 'المبلغ المورّد (ج.م)', type: 'number', required: true },
+            { key: 'dateLastPaid', label: 'تاريخ التوريد', type: 'date', required: true }
+        ]
+    },
+
+    // 5. SuperAdmin, Settings, Pages & Help
+    'charge-settings': {
+        title: 'إعدادات الشحن المركزية (/setting/chargeSetting)',
+        category: 'superadmin',
+        singleton: true,
+        list: { method: 'GET', path: '/ChargeSettings/Get/' },
+        update: { method: 'PUT', path: '/ChargeSettings/Update' },
+        columns: [
+            { key: 'customerCardExpiry', label: 'صلاحية كارت العميل (يوم)' },
+            { key: 'controlCardExpiry', label: 'صلاحية كارت التحكم (يوم)' },
+            { key: 'collectionCardExpiry', label: 'صلاحية كارت التجميع (يوم)' },
+            { key: 'friendlyThreshold', label: 'حد الرصيد الودود (ج.م)' },
+            { key: 'billingDay', label: 'يوم المحاسبة الشهرية' },
+            { key: 'highDebitLimit', label: 'أقصى حد مديونية (ج.م)' },
+            { key: 'quiteTimeStartHour', label: 'بدء الوقت الودود' },
+            { key: 'quiteTimeEndHour', label: 'انتهاء الوقت الودود' },
+            { key: 'graceValue', label: 'فترة السماح' },
+            { key: 'codyTariffAppliedDateForCustomer', label: 'تاريخ تطبيق تعريفة الكودي', type: 'date' },
+            { key: 'cleaningFeeEffectiveDate', label: 'تاريخ تفعيل رسم النظافة', type: 'date' },
+            { key: 'peakDebtActivationDate', label: 'تاريخ تفعيل دين الذروة', type: 'date' }
+        ],
+        fields: [
+            { key: 'customerCardExpiry', label: 'صلاحية كارت العميل (أيام)', type: 'number' },
+            { key: 'controlCardExpiry', label: 'صلاحية كارت التحكم (أيام)', type: 'number' },
+            { key: 'collectionCardExpiry', label: 'صلاحية كارت التجميع (أيام)', type: 'number' },
+            { key: 'friendlyThreshold', label: 'الرصيد الودود (ج.م)', type: 'number' },
+            { key: 'billingDay', label: 'يوم المحاسبة', type: 'number' },
+            { key: 'highDebitLimit', label: 'الحد الأقصى للمديونية (ج.م)', type: 'number' },
+            { key: 'maxBalnceInsideMeter', label: 'أقصى رصيد داخل العداد', type: 'number' },
+            { key: 'quiteTimeStartHour', label: 'بدء ساعات الوقت الودود (HH:mm)', type: 'text' },
+            { key: 'quiteTimeEndHour', label: 'نهاية ساعات الوقت الودود (HH:mm)', type: 'text' },
+            { key: 'graceValue', label: 'قيمة فترة السماح', type: 'number' },
+            { key: 'noInstallationWithoutBatt', label: 'منع التركيب بدون بطارية', type: 'checkbox' },
+            { key: 'installationByClearTampersCards', label: 'التركيب بكارت مسح التلاعب', type: 'checkbox' }
+        ]
+    },
+    'admin-settings': {
+        title: 'إعدادات المدير (/adminSetting)',
+        category: 'superadmin',
+        list: { method: 'GET', path: '/AdminSetting/GetAll' },
+        add: { method: 'POST', path: '/AdminSetting/Add' },
+        update: { method: 'PUT', path: '/AdminSetting/Update' },
+        del: { method: 'DELETE', path: '/AdminSetting/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'key', label: 'المفتاح (Key)' },
+            { key: 'value', label: 'القيمة (Value)' },
+            { key: 'description', label: 'الوصف' }
+        ],
+        fields: [
+            { key: 'key', label: 'اسم الإعداد (Key)', type: 'text', required: true },
+            { key: 'value', label: 'القيمة', type: 'text', required: true },
+            { key: 'description', label: 'الوصف والتوضيح', type: 'text' }
+        ]
+    },
+    'general-pages': {
+        title: 'الإعدادات العامة ومسميات الصفحات (/setting)',
+        category: 'superadmin',
+        list: { method: 'GET', path: '/pages/GetAll' },
+        update: { method: 'PUT', path: '/pages/Update' },
+        columns: [
+            { key: 'id', label: 'ID' },
+            { key: 'title', label: 'اسم الشاشة في المنظومة' },
+            { key: 'displayName', label: 'الاسم الظاهر للمستخدم' },
+            { key: 'isParent', label: 'القسم الأب (ID)' }
+        ],
+        fields: [
+            { key: 'title', label: 'اسم الصفحة', type: 'text', required: true },
+            { key: 'displayName', label: 'الاسم المخصص للعرض', type: 'text' },
+            { key: 'isParent', label: 'معرف القسم الأب (فارغ = رئيسي)', type: 'number' }
+        ]
+    },
+    'exceptional-privileges': {
+        title: 'الصلاحيات الاستثنائية (/exceptional-privileges)',
+        category: 'superadmin',
+        list: { method: 'POST', path: '/ExceptionalPrivilege/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/ExceptionalPrivilege/Add' },
+        del: { method: 'DELETE', path: '/ExceptionalPrivilege/Delete/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'userName', label: 'المستخدم' },
+            { key: 'privilegeName', label: 'الصلاحية الاستثنائية' },
+            { key: 'reason', label: 'السبب / الملاحظات' }
+        ],
+        fields: [
+            { key: 'userName', label: 'اسم المستخدم', type: 'text', required: true },
+            { key: 'privilegeName', label: 'نوع الصلاحية الاستثنائية', type: 'text', required: true },
+            { key: 'reason', label: 'الملاحظات / السبب', type: 'text' }
+        ]
+    },
+    'public-admin-stop-charge': {
+        title: 'إيقاف شحن إدارة عامة وتحديث الوحدات',
+        category: 'superadmin',
+        list: { method: 'POST', path: '/PublicAdminStopChargeSetting/GetPaged', body: PAGED_BODY },
+        add: { method: 'POST', path: '/PublicAdminStopChargeSetting/Add' },
+        toggle: { method: 'GET', path: '/PublicAdminStopChargeSetting/ActiveDeActive/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'publicAdministrationName', label: 'الإدارة العامة' },
+            { key: 'isActive', label: 'مفعل (إيقاف الشحن / الضبط)', type: 'bool' },
+            { key: 'notes', label: 'ملاحظات' }
+        ],
+        fields: [
+            { key: 'publicAdministrationId', label: 'الإدارة العامة', type: 'select', lookup: 'publicAdmins', required: true },
+            { key: 'notes', label: 'ملاحظات القرار', type: 'text' },
+            { key: 'isActive', label: 'تفعيل الإعداد', type: 'checkbox', default: true }
+        ]
+    },
+    'report-async-settings': {
+        title: 'إعدادات التقارير غير المتزامنة',
+        category: 'superadmin',
+        list: { method: 'GET', path: '/ReportSettings/GetReportsConfig' },
+        add: { method: 'POST', path: '/ReportSettings/AddReportConfig' },
+        update: { method: 'POST', path: '/ReportSettings/UpdateReportConfig' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'reportName', label: 'اسم التقرير' },
+            { key: 'isAsync', label: 'تشغيل في الخلفية (Async)', type: 'bool' },
+            { key: 'thresholdRows', label: 'حد الصفوف' }
+        ],
+        fields: [
+            { key: 'reportName', label: 'اسم التقرير / المسار', type: 'text', required: true },
+            { key: 'isAsync', label: 'تفعيل المعالجة غير المتزامنة', type: 'checkbox', default: true },
+            { key: 'thresholdRows', label: 'الحد الأقصى قبل التحويل للخلفية', type: 'number', default: 1000 }
+        ]
+    },
+    'user-manual-config': {
+        title: 'دليل المساعدة ومحتويات دليل المستخدم',
+        category: 'help',
+        list: { method: 'GET', path: '/UserManualConfig/GetAllModules' },
+        add: { method: 'POST', path: '/UserManualConfig/AddDestinaiton' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'name', label: 'القسم / الوحدة' },
+            { key: 'title', label: 'العنوان' },
+            { key: 'description', label: 'الشرح / الرابط' }
+        ],
+        fields: [
+            { key: 'title', label: 'عنوان الشرح', type: 'text', required: true },
+            { key: 'name', label: 'اسم الوحدة', type: 'text', required: true },
+            { key: 'description', label: 'المحتوى / التعليمات', type: 'textarea', required: true }
+        ]
+    },
+    'module-video': {
+        title: 'إدارة المحتوى المرئي والشروحات (/manage-visual-content)',
+        category: 'help',
+        list: { method: 'GET', path: '/ModuleVideo/GetAllModules' },
+        add: { method: 'POST', path: '/ModuleVideo/Add' },
+        update: { method: 'PUT', path: '/ModuleVideo/update/{id}' },
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'moduleName', label: 'اسم الشاشة / الوحدة' },
+            { key: 'videoUrl', label: 'رابط الفيديو / الشرح' }
+        ],
+        fields: [
+            { key: 'moduleName', label: 'اسم الوحدة / الشاشة', type: 'text', required: true },
+            { key: 'videoUrl', label: 'رابط الفيديو التعليمي', type: 'text', required: true }
+        ]
+    }
+};
+
+/**
+ * Permitted live hydrators when MEEDCO returns 401/403 on strict Admin-only GetAll/GetPaged
+ */
+async function hydrateFromPermittedMeedco(key) {
+    try {
+        switch (key) {
+            case 'sectors': {
+                const r = await uc.getSectorsDropdownLive();
+                return (r?.data || []).map(x => ({ ...x, isActive: x.isActive !== false }));
+            }
+            case 'public-admins': {
+                const secRes = await uc.getSectorsDropdownLive();
+                const secs = secRes?.data || [];
+                const rows = [];
+                const batches = await Promise.all(secs.map(async s => {
+                    const pr = await uc.getPublicAdminsDropdownLive(s.id);
+                    return (pr?.data || []).map(p => ({ ...p, sectorId: s.id, sectorName: s.name, isActive: p.isActive !== false }));
+                }));
+                for (const b of batches) rows.push(...b);
+                return rows;
+            }
+            case 'sub-admins': {
+                const secRes = await uc.getSectorsDropdownLive();
+                const secs = secRes?.data || [];
+                const rows = [];
+                for (const s of secs) {
+                    const pr = await uc.getPublicAdminsDropdownLive(s.id);
+                    const pubs = pr?.data || [];
+                    const subBatches = await Promise.all(pubs.map(async p => {
+                        const sr = await uc.getSubAdminsDropdownLive(p.id);
+                        return (sr?.data || []).map(sb => ({
+                            ...sb,
+                            sectorId: s.id,
+                            sectorName: s.name,
+                            publicAdministrationId: p.id,
+                            publicAdministrationName: p.name,
+                            isActive: sb.isActive !== false
+                        }));
+                    }));
+                    for (const b of subBatches) rows.push(...b);
+                }
+                return rows;
+            }
+            case 'regions': {
+                const subs = await hydrateFromPermittedMeedco('sub-admins') || [];
+                const rows = [];
+                const batches = await Promise.all(subs.slice(0, 25).map(async sb => {
+                    const rr = await uc.getRegionsDropdownLive(sb.id);
+                    return (rr?.data || []).map(rg => ({
+                        ...rg,
+                        subAdministrationId: sb.id,
+                        subAdministrationName: sb.name,
+                        isActive: rg.isActive !== false
+                    }));
+                }));
+                for (const b of batches) rows.push(...b);
+                return rows;
+            }
+            case 'dailies': {
+                const regs = await hydrateFromPermittedMeedco('regions') || [];
+                const rows = [];
+                const batches = await Promise.all(regs.slice(0, 25).map(async rg => {
+                    const dr = await uc.getDailysDropdownLive(rg.id);
+                    return (dr?.data || []).map(d => ({
+                        ...d,
+                        regionId: rg.id,
+                        regionName: rg.name,
+                        isActive: d.isActive !== false
+                    }));
+                }));
+                for (const b of batches) rows.push(...b);
+                return rows;
+            }
+            case 'commercial-sectors': {
+                const fi = await uc.getCustomerFormInitLive();
+                return (fi?.data?.commercialSectors || []).map(x => ({ ...x, isActive: x.isActive !== false }));
+            }
+            case 'purposes-use': {
+                const fi = await uc.getCustomerFormInitLive();
+                const csList = fi?.data?.commercialSectors || [];
+                const rows = [];
+                const batches = await Promise.all(csList.slice(0, 12).map(async cs => {
+                    const r = await uc.getCustomerFormCascadeLive('purposesOfUse', { commercialSectorId: cs.id }).catch(() => null);
+                    return (r?.data || r || []).map(p => ({ ...p, commercialSectorId: cs.id, commercialSectorName: cs.name, isActive: p.isActive !== false }));
+                }));
+                for (const b of batches) rows.push(...b);
+                return rows;
+            }
+            case 'meter-companies': {
+                const r = await uc.getMeterCompaniesWithCodeLive();
+                return (r?.companies || []).map(x => ({ ...x, isActive: x.isActive !== false }));
+            }
+            case 'meter-types': {
+                const mcRes = await uc.getMeterCompaniesWithCodeLive();
+                const mcs = mcRes?.companies || [];
+                const rows = [];
+                const batches = await Promise.all(mcs.map(async mc => {
+                    const tr = await uc.getMeterTypesForCompany(mc.id);
+                    return (tr?.data || []).map(t => ({
+                        ...t,
+                        meterCompanyId: mc.id,
+                        meterCompanyName: mc.name,
+                        singleTripleName: /ثلاث/i.test(t.name || '') ? 'ثلاثي الأوجه' : 'أحادي الأوجه'
+                    }));
+                }));
+                for (const b of batches) rows.push(...b);
+                return rows;
+            }
+            case 'activities': {
+                const fi = await uc.getCustomerFormInitLive();
+                return (fi?.data?.activities || []).map(x => ({ ...x, customerTypeName: 'صغار / كبار', isActive: x.isActive !== false }));
+            }
+            case 'place-descriptions': {
+                const r = await uc.apiMeedcoRequest('/placeDescription/GetByCustomerTypeIds', 'POST', [46, 47]).catch(() => null);
+                return extractList(r).map(x => ({ ...x, isActive: x.isActive !== false }));
+            }
+            case 'technicians-list': {
+                const r = await uc.apiMeedcoRequest('/Technicians/getSpecificDropDown', 'GET');
+                return extractList(r).map(x => ({ ...x, isActive: x.isActive !== false }));
+            }
+            case 'technician-roles': {
+                const r = await uc.apiMeedcoRequest('/TechniciansRolesTypes/GetAllJobSelectDropDown', 'GET');
+                return extractList(r).map(x => ({ ...x, isActive: true }));
+            }
+            case 'examiners': {
+                const r = await uc.apiMeedcoRequest('/Examiners/getDropDown', 'GET');
+                return extractList(r).map(x => ({ ...x, isActive: true }));
+            }
+            case 'contracting-companies': {
+                const r = await uc.apiMeedcoRequest('/ContractingCompany/GetAllDropdown', 'GET');
+                return extractList(r);
+            }
+            case 'alerts': {
+                const r = await uc.apiMeedcoRequest('/Alert/GetAllTillNow', 'GET');
+                return extractList(r);
+            }
+            case 'customize-abuses': {
+                const r = await uc.apiMeedcoRequest('/CustomizeAbuses/GetAbuseTypesDropDown', 'GET');
+                return extractList(r).map(x => ({ ...x, abuseTypeName: x.name || x.abuseTypeName }));
+            }
+            case 'meter-check-status': {
+                const r = await uc.apiMeedcoRequest('/MeterCheckResult/GetControlOperationTypeDropDown', 'GET');
+                return extractList(r).map(x => ({ ...x, isActive: true }));
+            }
+            case 'fees': {
+                const ds = readDebtsStoreSafe();
+                return Array.isArray(ds.fees) ? ds.fees : [];
+            }
+            case 'cleaning-exceptions': {
+                const ds = readDebtsStoreSafe();
+                return Array.isArray(ds.cleaningExceptions) ? ds.cleaningExceptions : [];
+            }
+            case 'peak-debt-settings': {
+                const ds = readDebtsStoreSafe();
+                if (Array.isArray(ds.peakDebtRules)) return ds.peakDebtRules;
+                return [];
+            }
+            default:
+                return null;
+        }
+    } catch (_) {
+        return null;
+    }
+}
+
+async function getModuleData(moduleKey) {
+    const def = MODULES[moduleKey];
+    if (!def) return { success: false, message: 'القسم غير معرف: ' + moduleKey };
+
+    const store = readStore();
+    const localRows = Array.isArray(store.modules[moduleKey]) ? store.modules[moduleKey] : [];
+
+    // 1. Try direct MEEDCO endpoint
+    let meedcoRes = null;
+    if (def.list) {
+        try {
+            meedcoRes = await uc.apiMeedcoRequest(def.list.path, def.list.method, def.list.body);
+        } catch (e) {
+            meedcoRes = { status: 500, message: e.message };
+        }
+    }
+
+    if (isOkStatus(meedcoRes)) {
+        let items = [];
+        if (def.singleton) {
+            items = meedcoRes.data ? [meedcoRes.data] : [];
+        } else {
+            items = extractList(meedcoRes);
+        }
+        // Normalize charge-settings / module-video / user-manual keys if plain strings
+        if (moduleKey === 'module-video' && items.length > 0 && typeof items[0] === 'string') {
+            items = items.map((s, i) => ({ id: i + 1, moduleName: s, videoUrl: '' }));
+        }
+        if (moduleKey === 'user-manual-config' && items.length > 0 && typeof items[0] === 'string') {
+            items = items.map((s, i) => ({ id: i + 1, name: s, title: s, description: '' }));
+        }
+
+        // Preserve any local pendingSync items appended on top
+        const pendingOnly = localRows.filter(r => r && r._pendingSync);
+        const merged = def.singleton ? items : [...pendingOnly, ...items];
+        store.modules[moduleKey] = merged;
+        store.meta[moduleKey] = { lastLiveAt: new Date().toISOString(), mode: 'live' };
+        writeStore(store);
+
+        return {
+            success: true,
+            mode: pendingOnly.length > 0 ? 'live_with_pending' : 'live',
+            moduleKey,
+            title: def.title,
+            singleton: Boolean(def.singleton),
+            readOnly: Boolean(def.readOnly),
+            columns: def.columns,
+            fields: def.fields,
+            data: merged,
+            rawObject: def.singleton ? (meedcoRes.data || {}) : null,
+            pendingCount: pendingOnly.length
+        };
+    }
+
+    // 2. Try permitted MEEDCO live lookup hydration (e.g. when branch account hits 401 on strict Admin GetAll)
+    const hydrated = await hydrateFromPermittedMeedco(moduleKey);
+    if (Array.isArray(hydrated) && hydrated.length > 0) {
+        const pendingOnly = localRows.filter(r => r && r._pendingSync);
+        const seenIds = new Set(pendingOnly.map(x => String(x.id)));
+        const merged = [...pendingOnly, ...hydrated.filter(h => !seenIds.has(String(h.id)))];
+        store.modules[moduleKey] = merged;
+        store.meta[moduleKey] = { lastHydratedAt: new Date().toISOString(), mode: 'hydrated_ref' };
+        writeStore(store);
+        return {
+            success: true,
+            mode: 'hydrated_ref',
+            meedcoStatus: meedcoRes?.status || 401,
+            moduleKey,
+            title: def.title,
+            singleton: Boolean(def.singleton),
+            readOnly: Boolean(def.readOnly),
+            columns: def.columns,
+            fields: def.fields,
+            data: merged,
+            pendingCount: pendingOnly.length
+        };
+    }
+
+    // 3. Fallback to persisted store
+    return {
+        success: true,
+        mode: isAuthBlocked(meedcoRes) ? 'local_auth_401' : 'local_store',
+        meedcoStatus: meedcoRes?.status || 0,
+        meedcoMessage: meedcoRes?.message || '',
+        moduleKey,
+        title: def.title,
+        singleton: Boolean(def.singleton),
+        readOnly: Boolean(def.readOnly),
+        columns: def.columns,
+        fields: def.fields,
+        data: localRows,
+        pendingCount: localRows.filter(r => r && r._pendingSync).length
+    };
+}
+
+async function createModuleItem(moduleKey, payload) {
+    const def = MODULES[moduleKey];
+    if (!def) return { success: false, message: 'القسم غير معرف: ' + moduleKey };
+    if (!def.add && !def.singleton) return { success: false, message: 'هذا القسم للعرض فقط' };
+
+    const cleanPayload = { ...(payload || {}) };
+    delete cleanPayload._pendingSync;
+    delete cleanPayload._localId;
+
+    let res = null;
+    if (def.singleton && def.update) {
+        res = await uc.apiMeedcoRequest(def.update.path, def.update.method || 'PUT', cleanPayload).catch(e => ({ status: 500, message: e.message }));
+    } else if (def.add) {
+        res = await uc.apiMeedcoRequest(def.add.path, def.add.method || 'POST', cleanPayload).catch(e => ({ status: 500, message: e.message }));
+    }
+
+    if (isOkStatus(res)) {
+        return {
+            success: true,
+            mode: 'live',
+            message: res.message || 'تم الحفظ بنجاح على خادم المنظومة الأساسي',
+            data: res.data || cleanPayload
+        };
+    }
+
+    // Local persistence when MEEDCO rejects due to branch user permissions (401/403) or offline endpoint
+    const store = readStore();
+    const list = Array.isArray(store.modules[moduleKey]) ? store.modules[moduleKey] : [];
+    const newItem = {
+        ...cleanPayload,
+        id: cleanPayload.id || `LOC-${Date.now()}`,
+        _pendingSync: true,
+        _pendingAction: 'create',
+        _savedAt: new Date().toISOString()
+    };
+    if (def.singleton) {
+        store.modules[moduleKey] = [newItem];
+    } else {
+        list.unshift(newItem);
+        store.modules[moduleKey] = list;
+    }
+    writeStore(store);
+
+    return {
+        success: true,
+        mode: 'local_pending_sync',
+        pendingSync: true,
+        meedcoStatus: res?.status || 401,
+        message: isAuthBlocked(res)
+            ? 'تم الحفظ محلياً في تطبيقك (حساب MEEDCO النشط غير أدمن — محفوظ لحين المزامنة)'
+            : `تم الحفظ محلياً (${res?.message || 'غير متصل بالمسار'})`,
+        data: newItem
+    };
+}
+
+async function updateModuleItem(moduleKey, payload) {
+    const def = MODULES[moduleKey];
+    if (!def) return { success: false, message: 'القسم غير معرف: ' + moduleKey };
+    if (!def.update) return { success: false, message: 'التعديل غير مدعوم لهذا القسم' };
+
+    const cleanPayload = { ...(payload || {}) };
+    const id = cleanPayload.id;
+    delete cleanPayload._pendingSync;
+    delete cleanPayload._pendingAction;
+
+    const endpoint = def.update.path.replace('{id}', encodeURIComponent(id || ''));
+    const res = await uc.apiMeedcoRequest(endpoint, def.update.method || 'PUT', cleanPayload).catch(e => ({ status: 500, message: e.message }));
+
+    if (isOkStatus(res)) {
+        return {
+            success: true,
+            mode: 'live',
+            message: res.message || 'تم التحديث بنجاح على خادم المنظومة',
+            data: res.data || cleanPayload
+        };
+    }
+
+    const store = readStore();
+    const list = Array.isArray(store.modules[moduleKey]) ? store.modules[moduleKey] : [];
+    const idx = list.findIndex(r => String(r.id) === String(id));
+    const updated = {
+        ...(idx >= 0 ? list[idx] : {}),
+        ...cleanPayload,
+        _pendingSync: true,
+        _pendingAction: idx >= 0 && list[idx]._pendingAction === 'create' ? 'create' : 'update',
+        _savedAt: new Date().toISOString()
+    };
+    if (idx >= 0) list[idx] = updated;
+    else if (def.singleton) store.modules[moduleKey] = [updated];
+    else list.unshift(updated);
+    store.modules[moduleKey] = list;
+    writeStore(store);
+
+    return {
+        success: true,
+        mode: 'local_pending_sync',
+        pendingSync: true,
+        meedcoStatus: res?.status || 401,
+        message: 'تم التعديل محلياً بنجاح (محفوظ للمزامنة عند توفر صلاحية الأدمن)',
+        data: updated
+    };
+}
+
+async function deleteModuleItem(moduleKey, id) {
+    const def = MODULES[moduleKey];
+    if (!def) return { success: false, message: 'القسم غير معرف: ' + moduleKey };
+    if (!def.del) return { success: false, message: 'الحذف غير مدعوم لهذا القسم' };
+
+    const store = readStore();
+    const list = Array.isArray(store.modules[moduleKey]) ? store.modules[moduleKey] : [];
+    const isLocalOnly = String(id).startsWith('LOC-');
+
+    if (!isLocalOnly) {
+        const endpoint = def.del.path.replace('{id}', encodeURIComponent(id));
+        const res = await uc.apiMeedcoRequest(endpoint, def.del.method || 'DELETE').catch(e => ({ status: 500, message: e.message }));
+        if (isOkStatus(res)) {
+            store.modules[moduleKey] = list.filter(r => String(r.id) !== String(id));
+            writeStore(store);
+            return { success: true, mode: 'live', message: res.message || 'تم الحذف من المنظومة بنجاح' };
+        }
+        if (!isAuthBlocked(res)) {
+            return { success: false, message: res?.message || 'تعذر الحذف من الخادم' };
+        }
+    }
+
+    store.modules[moduleKey] = list.filter(r => String(r.id) !== String(id));
+    writeStore(store);
+    return { success: true, mode: 'local_pending_sync', message: 'تم الحذف من السجل المحلي في تطبيقك' };
+}
+
+async function toggleModuleItem(moduleKey, id) {
+    const def = MODULES[moduleKey];
+    if (!def || !def.toggle) return { success: false, message: 'تغيير الحالة غير مدعوم لهذا القسم' };
+    const endpoint = def.toggle.path.replace('{id}', encodeURIComponent(id));
+    const res = await uc.apiMeedcoRequest(endpoint, def.toggle.method || 'PUT', {}).catch(e => ({ status: 500, message: e.message }));
+    if (isOkStatus(res)) {
+        return { success: true, mode: 'live', message: res.message || 'تم تحديث الحالة على المنظومة' };
+    }
+    const store = readStore();
+    const list = Array.isArray(store.modules[moduleKey]) ? store.modules[moduleKey] : [];
+    const item = list.find(r => String(r.id) === String(id));
+    if (item) {
+        item.isActive = !item.isActive;
+        item._pendingSync = true;
+        writeStore(store);
+    }
+    return { success: true, mode: 'local_pending_sync', message: 'تم تغيير الحالة محلياً' };
+}
+
+async function syncPendingToMeedco() {
+    const store = readStore();
+    let synced = 0;
+    let failed = 0;
+    const errors = [];
+
+    for (const [moduleKey, rows] of Object.entries(store.modules || {})) {
+        const def = MODULES[moduleKey];
+        if (!def || !Array.isArray(rows)) continue;
+        for (const row of rows) {
+            if (!row || !row._pendingSync) continue;
+            const payload = { ...row };
+            const action = payload._pendingAction || 'create';
+            delete payload._pendingSync;
+            delete payload._pendingAction;
+            delete payload._savedAt;
+            if (String(payload.id).startsWith('LOC-')) delete payload.id;
+
+            const ep = action === 'update' && def.update
+                ? { path: def.update.path.replace('{id}', encodeURIComponent(row.id || '')), method: def.update.method || 'PUT' }
+                : def.add;
+            if (!ep) continue;
+
+            const res = await uc.apiMeedcoRequest(ep.path, ep.method || 'POST', payload).catch(e => ({ status: 500, message: e.message }));
+            if (isOkStatus(res)) {
+                row._pendingSync = false;
+                if (res.data?.id) row.id = res.data.id;
+                synced++;
+            } else {
+                failed++;
+                errors.push(`${def.title}: ${res?.message || res?.status}`);
+            }
+        }
+    }
+    writeStore(store);
+    return {
+        success: failed === 0 || synced > 0,
+        synced,
+        failed,
+        message: synced > 0
+            ? `تمت مزامنة ${synced} سجل بنجاح مع خادم MEEDCO` + (failed ? ` (تعذر ${failed})` : '')
+            : (failed > 0 ? `تعذرت المزامنة (${errors[0] || 'تحقق من صلاحية الأدمن على MEEDCO'})` : 'لا توجد تعديلات معلقة للمزامنة')
+    };
+}
+
+let _lookupsCache = null;
+let _lookupsAt = 0;
+async function getAllLookups(force = false) {
+    if (!force && _lookupsCache && (Date.now() - _lookupsAt < 180000)) {
+        return _lookupsCache;
+    }
+    const [sectorsR, mcR, fiR, techRolesR, abuseR, pdR, pubList, subList] = await Promise.all([
+        uc.getSectorsDropdownLive().catch(() => null),
+        uc.getMeterCompaniesWithCodeLive().catch(() => null),
+        uc.getCustomerFormInitLive().catch(() => null),
+        uc.apiMeedcoRequest('/TechniciansRolesTypes/GetAllJobSelectDropDown', 'GET').catch(() => null),
+        uc.apiMeedcoRequest('/CustomizeAbuses/GetAbuseTypesDropDown', 'GET').catch(() => null),
+        uc.apiMeedcoRequest('/placeDescription/GetByCustomerTypeIds', 'POST', [46, 47]).catch(() => null),
+        hydrateFromPermittedMeedco('public-admins').catch(() => []),
+        hydrateFromPermittedMeedco('sub-admins').catch(() => [])
+    ]);
+
+    const out = {
+        sectors: sectorsR?.data || [],
+        publicAdmins: Array.isArray(pubList) ? pubList : [],
+        subAdmins: Array.isArray(subList) ? subList : [],
+        regions: [],
+        commercialSectors: fiR?.data?.commercialSectors || [],
+        meterCompanies: mcR?.companies || [],
+        meterTypes: [],
+        activities: fiR?.data?.activities || [],
+        placeDescriptions: extractList(pdR),
+        placeDescriptionTypes: [],
+        technicianRoles: extractList(techRolesR),
+        abuseTypes: extractList(abuseR)
+    };
+    _lookupsCache = out;
+    _lookupsAt = Date.now();
+    return out;
+}
+
+/**
+ * Bulk Importers (all 18 MEEDCO Bulk Actions)
+ */
+const BULK_TARGETS = {
+    customer: { title: 'استيراد بيانات المشتركين', path: '/Customer/ImportCustomerData/', sampleCols: ['code', 'name', 'nationalId', 'meterNumber', 'address'] },
+    daily: { title: 'استيراد / تحديث اليوميات', path: '/Daily/Import', sampleCols: ['name', 'code', 'regionId', 'isActive'] },
+    meterPrice: { title: 'استيراد / تحديث أسعار العدادات', path: '/MeterPrice/ImportSingleTriple', sampleCols: ['activityId', 'meterCompanyId', 'meterTypeId', 'price', 'initialChargeValue'] },
+    debts: { title: 'استيراد الديون', path: '/Debt/Import', sampleCols: ['customerCode', 'debtTypeId', 'amount', 'installmentsCount', 'notes'] },
+    credits: { title: 'استيراد الدفعات', path: '/Credit/Import', sampleCols: ['customerCode', 'amount', 'notes'] },
+    'customer-subscription-type': { title: 'تحديث نوع اشتراك المشتركين', path: '/Customer/UpdateCustomerSubscriptionTypes', sampleCols: ['customerCode', 'subscriptionTypeId'] },
+    'commercial-sectors': { title: 'استيراد قطاعات تجارية جدد', path: '/CommercialSector/ImportCommercialSector/', sampleCols: ['name', 'code', 'paymentTypeId'] },
+    'purposes-of-use': { title: 'استيراد أغراض استخدام جدد', path: '/PurposesOfUse/ImportPurposesUse/', sampleCols: ['name', 'code', 'commercialSectorId'] },
+    cleaningFeeException: { title: 'استيراد استثناءات رسوم النظافة', path: '/CleaningFeeException/Import', sampleCols: ['customerCode', 'minFee', 'maxFee', 'reason'] },
+    placeDescription: { title: 'استيراد وصف المكان', path: '/PlaceDescription/ImportPlaceDescription/', sampleCols: ['name', 'placeDescriptionTypeId', 'activityId', 'cleaningFee'] },
+    placeDescriptionType: { title: 'استيراد اسم وصف المكان', path: '/PlaceDescriptionType/Import', sampleCols: ['name', 'customerTypeId'] },
+    'contract-date': { title: 'استيراد تواريخ التعاقد للمشتركين', path: '/Customer/UpdateContractDateBulk', sampleCols: ['customerCode', 'contractDate'] },
+    'update-customer-placedesc': { title: 'تحديث نشاط / وصف مكان المشتركين', path: '/Customer/UpdateCustomerActivityPlaceDescBulk', sampleCols: ['customerCode', 'activityId', 'placeDescriptionId'] },
+    transformers: { title: 'استيراد المحولات', path: '/Transformer/BulkImportTransformers', sampleCols: ['name', 'code', 'capacity', 'regionId'] },
+    'unit-state': { title: 'تحديث بيانات حالة الوحدات السكنية', path: '/Customer/BulkUpdateCustomersUnitStates', sampleCols: ['customerCode', 'unitStateId', 'verificationTypeId'] },
+    technicians: { title: 'استيراد وتعديل الفنيين', path: '/Technicians/ImportTechnician/', sampleCols: ['TechnicianName', 'NationalId', 'PhoneNumber', 'RoleId', 'SubAdministrationId'] },
+    examiners: { title: 'استيراد الكشافين', path: '/Examiners/ImportExaminers', sampleCols: ['Name', 'NationalId', 'PhoneNumber', 'SubAdministrationId'] },
+    holidays: { title: 'استيراد الإجازات والعطلات', path: '/Holidays/import', sampleCols: ['holidayName', 'holidayDate'] },
+    reconciliation: { title: 'تسوية الشحنات الخارجية', path: '/Customer/ImportReconciliation/', sampleCols: ['customerCode', 'amount', 'transactionDate', 'receiptNumber'] }
+};
+
+async function handleBulkImport(targetKey, rows, extra = {}) {
+    const cfg = BULK_TARGETS[targetKey];
+    if (!cfg) return { success: false, message: 'هدف الاستيراد غير معرف: ' + targetKey };
+    if (!Array.isArray(rows) || rows.length === 0) {
+        return { success: false, message: 'الملف المرفوع فارغ أو لا يحتوي على صفوف صالحة' };
+    }
+
+    const bodyToSend = targetKey === 'reconciliation'
+        ? { typeId: Number(extra.typeId || 1), fromDate: extra.fromDate || new Date().toISOString().slice(0, 10), toDate: extra.toDate || new Date().toISOString().slice(0, 10), Data: rows }
+        : rows;
+    const res = await uc.apiMeedcoRequest(cfg.path, 'POST', bodyToSend).catch(e => ({ status: 500, message: e.message }));
+    if (isOkStatus(res)) {
+        return {
+            success: true,
+            mode: 'live',
+            count: rows.length,
+            message: res.message || `تم استيراد ${rows.length} سجل بنجاح إلى MEEDCO (${cfg.title})`,
+            data: res.data
+        };
+    }
+
+    // Store record locally so user never loses imported batch
+    const store = readStore();
+    store.bulkBatches = store.bulkBatches || [];
+    store.bulkBatches.unshift({
+        id: 'BULK-' + Date.now(),
+        targetKey,
+        title: cfg.title,
+        rowsCount: rows.length,
+        rows: rows.slice(0, 200),
+        meedcoStatus: res?.status || 401,
+        createdAt: new Date().toISOString()
+    });
+    if (store.bulkBatches.length > 30) store.bulkBatches.length = 30;
+    writeStore(store);
+
+    return {
+        success: true,
+        mode: 'local_pending_sync',
+        count: rows.length,
+        meedcoStatus: res?.status || 401,
+        message: isAuthBlocked(res)
+            ? `تم تجهيز وحفظ دفعة الاستيراد (${rows.length} صف) محلياً — تنفيذها المباشر على MEEDCO يتطلب صلاحية أدمن (${res.status})`
+            : `تم حفظ الدفعة محلياً (${rows.length} صف) — رد الخادم: ${res?.message || res?.status}`,
+        data: { errorData: res?.data?.errorData || [], validData: res?.data?.validData || rows }
+    };
+}
+
+/**
+ * Real Card Tools: Update Card (/updatecard), Upgrade G1 (/upgradecardtog1), Meter Read (/meterread)
+ */
+async function handleCardDetectAndInfo() {
+    if (typeof uc.detectCardOnlyLive === 'function') {
+        return await uc.detectCardOnlyLive();
+    }
+    return { success: false, message: 'خدمة الكروت غير متاحة' };
+}
+
+async function handleUpdateOrUpgradeCard(options = {}) {
+    const mode = options.mode === 'upgrade_g1' ? 'g1' : (options.generationType || 'generic');
+    const meterCompanyId = Number(options.meterCompanyId || 0) || null;
+    try {
+        const detected = await uc.detectCardOnlyLive();
+        if (!detected || !detected.success) {
+            return { success: false, message: detected?.message || 'لم يتم اكتشاف كارت في القارئ. تأكد من وضع الكارت وتثبيته.' };
+        }
+        const readRes = await uc.readCustomerCardLive().catch(() => null);
+        const cardData = readRes?.data || readRes || {};
+        const payload = {
+            uuid: cardData.uuid || detected.uuid || '',
+            cardType: options.cardType || detected.card_type || 'client',
+            vendorCode: meterCompanyId || cardData.vendorCode || detected.vendor_id || 3,
+            choosedVendorCode: meterCompanyId || cardData.vendorCode || detected.vendor_id || 3,
+            generationType: mode,
+            isNotActiveCard: Boolean(options.isNotActiveCard),
+            meterNumber: cardData.meterNumber || '',
+            customerCode: cardData.customerCode || ''
+        };
+
+        const meedcoRes = await uc.apiMeedcoRequest('/CustomerMeterTransaction/updateCard', 'POST', payload).catch(e => ({ status: 500, message: e.message }));
+        if (isOkStatus(meedcoRes)) {
+            return {
+                success: true,
+                mode: 'live',
+                message: mode === 'g1' ? 'تمت ترقية الكارت إلى الجيل الأول (G1) بنجاح' : 'تم تحديث الكارت بنجاح',
+                data: { ...payload, meedco: meedcoRes.data }
+            };
+        }
+        return {
+            success: false,
+            meedcoStatus: meedcoRes?.status,
+            message: meedcoRes?.message || (mode === 'g1' ? 'تعذرت ترقية الكارت إلى G1' : 'تعذر تحديث الكارت'),
+            data: payload
+        };
+    } catch (err) {
+        return { success: false, message: err.message || 'خطأ أثناء التعامل مع الكارت' };
+    }
+}
+
+async function handleMeterReadQuery(queryParams = {}) {
+    try {
+        let custId = String(queryParams.customerId || '').trim();
+        let search = String(queryParams.query || queryParams.meterNumber || '').trim();
+        let customerInfo = null;
+
+        if (!custId && !search) {
+            // Read directly from inserted smart card
+            const cardRead = await uc.readCustomerCardLive().catch(() => null);
+            if (cardRead && cardRead.success && cardRead.data) {
+                custId = cardRead.data.customerId || cardRead.data.id || '';
+                search = cardRead.data.meterNumber || cardRead.data.customerCode || '';
+                customerInfo = cardRead.data;
+            }
+        }
+
+        if (!custId && search) {
+            const sr = await uc.searchCustomerLive(search).catch(() => null);
+            const first = Array.isArray(sr?.data) ? sr.data[0] : (sr?.data || null);
+            if (first) {
+                custId = first.id || first.customerId || '';
+                customerInfo = first;
+            }
+        }
+
+        if (!custId) {
+            return { success: false, message: 'يرجى وضع كارت المشترك في القارئ أو إدخال كود المشترك / رقم العداد' };
+        }
+
+        const readRes = await uc.apiMeedcoRequest('/CustomerMeterTransaction/GetCustomerMeterRead/' + encodeURIComponent(custId), 'GET').catch(e => ({ status: 500, message: e.message }));
+        const reads = extractList(readRes);
+        return {
+            success: isOkStatus(readRes) || reads.length > 0,
+            message: readRes?.message || (reads.length ? 'تم جلب قراءات العداد بنجاح' : 'لا توجد قراءات مسجلة لهذا العداد'),
+            customer: customerInfo,
+            reads,
+            raw: readRes?.data || null
+        };
+    } catch (err) {
+        return { success: false, message: err.message };
+    }
+}
+
+module.exports = {
+    MODULES,
+    BULK_TARGETS,
+    getModuleData,
+    createModuleItem,
+    updateModuleItem,
+    deleteModuleItem,
+    toggleModuleItem,
+    syncPendingToMeedco,
+    getAllLookups,
+    handleBulkImport,
+    handleCardDetectAndInfo,
+    handleUpdateOrUpgradeCard,
+    handleMeterReadQuery
+};

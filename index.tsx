@@ -892,11 +892,115 @@ let state = {
 
             'peak_debt_settings': { name: 'إدارة إعدادات دين فرق الذروة', roles: ['admin', 'supervisor'] },
 
-            'view_technicians': { name: 'عرض وإدارة الفنيين', roles: ['admin', 'supervisor'] },
+            'view_technicians': { name: 'عرض وإدارة الفنيين والموظفين', roles: ['admin', 'supervisor'] },
 
             'view_help_section': { name: 'عرض قسم المساعدة', roles: ['admin', 'supervisor', 'user'] },
 
             'view_excel_import': { name: 'استيراد ملفات اكسل', roles: ['admin', 'supervisor'] },
+
+            'read_customer_card_page': { name: 'صفحة قراءة كارت المشترك المستقلة', roles: ['admin', 'supervisor', 'user'] },
+
+            'view_meter_read_query': { name: 'الاستعلام عن قراءات عداد', roles: ['admin', 'supervisor', 'user'] },
+
+            'manage_update_card': { name: 'تحديث الكارت (Update Card)', roles: ['admin', 'supervisor'] },
+
+            'manage_upgrade_card_g1': { name: 'ترقية الكارت إلى الجيل الأول (G1)', roles: ['admin', 'supervisor'] },
+
+            'manage_reconciliation': { name: 'تسوية الشحنات الخارجية', roles: ['admin', 'supervisor'] },
+
+            'manage_meter_companies': { name: 'إدارة شركات توريد العدادات', roles: ['admin', 'supervisor'] },
+
+            'manage_meter_types_admin': { name: 'إدارة أنواع العدادات (أحادي/ثلاثي)', roles: ['admin', 'supervisor'] },
+
+            'manage_meter_prices': { name: 'إدارة أسعار العدادات والشحن المبدئي', roles: ['admin', 'supervisor'] },
+
+            'manage_meter_check_status': { name: 'إدارة حالات المرور على العداد', roles: ['admin', 'supervisor'] },
+
+            'view_meter_logs': { name: 'عرض سجلات وحركات العدادات', roles: ['admin', 'supervisor', 'reports'] },
+
+            'manage_meter_error_codes': { name: 'إدارة أكواد أخطاء العدادات', roles: ['admin', 'supervisor', 'user'] },
+
+            'manage_cleaning_classified': { name: 'رسوم النظافة حسب النشاط والتصنيف', roles: ['admin', 'supervisor'] },
+
+            'manage_broadcasting_fee': { name: 'إدارة رسم الإذاعة', roles: ['admin', 'supervisor'] },
+
+            'manage_cheque_distr': { name: 'إدارة إذن الدفع والشيكات', roles: ['admin', 'supervisor'] },
+
+            'manage_meedco_supply_storage': { name: 'توريدات الخزنة الرسمية (MEEDCO)', roles: ['admin', 'supervisor'] },
+
+            'view_org_structure_section': { name: 'عرض قسم الهيكل الإداري والتعريفات', roles: ['admin', 'supervisor'] },
+
+            'manage_sectors': { name: 'إدارة القطاعات', roles: ['admin'] },
+
+            'manage_public_admins': { name: 'إدارة الإدارات العامة', roles: ['admin'] },
+
+            'manage_sub_admins': { name: 'إدارة الإدارات الفرعية / الهندسات', roles: ['admin'] },
+
+            'manage_regions': { name: 'إدارة المناطق والشياخات', roles: ['admin', 'supervisor'] },
+
+            'manage_dailies': { name: 'إدارة اليوميات', roles: ['admin', 'supervisor'] },
+
+            'manage_commercial_sectors': { name: 'إدارة القطاعات التجارية الكبار', roles: ['admin', 'supervisor'] },
+
+            'manage_purposes_use': { name: 'إدارة أغراض الاستخدام', roles: ['admin', 'supervisor'] },
+
+            'manage_activities': { name: 'إدارة الأنشطة (التعريفات والشرائح)', roles: ['admin', 'supervisor'] },
+
+            'manage_place_descriptions': { name: 'إدارة وصف المكان', roles: ['admin', 'supervisor'] },
+
+            'manage_place_description_types': { name: 'إدارة أسماء وصف المكان', roles: ['admin', 'supervisor'] },
+
+            'manage_cody_tariff': { name: 'تعريفة المشترك الكودي', roles: ['admin', 'supervisor'] },
+
+            'manage_temp_cody_tariff': { name: 'تعريفة المشترك الكودي المؤقت', roles: ['admin', 'supervisor'] },
+
+            'manage_customize_abuses': { name: 'تخصيص التلاعبات والشرائح', roles: ['admin', 'supervisor'] },
+
+            'manage_recharge_centers': { name: 'إدارة مراكز الشحن', roles: ['admin', 'supervisor'] },
+
+            'manage_charge_units': { name: 'إدارة وحدات الشحن ومستخدميها', roles: ['admin', 'supervisor'] },
+
+            'manage_contracting_companies': { name: 'إدارة شركات المقاولات', roles: ['admin', 'supervisor'] },
+
+            'manage_reasons': { name: 'إدارة الأسباب', roles: ['admin', 'supervisor'] },
+
+            'manage_reason_types': { name: 'إدارة أنواع الأسباب', roles: ['admin', 'supervisor'] },
+
+            'manage_jobs': { name: 'إدارة الوظائف', roles: ['admin', 'supervisor'] },
+
+            'manage_holidays': { name: 'إدارة العطلات الرسمية والراحة الأسبوعية', roles: ['admin', 'supervisor'] },
+
+            'manage_alerts': { name: 'إدارة التنبيهات والرسائل', roles: ['admin', 'supervisor'] },
+
+            'view_staff_technicians_section': { name: 'عرض قسم الفنيين والكشافين والموظفين', roles: ['admin', 'supervisor'] },
+
+            'manage_meedco_technicians': { name: 'إدارة الفنيين والانتدابات', roles: ['admin', 'supervisor'] },
+
+            'manage_technician_roles': { name: 'إدارة وظائف الفنيين', roles: ['admin', 'supervisor'] },
+
+            'manage_examiners': { name: 'إدارة الكشافين', roles: ['admin', 'supervisor'] },
+
+            'view_reports_section': { name: 'عرض قسم التقارير والتحليلات', roles: ['admin', 'supervisor', 'reports'] },
+
+            'manage_report_async_settings': { name: 'إعدادات التقارير غير المتزامنة', roles: ['admin'] },
+
+            'view_bulk_import_section': { name: 'عرض قسم الاستيراد الجماعي (Excel)', roles: ['admin', 'supervisor'] },
+
+            'manage_bulk_import': { name: 'تشغيل مركز استيراد Excel الجماعي (18 قالب)', roles: ['admin', 'supervisor'] },
+
+            'manage_general_pages': { name: 'الإعدادات العامة ومسميات الصفحات', roles: ['admin'] },
+
+            'manage_admin_settings': { name: 'إعدادات المدير (AdminSetting)', roles: ['admin'] },
+
+            'manage_charge_settings': { name: 'إعدادات الشحن المركزية', roles: ['admin'] },
+
+            'manage_exceptional_privileges': { name: 'الصلاحيات الاستثنائية', roles: ['admin'] },
+
+            'manage_public_admin_stop_charge': { name: 'إيقاف شحن الإدارة العامة والوحدات', roles: ['admin'] },
+
+            'view_user_manual_config': { name: 'دليل المساعدة ومحتويات المستخدم', roles: ['admin', 'supervisor', 'user'] },
+
+            'manage_visual_content': { name: 'إدارة المحتوى المرئي والشروحات', roles: ['admin', 'supervisor'] },
 
         },
 
@@ -1119,6 +1223,32 @@ let state = {
             'ur_export_excel_btn': { name: 'زر "تصدير Excel" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
 
             'ur_reload_catalog_btn': { name: 'زر "تحديث القوائم" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'mah_add_btn': { name: 'مركز الإدارة: زر "+ إضافة جديد"', roles: ['admin', 'supervisor'] },
+
+            'mah_edit_btn': { name: 'مركز الإدارة: زر تعديل السجلات', roles: ['admin', 'supervisor'] },
+
+            'mah_delete_btn': { name: 'مركز الإدارة: زر حذف السجلات', roles: ['admin'] },
+
+            'mah_toggle_btn': { name: 'مركز الإدارة: زر تفعيل / تعطيل الحالة', roles: ['admin', 'supervisor'] },
+
+            'mah_sync_btn': { name: 'مركز الإدارة: زر مزامنة التعديلات المعلقة مع MEEDCO', roles: ['admin', 'supervisor'] },
+
+            'mah_export_btn': { name: 'مركز الإدارة: زر تصدير البيانات إلى Excel', roles: ['admin', 'supervisor', 'reports'] },
+
+            'mah_save_charge_settings_btn': { name: 'مركز الإدارة: حفظ إعدادات الشحن المركزية', roles: ['admin'] },
+
+            'mah_bulk_import_execute_btn': { name: 'الاستيراد الجماعي: تنفيذ رفع ملفات Excel', roles: ['admin', 'supervisor'] },
+
+            'cth_read_card_btn': { name: 'أدوات الكروت: زر قراءة كارت المشترك', roles: ['admin', 'supervisor', 'user'] },
+
+            'cth_meter_read_btn': { name: 'أدوات الكروت: زر الاستعلام عن قراءات العداد', roles: ['admin', 'supervisor', 'user'] },
+
+            'cth_update_card_btn': { name: 'أدوات الكروت: زر تنفيذ تحديث الكارت', roles: ['admin', 'supervisor'] },
+
+            'cth_upgrade_g1_btn': { name: 'أدوات الكروت: زر ترقية الكارت إلى الجيل الأول G1', roles: ['admin', 'supervisor'] },
+
+            'cth_reconciliation_btn': { name: 'أدوات الكروت: زر تنفيذ تسوية الشحنات الخارجية', roles: ['admin', 'supervisor'] },
 
         },
 
@@ -29956,21 +30086,79 @@ const handlePrintJudicialControlDetails = () => {
 
             {
 
-                title: 'تقارير الموحد المركزية',
+                title: 'تقارير الموحد المركزية والتقارير',
 
                 icon: '📈',
 
-                keys: ['view_unified_meedco_reports']
+                keys: ['view_reports_section', 'view_unified_meedco_reports', 'view_reports', 'manage_report_async_settings', 'view_mukayasat_report', 'view_judicial_control_report']
 
             },
 
             {
 
-                title: 'الإدارة والنظام والتقارير العامة',
+                title: 'أدوات الكروت وإدارة العدادات المتقدمة',
+
+                icon: '💳',
+
+                keys: [
+                    'read_customer_card_page', 'view_meter_read_query', 'manage_update_card', 'manage_upgrade_card_g1',
+                    'manage_reconciliation', 'manage_meter_companies', 'manage_meter_types_admin', 'manage_meter_prices',
+                    'manage_meter_check_status', 'view_meter_logs', 'manage_meter_error_codes'
+                ]
+
+            },
+
+            {
+
+                title: 'المالية الإضافية (النظافة/الإذاعة/الشيكات/الخزنة)',
+
+                icon: '🏛️',
+
+                keys: ['manage_cleaning_classified', 'manage_broadcasting_fee', 'manage_cheque_distr', 'manage_meedco_supply_storage']
+
+            },
+
+            {
+
+                title: 'الهيكل الإداري والتعريفات الإدارية (MEEDCO)',
+
+                icon: '🗺️',
+
+                keys: [
+                    'view_org_structure_section', 'manage_sectors', 'manage_public_admins', 'manage_sub_admins',
+                    'manage_regions', 'manage_dailies', 'manage_commercial_sectors', 'manage_purposes_use',
+                    'manage_activities', 'manage_place_descriptions', 'manage_place_description_types',
+                    'manage_cody_tariff', 'manage_temp_cody_tariff', 'manage_customize_abuses',
+                    'manage_recharge_centers', 'manage_charge_units', 'manage_contracting_companies',
+                    'manage_reasons', 'manage_reason_types', 'manage_jobs', 'manage_holidays', 'manage_alerts'
+                ]
+
+            },
+
+            {
+
+                title: 'الفنيين والكشافين والاستيراد الجماعي',
+
+                icon: '👷',
+
+                keys: [
+                    'view_staff_technicians_section', 'manage_meedco_technicians', 'manage_technician_roles',
+                    'manage_examiners', 'view_technicians', 'view_bulk_import_section', 'manage_bulk_import', 'view_excel_import'
+                ]
+
+            },
+
+            {
+
+                title: 'الإدارة المتقدمة والسوبر أدمن والمساعدة',
 
                 icon: '⚙️',
 
-                keys: ['manage_users', 'manage_settings', 'view_activity_log', 'view_technicians', 'view_reports', 'view_mukayasat_report', 'view_judicial_control_report', 'view_excel_import', 'view_help_section']
+                keys: [
+                    'manage_users', 'manage_settings', 'view_activity_log', 'manage_general_pages',
+                    'manage_admin_settings', 'manage_charge_settings', 'manage_exceptional_privileges',
+                    'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content', 'view_help_section'
+                ]
 
             }
 
@@ -30226,7 +30414,72 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'reportPermissions', key: 'ur_cat_statistics' },
         { cat: 'reportPermissions', key: 'ur_cat_monitor' },
         { cat: 'reportPermissions', key: 'ur_cat_meter' },
-        { cat: 'reportPermissions', key: 'ur_cat_customers' }
+        { cat: 'reportPermissions', key: 'ur_cat_customers' },
+        { cat: 'permissions', key: 'read_customer_card_page' },
+        { cat: 'permissions', key: 'view_meter_read_query' },
+        { cat: 'permissions', key: 'manage_update_card' },
+        { cat: 'permissions', key: 'manage_upgrade_card_g1' },
+        { cat: 'permissions', key: 'manage_reconciliation' },
+        { cat: 'permissions', key: 'manage_meter_companies' },
+        { cat: 'permissions', key: 'manage_meter_types_admin' },
+        { cat: 'permissions', key: 'manage_meter_prices' },
+        { cat: 'permissions', key: 'manage_meter_check_status' },
+        { cat: 'permissions', key: 'view_meter_logs' },
+        { cat: 'permissions', key: 'manage_meter_error_codes' },
+        { cat: 'permissions', key: 'manage_cleaning_classified' },
+        { cat: 'permissions', key: 'manage_broadcasting_fee' },
+        { cat: 'permissions', key: 'manage_cheque_distr' },
+        { cat: 'permissions', key: 'manage_meedco_supply_storage' },
+        { cat: 'permissions', key: 'view_org_structure_section' },
+        { cat: 'permissions', key: 'manage_sectors' },
+        { cat: 'permissions', key: 'manage_public_admins' },
+        { cat: 'permissions', key: 'manage_sub_admins' },
+        { cat: 'permissions', key: 'manage_regions' },
+        { cat: 'permissions', key: 'manage_dailies' },
+        { cat: 'permissions', key: 'manage_commercial_sectors' },
+        { cat: 'permissions', key: 'manage_purposes_use' },
+        { cat: 'permissions', key: 'manage_activities' },
+        { cat: 'permissions', key: 'manage_place_descriptions' },
+        { cat: 'permissions', key: 'manage_place_description_types' },
+        { cat: 'permissions', key: 'manage_cody_tariff' },
+        { cat: 'permissions', key: 'manage_temp_cody_tariff' },
+        { cat: 'permissions', key: 'manage_customize_abuses' },
+        { cat: 'permissions', key: 'manage_recharge_centers' },
+        { cat: 'permissions', key: 'manage_charge_units' },
+        { cat: 'permissions', key: 'manage_contracting_companies' },
+        { cat: 'permissions', key: 'manage_reasons' },
+        { cat: 'permissions', key: 'manage_reason_types' },
+        { cat: 'permissions', key: 'manage_jobs' },
+        { cat: 'permissions', key: 'manage_holidays' },
+        { cat: 'permissions', key: 'manage_alerts' },
+        { cat: 'permissions', key: 'view_staff_technicians_section' },
+        { cat: 'permissions', key: 'manage_meedco_technicians' },
+        { cat: 'permissions', key: 'manage_technician_roles' },
+        { cat: 'permissions', key: 'manage_examiners' },
+        { cat: 'permissions', key: 'view_reports_section' },
+        { cat: 'permissions', key: 'manage_report_async_settings' },
+        { cat: 'permissions', key: 'view_bulk_import_section' },
+        { cat: 'permissions', key: 'manage_bulk_import' },
+        { cat: 'permissions', key: 'manage_general_pages' },
+        { cat: 'permissions', key: 'manage_admin_settings' },
+        { cat: 'permissions', key: 'manage_charge_settings' },
+        { cat: 'permissions', key: 'manage_exceptional_privileges' },
+        { cat: 'permissions', key: 'manage_public_admin_stop_charge' },
+        { cat: 'permissions', key: 'view_user_manual_config' },
+        { cat: 'permissions', key: 'manage_visual_content' },
+        { cat: 'buttonPermissions', key: 'mah_add_btn' },
+        { cat: 'buttonPermissions', key: 'mah_edit_btn' },
+        { cat: 'buttonPermissions', key: 'mah_delete_btn' },
+        { cat: 'buttonPermissions', key: 'mah_toggle_btn' },
+        { cat: 'buttonPermissions', key: 'mah_sync_btn' },
+        { cat: 'buttonPermissions', key: 'mah_export_btn' },
+        { cat: 'buttonPermissions', key: 'mah_save_charge_settings_btn' },
+        { cat: 'buttonPermissions', key: 'mah_bulk_import_execute_btn' },
+        { cat: 'buttonPermissions', key: 'cth_read_card_btn' },
+        { cat: 'buttonPermissions', key: 'cth_meter_read_btn' },
+        { cat: 'buttonPermissions', key: 'cth_update_card_btn' },
+        { cat: 'buttonPermissions', key: 'cth_upgrade_g1_btn' },
+        { cat: 'buttonPermissions', key: 'cth_reconciliation_btn' }
     ];
 
     const renderPerUserPermissionsSection = () => {
@@ -48516,7 +48769,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-    const renderFeesStampsSection = () => {
+    const renderFeesStampsSection = async () => {
 
         initDebtsDefaultsIfNeeded();
 
@@ -48529,6 +48782,14 @@ const openDebtPayoffModal = (debtId: string) => {
         }
 
         renderFeesStampsTable();
+
+        try {
+            const resp = await fetch('http://127.0.0.1:5002/api/fees').then(r => r.json()).catch(() => null);
+            if (resp && resp.success && Array.isArray(resp.data) && resp.data.length > 0) {
+                state.fees = resp.data;
+                renderFeesStampsTable();
+            }
+        } catch (_) {}
 
     };
 
@@ -48548,13 +48809,13 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 <td style="padding: 10px;">${idx + 1}</td>
 
-                <td style="padding: 10px; font-family: monospace; font-weight: bold; color: #d97706;">${f.code}</td>
+                <td style="padding: 10px; font-family: monospace; font-weight: bold; color: #d97706;">${f.code || ('FEE-' + (f.id ?? idx + 1))}</td>
 
                 <td style="padding: 10px; font-weight: bold; color: #1e293b;">${f.name}</td>
 
-                <td style="padding: 10px;"><span style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:10px; font-size:0.85rem;">${f.calcType}</span></td>
+                <td style="padding: 10px;"><span style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:10px; font-size:0.85rem;">${f.calcType || f.type || 'مبلغ ثابت'}</span></td>
 
-                <td style="padding: 10px; font-family: monospace; font-weight: bold; color: #0284c7;">${f.value} ${f.calcType === 'نسبة مئوية' ? '%' : 'ج.م'}</td>
+                <td style="padding: 10px; font-family: monospace; font-weight: bold; color: #0284c7;">${f.value} ${(f.calcType === 'نسبة مئوية' || f.unit === '%') ? '%' : 'ج.م'}</td>
 
                 <td style="padding: 10px; font-size: 0.9rem;">${f.frequency || 'مع كل شحنة'}</td>
 
@@ -48578,13 +48839,15 @@ const openDebtPayoffModal = (debtId: string) => {
 
             b.addEventListener('click', async e => {
 
-                const id = Number((e.currentTarget as HTMLElement).getAttribute('data-id'));
+                const id = String((e.currentTarget as HTMLElement).getAttribute('data-id') || '');
 
                 if (confirm('هل تريد حذف هذا الرسم؟')) {
 
-                    state.fees = (state.fees || []).filter(f => f.id !== id);
+                    state.fees = (state.fees || []).filter(f => String(f.id) !== id);
 
                     await saveState();
+
+                    fetch(`http://127.0.0.1:5002/api/fees?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => null);
 
                     renderFeesStampsTable();
 
@@ -48638,7 +48901,11 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 calcType: typeInp?.value || 'مبلغ ثابت',
 
+                type: typeInp?.value || 'مبلغ ثابت',
+
                 value: Number(valInp.value) || 0,
+
+                unit: typeInp?.value === 'نسبة مئوية' ? '%' : 'ج.م',
 
                 frequency: freqInp?.value || 'مع كل شحنة',
 
@@ -48654,7 +48921,13 @@ const openDebtPayoffModal = (debtId: string) => {
 
             await saveState();
 
-            showToast('تمت إضافة الرسم بنجاح', 'success');
+            const apiRes = await fetch('http://127.0.0.1:5002/api/fees', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(newFee)
+            }).then(r => r.json()).catch(() => null);
+
+            showToast(apiRes?.message || 'تمت إضافة الرسم بنجاح', 'success');
 
             const m = document.getElementById('modal-add-fee');
 
@@ -49104,7 +49377,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-    const renderCleaningFeeExceptionsSection = () => {
+    const renderCleaningFeeExceptionsSection = async () => {
 
         initDebtsDefaultsIfNeeded();
 
@@ -49117,6 +49390,14 @@ const openDebtPayoffModal = (debtId: string) => {
         }
 
         renderCleaningExceptionsTable();
+
+        try {
+            const resp = await fetch('http://127.0.0.1:5002/api/cleaning-exceptions').then(r => r.json()).catch(() => null);
+            if (resp && resp.success && Array.isArray(resp.data) && resp.data.length > 0) {
+                state.cleaningFeeExceptions = resp.data;
+                renderCleaningExceptionsTable();
+            }
+        } catch (_) {}
 
     };
 
@@ -49174,13 +49455,15 @@ const openDebtPayoffModal = (debtId: string) => {
 
             b.addEventListener('click', async e => {
 
-                const id = Number((e.currentTarget as HTMLElement).getAttribute('data-id'));
+                const id = String((e.currentTarget as HTMLElement).getAttribute('data-id') || '');
 
                 if (confirm('هل تريد إلغاء هذا الاستثناء؟')) {
 
-                    state.cleaningFeeExceptions = (state.cleaningFeeExceptions || []).filter(c => c.id !== id);
+                    state.cleaningFeeExceptions = (state.cleaningFeeExceptions || []).filter(c => String(c.id) !== id);
 
                     await saveState();
+
+                    fetch(`http://127.0.0.1:5002/api/cleaning-exceptions?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => null);
 
                     renderCleaningExceptionsTable();
 
@@ -49443,10 +49726,41 @@ const openDebtPayoffModal = (debtId: string) => {
     // =========================================================================
 
     let peakDebtInitialized = false;
+    let cachedPeakDebtRules: any[] = [];
 
+    const renderPeakDebtRulesTable = () => {
+        const tbody = document.getElementById('peak-debt-rules-tbody');
+        if (!tbody) return;
+        if (!cachedPeakDebtRules.length) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1rem; color:#64748b;">لا توجد قواعد مضافة بعد. اضغط "+ إضافة قاعدة فرق ذروة" للإضافة.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = cachedPeakDebtRules.map((r: any, idx: number) => `
+            <tr style="border-bottom:1px solid #f1f5f9;">
+                <td style="padding:10px;">${idx + 1}</td>
+                <td style="padding:10px; font-weight:700;">${r.activityName || r.activityId || '-'}</td>
+                <td style="padding:10px;">${r.placeDescriptionName || '-'}</td>
+                <td style="padding:10px; font-family:monospace; font-weight:700;">${r.consumptionKwThreshold ?? 0}</td>
+                <td style="padding:10px; font-family:monospace; font-weight:700; color:#0284c7;">${r.percentage ?? 0}%</td>
+                <td style="padding:10px; text-align:center;">
+                    <button type="button" class="btn btn-sm btn-del-peak-rule" data-id="${r.id}" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 10px; border-radius:4px; cursor:pointer;">حذف</button>
+                </td>
+            </tr>
+        `).join('');
 
+        tbody.querySelectorAll('.btn-del-peak-rule').forEach(btn => {
+            btn.addEventListener('click', async (ev) => {
+                const id = (ev.currentTarget as HTMLElement).getAttribute('data-id') || '';
+                if (!confirm('حذف قاعدة دين فرق الذروة؟')) return;
+                await fetch(`http://127.0.0.1:5002/api/peak-debt-settings?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => null);
+                cachedPeakDebtRules = cachedPeakDebtRules.filter(x => String(x.id) !== String(id));
+                renderPeakDebtRulesTable();
+                showToast('تم حذف القاعدة', 'success');
+            });
+        });
+    };
 
-    const renderPeakDebtSettingsSection = () => {
+    const renderPeakDebtSettingsSection = async () => {
 
         initDebtsDefaultsIfNeeded();
 
@@ -49487,6 +49801,25 @@ const openDebtPayoffModal = (debtId: string) => {
         if (maxInp) maxInp.value = String(settings.maxAllowedInstallments || 12);
 
         if (autoCb) autoCb.checked = settings.autoDeductDuringCharge !== false;
+
+        try {
+            const [res, lkp] = await Promise.all([
+                fetch('http://127.0.0.1:5002/api/peak-debt-settings').then(r => r.json()).catch(() => null),
+                fetch('http://127.0.0.1:5002/api/meedco-admin/lookups').then(r => r.json()).catch(() => null)
+            ]);
+            const actSel = document.getElementById('peak-rule-activity') as HTMLSelectElement | null;
+            if (actSel && lkp?.data?.activities?.length) {
+                actSel.innerHTML = '<option value="">اختر النشاط...</option>' + lkp.data.activities.map((a: any) => `<option value="${a.id}">${a.name}</option>`).join('');
+            }
+            const badge = document.getElementById('peak-debt-mode-badge');
+            if (badge) {
+                badge.textContent = res?.mode === 'live' ? '🟢 متصل حياً بخادم MEEDCO' : '🟡 سجل محلي مزامن مع MEEDCO (/api/peak-debt-settings)';
+            }
+            if (res && Array.isArray(res.rules)) {
+                cachedPeakDebtRules = res.rules;
+            }
+        } catch (_) {}
+        renderPeakDebtRulesTable();
 
     };
 
@@ -49549,6 +49882,39 @@ const openDebtPayoffModal = (debtId: string) => {
             }).catch(() => null);
 
         };
+
+        document.getElementById('btn-open-add-peak-rule')?.addEventListener('click', () => {
+            const w = document.getElementById('peak-rule-form-wrap');
+            if (w) w.style.display = w.style.display === 'none' ? 'block' : 'none';
+        });
+        document.getElementById('btn-cancel-peak-rule')?.addEventListener('click', () => {
+            const w = document.getElementById('peak-rule-form-wrap');
+            if (w) w.style.display = 'none';
+        });
+        document.getElementById('btn-save-peak-rule')?.addEventListener('click', async () => {
+            const actSel = document.getElementById('peak-rule-activity') as HTMLSelectElement | null;
+            const placeInp = document.getElementById('peak-rule-place') as HTMLInputElement | null;
+            const kwInp = document.getElementById('peak-rule-kw') as HTMLInputElement | null;
+            const pctInp = document.getElementById('peak-rule-pct') as HTMLInputElement | null;
+            const actId = actSel?.value || '';
+            const actName = actSel?.selectedOptions?.[0]?.textContent || 'عام';
+            const payload = {
+                activityId: actId || 1,
+                activityName: actName,
+                placeDescriptionName: placeInp?.value?.trim() || 'عام',
+                consumptionKwThreshold: Number(kwInp?.value || 0),
+                percentage: Number(pctInp?.value || 0)
+            };
+            const r = await fetch('http://127.0.0.1:5002/api/peak-debt-settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(res => res.json()).catch(() => null);
+            showToast(r?.message || 'تم إضافة القاعدة بنجاح', 'success');
+            const w = document.getElementById('peak-rule-form-wrap');
+            if (w) w.style.display = 'none';
+            await renderPeakDebtSettingsSection();
+        });
 
 
 
@@ -68348,6 +68714,556 @@ const setupOrgHierarchyEvents = () => {
 
 
 
+    // =========================================================================
+    // بوابة الإدارة الشاملة MEEDCO Admin Hub & Card Tools Hub
+    // =========================================================================
+    let mahInitialized = false;
+    let currentMahModule = 'sectors';
+    let currentMahPayload: any = null;
+    let currentMahLookups: any = {};
+    let currentMahEditingItem: any = null;
+    let mahCatalogCache: { modules: any[]; bulkTargets: any[] } | null = null;
+
+    const ensureMahCatalog = async () => {
+        if (mahCatalogCache) return mahCatalogCache;
+        const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/catalog').then(res => res.json()).catch(() => null);
+        if (r && r.success) {
+            mahCatalogCache = { modules: r.modules || [], bulkTargets: r.bulkTargets || [] };
+        }
+        return mahCatalogCache || { modules: [], bulkTargets: [] };
+    };
+
+    const ensureMahLookups = async () => {
+        const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/lookups').then(res => res.json()).catch(() => null);
+        if (r && r.success && r.data) currentMahLookups = r.data;
+        return currentMahLookups;
+    };
+
+    const renderMahTable = () => {
+        const thead = document.getElementById('mah-thead');
+        const tbody = document.getElementById('mah-tbody');
+        const countBadge = document.getElementById('mah-count-badge');
+        const searchInp = document.getElementById('mah-search-input') as HTMLInputElement | null;
+        if (!thead || !tbody || !currentMahPayload) return;
+
+        const cols: any[] = currentMahPayload.columns || [];
+        const rowsAll: any[] = currentMahPayload.data || [];
+        const q = (searchInp?.value || '').trim().toLowerCase();
+        const rows = q
+            ? rowsAll.filter(r => JSON.stringify(r).toLowerCase().includes(q))
+            : rowsAll;
+
+        if (countBadge) countBadge.textContent = `${rows.length} سجل`;
+
+        const canEdit = hasButtonPermission('mah_edit_btn');
+        const canDel = hasButtonPermission('mah_delete_btn');
+        const canToggle = hasButtonPermission('mah_toggle_btn');
+
+        thead.innerHTML = `<tr>
+            <th style="padding:10px; text-align:right;">#</th>
+            ${cols.map(c => `<th style="padding:10px; text-align:right;">${c.label}</th>`).join('')}
+            <th style="padding:10px; text-align:right;">الحالة السحابية</th>
+            ${(!currentMahPayload.readOnly && (canEdit || canDel || canToggle)) ? '<th style="padding:10px; text-align:center;">إجراءات</th>' : ''}
+        </tr>`;
+
+        if (!rows.length) {
+            tbody.innerHTML = `<tr><td colspan="${cols.length + 3}" style="text-align:center; padding:1.5rem; color:#64748b;">لا توجد بيانات مطابقة حالياً.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = rows.slice(0, 500).map((row, idx) => {
+            const tds = cols.map(c => {
+                let v = row[c.key];
+                if (c.type === 'bool') {
+                    v = v ? '<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:10px;font-weight:700;">مفعل</span>' : '<span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:10px;font-weight:700;">معطل</span>';
+                } else if (c.type === 'date' && v) {
+                    v = String(v).split('T')[0];
+                } else if (v === null || v === undefined || v === '') {
+                    v = '-';
+                }
+                return `<td style="padding:9px 10px;">${v}</td>`;
+            }).join('');
+
+            const syncBadge = row._pendingSync
+                ? '<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-size:0.78rem;font-weight:700;">⏳ بانتظار المزامنة</span>'
+                : '<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:10px;font-size:0.78rem;font-weight:700;">✓ MEEDCO</span>';
+
+            let actionsHtml = '';
+            if (!currentMahPayload.readOnly && (canEdit || canDel || canToggle)) {
+                actionsHtml = `<td style="padding:8px; text-align:center; white-space:nowrap;">
+                    ${(currentMahPayload.hasToggle && canToggle) ? `<button type="button" class="btn btn-sm mah-btn-toggle" data-id="${row.id}" style="background:#e0f2fe;color:#0369a1;border:none;padding:4px 8px;border-radius:4px;margin-left:4px;cursor:pointer;">تبديل</button>` : ''}
+                    ${canEdit ? `<button type="button" class="btn btn-sm mah-btn-edit" data-idx="${idx}" style="background:#fef3c7;color:#92400e;border:none;padding:4px 8px;border-radius:4px;margin-left:4px;cursor:pointer;">تعديل</button>` : ''}
+                    ${canDel ? `<button type="button" class="btn btn-sm mah-btn-del" data-id="${row.id}" style="background:#fee2e2;color:#b91c1c;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;">حذف</button>` : ''}
+                </td>`;
+            }
+            return `<tr style="border-bottom:1px solid #f1f5f9;">
+                <td style="padding:9px 10px; color:#64748b;">${idx + 1}</td>
+                ${tds}
+                <td style="padding:9px 10px;">${syncBadge}</td>
+                ${actionsHtml}
+            </tr>`;
+        }).join('');
+
+        tbody.querySelectorAll('.mah-btn-edit').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number((btn as HTMLElement).getAttribute('data-idx') || 0);
+                if (rows[idx]) openMahModal(rows[idx]);
+            });
+        });
+
+        tbody.querySelectorAll('.mah-btn-del').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const id = (btn as HTMLElement).getAttribute('data-id') || '';
+                if (!confirm('هل تريد حذف هذا السجل؟')) return;
+                const res = await fetch(`http://127.0.0.1:5002/api/meedco-admin/module/${encodeURIComponent(currentMahModule)}?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).then(r => r.json()).catch(() => null);
+                showToast(res?.message || 'تم الحذف', res?.success ? 'success' : 'error');
+                await renderMeedcoAdminHubSection(currentMahModule);
+            });
+        });
+
+        tbody.querySelectorAll('.mah-btn-toggle').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const id = (btn as HTMLElement).getAttribute('data-id') || '';
+                const res = await fetch(`http://127.0.0.1:5002/api/meedco-admin/module/${encodeURIComponent(currentMahModule)}/toggle`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id })
+                }).then(r => r.json()).catch(() => null);
+                showToast(res?.message || 'تم تحديث الحالة', 'success');
+                await renderMeedcoAdminHubSection(currentMahModule);
+            });
+        });
+    };
+
+    const openMahModal = async (item: any = null) => {
+        const modal = document.getElementById('mah-modal');
+        const form = document.getElementById('mah-modal-form');
+        const titleEl = document.getElementById('mah-modal-title');
+        if (!modal || !form || !currentMahPayload) return;
+
+        currentMahEditingItem = item;
+        await ensureMahLookups();
+        if (titleEl) titleEl.textContent = item ? `تعديل — ${currentMahPayload.title}` : `إضافة جديد — ${currentMahPayload.title}`;
+
+        const fields: any[] = currentMahPayload.fields || [];
+        form.innerHTML = fields.map(f => {
+            const val = item && item[f.key] !== undefined && item[f.key] !== null ? item[f.key] : (f.default !== undefined ? f.default : '');
+            if (f.type === 'checkbox') {
+                return `<label style="display:flex; align-items:center; gap:8px; padding:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; grid-column:1/-1;">
+                    <input type="checkbox" name="${f.key}" ${val ? 'checked' : ''} style="width:18px;height:18px;">
+                    <span style="font-weight:700; color:#1e293b;">${f.label}</span>
+                </label>`;
+            }
+            if (f.type === 'select') {
+                const opts: any[] = (f.lookup && currentMahLookups[f.lookup]) ? currentMahLookups[f.lookup] : [];
+                return `<div class="form-group" style="margin:0;">
+                    <label style="display:block;font-weight:700;margin-bottom:4px;">${f.label}${f.required ? ' *' : ''}</label>
+                    <select name="${f.key}" class="form-control" ${f.required ? 'required' : ''}>
+                        <option value="">اختر...</option>
+                        ${opts.map((o: any) => `<option value="${o.id}" ${String(o.id) === String(val) ? 'selected' : ''}>${o.name || o.title || o.id}</option>`).join('')}
+                    </select>
+                </div>`;
+            }
+            if (f.type === 'textarea') {
+                return `<div class="form-group" style="margin:0; grid-column:1/-1;">
+                    <label style="display:block;font-weight:700;margin-bottom:4px;">${f.label}${f.required ? ' *' : ''}</label>
+                    <textarea name="${f.key}" class="form-control" rows="3" ${f.required ? 'required' : ''}>${String(val)}</textarea>
+                </div>`;
+            }
+            const dateVal = (f.type === 'date' && val) ? String(val).split('T')[0] : String(val);
+            return `<div class="form-group" style="margin:0;">
+                <label style="display:block;font-weight:700;margin-bottom:4px;">${f.label}${f.required ? ' *' : ''}</label>
+                <input type="${f.type || 'text'}" name="${f.key}" value="${dateVal.replace(/"/g, '&quot;')}" class="form-control" ${f.required ? 'required' : ''}>
+            </div>`;
+        }).join('');
+
+        modal.style.display = 'flex';
+    };
+
+    const renderBulkImportPanel = async (panel: HTMLElement) => {
+        const cat = await ensureMahCatalog();
+        const targets = cat.bulkTargets || [];
+        panel.style.display = 'block';
+        panel.innerHTML = `
+            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px;">
+                <h4 style="margin:0 0 12px; font-weight:800; color:#0f172a;">مركز استيراد البيانات الجماعي من Excel (18 قالب MEEDCO)</h4>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-bottom:16px;">
+                    <div>
+                        <label style="font-weight:700; display:block; margin-bottom:4px;">1. اختر نوع البيانات للاستيراد</label>
+                        <select id="bulk-target-select" class="form-control">
+                            ${targets.map(t => `<option value="${t.key}">${t.title}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div>
+                        <label style="font-weight:700; display:block; margin-bottom:4px;">2. اختر ملف Excel / CSV</label>
+                        <input type="file" id="bulk-excel-file" class="form-control" accept=".xlsx,.xls,.csv">
+                    </div>
+                </div>
+                <div id="bulk-template-hint" style="background:#f8fafc; border:1px dashed #94a3b8; border-radius:8px; padding:10px 14px; margin-bottom:14px; font-size:0.88rem;"></div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button type="button" id="btn-bulk-download-tpl" class="btn secondary">📥 تنزيل قالب Excel جاهز</button>
+                    <button type="button" id="btn-bulk-execute" data-button-permission="mah_bulk_import_execute_btn" class="btn primary" style="background:#16a34a; border:none; font-weight:700;">🚀 رفع واستيراد إلى المنظومة</button>
+                </div>
+                <div id="bulk-import-result" style="margin-top:14px;"></div>
+            </div>
+        `;
+
+        const sel = document.getElementById('bulk-target-select') as HTMLSelectElement | null;
+        const hint = document.getElementById('bulk-template-hint');
+        const updateHint = () => {
+            const t = targets.find(x => x.key === sel?.value);
+            if (hint && t) {
+                hint.innerHTML = `<strong>المسار المستهدف:</strong> <code>${t.path}</code> | <strong>أعمدة القالب المطلوبة:</strong> <code>${(t.sampleCols || []).join(' ، ')}</code>`;
+            }
+        };
+        sel?.addEventListener('change', updateHint);
+        updateHint();
+
+        document.getElementById('btn-bulk-download-tpl')?.addEventListener('click', () => {
+            const t = targets.find(x => x.key === sel?.value);
+            if (!t) return;
+            const rowObj: Record<string, string> = {};
+            (t.sampleCols || []).forEach((c: string) => { rowObj[c] = ''; });
+            const ws = XLSX.utils.json_to_sheet([rowObj]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Template');
+            XLSX.writeFile(wb, `template_${t.key}.xlsx`);
+        });
+
+        document.getElementById('btn-bulk-execute')?.addEventListener('click', async () => {
+            if (!hasButtonPermission('mah_bulk_import_execute_btn')) {
+                showToast('ليس لديك صلاحية تنفيذ الاستيراد الجماعي', 'error');
+                return;
+            }
+            const fileInp = document.getElementById('bulk-excel-file') as HTMLInputElement | null;
+            const f = fileInp?.files?.[0];
+            if (!f) { showToast('يرجى اختيار ملف Excel أولاً', 'warning'); return; }
+            const buf = await f.arrayBuffer();
+            const wb = XLSX.read(buf, { type: 'array' });
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+            const resBox = document.getElementById('bulk-import-result');
+            if (resBox) resBox.innerHTML = '<div style="color:#0369a1;font-weight:700;">جاري الرفع والمعالجة...</div>';
+            const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/bulk-import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ targetKey: sel?.value, rows })
+            }).then(res => res.json()).catch(e => ({ success: false, message: e.message }));
+            showToast(r.message || 'تمت العملية', r.success ? 'success' : 'error');
+            if (resBox) {
+                resBox.innerHTML = `<div style="padding:12px; border-radius:8px; background:${r.success ? '#dcfce7' : '#fee2e2'}; color:${r.success ? '#166534' : '#991b1b'}; font-weight:700;">${r.message} (الصفوف: ${rows.length})</div>`;
+            }
+        });
+    };
+
+    const renderChargeSettingsPanel = (panel: HTMLElement, rawObj: any) => {
+        panel.style.display = 'block';
+        const data = rawObj || {};
+        const fields = currentMahPayload?.fields || [];
+        const canSave = hasButtonPermission('mah_save_charge_settings_btn');
+        panel.innerHTML = `
+            <form id="mah-charge-settings-form" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px;">
+                ${fields.map((f: any) => {
+                    const v = data[f.key] ?? '';
+                    if (f.type === 'checkbox') {
+                        return `<label style="display:flex;align-items:center;gap:8px;background:#f8fafc;padding:10px;border:1px solid #cbd5e1;border-radius:8px;">
+                            <input type="checkbox" name="${f.key}" ${v ? 'checked' : ''} style="width:18px;height:18px;">
+                            <span style="font-weight:700;">${f.label}</span>
+                        </label>`;
+                    }
+                    return `<div>
+                        <label style="display:block;font-weight:700;margin-bottom:4px;">${f.label}</label>
+                        <input type="${f.type || 'text'}" name="${f.key}" value="${String(v)}" class="form-control">
+                    </div>`;
+                }).join('')}
+                <div style="grid-column:1/-1; display:flex; justify-content:flex-end; margin-top:8px;">
+                    ${canSave ? `<button type="submit" class="btn primary" style="background:#16a34a; border:none; font-weight:700; padding:10px 24px;">💾 حفظ إعدادات الشحن على المنظومة</button>` : ''}
+                </div>
+            </form>
+        `;
+        document.getElementById('mah-charge-settings-form')?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const fd = new FormData(ev.currentTarget as HTMLFormElement);
+            const updated: any = { ...data };
+            fields.forEach((f: any) => {
+                if (f.type === 'checkbox') updated[f.key] = (ev.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>(`[name="${f.key}"]`)?.checked || false;
+                else if (f.type === 'number') updated[f.key] = Number(fd.get(f.key) || 0);
+                else updated[f.key] = String(fd.get(f.key) || '');
+            });
+            const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/module/charge-settings', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updated)
+            }).then(res => res.json()).catch(() => null);
+            showToast(r?.message || 'تم حفظ الإعدادات', r?.success ? 'success' : 'error');
+        });
+    };
+
+    const initMahListeners = () => {
+        document.getElementById('mah-search-input')?.addEventListener('input', () => renderMahTable());
+        document.getElementById('mah-refresh-btn')?.addEventListener('click', () => renderMeedcoAdminHubSection(currentMahModule));
+        document.getElementById('mah-add-btn')?.addEventListener('click', () => {
+            if (!hasButtonPermission('mah_add_btn')) { showToast('ليس لديك صلاحية الإضافة', 'error'); return; }
+            openMahModal(null);
+        });
+        document.getElementById('mah-modal-close')?.addEventListener('click', () => {
+            const m = document.getElementById('mah-modal'); if (m) m.style.display = 'none';
+        });
+        document.getElementById('mah-modal-cancel')?.addEventListener('click', () => {
+            const m = document.getElementById('mah-modal'); if (m) m.style.display = 'none';
+        });
+        document.getElementById('mah-export-btn')?.addEventListener('click', () => {
+            if (!currentMahPayload?.data?.length) { showToast('لا توجد بيانات للتصدير', 'warning'); return; }
+            const ws = XLSX.utils.json_to_sheet(currentMahPayload.data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Data');
+            XLSX.writeFile(wb, `${currentMahModule}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        });
+        document.getElementById('mah-sync-btn')?.addEventListener('click', async () => {
+            const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/sync-pending', { method: 'POST' }).then(res => res.json()).catch(() => null);
+            showToast(r?.message || 'اكتملت المزامنة', r?.synced > 0 ? 'success' : 'warning');
+            await renderMeedcoAdminHubSection(currentMahModule);
+        });
+        document.getElementById('mah-modal-form')?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const form = ev.currentTarget as HTMLFormElement;
+            const fd = new FormData(form);
+            const body: any = currentMahEditingItem ? { ...currentMahEditingItem } : {};
+            (currentMahPayload?.fields || []).forEach((f: any) => {
+                if (f.type === 'checkbox') {
+                    body[f.key] = form.querySelector<HTMLInputElement>(`[name="${f.key}"]`)?.checked || false;
+                } else if (f.type === 'number') {
+                    const raw = fd.get(f.key);
+                    body[f.key] = raw === '' || raw === null ? null : Number(raw);
+                } else {
+                    body[f.key] = String(fd.get(f.key) || '');
+                }
+            });
+            const isEdit = Boolean(currentMahEditingItem && currentMahEditingItem.id !== undefined);
+            const r = await fetch(`http://127.0.0.1:5002/api/meedco-admin/module/${encodeURIComponent(currentMahModule)}`, {
+                method: isEdit ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            }).then(res => res.json()).catch(() => null);
+            showToast(r?.message || 'تم الحفظ', r?.success ? 'success' : 'error');
+            const m = document.getElementById('mah-modal'); if (m) m.style.display = 'none';
+            await renderMeedcoAdminHubSection(currentMahModule);
+        });
+    };
+
+    async function renderMeedcoAdminHubSection(moduleKey?: string) {
+        if (!mahInitialized) {
+            initMahListeners();
+            mahInitialized = true;
+        }
+        currentMahModule = moduleKey || currentMahModule || 'sectors';
+
+        const titleEl = document.getElementById('mah-title');
+        const badgeEl = document.getElementById('mah-status-badge');
+        const customPanel = document.getElementById('mah-custom-panel');
+        const tableWrap = document.getElementById('mah-table-wrap');
+        const searchBar = document.getElementById('mah-search-bar');
+        const addBtn = document.getElementById('mah-add-btn');
+        const pillsBox = document.getElementById('mah-category-pills');
+
+        const cat = await ensureMahCatalog();
+        if (pillsBox && cat.modules.length) {
+            const curMod = cat.modules.find((m: any) => m.key === currentMahModule);
+            const groupMods = curMod
+                ? cat.modules.filter((m: any) => m.category === curMod.category)
+                : cat.modules.slice(0, 12);
+            pillsBox.innerHTML = groupMods.map((m: any) => `<button type="button" class="btn btn-sm mah-pill" data-mod="${m.key}" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:${m.key === currentMahModule ? '#1d4ed8' : '#f8fafc'};color:${m.key === currentMahModule ? '#fff' : '#334155'};font-weight:700;cursor:pointer;">${m.title}</button>`).join('') +
+                `<button type="button" class="btn btn-sm mah-pill" data-mod="bulk-import" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:${currentMahModule === 'bulk-import' ? '#1d4ed8' : '#f8fafc'};color:${currentMahModule === 'bulk-import' ? '#fff' : '#334155'};font-weight:700;cursor:pointer;">📥 استيراد Excel الجماعي</button>`;
+            pillsBox.querySelectorAll('.mah-pill').forEach(p => {
+                p.addEventListener('click', () => renderMeedcoAdminHubSection((p as HTMLElement).getAttribute('data-mod') || 'sectors'));
+            });
+        }
+
+        if (currentMahModule === 'bulk-import') {
+            if (titleEl) titleEl.textContent = 'استيراد البيانات الجماعي (Excel Bulk Actions)';
+            if (badgeEl) { badgeEl.textContent = '🟢 18 قالب جاهز للاستيراد الحي إلى MEEDCO'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534'; }
+            if (tableWrap) tableWrap.style.display = 'none';
+            if (searchBar) searchBar.style.display = 'none';
+            if (addBtn) addBtn.style.display = 'none';
+            if (customPanel) await renderBulkImportPanel(customPanel);
+            return;
+        }
+
+        if (customPanel) { customPanel.style.display = 'none'; customPanel.innerHTML = ''; }
+        if (tableWrap) tableWrap.style.display = 'block';
+        if (searchBar) searchBar.style.display = 'flex';
+        if (badgeEl) { badgeEl.textContent = '⏳ جاري جلب البيانات من المنظومة...'; badgeEl.style.background = '#dbeafe'; badgeEl.style.color = '#1e40af'; }
+
+        const res = await fetch(`http://127.0.0.1:5002/api/meedco-admin/module/${encodeURIComponent(currentMahModule)}`).then(r => r.json()).catch(() => null);
+        if (!res || !res.success) {
+            if (badgeEl) { badgeEl.textContent = '❌ تعذر جلب البيانات'; badgeEl.style.background = '#fee2e2'; badgeEl.style.color = '#991b1b'; }
+            return;
+        }
+        currentMahPayload = res;
+        if (titleEl) titleEl.textContent = res.title || currentMahModule;
+        if (addBtn) addBtn.style.display = (!res.readOnly && !res.singleton && hasButtonPermission('mah_add_btn')) ? '' : 'none';
+
+        if (badgeEl) {
+            if (res.mode === 'live') {
+                badgeEl.textContent = '🟢 متصل حياً بخادم MEEDCO'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
+            } else if (res.mode === 'hydrated_ref' || res.mode === 'live_with_pending') {
+                badgeEl.textContent = `🟡 بيانات حية من MEEDCO (${res.pendingCount || 0} بانتظار المزامنة)`; badgeEl.style.background = '#fef3c7'; badgeEl.style.color = '#92400e';
+            } else {
+                badgeEl.textContent = '🟠 وضع تطبيقك المحلي (جاهز للإضافة والمزامنة مع أدمن MEEDCO)'; badgeEl.style.background = '#ffedd5'; badgeEl.style.color = '#9a3412';
+            }
+        }
+
+        if (res.singleton && currentMahModule === 'charge-settings' && customPanel) {
+            if (tableWrap) tableWrap.style.display = 'none';
+            if (searchBar) searchBar.style.display = 'none';
+            renderChargeSettingsPanel(customPanel, res.rawObject || res.data?.[0] || {});
+            return;
+        }
+
+        renderMahTable();
+    }
+
+    async function renderCardToolsHubSection(toolKey = 'read-customer-card') {
+        const titleEl = document.getElementById('cth-title');
+        const body = document.getElementById('cth-body');
+        if (!body) return;
+
+        document.querySelectorAll('.cth-tab-btn').forEach(b => {
+            const k = (b as HTMLElement).getAttribute('data-tool');
+            b.classList.toggle('primary', k === toolKey);
+            (b as HTMLElement).onclick = () => renderCardToolsHubSection(k || 'read-customer-card');
+        });
+
+        await ensureMahLookups();
+        const mcOpts = (currentMahLookups.meterCompanies || []).map((c: any) => `<option value="${c.id}">${c.name}</option>`).join('');
+
+        if (toolKey === 'read-customer-card') {
+            if (titleEl) titleEl.textContent = 'قراءة كارت المشترك (/readcard)';
+            body.innerHTML = `
+                <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
+                    <button type="button" id="btn-cth-read-card" class="btn primary" style="background:#2563eb;border:none;padding:10px 22px;font-weight:700;">💳 قراءة كارت المشترك من القارئ</button>
+                    <small style="color:#64748b;">ضع كارت المشترك في القارئ ثم اضغط قراءة لعرض كامل بيانات الشحن والعداد</small>
+                </div>
+                <div id="cth-result-box" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:16px;min-height:90px;">في انتظار قراءة الكارت...</div>
+            `;
+            document.getElementById('btn-cth-read-card')?.addEventListener('click', async () => {
+                const box = document.getElementById('cth-result-box');
+                if (box) box.innerHTML = 'جاري قراءة الكارت...';
+                const r = await fetch('http://127.0.0.1:5002/api/read-customer-card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(res => res.json()).catch(() => null);
+                if (r && r.success && r.data) {
+                    const d = r.data;
+                    if (box) box.innerHTML = `
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+                            <div><strong>اسم المشترك:</strong> ${d.customerName || d.subscriberName || '-'}</div>
+                            <div><strong>كود المشترك:</strong> <code>${d.customerCode || '-'}</code></div>
+                            <div><strong>رقم العداد:</strong> <code>${d.meterNumber || '-'}</code></div>
+                            <div><strong>رقم آخر شحنة / التسلسل:</strong> ${d.chargeSequence ?? d.sequenceOnCard ?? '-'}</div>
+                            <div><strong>الرصيد المتبقي / الشحنة:</strong> ${d.remainingBalance ?? d.lastChargeAmount ?? '-'} ج.م</div>
+                            <div><strong>نوع الكارت:</strong> ${d.cardType || d.card_type || 'كارت عميل'}</div>
+                        </div>`;
+                } else {
+                    if (box) box.innerHTML = `<span style="color:#b91c1c;font-weight:700;">${r?.message || 'تعذرت قراءة الكارت — تأكد من القارئ'}</span>`;
+                }
+            });
+            return;
+        }
+
+        if (toolKey === 'meter-read') {
+            if (titleEl) titleEl.textContent = 'استعلام عن قراءات عداد المشترك (/meterread)';
+            body.innerHTML = `
+                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+                    <input type="text" id="cth-meter-query" class="form-control" placeholder="أدخل كود المشترك أو رقم العداد (أو اتركه فارغاً للقراءة من الكارت)" style="flex:1; min-width:250px;">
+                    <button type="button" id="btn-cth-meter-read" class="btn primary" style="background:#0284c7;border:none;font-weight:700;">🔍 عرض قراءات العداد</button>
+                </div>
+                <div id="cth-result-box" style="overflow-x:auto;"></div>
+            `;
+            document.getElementById('btn-cth-meter-read')?.addEventListener('click', async () => {
+                const q = (document.getElementById('cth-meter-query') as HTMLInputElement)?.value.trim() || '';
+                const box = document.getElementById('cth-result-box');
+                if (box) box.innerHTML = 'جاري جلب قراءات العداد من المنظومة...';
+                const r = await fetch('http://127.0.0.1:5002/api/cards/meter-read', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q })
+                }).then(res => res.json()).catch(() => null);
+                if (r?.reads?.length) {
+                    const keys = Object.keys(r.reads[0]).slice(0, 8);
+                    if (box) box.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:0.88rem;">
+                        <thead><tr style="background:#f1f5f9;">${keys.map(k => `<th style="padding:8px;text-align:right;">${k}</th>`).join('')}</tr></thead>
+                        <tbody>${r.reads.map((row: any) => `<tr style="border-bottom:1px solid #e2e8f0;">${keys.map(k => `<td style="padding:8px;">${row[k] ?? '-'}</td>`).join('')}</tr>`).join('')}</tbody>
+                    </table>`;
+                } else {
+                    if (box) box.innerHTML = `<div style="padding:12px;background:#fef3c7;color:#92400e;border-radius:8px;font-weight:700;">${r?.message || 'لا توجد قراءات مسجلة'}</div>`;
+                }
+            });
+            return;
+        }
+
+        if (toolKey === 'update-card' || toolKey === 'upgrade-g1') {
+            const isG1 = toolKey === 'upgrade-g1';
+            if (titleEl) titleEl.textContent = isG1 ? 'ترقية الكارت إلى G1 (/upgradecardtog1)' : 'تحديث الكارت (/updatecard)';
+            body.innerHTML = `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-bottom:16px;">
+                    <div>
+                        <label style="font-weight:700; display:block; margin-bottom:4px;">شركة العداد المستهدفة</label>
+                        <select id="cth-meter-company" class="form-control"><option value="">تلقائي من الكارت...</option>${mcOpts}</select>
+                    </div>
+                    <div>
+                        <label style="font-weight:700; display:block; margin-bottom:4px;">نوع الكارت</label>
+                        <select id="cth-card-type" class="form-control">
+                            <option value="client">كارت مشترك (Client)</option>
+                            <option value="control">كارت تحكم (Control)</option>
+                            <option value="collection">كارت تجميع (Collection)</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="button" id="btn-cth-exec-card-op" class="btn primary" style="background:${isG1 ? '#7c3aed' : '#16a34a'};border:none;padding:10px 26px;font-weight:700;">${isG1 ? '⚡ تنفيذ الترقية إلى G1 الآن' : '🔄 تنفيذ تحديث الكارت الآن'}</button>
+                <div id="cth-result-box" style="margin-top:16px;padding:14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">ضع الكارت في القارئ ثم اضغط زر التنفيذ.</div>
+            `;
+            document.getElementById('btn-cth-exec-card-op')?.addEventListener('click', async () => {
+                const mc = (document.getElementById('cth-meter-company') as HTMLSelectElement)?.value || '';
+                const ct = (document.getElementById('cth-card-type') as HTMLSelectElement)?.value || 'client';
+                const box = document.getElementById('cth-result-box');
+                if (box) box.innerHTML = '⏳ جاري الكشف عن الكارت والتواصل مع القارئ والمنظومة...';
+                const ep = isG1 ? '/api/cards/upgrade-g1' : '/api/cards/update-card';
+                const r = await fetch('http://127.0.0.1:5002' + ep, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ meterCompanyId: mc ? Number(mc) : null, cardType: ct })
+                }).then(res => res.json()).catch(() => null);
+                showToast(r?.message || 'تمت المحاولة', r?.success ? 'success' : 'error');
+                if (box) box.innerHTML = `<div style="font-weight:700;color:${r?.success ? '#166534' : '#b91c1c'};">${r?.message || 'تعذر التنفيذ'}</div>`;
+            });
+            return;
+        }
+
+        if (toolKey === 'reconciliation') {
+            if (titleEl) titleEl.textContent = 'تسوية الشحنات الخارجية (/reconciliation)';
+            body.innerHTML = `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:14px;">
+                    <div><label style="font-weight:700;">من تاريخ</label><input type="date" id="rec-from" class="form-control"></div>
+                    <div><label style="font-weight:700;">إلى تاريخ</label><input type="date" id="rec-to" class="form-control"></div>
+                    <div><label style="font-weight:700;">ملف التسوية (Excel)</label><input type="file" id="rec-file" class="form-control" accept=".xlsx,.xls,.csv"></div>
+                </div>
+                <button type="button" id="btn-rec-submit" class="btn primary" style="background:#0284c7;border:none;font-weight:700;">📑 تنفيذ التسوية مع خادم MEEDCO</button>
+                <div id="cth-result-box" style="margin-top:14px;"></div>
+            `;
+            document.getElementById('btn-rec-submit')?.addEventListener('click', async () => {
+                const fileInp = document.getElementById('rec-file') as HTMLInputElement | null;
+                const f = fileInp?.files?.[0];
+                if (!f) { showToast('يرجى إرفاق ملف التسوية أولاً', 'warning'); return; }
+                const buf = await f.arrayBuffer();
+                const wb = XLSX.read(buf, { type: 'array' });
+                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+                const fromDate = (document.getElementById('rec-from') as HTMLInputElement)?.value || '';
+                const toDate = (document.getElementById('rec-to') as HTMLInputElement)?.value || '';
+                const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/bulk-import', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ targetKey: 'reconciliation', fromDate, toDate, rows })
+                }).then(res => res.json()).catch(() => null);
+                const box = document.getElementById('cth-result-box');
+                showToast(r?.message || 'تمت التسوية', r?.success ? 'success' : 'error');
+                if (box) box.innerHTML = `<div style="padding:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;font-weight:700;color:#166534;">${r?.message || 'تم تسجيل التسوية'} (${rows.length} سجل)</div>`;
+            });
+        }
+    }
+
     /**
 
      * معالجة التنقل في الشريط الجانبي وعناصر التنقل الأخرى
@@ -68385,6 +69301,8 @@ const setupOrgHierarchyEvents = () => {
         const filter = (targetLink as HTMLElement).dataset.filter;
         const hubTab = (targetLink as HTMLElement).dataset.hubTab;
         const cancelMode = (targetLink as HTMLElement).dataset.cancelMode;
+        const adminModule = (targetLink as HTMLElement).dataset.adminModule;
+        const cardTool = (targetLink as HTMLElement).dataset.cardTool;
         const targetId = (targetLink as HTMLElement).dataset.target;
 
         if (!targetId) return;
@@ -68480,7 +69398,11 @@ const setupOrgHierarchyEvents = () => {
 
         document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(link => link.classList.remove('active'));
 
-        const sidebarLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${targetId}"]`);
+        const sidebarLink = (targetLink.closest('.sidebar-nav') ? targetLink : (
+            adminModule ? document.querySelector(`.sidebar-nav .nav-link[data-target="${targetId}"][data-admin-module="${adminModule}"]`) :
+            cardTool ? document.querySelector(`.sidebar-nav .nav-link[data-target="${targetId}"][data-card-tool="${cardTool}"]`) :
+            document.querySelector(`.sidebar-nav .nav-link[data-target="${targetId}"]`)
+        ));
 
         sidebarLink?.classList.add('active');
 
@@ -68782,6 +69704,14 @@ const setupOrgHierarchyEvents = () => {
         } else if (targetId === 'peak-debt-settings') {
 
             renderPeakDebtSettingsSection();
+
+        } else if (targetId === 'meedco-admin-hub') {
+
+            renderMeedcoAdminHubSection(adminModule);
+
+        } else if (targetId === 'card-tools-hub') {
+
+            renderCardToolsHubSection(cardTool || 'read-customer-card');
 
         } else if (targetId === 'subscribers-all') {
 

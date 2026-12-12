@@ -1535,48 +1535,25 @@
         <nav class="sidebar-nav">
             <ul>
                 <li><a href="#" class="nav-link active" data-target="dashboard" data-permission="view_dashboard"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg><span>لوحة التحكم</span></a></li>
-                
-                <li class="nav-category" data-permission="view_meter_management_section">
-                    <details open>
-                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg><span>إدارة العدادات</span></summary>
-                         <ul>
-                            <li><a href="#" class="nav-link" data-target="meter-management" data-permission="view_meters"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M18 20V4M6 20v-4"/></svg><span>إدارة العدادات</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="meter-registration" id="sidebar-add-meter-btn" data-permission="add_meter"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>تسجيل عداد</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="repaired-meters" data-permission="view_repaired_meters"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg><span>إصلاحات</span></a></li>
-                        </ul>
-                    </details>
-                </li>
 
-                <li class="nav-category" data-permission="view_lost_meter_memos_section">
-                    <details>
-                        <summary>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-                            <span>المذكــرات </span>
-                        </summary>
-                        <ul>
-                            <li><a href="#" class="nav-link" data-target="lost-memos-write" data-permission="manage_lost_meter_memos"><span>كتابة مذكرة</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="lost-memos-search" data-permission="manage_lost_meter_memos"><span>بحث عن مذكرة</span></a></li>
-                        </ul>
-                    </details>
-                </li>
-
+                <!-- 1. المشتركين وخدمة العملاء والشحن -->
                 <li class="nav-category" data-permission="view_subscribers_section">
-                    <details>
-                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg><span>المشتركين</span></summary>
+                    <details open>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg><span>المشتركين وخدمة العملاء</span></summary>
                         <ul>
                             <li><a href="#" class="nav-link" data-target="customer-management" data-permission="view_customer_management"><span>إدارة المشتركين</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="subscriber-statement" data-permission="view_subscriber_statement"><span>الاستعلام عن مشترك</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="account-statement" data-permission="view_account_statement"><span>كشف حساب مشترك</span></a></li>
                             <li><a href="#" class="nav-link" data-target="charging-card" data-permission="manage_charging_card"><span>شحن طاقة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="card-tools-hub" data-card-tool="read-customer-card" data-permission="read_customer_card_page"><span>قراءة كارت المشترك</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="card-tools-hub" data-card-tool="meter-read" data-permission="view_meter_read_query"><span>استعلام عن قراءات عداد</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meter-movements" data-permission="view_meter_movements"><span>حركات عداد</span></a></li>
                             <li><a href="#" class="nav-link" data-target="clear-card" data-permission="manage_clear_card"><span>مسح كارت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="card-tools-hub" data-card-tool="update-card" data-permission="manage_update_card"><span>تحديث الكارت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="card-tools-hub" data-card-tool="upgrade-g1" data-permission="manage_upgrade_card_g1"><span>ترقية الكارت إلى G1</span></a></li>
                             <li><a href="#" class="nav-link" data-target="new-card-no-charge" data-permission="manage_replacement_cards"><span>كارت بديل بدون شحن</span></a></li>
                             <li><a href="#" class="nav-link" data-target="new-card-with-charge" data-permission="manage_replacement_cards"><span>كارت بديل بشحن</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="cancel-charge-with-card" data-permission="manage_cancel_charge_with_card"><span>إلغاء شحنة بكارت</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="cancel-charge-without-card" data-permission="manage_cancel_charge_without_card"><span>إلغاء شحنة بدون كارت</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="lost-charges" data-permission="manage_lost_charges"><span>شكاوى المواطنين شحنات مفقودة</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="reports" data-report-type="charging-report" data-permission="view_reports"><span>تقارير الشحن والكروت</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="meter-movements" data-permission="view_meter_movements"><span>حركات عداد</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="account-statement" data-permission="view_account_statement"><span>كشف حساب مشترك</span></a></li>
                             <li><a href="#" class="nav-link" data-target="subscribers-all" data-permission="view_subscribers_all"><span>جميع المشتركين</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="subscriber-statement" data-permission="view_subscriber_statement"><span>الاستعلام عن مشترك</span></a></li>
                             <li><a href="#" class="nav-link" data-target="subscribers-new" data-permission="view_subscribers_new"><span>جديد</span></a></li>
                             <li><a href="#" class="nav-link" data-target="subscribers-faults" data-permission="view_subscribers_faults"><span>مرفوع أعطال</span></a></li>
                             <li><a href="#" class="nav-link" data-target="subscribers-replacement" data-permission="view_subscribers_replacement"><span>مرفوع إحلال</span></a></li>
@@ -1587,28 +1564,98 @@
                     </details>
                 </li>
 
-                <!-- New Section: المقايسات -->
-                <li class="nav-category" data-permission="view_mukayasat_section">
+                <!-- 2. التصحيح والتسلسل وإلغاء الشحن والشكاوى -->
+                <li class="nav-category" data-permission="view_charges_complaints_hub">
                     <details>
-                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7v10l10 5 10-5V7L12 2z"/></svg><span>المقايسات</span></summary>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg><span>التصحيح وإلغاء الشحن والشكاوى</span></summary>
                         <ul>
-                            <li><a href="#" class="nav-link" data-target="mukayasat-registration" id="sidebar-add-mukaysa-btn" data-permission="manage_mukayasat"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>ادخال مقايسة</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="mukayasat-list" data-permission="view_mukayasat_list"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg><span>المقايسات المحفوظة</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="pending-requests-section" data-permission="view_pending_requests">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-                                <span>الطلبات قيد الانتظار</span>
-                            </a></li>
+                            <li><a href="#" class="nav-link" data-target="cancel-charge-with-card" data-permission="manage_cancel_charge_with_card"><span>إلغاء شحنة بكارت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="cancel-charge-without-card" data-permission="manage_cancel_charge_without_card"><span>إلغاء شحنة بدون كارت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="lost-charges" data-permission="manage_lost_charges"><span>شكاوى المواطنين شحنات مفقودة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-charge-correction" data-permission="manage_charge_correction"><span>تصحيح الشحنات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-order-sequence" data-permission="manage_order_sequence"><span>تسلسل الشحنات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-citizen-complaints" data-permission="view_citizen_complaints"><span>تقرير شكاوى المواطنين</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="card-tools-hub" data-card-tool="reconciliation" data-permission="manage_reconciliation"><span>تسوية الشحنات الخارجية</span></a></li>
                         </ul>
                     </details>
                 </li>
 
-                <!-- قسم الضبطية القضائية الجديد -->
+                <!-- 3. إدارة العدادات والمعدات -->
+                <li class="nav-category" data-permission="view_meter_management_section">
+                    <details>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg><span>إدارة العدادات والمعدات</span></summary>
+                        <ul>
+                            <li><a href="#" class="nav-link" data-target="meter-management" data-permission="view_meters"><span>إدارة العدادات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meter-registration" id="sidebar-add-meter-btn" data-permission="add_meter"><span>تسجيل عداد</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="repaired-meters" data-permission="view_repaired_meters"><span>إصلاحات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="meter-companies" data-permission="manage_meter_companies"><span>شركات توريد العدادات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="meter-types" data-permission="manage_meter_types_admin"><span>أنواع العدادات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="meter-prices" data-permission="manage_meter_prices"><span>أسعار العدادات والشحن المبدئي</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="meter-check-status" data-permission="manage_meter_check_status"><span>حالات المرور على العداد</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="meter-logs" data-permission="view_meter_logs"><span>سجلات العدادات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="meter-error-codes" data-permission="manage_meter_error_codes"><span>أكواد أخطاء العدادات</span></a></li>
+                        </ul>
+                    </details>
+                </li>
+
+                <!-- 4. كروت التحكم -->
+                <li class="nav-category" data-permission="view_control_cards_section">
+                    <details>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg><span>كروت التحكم</span></summary>
+                        <ul>
+                            <li><a href="#" class="nav-link" data-target="read-control-card" data-permission="read_control_card"><span>قراءة كارت التحكم</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="control-card-details" data-permission="control_card_details"><span>تفاصيل قراءة كارت التحكم</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="issue-control-card" data-permission="issue_control_card"><span>إصدار كروت التحكم</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="advanced-control-card" data-permission="advanced_control_card"><span>كارت تحكم متقدم</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="tech-collect-card" data-permission="tech_collect_card"><span>قراءة كارت تجميع فني</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="tech-collect-card-details" data-permission="tech_collect_card_details"><span>تفاصيل كارت التجميع الفني</span></a></li>
+                        </ul>
+                    </details>
+                </li>
+
+                <!-- 5. المالية والاستثناءات والرسوم والديون -->
+                <li class="nav-category" data-permission="view_debts_and_fees_section">
+                    <details>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg><span>المالية والرسوم والمديونيات</span></summary>
+                        <ul>
+                            <li><a href="#" class="nav-link" data-target="debts-management" data-permission="debts_management"><span>حسابات الديون والمديونيات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="debt-types" data-permission="debt_types"><span>أنواع الديون</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="fees-stamps" data-permission="fees_stamps"><span>الرسوم والدمغات (MEEDCO)</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="cleaning-fee-exceptions" data-permission="cleaning_fee_exceptions"><span>استثناءات رسوم النظافة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="cleaning-classified" data-permission="manage_cleaning_classified"><span>رسوم النظافة حسب النشاط والتصنيف</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="broadcasting-fee" data-permission="manage_broadcasting_fee"><span>رسم الإذاعة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="peak-debt-settings" data-permission="peak_debt_settings"><span>إعدادات دين بدل فرق ذروة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="cheque-distr" data-permission="manage_cheque_distr"><span>إذن دفع / شيك</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="supply-storage" data-permission="manage_meedco_supply_storage"><span>توريدات الخزنة (MEEDCO)</span></a></li>
+                        </ul>
+                    </details>
+                </li>
+
+                <!-- 6. المقايسات والمذكرات والضبطية والتحصيل -->
+                <li class="nav-category" data-permission="view_mukayasat_section">
+                    <details>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7v10l10 5 10-5V7L12 2z"/></svg><span>المقايسات</span></summary>
+                        <ul>
+                            <li><a href="#" class="nav-link" data-target="mukayasat-registration" id="sidebar-add-mukaysa-btn" data-permission="manage_mukayasat"><span>ادخال مقايسة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="mukayasat-list" data-permission="view_mukayasat_list"><span>المقايسات المحفوظة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="pending-requests-section" data-permission="view_pending_requests"><span>الطلبات قيد الانتظار</span></a></li>
+                        </ul>
+                    </details>
+                </li>
+
+                <li class="nav-category" data-permission="view_lost_meter_memos_section">
+                    <details>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg><span>المذكــرات</span></summary>
+                        <ul>
+                            <li><a href="#" class="nav-link" data-target="lost-memos-write" data-permission="manage_lost_meter_memos"><span>كتابة مذكرة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="lost-memos-search" data-permission="manage_lost_meter_memos"><span>بحث عن مذكرة</span></a></li>
+                        </ul>
+                    </details>
+                </li>
+
                 <li class="nav-category" data-permission="view_judicial_control_section">
                     <details>
-                        <summary>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                            <span>الضبطية القضائية</span>
-                        </summary>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg><span>الضبطية القضائية</span></summary>
                         <ul>
                             <li><a href="#" class="nav-link" data-target="judicial-control-list" data-permission="view_judicial_control_list"><span>عرض القائمة</span></a></li>
                             <li><a href="#" class="nav-link" data-target="judicial-control-registration" data-permission="manage_judicial_control"><span>إضافة محضر</span></a></li>
@@ -1626,93 +1673,16 @@
                     </details>
                 </li>
 
-                <!-- قسم الخزينة والتصفيات المالية اليومية -->
                 <li class="nav-category" data-permission="view_treasury_section">
                     <details>
-                        <summary>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                                <circle cx="12" cy="12" r="3"></circle>
-                                <path d="M12 9v1"></path><path d="M12 14v1"></path><path d="M14 12h1"></path><path d="M9 12h1"></path>
-                            </svg>
-                            <span>الخزينة العامة</span>
-                        </summary>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><circle cx="12" cy="12" r="3"></circle></svg><span>الخزينة العامة والحافظات</span></summary>
                         <ul>
-                            <li><a href="#" class="nav-link" data-target="treasury-dashboard" data-permission="view_treasury_dashboard"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg><span>لوحة الخزينة اليومية</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="treasury-user-settlements" data-permission="manage_treasury_settlements"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span>تصفيات وعهد المستخدمين</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="treasury-transactions-log" data-permission="view_treasury_transactions"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg><span>سجل التوريدات والمعاملات</span></a></li>
-                        </ul>
-                    </details>
-                </li>
-
-                <!-- قسم حافظات التوريد الجديد (Supply Portfolios) -->
-                <li class="nav-category" data-permission="view_supply_portfolio">
-                    <details open>
-                        <summary>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                                <line x1="12" y1="8" x2="12" y2="16"></line>
-                                <line x1="8" y1="12" x2="16" y2="12"></line>
-                            </svg>
-                            <span>حافظات التوريد</span>
-                        </summary>
-                        <ul>
-                            <li><a href="#" class="nav-link" data-target="supply-portfolio-new" data-permission="view_supply_portfolio"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg><span>تسجيل حافظة توريد</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="supply-portfolio-archive" data-permission="view_supply_portfolio"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg><span>سجل وأرشيف الحافظات</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="supply-portfolio-detailed-report" data-permission="view_supply_portfolio"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg><span>التقرير المالي والتفصيلي للبرامج</span></a></li>
-                        </ul>
-                    </details>
-                </li>
-
-                <!-- قسم كروت التحكم (المنظومة الموحدة Unified Card Service) -->
-                <li class="nav-category" data-permission="view_control_cards_section">
-                    <details>
-                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg><span>كروت التحكم</span></summary>
-                        <ul>
-                            <li><a href="#" class="nav-link" data-target="read-control-card" data-permission="read_control_card"><span>قراءة كارت التحكم</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="control-card-details" data-permission="control_card_details"><span>تفاصيل قراءة كارت التحكم</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="issue-control-card" data-permission="issue_control_card"><span>إصدار كروت التحكم</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="advanced-control-card" data-permission="advanced_control_card"><span>كارت تحكم متقدم</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="tech-collect-card" data-permission="tech_collect_card"><span>قراءة كارت تجميع فني</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="tech-collect-card-details" data-permission="tech_collect_card_details"><span>تفاصيل كارت التجميع الفني</span></a></li>
-                        </ul>
-                    </details>
-                </li>
-
-                <!-- قسم إضافة الاستثناءات والرسوم والدمغات (المنظومة الموحدة Exceptions, Fees & Debts) -->
-                <li class="nav-category" data-permission="view_debts_and_fees_section">
-                    <details open>
-                        <summary>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-                            </svg>
-                            <span>الاستثناءات والرسوم والدمغات</span>
-                        </summary>
-                        <ul>
-                            <li><a href="#" class="nav-link" data-target="debts-management" data-permission="debts_management"><span>حسابات الديون والمديونيات</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="debt-types" data-permission="debt_types"><span>أنواع الديون</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="fees-stamps" data-permission="fees_stamps"><span>الرسوم والدمغات</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="cleaning-fee-exceptions" data-permission="cleaning_fee_exceptions"><span>استثناءات رسوم النظافة</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="peak-debt-settings" data-permission="peak_debt_settings"><span>إعدادات دين فرق ذروة</span></a></li>
-                        </ul>
-                    </details>
-                </li>
-
-                <!-- قسم تصحيح الشحنات وتسلسل الشحنات وشكاوى المواطنين -->
-                <li class="nav-category" data-permission="view_charges_complaints_hub">
-                    <details open>
-                        <summary>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 20h9"></path>
-                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                            </svg>
-                            <span>التصحيح والتسلسل والشكاوى</span>
-                        </summary>
-                        <ul>
-                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-charge-correction" data-permission="manage_charge_correction"><span>تصحيح الشحنات</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-order-sequence" data-permission="manage_order_sequence"><span>تسلسل الشحنات</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-citizen-complaints" data-permission="view_citizen_complaints"><span>تقرير شكاوى المواطنين</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="lost-charges" data-permission="manage_lost_charges"><span>الشحنات المفقودة (خدمة العملاء)</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="treasury-dashboard" data-permission="view_treasury_dashboard"><span>لوحة الخزينة اليومية</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="treasury-user-settlements" data-permission="manage_treasury_settlements"><span>تصفيات وعهد المستخدمين</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="treasury-transactions-log" data-permission="view_treasury_transactions"><span>سجل التوريدات والمعاملات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="supply-portfolio-new" data-permission="view_supply_portfolio"><span>تسجيل حافظة توريد</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="supply-portfolio-archive" data-permission="view_supply_portfolio"><span>سجل وأرشيف الحافظات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="supply-portfolio-detailed-report" data-permission="view_supply_portfolio"><span>التقرير المالي والتفصيلي للبرامج</span></a></li>
                         </ul>
                     </details>
                 </li>
@@ -1730,9 +1700,9 @@
                     </details>
                 </li>
 
-                <li class="nav-category" data-permission="manage_settings">
+                <li class="nav-category" data-permission="view_accounting_system">
                     <details>
-                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2m0 0V8m0 4h16m-16 0h2m12 0h2M6 8h12v8H6z"/><path d="M9 4v4M15 4v4M9 16v4M15 16v4"/></svg><span>تغيير نظام المحاسبة</span></summary>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2m0 0V8m0 4h16M6 8h12v8H6z"/></svg><span>تغيير نظام المحاسبة</span></summary>
                         <ul>
                             <li><a href="#" class="nav-link" data-target="accounting-system" data-permission="view_accounting_system"><span>نظام المحاسبة</span></a></li>
                             <li><a href="#" class="nav-link" data-target="accounting-save-registration" data-permission="accounting_save_registration"><span>التسجيل</span></a></li>
@@ -1743,23 +1713,92 @@
                     </details>
                 </li>
 
-                <li class="nav-category" data-permission="manage_settings">
-                  <details>
-                      <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg><span>الإدارة</span></summary>
-                       <ul>
-                          <li><a href="#" class="nav-link" data-target="user-management" data-permission="manage_users"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span>المستخدمين</span></a></li>
-                          <li><a href="#" class="nav-link" data-target="org-hierarchy-management" data-permission="manage_users"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>الهيكل الإداري والقطاعات</span></a></li>
-                          <li><a href="#" class="nav-link" data-target="permissions" data-permission="manage_settings"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg><span>الصلاحيات</span></a></li>
-                          <li><a href="#" class="nav-link" data-target="activity-log" data-permission="view_activity_log"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg><span>نشاط المستخدمين</span></a></li>
-                          <li><a href="#" class="nav-link" data-target="technicians" data-permission="view_technicians"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span>الموظفين والصلاحيات</span></a></li>
-                       </ul>
-                  </details>
-              </li>
+                <!-- 7. الهيكل الإداري والتعريفات الإدارية (MEEDCO Admin) -->
+                <li class="nav-category" data-permission="view_org_structure_section">
+                    <details>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>الهيكل الإداري والتعريفات</span></summary>
+                        <ul>
+                            <li><a href="#" class="nav-link" data-target="org-hierarchy-management" data-permission="manage_users"><span>الشجرة الإدارية والقطاعات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="sectors" data-permission="manage_sectors"><span>القطاعات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="public-admins" data-permission="manage_public_admins"><span>الإدارات العامة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="sub-admins" data-permission="manage_sub_admins"><span>الإدارات الفرعية / الهندسات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="regions" data-permission="manage_regions"><span>المناطق والشياخات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="dailies" data-permission="manage_dailies"><span>اليوميات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="commercial-sectors" data-permission="manage_commercial_sectors"><span>القطاعات التجارية الكبار</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="purposes-use" data-permission="manage_purposes_use"><span>أغراض الاستخدام</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="activities" data-permission="manage_activities"><span>الأنشطة (التعريفات والشرائح)</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="place-descriptions" data-permission="manage_place_descriptions"><span>وصف المكان</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="place-description-types" data-permission="manage_place_description_types"><span>اسم وصف المكان</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="cody-tariff" data-permission="manage_cody_tariff"><span>تعريفة المشترك الكودي</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="temp-cody-tariff" data-permission="manage_temp_cody_tariff"><span>تعريفة الكودي المؤقت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="customize-abuses" data-permission="manage_customize_abuses"><span>تخصيص التلاعبات والشرائح</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="recharge-centers" data-permission="manage_recharge_centers"><span>مراكز الشحن</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="charge-units" data-permission="manage_charge_units"><span>وحدات الشحن ومستخدموها</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="contracting-companies" data-permission="manage_contracting_companies"><span>شركات المقاولات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="reasons" data-permission="manage_reasons"><span>الأسباب</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="reason-types" data-permission="manage_reason_types"><span>أنواع الأسباب</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="jobs" data-permission="manage_jobs"><span>الوظائف</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="holidays" data-permission="manage_holidays"><span>العطلات الرسمية والراحة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="alerts" data-permission="manage_alerts"><span>التنبيهات والرسائل</span></a></li>
+                        </ul>
+                    </details>
+                </li>
 
-                <li><a href="#" class="nav-link" data-target="reports" data-permission="view_reports"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 17l4 4 4-4m-4-5v9"></path><path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"></path></svg><span>التقارير</span></a></li>
-                <li><a href="#" class="nav-link" data-target="unified-meedco-reports" data-permission="view_unified_meedco_reports"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg><span>تقارير الموحد</span></a></li>
-                <li><a href="#" class="nav-link" data-target="settings" data-permission="manage_settings"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg><span>الإعدادات</span></a></li>
-                <li><a href="#" class="nav-link" data-target="developer-info"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg><span>المطور</span></a></li>
+                <!-- 8. الفنيين والكشافين والموظفين -->
+                <li class="nav-category" data-permission="view_staff_technicians_section">
+                    <details>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg><span>الفنيين والكشافين والموظفين</span></summary>
+                        <ul>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="technicians-list" data-permission="manage_meedco_technicians"><span>إدارة الفنيين والانتدابات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="technician-roles" data-permission="manage_technician_roles"><span>وظائف الفنيين</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="examiners" data-permission="manage_examiners"><span>إدارة الكشافين</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="technicians" data-permission="view_technicians"><span>الموظفين وحساب المنظومة</span></a></li>
+                        </ul>
+                    </details>
+                </li>
+
+                <!-- 9. التقارير والتحليلات -->
+                <li class="nav-category" data-permission="view_reports_section">
+                    <details>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg><span>التقارير والتحليلات</span></summary>
+                        <ul>
+                            <li><a href="#" class="nav-link" data-target="unified-meedco-reports" data-permission="view_unified_meedco_reports"><span>تقارير الموحد المركزية</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="reports" data-permission="view_reports"><span>التقارير الداخلية</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="report-async-settings" data-permission="manage_report_async_settings"><span>إعدادات التقارير غير المتزامنة</span></a></li>
+                        </ul>
+                    </details>
+                </li>
+
+                <!-- 10. استيراد البيانات الجماعي -->
+                <li class="nav-category" data-permission="view_bulk_import_section">
+                    <details>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg><span>استيراد البيانات الجماعي (Excel)</span></summary>
+                        <ul>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="bulk-import" data-permission="manage_bulk_import"><span>مركز استيراد Excel الجماعي (18 قالب)</span></a></li>
+                        </ul>
+                    </details>
+                </li>
+
+                <!-- 11. الإدارة والسوبر أدمن والمساعدة -->
+                <li class="nav-category" data-permission="manage_settings">
+                    <details>
+                        <summary><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg><span>الإدارة والسوبر أدمن والمساعدة</span></summary>
+                        <ul>
+                            <li><a href="#" class="nav-link" data-target="user-management" data-permission="manage_users"><span>المستخدمين</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="permissions" data-permission="manage_settings"><span>الصلاحيات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="activity-log" data-permission="view_activity_log"><span>نشاط المستخدمين</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="general-pages" data-permission="manage_general_pages"><span>الإعدادات العامة ومسميات الصفحات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="admin-settings" data-permission="manage_admin_settings"><span>إعدادات المدير (AdminSetting)</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="charge-settings" data-permission="manage_charge_settings"><span>إعدادات الشحن المركزية</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="exceptional-privileges" data-permission="manage_exceptional_privileges"><span>الصلاحيات الاستثنائية</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="public-admin-stop-charge" data-permission="manage_public_admin_stop_charge"><span>إيقاف شحن الإدارة العامة</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="user-manual-config" data-permission="view_user_manual_config"><span>دليل المساعدة والمستخدم</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="module-video" data-permission="manage_visual_content"><span>إدارة المحتوى المرئي والشروحات</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="settings" data-permission="manage_settings"><span>إعدادات التطبيق</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="developer-info"><span>المطور</span></a></li>
+                        </ul>
+                    </details>
+                </li>
             </ul>
         </nav>
         <footer class="sidebar-footer">
@@ -8861,6 +8900,46 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- قواعد دين فرق الذروة المطابقة للمنظومة الموحدة (النشاط / وصف المكان / الحد / النسبة) -->
+                <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; margin-top: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                        <div>
+                            <h4 style="margin:0; color:#0f172a; font-weight:800;">قواعد احتساب دين بدل فرق الذروة حسب النشاط ووصف المكان (MEEDCO)</h4>
+                            <small id="peak-debt-mode-badge" style="color:#0284c7; font-weight:700;">جاري التحميل...</small>
+                        </div>
+                        <button type="button" id="btn-open-add-peak-rule" data-button-permission="mah_add_btn" class="btn primary" style="background:#0284c7; color:#fff; border:none; padding:8px 16px; border-radius:8px; font-weight:700;">+ إضافة قاعدة فرق ذروة</button>
+                    </div>
+                    <div id="peak-rule-form-wrap" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:14px; margin-bottom:14px;">
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+                            <select id="peak-rule-activity" class="form-control"><option value="">اختر النشاط...</option></select>
+                            <input type="text" id="peak-rule-place" class="form-control" placeholder="وصف المكان (مثال: تجاري / منزلي)">
+                            <input type="number" id="peak-rule-kw" class="form-control" placeholder="حد الاستهلاك (ك.و.س)" value="1000">
+                            <input type="number" step="0.1" id="peak-rule-pct" class="form-control" placeholder="النسبة المئوية (%)" value="10">
+                        </div>
+                        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+                            <button type="button" id="btn-cancel-peak-rule" class="btn secondary">إلغاء</button>
+                            <button type="button" id="btn-save-peak-rule" class="btn primary">حفظ القاعدة</button>
+                        </div>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+                            <thead>
+                                <tr style="background:#f1f5f9; border-bottom:2px solid #cbd5e1;">
+                                    <th style="padding:10px; text-align:right;">#</th>
+                                    <th style="padding:10px; text-align:right;">النشاط</th>
+                                    <th style="padding:10px; text-align:right;">وصف المكان</th>
+                                    <th style="padding:10px; text-align:right;">حد الاستهلاك (ك.و.س)</th>
+                                    <th style="padding:10px; text-align:right;">النسبة المئوية (%)</th>
+                                    <th style="padding:10px; text-align:center;">إجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody id="peak-debt-rules-tbody">
+                                <tr><td colspan="6" style="text-align:center; padding:1rem; color:#64748b;">لا توجد قواعد مضافة بعد.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -12051,6 +12130,89 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
+        </section>
+
+        <!-- ========================================================================= -->
+        <!-- القسم الشامل للإدارة والتعريفات والهيكل الإداري والسوبر أدمن (MEEDCO Admin Hub) -->
+        <!-- ========================================================================= -->
+        <section id="meedco-admin-hub" class="content-section">
+            <div class="table-container" style="max-width: 1400px; margin: 0 auto;">
+                <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid #e2e8f0; padding-bottom:14px; margin-bottom:16px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div style="background:linear-gradient(135deg,#1d4ed8,#1e40af); color:#fff; padding:12px; border-radius:12px; display:flex;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                        </div>
+                        <div>
+                            <h3 id="mah-title" style="margin:0; font-size:1.4rem; font-weight:800; color:#0f172a;">مركز إدارة المنظومة الموحدة</h3>
+                            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:4px;">
+                                <span id="mah-status-badge" style="font-size:0.8rem; font-weight:700; padding:3px 10px; border-radius:999px; background:#dbeafe; color:#1e40af;">جاري التحميل...</span>
+                                <small id="mah-subtitle" style="color:#64748b;">متصل بخادم MEEDCO مع حفظ تلقائي ومزامنة</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <button type="button" id="mah-back-btn" class="btn secondary btn-back-page">رجوع</button>
+                        <button type="button" id="mah-refresh-btn" class="btn secondary">🔄 تحديث</button>
+                        <button type="button" id="mah-export-btn" data-button-permission="mah_export_btn" class="btn secondary">📊 تصدير Excel</button>
+                        <button type="button" id="mah-sync-btn" data-button-permission="mah_sync_btn" class="btn secondary" style="background:#fef3c7; color:#92400e; border:1px solid #f59e0b; font-weight:700;">☁️ مزامنة المعلق</button>
+                        <button type="button" id="mah-add-btn" data-button-permission="mah_add_btn" class="btn primary" style="background:#16a34a; border:none; font-weight:700;">+ إضافة جديد</button>
+                    </div>
+                </div>
+
+                <div id="mah-category-pills" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px;"></div>
+
+                <div id="mah-search-bar" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+                    <input type="text" id="mah-search-input" class="form-control" placeholder="🔍 ابحث بالاسم أو الكود أو البيان..." style="flex:1; min-width:260px;">
+                    <span id="mah-count-badge" style="font-weight:700; color:#334155; background:#f1f5f9; padding:8px 14px; border-radius:8px;">0 سجل</span>
+                </div>
+
+                <div id="mah-custom-panel" style="display:none;"></div>
+
+                <div id="mah-table-wrap" style="overflow-x:auto; background:#fff; border:1px solid #e2e8f0; border-radius:12px;">
+                    <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+                        <thead id="mah-thead" style="background:#f8fafc; border-bottom:2px solid #cbd5e1;"></thead>
+                        <tbody id="mah-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- نافذة الإضافة والتعديل الديناميكية لـ MEEDCO Admin Hub -->
+        <div id="mah-modal" class="modal-dialog-backdrop" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:10020; align-items:center; justify-content:center; padding:16px;">
+            <div style="background:#fff; border-radius:14px; width:100%; max-width:680px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 25px 50px -12px rgba(0,0,0,0.35);">
+                <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; background:#f8fafc;">
+                    <h4 id="mah-modal-title" style="margin:0; font-weight:800; color:#0f172a;">إضافة / تعديل سجل</h4>
+                    <button type="button" id="mah-modal-close" class="btn secondary" style="padding:4px 12px;">✕ إغلاق</button>
+                </div>
+                <form id="mah-modal-form" style="padding:18px 20px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px;"></form>
+                <div style="padding:12px 20px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:10px; background:#f8fafc;">
+                    <button type="button" id="mah-modal-cancel" class="btn secondary">إلغاء</button>
+                    <button type="submit" form="mah-modal-form" id="mah-modal-save" class="btn primary" style="background:#16a34a; border:none; font-weight:700;">💾 حفظ البيانات</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================================= -->
+        <!-- قسم أدوات الكروت والاختبار وقراءة العداد وتسوية الشحنات (Card Tools Hub) -->
+        <!-- ========================================================================= -->
+        <section id="card-tools-hub" class="content-section">
+            <div class="table-container" style="max-width: 1100px; margin: 0 auto;">
+                <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid #e2e8f0; padding-bottom:14px; margin-bottom:18px;">
+                    <div>
+                        <h3 id="cth-title" style="margin:0; font-size:1.4rem; font-weight:800; color:#0f172a;">أدوات الكروت الذكية وقراءة العداد</h3>
+                        <small style="color:#64748b;">تنفيذ مباشر مع قارئ الكروت الذكي وخادم المنظومة الموحدة</small>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn secondary cth-tab-btn" data-tool="read-customer-card" data-button-permission="cth_read_card_btn">💳 قراءة كارت المشترك</button>
+                        <button type="button" class="btn secondary cth-tab-btn" data-tool="meter-read" data-button-permission="cth_meter_read_btn">📟 استعلام قراءات عداد</button>
+                        <button type="button" class="btn secondary cth-tab-btn" data-tool="update-card" data-button-permission="cth_update_card_btn">🔄 تحديث الكارت</button>
+                        <button type="button" class="btn secondary cth-tab-btn" data-tool="upgrade-g1" data-button-permission="cth_upgrade_g1_btn">⚡ ترقية الكارت إلى G1</button>
+                        <button type="button" class="btn secondary cth-tab-btn" data-tool="reconciliation" data-button-permission="cth_reconciliation_btn">📑 تسوية الشحنات الخارجية</button>
+                        <button type="button" class="btn secondary btn-back-page">رجوع</button>
+                    </div>
+                </div>
+                <div id="cth-body" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;"></div>
             </div>
         </section>
 

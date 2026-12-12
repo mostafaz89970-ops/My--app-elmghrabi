@@ -1442,32 +1442,105 @@ function startInternalServer(port = 5002) {
             }
 
             if (pathname === '/api/fees') {
+                const adminEngine = require('./meedcoAdminEngine');
+                if (req.method === 'POST') {
+                    const body = await getBody();
+                    const resData = await adminEngine.createModuleItem('fees', body);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(resData));
+                    return;
+                }
+                if (req.method === 'PUT') {
+                    const body = await getBody();
+                    const resData = await adminEngine.updateModuleItem('fees', body);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(resData));
+                    return;
+                }
+                if (req.method === 'DELETE') {
+                    const id = url.searchParams.get('id') || '';
+                    const resData = await adminEngine.deleteModuleItem('fees', id);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(resData));
+                    return;
+                }
+                const liveFees = await adminEngine.getModuleData('fees');
                 const store = getDebtsStore();
+                const mergedFees = (Array.isArray(liveFees?.data) && liveFees.data.length > 0) ? liveFees.data : (store.fees || []);
                 res.writeHead(200);
-                res.end(JSON.stringify({ success: true, data: store.fees }));
+                res.end(JSON.stringify({ success: true, mode: liveFees?.mode || 'local_store', data: mergedFees }));
                 return;
             }
 
             if (pathname === '/api/cleaning-exceptions') {
+                const adminEngine = require('./meedcoAdminEngine');
                 const store = getDebtsStore();
                 if (req.method === 'POST') {
                     const body = await getBody();
                     store.cleaningExceptions = store.cleaningExceptions || [];
                     store.cleaningExceptions.push(body);
                     saveDebtsStore(store);
+                    const resData = await adminEngine.createModuleItem('cleaning-exceptions', body);
                     res.writeHead(200);
-                    res.end(JSON.stringify({ success: true, message: 'Saved exception', data: body }));
+                    res.end(JSON.stringify(resData));
                     return;
                 }
+                if (req.method === 'DELETE') {
+                    const id = url.searchParams.get('id') || '';
+                    store.cleaningExceptions = (store.cleaningExceptions || []).filter(x => String(x.id) !== String(id));
+                    saveDebtsStore(store);
+                    const resData = await adminEngine.deleteModuleItem('cleaning-exceptions', id);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(resData));
+                    return;
+                }
+                const liveCe = await adminEngine.getModuleData('cleaning-exceptions');
+                const mergedCe = (Array.isArray(liveCe?.data) && liveCe.data.length > 0) ? liveCe.data : (store.cleaningExceptions || []);
                 res.writeHead(200);
-                res.end(JSON.stringify({ success: true, data: store.cleaningExceptions }));
+                res.end(JSON.stringify({ success: true, mode: liveCe?.mode || 'local_store', data: mergedCe }));
                 return;
             }
 
             if (pathname === '/api/peak-debt-settings') {
+                const adminEngine = require('./meedcoAdminEngine');
                 const store = getDebtsStore();
+                if (req.method === 'POST') {
+                    const body = await getBody();
+                    if (body && body.activityId !== undefined) {
+                        store.peakDebtRules = store.peakDebtRules || [];
+                        const saved = await adminEngine.createModuleItem('peak-debt-settings', body);
+                        res.writeHead(200);
+                        res.end(JSON.stringify(saved));
+                        return;
+                    }
+                    store.peakDebtSettings = body;
+                    saveDebtsStore(store);
+                    res.writeHead(200);
+                    res.end(JSON.stringify({ success: true, message: 'تم حفظ إعدادات ذروة الجهد', data: store.peakDebtSettings }));
+                    return;
+                }
+                if (req.method === 'PUT') {
+                    const body = await getBody();
+                    const saved = await adminEngine.updateModuleItem('peak-debt-settings', body);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(saved));
+                    return;
+                }
+                if (req.method === 'DELETE') {
+                    const id = url.searchParams.get('id') || '';
+                    const delRes = await adminEngine.deleteModuleItem('peak-debt-settings', id);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(delRes));
+                    return;
+                }
+                const livePeak = await adminEngine.getModuleData('peak-debt-settings');
                 res.writeHead(200);
-                res.end(JSON.stringify({ success: true, data: store.peakDebtSettings }));
+                res.end(JSON.stringify({
+                    success: true,
+                    mode: livePeak?.mode || 'local_store',
+                    data: store.peakDebtSettings,
+                    rules: livePeak?.data || []
+                }));
                 return;
             }
 
@@ -2857,6 +2930,127 @@ function startInternalServer(port = 5002) {
                     res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
                     res.end(JSON.stringify(result || { success: false, message: 'تعذر إنشاء التقرير' }));
                 }
+                return;
+            }
+
+            // ================================================================
+            // 13. بوابة الإدارة الشاملة MEEDCO Admin & Card Tools & Bulk Import
+            // ================================================================
+            if (pathname === '/api/meedco-admin/catalog' && req.method === 'GET') {
+                const adminEngine = require('./meedcoAdminEngine');
+                const mods = Object.entries(adminEngine.MODULES).map(([key, def]) => ({
+                    key,
+                    title: def.title,
+                    category: def.category,
+                    singleton: Boolean(def.singleton),
+                    readOnly: Boolean(def.readOnly),
+                    hasToggle: Boolean(def.toggle),
+                    columns: def.columns,
+                    fields: def.fields
+                }));
+                const bulkTargets = Object.entries(adminEngine.BULK_TARGETS).map(([key, cfg]) => ({
+                    key,
+                    title: cfg.title,
+                    path: cfg.path,
+                    sampleCols: cfg.sampleCols
+                }));
+                res.writeHead(200);
+                res.end(JSON.stringify({ success: true, modules: mods, bulkTargets }));
+                return;
+            }
+
+            if (pathname === '/api/meedco-admin/lookups' && req.method === 'GET') {
+                const adminEngine = require('./meedcoAdminEngine');
+                const force = url.searchParams.get('refresh') === '1';
+                const lookups = await adminEngine.getAllLookups(force);
+                res.writeHead(200);
+                res.end(JSON.stringify({ success: true, data: lookups }));
+                return;
+            }
+
+            if (pathname === '/api/meedco-admin/sync-pending' && req.method === 'POST') {
+                const adminEngine = require('./meedcoAdminEngine');
+                const result = await adminEngine.syncPendingToMeedco();
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/meedco-admin/bulk-import' && req.method === 'POST') {
+                const adminEngine = require('./meedcoAdminEngine');
+                const body = await getBody();
+                const result = await adminEngine.handleBulkImport(body?.targetKey, body?.rows, body || {});
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname.startsWith('/api/meedco-admin/module/')) {
+                const adminEngine = require('./meedcoAdminEngine');
+                const rest = pathname.slice('/api/meedco-admin/module/'.length);
+                const parts = rest.split('/').filter(Boolean);
+                const modKey = decodeURIComponent(parts[0] || '');
+                if (parts[1] === 'toggle' && req.method === 'POST') {
+                    const body = await getBody();
+                    const result = await adminEngine.toggleModuleItem(modKey, body?.id || parts[2] || '');
+                    res.writeHead(200);
+                    res.end(JSON.stringify(result));
+                    return;
+                }
+                if (req.method === 'GET') {
+                    const result = await adminEngine.getModuleData(modKey);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(result));
+                    return;
+                }
+                if (req.method === 'POST') {
+                    const body = await getBody();
+                    const result = await adminEngine.createModuleItem(modKey, body);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(result));
+                    return;
+                }
+                if (req.method === 'PUT') {
+                    const body = await getBody();
+                    const result = await adminEngine.updateModuleItem(modKey, body);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(result));
+                    return;
+                }
+                if (req.method === 'DELETE') {
+                    const body = await getBody().catch(() => ({}));
+                    const id = url.searchParams.get('id') || body?.id || parts[1] || '';
+                    const result = await adminEngine.deleteModuleItem(modKey, id);
+                    res.writeHead(200);
+                    res.end(JSON.stringify(result));
+                    return;
+                }
+            }
+
+            if (pathname === '/api/cards/update-card' && req.method === 'POST') {
+                const adminEngine = require('./meedcoAdminEngine');
+                const body = await getBody();
+                const result = await adminEngine.handleUpdateOrUpgradeCard({ ...(body || {}), mode: 'update' });
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/cards/upgrade-g1' && req.method === 'POST') {
+                const adminEngine = require('./meedcoAdminEngine');
+                const body = await getBody();
+                const result = await adminEngine.handleUpdateOrUpgradeCard({ ...(body || {}), mode: 'upgrade_g1' });
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/cards/meter-read' && req.method === 'POST') {
+                const adminEngine = require('./meedcoAdminEngine');
+                const body = await getBody();
+                const result = await adminEngine.handleMeterReadQuery(body || {});
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
                 return;
             }
 
