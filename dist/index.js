@@ -273,6 +273,7 @@ let state = {
             'peak_debt_settings': { name: 'إدارة إعدادات دين فرق الذروة', roles: ['admin', 'supervisor'] },
             'view_technicians': { name: 'عرض وإدارة الفنيين والموظفين', roles: ['admin', 'supervisor'] },
             'view_help_section': { name: 'عرض قسم المساعدة', roles: ['admin', 'supervisor', 'user'] },
+            'view_developer_info': { name: 'عرض صفحة المطور في القائمة الجانبية', roles: ['admin'] },
             'view_excel_import': { name: 'استيراد ملفات اكسل', roles: ['admin', 'supervisor'] },
             'read_customer_card_page': { name: 'صفحة قراءة كارت المشترك المستقلة', roles: ['admin', 'supervisor', 'user'] },
             'view_meter_read_query': { name: 'الاستعلام عن قراءات عداد', roles: ['admin', 'supervisor', 'user'] },
@@ -19386,7 +19387,7 @@ const UNIFIED_PERMISSION_SECTIONS = [
         permissions: [
             'manage_users', 'manage_settings', 'view_activity_log', 'manage_general_pages',
             'manage_admin_settings', 'manage_charge_settings', 'manage_exceptional_privileges',
-            'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content', 'view_help_section'
+            'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content', 'view_help_section', 'view_developer_info'
         ],
         dashboardPermissions: ['show_panel_admin', 'show_users_card', 'show_org_hierarchy_card', 'show_permissions_card', 'show_activity_log_card'],
         buttonPermissions: [
@@ -19653,6 +19654,7 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'dashboardPermissions', key: 'show_supply_portfolio_card' },
     { cat: 'buttonPermissions', key: 'quick_header_charging_btn' },
     { cat: 'buttonPermissions', key: 'quick_header_detect_card_btn' },
+    { cat: 'permissions', key: 'view_developer_info' },
     { cat: 'buttonPermissions', key: 'search_by_card_btn' },
     { cat: 'buttonPermissions', key: 'new_replacement_card_btn' },
     { cat: 'buttonPermissions', key: 'execute_charge_correction_btn' },
@@ -46528,7 +46530,8 @@ function handleNavigation(event) {
         'issue-control-card': 'issue_control_card',
         'advanced-control-card': 'advanced_control_card',
         'tech-collect-card': 'tech_collect_card',
-        'tech-collect-card-details': 'tech_collect_card_details'
+        'tech-collect-card-details': 'tech_collect_card_details',
+        'developer-info': 'view_developer_info'
     };
     const requiredPermission = (targetLink.dataset.permission || sectionPermissionMap[targetId]);
     if (requiredPermission && !hasPermission(requiredPermission)) {
