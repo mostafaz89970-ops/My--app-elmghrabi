@@ -5361,25 +5361,29 @@
 
 <!-- Permissions Section -->
         <section id="permissions" class="content-section">
-            <div class="section-header"><h2>إدارة الصلاحيات</h2></div>
-            <div class="card"><div class="card-header"><h4>صلاحيات الأدوار الوظيفية</h4></div>
-                <div class="card-body"><p>حدد الصلاحيات المتاحة لكل دور وظيفي في النظام. (صلاحيات "مدير النظام" ثابتة ولا يمكن تغييرها).</p><div id="permissions-container" class="responsive-table"></div></div></div>
+            <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div>
+                    <h2 style="margin:0;">إدارة الصلاحيات الموحدة</h2>
+                    <small style="color:#64748b;">كل قسم يضم صفحاته وبطاقاته وأزراره وتقاريره معاً في مكان واحد لسهولة التحكم ومنع التوهان</small>
+                </div>
+            </div>
+            <div class="card"><div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;"><h4 style="margin:0;">🛡️ صلاحيات الأدوار الوظيفية (لكل قسم بأزراره وبطاقاته)</h4><small style="color:#64748b;">صلاحيات "مدير النظام" ثابتة دائماً</small></div>
+                <div class="card-body"><div id="permissions-container" class="responsive-table"></div></div></div>
 
-            <div class="card" id="per-user-permissions-card" style="margin-top: 2rem; border-right: 4px solid #1e40af;">
+            <div class="card" id="per-user-permissions-card" style="margin-top: 1.75rem; border-right: 4px solid #1e40af;">
                 <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                    <h4>👤 تخصيص الصلاحيات لكل مستخدم (بطاقات وأزرار وشاشات وتقارير)</h4>
+                    <h4 style="margin:0;">👤 تخصيص الصلاحيات لكل مستخدم (بنفس تقسيم الأقسام)</h4>
                     <span id="perm-user-role-badge" style="font-size:0.84rem; font-weight:700; background:#e0f2fe; color:#0369a1; padding:4px 12px; border-radius:20px;">-</span>
                 </div>
                 <div class="card-body">
-                    <p style="margin-bottom:14px;">اختر أي مستخدم لتمنحه أو تمنع عنه صلاحيات مخصصة بشكل مستقل (الأقسام والبطاقات والأزرار الجديدة والحالية والتقارير).</p>
-                    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:16px;">
+                    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:14px;">
                         <div style="flex:1; min-width:240px;">
                             <label for="perm-user-select" style="font-weight:700; display:block; margin-bottom:4px;">اختر المستخدم:</label>
                             <select id="perm-user-select" class="form-control"></select>
                         </div>
                         <div style="flex:1; min-width:220px;">
-                            <label for="perm-user-search" style="font-weight:700; display:block; margin-bottom:4px;">بحث في الصلاحيات:</label>
-                            <input type="text" id="perm-user-search" class="form-control" placeholder="اكتب اسم بطاقة أو زر أو قسم...">
+                            <label for="perm-user-search" style="font-weight:700; display:block; margin-bottom:4px;">بحث في صلاحيات المستخدم:</label>
+                            <input type="text" id="perm-user-search" class="form-control" placeholder="اكتب اسم قسم أو صفحة أو بطاقة أو زر...">
                         </div>
                         <button type="button" id="btn-perm-user-grant-all" class="btn primary" style="height:42px; padding:0 16px; background:#15803d;">✅ منح الكل</button>
                         <button type="button" id="btn-perm-user-grant-new" class="btn secondary" style="height:42px; padding:0 16px; background:#0284c7; color:#fff; border:none;">🆕 منح البطاقات والأزرار الجديدة</button>
@@ -5387,7 +5391,7 @@
                         <button type="button" id="btn-perm-all-users-sync-roles" class="btn secondary" style="height:42px; padding:0 16px; background:#f59e0b; color:#fff; border:none;">🔁 تطبيق الأدوار على كل المستخدمين</button>
                     </div>
                     <div style="margin-bottom:12px; padding:10px 14px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; color:#1e40af; font-size:0.86rem; font-weight:700;">
-                        ℹ️ أي تعديل في جدول الأدوار بالأعلى (مدير النظام / مشرف / مستخدم / تقارير / معاينات) يُطبَّق تلقائياً على الجدول الأسفل لجميع المستخدمين التابعين لنفس الدور لمنع أي تعارض في الصلاحيات.
+                        ℹ️ أي تعديل في جدول الأدوار بالأعلى (مدير النظام / مشرف / مستخدم / تقارير / معاينات) يُطبَّق تلقائياً على الجدول الأسفل لجميع المستخدمين التابعين لنفس الدور.
                     </div>
                     <div id="user-direct-permissions-container"></div>
                 </div>
