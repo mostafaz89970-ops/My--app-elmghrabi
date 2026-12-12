@@ -30758,6 +30758,30 @@ const handlePrintJudicialControlDetails = () => {
                 showToast(`تمت استعادة صلاحيات الدور الافتراضية للمستخدم "${activeUser.fullName}".`);
             };
         }
+        const syncAllUsersRolesBtn = document.getElementById('btn-perm-all-users-sync-roles');
+        if (syncAllUsersRolesBtn) {
+            syncAllUsersRolesBtn.onclick = () => {
+                if (!confirm('هل تريد تطبيق صلاحيات الأدوار المحددة في الجدول الأول على جميع المستخدمين وإزالة أي استثناءات فردية متعارضة؟')) return;
+                (state.users || []).forEach((u: any) => {
+                    if (isSystemAdmin(u)) return;
+                    Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
+                        u[allow] = [];
+                        u[deny] = [];
+                    });
+                    const liu: any = loggedInUser;
+                    if (liu && ((liu.id !== undefined && liu.id === u.id) || liu.username === u.username)) {
+                        Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
+                            liu[allow] = [];
+                            liu[deny] = [];
+                        });
+                    }
+                });
+                saveState();
+                updateUI();
+                renderPerUserPermissionsSection();
+                showToast('تم تطبيق صلاحيات الأدوار على جميع المستخدمين بنجاح.');
+            };
+        }
     };
 
 
@@ -65109,6 +65133,53 @@ const setupOrgHierarchyEvents = () => {
 
 
 
+    const PAGE_TO_DASHBOARD_CARD_MAP: Record<string, string[]> = {
+        view_subscribers_all: ['show_all_subscribers_card'],
+        view_subscribers_new: ['show_new_meters_card'],
+        view_subscribers_faults: ['show_lifted_meters_card'],
+        view_subscribers_replacement: ['show_replacement_card'],
+        view_subscribers_demolition: ['show_scrapped_meters_card'],
+        manage_lost_meter_memos: ['show_lost_memos_card'],
+        view_repaired_meters: ['show_repairs_card'],
+        view_judicial_control_list: ['show_judicial_control_card'],
+        manage_mukayasat: ['show_mukayasat_card'],
+        view_transformer_list: ['show_transformers_card'],
+        view_collection_judicial: ['show_judicial_collection_card'],
+        view_collection_zinat: ['show_zinat_collection_card'],
+        view_treasury_dashboard: ['show_treasury_card'],
+        register_zinat: ['show_zinat_registration_card'],
+        view_accounting_system: ['show_accounting_card'],
+        manage_users: ['show_users_card'],
+        manage_charging_card: ['show_charging_card_shortcut'],
+        view_account_statement: ['show_account_statement_card'],
+        view_charges_complaints_hub: ['show_charges_complaints_hub_card'],
+        manage_cancel_charge_with_card: ['show_cancel_charge_with_card'],
+        manage_cancel_charge_without_card: ['show_cancel_charge_without_card'],
+        manage_lost_charges: ['show_lost_charges_card'],
+        view_citizen_complaints: ['show_citizen_complaints_card'],
+        view_supply_portfolio: ['show_supply_portfolio_card'],
+        view_unified_meedco_reports: ['show_unified_reports_card']
+    };
+
+    const syncRolePermissionToUsers = (category: PermissionCategory, roleKey: string, permissionKey: string) => {
+        const fields = USER_PERM_FIELDS[category];
+        if (!fields) return;
+        (state.users || []).forEach((u: any) => {
+            if (isSystemAdmin(u) || u.role !== roleKey) return;
+            if (Array.isArray(u[fields.allow])) {
+                u[fields.allow] = u[fields.allow].filter((k: string) => k !== permissionKey);
+            }
+            if (Array.isArray(u[fields.deny])) {
+                u[fields.deny] = u[fields.deny].filter((k: string) => k !== permissionKey);
+            }
+            const liu: any = loggedInUser;
+            if (liu && ((liu.id !== undefined && liu.id === u.id) || (liu.username && liu.username === u.username))) {
+                if (Array.isArray(liu[fields.allow])) liu[fields.allow] = liu[fields.allow].filter((k: string) => k !== permissionKey);
+                if (Array.isArray(liu[fields.deny])) liu[fields.deny] = liu[fields.deny].filter((k: string) => k !== permissionKey);
+            }
+        });
+    };
+
     const handlePermissionChange = (event: Event) => {
 
         const checkbox = event.target as HTMLInputElement;
@@ -65151,11 +65222,33 @@ const setupOrgHierarchyEvents = () => {
 
         }
 
+        syncRolePermissionToUsers('permissions', roleKey, String(permissionKey));
+
+        // مزامنة بطاقة لوحة التحكم المرتبطة بالقسم تلقائياً عند التعديل من الجدول الأول
+        const linkedCards = PAGE_TO_DASHBOARD_CARD_MAP[String(permissionKey)] || [];
+        let dashUpdated = false;
+        linkedCards.forEach(cardKey => {
+            const dashPerm = state.settings.dashboardPermissions?.[cardKey as keyof typeof state.settings.dashboardPermissions];
+            if (!dashPerm) return;
+            if (isChecked) {
+                if (!dashPerm.roles.includes(roleKey)) dashPerm.roles.push(roleKey);
+            } else {
+                const idx = dashPerm.roles.indexOf(roleKey);
+                if (idx > -1) dashPerm.roles.splice(idx, 1);
+            }
+            syncRolePermissionToUsers('dashboardPermissions', roleKey, cardKey);
+            dashUpdated = true;
+        });
+
         saveState();
 
         updateUI();
 
-        showToast('تم تحديث الصلاحيات بنجاح.');
+        if (dashUpdated) renderDashboardPermissionsSection();
+
+        renderPerUserPermissionsSection();
+
+        showToast('تم تحديث الصلاحيات وتطبيقها على الدور والمستخدمين التابعين له.');
 
     };
 
@@ -65446,11 +65539,15 @@ const setupOrgHierarchyEvents = () => {
 
         }
 
+        syncRolePermissionToUsers('dashboardPermissions', roleKey, String(permissionKey));
+
         saveState();
 
         updateUI();
 
-        showToast('تم تحديث صلاحيات لوحة التحكم بنجاح.');
+        renderPerUserPermissionsSection();
+
+        showToast('تم تحديث صلاحيات لوحة التحكم وتطبيقها على المستخدمين التابعين للدور.');
 
     };
 
@@ -65498,11 +65595,15 @@ const setupOrgHierarchyEvents = () => {
 
         }
 
+        syncRolePermissionToUsers('buttonPermissions', roleKey, String(permissionKey));
+
         saveState();
 
         updateUI();
 
-        showToast('تم تحديث صلاحيات الأزرار بنجاح.');
+        renderPerUserPermissionsSection();
+
+        showToast('تم تحديث صلاحيات الأزرار وتطبيقها على المستخدمين التابعين للدور.');
 
     };
 
@@ -65550,11 +65651,15 @@ const setupOrgHierarchyEvents = () => {
 
         }
 
+        syncRolePermissionToUsers('reportPermissions', roleKey, String(permissionKey));
+
         saveState();
 
         updateUI();
 
-        showToast('تم تحديث صلاحيات التقارير بنجاح.');
+        renderPerUserPermissionsSection();
+
+        showToast('تم تحديث صلاحيات التقارير وتطبيقها على المستخدمين التابعين للدور.');
 
     };
 
