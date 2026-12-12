@@ -45546,7 +45546,7 @@ const initMahListeners = () => {
     });
 };
 async function renderMeedcoAdminHubSection(moduleKey) {
-    var _a;
+    var _a, _b;
     if (!mahInitialized) {
         initMahListeners();
         mahInitialized = true;
@@ -45558,19 +45558,31 @@ async function renderMeedcoAdminHubSection(moduleKey) {
     const tableWrap = document.getElementById('mah-table-wrap');
     const searchBar = document.getElementById('mah-search-bar');
     const addBtn = document.getElementById('mah-add-btn');
-    const pillsBox = document.getElementById('mah-category-pills');
-    const cat = await ensureMahCatalog();
-    if (pillsBox && cat.modules.length) {
-        const curMod = cat.modules.find((m) => m.key === currentMahModule);
-        const groupMods = curMod
-            ? cat.modules.filter((m) => m.category === curMod.category)
-            : cat.modules.slice(0, 12);
-        pillsBox.innerHTML = groupMods.map((m) => `<button type="button" class="btn btn-sm mah-pill" data-mod="${m.key}" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:${m.key === currentMahModule ? '#1d4ed8' : '#f8fafc'};color:${m.key === currentMahModule ? '#fff' : '#334155'};font-weight:700;cursor:pointer;">${m.title}</button>`).join('') +
-            `<button type="button" class="btn btn-sm mah-pill" data-mod="bulk-import" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:${currentMahModule === 'bulk-import' ? '#1d4ed8' : '#f8fafc'};color:${currentMahModule === 'bulk-import' ? '#fff' : '#334155'};font-weight:700;cursor:pointer;">📥 استيراد Excel الجماعي</button>`;
-        pillsBox.querySelectorAll('.mah-pill').forEach(p => {
-            p.addEventListener('click', () => renderMeedcoAdminHubSection(p.getAttribute('data-mod') || 'sectors'));
-        });
+    // التحقق من صلاحية الصفحة المختارة في القائمة الجانبية
+    const sideLink = document.querySelector(`.sidebar-nav .nav-link[data-admin-module="${currentMahModule}"]`);
+    const reqPerm = (_a = sideLink === null || sideLink === void 0 ? void 0 : sideLink.dataset) === null || _a === void 0 ? void 0 : _a.permission;
+    if (reqPerm && !hasPermission(reqPerm)) {
+        if (titleEl)
+            titleEl.textContent = 'غير مصرح';
+        if (badgeEl) {
+            badgeEl.textContent = '⛔ ليس لديك صلاحية عرض هذه الصفحة';
+            badgeEl.style.background = '#fee2e2';
+            badgeEl.style.color = '#991b1b';
+        }
+        if (customPanel) {
+            customPanel.style.display = 'none';
+            customPanel.innerHTML = '';
+        }
+        if (tableWrap)
+            tableWrap.style.display = 'none';
+        if (searchBar)
+            searchBar.style.display = 'none';
+        if (addBtn)
+            addBtn.style.display = 'none';
+        showToast('ليس لديك صلاحية الوصول لهذه الصفحة', 'error');
+        return;
     }
+    await ensureMahCatalog();
     if (currentMahModule === 'bulk-import') {
         if (titleEl)
             titleEl.textContent = 'استيراد البيانات الجماعي (Excel Bulk Actions)';
@@ -45638,7 +45650,7 @@ async function renderMeedcoAdminHubSection(moduleKey) {
             tableWrap.style.display = 'none';
         if (searchBar)
             searchBar.style.display = 'none';
-        renderChargeSettingsPanel(customPanel, res.rawObject || ((_a = res.data) === null || _a === void 0 ? void 0 : _a[0]) || {});
+        renderChargeSettingsPanel(customPanel, res.rawObject || ((_b = res.data) === null || _b === void 0 ? void 0 : _b[0]) || {});
         return;
     }
     renderMahTable();
