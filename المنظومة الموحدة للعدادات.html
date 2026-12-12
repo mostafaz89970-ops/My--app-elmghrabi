@@ -1620,13 +1620,13 @@
                         <ul>
                             <li><a href="#" class="nav-link" data-target="debts-management" data-permission="debts_management"><span>حسابات الديون والمديونيات</span></a></li>
                             <li><a href="#" class="nav-link" data-target="debt-types" data-permission="debt_types"><span>أنواع الديون</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="fees-stamps" data-permission="fees_stamps"><span>الرسوم والدمغات (MEEDCO)</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="fees-stamps" data-permission="fees_stamps"><span>الرسوم والدمغات</span></a></li>
                             <li><a href="#" class="nav-link" data-target="cleaning-fee-exceptions" data-permission="cleaning_fee_exceptions"><span>استثناءات رسوم النظافة</span></a></li>
                             <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="cleaning-classified" data-permission="manage_cleaning_classified"><span>رسوم النظافة حسب النشاط والتصنيف</span></a></li>
                             <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="broadcasting-fee" data-permission="manage_broadcasting_fee"><span>رسم الإذاعة</span></a></li>
                             <li><a href="#" class="nav-link" data-target="peak-debt-settings" data-permission="peak_debt_settings"><span>إعدادات دين بدل فرق ذروة</span></a></li>
                             <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="cheque-distr" data-permission="manage_cheque_distr"><span>إذن دفع / شيك</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="supply-storage" data-permission="manage_meedco_supply_storage"><span>توريدات الخزنة (MEEDCO)</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="supply-storage" data-permission="manage_meedco_supply_storage"><span>توريدات الخزنة المركزية</span></a></li>
                         </ul>
                     </details>
                 </li>
@@ -8905,7 +8905,7 @@
                 <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; margin-top: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
                         <div>
-                            <h4 style="margin:0; color:#0f172a; font-weight:800;">قواعد احتساب دين بدل فرق الذروة حسب النشاط ووصف المكان (MEEDCO)</h4>
+                            <h4 style="margin:0; color:#0f172a; font-weight:800;">قواعد احتساب دين بدل فرق الذروة حسب النشاط ووصف المكان</h4>
                             <small id="peak-debt-mode-badge" style="color:#0284c7; font-weight:700;">جاري التحميل...</small>
                         </div>
                         <button type="button" id="btn-open-add-peak-rule" data-button-permission="mah_add_btn" class="btn primary" style="background:#0284c7; color:#fff; border:none; padding:8px 16px; border-radius:8px; font-weight:700;">+ إضافة قاعدة فرق ذروة</button>
@@ -12147,7 +12147,7 @@
                             <h3 id="mah-title" style="margin:0; font-size:1.4rem; font-weight:800; color:#0f172a;">مركز إدارة المنظومة الموحدة</h3>
                             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:4px;">
                                 <span id="mah-status-badge" style="font-size:0.8rem; font-weight:700; padding:3px 10px; border-radius:999px; background:#dbeafe; color:#1e40af;">جاري التحميل...</span>
-                                <small id="mah-subtitle" style="color:#64748b;">متصل بخادم MEEDCO مع حفظ تلقائي ومزامنة</small>
+                                <small id="mah-subtitle" style="color:#64748b;">متصل بالخادم المركزي مع حفظ تلقائي ومزامنة</small>
                             </div>
                         </div>
                     </div>
@@ -12180,13 +12180,13 @@
 
         <!-- نافذة الإضافة والتعديل الديناميكية لـ MEEDCO Admin Hub -->
         <div id="mah-modal" class="modal-dialog-backdrop" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:10020; align-items:center; justify-content:center; padding:16px;">
-            <div style="background:#fff; border-radius:14px; width:100%; max-width:680px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 25px 50px -12px rgba(0,0,0,0.35);">
-                <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; background:#f8fafc;">
+            <div style="background:#fff; border-radius:14px; width:100%; max-width:780px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 25px 50px -12px rgba(0,0,0,0.35);">
+                <div style="padding:16px 24px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; background:#f8fafc;">
                     <h4 id="mah-modal-title" style="margin:0; font-weight:800; color:#0f172a;">إضافة / تعديل سجل</h4>
-                    <button type="button" id="mah-modal-close" class="btn secondary" style="padding:4px 12px;">✕ إغلاق</button>
+                    <button type="button" id="mah-modal-close" class="btn secondary" style="padding:6px 14px;">✕ إغلاق</button>
                 </div>
-                <form id="mah-modal-form" style="padding:18px 20px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px;"></form>
-                <div style="padding:12px 20px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:10px; background:#f8fafc;">
+                <form id="mah-modal-form" style="padding:22px 24px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:16px;"></form>
+                <div style="padding:14px 24px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:10px; background:#f8fafc;">
                     <button type="button" id="mah-modal-cancel" class="btn secondary">إلغاء</button>
                     <button type="submit" form="mah-modal-form" id="mah-modal-save" class="btn primary" style="background:#16a34a; border:none; font-weight:700;">💾 حفظ البيانات</button>
                 </div>

@@ -926,7 +926,7 @@ let state = {
 
             'manage_cheque_distr': { name: 'إدارة إذن الدفع والشيكات', roles: ['admin', 'supervisor'] },
 
-            'manage_meedco_supply_storage': { name: 'توريدات الخزنة الرسمية (MEEDCO)', roles: ['admin', 'supervisor'] },
+            'manage_meedco_supply_storage': { name: 'توريدات الخزنة المركزية', roles: ['admin', 'supervisor'] },
 
             'view_org_structure_section': { name: 'عرض قسم الهيكل الإداري والتعريفات', roles: ['admin', 'supervisor'] },
 
@@ -1232,7 +1232,7 @@ let state = {
 
             'mah_toggle_btn': { name: 'مركز الإدارة: زر تفعيل / تعطيل الحالة', roles: ['admin', 'supervisor'] },
 
-            'mah_sync_btn': { name: 'مركز الإدارة: زر مزامنة التعديلات المعلقة مع MEEDCO', roles: ['admin', 'supervisor'] },
+            'mah_sync_btn': { name: 'مركز الإدارة: زر مزامنة التعديلات المعلقة مع الخادم', roles: ['admin', 'supervisor'] },
 
             'mah_export_btn': { name: 'مركز الإدارة: زر تصدير البيانات إلى Excel', roles: ['admin', 'supervisor', 'reports'] },
 
@@ -30120,7 +30120,7 @@ const handlePrintJudicialControlDetails = () => {
 
             {
 
-                title: 'الهيكل الإداري والتعريفات الإدارية (MEEDCO)',
+                title: 'الهيكل الإداري والتعريفات الإدارية',
 
                 icon: '🗺️',
 
@@ -49813,7 +49813,7 @@ const openDebtPayoffModal = (debtId: string) => {
             }
             const badge = document.getElementById('peak-debt-mode-badge');
             if (badge) {
-                badge.textContent = res?.mode === 'live' ? '🟢 متصل حياً بخادم MEEDCO' : '🟡 سجل محلي مزامن مع MEEDCO (/api/peak-debt-settings)';
+                badge.textContent = res?.mode === 'live' ? '🟢 متصل حياً بالمنظومة المركزية' : '🟡 سجل محلي مزامن مع المنظومة';
             }
             if (res && Array.isArray(res.rules)) {
                 cachedPeakDebtRules = res.rules;
@@ -68786,7 +68786,7 @@ const setupOrgHierarchyEvents = () => {
 
             const syncBadge = row._pendingSync
                 ? '<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-size:0.78rem;font-weight:700;">⏳ بانتظار المزامنة</span>'
-                : '<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:10px;font-size:0.78rem;font-weight:700;">✓ MEEDCO</span>';
+                : '<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:10px;font-size:0.78rem;font-weight:700;">✓ المنظومة</span>';
 
             let actionsHtml = '';
             if (!currentMahPayload.readOnly && (canEdit || canDel || canToggle)) {
@@ -68885,9 +68885,9 @@ const setupOrgHierarchyEvents = () => {
         const targets = cat.bulkTargets || [];
         panel.style.display = 'block';
         panel.innerHTML = `
-            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px;">
-                <h4 style="margin:0 0 12px; font-weight:800; color:#0f172a;">مركز استيراد البيانات الجماعي من Excel (18 قالب MEEDCO)</h4>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-bottom:16px;">
+            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:22px;">
+                <h4 style="margin:0 0 16px; font-weight:800; color:#0f172a;">مركز استيراد البيانات الجماعي من Excel (قوالب المنظومة الموحدة)</h4>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin-bottom:18px;">
                     <div>
                         <label style="font-weight:700; display:block; margin-bottom:4px;">1. اختر نوع البيانات للاستيراد</label>
                         <select id="bulk-target-select" class="form-control">
@@ -68961,7 +68961,7 @@ const setupOrgHierarchyEvents = () => {
         const fields = currentMahPayload?.fields || [];
         const canSave = hasButtonPermission('mah_save_charge_settings_btn');
         panel.innerHTML = `
-            <form id="mah-charge-settings-form" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px;">
+            <form id="mah-charge-settings-form" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px;">
                 ${fields.map((f: any) => {
                     const v = data[f.key] ?? '';
                     if (f.type === 'checkbox') {
@@ -69080,7 +69080,7 @@ const setupOrgHierarchyEvents = () => {
 
         if (currentMahModule === 'bulk-import') {
             if (titleEl) titleEl.textContent = 'استيراد البيانات الجماعي (Excel Bulk Actions)';
-            if (badgeEl) { badgeEl.textContent = '🟢 18 قالب جاهز للاستيراد الحي إلى MEEDCO'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534'; }
+            if (badgeEl) { badgeEl.textContent = '🟢 19 قالب جاهز للاستيراد الحي إلى المنظومة'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534'; }
             if (tableWrap) tableWrap.style.display = 'none';
             if (searchBar) searchBar.style.display = 'none';
             if (addBtn) addBtn.style.display = 'none';
@@ -69104,11 +69104,11 @@ const setupOrgHierarchyEvents = () => {
 
         if (badgeEl) {
             if (res.mode === 'live') {
-                badgeEl.textContent = '🟢 متصل حياً بخادم MEEDCO'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
+                badgeEl.textContent = '🟢 متصل حياً بالخادم المركزي'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
             } else if (res.mode === 'hydrated_ref' || res.mode === 'live_with_pending') {
-                badgeEl.textContent = `🟡 بيانات حية من MEEDCO (${res.pendingCount || 0} بانتظار المزامنة)`; badgeEl.style.background = '#fef3c7'; badgeEl.style.color = '#92400e';
+                badgeEl.textContent = `🟡 بيانات حية من المنظومة (${res.pendingCount || 0} بانتظار المزامنة)`; badgeEl.style.background = '#fef3c7'; badgeEl.style.color = '#92400e';
             } else {
-                badgeEl.textContent = '🟠 وضع تطبيقك المحلي (جاهز للإضافة والمزامنة مع أدمن MEEDCO)'; badgeEl.style.background = '#ffedd5'; badgeEl.style.color = '#9a3412';
+                badgeEl.textContent = '🟠 وضع تطبيقك المحلي (جاهز للإضافة والمزامنة مع الأدمن)'; badgeEl.style.background = '#ffedd5'; badgeEl.style.color = '#9a3412';
             }
         }
 
@@ -69241,7 +69241,7 @@ const setupOrgHierarchyEvents = () => {
                     <div><label style="font-weight:700;">إلى تاريخ</label><input type="date" id="rec-to" class="form-control"></div>
                     <div><label style="font-weight:700;">ملف التسوية (Excel)</label><input type="file" id="rec-file" class="form-control" accept=".xlsx,.xls,.csv"></div>
                 </div>
-                <button type="button" id="btn-rec-submit" class="btn primary" style="background:#0284c7;border:none;font-weight:700;">📑 تنفيذ التسوية مع خادم MEEDCO</button>
+                <button type="button" id="btn-rec-submit" class="btn primary" style="background:#0284c7;border:none;font-weight:700;">📑 تنفيذ التسوية مع المنظومة الموحدة</button>
                 <div id="cth-result-box" style="margin-top:14px;"></div>
             `;
             document.getElementById('btn-rec-submit')?.addEventListener('click', async () => {

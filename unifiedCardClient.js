@@ -8447,7 +8447,7 @@ async function getReportApiToken(forceRefresh = false) {
         const username = cfg.username || creds.username;
         const password = cfg.password || creds.password;
         if (!username || !password) {
-            throw new Error('بيانات تسجيل الدخول للمنظومة غير مضبوطة في meedco_config.json');
+            throw new Error('بيانات تسجيل الدخول للمنظومة الموحدة غير مضبوطة.');
         }
         const payload = JSON.stringify({
             subAdministrationId: cfg.subAdministrationId ?? cfg.subAdminId ?? creds.subAdminId ?? null,

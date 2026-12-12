@@ -713,7 +713,7 @@ const MODULES = {
 
     // 4. Financials
     fees: {
-        title: 'الرسوم والدمغات (MEEDCO)',
+        title: 'الرسوم والدمغات',
         category: 'financials',
         list: { method: 'GET', path: '/Fees/GetAll' },
         add: { method: 'POST', path: '/Fees/Add' },
@@ -736,7 +736,7 @@ const MODULES = {
         ]
     },
     'cleaning-exceptions': {
-        title: 'استثناءات رسوم النظافة (MEEDCO)',
+        title: 'استثناءات رسوم النظافة',
         category: 'financials',
         list: { method: 'POST', path: '/CleaningFeeException/GetPaged', body: PAGED_BODY },
         add: { method: 'POST', path: '/CleaningFeeException/Add' },
@@ -782,7 +782,7 @@ const MODULES = {
         ]
     },
     'peak-debt-settings': {
-        title: 'إعدادات دين بدل فرق ذروة (MEEDCO)',
+        title: 'إعدادات دين بدل فرق ذروة',
         category: 'financials',
         list: { method: 'POST', path: '/api/peak-debt-settings/get-all', body: PAGED_BODY },
         add: { method: 'POST', path: '/api/peak-debt-settings/add' },
@@ -846,7 +846,7 @@ const MODULES = {
         ]
     },
     'supply-storage': {
-        title: 'توريدات الخزنة (MEEDCO)',
+        title: 'توريدات الخزنة المركزية',
         category: 'financials',
         list: { method: 'POST', path: '/SupplyStorage/GetPaged', body: PAGED_BODY },
         add: { method: 'POST', path: '/SupplyStorage/Add' },
@@ -1337,7 +1337,7 @@ async function createModuleItem(moduleKey, payload) {
         pendingSync: true,
         meedcoStatus: res?.status || 401,
         message: isAuthBlocked(res)
-            ? 'تم الحفظ محلياً في تطبيقك (حساب MEEDCO النشط غير أدمن — محفوظ لحين المزامنة)'
+            ? 'تم الحفظ محلياً في تطبيقك (حساب المنظومة النشط غير أدمن — محفوظ لحين المزامنة)'
             : `تم الحفظ محلياً (${res?.message || 'غير متصل بالمسار'})`,
         data: newItem
     };
@@ -1477,8 +1477,8 @@ async function syncPendingToMeedco() {
         synced,
         failed,
         message: synced > 0
-            ? `تمت مزامنة ${synced} سجل بنجاح مع خادم MEEDCO` + (failed ? ` (تعذر ${failed})` : '')
-            : (failed > 0 ? `تعذرت المزامنة (${errors[0] || 'تحقق من صلاحية الأدمن على MEEDCO'})` : 'لا توجد تعديلات معلقة للمزامنة')
+            ? `تمت مزامنة ${synced} سجل بنجاح مع الخادم المركزي` + (failed ? ` (تعذر ${failed})` : '')
+            : (failed > 0 ? `تعذرت المزامنة (${errors[0] || 'تحقق من صلاحية الأدمن على الخادم المركزي'})` : 'لا توجد تعديلات معلقة للمزامنة')
     };
 }
 
@@ -1559,7 +1559,7 @@ async function handleBulkImport(targetKey, rows, extra = {}) {
             success: true,
             mode: 'live',
             count: rows.length,
-            message: res.message || `تم استيراد ${rows.length} سجل بنجاح إلى MEEDCO (${cfg.title})`,
+            message: res.message || `تم استيراد ${rows.length} سجل بنجاح إلى المنظومة (${cfg.title})`,
             data: res.data
         };
     }
@@ -1585,7 +1585,7 @@ async function handleBulkImport(targetKey, rows, extra = {}) {
         count: rows.length,
         meedcoStatus: res?.status || 401,
         message: isAuthBlocked(res)
-            ? `تم تجهيز وحفظ دفعة الاستيراد (${rows.length} صف) محلياً — تنفيذها المباشر على MEEDCO يتطلب صلاحية أدمن (${res.status})`
+            ? `تم تجهيز وحفظ دفعة الاستيراد (${rows.length} صف) محلياً — تنفيذها المباشر على الخادم يتطلب صلاحية أدمن (${res.status})`
             : `تم حفظ الدفعة محلياً (${rows.length} صف) — رد الخادم: ${res?.message || res?.status}`,
         data: { errorData: res?.data?.errorData || [], validData: res?.data?.validData || rows }
     };
