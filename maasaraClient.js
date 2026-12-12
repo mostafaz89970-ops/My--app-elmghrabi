@@ -783,6 +783,8 @@ function normalizeMaasaraCustomer(rawCust = {}, rawAcc = null) {
         totalRechargeAmountOnMeter: totalMtrAmt,
         lastChargeDate: acc.LastRechargeDate || acc.FirstReadDate || acc.CreationTime || '',
         lastReadDate: acc.FirstReadDate || acc.LastRechargeDate || '',
+        initializationDate: acc.InitializationDate || acc.FirstReadDate || acc.ContractingDate || acc.CreationTime || '',
+        installationDate: acc.InstallationDate || acc.Meter?.InstallationDate || '',
         contractNumber: String(acc.ContractingNo || acc.AccountNo || ''),
         contractYear: String(acc.ContractingYear || ''),
         contractingDate: acc.ContractingDate || '',

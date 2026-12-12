@@ -24998,11 +24998,24 @@ const cmFormatDate = (v) => {
 const cmInputDateVal = (v) => {
     if (!v)
         return '';
-    const s = String(v);
-    if (/^\d{4}-\d{2}-\d{2}/.test(s))
-        return s.slice(0, 10);
+    const s = String(v).trim();
+    // YYYY-MM-DD or YYYY/MM/DD (with optional time)
+    const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:$|[\sT])/);
+    if (ymd) {
+        return `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+    }
+    // DD-MM-YYYY or DD/MM/YYYY (e.g. "10-12-2026 11:47:01")
+    const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:$|[\sT])/);
+    if (dmy) {
+        const p1 = Number(dmy[1]), p2 = Number(dmy[2]);
+        const day = p2 > 12 ? dmy[2] : dmy[1];
+        const mon = p2 > 12 ? dmy[1] : dmy[2];
+        return `${dmy[3]}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
     const d = new Date(v);
-    return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+    if (isNaN(d.getTime()))
+        return '';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const cmSubmitBtnRun = async (btnId, busyLabel, work) => {
     const btn = document.getElementById(btnId);
@@ -25354,11 +25367,14 @@ const openCustomerOperationModal = async (action, customer) => {
         }
         case 'add-installation-date': {
             titleEl.textContent = 'إضافة تاريخ التركيب';
+            const instDateVal = cmInputDateVal(liveCust.installationDate);
+            const rawInitSrc = liveCust.initializationDate || liveCust.initDate || liveCust.initialChargeDate || liveCust.meterInitializationDate || (liveCust.hasInitialCharge ? (liveCust.lastReadDate || liveCust.contractDate) : '');
+            const initDateVal = cmInputDateVal(rawInitSrc);
             contentEl.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:14px;">
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-                            ${fieldBox('تاريخ التركيب *', `<input type="date" id="op-aid-inst" value="${cmInputDateVal(liveCust.installationDate) || new Date().toISOString().slice(0, 10)}" style="${inpStyle} border:2px solid #0284c7;">`)}
-                            ${fieldBox('تاريخ التهيئة', `<input type="date" id="op-aid-init" value="${cmInputDateVal(liveCust.initializationDate)}" style="${inpStyle}">`)}
+                            ${fieldBox('تاريخ التركيب *', `<input type="date" id="op-aid-inst" value="${instDateVal}" style="${inpStyle} border:2px solid #0284c7;">`)}
+                            ${fieldBox('تاريخ التهيئة', `<input type="date" id="op-aid-init" value="${initDateVal}" style="${inpStyle}" ${initDateVal ? 'title="تاريخ التهيئة الفعلي من المنظومة"' : ''}>`)}
                             ${fieldBox('قيمة الشحنة المبدئية', `<input type="number" id="op-aid-amt" value="${Number((_u = liveCust.initialRechargeAmount) !== null && _u !== void 0 ? _u : 0)}" style="${inpStyle}">`)}
                         </div>
                         <div style="display:flex; justify-content:flex-end; gap:10px;">
@@ -25373,7 +25389,7 @@ const openCustomerOperationModal = async (action, customer) => {
                     showToast('يرجى إدخال تاريخ التركيب', 'warning');
                     return;
                 }
-                const initializationDate = ((_b = document.getElementById('op-aid-init')) === null || _b === void 0 ? void 0 : _b.value) || liveCust.initializationDate || null;
+                const initializationDate = ((_b = document.getElementById('op-aid-init')) === null || _b === void 0 ? void 0 : _b.value) || initDateVal || liveCust.initializationDate || null;
                 const initialRechargeAmount = Number(((_c = document.getElementById('op-aid-amt')) === null || _c === void 0 ? void 0 : _c.value) || 0);
                 const res = await cmPostActionExecute('add-installation-date', Object.assign({}, liveCust, { installationDate, initializationDate, initialRechargeAmount }));
                 if (!(res === null || res === void 0 ? void 0 : res.success)) {
