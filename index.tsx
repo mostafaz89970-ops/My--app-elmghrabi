@@ -30294,24 +30294,38 @@ const handlePrintJudicialControlDetails = () => {
             });
         }
 
+        let isBulkRoleToggle = false;
         listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
             det.addEventListener('toggle', () => {
                 const sid = det.dataset.secId || '';
-                if (!sid || permRoleUnifiedQuery.trim()) return;
-                if (det.open) openRolePermSections.add(sid);
-                else openRolePermSections.delete(sid);
+                if (!sid || permRoleUnifiedQuery.trim() || isBulkRoleToggle) return;
+                if (det.open) {
+                    openRolePermSections.clear();
+                    openRolePermSections.add(sid);
+                    isBulkRoleToggle = true;
+                    listEl.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(other => {
+                        if (other !== det && other.open) other.open = false;
+                    });
+                    isBulkRoleToggle = false;
+                } else {
+                    openRolePermSections.delete(sid);
+                }
             });
         });
 
         document.getElementById('btn-perm-expand-all')?.addEventListener('click', () => {
+            isBulkRoleToggle = true;
             listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
                 det.open = true;
                 if (det.dataset.secId) openRolePermSections.add(det.dataset.secId);
             });
+            setTimeout(() => { isBulkRoleToggle = false; }, 0);
         });
         document.getElementById('btn-perm-collapse-all')?.addEventListener('click', () => {
+            isBulkRoleToggle = true;
             openRolePermSections.clear();
             listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => { det.open = false; });
+            setTimeout(() => { isBulkRoleToggle = false; }, 0);
         });
 
         const handleBulkSectionToggle = (secId: string, roleKey: string, enable: boolean) => {
@@ -30662,12 +30676,22 @@ const handlePrintJudicialControlDetails = () => {
             `;
         }).join('');
 
+        let isBulkUserToggle = false;
         container.querySelectorAll<HTMLDetailsElement>('.perm-user-section-card').forEach(det => {
             det.addEventListener('toggle', () => {
                 const sid = det.dataset.secId || '';
-                if (!sid || q) return;
-                if (det.open) openUserPermSections.add(sid);
-                else openUserPermSections.delete(sid);
+                if (!sid || q || isBulkUserToggle) return;
+                if (det.open) {
+                    openUserPermSections.clear();
+                    openUserPermSections.add(sid);
+                    isBulkUserToggle = true;
+                    container.querySelectorAll<HTMLDetailsElement>('.perm-user-section-card').forEach(other => {
+                        if (other !== det && other.open) other.open = false;
+                    });
+                    isBulkUserToggle = false;
+                } else {
+                    openUserPermSections.delete(sid);
+                }
             });
         });
 

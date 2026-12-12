@@ -19434,27 +19434,41 @@ const renderPermissionsSection = () => {
             applySearchFilter(permRoleUnifiedQuery);
         });
     }
+    let isBulkRoleToggle = false;
     listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-section-card').forEach(det => {
         det.addEventListener('toggle', () => {
             const sid = det.dataset.secId || '';
-            if (!sid || permRoleUnifiedQuery.trim())
+            if (!sid || permRoleUnifiedQuery.trim() || isBulkRoleToggle)
                 return;
-            if (det.open)
+            if (det.open) {
+                openRolePermSections.clear();
                 openRolePermSections.add(sid);
-            else
+                isBulkRoleToggle = true;
+                listEl.querySelectorAll('.perm-section-card').forEach(other => {
+                    if (other !== det && other.open)
+                        other.open = false;
+                });
+                isBulkRoleToggle = false;
+            }
+            else {
                 openRolePermSections.delete(sid);
+            }
         });
     });
     (_a = document.getElementById('btn-perm-expand-all')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => {
+        isBulkRoleToggle = true;
         listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-section-card').forEach(det => {
             det.open = true;
             if (det.dataset.secId)
                 openRolePermSections.add(det.dataset.secId);
         });
+        setTimeout(() => { isBulkRoleToggle = false; }, 0);
     });
     (_b = document.getElementById('btn-perm-collapse-all')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => {
+        isBulkRoleToggle = true;
         openRolePermSections.clear();
         listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-section-card').forEach(det => { det.open = false; });
+        setTimeout(() => { isBulkRoleToggle = false; }, 0);
     });
     const handleBulkSectionToggle = (secId, roleKey, enable) => {
         const sec = sections.find(s => s.id === secId);
@@ -19807,15 +19821,25 @@ const renderPerUserPermissionsSection = () => {
                 </details>
             `;
     }).join('');
+    let isBulkUserToggle = false;
     container.querySelectorAll('.perm-user-section-card').forEach(det => {
         det.addEventListener('toggle', () => {
             const sid = det.dataset.secId || '';
-            if (!sid || q)
+            if (!sid || q || isBulkUserToggle)
                 return;
-            if (det.open)
+            if (det.open) {
+                openUserPermSections.clear();
                 openUserPermSections.add(sid);
-            else
+                isBulkUserToggle = true;
+                container.querySelectorAll('.perm-user-section-card').forEach(other => {
+                    if (other !== det && other.open)
+                        other.open = false;
+                });
+                isBulkUserToggle = false;
+            }
+            else {
                 openUserPermSections.delete(sid);
+            }
         });
     });
     userSelect.onchange = () => {
