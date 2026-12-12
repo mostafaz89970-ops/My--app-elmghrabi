@@ -1837,28 +1837,33 @@
             <h3 id="header-company-name">ELMGHRABI</h3>
         </div>
 
-        <!-- أداة تبديل نطاق الفروع والقطاعات للأدمن والمديرين -->
-        <div id="admin-scope-container" style="display: none; align-items: center; gap: 6px; min-height: 34px; background: rgba(241, 245, 249, 0.95); padding: 3px 10px; border-radius: 999px; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-            <span class="scope-title" style="font-size: 0.8rem; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 4px; white-space: nowrap;">
-                <span>🏢</span>
-                <span>النطاق:</span>
-            </span>
-            <select id="scope-sector-select" style="height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #cbd5e1; font-size: 0.8rem; font-weight: 600; background: #fff; color: #0f172a; cursor: pointer;">
+        <!-- أداة تبديل نطاق الإدارة للأدمن والمديرين (اسم الإدارة فقط لتقليل المساحة) -->
+        <div id="admin-scope-container" style="display: none; align-items: center; gap: 6px; min-height: 34px; background: rgba(241, 245, 249, 0.95); padding: 3px 8px; border-radius: 999px; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+            <span class="scope-title" style="font-size: 0.85rem; font-weight: 700; color: #1e293b; display: inline-flex; align-items: center; white-space: nowrap;">🏢</span>
+            <select id="scope-sector-select" style="display: none;">
                 <option value="all">🌐 جميع القطاعات</option>
             </select>
-            <select id="scope-general-admin-select" style="height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #cbd5e1; font-size: 0.8rem; font-weight: 600; background: #fff; color: #0f172a; cursor: pointer;">
+            <select id="scope-general-admin-select" style="display: none;">
                 <option value="all">🏢 جميع الإدارات العامة</option>
             </select>
-            <select id="scope-branch-select" style="height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #cbd5e1; font-size: 0.8rem; font-weight: 600; background: #fff; color: #0f172a; cursor: pointer;">
-                <option value="all">🏛️ جميع الإدارات الفرعية / الهندسات</option>
+            <select id="scope-branch-select" title="الإدارة الحالية" style="height: 26px; max-width: 175px; padding: 0 8px; border-radius: 999px; border: 1px solid #cbd5e1; font-size: 0.8rem; font-weight: 700; background: #fff; color: #0f172a; cursor: pointer;">
+                <option value="all">🏛️ جميع الإدارات</option>
             </select>
         </div>
 
-        <!-- شارة نطاق عمل المستخدم العادي -->
+        <!-- شارة إدارة المستخدم العادي (اسم الإدارة فقط لتقليل المساحة) -->
         <div id="user-branch-badge" style="display: none; align-items: center; gap: 6px; height: 34px; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; padding: 0 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; white-space: nowrap;">
             <span>🏢</span>
-            <span id="user-branch-text">قطاع شمال المنيا - هندسة بني مزار</span>
+            <span id="user-branch-text">بني مزار</span>
         </div>
+
+        <!-- زر اكشف عن الكارت بجوار الإدارة (مطابق للتطبيق الأساسي) -->
+        <button type="button" id="header-detect-card-btn" class="header-quick-link header-detect-card-btn" data-button-permission="quick_header_detect_card_btn" title="اكشف عن الكارت الموجود على القارئ">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M22 6V18C22 18.55 21.8042 19.0208 21.4125 19.4125C21.0208 19.8042 20.55 20 20 20H4C3.45 20 2.97917 19.8042 2.5875 19.4125C2.19583 19.0208 2 18.55 2 18V6C2 5.45 2.19583 4.97917 2.5875 4.5875C2.97917 4.19583 3.45 4 4 4H20C20.55 4 21.0208 4.19583 21.4125 4.5875C21.8042 4.97917 22 5.45 22 6ZM4 8H20V6H4V8ZM4 12V18H20V12H4Z"></path>
+            </svg>
+            <span class="detect-card-btn-label">اكشف عن الكارت</span>
+        </button>
 
         <div class="header-actions">
 

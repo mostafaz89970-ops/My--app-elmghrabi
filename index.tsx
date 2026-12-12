@@ -1154,6 +1154,8 @@ let state = {
 
             'quick_header_charging_btn': { name: 'زر "شحن كارت" السريع في الشريط العلوي', roles: ['admin', 'supervisor', 'user'] },
 
+            'quick_header_detect_card_btn': { name: 'زر "اكشف عن الكارت" في الشريط العلوي', roles: ['admin', 'supervisor', 'user'] },
+
             'search_by_card_btn': { name: 'زر "بحث بالكارت" (الاستعلام/الحركة/كشف الحساب/الديون)', roles: ['admin', 'supervisor', 'user'] },
 
             'new_replacement_card_btn': { name: 'خيار "كارت جديد" (بديل بشحن / بديل بدون شحن)', roles: ['admin', 'supervisor'] },
@@ -3102,37 +3104,24 @@ const updateAdminScopeUI = () => {
 
 
         if (secSelect) {
-
+            secSelect.style.display = 'none';
             secSelect.innerHTML = '<option value="all">🌐 جميع القطاعات</option>' + 
-
                 getAvailableSectors().map((s: string) => `<option value="${s}" ${currentAdminScopeSector === s ? 'selected' : ''}>${s}</option>`).join('');
-
             secSelect.value = currentAdminScopeSector;
-
         }
-
-
 
         if (genSelect) {
-
+            genSelect.style.display = 'none';
             genSelect.innerHTML = '<option value="all">🏢 جميع الإدارات العامة</option>' + 
-
                 getGeneralAdminsForSector(currentAdminScopeSector).map((g: string) => `<option value="${g}" ${currentAdminScopeGeneralAdmin === g ? 'selected' : ''}>${g}</option>`).join('');
-
             genSelect.value = currentAdminScopeGeneralAdmin;
-
         }
 
-
-
         if (brSelect) {
-
-            brSelect.innerHTML = '<option value="all">🏛️ جميع الإدارات الفرعية / الهندسات</option>' + 
-
-                getSubAdmins(currentAdminScopeSector, currentAdminScopeGeneralAdmin).map((b: string) => `<option value="${b}" ${currentAdminScopeBranch === b ? 'selected' : ''}>${b}</option>`).join('');
-
-            brSelect.value = currentAdminScopeBranch;
-
+            const branches = getSubAdmins('all', 'all');
+            brSelect.innerHTML = '<option value="all">🏛️ جميع الإدارات</option>' + 
+                branches.map((b: string) => `<option value="${b}" ${currentAdminScopeBranch === b ? 'selected' : ''}>${b}</option>`).join('');
+            brSelect.value = branches.includes(currentAdminScopeBranch) ? currentAdminScopeBranch : 'all';
         }
 
     } else {
@@ -3143,12 +3132,15 @@ const updateAdminScopeUI = () => {
 
             badge.style.display = 'flex';
 
+            const hInfo = getDynamicReceiptHeader();
+            const rawBranch = String(loggedInUser?.subAdmin || loggedInUser?.branch || '').trim();
+            const adminOnlyLabel = (rawBranch && rawBranch !== 'all' && rawBranch !== 'المسؤولين العامين والمديرين')
+                ? rawBranch
+                : hInfo.branchName;
+
+            badge.title = `${hInfo.sector} - ${hInfo.branchLine}`;
             if (badgeText) {
-
-                const hInfo = getDynamicReceiptHeader();
-
-                badgeText.textContent = `${hInfo.sector} - ${hInfo.branchLine}`;
-
+                badgeText.textContent = adminOnlyLabel;
             }
 
         }
@@ -4413,7 +4405,7 @@ const updateFavicon = (status: 'normal' | 'success' | 'error' | 'warning' | 'inf
 
  */
 
-const showToast = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') => {
+const showToast = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success', durationMs: number = 2500) => {
 
     const container = document.getElementById('toast-container');
 
@@ -4436,7 +4428,7 @@ const showToast = (message: string, type: 'success' | 'error' | 'warning' | 'inf
                 toastMap.delete(dedupeKey);
                 if (container.childElementCount === 0) updateFavicon('normal');
             }, 250);
-        }, 2500);
+        }, durationMs);
         return;
     }
 
@@ -4463,7 +4455,7 @@ const showToast = (message: string, type: 'success' | 'error' | 'warning' | 'inf
             toastMap.delete(dedupeKey);
             if (container.childElementCount === 0) updateFavicon('normal');
         }, 250);
-    }, 2500);
+    }, durationMs);
 
     toastMap.set(dedupeKey, { toast, timeoutId: hideTimeout });
 };
@@ -30046,7 +30038,7 @@ const handlePrintJudicialControlDetails = () => {
             title: 'لوحة التحكم والإجراءات السريعة',
             icon: '📊',
             permissions: ['view_dashboard'],
-            buttonPermissions: ['view_button', 'add_button', 'edit_button', 'delete_button', 'print_button', 'print_list_button', 'quick_header_charging_btn']
+            buttonPermissions: ['view_button', 'add_button', 'edit_button', 'delete_button', 'print_button', 'print_list_button', 'quick_header_charging_btn', 'quick_header_detect_card_btn']
         },
         {
             id: 'sec-subscribers',
@@ -30539,6 +30531,7 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'dashboardPermissions', key: 'show_citizen_complaints_card' },
         { cat: 'dashboardPermissions', key: 'show_supply_portfolio_card' },
         { cat: 'buttonPermissions', key: 'quick_header_charging_btn' },
+        { cat: 'buttonPermissions', key: 'quick_header_detect_card_btn' },
         { cat: 'buttonPermissions', key: 'search_by_card_btn' },
         { cat: 'buttonPermissions', key: 'new_replacement_card_btn' },
         { cat: 'buttonPermissions', key: 'execute_charge_correction_btn' },
@@ -70835,11 +70828,15 @@ const setupOrgHierarchyEvents = () => {
 
         document.getElementById('scope-branch-select')?.addEventListener('change', (e) => {
 
+            currentAdminScopeSector = 'all';
+
+            currentAdminScopeGeneralAdmin = 'all';
+
             currentAdminScopeBranch = (e.target as HTMLSelectElement).value;
 
             refreshCurrentActiveSection();
 
-            showToast(`تم تبديل عرض الإدارة الفرعية: ${currentAdminScopeBranch === 'all' ? 'جميع الإدارات الفرعية' : currentAdminScopeBranch}`, 'info');
+            showToast(`تم تبديل الإدارة: ${currentAdminScopeBranch === 'all' ? 'جميع الإدارات' : currentAdminScopeBranch}`, 'info');
 
         });
 
@@ -76590,6 +76587,72 @@ const initMobileAdaptation = () => {
             const sec = document.getElementById('charging-card');
             if (sec) sec.classList.add('active');
             renderChargingCardSection();
+        }
+    });
+
+    // Header button for "اكشف عن الكارت" (matching primary MEEDCO app topbar detectCard())
+    document.getElementById('header-detect-card-btn')?.addEventListener('click', async (e) => {
+        e.preventDefault();
+        if (!hasButtonPermission('quick_header_detect_card_btn')) {
+            showToast('ليس لديك صلاحية استخدام زر «اكشف عن الكارت».', 'error');
+            return;
+        }
+        const btn = document.getElementById('header-detect-card-btn') as HTMLButtonElement | null;
+        const labelEl = btn?.querySelector('.detect-card-btn-label') as HTMLElement | null;
+        if (btn && btn.disabled) return;
+        const prevLabel = labelEl?.textContent || 'اكشف عن الكارت';
+        if (btn) btn.disabled = true;
+        if (labelEl) labelEl.textContent = 'جاري الكشف...';
+
+        try {
+            const res = await fetch('http://127.0.0.1:5002/api/ucs/detect-card').then(r => r.json()).catch(() => null);
+            if (!res || !res.success) {
+                showToast(res?.message || 'يرجى وضع الكارت على قارئ البطاقات أولاً.', res?.status === 'no_card' ? 'warning' : 'error', 3500);
+                return;
+            }
+            const cardTypeMap: Record<string, string> = {
+                client: 'عميل',
+                control: 'تحكم',
+                collection: 'تجميع',
+                unknown: 'غير معروف'
+            };
+            const genMap: Record<string, string> = {
+                generic: 'طور المصنع',
+                native: 'كارت الشركة المصنعة',
+                g0: 'جي 0',
+                g1: 'جي 1',
+                g2: 'جي 2'
+            };
+            const vendorMap: Record<number, string> = {
+                1: 'جلوبال',
+                2: 'اسكرا',
+                3: 'السويدي',
+                4: 'المصريه',
+                5: 'المعصرة',
+                6: 'جيزة باور',
+                7: 'الهيئة',
+                20: 'السويدي الموحد'
+            };
+            const rawType = String(res.cardType || res.card_type || 'unknown').toLowerCase();
+            const rawGen = String(res.generationType || res.generation_type || '').toLowerCase();
+            const rawVendorId = Number(res.vendorId ?? res.vendor_id ?? 0);
+
+            const cardTypeLabel = cardTypeMap[rawType] || res.cardType || 'غير معروف';
+            const genLabel = genMap[rawGen] || (rawGen ? rawGen.toUpperCase() : 'غير معروف');
+            const vendorLabel = vendorMap[rawVendorId] || res.vendorName || (rawVendorId ? String(rawVendorId) : 'غير معروف');
+
+            const summary = [
+                'نتيجة الكشف :',
+                `نوع الكارت: ${cardTypeLabel}`,
+                `جيل الكارت: ${genLabel}`,
+                `الشركة: ${vendorLabel}`
+            ].join('\n');
+            showToast(summary, 'success', 5500);
+        } catch (err: any) {
+            showToast('تعذر الاتصال بقارئ الكروت: ' + (err?.message || err), 'error', 3500);
+        } finally {
+            if (btn) btn.disabled = false;
+            if (labelEl) labelEl.textContent = prevLabel;
         }
     });
 
