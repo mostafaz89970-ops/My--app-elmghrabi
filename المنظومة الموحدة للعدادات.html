@@ -1545,12 +1545,12 @@
                             <li><a href="#" class="nav-link" data-target="subscriber-statement" data-permission="view_subscriber_statement"><span>الاستعلام عن مشترك</span></a></li>
                             <li><a href="#" class="nav-link" data-target="account-statement" data-permission="view_account_statement"><span>كشف حساب مشترك</span></a></li>
                             <li><a href="#" class="nav-link" data-target="charging-card" data-permission="manage_charging_card"><span>شحن طاقة</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="card-tools-hub" data-card-tool="read-customer-card" data-permission="read_customer_card_page"><span>قراءة كارت المشترك</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="card-tools-hub" data-card-tool="meter-read" data-permission="view_meter_read_query"><span>استعلام عن قراءات عداد</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="read-customer-card-page" data-permission="read_customer_card_page"><span>قراءة كارت المشترك</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="meter-read-inquiry-page" data-permission="view_meter_read_query"><span>استعلام عن قراءات عداد</span></a></li>
                             <li><a href="#" class="nav-link" data-target="meter-movements" data-permission="view_meter_movements"><span>حركات عداد</span></a></li>
                             <li><a href="#" class="nav-link" data-target="clear-card" data-permission="manage_clear_card"><span>مسح كارت</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="card-tools-hub" data-card-tool="update-card" data-permission="manage_update_card"><span>تحديث الكارت</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="card-tools-hub" data-card-tool="upgrade-g1" data-permission="manage_upgrade_card_g1"><span>ترقية الكارت إلى G1</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="update-card-page" data-permission="manage_update_card"><span>تحديث الكارت</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="upgrade-card-g1-page" data-permission="manage_upgrade_card_g1"><span>ترقية الكارت إلى G1</span></a></li>
                             <li><a href="#" class="nav-link" data-target="new-card-no-charge" data-permission="manage_replacement_cards"><span>كارت بديل بدون شحن</span></a></li>
                             <li><a href="#" class="nav-link" data-target="new-card-with-charge" data-permission="manage_replacement_cards"><span>كارت بديل بشحن</span></a></li>
                             <li><a href="#" class="nav-link" data-target="subscribers-all" data-permission="view_subscribers_all"><span>جميع المشتركين</span></a></li>
@@ -1575,7 +1575,7 @@
                             <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-charge-correction" data-permission="manage_charge_correction"><span>تصحيح الشحنات</span></a></li>
                             <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-order-sequence" data-permission="manage_order_sequence"><span>تسلسل الشحنات</span></a></li>
                             <li><a href="#" class="nav-link" data-target="charges-complaints-hub" data-hub-tab="tab-citizen-complaints" data-permission="view_citizen_complaints"><span>تقرير شكاوى المواطنين</span></a></li>
-                            <li><a href="#" class="nav-link" data-target="card-tools-hub" data-card-tool="reconciliation" data-permission="manage_reconciliation"><span>تسوية الشحنات الخارجية</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="external-reconciliation-page" data-permission="manage_reconciliation"><span>تسوية الشحنات الخارجية</span></a></li>
                         </ul>
                     </details>
                 </li>
@@ -8702,7 +8702,7 @@
                         </div>
                     </div>
                     <div class="section-actions">
-                        <button type="button" id="btn-open-add-debt-type" class="btn primary" style="background: #4f46e5; border: none; display: flex; align-items: center; gap: 6px; font-weight: 700;">
+                        <button type="button" id="btn-open-add-debt-type" data-button-permission="debt_types_add_btn" class="btn primary" style="background: #4f46e5; border: none; display: flex; align-items: center; gap: 6px; font-weight: 700;">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                             <span>إضافة نوع دين جديد</span>
                         </button>
@@ -8747,7 +8747,7 @@
                         </div>
                     </div>
                     <div class="section-actions">
-                        <button type="button" id="btn-open-add-fee" class="btn primary" style="background: #d97706; border: none; display: flex; align-items: center; gap: 6px; font-weight: 700;">
+                        <button type="button" id="btn-open-add-fee" data-button-permission="fees_add_btn" class="btn primary" style="background: #d97706; border: none; display: flex; align-items: center; gap: 6px; font-weight: 700;">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                             <span>إضافة رسم / دمغة جديدة</span>
                         </button>
@@ -8793,7 +8793,7 @@
                         </div>
                     </div>
                     <div class="section-actions">
-                        <button type="button" id="btn-open-add-cleaning-exception" class="btn primary" style="background: #059669; border: none; display: flex; align-items: center; gap: 6px; font-weight: 700;">
+                        <button type="button" id="btn-open-add-cleaning-exception" data-button-permission="cleaning_ex_add_btn" class="btn primary" style="background: #059669; border: none; display: flex; align-items: center; gap: 6px; font-weight: 700;">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                             <span>إضافة استثناء جديد</span>
                         </button>
@@ -8844,7 +8844,7 @@
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
                             <span>رجوع / إغلاق</span>
                         </button>
-                        <button type="button" id="btn-save-peak-settings" class="btn primary" style="background: #0284c7; border: none; display: flex; align-items: center; gap: 6px; font-weight: 700; padding: 8px 18px; border-radius: 8px;">
+                        <button type="button" id="btn-save-peak-settings" data-button-permission="peak_save_settings_btn" class="btn primary" style="background: #0284c7; border: none; display: flex; align-items: center; gap: 6px; font-weight: 700; padding: 8px 18px; border-radius: 8px;">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                             <span>حفظ الإعدادات</span>
                         </button>
@@ -8894,7 +8894,7 @@
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
                             <span>رجوع / إغلاق</span>
                         </button>
-                        <button type="button" id="btn-save-peak-bottom" class="btn primary" style="background: #0284c7; border: none; display: flex; align-items: center; gap: 6px; font-weight: 700; padding: 8px 20px; border-radius: 6px; cursor: pointer; color: #fff;">
+                        <button type="button" id="btn-save-peak-bottom" data-button-permission="peak_save_settings_btn" class="btn primary" style="background: #0284c7; border: none; display: flex; align-items: center; gap: 6px; font-weight: 700; padding: 8px 20px; border-radius: 6px; cursor: pointer; color: #fff;">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                             <span>حفظ الإعدادات</span>
                         </button>
@@ -8908,7 +8908,7 @@
                             <h4 style="margin:0; color:#0f172a; font-weight:800;">قواعد احتساب دين بدل فرق الذروة حسب النشاط ووصف المكان</h4>
                             <small id="peak-debt-mode-badge" style="color:#0284c7; font-weight:700;">جاري التحميل...</small>
                         </div>
-                        <button type="button" id="btn-open-add-peak-rule" data-button-permission="mah_add_btn" class="btn primary" style="background:#0284c7; color:#fff; border:none; padding:8px 16px; border-radius:8px; font-weight:700;">+ إضافة قاعدة فرق ذروة</button>
+                        <button type="button" id="btn-open-add-peak-rule" data-button-permission="peak_add_rule_btn" class="btn primary" style="background:#0284c7; color:#fff; border:none; padding:8px 16px; border-radius:8px; font-weight:700;">+ إضافة قاعدة فرق ذروة</button>
                     </div>
                     <div id="peak-rule-form-wrap" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:14px; margin-bottom:14px;">
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
@@ -8919,7 +8919,7 @@
                         </div>
                         <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
                             <button type="button" id="btn-cancel-peak-rule" class="btn secondary">إلغاء</button>
-                            <button type="button" id="btn-save-peak-rule" class="btn primary">حفظ القاعدة</button>
+                            <button type="button" id="btn-save-peak-rule" data-button-permission="peak_save_rule_btn" class="btn primary">حفظ القاعدة</button>
                         </div>
                     </div>
                     <div style="overflow-x:auto;">
@@ -12153,7 +12153,7 @@
                     </div>
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                         <button type="button" id="mah-back-btn" class="btn secondary btn-back-page">رجوع</button>
-                        <button type="button" id="mah-refresh-btn" class="btn secondary">🔄 تحديث</button>
+                        <button type="button" id="mah-refresh-btn" data-button-permission="mah_refresh_btn" class="btn secondary">🔄 تحديث</button>
                         <button type="button" id="mah-export-btn" data-button-permission="mah_export_btn" class="btn secondary">📊 تصدير Excel</button>
                         <button type="button" id="mah-sync-btn" data-button-permission="mah_sync_btn" class="btn secondary" style="background:#fef3c7; color:#92400e; border:1px solid #f59e0b; font-weight:700;">☁️ مزامنة المعلق</button>
                         <button type="button" id="mah-add-btn" data-button-permission="mah_add_btn" class="btn primary" style="background:#16a34a; border:none; font-weight:700;">+ إضافة جديد</button>
@@ -12194,25 +12194,195 @@
         </div>
 
         <!-- ========================================================================= -->
-        <!-- قسم أدوات الكروت والاختبار وقراءة العداد وتسوية الشحنات (Card Tools Hub) -->
+        <!-- 1. صفحة قراءة كارت المشترك المستقلة -->
         <!-- ========================================================================= -->
-        <section id="card-tools-hub" class="content-section">
-            <div class="table-container" style="max-width: 1100px; margin: 0 auto;">
+        <section id="read-customer-card-page" class="content-section dedicated-card-tool-section">
+            <div class="table-container" style="max-width: 1120px; margin: 0 auto;">
                 <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid #e2e8f0; padding-bottom:14px; margin-bottom:18px;">
-                    <div>
-                        <h3 id="cth-title" style="margin:0; font-size:1.4rem; font-weight:800; color:#0f172a;">أدوات الكروت الذكية وقراءة العداد</h3>
-                        <small style="color:#64748b;">تنفيذ مباشر مع قارئ الكروت الذكي وخادم المنظومة الموحدة</small>
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div style="background:linear-gradient(135deg,#2563eb,#1d4ed8); color:#fff; padding:12px; border-radius:12px; display:flex; font-size:1.35rem;">💳</div>
+                        <div>
+                            <h3 style="margin:0; font-size:1.4rem; font-weight:800; color:#0f172a;">قراءة كارت المشترك</h3>
+                            <small style="color:#64748b;">قراءة فورية لشريحة كارت المشترك من القارئ وعرض كامل بيانات العميل والعداد والشحنات</small>
+                        </div>
                     </div>
                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        <button type="button" class="btn secondary cth-tab-btn" data-tool="read-customer-card" data-button-permission="cth_read_card_btn">💳 قراءة كارت المشترك</button>
-                        <button type="button" class="btn secondary cth-tab-btn" data-tool="meter-read" data-button-permission="cth_meter_read_btn">📟 استعلام قراءات عداد</button>
-                        <button type="button" class="btn secondary cth-tab-btn" data-tool="update-card" data-button-permission="cth_update_card_btn">🔄 تحديث الكارت</button>
-                        <button type="button" class="btn secondary cth-tab-btn" data-tool="upgrade-g1" data-button-permission="cth_upgrade_g1_btn">⚡ ترقية الكارت إلى G1</button>
-                        <button type="button" class="btn secondary cth-tab-btn" data-tool="reconciliation" data-button-permission="cth_reconciliation_btn">📑 تسوية الشحنات الخارجية</button>
+                        <button type="button" id="btn-rcp-print" data-button-permission="rcp_print_btn" class="btn secondary" style="display:none;">🖨️ طباعة بيانات الكارت</button>
+                        <button type="button" id="btn-rcp-clear" data-button-permission="rcp_clear_btn" class="btn secondary">🧹 تفريغ العرض</button>
                         <button type="button" class="btn secondary btn-back-page">رجوع</button>
                     </div>
                 </div>
-                <div id="cth-body" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;"></div>
+                <div class="card-tool-panel">
+                    <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:18px;">
+                        <button type="button" id="btn-rcp-read-card" data-button-permission="rcp_read_card_btn" class="btn primary" style="background:#2563eb;border:none;padding:12px 26px;font-weight:800;">💳 قراءة كارت المشترك من القارئ</button>
+                        <small style="color:#64748b;">ضع كارت المشترك على القارئ ثم اضغط زر القراءة لعرض تفاصيل الكارت والرصيد والتسلسل.</small>
+                    </div>
+                    <div id="rcp-result-box" class="card-tool-result-box">في انتظار وضع كارت المشترك والضغط على زر القراءة...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================================= -->
+        <!-- 2. صفحة الاستعلام عن قراءات العداد المستقلة -->
+        <!-- ========================================================================= -->
+        <section id="meter-read-inquiry-page" class="content-section dedicated-card-tool-section">
+            <div class="table-container" style="max-width: 1180px; margin: 0 auto;">
+                <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid #e2e8f0; padding-bottom:14px; margin-bottom:18px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div style="background:linear-gradient(135deg,#0284c7,#0369a1); color:#fff; padding:12px; border-radius:12px; display:flex; font-size:1.35rem;">📟</div>
+                        <div>
+                            <h3 style="margin:0; font-size:1.4rem; font-weight:800; color:#0f172a;">الاستعلام عن قراءات العداد</h3>
+                            <small style="color:#64748b;">استعلام مباشر عن قراءات العداد وسجل الاستهلاك عبر كود المشترك أو رقم العداد أو من الكارت</small>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" id="btn-mri-export" data-button-permission="mri_export_btn" class="btn secondary" style="display:none;">📊 تصدير Excel</button>
+                        <button type="button" id="btn-mri-clear" data-button-permission="mri_clear_btn" class="btn secondary">🧹 مسح الحقول</button>
+                        <button type="button" class="btn secondary btn-back-page">رجوع</button>
+                    </div>
+                </div>
+                <div class="card-tool-panel">
+                    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:18px;">
+                        <input type="text" id="mri-query-input" class="form-control" placeholder="أدخل كود المشترك أو رقم العداد..." style="flex:1; min-width:260px;">
+                        <button type="button" id="btn-mri-search" data-button-permission="mri_search_btn" class="btn primary" style="background:#0284c7;border:none;font-weight:800;padding:0 22px;">🔍 عرض قراءات العداد</button>
+                        <button type="button" id="btn-mri-read-card" data-button-permission="mri_read_card_btn" class="btn secondary" style="background:#0f766e;color:#fff;border:none;font-weight:700;padding:0 20px;">💳 قراءة من الكارت</button>
+                    </div>
+                    <div id="mri-customer-summary" style="display:none; margin-bottom:16px;"></div>
+                    <div id="mri-result-box" class="card-tool-result-box" style="overflow-x:auto;">أدخل كود المشترك أو رقم العداد ثم اضغط «عرض قراءات العداد»، أو استخدم «قراءة من الكارت».</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================================= -->
+        <!-- 3. صفحة تحديث الكارت المستقلة -->
+        <!-- ========================================================================= -->
+        <section id="update-card-page" class="content-section dedicated-card-tool-section">
+            <div class="table-container" style="max-width: 1050px; margin: 0 auto;">
+                <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid #e2e8f0; padding-bottom:14px; margin-bottom:18px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div style="background:linear-gradient(135deg,#16a34a,#15803d); color:#fff; padding:12px; border-radius:12px; display:flex; font-size:1.35rem;">🔄</div>
+                        <div>
+                            <h3 style="margin:0; font-size:1.4rem; font-weight:800; color:#0f172a;">تحديث الكارت</h3>
+                            <small style="color:#64748b;">تحديث بيانات الكارت الذكي ومطابقته مع شركة العداد والمنظومة الموحدة</small>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" id="btn-ucp-clear" data-button-permission="ucp_clear_btn" class="btn secondary">🧹 تفريغ</button>
+                        <button type="button" class="btn secondary btn-back-page">رجوع</button>
+                    </div>
+                </div>
+                <div class="card-tool-panel">
+                    <div style="background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; padding:12px 16px; border-radius:10px; margin-bottom:16px; font-weight:600;">
+                        تُستخدم هذه الشاشة لتحديث بيانات الكارت القابل للتحديث وربط شركة العداد ونوع الكارت على المنظومة دون ترقية الجيل.
+                    </div>
+                    <div id="ucp-detect-box" style="margin-bottom:16px;"></div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:16px; margin-bottom:16px;">
+                        <div>
+                            <label style="font-weight:700; display:block; margin-bottom:6px;">شركة العداد المستهدفة</label>
+                            <select id="ucp-meter-company" class="form-control"><option value="">تلقائي من الكارت...</option></select>
+                        </div>
+                        <div>
+                            <label style="font-weight:700; display:block; margin-bottom:6px;">نوع الكارت</label>
+                            <select id="ucp-card-type" class="form-control">
+                                <option value="client">كارت مشترك (Client)</option>
+                                <option value="control">كارت تحكم (Control)</option>
+                                <option value="collection">كارت تجميع (Collection)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <label style="display:flex; align-items:center; gap:10px; padding:12px 14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:9px; margin-bottom:18px; cursor:pointer; font-weight:700;">
+                        <input type="checkbox" id="ucp-inactive-cb" style="width:18px; height:18px;">
+                        <span>معاملة الكارت ككارت غير مفعل (تهيئة الربط)</span>
+                    </label>
+                    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                        <button type="button" id="btn-ucp-detect" data-button-permission="ucp_detect_btn" class="btn secondary" style="font-weight:700;">🔎 فحص بيانات الكارت أولاً</button>
+                        <button type="button" id="btn-ucp-execute" data-button-permission="ucp_execute_btn" class="btn primary" style="background:#16a34a;border:none;padding:12px 28px;font-weight:800;">🔄 تنفيذ تحديث الكارت الآن</button>
+                    </div>
+                    <div id="ucp-result-box" class="card-tool-result-box" style="margin-top:16px;">ضع الكارت في القارئ ثم اضغط «فحص بيانات الكارت أولاً» أو «تنفيذ تحديث الكارت الآن».</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================================= -->
+        <!-- 4. صفحة ترقية الكارت إلى الجيل الأول (G1) المستقلة -->
+        <!-- ========================================================================= -->
+        <section id="upgrade-card-g1-page" class="content-section dedicated-card-tool-section">
+            <div class="table-container" style="max-width: 1050px; margin: 0 auto;">
+                <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid #e2e8f0; padding-bottom:14px; margin-bottom:18px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div style="background:linear-gradient(135deg,#7c3aed,#5b21b6); color:#fff; padding:12px; border-radius:12px; display:flex; font-size:1.35rem;">⚡</div>
+                        <div>
+                            <h3 style="margin:0; font-size:1.4rem; font-weight:800; color:#0f172a;">ترقية الكارت إلى الجيل الأول (G1)</h3>
+                            <small style="color:#64748b;">تحويل الكروت ذات الإصدارات الأقدم إلى معيار الجيل الأول (G1) على القارئ والمنظومة</small>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" id="btn-ug1-clear" data-button-permission="ug1_clear_btn" class="btn secondary">🧹 إعادة ضبط</button>
+                        <button type="button" class="btn secondary btn-back-page">رجوع</button>
+                    </div>
+                </div>
+                <div class="card-tool-panel">
+                    <div style="background:#f5f3ff; border:1px solid #ddd6fe; color:#5b21b6; padding:12px 16px; border-radius:10px; margin-bottom:16px; font-weight:600;">
+                        ⚡ تنبيه: هذه الشاشة مخصصة لترقية بنية الكارت إلى معيار الجيل الأول (G1). يُنصح بفحص الجيل الحالي للكارت قبل بدء الترقية.
+                    </div>
+                    <div id="ug1-detect-box" style="margin-bottom:16px;"></div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:16px; margin-bottom:16px;">
+                        <div>
+                            <label style="font-weight:700; display:block; margin-bottom:6px;">شركة العداد</label>
+                            <select id="ug1-meter-company" class="form-control"><option value="">تلقائي حسب الشريحة...</option></select>
+                        </div>
+                        <div>
+                            <label style="font-weight:700; display:block; margin-bottom:6px;">نوع الكارت المراد ترقيته</label>
+                            <select id="ug1-card-type" class="form-control">
+                                <option value="client">كارت مشترك (Client)</option>
+                                <option value="control">كارت تحكم (Control)</option>
+                                <option value="collection">كارت تجميع (Collection)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <label style="display:flex; align-items:center; gap:10px; padding:12px 14px; background:#faf5ff; border:1px solid #e9d5ff; border-radius:9px; margin-bottom:18px; cursor:pointer; font-weight:700; color:#5b21b6;">
+                        <input type="checkbox" id="ug1-confirm-cb" style="width:18px; height:18px;" checked>
+                        <span>أؤكد رغبتي في ترقية هذا الكارت إلى الجيل الأول (G1)</span>
+                    </label>
+                    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                        <button type="button" id="btn-ug1-detect" data-button-permission="ug1_detect_btn" class="btn secondary" style="font-weight:700;">🔍 فحص جيل الكارت الحالي</button>
+                        <button type="button" id="btn-ug1-execute" data-button-permission="ug1_execute_btn" class="btn primary" style="background:#7c3aed;border:none;padding:12px 28px;font-weight:800;">⚡ تنفيذ الترقية إلى G1 الآن</button>
+                    </div>
+                    <div id="ug1-result-box" class="card-tool-result-box" style="margin-top:16px;">ضع الكارت في القارئ ثم افحص جيله الحالي أو اضغط «تنفيذ الترقية إلى G1 الآن».</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================================= -->
+        <!-- 5. صفحة تسوية الشحنات الخارجية المستقلة -->
+        <!-- ========================================================================= -->
+        <section id="external-reconciliation-page" class="content-section dedicated-card-tool-section">
+            <div class="table-container" style="max-width: 1100px; margin: 0 auto;">
+                <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid #e2e8f0; padding-bottom:14px; margin-bottom:18px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div style="background:linear-gradient(135deg,#0f766e,#115e59); color:#fff; padding:12px; border-radius:12px; display:flex; font-size:1.35rem;">📑</div>
+                        <div>
+                            <h3 style="margin:0; font-size:1.4rem; font-weight:800; color:#0f172a;">تسوية الشحنات الخارجية</h3>
+                            <small style="color:#64748b;">رفع ملف تسوية الشحنات الخارجية (Excel / CSV) وتنفيذ المطابقة مع المنظومة الموحدة</small>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" id="btn-rec-clear" data-button-permission="rec_clear_btn" class="btn secondary">🧹 تفريغ</button>
+                        <button type="button" class="btn secondary btn-back-page">رجوع</button>
+                    </div>
+                </div>
+                <div class="card-tool-panel">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin-bottom:18px;">
+                        <div><label style="font-weight:700; display:block; margin-bottom:6px;">من تاريخ</label><input type="date" id="rec-from" class="form-control"></div>
+                        <div><label style="font-weight:700; display:block; margin-bottom:6px;">إلى تاريخ</label><input type="date" id="rec-to" class="form-control"></div>
+                        <div><label style="font-weight:700; display:block; margin-bottom:6px;">ملف التسوية (Excel / CSV)</label><input type="file" id="rec-file" class="form-control" accept=".xlsx,.xls,.csv"></div>
+                    </div>
+                    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                        <button type="button" id="btn-rec-download-tpl" data-button-permission="rec_download_tpl_btn" class="btn secondary">📥 تنزيل قالب التسوية</button>
+                        <button type="button" id="btn-rec-submit" data-button-permission="rec_submit_btn" class="btn primary" style="background:#0284c7;border:none;padding:12px 26px;font-weight:800;">📑 تنفيذ التسوية مع المنظومة</button>
+                    </div>
+                    <div id="rec-result-box" class="card-tool-result-box" style="margin-top:16px;">اختر الفترة الزمنية وأرفق ملف التسوية ثم اضغط «تنزيل قالب التسوية» أو «تنفيذ التسوية مع المنظومة».</div>
+                </div>
             </div>
         </section>
 

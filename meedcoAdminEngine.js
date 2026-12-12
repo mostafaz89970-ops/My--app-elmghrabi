@@ -1595,31 +1595,57 @@ async function handleBulkImport(targetKey, rows, extra = {}) {
  * Real Card Tools: Update Card (/updatecard), Upgrade G1 (/upgradecardtog1), Meter Read (/meterread)
  */
 async function handleCardDetectAndInfo() {
+    let detect = null;
     if (typeof uc.detectCardOnlyLive === 'function') {
-        return await uc.detectCardOnlyLive();
+        detect = await uc.detectCardOnlyLive().catch(() => null);
     }
-    return { success: false, message: 'خدمة الكروت غير متاحة' };
+    if (!detect || !detect.success) {
+        return detect || { success: false, message: 'خدمة قارئ الكروت غير متاحة أو لم يتم وضع الكارت' };
+    }
+    const readRes = await uc.readCustomerCardLive({ mode: 'search', isCustomerInquiry: true }).catch(() => null);
+    const cardData = readRes?.data || {};
+    const cust = readRes?.customer || {};
+    return {
+        success: true,
+        detect,
+        cardType: detect.cardType || 'client',
+        generationType: detect.generationType || cardData.generationType || 'g1',
+        vendorId: detect.vendorId || cardData.vendorId || 0,
+        vendorName: detect.vendorName || cardData.vendorName || '',
+        isNeedUpdate: Boolean(readRes?.isNeedUpdate || cardData.isNeedUpdate),
+        isNeedUpgrade: Boolean(readRes?.isNeedUpgrade || cardData.isNeedUpgrade),
+        hasCharge: Boolean(readRes?.hasCharge),
+        customerName: cust.name || cardData.customerName || '',
+        customerCode: cust.code || cardData.code || cardData.customerCode || '',
+        meterNumber: cust.meterNumber || cardData.meterNumber || '',
+        customerId: readRes?.customerId || cardData.id || cust.id || null
+    };
 }
 
 async function handleUpdateOrUpgradeCard(options = {}) {
-    const mode = options.mode === 'upgrade_g1' ? 'g1' : (options.generationType || 'generic');
+    const isG1Mode = options.mode === 'upgrade_g1';
+    const mode = isG1Mode ? 'g1' : (options.generationType || 'generic');
     const meterCompanyId = Number(options.meterCompanyId || 0) || null;
     try {
         const detected = await uc.detectCardOnlyLive();
         if (!detected || !detected.success) {
             return { success: false, message: detected?.message || 'لم يتم اكتشاف كارت في القارئ. تأكد من وضع الكارت وتثبيته.' };
         }
-        const readRes = await uc.readCustomerCardLive().catch(() => null);
-        const cardData = readRes?.data || readRes || {};
+        const readRes = await uc.readCustomerCardLive({ mode: 'search', isCustomerInquiry: true }).catch(() => null);
+        const cardData = readRes?.data || {};
+        const cust = readRes?.customer || {};
+        const resolvedVendor = meterCompanyId || detected.vendorId || detected.vendor_id || cardData.vendorId || 3;
+        const resolvedGen = isG1Mode ? 'g1' : (options.generationType || detected.generationType || cardData.generationType || 'g1');
         const payload = {
-            uuid: cardData.uuid || detected.uuid || '',
-            cardType: options.cardType || detected.card_type || 'client',
-            vendorCode: meterCompanyId || cardData.vendorCode || detected.vendor_id || 3,
-            choosedVendorCode: meterCompanyId || cardData.vendorCode || detected.vendor_id || 3,
-            generationType: mode,
+            id: readRes?.customerId || cardData.id || cust.id || undefined,
+            uuid: cardData.uuid || cardData.operation_uuid || detected.uuid || '',
+            cardType: options.cardType || detected.cardType || detected.card_type || 'client',
+            vendorCode: resolvedVendor,
+            choosedVendorCode: resolvedVendor,
+            generationType: resolvedGen,
             isNotActiveCard: Boolean(options.isNotActiveCard),
-            meterNumber: cardData.meterNumber || '',
-            customerCode: cardData.customerCode || ''
+            meterNumber: cardData.meterNumber || cust.meterNumber || '',
+            customerCode: cardData.code || cardData.customerCode || cust.code || ''
         };
 
         const meedcoRes = await uc.apiMeedcoRequest('/CustomerMeterTransaction/updateCard', 'POST', payload).catch(e => ({ status: 500, message: e.message }));
@@ -1627,15 +1653,15 @@ async function handleUpdateOrUpgradeCard(options = {}) {
             return {
                 success: true,
                 mode: 'live',
-                message: mode === 'g1' ? 'تمت ترقية الكارت إلى الجيل الأول (G1) بنجاح' : 'تم تحديث الكارت بنجاح',
-                data: { ...payload, meedco: meedcoRes.data }
+                message: isG1Mode ? 'تمت ترقية الكارت إلى الجيل الأول (G1) بنجاح' : 'تم تحديث الكارت بنجاح',
+                data: { ...payload, detected, server: meedcoRes.data }
             };
         }
         return {
             success: false,
             meedcoStatus: meedcoRes?.status,
-            message: meedcoRes?.message || (mode === 'g1' ? 'تعذرت ترقية الكارت إلى G1' : 'تعذر تحديث الكارت'),
-            data: payload
+            message: meedcoRes?.message || (isG1Mode ? 'تعذرت ترقية الكارت إلى G1' : 'تعذر تحديث الكارت'),
+            data: { ...payload, detected }
         };
     } catch (err) {
         return { success: false, message: err.message || 'خطأ أثناء التعامل مع الكارت' };
@@ -1650,19 +1676,30 @@ async function handleMeterReadQuery(queryParams = {}) {
 
         if (!custId && !search) {
             // Read directly from inserted smart card
-            const cardRead = await uc.readCustomerCardLive().catch(() => null);
-            if (cardRead && cardRead.success && cardRead.data) {
-                custId = cardRead.data.customerId || cardRead.data.id || '';
-                search = cardRead.data.meterNumber || cardRead.data.customerCode || '';
-                customerInfo = cardRead.data;
+            const cardRead = await uc.readCustomerCardLive({ mode: 'search', isCustomerInquiry: true }).catch(() => null);
+            if (cardRead && cardRead.success) {
+                const cd = cardRead.data || {};
+                const cu = cardRead.customer || {};
+                custId = String(cardRead.customerId || cd.customerId || cd.id || cu.id || '').trim();
+                search = String(cd.meterNumber || cu.meterNumber || cd.code || cu.code || cd.customerCode || '').trim();
+                customerInfo = {
+                    id: custId,
+                    name: cu.name || cd.customerName || '',
+                    code: cu.code || cd.code || cd.customerCode || '',
+                    meterNumber: cu.meterNumber || cd.meterNumber || '',
+                    meterCompanyName: cu.meterCompanyName || cardRead.vendorName || '',
+                    sectorName: cu.sectorName || '',
+                    publicAdminName: cu.publicAdminName || ''
+                };
             }
         }
 
         if (!custId && search) {
             const sr = await uc.searchCustomerLive(search).catch(() => null);
-            const first = Array.isArray(sr?.data) ? sr.data[0] : (sr?.data || null);
+            const list = Array.isArray(sr?.data?.result) ? sr.data.result : (Array.isArray(sr?.data) ? sr.data : (sr?.data ? [sr.data] : []));
+            const first = list[0] || null;
             if (first) {
-                custId = first.id || first.customerId || '';
+                custId = String(first.id || first.customerId || '').trim();
                 customerInfo = first;
             }
         }
@@ -1672,7 +1709,13 @@ async function handleMeterReadQuery(queryParams = {}) {
         }
 
         const readRes = await uc.apiMeedcoRequest('/CustomerMeterTransaction/GetCustomerMeterRead/' + encodeURIComponent(custId), 'GET').catch(e => ({ status: 500, message: e.message }));
-        const reads = extractList(readRes);
+        let reads = extractList(readRes);
+        if (!reads.length && readRes?.data && typeof readRes.data === 'object' && !Array.isArray(readRes.data)) {
+            if (Array.isArray(readRes.data.meterReads)) reads = readRes.data.meterReads;
+            else if (Array.isArray(readRes.data.reads)) reads = readRes.data.reads;
+            else if (Array.isArray(readRes.data.customerMeterReads)) reads = readRes.data.customerMeterReads;
+            else if (Object.keys(readRes.data).length > 0) reads = [readRes.data];
+        }
         return {
             success: isOkStatus(readRes) || reads.length > 0,
             message: readRes?.message || (reads.length ? 'تم جلب قراءات العداد بنجاح' : 'لا توجد قراءات مسجلة لهذا العداد'),

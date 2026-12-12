@@ -4421,6 +4421,21 @@ body:has(#login-screen.active) {
 }
 
 /* تنسيق موحد ومريح للحقول والأزرار في الصفحات والنوافذ الإدارية وأدوات الكروت */
+.card-tool-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px;
+}
+
+.card-tool-result-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 16px;
+    min-height: 90px;
+}
+
 #meedco-admin-hub .form-control,
 #mah-modal .form-control,
 #mah-modal-form input:not([type="checkbox"]):not([type="radio"]),
@@ -4429,10 +4444,10 @@ body:has(#login-screen.active) {
 #mah-custom-panel input:not([type="checkbox"]):not([type="radio"]),
 #mah-custom-panel select,
 #mah-custom-panel textarea,
-#card-tools-hub .form-control,
-#card-tools-hub input:not([type="checkbox"]):not([type="radio"]),
-#card-tools-hub select,
-#card-tools-hub textarea,
+.dedicated-card-tool-section .form-control,
+.dedicated-card-tool-section input:not([type="checkbox"]):not([type="radio"]),
+.dedicated-card-tool-section select,
+.dedicated-card-tool-section textarea,
 #peak-debt-settings .form-control,
 #peak-rule-form-wrap input,
 #peak-rule-form-wrap select {
@@ -4452,7 +4467,7 @@ body:has(#login-screen.active) {
 
 #mah-modal-form select,
 #mah-custom-panel select,
-#card-tools-hub select,
+.dedicated-card-tool-section select,
 #peak-rule-form-wrap select {
     height: 46px !important;
     padding: 8px 14px !important;
@@ -4461,14 +4476,14 @@ body:has(#login-screen.active) {
 
 #mah-modal-form textarea,
 #mah-custom-panel textarea,
-#card-tools-hub textarea {
+.dedicated-card-tool-section textarea {
     min-height: 110px !important;
     padding: 12px 14px !important;
     resize: vertical;
 }
 
 #meedco-admin-hub input[type="file"],
-#card-tools-hub input[type="file"] {
+.dedicated-card-tool-section input[type="file"] {
     padding: 9px 12px !important;
     background: #f8fafc !important;
 }
@@ -4479,8 +4494,8 @@ body:has(#login-screen.active) {
 #mah-modal-form textarea:focus,
 #mah-custom-panel input:focus,
 #mah-custom-panel select:focus,
-#card-tools-hub input:focus,
-#card-tools-hub select:focus,
+.dedicated-card-tool-section input:focus,
+.dedicated-card-tool-section select:focus,
 #peak-rule-form-wrap input:focus,
 #peak-rule-form-wrap select:focus {
     outline: none !important;
@@ -4495,7 +4510,7 @@ body:has(#login-screen.active) {
 }
 
 #meedco-admin-hub .btn,
-#card-tools-hub .btn,
+.dedicated-card-tool-section .btn,
 #mah-modal .btn {
     min-height: 42px;
     padding: 9px 16px;
@@ -4511,10 +4526,21 @@ body:has(#login-screen.active) {
 
 #meedco-admin-hub td,
 #meedco-admin-hub th,
-#card-tools-hub td,
-#card-tools-hub th {
+.dedicated-card-tool-section td,
+.dedicated-card-tool-section th {
     padding: 12px !important;
     vertical-align: middle;
+}
+
+body.dark-mode .card-tool-panel {
+    background: #0f172a;
+    border-color: #334155;
+}
+
+body.dark-mode .card-tool-result-box {
+    background: #1e293b;
+    border-color: #475569;
+    color: #f8fafc;
 }
 
 body.dark-mode #meedco-admin-hub .form-control,
@@ -4524,9 +4550,9 @@ body.dark-mode #mah-modal-form select,
 body.dark-mode #mah-modal-form textarea,
 body.dark-mode #mah-custom-panel input:not([type="checkbox"]):not([type="radio"]),
 body.dark-mode #mah-custom-panel select,
-body.dark-mode #card-tools-hub .form-control,
-body.dark-mode #card-tools-hub input:not([type="checkbox"]):not([type="radio"]),
-body.dark-mode #card-tools-hub select,
+body.dark-mode .dedicated-card-tool-section .form-control,
+body.dark-mode .dedicated-card-tool-section input:not([type="checkbox"]):not([type="radio"]),
+body.dark-mode .dedicated-card-tool-section select,
 body.dark-mode #peak-debt-settings .form-control,
 body.dark-mode #peak-rule-form-wrap input,
 body.dark-mode #peak-rule-form-wrap select {

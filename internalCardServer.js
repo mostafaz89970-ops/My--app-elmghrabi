@@ -3027,6 +3027,14 @@ function startInternalServer(port = 5002) {
                 }
             }
 
+            if (pathname === '/api/cards/detect' && (req.method === 'POST' || req.method === 'GET')) {
+                const adminEngine = require('./meedcoAdminEngine');
+                const result = await adminEngine.handleCardDetectAndInfo();
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
             if (pathname === '/api/cards/update-card' && req.method === 'POST') {
                 const adminEngine = require('./meedcoAdminEngine');
                 const body = await getBody();

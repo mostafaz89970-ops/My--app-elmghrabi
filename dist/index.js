@@ -441,15 +441,38 @@ let state = {
             'mah_edit_btn': { name: 'مركز الإدارة: زر تعديل السجلات', roles: ['admin', 'supervisor'] },
             'mah_delete_btn': { name: 'مركز الإدارة: زر حذف السجلات', roles: ['admin'] },
             'mah_toggle_btn': { name: 'مركز الإدارة: زر تفعيل / تعطيل الحالة', roles: ['admin', 'supervisor'] },
+            'mah_refresh_btn': { name: 'مركز الإدارة: زر "تحديث البيانات"', roles: ['admin', 'supervisor', 'user', 'reports'] },
             'mah_sync_btn': { name: 'مركز الإدارة: زر مزامنة التعديلات المعلقة مع الخادم', roles: ['admin', 'supervisor'] },
             'mah_export_btn': { name: 'مركز الإدارة: زر تصدير البيانات إلى Excel', roles: ['admin', 'supervisor', 'reports'] },
             'mah_save_charge_settings_btn': { name: 'مركز الإدارة: حفظ إعدادات الشحن المركزية', roles: ['admin'] },
+            'mah_bulk_template_btn': { name: 'الاستيراد الجماعي: زر "تنزيل قالب Excel جاهز"', roles: ['admin', 'supervisor'] },
             'mah_bulk_import_execute_btn': { name: 'الاستيراد الجماعي: تنفيذ رفع ملفات Excel', roles: ['admin', 'supervisor'] },
-            'cth_read_card_btn': { name: 'أدوات الكروت: زر قراءة كارت المشترك', roles: ['admin', 'supervisor', 'user'] },
-            'cth_meter_read_btn': { name: 'أدوات الكروت: زر الاستعلام عن قراءات العداد', roles: ['admin', 'supervisor', 'user'] },
-            'cth_update_card_btn': { name: 'أدوات الكروت: زر تنفيذ تحديث الكارت', roles: ['admin', 'supervisor'] },
-            'cth_upgrade_g1_btn': { name: 'أدوات الكروت: زر ترقية الكارت إلى الجيل الأول G1', roles: ['admin', 'supervisor'] },
-            'cth_reconciliation_btn': { name: 'أدوات الكروت: زر تنفيذ تسوية الشحنات الخارجية', roles: ['admin', 'supervisor'] },
+            'debt_types_add_btn': { name: 'أنواع الديون: زر "إضافة نوع دين جديد"', roles: ['admin', 'supervisor'] },
+            'debt_types_del_btn': { name: 'أنواع الديون: زر "حذف نوع دين"', roles: ['admin'] },
+            'fees_add_btn': { name: 'الرسوم والدمغات: زر "إضافة رسم / دمغة جديدة"', roles: ['admin', 'supervisor'] },
+            'fees_del_btn': { name: 'الرسوم والدمغات: زر "حذف رسم / دمغة"', roles: ['admin'] },
+            'cleaning_ex_add_btn': { name: 'استثناءات النظافة: زر "إضافة استثناء جديد"', roles: ['admin', 'supervisor'] },
+            'cleaning_ex_del_btn': { name: 'استثناءات النظافة: زر "إلغاء / حذف استثناء"', roles: ['admin', 'supervisor'] },
+            'peak_save_settings_btn': { name: 'إعدادات فرق الذروة: زر "حفظ الإعدادات"', roles: ['admin', 'supervisor'] },
+            'peak_add_rule_btn': { name: 'إعدادات فرق الذروة: زر "+ إضافة قاعدة فرق ذروة"', roles: ['admin', 'supervisor'] },
+            'peak_save_rule_btn': { name: 'إعدادات فرق الذروة: زر "حفظ القاعدة"', roles: ['admin', 'supervisor'] },
+            'peak_del_rule_btn': { name: 'إعدادات فرق الذروة: زر "حذف قاعدة فرق ذروة"', roles: ['admin'] },
+            'rcp_read_card_btn': { name: 'قراءة كارت المشترك: زر "قراءة الكارت من القارئ"', roles: ['admin', 'supervisor', 'user'] },
+            'rcp_print_btn': { name: 'قراءة كارت المشترك: زر "طباعة بيانات الكارت"', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'rcp_clear_btn': { name: 'قراءة كارت المشترك: زر "تفريغ العرض"', roles: ['admin', 'supervisor', 'user'] },
+            'mri_search_btn': { name: 'قراءات العداد: زر "عرض قراءات العداد"', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'mri_read_card_btn': { name: 'قراءات العداد: زر "قراءة من الكارت"', roles: ['admin', 'supervisor', 'user'] },
+            'mri_export_btn': { name: 'قراءات العداد: زر "تصدير Excel"', roles: ['admin', 'supervisor', 'reports'] },
+            'mri_clear_btn': { name: 'قراءات العداد: زر "مسح الحقول"', roles: ['admin', 'supervisor', 'user'] },
+            'ucp_detect_btn': { name: 'تحديث الكارت: زر "فحص بيانات الكارت أولاً"', roles: ['admin', 'supervisor'] },
+            'ucp_execute_btn': { name: 'تحديث الكارت: زر "تنفيذ تحديث الكارت الآن"', roles: ['admin', 'supervisor'] },
+            'ucp_clear_btn': { name: 'تحديث الكارت: زر "تفريغ"', roles: ['admin', 'supervisor'] },
+            'ug1_detect_btn': { name: 'ترقية الكارت إلى G1: زر "فحص جيل الكارت الحالي"', roles: ['admin', 'supervisor'] },
+            'ug1_execute_btn': { name: 'ترقية الكارت إلى G1: زر "تنفيذ الترقية إلى G1 الآن"', roles: ['admin', 'supervisor'] },
+            'ug1_clear_btn': { name: 'ترقية الكارت إلى G1: زر "إعادة ضبط"', roles: ['admin', 'supervisor'] },
+            'rec_download_tpl_btn': { name: 'تسوية الشحنات الخارجية: زر "تنزيل قالب التسوية"', roles: ['admin', 'supervisor', 'reports'] },
+            'rec_submit_btn': { name: 'تسوية الشحنات الخارجية: زر "تنفيذ التسوية مع المنظومة"', roles: ['admin', 'supervisor'] },
+            'rec_clear_btn': { name: 'تسوية الشحنات الخارجية: زر "تفريغ"', roles: ['admin', 'supervisor'] },
         },
         reportPermissions: {
             'all-meters': { name: 'تقرير جميع العدادات', roles: ['admin', 'supervisor', 'reports'] },
@@ -19447,15 +19470,38 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'buttonPermissions', key: 'mah_edit_btn' },
     { cat: 'buttonPermissions', key: 'mah_delete_btn' },
     { cat: 'buttonPermissions', key: 'mah_toggle_btn' },
+    { cat: 'buttonPermissions', key: 'mah_refresh_btn' },
     { cat: 'buttonPermissions', key: 'mah_sync_btn' },
     { cat: 'buttonPermissions', key: 'mah_export_btn' },
     { cat: 'buttonPermissions', key: 'mah_save_charge_settings_btn' },
+    { cat: 'buttonPermissions', key: 'mah_bulk_template_btn' },
     { cat: 'buttonPermissions', key: 'mah_bulk_import_execute_btn' },
-    { cat: 'buttonPermissions', key: 'cth_read_card_btn' },
-    { cat: 'buttonPermissions', key: 'cth_meter_read_btn' },
-    { cat: 'buttonPermissions', key: 'cth_update_card_btn' },
-    { cat: 'buttonPermissions', key: 'cth_upgrade_g1_btn' },
-    { cat: 'buttonPermissions', key: 'cth_reconciliation_btn' }
+    { cat: 'buttonPermissions', key: 'debt_types_add_btn' },
+    { cat: 'buttonPermissions', key: 'debt_types_del_btn' },
+    { cat: 'buttonPermissions', key: 'fees_add_btn' },
+    { cat: 'buttonPermissions', key: 'fees_del_btn' },
+    { cat: 'buttonPermissions', key: 'cleaning_ex_add_btn' },
+    { cat: 'buttonPermissions', key: 'cleaning_ex_del_btn' },
+    { cat: 'buttonPermissions', key: 'peak_save_settings_btn' },
+    { cat: 'buttonPermissions', key: 'peak_add_rule_btn' },
+    { cat: 'buttonPermissions', key: 'peak_save_rule_btn' },
+    { cat: 'buttonPermissions', key: 'peak_del_rule_btn' },
+    { cat: 'buttonPermissions', key: 'rcp_read_card_btn' },
+    { cat: 'buttonPermissions', key: 'rcp_print_btn' },
+    { cat: 'buttonPermissions', key: 'rcp_clear_btn' },
+    { cat: 'buttonPermissions', key: 'mri_search_btn' },
+    { cat: 'buttonPermissions', key: 'mri_read_card_btn' },
+    { cat: 'buttonPermissions', key: 'mri_export_btn' },
+    { cat: 'buttonPermissions', key: 'mri_clear_btn' },
+    { cat: 'buttonPermissions', key: 'ucp_detect_btn' },
+    { cat: 'buttonPermissions', key: 'ucp_execute_btn' },
+    { cat: 'buttonPermissions', key: 'ucp_clear_btn' },
+    { cat: 'buttonPermissions', key: 'ug1_detect_btn' },
+    { cat: 'buttonPermissions', key: 'ug1_execute_btn' },
+    { cat: 'buttonPermissions', key: 'ug1_clear_btn' },
+    { cat: 'buttonPermissions', key: 'rec_download_tpl_btn' },
+    { cat: 'buttonPermissions', key: 'rec_submit_btn' },
+    { cat: 'buttonPermissions', key: 'rec_clear_btn' }
 ];
 const renderPerUserPermissionsSection = () => {
     var _a, _b;
@@ -32910,7 +32956,7 @@ const renderDebtTypesTable = () => {
 
                 <td style="padding: 10px; text-align: center;">
 
-                    <button type="button" class="btn btn-sm btn-del-debt-type" data-id="${dt.id}" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">حذف</button>
+                    ${hasButtonPermission('debt_types_del_btn') ? `<button type="button" class="btn btn-sm btn-del-debt-type" data-id="${dt.id}" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">حذف</button>` : '<span style="color:#94a3b8;">-</span>'}
 
                 </td>
 
@@ -33012,7 +33058,7 @@ const renderFeesStampsTable = () => {
 
                 <td style="padding: 10px; text-align: center;">
 
-                    <button type="button" class="btn btn-sm btn-del-fee" data-id="${f.id}" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">حذف</button>
+                    ${hasButtonPermission('fees_del_btn') ? `<button type="button" class="btn btn-sm btn-del-fee" data-id="${f.id}" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">حذف</button>` : '<span style="color:#94a3b8;">-</span>'}
 
                 </td>
 
@@ -33370,7 +33416,7 @@ const renderCleaningExceptionsTable = () => {
 
                 <td style="padding: 10px; text-align: center;">
 
-                    <button type="button" class="btn btn-sm btn-del-ce" data-id="${ce.id}" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">إلغاء</button>
+                    ${hasButtonPermission('cleaning_ex_del_btn') ? `<button type="button" class="btn btn-sm btn-del-ce" data-id="${ce.id}" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">إلغاء</button>` : '<span style="color:#94a3b8;">-</span>'}
 
                 </td>
 
@@ -33525,7 +33571,7 @@ const renderPeakDebtRulesTable = () => {
                 <td style="padding:10px; font-family:monospace; font-weight:700;">${(_a = r.consumptionKwThreshold) !== null && _a !== void 0 ? _a : 0}</td>
                 <td style="padding:10px; font-family:monospace; font-weight:700; color:#0284c7;">${(_b = r.percentage) !== null && _b !== void 0 ? _b : 0}%</td>
                 <td style="padding:10px; text-align:center;">
-                    <button type="button" class="btn btn-sm btn-del-peak-rule" data-id="${r.id}" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 10px; border-radius:4px; cursor:pointer;">حذف</button>
+                    ${hasButtonPermission('peak_del_rule_btn') ? `<button type="button" class="btn btn-sm btn-del-peak-rule" data-id="${r.id}" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 10px; border-radius:4px; cursor:pointer;">حذف</button>` : '<span style="color:#94a3b8;">-</span>'}
                 </td>
             </tr>
         `;
@@ -43271,7 +43317,9 @@ const renderButtonPermissionsSection = () => {
     table.appendChild(thead);
     const tbody = document.createElement('tbody');
     const allKeys = Object.keys(permissions);
-    const generalKeys = allKeys.filter(k => !isGearPerm(k));
+    const isAddedPageBtnPerm = (k) => /^(rcp_|mri_|ucp_|ug1_|rec_|mah_|debt_types_|fees_|cleaning_ex_|peak_)/.test(k);
+    const generalKeys = allKeys.filter(k => !isGearPerm(k) && !isAddedPageBtnPerm(k));
+    const addedPageKeys = allKeys.filter(k => isAddedPageBtnPerm(k));
     const gearKeys = allKeys.filter(k => isGearPerm(k));
     const appendGroup = (groupTitle, keys, bgColor) => {
         if (keys.length === 0)
@@ -43297,6 +43345,7 @@ const renderButtonPermissionsSection = () => {
         });
     };
     appendGroup('🔘 صلاحيات الأزرار والعمليات العامة', generalKeys, 'rgba(241, 245, 249, 0.9)');
+    appendGroup('💳 أزرار أدوات الكروت ومركز الإدارة والرسوم والصفحات المضافة', addedPageKeys, 'rgba(220, 252, 231, 0.78)');
     appendGroup('⚙️ صلاحيات قائمة الترس — عامود إجراءات إدارة المشتركين', gearKeys, 'rgba(219, 234, 254, 0.75)');
     table.appendChild(tbody);
     container.appendChild(table);
@@ -45324,8 +45373,8 @@ const renderBulkImportPanel = async (panel) => {
                 </div>
                 <div id="bulk-template-hint" style="background:#f8fafc; border:1px dashed #94a3b8; border-radius:8px; padding:10px 14px; margin-bottom:14px; font-size:0.88rem;"></div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                    <button type="button" id="btn-bulk-download-tpl" class="btn secondary">📥 تنزيل قالب Excel جاهز</button>
-                    <button type="button" id="btn-bulk-execute" data-button-permission="mah_bulk_import_execute_btn" class="btn primary" style="background:#16a34a; border:none; font-weight:700;">🚀 رفع واستيراد إلى المنظومة</button>
+                    ${hasButtonPermission('mah_bulk_template_btn') ? '<button type="button" id="btn-bulk-download-tpl" data-button-permission="mah_bulk_template_btn" class="btn secondary">📥 تنزيل قالب Excel جاهز</button>' : ''}
+                    ${hasButtonPermission('mah_bulk_import_execute_btn') ? '<button type="button" id="btn-bulk-execute" data-button-permission="mah_bulk_import_execute_btn" class="btn primary" style="background:#16a34a; border:none; font-weight:700;">🚀 رفع واستيراد إلى المنظومة</button>' : ''}
                 </div>
                 <div id="bulk-import-result" style="margin-top:14px;"></div>
             </div>
@@ -45594,143 +45643,410 @@ async function renderMeedcoAdminHubSection(moduleKey) {
     }
     renderMahTable();
 }
-async function renderCardToolsHubSection(toolKey = 'read-customer-card') {
-    var _a, _b, _c, _d;
-    const titleEl = document.getElementById('cth-title');
-    const body = document.getElementById('cth-body');
-    if (!body)
-        return;
-    document.querySelectorAll('.cth-tab-btn').forEach(b => {
-        const k = b.getAttribute('data-tool');
-        b.classList.toggle('primary', k === toolKey);
-        b.onclick = () => renderCardToolsHubSection(k || 'read-customer-card');
-    });
-    await ensureMahLookups();
-    const mcOpts = (currentMahLookups.meterCompanies || []).map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
-    if (toolKey === 'read-customer-card') {
-        if (titleEl)
-            titleEl.textContent = 'قراءة كارت المشترك (/readcard)';
-        body.innerHTML = `
-                <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
-                    <button type="button" id="btn-cth-read-card" class="btn primary" style="background:#2563eb;border:none;padding:10px 22px;font-weight:700;">💳 قراءة كارت المشترك من القارئ</button>
-                    <small style="color:#64748b;">ضع كارت المشترك في القارئ ثم اضغط قراءة لعرض كامل بيانات الشحن والعداد</small>
-                </div>
-                <div id="cth-result-box" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:16px;min-height:90px;">في انتظار قراءة الكارت...</div>
-            `;
-        (_a = document.getElementById('btn-cth-read-card')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', async () => {
-            var _a, _b, _c, _d;
-            const box = document.getElementById('cth-result-box');
-            if (box)
-                box.innerHTML = 'جاري قراءة الكارت...';
-            const r = await fetch('http://127.0.0.1:5002/api/read-customer-card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(res => res.json()).catch(() => null);
-            if (r && r.success && r.data) {
-                const d = r.data;
-                if (box)
-                    box.innerHTML = `
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-                            <div><strong>اسم المشترك:</strong> ${d.customerName || d.subscriberName || '-'}</div>
-                            <div><strong>كود المشترك:</strong> <code>${d.customerCode || '-'}</code></div>
-                            <div><strong>رقم العداد:</strong> <code>${d.meterNumber || '-'}</code></div>
-                            <div><strong>رقم آخر شحنة / التسلسل:</strong> ${(_b = (_a = d.chargeSequence) !== null && _a !== void 0 ? _a : d.sequenceOnCard) !== null && _b !== void 0 ? _b : '-'}</div>
-                            <div><strong>الرصيد المتبقي / الشحنة:</strong> ${(_d = (_c = d.remainingBalance) !== null && _c !== void 0 ? _c : d.lastChargeAmount) !== null && _d !== void 0 ? _d : '-'} ج.م</div>
-                            <div><strong>نوع الكارت:</strong> ${d.cardType || d.card_type || 'كارت عميل'}</div>
-                        </div>`;
+let rcpInitialized = false;
+let lastRcpResult = null;
+async function renderReadCustomerCardPage() {
+    var _a, _b, _c;
+    const box = document.getElementById('rcp-result-box');
+    const printBtn = document.getElementById('btn-rcp-print');
+    if (!rcpInitialized) {
+        rcpInitialized = true;
+        (_a = document.getElementById('btn-rcp-read-card')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', async () => {
+            var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+            if (!hasButtonPermission('rcp_read_card_btn')) {
+                showToast('ليس لديك صلاحية قراءة الكارت', 'error');
+                return;
             }
-            else {
-                if (box)
-                    box.innerHTML = `<span style="color:#b91c1c;font-weight:700;">${(r === null || r === void 0 ? void 0 : r.message) || 'تعذرت قراءة الكارت — تأكد من القارئ'}</span>`;
-            }
-        });
-        return;
-    }
-    if (toolKey === 'meter-read') {
-        if (titleEl)
-            titleEl.textContent = 'استعلام عن قراءات عداد المشترك (/meterread)';
-        body.innerHTML = `
-                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-                    <input type="text" id="cth-meter-query" class="form-control" placeholder="أدخل كود المشترك أو رقم العداد (أو اتركه فارغاً للقراءة من الكارت)" style="flex:1; min-width:250px;">
-                    <button type="button" id="btn-cth-meter-read" class="btn primary" style="background:#0284c7;border:none;font-weight:700;">🔍 عرض قراءات العداد</button>
-                </div>
-                <div id="cth-result-box" style="overflow-x:auto;"></div>
-            `;
-        (_b = document.getElementById('btn-cth-meter-read')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', async () => {
-            var _a, _b;
-            const q = ((_a = document.getElementById('cth-meter-query')) === null || _a === void 0 ? void 0 : _a.value.trim()) || '';
-            const box = document.getElementById('cth-result-box');
-            if (box)
-                box.innerHTML = 'جاري جلب قراءات العداد من المنظومة...';
-            const r = await fetch('http://127.0.0.1:5002/api/cards/meter-read', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q })
+            const resBox = document.getElementById('rcp-result-box');
+            const pBtn = document.getElementById('btn-rcp-print');
+            if (resBox)
+                resBox.innerHTML = '<div style="color:#0369a1;font-weight:700;">⏳ جاري الاتصال بالقارئ وقراءة شريحة كارت المشترك...</div>';
+            if (pBtn)
+                pBtn.style.display = 'none';
+            const r = await fetch('http://127.0.0.1:5002/api/read-customer-card', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode: 'search', isCustomerInquiry: true })
             }).then(res => res.json()).catch(() => null);
-            if ((_b = r === null || r === void 0 ? void 0 : r.reads) === null || _b === void 0 ? void 0 : _b.length) {
-                const keys = Object.keys(r.reads[0]).slice(0, 8);
-                if (box)
-                    box.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:0.88rem;">
-                        <thead><tr style="background:#f1f5f9;">${keys.map(k => `<th style="padding:8px;text-align:right;">${k}</th>`).join('')}</tr></thead>
-                        <tbody>${r.reads.map((row) => `<tr style="border-bottom:1px solid #e2e8f0;">${keys.map(k => { var _a; return `<td style="padding:8px;">${(_a = row[k]) !== null && _a !== void 0 ? _a : '-'}</td>`; }).join('')}</tr>`).join('')}</tbody>
-                    </table>`;
+            if (r && r.success) {
+                lastRcpResult = r;
+                const d = r.data || {};
+                const cu = r.customer || {};
+                const fin = r.financials || {};
+                const custName = cu.name || d.customerName || d.subscriberName || '-';
+                const custCode = cu.code || d.code || d.customerCode || '-';
+                const meterNo = cu.meterNumber || d.meterNumber || '-';
+                const companyName = r.vendorName || cu.meterCompanyName || d.vendorName || '-';
+                const genType = String(r.generationType || d.generationType || '-').toUpperCase();
+                const cardType = r.cardType || d.cardType || 'كارت مشترك';
+                const seqVal = (_d = (_c = (_b = (_a = fin.chargeSequence) !== null && _a !== void 0 ? _a : d.chargeSequence) !== null && _b !== void 0 ? _b : d.sequenceOnCard) !== null && _c !== void 0 ? _c : d.chargeNumber) !== null && _d !== void 0 ? _d : '-';
+                const remBal = (_h = (_g = (_f = (_e = fin.remainingBalance) !== null && _e !== void 0 ? _e : fin.balance) !== null && _f !== void 0 ? _f : d.remainingBalance) !== null && _g !== void 0 ? _g : d.balance) !== null && _h !== void 0 ? _h : '-';
+                const lastChg = (_k = (_j = fin.lastChargeAmount) !== null && _j !== void 0 ? _j : d.lastChargeAmount) !== null && _k !== void 0 ? _k : '-';
+                const lastDate = fin.lastChargeDate ? String(fin.lastChargeDate).split('T')[0] : (d.lastChargeDate ? String(d.lastChargeDate).split('T')[0] : '-');
+                const sectorName = cu.sectorName || d.sectorName || '-';
+                const adminName = cu.publicAdminName || cu.subAdminName || d.publicAdminName || '-';
+                const address = cu.address || d.address || '-';
+                const flags = [];
+                if (r.hasCharge)
+                    flags.push('<span style="background:#fef3c7;color:#92400e;padding:4px 10px;border-radius:999px;font-weight:700;">⚠️ توجد شحنة على الكارت لم تُفرغ بالعداد</span>');
+                if (r.isNeedUpdate)
+                    flags.push('<span style="background:#fee2e2;color:#b91c1c;padding:4px 10px;border-radius:999px;font-weight:700;">🔄 الكارت يحتاج تحديث</span>');
+                if (r.isNeedUpgrade)
+                    flags.push('<span style="background:#ede9fe;color:#5b21b6;padding:4px 10px;border-radius:999px;font-weight:700;">⚡ الكارت يحتاج ترقية إلى G1</span>');
+                if (!flags.length)
+                    flags.push('<span style="background:#dcfce7;color:#166534;padding:4px 10px;border-radius:999px;font-weight:700;">✓ حالة الكارت سليمة وجاهز</span>');
+                if (resBox) {
+                    resBox.innerHTML = `
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">${flags.join('')}</div>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;">
+                                <div style="background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:12px;"><small style="color:#64748b;display:block;">اسم المشترك</small><strong style="font-size:1.02rem;">${custName}</strong></div>
+                                <div style="background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:12px;"><small style="color:#64748b;display:block;">كود المشترك</small><strong style="font-family:monospace;font-size:1.02rem;">${custCode}</strong></div>
+                                <div style="background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:12px;"><small style="color:#64748b;display:block;">رقم العداد</small><strong style="font-family:monospace;font-size:1.02rem;">${meterNo}</strong></div>
+                                <div style="background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:12px;"><small style="color:#64748b;display:block;">شركة العداد / الجيل</small><strong>${companyName} (${genType})</strong></div>
+                                <div style="background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:12px;"><small style="color:#64748b;display:block;">نوع الكارت</small><strong>${cardType}</strong></div>
+                                <div style="background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:12px;"><small style="color:#64748b;display:block;">تسلسل / عدد الشحنات</small><strong>${seqVal}</strong></div>
+                                <div style="background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:12px;"><small style="color:#64748b;display:block;">الرصيد المتبقي</small><strong>${remBal} ج.م</strong></div>
+                                <div style="background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:12px;"><small style="color:#64748b;display:block;">آخر شحنة / التاريخ</small><strong>${lastChg} ج.م (${lastDate})</strong></div>
+                                <div style="background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:12px;"><small style="color:#64748b;display:block;">القطاع / الإدارة</small><strong>${sectorName} / ${adminName}</strong></div>
+                                <div style="background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:12px;"><small style="color:#64748b;display:block;">العنوان</small><strong>${address}</strong></div>
+                            </div>`;
+                }
+                if (pBtn && hasButtonPermission('rcp_print_btn'))
+                    pBtn.style.display = '';
+                showToast(r.message || 'تمت قراءة كارت المشترك بنجاح', 'success');
             }
             else {
-                if (box)
-                    box.innerHTML = `<div style="padding:12px;background:#fef3c7;color:#92400e;border-radius:8px;font-weight:700;">${(r === null || r === void 0 ? void 0 : r.message) || 'لا توجد قراءات مسجلة'}</div>`;
+                lastRcpResult = null;
+                if (resBox)
+                    resBox.innerHTML = `<div style="color:#b91c1c;font-weight:700;padding:10px;">❌ ${(r === null || r === void 0 ? void 0 : r.message) || 'تعذرت قراءة الكارت — تأكد من وضع كارت مشترك في القارئ'}</div>`;
+                showToast((r === null || r === void 0 ? void 0 : r.message) || 'تعذرت قراءة الكارت', 'error');
             }
         });
-        return;
+        (_b = document.getElementById('btn-rcp-clear')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => {
+            lastRcpResult = null;
+            const resBox = document.getElementById('rcp-result-box');
+            const pBtn = document.getElementById('btn-rcp-print');
+            if (resBox)
+                resBox.innerHTML = 'في انتظار وضع كارت المشترك والضغط على زر القراءة...';
+            if (pBtn)
+                pBtn.style.display = 'none';
+        });
+        (_c = document.getElementById('btn-rcp-print')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
+            if (!lastRcpResult)
+                return;
+            const d = lastRcpResult.data || {};
+            const cu = lastRcpResult.customer || {};
+            const win = window.open('', '_blank', 'width=720,height=640');
+            if (!win)
+                return;
+            win.document.write(`<html dir="rtl" lang="ar"><head><title>بيانات كارت المشترك</title><style>body{font-family:Arial,sans-serif;padding:24px;}table{width:100%;border-collapse:collapse;margin-top:14px;}td,th{border:1px solid #cbd5e1;padding:10px;text-align:right;}</style></head><body>
+                    <h2>بيانات قراءة كارت المشترك</h2>
+                    <table>
+                        <tr><th>اسم المشترك</th><td>${cu.name || d.customerName || '-'}</td></tr>
+                        <tr><th>كود المشترك</th><td>${cu.code || d.code || d.customerCode || '-'}</td></tr>
+                        <tr><th>رقم العداد</th><td>${cu.meterNumber || d.meterNumber || '-'}</td></tr>
+                        <tr><th>شركة العداد / الجيل</th><td>${lastRcpResult.vendorName || '-'} (${lastRcpResult.generationType || '-'})</td></tr>
+                        <tr><th>نوع الكارت</th><td>${lastRcpResult.cardType || 'كارت مشترك'}</td></tr>
+                        <tr><th>تاريخ الطباعة</th><td>${new Date().toLocaleString('ar-EG')}</td></tr>
+                    </table>
+                    <script>window.onload=function(){window.print();}</script></body></html>`);
+            win.document.close();
+        });
     }
-    if (toolKey === 'update-card' || toolKey === 'upgrade-g1') {
-        const isG1 = toolKey === 'upgrade-g1';
-        if (titleEl)
-            titleEl.textContent = isG1 ? 'ترقية الكارت إلى G1 (/upgradecardtog1)' : 'تحديث الكارت (/updatecard)';
-        body.innerHTML = `
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-bottom:16px;">
-                    <div>
-                        <label style="font-weight:700; display:block; margin-bottom:4px;">شركة العداد المستهدفة</label>
-                        <select id="cth-meter-company" class="form-control"><option value="">تلقائي من الكارت...</option>${mcOpts}</select>
-                    </div>
-                    <div>
-                        <label style="font-weight:700; display:block; margin-bottom:4px;">نوع الكارت</label>
-                        <select id="cth-card-type" class="form-control">
-                            <option value="client">كارت مشترك (Client)</option>
-                            <option value="control">كارت تحكم (Control)</option>
-                            <option value="collection">كارت تجميع (Collection)</option>
-                        </select>
-                    </div>
-                </div>
-                <button type="button" id="btn-cth-exec-card-op" class="btn primary" style="background:${isG1 ? '#7c3aed' : '#16a34a'};border:none;padding:10px 26px;font-weight:700;">${isG1 ? '⚡ تنفيذ الترقية إلى G1 الآن' : '🔄 تنفيذ تحديث الكارت الآن'}</button>
-                <div id="cth-result-box" style="margin-top:16px;padding:14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">ضع الكارت في القارئ ثم اضغط زر التنفيذ.</div>
-            `;
-        (_c = document.getElementById('btn-cth-exec-card-op')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', async () => {
-            var _a, _b;
-            const mc = ((_a = document.getElementById('cth-meter-company')) === null || _a === void 0 ? void 0 : _a.value) || '';
-            const ct = ((_b = document.getElementById('cth-card-type')) === null || _b === void 0 ? void 0 : _b.value) || 'client';
-            const box = document.getElementById('cth-result-box');
+    if (printBtn && !lastRcpResult)
+        printBtn.style.display = 'none';
+    if (box && !lastRcpResult)
+        box.innerHTML = 'في انتظار وضع كارت المشترك والضغط على زر القراءة...';
+}
+let mriInitialized = false;
+let lastMriReads = [];
+async function renderMeterReadInquiryPage() {
+    var _a, _b, _c, _d;
+    const executeMeterReadSearch = async (queryVal) => {
+        var _a;
+        const sumBox = document.getElementById('mri-customer-summary');
+        const box = document.getElementById('mri-result-box');
+        const expBtn = document.getElementById('btn-mri-export');
+        if (box)
+            box.innerHTML = '<div style="color:#0369a1;font-weight:700;">⏳ جاري جلب قراءات العداد من المنظومة...</div>';
+        if (expBtn)
+            expBtn.style.display = 'none';
+        if (sumBox)
+            sumBox.style.display = 'none';
+        const r = await fetch('http://127.0.0.1:5002/api/cards/meter-read', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: queryVal })
+        }).then(res => res.json()).catch(() => null);
+        const cu = r === null || r === void 0 ? void 0 : r.customer;
+        if (cu && sumBox) {
+            sumBox.style.display = 'block';
+            sumBox.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:12px;">
+                    <div><strong>المشترك:</strong> ${cu.name || '-'}</div>
+                    <div><strong>الكود:</strong> <code>${cu.code || '-'}</code></div>
+                    <div><strong>رقم العداد:</strong> <code>${cu.meterNumber || '-'}</code></div>
+                    <div><strong>الشركة / القطاع:</strong> ${cu.meterCompanyName || '-'} ${cu.sectorName ? `/ ${cu.sectorName}` : ''}</div>
+                </div>`;
+        }
+        if ((_a = r === null || r === void 0 ? void 0 : r.reads) === null || _a === void 0 ? void 0 : _a.length) {
+            lastMriReads = r.reads;
+            const keys = Object.keys(r.reads[0]).slice(0, 10);
             if (box)
-                box.innerHTML = '⏳ جاري الكشف عن الكارت والتواصل مع القارئ والمنظومة...';
-            const ep = isG1 ? '/api/cards/upgrade-g1' : '/api/cards/update-card';
-            const r = await fetch('http://127.0.0.1:5002' + ep, {
+                box.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+                    <thead><tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;">${keys.map(k => `<th style="padding:10px;text-align:right;">${k}</th>`).join('')}</tr></thead>
+                    <tbody>${r.reads.map((row) => `<tr style="border-bottom:1px solid #e2e8f0;">${keys.map(k => { var _a; return `<td style="padding:10px;">${(_a = row[k]) !== null && _a !== void 0 ? _a : '-'}</td>`; }).join('')}</tr>`).join('')}</tbody>
+                </table>`;
+            if (expBtn && hasButtonPermission('mri_export_btn'))
+                expBtn.style.display = '';
+            showToast(r.message || 'تم جلب قراءات العداد', 'success');
+        }
+        else {
+            lastMriReads = [];
+            if (box)
+                box.innerHTML = `<div style="padding:14px;background:#fef3c7;color:#92400e;border-radius:8px;font-weight:700;">${(r === null || r === void 0 ? void 0 : r.message) || 'لا توجد قراءات مسجلة لهذا العداد'}</div>`;
+            showToast((r === null || r === void 0 ? void 0 : r.message) || 'لا توجد قراءات مسجلة', 'warning');
+        }
+    };
+    if (!mriInitialized) {
+        mriInitialized = true;
+        (_a = document.getElementById('btn-mri-search')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', async () => {
+            var _a;
+            if (!hasButtonPermission('mri_search_btn')) {
+                showToast('ليس لديك صلاحية البحث عن القراءات', 'error');
+                return;
+            }
+            const q = ((_a = document.getElementById('mri-query-input')) === null || _a === void 0 ? void 0 : _a.value.trim()) || '';
+            if (!q) {
+                showToast('أدخل كود المشترك أو رقم العداد، أو استخدم زر «قراءة من الكارت»', 'warning');
+                return;
+            }
+            await executeMeterReadSearch(q);
+        });
+        (_b = document.getElementById('btn-mri-read-card')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', async () => {
+            if (!hasButtonPermission('mri_read_card_btn')) {
+                showToast('ليس لديك صلاحية قراءة الكارت هنا', 'error');
+                return;
+            }
+            const inp = document.getElementById('mri-query-input');
+            if (inp)
+                inp.value = '';
+            await executeMeterReadSearch('');
+        });
+        (_c = document.getElementById('btn-mri-export')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
+            if (!lastMriReads.length)
+                return;
+            const ws = XLSX.utils.json_to_sheet(lastMriReads);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'MeterReads');
+            XLSX.writeFile(wb, `meter_reads_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        });
+        (_d = document.getElementById('btn-mri-clear')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', () => {
+            lastMriReads = [];
+            const inp = document.getElementById('mri-query-input');
+            const sumBox = document.getElementById('mri-customer-summary');
+            const box = document.getElementById('mri-result-box');
+            const expBtn = document.getElementById('btn-mri-export');
+            if (inp)
+                inp.value = '';
+            if (sumBox) {
+                sumBox.style.display = 'none';
+                sumBox.innerHTML = '';
+            }
+            if (expBtn)
+                expBtn.style.display = 'none';
+            if (box)
+                box.innerHTML = 'أدخل كود المشترك أو رقم العداد ثم اضغط «عرض قراءات العداد»، أو استخدم «قراءة من الكارت».';
+        });
+    }
+}
+let ucpInitialized = false;
+async function renderUpdateCardPage() {
+    var _a, _b, _c;
+    await ensureMahLookups();
+    const mcSel = document.getElementById('ucp-meter-company');
+    if (mcSel) {
+        const cur = mcSel.value;
+        mcSel.innerHTML = '<option value="">تلقائي من الكارت...</option>' +
+            (currentMahLookups.meterCompanies || []).map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
+        if (cur)
+            mcSel.value = cur;
+    }
+    if (!ucpInitialized) {
+        ucpInitialized = true;
+        (_a = document.getElementById('btn-ucp-detect')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', async () => {
+            if (!hasButtonPermission('ucp_detect_btn')) {
+                showToast('ليس لديك صلاحية فحص الكارت', 'error');
+                return;
+            }
+            const dBox = document.getElementById('ucp-detect-box');
+            if (dBox)
+                dBox.innerHTML = '<div style="padding:12px;background:#f1f5f9;border-radius:8px;font-weight:700;">⏳ جاري فحص الكارت على القارئ...</div>';
+            const r = await fetch('http://127.0.0.1:5002/api/cards/detect', { method: 'POST' }).then(res => res.json()).catch(() => null);
+            if (r && r.success) {
+                const mc = document.getElementById('ucp-meter-company');
+                const ct = document.getElementById('ucp-card-type');
+                if (mc && r.vendorId)
+                    mc.value = String(r.vendorId);
+                if (ct && r.cardType && ct.querySelector(`option[value="${r.cardType}"]`))
+                    ct.value = r.cardType;
+                if (dBox)
+                    dBox.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px;">
+                        <div><strong>نوع الكارت:</strong> ${r.cardType || '-'}</div>
+                        <div><strong>شركة العداد:</strong> ${r.vendorName || r.vendorId || '-'}</div>
+                        <div><strong>المشترك / العداد:</strong> ${r.customerName || '-'} (${r.meterNumber || r.customerCode || '-'})</div>
+                        <div><strong>حالة التحديث:</strong> ${r.isNeedUpdate ? '🔄 يحتاج تحديث' : '✓ جاهز للتحديث'}</div>
+                    </div>`;
+                showToast('تم فحص الكارت بنجاح', 'success');
+            }
+            else {
+                if (dBox)
+                    dBox.innerHTML = `<div style="padding:12px;background:#fee2e2;color:#b91c1c;border-radius:8px;font-weight:700;">❌ ${(r === null || r === void 0 ? void 0 : r.message) || 'تعذر اكتشاف الكارت في القارئ'}</div>`;
+                showToast((r === null || r === void 0 ? void 0 : r.message) || 'تعذر اكتشاف الكارت', 'error');
+            }
+        });
+        (_b = document.getElementById('btn-ucp-execute')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', async () => {
+            var _a, _b, _c;
+            if (!hasButtonPermission('ucp_execute_btn')) {
+                showToast('ليس لديك صلاحية تنفيذ تحديث الكارت', 'error');
+                return;
+            }
+            const mc = ((_a = document.getElementById('ucp-meter-company')) === null || _a === void 0 ? void 0 : _a.value) || '';
+            const ct = ((_b = document.getElementById('ucp-card-type')) === null || _b === void 0 ? void 0 : _b.value) || 'client';
+            const inactive = Boolean((_c = document.getElementById('ucp-inactive-cb')) === null || _c === void 0 ? void 0 : _c.checked);
+            const box = document.getElementById('ucp-result-box');
+            if (box)
+                box.innerHTML = '⏳ جاري الكشف عن الكارت وتنفيذ التحديث مع القارئ والمنظومة...';
+            const r = await fetch('http://127.0.0.1:5002/api/cards/update-card', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ meterCompanyId: mc ? Number(mc) : null, cardType: ct, isNotActiveCard: inactive })
+            }).then(res => res.json()).catch(() => null);
+            showToast((r === null || r === void 0 ? void 0 : r.message) || 'تمت المحاولة', (r === null || r === void 0 ? void 0 : r.success) ? 'success' : 'error');
+            if (box)
+                box.innerHTML = `<div style="font-weight:700;color:${(r === null || r === void 0 ? void 0 : r.success) ? '#166534' : '#b91c1c'};">${(r === null || r === void 0 ? void 0 : r.message) || 'تعذر تنفيذ تحديث الكارت'}</div>`;
+        });
+        (_c = document.getElementById('btn-ucp-clear')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
+            const mc = document.getElementById('ucp-meter-company');
+            const ct = document.getElementById('ucp-card-type');
+            const cb = document.getElementById('ucp-inactive-cb');
+            const dBox = document.getElementById('ucp-detect-box');
+            const rBox = document.getElementById('ucp-result-box');
+            if (mc)
+                mc.value = '';
+            if (ct)
+                ct.value = 'client';
+            if (cb)
+                cb.checked = false;
+            if (dBox)
+                dBox.innerHTML = '';
+            if (rBox)
+                rBox.innerHTML = 'ضع الكارت في القارئ ثم اضغط «فحص بيانات الكارت أولاً» أو «تنفيذ تحديث الكارت الآن».';
+        });
+    }
+}
+let ug1Initialized = false;
+async function renderUpgradeCardG1Page() {
+    var _a, _b, _c;
+    await ensureMahLookups();
+    const mcSel = document.getElementById('ug1-meter-company');
+    if (mcSel) {
+        const cur = mcSel.value;
+        mcSel.innerHTML = '<option value="">تلقائي حسب الشريحة...</option>' +
+            (currentMahLookups.meterCompanies || []).map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
+        if (cur)
+            mcSel.value = cur;
+    }
+    if (!ug1Initialized) {
+        ug1Initialized = true;
+        (_a = document.getElementById('btn-ug1-detect')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', async () => {
+            if (!hasButtonPermission('ug1_detect_btn')) {
+                showToast('ليس لديك صلاحية فحص جيل الكارت', 'error');
+                return;
+            }
+            const dBox = document.getElementById('ug1-detect-box');
+            if (dBox)
+                dBox.innerHTML = '<div style="padding:12px;background:#f5f3ff;border-radius:8px;font-weight:700;">⏳ جاري فحص جيل الشريحة على القارئ...</div>';
+            const r = await fetch('http://127.0.0.1:5002/api/cards/detect', { method: 'POST' }).then(res => res.json()).catch(() => null);
+            if (r && r.success) {
+                const mc = document.getElementById('ug1-meter-company');
+                const ct = document.getElementById('ug1-card-type');
+                if (mc && r.vendorId)
+                    mc.value = String(r.vendorId);
+                if (ct && r.cardType && ct.querySelector(`option[value="${r.cardType}"]`))
+                    ct.value = r.cardType;
+                if (dBox)
+                    dBox.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:#faf5ff;border:1px solid #ddd6fe;border-radius:10px;padding:12px;">
+                        <div><strong>الجيل الحالي للكارت:</strong> <code>${String(r.generationType || '-').toUpperCase()}</code></div>
+                        <div><strong>شركة العداد:</strong> ${r.vendorName || r.vendorId || '-'}</div>
+                        <div><strong>نوع الكارت:</strong> ${r.cardType || '-'}</div>
+                        <div><strong>أهلية الترقية:</strong> ${r.isNeedUpgrade ? '⚡ يحتاج ترقية إلى G1' : (String(r.generationType).toLowerCase() === 'g1' ? '✓ الكارت على الجيل G1 بالفعل' : '⚡ جاهز للترقية')}</div>
+                    </div>`;
+                showToast('تم فحص جيل الكارت بنجاح', 'success');
+            }
+            else {
+                if (dBox)
+                    dBox.innerHTML = `<div style="padding:12px;background:#fee2e2;color:#b91c1c;border-radius:8px;font-weight:700;">❌ ${(r === null || r === void 0 ? void 0 : r.message) || 'تعذر قراءة الكارت من القارئ'}</div>`;
+                showToast((r === null || r === void 0 ? void 0 : r.message) || 'تعذر قراءة الكارت', 'error');
+            }
+        });
+        (_b = document.getElementById('btn-ug1-execute')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', async () => {
+            var _a, _b;
+            if (!hasButtonPermission('ug1_execute_btn')) {
+                showToast('ليس لديك صلاحية ترقية الكارت إلى G1', 'error');
+                return;
+            }
+            const confirmCb = document.getElementById('ug1-confirm-cb');
+            if (confirmCb && !confirmCb.checked) {
+                showToast('يرجى تحديد خانة تأكيد الترقية إلى الجيل الأول (G1) أولاً', 'warning');
+                return;
+            }
+            const mc = ((_a = document.getElementById('ug1-meter-company')) === null || _a === void 0 ? void 0 : _a.value) || '';
+            const ct = ((_b = document.getElementById('ug1-card-type')) === null || _b === void 0 ? void 0 : _b.value) || 'client';
+            const box = document.getElementById('ug1-result-box');
+            if (box)
+                box.innerHTML = '⏳ جاري ترقية الشريحة إلى الجيل الأول (G1)...';
+            const r = await fetch('http://127.0.0.1:5002/api/cards/upgrade-g1', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ meterCompanyId: mc ? Number(mc) : null, cardType: ct })
             }).then(res => res.json()).catch(() => null);
             showToast((r === null || r === void 0 ? void 0 : r.message) || 'تمت المحاولة', (r === null || r === void 0 ? void 0 : r.success) ? 'success' : 'error');
             if (box)
-                box.innerHTML = `<div style="font-weight:700;color:${(r === null || r === void 0 ? void 0 : r.success) ? '#166534' : '#b91c1c'};">${(r === null || r === void 0 ? void 0 : r.message) || 'تعذر التنفيذ'}</div>`;
+                box.innerHTML = `<div style="font-weight:700;color:${(r === null || r === void 0 ? void 0 : r.success) ? '#166534' : '#b91c1c'};">${(r === null || r === void 0 ? void 0 : r.message) || 'تعذرت ترقية الكارت إلى G1'}</div>`;
         });
-        return;
+        (_c = document.getElementById('btn-ug1-clear')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
+            const mc = document.getElementById('ug1-meter-company');
+            const ct = document.getElementById('ug1-card-type');
+            const dBox = document.getElementById('ug1-detect-box');
+            const rBox = document.getElementById('ug1-result-box');
+            if (mc)
+                mc.value = '';
+            if (ct)
+                ct.value = 'client';
+            if (dBox)
+                dBox.innerHTML = '';
+            if (rBox)
+                rBox.innerHTML = 'ضع الكارت في القارئ ثم افحص جيله الحالي أو اضغط «تنفيذ الترقية إلى G1 الآن».';
+        });
     }
-    if (toolKey === 'reconciliation') {
-        if (titleEl)
-            titleEl.textContent = 'تسوية الشحنات الخارجية (/reconciliation)';
-        body.innerHTML = `
-                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:14px;">
-                    <div><label style="font-weight:700;">من تاريخ</label><input type="date" id="rec-from" class="form-control"></div>
-                    <div><label style="font-weight:700;">إلى تاريخ</label><input type="date" id="rec-to" class="form-control"></div>
-                    <div><label style="font-weight:700;">ملف التسوية (Excel)</label><input type="file" id="rec-file" class="form-control" accept=".xlsx,.xls,.csv"></div>
-                </div>
-                <button type="button" id="btn-rec-submit" class="btn primary" style="background:#0284c7;border:none;font-weight:700;">📑 تنفيذ التسوية مع المنظومة الموحدة</button>
-                <div id="cth-result-box" style="margin-top:14px;"></div>
-            `;
-        (_d = document.getElementById('btn-rec-submit')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', async () => {
+}
+let recInitialized = false;
+async function renderExternalReconciliationPage() {
+    var _a, _b, _c;
+    if (!recInitialized) {
+        recInitialized = true;
+        (_a = document.getElementById('btn-rec-download-tpl')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => {
+            if (!hasButtonPermission('rec_download_tpl_btn')) {
+                showToast('ليس لديك صلاحية تنزيل القالب', 'error');
+                return;
+            }
+            const ws = XLSX.utils.json_to_sheet([{ customerCode: '', meterNumber: '', amount: '', transactionDate: '', receiptNo: '' }]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Reconciliation');
+            XLSX.writeFile(wb, `template_reconciliation_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        });
+        (_b = document.getElementById('btn-rec-submit')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', async () => {
             var _a, _b, _c;
+            if (!hasButtonPermission('rec_submit_btn')) {
+                showToast('ليس لديك صلاحية تنفيذ التسوية', 'error');
+                return;
+            }
             const fileInp = document.getElementById('rec-file');
             const f = (_a = fileInp === null || fileInp === void 0 ? void 0 : fileInp.files) === null || _a === void 0 ? void 0 : _a[0];
             if (!f) {
@@ -45742,16 +46058,52 @@ async function renderCardToolsHubSection(toolKey = 'read-customer-card') {
             const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
             const fromDate = ((_b = document.getElementById('rec-from')) === null || _b === void 0 ? void 0 : _b.value) || '';
             const toDate = ((_c = document.getElementById('rec-to')) === null || _c === void 0 ? void 0 : _c.value) || '';
+            const box = document.getElementById('rec-result-box');
+            if (box)
+                box.innerHTML = '⏳ جاري رفع ملف التسوية ومطابقته مع المنظومة...';
             const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/bulk-import', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ targetKey: 'reconciliation', fromDate, toDate, rows })
             }).then(res => res.json()).catch(() => null);
-            const box = document.getElementById('cth-result-box');
             showToast((r === null || r === void 0 ? void 0 : r.message) || 'تمت التسوية', (r === null || r === void 0 ? void 0 : r.success) ? 'success' : 'error');
             if (box)
-                box.innerHTML = `<div style="padding:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;font-weight:700;color:#166534;">${(r === null || r === void 0 ? void 0 : r.message) || 'تم تسجيل التسوية'} (${rows.length} سجل)</div>`;
+                box.innerHTML = `<div style="padding:12px;background:${(r === null || r === void 0 ? void 0 : r.success) ? '#f0fdf4' : '#fee2e2'};border:1px solid ${(r === null || r === void 0 ? void 0 : r.success) ? '#bbf7d0' : '#fecaca'};border-radius:8px;font-weight:700;color:${(r === null || r === void 0 ? void 0 : r.success) ? '#166534' : '#991b1b'};">${(r === null || r === void 0 ? void 0 : r.message) || 'تم تسجيل التسوية'} (${rows.length} سجل)</div>`;
+        });
+        (_c = document.getElementById('btn-rec-clear')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
+            const from = document.getElementById('rec-from');
+            const to = document.getElementById('rec-to');
+            const f = document.getElementById('rec-file');
+            const box = document.getElementById('rec-result-box');
+            if (from)
+                from.value = '';
+            if (to)
+                to.value = '';
+            if (f)
+                f.value = '';
+            if (box)
+                box.innerHTML = 'اختر الفترة الزمنية وأرفق ملف التسوية ثم اضغط «تنزيل قالب التسوية» أو «تنفيذ التسوية مع المنظومة».';
         });
     }
+}
+async function renderCardToolsHubSection(toolKey = 'read-customer-card') {
+    const map = {
+        'read-customer-card': 'read-customer-card-page',
+        'meter-read': 'meter-read-inquiry-page',
+        'update-card': 'update-card-page',
+        'upgrade-g1': 'upgrade-card-g1-page',
+        'reconciliation': 'external-reconciliation-page'
+    };
+    const target = map[toolKey] || 'read-customer-card-page';
+    if (target === 'read-customer-card-page')
+        await renderReadCustomerCardPage();
+    else if (target === 'meter-read-inquiry-page')
+        await renderMeterReadInquiryPage();
+    else if (target === 'update-card-page')
+        await renderUpdateCardPage();
+    else if (target === 'upgrade-card-g1-page')
+        await renderUpgradeCardG1Page();
+    else if (target === 'external-reconciliation-page')
+        await renderExternalReconciliationPage();
 }
 /**
 
@@ -46080,6 +46432,21 @@ function handleNavigation(event) {
         }
         else if (targetId === 'meedco-admin-hub') {
             renderMeedcoAdminHubSection(adminModule);
+        }
+        else if (targetId === 'read-customer-card-page') {
+            renderReadCustomerCardPage();
+        }
+        else if (targetId === 'meter-read-inquiry-page') {
+            renderMeterReadInquiryPage();
+        }
+        else if (targetId === 'update-card-page') {
+            renderUpdateCardPage();
+        }
+        else if (targetId === 'upgrade-card-g1-page') {
+            renderUpgradeCardG1Page();
+        }
+        else if (targetId === 'external-reconciliation-page') {
+            renderExternalReconciliationPage();
         }
         else if (targetId === 'card-tools-hub') {
             renderCardToolsHubSection(cardTool || 'read-customer-card');
