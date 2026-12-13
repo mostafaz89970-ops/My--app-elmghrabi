@@ -4810,6 +4810,19 @@ body.dark-mode #peak-rule-form-wrap select {
     border-radius: 10px;
 }
 
+#perm-role-unified-search {
+    width: 340px;
+    max-width: 100%;
+    flex: 0 1 340px;
+    height: 50px;
+    min-height: 50px;
+    padding: 10px 14px;
+    font-size: 0.96rem;
+    border-radius: 10px;
+    border: 1.5px solid #cbd5e1;
+    box-sizing: border-box;
+}
+
 .perm-filter-pills {
     display: flex;
     gap: 6px;

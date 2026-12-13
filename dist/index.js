@@ -20438,9 +20438,9 @@ const renderPermissionsSection = () => {
             </div>
 
             <div class="perm-toolbar">
-                <input type="text" id="perm-role-unified-search" class="form-control" value="${permRoleUnifiedQuery.replace(/"/g, '&quot;')}" placeholder="🔍 ابحث باسم أي قسم أو صفحة أو بطاقة أو زر أو تقرير..." style="flex:1; min-width:260px;">
-                <button type="button" id="btn-perm-expand-all" class="btn secondary" style="height:42px; white-space:nowrap;">📂 فتح كل الأقسام</button>
-                <button type="button" id="btn-perm-collapse-all" class="btn secondary" style="height:42px; white-space:nowrap;">📁 طي كل الأقسام</button>
+                <input type="text" id="perm-role-unified-search" class="form-control" value="${permRoleUnifiedQuery.replace(/"/g, '&quot;')}" placeholder="🔍 ابحث باسم أي قسم أو صفحة أو بطاقة أو زر أو تقرير...">
+                <button type="button" id="btn-perm-expand-all" class="btn secondary" style="height:46px; white-space:nowrap;">📂 فتح كل الأقسام</button>
+                <button type="button" id="btn-perm-collapse-all" class="btn secondary" style="height:46px; white-space:nowrap;">📁 طي كل الأقسام</button>
             </div>
 
             <div class="perm-filter-pills" id="perm-role-type-pills">
