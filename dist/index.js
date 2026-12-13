@@ -272,7 +272,10 @@ let state = {
             'cleaning_fee_exceptions': { name: 'إدارة استثناءات رسوم النظافة', roles: ['admin', 'supervisor'] },
             'peak_debt_settings': { name: 'إدارة إعدادات دين فرق الذروة', roles: ['admin', 'supervisor'] },
             'view_technicians': { name: 'عرض وإدارة الفنيين والموظفين', roles: ['admin', 'supervisor'] },
-            'view_help_section': { name: 'عرض قسم المساعدة', roles: ['admin', 'supervisor', 'user'] },
+            'view_help_section': { name: 'المساعدة: إظهار قسم "المساعدة" في القائمة الجانبية', roles: ['admin', 'supervisor', 'user'] },
+            'view_help_error_codes': { name: 'المساعدة: صفحة "اكواد الخطأ"', roles: ['admin', 'supervisor', 'user'] },
+            'view_help_meter_pages': { name: 'المساعدة: صفحة "صفحات العدادات"', roles: ['admin', 'supervisor', 'user'] },
+            'view_help_contact_admin': { name: 'المساعدة: صفحة "اتصل بمدير النظام"', roles: ['admin', 'supervisor', 'user'] },
             'view_developer_info': { name: 'عرض صفحة المطور في القائمة الجانبية', roles: ['admin'] },
             'view_excel_import': { name: 'استيراد ملفات اكسل', roles: ['admin', 'supervisor'] },
             'read_customer_card_page': { name: 'صفحة قراءة كارت المشترك المستقلة', roles: ['admin', 'supervisor', 'user'] },
@@ -2078,7 +2081,7 @@ const logActivity = (action, details, changeSummary, overrideUser) => {
     state.activityLog.unshift(newLogEntry);
 };
 function ensureDefaultPermissions(settings) {
-    var _a;
+    var _a, _b;
     if (!settings || typeof settings !== 'object')
         return;
     const def = state.settings;
@@ -2108,13 +2111,16 @@ function ensureDefaultPermissions(settings) {
             settings.buttonPermissions[key].name = val.name;
         }
     }
+    if ((_a = settings.permissions) === null || _a === void 0 ? void 0 : _a['view_help_section']) {
+        settings.permissions['view_help_section'].name = def.permissions['view_help_section'].name;
+    }
     if (needsGearEnableAll) {
         try {
             localStorage.setItem(gearAllFlag, '1');
         }
         catch (_) { }
     }
-    (_a = settings.buttonPermissions) === null || _a === void 0 ? true : delete _a.cm_gear_menu_btn;
+    (_b = settings.buttonPermissions) === null || _b === void 0 ? true : delete _b.cm_gear_menu_btn;
     if (!settings.reportPermissions)
         settings.reportPermissions = {};
     for (const [key, val] of Object.entries(def.reportPermissions)) {
@@ -2937,7 +2943,10 @@ const updateUI = () => {
                 const catPerm = catEl.dataset.permission || '';
                 const explicitlyDeniedCat = !!(catPerm && !isSystemAdmin(liveCurUser) && Array.isArray(liveCurUser === null || liveCurUser === void 0 ? void 0 : liveCurUser.deniedPermissions) && liveCurUser.deniedPermissions.includes(catPerm));
                 const navLinks = Array.from(catEl.querySelectorAll('.nav-link'));
-                if (navLinks.length > 0) {
+                if (catPerm === 'view_help_section') {
+                    catEl.style.display = hasPermission('view_help_section') ? '' : 'none';
+                }
+                else if (navLinks.length > 0) {
                     const hasVisible = navLinks.some(l => l.style.display !== 'none');
                     if (!hasVisible || explicitlyDeniedCat) {
                         catEl.style.display = 'none';
@@ -19677,13 +19686,12 @@ const UNIFIED_PERMISSION_SECTIONS = [
     },
     {
         id: 'sec-system-admin',
-        title: '16. الإدارة والسوبر أدمن والمساعدة',
+        title: '16. الإدارة والسوبر أدمن',
         icon: '🛠️',
         permissions: [
             'manage_users', 'manage_settings', 'view_activity_log', 'manage_general_pages',
             'manage_admin_settings', 'manage_charge_settings', 'manage_exceptional_privileges',
-            'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content',
-            'view_help_section'
+            'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content'
         ],
         dashboardPermissions: ['show_panel_admin', 'show_users_card', 'show_permissions_card', 'show_activity_log_card'],
         buttonPermissions: [
@@ -19694,8 +19702,16 @@ const UNIFIED_PERMISSION_SECTIONS = [
         ]
     },
     {
+        id: 'sec-help',
+        title: '17. قسم المساعدة (القائمة الجانبية وصفحاته)',
+        icon: '❓',
+        permissions: [
+            'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin'
+        ]
+    },
+    {
         id: 'sec-developer',
-        title: '17. صفحة المطور (مستقلة)',
+        title: '18. صفحة المطور (مستقلة)',
         icon: '👨‍💻',
         permissions: ['view_developer_info']
     }
@@ -20074,6 +20090,10 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'permissions', key: 'manage_public_admin_stop_charge' },
     { cat: 'permissions', key: 'view_user_manual_config' },
     { cat: 'permissions', key: 'manage_visual_content' },
+    { cat: 'permissions', key: 'view_help_section' },
+    { cat: 'permissions', key: 'view_help_error_codes' },
+    { cat: 'permissions', key: 'view_help_meter_pages' },
+    { cat: 'permissions', key: 'view_help_contact_admin' },
     { cat: 'buttonPermissions', key: 'mah_add_btn' },
     { cat: 'buttonPermissions', key: 'mah_edit_btn' },
     { cat: 'buttonPermissions', key: 'mah_delete_btn' },
@@ -45161,8 +45181,8 @@ const renderContactAdmin = () => {
 };
 const setupHelpSection = () => {
     // Inject Sidebar Item
-    const sidebarNav = document.querySelector('.sidebar-nav');
-    if (sidebarNav && !document.getElementById('help-category')) {
+    const sidebarNavUl = document.querySelector('.sidebar-nav > ul') || document.querySelector('.sidebar-nav');
+    if (sidebarNavUl && !document.getElementById('help-category')) {
         const helpLi = document.createElement('li');
         helpLi.className = 'nav-category';
         helpLi.id = 'help-category';
@@ -45191,18 +45211,18 @@ const setupHelpSection = () => {
 
                 <ul class="nav-sub">
 
-                    <li><a href="#" class="nav-link" data-target="help-error-codes"><span>اكواد الخطأ</span></a></li>
+                    <li><a href="#" class="nav-link" data-target="help-error-codes" data-permission="view_help_error_codes"><span>اكواد الخطأ</span></a></li>
 
-                    <li><a href="#" class="nav-link" data-target="help-meter-pages"><span>صفحات العدادات</span></a></li>
+                    <li><a href="#" class="nav-link" data-target="help-meter-pages" data-permission="view_help_meter_pages"><span>صفحات العدادات</span></a></li>
 
-                    <li><a href="#" class="nav-link" data-target="help-contact-admin"><span>اتصل بمدير النظام</span></a></li>
+                    <li><a href="#" class="nav-link" data-target="help-contact-admin" data-permission="view_help_contact_admin"><span>اتصل بمدير النظام</span></a></li>
 
                 </ul>
 
             </details>
 
         `;
-        sidebarNav.appendChild(helpLi);
+        sidebarNavUl.appendChild(helpLi);
         // Add click listeners to new links
         helpLi.querySelectorAll('.nav-link').forEach(link => {
             link.addEventListener('click', handleNavigation);
@@ -47422,9 +47442,16 @@ function handleNavigation(event) {
         'advanced-control-card': 'advanced_control_card',
         'tech-collect-card': 'tech_collect_card',
         'tech-collect-card-details': 'tech_collect_card_details',
-        'developer-info': 'view_developer_info'
+        'developer-info': 'view_developer_info',
+        'help-error-codes': 'view_help_error_codes',
+        'help-meter-pages': 'view_help_meter_pages',
+        'help-contact-admin': 'view_help_contact_admin'
     };
     const requiredPermission = (targetLink.dataset.permission || sectionPermissionMap[targetId]);
+    if ((targetId === 'help-error-codes' || targetId === 'help-meter-pages' || targetId === 'help-contact-admin') && !hasPermission('view_help_section')) {
+        showToast('قسم المساعدة مغلق لهذا المستخدم.', 'error');
+        return;
+    }
     if (requiredPermission && !hasPermission(requiredPermission)) {
         showToast('ليس لديك صلاحية للوصول إلى هذا القسم.', 'error');
         return;

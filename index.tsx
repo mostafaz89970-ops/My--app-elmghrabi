@@ -896,7 +896,10 @@ let state = {
 
             'view_technicians': { name: 'عرض وإدارة الفنيين والموظفين', roles: ['admin', 'supervisor'] },
 
-            'view_help_section': { name: 'عرض قسم المساعدة', roles: ['admin', 'supervisor', 'user'] },
+            'view_help_section': { name: 'المساعدة: إظهار قسم "المساعدة" في القائمة الجانبية', roles: ['admin', 'supervisor', 'user'] },
+            'view_help_error_codes': { name: 'المساعدة: صفحة "اكواد الخطأ"', roles: ['admin', 'supervisor', 'user'] },
+            'view_help_meter_pages': { name: 'المساعدة: صفحة "صفحات العدادات"', roles: ['admin', 'supervisor', 'user'] },
+            'view_help_contact_admin': { name: 'المساعدة: صفحة "اتصل بمدير النظام"', roles: ['admin', 'supervisor', 'user'] },
 
             'view_developer_info': { name: 'عرض صفحة المطور في القائمة الجانبية', roles: ['admin'] },
 
@@ -4039,6 +4042,10 @@ function ensureDefaultPermissions(settings: any) {
 
     }
 
+    if (settings.permissions?.['view_help_section']) {
+        settings.permissions['view_help_section'].name = def.permissions['view_help_section'].name;
+    }
+
     if (needsGearEnableAll) {
         try { localStorage.setItem(gearAllFlag, '1'); } catch (_) {}
     }
@@ -5246,7 +5253,9 @@ const updateUI = () => {
                 const explicitlyDeniedCat = !!(catPerm && !isSystemAdmin(liveCurUser) && Array.isArray(liveCurUser?.deniedPermissions) && liveCurUser.deniedPermissions.includes(catPerm));
                 const navLinks = Array.from(catEl.querySelectorAll<HTMLElement>('.nav-link'));
 
-                if (navLinks.length > 0) {
+                if (catPerm === 'view_help_section') {
+                    catEl.style.display = hasPermission('view_help_section') ? '' : 'none';
+                } else if (navLinks.length > 0) {
 
                     const hasVisible = navLinks.some(l => l.style.display !== 'none');
 
@@ -30597,13 +30606,12 @@ const handlePrintJudicialControlDetails = () => {
         },
         {
             id: 'sec-system-admin',
-            title: '16. الإدارة والسوبر أدمن والمساعدة',
+            title: '16. الإدارة والسوبر أدمن',
             icon: '🛠️',
             permissions: [
                 'manage_users', 'manage_settings', 'view_activity_log', 'manage_general_pages',
                 'manage_admin_settings', 'manage_charge_settings', 'manage_exceptional_privileges',
-                'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content',
-                'view_help_section'
+                'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content'
             ],
             dashboardPermissions: ['show_panel_admin', 'show_users_card', 'show_permissions_card', 'show_activity_log_card'],
             buttonPermissions: [
@@ -30614,8 +30622,16 @@ const handlePrintJudicialControlDetails = () => {
             ]
         },
         {
+            id: 'sec-help',
+            title: '17. قسم المساعدة (القائمة الجانبية وصفحاته)',
+            icon: '❓',
+            permissions: [
+                'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin'
+            ]
+        },
+        {
             id: 'sec-developer',
-            title: '17. صفحة المطور (مستقلة)',
+            title: '18. صفحة المطور (مستقلة)',
             icon: '👨‍💻',
             permissions: ['view_developer_info']
         }
@@ -31002,6 +31018,10 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'permissions', key: 'manage_public_admin_stop_charge' },
         { cat: 'permissions', key: 'view_user_manual_config' },
         { cat: 'permissions', key: 'manage_visual_content' },
+        { cat: 'permissions', key: 'view_help_section' },
+        { cat: 'permissions', key: 'view_help_error_codes' },
+        { cat: 'permissions', key: 'view_help_meter_pages' },
+        { cat: 'permissions', key: 'view_help_contact_admin' },
         { cat: 'buttonPermissions', key: 'mah_add_btn' },
         { cat: 'buttonPermissions', key: 'mah_edit_btn' },
         { cat: 'buttonPermissions', key: 'mah_delete_btn' },
@@ -67241,9 +67261,9 @@ const setupOrgHierarchyEvents = () => {
 
         // Inject Sidebar Item
 
-        const sidebarNav = document.querySelector('.sidebar-nav');
+        const sidebarNavUl = document.querySelector('.sidebar-nav > ul') || document.querySelector('.sidebar-nav');
 
-        if (sidebarNav && !document.getElementById('help-category')) {
+        if (sidebarNavUl && !document.getElementById('help-category')) {
 
             const helpLi = document.createElement('li');
 
@@ -67277,11 +67297,11 @@ const setupOrgHierarchyEvents = () => {
 
                 <ul class="nav-sub">
 
-                    <li><a href="#" class="nav-link" data-target="help-error-codes"><span>اكواد الخطأ</span></a></li>
+                    <li><a href="#" class="nav-link" data-target="help-error-codes" data-permission="view_help_error_codes"><span>اكواد الخطأ</span></a></li>
 
-                    <li><a href="#" class="nav-link" data-target="help-meter-pages"><span>صفحات العدادات</span></a></li>
+                    <li><a href="#" class="nav-link" data-target="help-meter-pages" data-permission="view_help_meter_pages"><span>صفحات العدادات</span></a></li>
 
-                    <li><a href="#" class="nav-link" data-target="help-contact-admin"><span>اتصل بمدير النظام</span></a></li>
+                    <li><a href="#" class="nav-link" data-target="help-contact-admin" data-permission="view_help_contact_admin"><span>اتصل بمدير النظام</span></a></li>
 
                 </ul>
 
@@ -67289,7 +67309,7 @@ const setupOrgHierarchyEvents = () => {
 
         `;
 
-            sidebarNav.appendChild(helpLi);
+            sidebarNavUl.appendChild(helpLi);
 
 
 
@@ -70590,10 +70610,18 @@ const setupOrgHierarchyEvents = () => {
             'advanced-control-card': 'advanced_control_card',
             'tech-collect-card': 'tech_collect_card',
             'tech-collect-card-details': 'tech_collect_card_details',
-            'developer-info': 'view_developer_info'
+            'developer-info': 'view_developer_info',
+            'help-error-codes': 'view_help_error_codes',
+            'help-meter-pages': 'view_help_meter_pages',
+            'help-contact-admin': 'view_help_contact_admin'
         };
 
         const requiredPermission = ((targetLink as HTMLElement).dataset.permission || sectionPermissionMap[targetId]) as any;
+
+        if ((targetId === 'help-error-codes' || targetId === 'help-meter-pages' || targetId === 'help-contact-admin') && !hasPermission('view_help_section')) {
+            showToast('قسم المساعدة مغلق لهذا المستخدم.', 'error');
+            return;
+        }
 
         if (requiredPermission && !hasPermission(requiredPermission)) {
 
