@@ -48738,13 +48738,9 @@ const openDebtPayoffModal = (debtId: string) => {
 
         document.getElementById('btn-meedco-back')?.addEventListener('click', () => {
 
-            const chargingNav = document.querySelector('.sidebar-nav .nav-link[data-target="charging-card"]') as HTMLElement | null;
+            currentSelectedDebtCustomer = null;
 
-            if (chargingNav) {
-
-                chargingNav.click();
-
-            }
+            handleGoBack();
 
         });
 

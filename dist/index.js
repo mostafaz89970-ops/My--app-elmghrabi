@@ -33701,10 +33701,8 @@ const initDebtsManagementListeners = () => {
     });
     // Back Button
     (_j = document.getElementById('btn-meedco-back')) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
-        const chargingNav = document.querySelector('.sidebar-nav .nav-link[data-target="charging-card"]');
-        if (chargingNav) {
-            chargingNav.click();
-        }
+        currentSelectedDebtCustomer = null;
+        handleGoBack();
     });
     // Cash Payment Modal Listeners
     initCashPaymentModalListeners();
