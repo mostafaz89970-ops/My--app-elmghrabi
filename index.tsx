@@ -1385,6 +1385,8 @@ let state = {
             'mm_search_btn': { name: 'حركات عداد: زر "بحث"', roles: ['admin', 'supervisor', 'user', 'reports'] },
             'mm_clear_btn': { name: 'حركات عداد: زر "تفريغ"', roles: ['admin', 'supervisor', 'user', 'reports'] },
             'mm_print_btn': { name: 'حركات عداد: زر "طباعة التقرير"', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'mm_actions_col_access': { name: 'حركات عداد: إظهار عامود الإجراءات بالكامل', roles: ['admin', 'supervisor', 'user'] },
+            'mm_cancel_charge_btn': { name: 'حركات عداد: زر "إلغاء الشحنة" في عامود الإجراءات', roles: ['admin', 'supervisor'] },
             'astat_search_btn': { name: 'كشف حساب مشترك: زر "بحث"', roles: ['admin', 'supervisor', 'user', 'reports'] },
             'astat_clear_btn': { name: 'كشف حساب مشترك: زر "تفريغ"', roles: ['admin', 'supervisor', 'user', 'reports'] },
             'astat_print_btn': { name: 'كشف حساب مشترك: زر "طباعة كشف الحساب"', roles: ['admin', 'supervisor', 'user', 'reports'] },
@@ -4701,7 +4703,7 @@ const showToast = (message: string, type: 'success' | 'error' | 'warning' | 'inf
 
  */
 
-const setPageTitle = (title: string) => {
+const setPageTitle = (title: string, tabTitle?: string) => {
 
     const mainHeaderTitle = document.getElementById('header-company-name');
 
@@ -4711,7 +4713,10 @@ const setPageTitle = (title: string) => {
 
     }
 
-    document.title = `منظومة العدادات 2025 - ${title}`;
+    const resolvedTabTitle = String(tabTitle || title || '').replace(/\s+/g, ' ').trim();
+    if (resolvedTabTitle) {
+        document.title = resolvedTabTitle;
+    }
 
 };
 
@@ -6165,7 +6170,7 @@ const handleLogin = async (event: Event) => {
         document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(link => link.classList.remove('active'));
         document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]')?.classList.add('active');
 
-        setPageTitle(state.settings?.companyName || 'ELMGHRABI');
+        setPageTitle(state.settings?.companyName || 'ELMGHRABI', 'لوحة التحكم');
 
         window.requestAnimationFrame(() => renderDashboard());
         window.setTimeout(() => renderDashboard(), 100);
@@ -11184,6 +11189,9 @@ const handlePrintJudicialControlDetails = () => {
 
         }
 
+        const mmActionsTh = document.getElementById('mm-actions-th') as HTMLElement | null;
+        if (mmActionsTh) mmActionsTh.style.display = hasButtonPermission('mm_actions_col_access') ? '' : 'none';
+
 
 
         if (customerIdOrCode) {
@@ -11250,6 +11258,9 @@ const handlePrintJudicialControlDetails = () => {
 
 
         const tbody = document.getElementById('mm-moves-tbody');
+        const canSeeActionsCol = hasButtonPermission('mm_actions_col_access');
+        const mmActionsTh = document.getElementById('mm-actions-th') as HTMLElement | null;
+        if (mmActionsTh) mmActionsTh.style.display = canSeeActionsCol ? '' : 'none';
 
         if (tbody) {
 
@@ -11257,7 +11268,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 <tr>
 
-                    <td colspan="9" style="text-align: center; padding: 40px 20px; color: #64748b;">
+                    <td colspan="${canSeeActionsCol ? 9 : 8}" style="text-align: center; padding: 40px 20px; color: #64748b;">
 
                         <div style="font-size: 2.2rem; margin-bottom: 8px; opacity: 0.6;">📋</div>
 
@@ -11673,6 +11684,10 @@ const handlePrintJudicialControlDetails = () => {
         // Render Table Rows
 
         const tbody = document.getElementById('mm-moves-tbody');
+        const canSeeActionsCol = hasButtonPermission('mm_actions_col_access');
+        const canCancelMoveCharge = hasButtonPermission('mm_cancel_charge_btn');
+        const mmActionsTh = document.getElementById('mm-actions-th') as HTMLElement | null;
+        if (mmActionsTh) mmActionsTh.style.display = canSeeActionsCol ? '' : 'none';
 
         const moves: any[] = cust.meterMoves || [];
 
@@ -11692,7 +11707,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 <tr>
 
-                    <td colspan="9" style="text-align: center; padding: 30px; color: #64748b;">
+                    <td colspan="${canSeeActionsCol ? 9 : 8}" style="text-align: center; padding: 30px; color: #64748b;">
 
                         لا توجد حركات مسجلة على هذا العداد حتى الآن.
 
@@ -11778,7 +11793,7 @@ const handlePrintJudicialControlDetails = () => {
 
                     </td>
 
-                    <td style="padding: 10px 12px; text-align: center; white-space: nowrap;">
+                    ${canSeeActionsCol ? `<td style="padding: 10px 12px; text-align: center; white-space: nowrap;">
 
                         ${(m.isNewCharge === undefined && m.isCharging === undefined) || (m.isNewCharge && m.isCharging) || (!m.isNewCharge && !m.isCharging) ? `
                         <button type="button" class="btn btn-sm btn-print-move-rcpt" data-move-id="${m.id}" style="background: #0284c7; color: #ffffff; padding: 5px 10px; border-radius: 6px; font-weight: 800; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 4px rgba(2, 132, 199, 0.25);" title="طباعة إيصال السداد لهذه الحركة">
@@ -11790,14 +11805,14 @@ const handlePrintJudicialControlDetails = () => {
                         </button>
                         ` : ''}
 
-                        ${Number(m.chargeValue || 0) > 0 && !String(chgType).includes('إلغاء') && !String(chgType).includes('استرجاع') ? `
+                        ${canCancelMoveCharge && Number(m.chargeValue || 0) > 0 && !String(chgType).includes('إلغاء') && !String(chgType).includes('استرجاع') ? `
                         <button type="button" class="btn btn-sm btn-refund-move-rcpt" data-move-id="${m.id}" data-charge-val="${m.chargeValue}" style="background: #ea580c; color: #ffffff; padding: 5px 10px; border-radius: 6px; font-weight: 800; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 4px rgba(234, 88, 12, 0.25); margin-right: 6px;" title="إلغاء / استرجاع هذه الشحنة">
                             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
                             <span>إلغاء الشحنة</span>
                         </button>
                         ` : ''}
 
-                    </td>
+                    </td>` : ''}
 
                 </tr>
 
@@ -11902,6 +11917,10 @@ const handlePrintJudicialControlDetails = () => {
         // Attach listeners to row refund buttons
         tbody.querySelectorAll('.btn-refund-move-rcpt').forEach(btn => {
             btn.addEventListener('click', async () => {
+                if (!hasButtonPermission('mm_actions_col_access') || !hasButtonPermission('mm_cancel_charge_btn')) {
+                    showToast('ليس لديك صلاحية إلغاء الشحنة من عامود إجراءات حركة العداد.', 'error');
+                    return;
+                }
                 const moveId = btn.getAttribute('data-move-id') || '';
                 const val = Number(btn.getAttribute('data-charge-val')) || 0;
                 const withCard = confirm(`هل تريد إلغاء الشحنة بمبلغ ${val} ج.م باستخدام الكارت؟\n\n• موافق (OK) = إلغاء بالكارت (بعد قراءة وكتابة الشريحة كالنظام الموحد والمعصرة)\n• إلغاء (Cancel) = محاولة الإلغاء بدون كارت`);
@@ -14232,7 +14251,155 @@ const handlePrintJudicialControlDetails = () => {
         modal.style.display = 'flex';
     };
 
+    let currentSupplyPortfolioPrintData: any = null;
+    let supplyPortfolioPrintChoiceInitialized = false;
+
+    const generateSupplyPortfolioThermalHTML = (p: any, paperWidth: number = 80) => {
+        const isBig = paperWidth >= 75;
+        const wrapWidth = isBig ? '72mm' : '48mm';
+        const headerInfo = getDynamicReceiptHeader(loggedInUser?.fullName);
+        const printDate = new Date().toLocaleDateString('ar-EG');
+        const printTime = new Date().toLocaleTimeString('ar-EG');
+        const d = p.denominations || {};
+        const sys = p.systems || {};
+        const diff = Number(p.difference || 0);
+        const statusText = p.status === 'surplus'
+            ? `زيادة (+${diff.toFixed(2)} ج.م)`
+            : p.status === 'deficit'
+                ? `عجز (-${Math.abs(diff).toFixed(2)} ج.م)`
+                : 'متطابق 100%';
+
+        return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>إيصال حافظة توريد حراري - ${p.portfolioNumber || '-'}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        @page { size: ${paperWidth}mm 297mm; margin: 2mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 4px; background: #ffffff; color: #000000; direction: rtl; font-family: 'Tajawal', Arial, sans-serif; font-size: ${isBig ? '11px' : '9.5px'}; line-height: 1.3; }
+        .thermal-wrapper { width: ${wrapWidth} !important; max-width: ${wrapWidth} !important; margin: 0 auto !important; }
+        .th-org { text-align: center; font-weight: 900; line-height: 1.4; border-bottom: 1.5px solid #000; padding-bottom: 4px; margin-bottom: 5px; font-size: ${isBig ? '11.5px' : '10px'}; }
+        .th-title { text-align: center; font-weight: 900; font-size: ${isBig ? '12.5px' : '11px'}; background: #f1f5f9; border: 1px solid #000; padding: 3px; margin-bottom: 5px; }
+        .th-table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: ${isBig ? '10.2px' : '9px'}; }
+        .th-table th, .th-table td { padding: 2px 4px; border: 1px solid #94a3b8; }
+        .th-table th.sec { background: #f1f5f9; font-weight: 900; text-align: center; color: #000; }
+        .th-table td.lbl { font-weight: 800; background: #f8fafc; text-align: right; }
+        .th-table td.val { font-weight: 800; text-align: center; font-family: monospace; }
+        .th-footer { text-align: center; border-top: 1px dashed #000; padding-top: 5px; margin-top: 6px; font-size: 9.5px; font-weight: 700; }
+        @media print { html, body { margin: 0 !important; padding: 0 !important; } }
+    </style>
+</head>
+<body>
+    <div class="thermal-wrapper">
+        <div class="th-org">
+            <div style="font-size:${isBig ? '13px' : '11px'};">${headerInfo.company}</div>
+            <div>${headerInfo.sector}</div>
+            <div>${p.branch || headerInfo.branchName}</div>
+        </div>
+        <div class="th-title">حافظة توريد نقدية (${p.portfolioNumber || '-'})</div>
+        <table class="th-table">
+            <tr><td class="lbl">تاريخ التوريد</td><td class="val">${p.date || '-'} ${p.time || ''}</td></tr>
+            <tr><td class="lbl">المحصل</td><td class="val" style="font-family:Tajawal,Arial,sans-serif;">${p.userName || '-'}</td></tr>
+            <tr><td class="lbl">الوردية</td><td class="val" style="font-family:Tajawal,Arial,sans-serif;">${p.shift || 'صباحية'}</td></tr>
+            <tr><td class="lbl">القائم بالطباعة</td><td class="val" style="font-family:Tajawal,Arial,sans-serif;">${loggedInUser?.fullName || 'المسؤول'}</td></tr>
+            <tr><td class="lbl">وقت الطباعة</td><td class="val">${printDate} ${printTime}</td></tr>
+        </table>
+        <table class="th-table">
+            <tr><th colspan="3" class="sec">حصر الفئات النقدية</th></tr>
+            <tr><td class="lbl">200 ج</td><td class="val">${d.d200 || 0}</td><td class="val">${((d.d200 || 0) * 200).toFixed(2)}</td></tr>
+            <tr><td class="lbl">100 ج</td><td class="val">${d.d100 || 0}</td><td class="val">${((d.d100 || 0) * 100).toFixed(2)}</td></tr>
+            <tr><td class="lbl">50 ج</td><td class="val">${d.d50 || 0}</td><td class="val">${((d.d50 || 0) * 50).toFixed(2)}</td></tr>
+            <tr><td class="lbl">20 ج</td><td class="val">${d.d20 || 0}</td><td class="val">${((d.d20 || 0) * 20).toFixed(2)}</td></tr>
+            <tr><td class="lbl">10 ج</td><td class="val">${d.d10 || 0}</td><td class="val">${((d.d10 || 0) * 10).toFixed(2)}</td></tr>
+            <tr><td class="lbl">5 ج</td><td class="val">${d.d5 || 0}</td><td class="val">${((d.d5 || 0) * 5).toFixed(2)}</td></tr>
+            <tr><td class="lbl">فكة</td><td class="val">-</td><td class="val">${Number(d.coins || 0).toFixed(2)}</td></tr>
+            <tr style="background:#f1f5f9;"><td class="lbl">إجمالي النقدية</td><td class="val">${p.totalBillsCount || 0}</td><td class="val" style="font-weight:900;">${Number(p.totalCash || 0).toFixed(2)}</td></tr>
+        </table>
+        <table class="th-table">
+            <tr><th colspan="2" class="sec">البرامج والتسوية</th></tr>
+            <tr><td class="lbl">المنظومة الموحدة</td><td class="val">${Number(sys.unified || 0).toFixed(2)}</td></tr>
+            ${Number(sys.maasara || 0) > 0 ? `<tr><td class="lbl">المعصرة</td><td class="val">${Number(sys.maasara || 0).toFixed(2)}</td></tr>` : ''}
+            ${Number(sys.iskra || 0) > 0 ? `<tr><td class="lbl">إسكرا</td><td class="val">${Number(sys.iskra || 0).toFixed(2)}</td></tr>` : ''}
+            ${Number(sys.other || 0) > 0 ? `<tr><td class="lbl">أخرى</td><td class="val">${Number(sys.other || 0).toFixed(2)}</td></tr>` : ''}
+            <tr style="background:#f1f5f9;"><td class="lbl">إجمالي البرامج</td><td class="val" style="font-weight:900;">${Number(p.totalSystems || 0).toFixed(2)}</td></tr>
+            <tr><td class="lbl">الفارق</td><td class="val">${diff.toFixed(2)}</td></tr>
+            <tr><td class="lbl">الحالة</td><td class="val" style="font-family:Tajawal,Arial,sans-serif;">${statusText}</td></tr>
+        </table>
+        <div style="font-size:9.5px; font-weight:700; text-align:center; margin:4px 0;">${p.tafqeetText || ''}</div>
+        ${p.notes ? `<div style="font-size:9px; text-align:right; border-top:1px dotted #94a3b8; padding-top:3px;">ملاحظات: ${p.notes}</div>` : ''}
+        <div class="th-footer">
+            <div style="display:flex; justify-content:space-between; margin-top:12px;">
+                <span>توقيع المحصل: .......</span>
+                <span>أمين الخزينة: .......</span>
+            </div>
+        </div>
+    </div>
+</body>
+</html>`;
+    };
+
+    const printSupplyPortfolioThermal = (p: any) => {
+        const savedWidth = Number(localStorage.getItem('preferred_thermal_paper_width')) || 80;
+        const html = generateSupplyPortfolioThermalHTML(p, savedWidth);
+        const printWindow = openCenteredPrintWindow(true);
+        if (printWindow) {
+            printWindow.document.open();
+            printWindow.document.write(html);
+            printWindow.document.close();
+            printWindow.focus();
+            requestAnimationFrame(() => { printWindow.print(); });
+        } else {
+            showToast('يرجى السماح بالنوافذ المنبثقة لطباعة الإيصال الحراري.', 'error');
+        }
+    };
+
+    const initSupplyPortfolioPrintChoiceListeners = () => {
+        if (supplyPortfolioPrintChoiceInitialized) return;
+        supplyPortfolioPrintChoiceInitialized = true;
+        const modal = document.getElementById('sp-print-choice-modal');
+        const closeModal = () => {
+            if (modal) modal.style.display = 'none';
+        };
+        document.getElementById('btn-sp-choice-close')?.addEventListener('click', closeModal);
+        modal?.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+        document.getElementById('btn-sp-print-standard')?.addEventListener('click', () => {
+            if (currentSupplyPortfolioPrintData) {
+                printSupplyPortfolioReportA4(currentSupplyPortfolioPrintData);
+            }
+        });
+        document.getElementById('btn-sp-print-thermal')?.addEventListener('click', () => {
+            if (currentSupplyPortfolioPrintData) {
+                printSupplyPortfolioThermal(currentSupplyPortfolioPrintData);
+            }
+        });
+    };
+
     const printSupplyPortfolioReport = (p: any) => {
+        initSupplyPortfolioPrintChoiceListeners();
+        currentSupplyPortfolioPrintData = p;
+        const modal = document.getElementById('sp-print-choice-modal');
+        if (!modal) {
+            printSupplyPortfolioReportA4(p);
+            return;
+        }
+        const setTxt = (id: string, val: string) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = val;
+        };
+        const diff = Number(p.difference || 0);
+        setTxt('sp-choice-user', p.userName || '-');
+        setTxt('sp-choice-number', p.portfolioNumber || '-');
+        setTxt('sp-choice-cash', Number(p.totalCash || 0).toFixed(2));
+        setTxt('sp-choice-sys', Number(p.totalSystems || 0).toFixed(2));
+        setTxt('sp-choice-diff', diff.toFixed(2));
+        modal.style.display = 'flex';
+    };
+
+    const printSupplyPortfolioReportA4 = (p: any) => {
         const headerInfo = getDynamicReceiptHeader(loggedInUser?.fullName);
         const logoSrc = state.settings.companyLogo;
         const logoHTML = logoSrc ? `<img src="${logoSrc}" style="max-height: 60px; max-width: 80px; object-fit: contain;">` : '';
@@ -30334,7 +30501,7 @@ const handlePrintJudicialControlDetails = () => {
                 'cm_search_btn', 'search_by_card_btn', 'cm_reset_btn', 'ci_edit_btn',
                 'charging_card_access', 'chg_read_card_btn', 'chg_view_debts_btn', 'delay_charge_debts', 'chg_save_btn', 'view_charge_receipts',
                 'astat_search_btn', 'astat_clear_btn', 'astat_print_btn',
-                'mm_search_btn', 'mm_clear_btn', 'mm_print_btn',
+                'mm_search_btn', 'mm_clear_btn', 'mm_print_btn', 'mm_actions_col_access', 'mm_cancel_charge_btn',
                 'read_customer_card', 'rcp_read_card_btn', 'rcp_print_btn', 'rcp_clear_btn',
                 'mri_search_btn', 'mri_read_card_btn', 'mri_export_btn', 'mri_clear_btn',
                 'clr_execute_btn',
@@ -30735,6 +30902,8 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'buttonPermissions', key: 'mm_search_btn' },
         { cat: 'buttonPermissions', key: 'mm_clear_btn' },
         { cat: 'buttonPermissions', key: 'mm_print_btn' },
+        { cat: 'buttonPermissions', key: 'mm_actions_col_access' },
+        { cat: 'buttonPermissions', key: 'mm_cancel_charge_btn' },
         { cat: 'buttonPermissions', key: 'astat_search_btn' },
         { cat: 'buttonPermissions', key: 'astat_clear_btn' },
         { cat: 'buttonPermissions', key: 'astat_print_btn' },
@@ -38235,9 +38404,16 @@ const handlePrintJudicialControlDetails = () => {
             navigationHistory.push(currentActive.id);
         }
         document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(l => l.classList.remove('active'));
-        document.querySelector(`.sidebar-nav .nav-link[data-target="${target}"]`)?.classList.add('active');
-        document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
+        const targetNavLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${target}"]`) as HTMLElement | null;
+        targetNavLink?.classList.add('active');
+        try {
+            window.history.replaceState(null, '', `#${target}`);
+        } catch (_) {}
         const sec = document.getElementById(target);
+        const navLabel = targetNavLink?.querySelector('span')?.textContent?.trim()
+            || sec?.querySelector('.section-header h2, h2, h1')?.textContent?.trim();
+        if (navLabel) setPageTitle(navLabel);
+        document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
         if (sec) {
             sec.classList.add('active');
             (sec as HTMLElement).style.removeProperty('display');
@@ -70851,31 +71027,26 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        // Update header title based on sidebar link text
-
+        // Update header & tab title based on sidebar link, card, or section heading text
         let pageTitle = state.settings.companyName || 'ELMAGHRABI';
+        let tabTitle = '';
 
         if (targetId === 'dashboard') {
-
-            // Keep company name for dashboard view
-
+            tabTitle = 'لوحة التحكم';
         } else if (sidebarLink) {
-
-            pageTitle = sidebarLink.querySelector('span')?.textContent || pageTitle;
-
+            pageTitle = sidebarLink.querySelector('span')?.textContent?.trim() || pageTitle;
+            tabTitle = pageTitle;
         } else {
-
-            const cardTitle = targetLink.querySelector('h4')?.textContent;
-
+            const cardTitle = targetLink.querySelector('h4')?.textContent?.trim()
+                || targetLink.querySelector('span')?.textContent?.trim()
+                || targetSection?.querySelector('.section-header h2, h2, h1')?.textContent?.trim();
             if (cardTitle) {
-
                 pageTitle = cardTitle;
-
+                tabTitle = cardTitle;
             }
-
         }
 
-        setPageTitle(pageTitle);
+        setPageTitle(pageTitle, tabTitle || pageTitle);
 
 
 
@@ -78913,7 +79084,12 @@ const initMobileAdaptation = () => {
 
 
 
-        document.title = 'المنظومة الموحدة للعدادات';
+        const initialHash = (window.location.hash || '').replace(/^#/, '').trim();
+        const initialTarget = initialHash.split('?')[0].trim();
+        const initialHashLink = initialTarget ? document.querySelector<HTMLElement>(`.nav-link[data-target="${initialTarget}"]`) : null;
+        const initialHashLabel = initialHashLink?.querySelector('span')?.textContent?.trim()
+            || initialHashLink?.querySelector('h4')?.textContent?.trim();
+        document.title = initialHashLabel || 'المنظومة الموحدة للعدادات';
 
 
 
@@ -78960,7 +79136,8 @@ const initMobileAdaptation = () => {
                         document.querySelector('.nav-link[data-target="dashboard"]')?.classList.add('active');
                         const dashboardLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]');
                         if (dashboardLink) {
-                            setPageTitle(dashboardLink.querySelector('span')?.textContent || state.settings.companyName || 'ELMAGHRABI');
+                            const dashLabel = dashboardLink.querySelector('span')?.textContent?.trim() || 'لوحة التحكم';
+                            setPageTitle(dashLabel, dashLabel);
                         }
                     }
                 });
