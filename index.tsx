@@ -82519,31 +82519,45 @@ function initMeedcoGateway() {
             }
         }
 
+        const gearIcon = document.getElementById('meedco-gear-icon');
+
+        if (btn) {
+            btn.classList.toggle('meedco-admin-gear-btn', adminAllowed);
+        }
+        if (gearIcon) {
+            gearIcon.style.display = adminAllowed ? 'inline-block' : 'none';
+        }
+        if (dot) {
+            dot.style.display = adminAllowed ? 'none' : 'inline-block';
+        }
+        if (statusText) {
+            statusText.style.display = adminAllowed ? 'none' : 'inline';
+        }
+
         if (st && st.connected) {
 
             if (dot) dot.style.background = '#10b981';
 
             if (statusText) {
-                const roleSuffix = st.role ? ` [${st.role}]` : '';
-                statusText.textContent = adminAllowed
-                    ? `المنظومة المركزية: متصل (${st.user || 'نشط'}${roleSuffix})`
-                    : 'المنظومة المركزية: متصل';
+                statusText.textContent = 'المنظومة المركزية: متصل';
             }
 
             if (btn) {
 
-                btn.style.borderColor = '#10b981';
+                btn.style.borderColor = adminAllowed ? '#16a34a' : '#10b981';
 
-                btn.style.background = '#ecfdf5';
+                btn.style.background = adminAllowed ? '#dcfce7' : '#ecfdf5';
 
-                btn.style.color = '#065f46';
+                btn.style.color = adminAllowed ? '#15803d' : '#065f46';
+
+                btn.style.boxShadow = adminAllowed ? '0 0 0 2px rgba(34, 197, 94, 0.18)' : '';
 
                 btn.style.cursor = adminAllowed ? 'pointer' : 'default';
 
                 btn.setAttribute('aria-disabled', adminAllowed ? 'false' : 'true');
 
                 btn.title = adminAllowed
-                    ? `متصل بالمنظومة المركزية - المشغل: ${st.user} (${st.rechargeCenterName || ''})`
+                    ? `المنظومة المركزية: متصل (${st.user || 'نشط'}${st.rechargeCenterName ? ' - ' + st.rechargeCenterName : ''})`
                     : 'حالة الاتصال بالمنظومة المركزية: متصل';
 
             }
@@ -82553,20 +82567,18 @@ function initMeedcoGateway() {
             if (dot) dot.style.background = '#ef4444';
 
             if (statusText) {
-                statusText.textContent = adminAllowed
-                    ? ((st && st.sessionError)
-                        ? 'المنظومة المركزية: يلزم إعادة الدخول (اضغط للربط)'
-                        : 'المنظومة المركزية: غير متصل (اضغط للربط)')
-                    : 'المنظومة المركزية: غير متصل';
+                statusText.textContent = 'المنظومة المركزية: غير متصل';
             }
 
             if (btn) {
 
                 btn.style.borderColor = '#ef4444';
 
-                btn.style.background = '#fef2f2';
+                btn.style.background = adminAllowed ? '#fee2e2' : '#fef2f2';
 
-                btn.style.color = '#991b1b';
+                btn.style.color = adminAllowed ? '#dc2626' : '#991b1b';
+
+                btn.style.boxShadow = adminAllowed ? '0 0 0 2px rgba(239, 68, 68, 0.14)' : '';
 
                 btn.style.cursor = adminAllowed ? 'pointer' : 'default';
 
@@ -82575,7 +82587,7 @@ function initMeedcoGateway() {
                 btn.title = adminAllowed
                     ? ((st && st.sessionError)
                         ? st.sessionError
-                        : 'اضغط لفتح بوابة تسجيل الدخول المباشر للمنظومة المركزية')
+                        : 'المنظومة المركزية: غير متصل (اضغط للربط)')
                     : 'حالة الاتصال بالمنظومة المركزية: غير متصل';
 
             }

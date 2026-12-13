@@ -816,7 +816,8 @@ body.dark-mode .header-detect-card-btn:hover {
     white-space: nowrap;
 }
 .header-actions #dark-mode-toggle,
-.header-actions #user-settings-btn {
+.header-actions #user-settings-btn,
+.header-actions #btn-meedco-gateway.meedco-admin-gear-btn {
     width: 34px;
     height: 34px;
     padding: 0;
@@ -829,6 +830,10 @@ body.dark-mode .header-detect-card-btn:hover {
     justify-content: center;
     flex-shrink: 0;
     box-sizing: border-box;
+}
+.header-actions #btn-meedco-gateway.meedco-admin-gear-btn:hover {
+    filter: brightness(0.96);
+    transform: scale(1.04);
 }
 .header-actions #dark-mode-toggle:hover,
 .header-actions #user-settings-btn:hover {
