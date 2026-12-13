@@ -1231,7 +1231,7 @@
           <h2>تسجيل الدخول</h2>
           <p class="login-subtitle">مرحباً بعودتك! يرجى إدخال بياناتك.</p>
         </div>
-        <form id="login-form" autocomplete="off">
+        <form id="login-form" method="post" action="javascript:void(0)" autocomplete="off">
           <div class="input-group" id="login-sector-group">
             <label for="login-sector">القطاع</label>
             <select id="login-sector" name="loginSector">
@@ -1284,6 +1284,17 @@
         </form>
         <script id="login-sectors-branches-init">
         (function() {
+          try {
+            if (window.location.search && window.history && window.history.replaceState) {
+              window.history.replaceState(null, '', window.location.pathname + (window.location.hash || ''));
+            }
+            var earlyForm = document.getElementById('login-form');
+            if (earlyForm) {
+              earlyForm.addEventListener('submit', function(ev) {
+                ev.preventDefault();
+              });
+            }
+          } catch (_) {}
           var org = {
             'قطاع شمال المنيا': {
               'الإدارة العامة لهندسات شمال المنيا': [

@@ -2530,6 +2530,16 @@ const setPageTitle = (title, tabTitle) => {
         document.title = resolvedTabTitle;
     }
 };
+function syncCleanAddressHash(hashStr) {
+    try {
+        const normalizedHash = hashStr ? (hashStr.startsWith('#') ? hashStr : `#${hashStr}`) : '';
+        const cleanUrl = window.location.pathname + normalizedHash;
+        if (window.location.search || window.location.hash !== normalizedHash) {
+            window.history.replaceState(null, '', cleanUrl);
+        }
+    }
+    catch (_) { }
+}
 /**
 
  * Populates a select dropdown with options.
@@ -3667,6 +3677,7 @@ const handleLogin = async (event) => {
         catch (_) { }
     }
     if (user) {
+        syncCleanAddressHash(window.location.hash || '');
         // فحص وضع الصيانة
         if (((_b = state.settings) === null || _b === void 0 ? void 0 : _b.maintenanceMode) && !isSystemAdmin(user)) {
             if (errorElement) {
@@ -26492,10 +26503,7 @@ const cmNavigateSectionWithCustomer = (target, cb) => {
     document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(l => l.classList.remove('active'));
     const targetNavLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${target}"]`);
     targetNavLink === null || targetNavLink === void 0 ? void 0 : targetNavLink.classList.add('active');
-    try {
-        window.history.replaceState(null, '', `#${target}`);
-    }
-    catch (_) { }
+    syncCleanAddressHash(`#${target}`);
     const sec = document.getElementById(target);
     const navLabel = ((_b = (_a = targetNavLink === null || targetNavLink === void 0 ? void 0 : targetNavLink.querySelector('span')) === null || _a === void 0 ? void 0 : _a.textContent) === null || _b === void 0 ? void 0 : _b.trim())
         || ((_d = (_c = sec === null || sec === void 0 ? void 0 : sec.querySelector('.section-header h2, h2, h1')) === null || _c === void 0 ? void 0 : _c.textContent) === null || _d === void 0 ? void 0 : _d.trim());
@@ -48078,13 +48086,8 @@ function handleNavigation(event) {
     const pageIcon = getSectionIcon(targetId);
     showAppLoading('جاري التحميل..');
     localStorage.setItem('lastActiveSection', targetId);
-    try {
-        const navHash = buildSectionHash({ target: targetId, filter, adminModule, cardTool, hubTab, cancelMode });
-        if (window.location.hash !== navHash) {
-            window.history.replaceState(null, '', navHash);
-        }
-    }
-    catch (_) { }
+    const navHash = buildSectionHash({ target: targetId, filter, adminModule, cardTool, hubTab, cancelMode });
+    syncCleanAddressHash(navHash);
     // Update mobile bottom bar active item if target matches
     document.querySelectorAll('.mobile-bottom-bar-item').forEach(btn => {
         if (btn.dataset.target === targetId) {
@@ -54569,6 +54572,7 @@ window.cloudSyncManager = cloudSyncManager;
 // تهيئة التطبيق
 const initApp = async () => {
     var _a, _b, _c, _d;
+    syncCleanAddressHash(window.location.hash || '');
     setupHelpSection();
     setupExcelImportSection();
     setupLiquidationSection();

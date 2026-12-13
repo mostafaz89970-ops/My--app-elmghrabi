@@ -4722,6 +4722,16 @@ const setPageTitle = (title: string, tabTitle?: string) => {
 
 };
 
+function syncCleanAddressHash(hashStr: string) {
+    try {
+        const normalizedHash = hashStr ? (hashStr.startsWith('#') ? hashStr : `#${hashStr}`) : '';
+        const cleanUrl = window.location.pathname + normalizedHash;
+        if (window.location.search || window.location.hash !== normalizedHash) {
+            window.history.replaceState(null, '', cleanUrl);
+        }
+    } catch (_) {}
+}
+
 
 
 /**
@@ -6237,6 +6247,7 @@ const handleLogin = async (event: Event) => {
     }
 
     if (user) {
+        syncCleanAddressHash(window.location.hash || '');
         // فحص وضع الصيانة
         if (state.settings?.maintenanceMode && !isSystemAdmin(user)) {
             if (errorElement) {
@@ -38759,9 +38770,7 @@ const handlePrintJudicialControlDetails = () => {
         document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(l => l.classList.remove('active'));
         const targetNavLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${target}"]`) as HTMLElement | null;
         targetNavLink?.classList.add('active');
-        try {
-            window.history.replaceState(null, '', `#${target}`);
-        } catch (_) {}
+        syncCleanAddressHash(`#${target}`);
         const sec = document.getElementById(target);
         const navLabel = targetNavLink?.querySelector('span')?.textContent?.trim()
             || sec?.querySelector('.section-header h2, h2, h1')?.textContent?.trim();
@@ -71224,12 +71233,8 @@ const setupOrgHierarchyEvents = () => {
 
 
         localStorage.setItem('lastActiveSection', targetId);
-        try {
-            const navHash = buildSectionHash({ target: targetId, filter, adminModule, cardTool, hubTab, cancelMode });
-            if (window.location.hash !== navHash) {
-                window.history.replaceState(null, '', navHash);
-            }
-        } catch (_) {}
+        const navHash = buildSectionHash({ target: targetId, filter, adminModule, cardTool, hubTab, cancelMode });
+        syncCleanAddressHash(navHash);
 
 
 
@@ -79381,6 +79386,7 @@ const initMobileAdaptation = () => {
     // تهيئة التطبيق
 
     const initApp = async () => {
+        syncCleanAddressHash(window.location.hash || '');
 
         setupHelpSection();
 
