@@ -551,6 +551,7 @@ function recordLoggedInMeedcoUser(entry = {}, persistFile = true) {
             rechargeCenterId: entry.rechargeCenterId || prev.rechargeCenterId || null,
             rechargeCenterName: String(entry.rechargeCenterName || prev.rechargeCenterName || '').trim() || null,
             source: String(entry.source || prev.source || 'meedco_live_login'),
+            appOverrides: entry.appOverrides !== undefined ? entry.appOverrides : (prev.appOverrides || null),
             firstLoginAt: prev.firstLoginAt || entry.lastLoginAt || nowIso,
             lastLoginAt: entry.lastLoginAt || nowIso,
             loginCount: (Number(prev.loginCount) || 0) + (entry.incrementLoginCount === false ? 0 : 1)
@@ -564,6 +565,85 @@ function recordLoggedInMeedcoUser(entry = {}, persistFile = true) {
         return merged;
     } catch (_) {
         return null;
+    }
+}
+
+function saveLoggedInMeedcoUserAppOverrides(payload = {}) {
+    try {
+        const items = Array.isArray(payload?.users)
+            ? payload.users
+            : (payload && (payload.username || payload.fullName) ? [payload] : []);
+        if (items.length === 0) return getLoggedInMeedcoUsersRegistry();
+
+        const list = readLoggedInMeedcoUsersFile();
+        const nowIso = new Date().toISOString();
+        const toStrArr = (v) => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean) : [];
+
+        for (const item of items) {
+            if (!item) continue;
+            const rawUser = String(item.username || item.fullName || '').trim();
+            if (!rawUser || rawUser === 'admin' || rawUser === 'المدير') continue;
+            const key = normalizeLoggedUserKey(rawUser);
+            const fullKey = normalizeLoggedUserKey(item.fullName || rawUser);
+            let idx = list.findIndex(x =>
+                normalizeLoggedUserKey(x && (x.username || x.fullName)) === key
+                || normalizeLoggedUserKey(x && (x.fullName || x.username)) === fullKey
+            );
+
+            if (idx < 0) {
+                list.unshift({
+                    username: rawUser,
+                    fullName: String(item.fullName || rawUser).trim(),
+                    userId: item.userId || null,
+                    roleName: item.roleName || null,
+                    meedcoRoles: Array.isArray(item.meedcoRoles) ? item.meedcoRoles : [],
+                    meedcoPermissions: Array.isArray(item.meedcoPermissions) ? item.meedcoPermissions : [],
+                    isSuperAdmin: Boolean(item.isSuperAdmin),
+                    sectorName: item.sectorName || null,
+                    generalAdminName: item.generalAdminName || null,
+                    subAdminName: item.subAdminName || null,
+                    source: 'admin_permissions_sync',
+                    firstLoginAt: nowIso,
+                    lastLoginAt: item.lastLoginAt || nowIso,
+                    loginCount: 1,
+                    appOverrides: null
+                });
+                idx = 0;
+            }
+
+            const existing = list[idx] || {};
+            const isReset = Boolean(item.resetToMeedcoDefaults);
+            existing.appOverrides = isReset
+                ? {
+                    customPermissionsLocked: false,
+                    resetToMeedcoDefaults: true,
+                    updatedAt: nowIso
+                }
+                : {
+                    role: String(item.role || (Array.isArray(item.roles) && item.roles[0]) || 'user'),
+                    roles: toStrArr(item.roles).length > 0 ? toStrArr(item.roles) : [String(item.role || 'user')],
+                    permissions: toStrArr(item.permissions),
+                    deniedPermissions: toStrArr(item.deniedPermissions),
+                    dashboardPermissions: toStrArr(item.dashboardPermissions),
+                    deniedDashboardPermissions: toStrArr(item.deniedDashboardPermissions),
+                    buttonPermissions: toStrArr(item.buttonPermissions),
+                    deniedButtonPermissions: toStrArr(item.deniedButtonPermissions),
+                    reportPermissions: toStrArr(item.reportPermissions),
+                    deniedReportPermissions: toStrArr(item.deniedReportPermissions),
+                    customPermissionsLocked: item.customPermissionsLocked !== false,
+                    resetToMeedcoDefaults: false,
+                    isSuspended: Boolean(item.isSuspended),
+                    suspendReason: item.suspendReason ? String(item.suspendReason) : '',
+                    updatedAt: nowIso
+                };
+            list[idx] = existing;
+        }
+
+        list.sort((a, b) => new Date(b.lastLoginAt || 0).getTime() - new Date(a.lastLoginAt || 0).getTime());
+        writeLoggedInMeedcoUsersFile(list);
+        return list;
+    } catch (_) {
+        return getLoggedInMeedcoUsersRegistry();
     }
 }
 
@@ -960,8 +1040,9 @@ async function loginMeedcoLive(credentials = {}) {
 
                         const authProfile = !transient ? await resolveMeedcoAuthProfile(ss.cachedAuthToken).catch(() => null) : null;
 
+                        let recordedLoginEntry = null;
                         if (!transient) {
-                            recordLoggedInMeedcoUser({
+                            recordedLoginEntry = recordLoggedInMeedcoUser({
                                 username: parsed.data.userName || username,
                                 fullName: parsed.data.userName || username,
                                 userId: authProfile?.userId || parsed.data.userId || null,
@@ -998,7 +1079,8 @@ async function loginMeedcoLive(credentials = {}) {
                                 validTo: parsed.data.tokenValidTo,
                                 sectorName: cfg.sectorName || credentials.sectorName || null,
                                 subAdminName: cfg.subAdminName || credentials.subAdminName || null,
-                                ...(authProfile || {})
+                                ...(authProfile || {}),
+                                appOverrides: recordedLoginEntry?.appOverrides || null
                             }
                         });
                     } else {
@@ -9001,7 +9083,8 @@ module.exports = {
     logoutClientSession,
     getClientSessionState,
     recordLoggedInMeedcoUser,
-    getLoggedInMeedcoUsersRegistry
+    getLoggedInMeedcoUsersRegistry,
+    saveLoggedInMeedcoUserAppOverrides
 };
 
 // ============================================================================

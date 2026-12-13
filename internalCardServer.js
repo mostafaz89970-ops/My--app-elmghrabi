@@ -2264,6 +2264,17 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            if (pathname === '/api/meedco/logged-in-users/permissions' && req.method === 'POST') {
+                const body = await getBody();
+                const unifiedClient = require('./unifiedCardClient');
+                const list = typeof unifiedClient.saveLoggedInMeedcoUserAppOverrides === 'function'
+                    ? unifiedClient.saveLoggedInMeedcoUserAppOverrides(body || {})
+                    : [];
+                res.writeHead(200);
+                res.end(JSON.stringify({ success: true, count: list.length, data: list }));
+                return;
+            }
+
             if (pathname === '/api/meedco/current-token' && req.method === 'GET') {
                 const unifiedClient = require('./unifiedCardClient');
                 let tok = typeof unifiedClient.getActiveAuthToken === 'function' ? unifiedClient.getActiveAuthToken() : null;

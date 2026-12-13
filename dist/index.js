@@ -3480,7 +3480,74 @@ const getLiveCurrentUserRecord = () => {
     if (!loggedInUser)
         return null;
     const liu = loggedInUser;
-    return state.users.find(u => (liu.id !== undefined && u.id === liu.id) || (liu.username && u.username === liu.username)) || liu;
+    const normU = liu.username ? normalizeArUserKey(liu.username) : '';
+    const normFull = liu.fullName ? normalizeArUserKey(liu.fullName) : '';
+    return state.users.find(u => (liu.id !== undefined && u.id === liu.id)
+        || (normU && u.username && normalizeArUserKey(u.username) === normU)
+        || (normFull && u.fullName && normalizeArUserKey(u.fullName) === normFull)) || liu;
+};
+const isSameAppUserRecord = (a, b) => {
+    if (!a || !b)
+        return false;
+    if (a.id !== undefined && b.id !== undefined && a.id === b.id)
+        return true;
+    const au = a.username ? normalizeArUserKey(a.username) : '';
+    const bu = b.username ? normalizeArUserKey(b.username) : '';
+    if (au && bu && au === bu)
+        return true;
+    const af = a.fullName ? normalizeArUserKey(a.fullName) : '';
+    const bf = b.fullName ? normalizeArUserKey(b.fullName) : '';
+    return Boolean(af && bf && af === bf);
+};
+const syncCurrentLoggedInUserMirror = (u) => {
+    var _a;
+    const liu = loggedInUser;
+    if (!liu || !u || !isSameAppUserRecord(liu, u))
+        return false;
+    const uRoles = getUserRoles(u);
+    Object.assign(liu, {
+        id: (_a = u.id) !== null && _a !== void 0 ? _a : liu.id,
+        role: uRoles[0] || u.role || 'user',
+        roles: uRoles,
+        isMeedcoSynced: Boolean(u.isMeedcoSynced),
+        meedcoRoles: Array.isArray(u.meedcoRoles) ? u.meedcoRoles : (liu.meedcoRoles || []),
+        customPermissionsLocked: Boolean(u.customPermissionsLocked),
+        isSuspended: Boolean(u.isSuspended),
+        suspendReason: u.suspendReason || '',
+        permissions: u.permissions,
+        deniedPermissions: u.deniedPermissions,
+        dashboardPermissions: u.dashboardPermissions,
+        deniedDashboardPermissions: u.deniedDashboardPermissions,
+        buttonPermissions: u.buttonPermissions,
+        deniedButtonPermissions: u.deniedButtonPermissions,
+        reportPermissions: u.reportPermissions,
+        deniedReportPermissions: u.deniedReportPermissions
+    });
+    try {
+        sessionStorage.setItem('currentUser', JSON.stringify(liu));
+    }
+    catch (_) { }
+    try {
+        localStorage.setItem('currentUser', JSON.stringify(liu));
+    }
+    catch (_) { }
+    return true;
+};
+const clearDeniedForAddedRoles = (userObj, addedRoles) => {
+    if (!userObj || !Array.isArray(addedRoles) || addedRoles.length === 0)
+        return;
+    ['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'].forEach(cat => {
+        const fields = USER_PERM_FIELDS[cat];
+        const denyArr = Array.isArray(userObj[fields.deny]) ? userObj[fields.deny] : [];
+        if (denyArr.length === 0)
+            return;
+        const dict = (state.settings && state.settings[cat]) || {};
+        userObj[fields.deny] = denyArr.filter((permKey) => {
+            var _a;
+            const entryRoles = (_a = dict[permKey]) === null || _a === void 0 ? void 0 : _a.roles;
+            return !(Array.isArray(entryRoles) && addedRoles.some(rk => entryRoles.includes(rk)));
+        });
+    });
 };
 const resolveUserPermissionFor = (user, category, permissionKey, defaultWhenMissing = false) => {
     if (!user)
@@ -3870,6 +3937,101 @@ const getMeedcoLoggedInAppUsers = () => {
 };
 let _lastMeedcoLoggedSyncAt = 0;
 let _meedcoLoggedSyncInFlight = null;
+const applyServerAppOverridesToLocalUser = (userObj, srvEntry) => {
+    const ov = srvEntry === null || srvEntry === void 0 ? void 0 : srvEntry.appOverrides;
+    if (!userObj || !ov || !ov.updatedAt)
+        return false;
+    if (userObj.appOverridesSyncedAt === ov.updatedAt)
+        return false;
+    if (ov.resetToMeedcoDefaults) {
+        Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
+            userObj[allow] = [];
+            userObj[deny] = [];
+        });
+        userObj.customPermissionsLocked = false;
+        userObj.isSuspended = false;
+        userObj.suspendReason = '';
+        if (Array.isArray(srvEntry.meedcoPermissions) && srvEntry.meedcoPermissions.length > 0) {
+            applyMeedcoPermissionsToLocalUser(userObj, srvEntry, { forceApply: true });
+        }
+        else {
+            userObj.role = 'user';
+            userObj.roles = ['user'];
+        }
+        userObj.appOverridesSyncedAt = ov.updatedAt;
+        return true;
+    }
+    if (ov.customPermissionsLocked) {
+        const rolesArr = Array.isArray(ov.roles) && ov.roles.length > 0
+            ? ov.roles
+            : [String(ov.role || 'user')];
+        userObj.role = String(ov.role || rolesArr[0] || 'user');
+        userObj.roles = rolesArr;
+        userObj.permissions = Array.isArray(ov.permissions) ? [...ov.permissions] : [];
+        userObj.deniedPermissions = Array.isArray(ov.deniedPermissions) ? [...ov.deniedPermissions] : [];
+        userObj.dashboardPermissions = Array.isArray(ov.dashboardPermissions) ? [...ov.dashboardPermissions] : [];
+        userObj.deniedDashboardPermissions = Array.isArray(ov.deniedDashboardPermissions) ? [...ov.deniedDashboardPermissions] : [];
+        userObj.buttonPermissions = Array.isArray(ov.buttonPermissions) ? [...ov.buttonPermissions] : [];
+        userObj.deniedButtonPermissions = Array.isArray(ov.deniedButtonPermissions) ? [...ov.deniedButtonPermissions] : [];
+        userObj.reportPermissions = Array.isArray(ov.reportPermissions) ? [...ov.reportPermissions] : [];
+        userObj.deniedReportPermissions = Array.isArray(ov.deniedReportPermissions) ? [...ov.deniedReportPermissions] : [];
+        userObj.customPermissionsLocked = true;
+        userObj.isSuspended = Boolean(ov.isSuspended);
+        userObj.suspendReason = ov.suspendReason ? String(ov.suspendReason) : '';
+        userObj.appOverridesSyncedAt = ov.updatedAt;
+        return true;
+    }
+    return false;
+};
+const pushMeedcoAppUserOverridesToServer = async (target, resetToMeedcoDefaults = false) => {
+    try {
+        const list = (Array.isArray(target) ? target : [target]).filter((u) => u && u.username && u.username !== 'admin' && (u.isMeedcoSynced || u.meedcoUserId || (Array.isArray(u.meedcoRoles) && u.meedcoRoles.length > 0)));
+        if (list.length === 0)
+            return;
+        const payloadUsers = list.map((u) => ({
+            username: u.username,
+            fullName: u.fullName || u.username,
+            userId: u.meedcoUserId || null,
+            meedcoRoles: Array.isArray(u.meedcoRoles) ? u.meedcoRoles : [],
+            meedcoPermissions: Array.isArray(u.meedcoPermissions) ? u.meedcoPermissions : [],
+            isSuperAdmin: Boolean(u.meedcoIsSuperAdmin),
+            sectorName: u.sector && u.sector !== 'all' ? u.sector : null,
+            generalAdminName: u.generalAdmin && u.generalAdmin !== 'all' ? u.generalAdmin : null,
+            subAdminName: u.subAdmin && u.subAdmin !== 'all' ? u.subAdmin : (u.branch && u.branch !== 'all' ? u.branch : null),
+            role: u.role || (Array.isArray(u.roles) && u.roles[0]) || 'user',
+            roles: getUserRoles(u),
+            permissions: Array.isArray(u.permissions) ? u.permissions : [],
+            deniedPermissions: Array.isArray(u.deniedPermissions) ? u.deniedPermissions : [],
+            dashboardPermissions: Array.isArray(u.dashboardPermissions) ? u.dashboardPermissions : [],
+            deniedDashboardPermissions: Array.isArray(u.deniedDashboardPermissions) ? u.deniedDashboardPermissions : [],
+            buttonPermissions: Array.isArray(u.buttonPermissions) ? u.buttonPermissions : [],
+            deniedButtonPermissions: Array.isArray(u.deniedButtonPermissions) ? u.deniedButtonPermissions : [],
+            reportPermissions: Array.isArray(u.reportPermissions) ? u.reportPermissions : [],
+            deniedReportPermissions: Array.isArray(u.deniedReportPermissions) ? u.deniedReportPermissions : [],
+            customPermissionsLocked: resetToMeedcoDefaults ? false : Boolean(u.customPermissionsLocked !== false),
+            resetToMeedcoDefaults,
+            isSuspended: Boolean(u.isSuspended),
+            suspendReason: u.suspendReason ? String(u.suspendReason) : ''
+        }));
+        const res = await fetch('http://127.0.0.1:5002/api/meedco/logged-in-users/permissions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ users: payloadUsers })
+        }).then(r => r.json()).catch(() => null);
+        if (res && res.success && Array.isArray(res.data)) {
+            list.forEach((u) => {
+                var _a;
+                const uk = normalizeArUserKey(u.username || '');
+                const srvMatch = res.data.find((x) => normalizeArUserKey((x === null || x === void 0 ? void 0 : x.username) || (x === null || x === void 0 ? void 0 : x.fullName) || '') === uk);
+                if ((_a = srvMatch === null || srvMatch === void 0 ? void 0 : srvMatch.appOverrides) === null || _a === void 0 ? void 0 : _a.updatedAt) {
+                    u.appOverridesSyncedAt = srvMatch.appOverrides.updatedAt;
+                }
+            });
+            saveState();
+        }
+    }
+    catch (_) { }
+};
 const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData, opts) => {
     if (!userObj || !meedcoData)
         return;
@@ -4268,7 +4430,7 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
     if (!(opts === null || opts === void 0 ? void 0 : opts.force) && (now - _lastMeedcoLoggedSyncAt) < 3000)
         return false;
     const run = async () => {
-        var _a, _b, _c, _d, _e, _f;
+        var _a, _b, _c, _d, _e, _f, _g;
         try {
             const res = await fetch('http://127.0.0.1:5002/api/meedco/logged-in-users').then(r => r.json()).catch(() => null);
             _lastMeedcoLoggedSyncAt = Date.now();
@@ -4277,6 +4439,7 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
             if (!Array.isArray(state.users))
                 state.users = [];
             let changed = false;
+            let currentUserSynced = false;
             for (const srv of res.data) {
                 if (!srv)
                     continue;
@@ -4313,6 +4476,14 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
                         applyMeedcoPermissionsToLocalUser(existing, srv);
                         changed = true;
                     }
+                    if (applyServerAppOverridesToLocalUser(existing, srv)) {
+                        changed = true;
+                    }
+                    if (changed && loggedInUser && isSameAppUserRecord(loggedInUser, existing)) {
+                        if (syncCurrentLoggedInUserMirror(existing)) {
+                            currentUserSynced = true;
+                        }
+                    }
                 }
                 else {
                     const newUser = {
@@ -4330,22 +4501,39 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
                         meedcoLastLoginAt: srv.lastLoginAt || new Date().toISOString()
                     };
                     applyMeedcoPermissionsToLocalUser(newUser, srv);
+                    applyServerAppOverridesToLocalUser(newUser, srv);
                     state.users.push(newUser);
                     changed = true;
+                    if (loggedInUser && isSameAppUserRecord(loggedInUser, newUser)) {
+                        if (syncCurrentLoggedInUserMirror(newUser)) {
+                            currentUserSynced = true;
+                        }
+                    }
                 }
             }
             if (changed) {
                 saveState();
+                if (currentUserSynced && (opts === null || opts === void 0 ? void 0 : opts.refreshUI) !== false) {
+                    try {
+                        updateUI();
+                    }
+                    catch (_) { }
+                    try {
+                        if ((_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))
+                            renderDashboard();
+                    }
+                    catch (_) { }
+                }
                 if ((opts === null || opts === void 0 ? void 0 : opts.refreshUI) !== false) {
                     try {
-                        if ((_a = document.getElementById('permissions')) === null || _a === void 0 ? void 0 : _a.classList.contains('active')) {
-                            (_c = (_b = window).__renderPermissionsSectionSafe) === null || _c === void 0 ? void 0 : _c.call(_b);
+                        if ((_b = document.getElementById('permissions')) === null || _b === void 0 ? void 0 : _b.classList.contains('active')) {
+                            (_d = (_c = window).__renderPermissionsSectionSafe) === null || _d === void 0 ? void 0 : _d.call(_c);
                         }
                     }
                     catch (_) { }
                     try {
-                        if ((_d = document.getElementById('user-management')) === null || _d === void 0 ? void 0 : _d.classList.contains('active')) {
-                            (_f = (_e = window).__renderUserManagementSafe) === null || _f === void 0 ? void 0 : _f.call(_e);
+                        if ((_e = document.getElementById('user-management')) === null || _e === void 0 ? void 0 : _e.classList.contains('active')) {
+                            (_g = (_f = window).__renderUserManagementSafe) === null || _g === void 0 ? void 0 : _g.call(_f);
                         }
                     }
                     catch (_) { }
@@ -4362,6 +4550,25 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
     };
     _meedcoLoggedSyncInFlight = run();
     return _meedcoLoggedSyncInFlight;
+};
+const installMeedcoPermLiveSync = () => {
+    if (window.__meedcoPermLiveSyncInstalled)
+        return;
+    window.__meedcoPermLiveSyncInstalled = true;
+    window.addEventListener('focus', () => {
+        if (loggedInUser)
+            void syncRecordedMeedcoUsersFromServer({ refreshUI: true });
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && loggedInUser) {
+            void syncRecordedMeedcoUsersFromServer({ refreshUI: true });
+        }
+    });
+    setInterval(() => {
+        if (loggedInUser && !isSystemAdmin(loggedInUser) && document.visibilityState === 'visible') {
+            void syncRecordedMeedcoUsersFromServer({ refreshUI: true, force: true });
+        }
+    }, 8000);
 };
 const handleLogin = async (event) => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
@@ -4461,7 +4668,10 @@ const handleLogin = async (event) => {
             syncedRoleDisplay = String(d.roleName || (Array.isArray(d.meedcoRoles) ? d.meedcoRoles.join('، ') : '') || '').trim();
             const resolvedSec = (selSec && selSec !== 'all') ? selSec : (d.sectorName || gwRes.sectorName || 'all');
             const resolvedSub = (selSub && selSub !== 'all') ? selSub : (d.subAdminName || gwRes.subAdminName || 'all');
-            const existingIdx = (state.users || []).findIndex(u => { var _a; return ((_a = u.username) === null || _a === void 0 ? void 0 : _a.trim().toLowerCase()) === cleanUsername || (u.fullName && u.fullName.trim() === username); });
+            const normCleanU = normalizeArUserKey(cleanUsername);
+            const normRawU = normalizeArUserKey(username);
+            const existingIdx = (state.users || []).findIndex(u => (u.username && normalizeArUserKey(u.username) === normCleanU)
+                || (u.fullName && normalizeArUserKey(u.fullName) === normRawU));
             if (existingIdx >= 0) {
                 const ex = state.users[existingIdx];
                 ex.password = password;
@@ -4477,6 +4687,8 @@ const handleLogin = async (event) => {
                     ex.branch = resolvedSub;
                 }
                 applyMeedcoPermissionsToLocalUser(ex, d);
+                if (d.appOverrides)
+                    applyServerAppOverridesToLocalUser(ex, Object.assign(Object.assign({}, d), { appOverrides: d.appOverrides }));
                 user = ex;
             }
             else {
@@ -4495,6 +4707,8 @@ const handleLogin = async (event) => {
                     meedcoLastLoginAt: new Date().toISOString()
                 };
                 applyMeedcoPermissionsToLocalUser(user, d);
+                if (d.appOverrides)
+                    applyServerAppOverridesToLocalUser(user, Object.assign(Object.assign({}, d), { appOverrides: d.appOverrides }));
                 if (!Array.isArray(state.users))
                     state.users = [];
                 state.users.push(user);
@@ -4594,6 +4808,8 @@ const handleLogin = async (event) => {
         const pendingHash = (window.location.hash || '').trim();
         updateUI();
         showScreen('app-container');
+        void syncRecordedMeedcoUsersFromServer({ refreshUI: true, force: true });
+        installMeedcoPermLiveSync();
         if (liveGatewayConnected) {
             setTimeout(() => { var _a, _b; try {
                 (_b = (_a = window).__refreshMeedcoStatus) === null || _b === void 0 ? void 0 : _b.call(_a);
@@ -15389,6 +15605,9 @@ window.toggleUserSuspension = async (username) => {
         logActivity('إيقاف حساب مستخدم', `قام المسؤول بإيقاف حساب "${user.fullName}" (@${user.username}) - السبب: ${user.suspendReason}`);
     }
     await saveState();
+    if (user.isMeedcoSynced) {
+        void pushMeedcoAppUserOverridesToServer(user);
+    }
     populateUserDropdown();
     renderTreasuryDashboard();
     renderTreasuryUserSettlements();
@@ -21706,30 +21925,7 @@ const renderPermissionsSection = () => {
             userObj[fields.deny].push(key);
     };
     const syncLoggedInMirror = (u) => {
-        const liu = loggedInUser;
-        if (liu && u && ((liu.id !== undefined && liu.id === u.id) || (liu.username && liu.username === u.username))) {
-            const uRoles = getUserRoles(u);
-            Object.assign(liu, {
-                role: uRoles[0] || u.role || 'user',
-                roles: uRoles,
-                permissions: u.permissions || [],
-                deniedPermissions: u.deniedPermissions || [],
-                dashboardPermissions: u.dashboardPermissions || [],
-                deniedDashboardPermissions: u.deniedDashboardPermissions || [],
-                buttonPermissions: u.buttonPermissions || [],
-                deniedButtonPermissions: u.deniedButtonPermissions || [],
-                reportPermissions: u.reportPermissions || [],
-                deniedReportPermissions: u.deniedReportPermissions || []
-            });
-            try {
-                sessionStorage.setItem('currentUser', JSON.stringify(liu));
-            }
-            catch (_) { }
-            try {
-                localStorage.setItem('currentUser', JSON.stringify(liu));
-            }
-            catch (_) { }
-        }
+        syncCurrentLoggedInUserMirror(u);
     };
     const applyItemsForCurrentTarget = (items, allow) => {
         var _a, _b, _c;
@@ -21791,6 +21987,12 @@ const renderPermissionsSection = () => {
             }
         });
         saveState();
+        if (permTargetMode === 'all_users' || permTargetMode === 'role') {
+            void pushMeedcoAppUserOverridesToServer(getMeedcoLoggedInAppUsers());
+        }
+        else if ((permTargetMode === 'user' || permTargetMode === 'meedco_users') && (activeUser === null || activeUser === void 0 ? void 0 : activeUser.isMeedcoSynced)) {
+            void pushMeedcoAppUserOverridesToServer(activeUser);
+        }
         updateUI();
         if ((_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))
             renderDashboard();
@@ -22275,8 +22477,12 @@ const renderPermissionsSection = () => {
                 showToast('لا يمكن إزالة دور مدير النظام عن الحساب الرئيسي.', 'error');
                 return;
             }
+            const prevRoles = getUserRoles(activeUser);
+            const addedRoles = checkedRoles.filter(rk => !prevRoles.includes(rk));
             activeUser.roles = checkedRoles;
             activeUser.role = checkedRoles[0];
+            if (addedRoles.length > 0)
+                clearDeniedForAddedRoles(activeUser, addedRoles);
             if (activeUser.isMeedcoSynced)
                 activeUser.customPermissionsLocked = true;
             allChecks.forEach(el => { var _a; return (_a = el.closest('.perm-user-role-pill')) === null || _a === void 0 ? void 0 : _a.classList.toggle('is-checked', el.checked); });
@@ -22289,6 +22495,9 @@ const renderPermissionsSection = () => {
                 selOpt.textContent = `${activeUser.fullName} (@${activeUser.username}) — ${getUserRolesDisplay(activeUser)}`;
             logActivity('تحديث أدوار مستخدم', `تحديث أدوار "${activeUser.fullName}" إلى (${getUserRolesDisplay(activeUser)}).`, '');
             saveState();
+            if (activeUser.isMeedcoSynced) {
+                void pushMeedcoAppUserOverridesToServer(activeUser);
+            }
             updateUI();
             if ((_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))
                 renderDashboard();
@@ -22465,6 +22674,9 @@ const renderPermissionsSection = () => {
         }
         syncLoggedInMirror(activeUser);
         saveState();
+        if (activeUser.isMeedcoSynced) {
+            void pushMeedcoAppUserOverridesToServer(activeUser, true);
+        }
         updateUI();
         if ((_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))
             renderDashboard();
@@ -22484,9 +22696,12 @@ const renderPermissionsSection = () => {
                 u[allow] = [];
                 u[deny] = [];
             });
+            if (u.isMeedcoSynced)
+                u.customPermissionsLocked = true;
             syncLoggedInMirror(u);
         });
         saveState();
+        void pushMeedcoAppUserOverridesToServer(getMeedcoLoggedInAppUsers(), false);
         updateUI();
         if ((_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))
             renderDashboard();
@@ -46079,7 +46294,7 @@ const renderUserManagementSection = () => {
     }
 };
 const handleUserFormSubmit = (event) => {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e;
     event.preventDefault();
     const form = event.target;
     if (!validateForm(form)) {
@@ -46116,8 +46331,12 @@ const handleUserFormSubmit = (event) => {
         user.branch = branch;
         // The main admin's role cannot be changed
         if (user.username !== 'admin') {
+            const prevRolesList = getUserRoles(user);
+            const addedRoles = roles.filter(rk => !prevRolesList.includes(rk));
             user.role = role;
             user.roles = roles;
+            if (addedRoles.length > 0)
+                clearDeniedForAddedRoles(user, addedRoles);
             user.customPermissionsLocked = true;
         }
         else {
@@ -46169,6 +46388,9 @@ const handleUserFormSubmit = (event) => {
         showToast('تمت إضافة المستخدم بنجاح.');
     }
     saveState();
+    if (userIndex > -1 && ((_e = state.users[userIndex]) === null || _e === void 0 ? void 0 : _e.isMeedcoSynced)) {
+        void pushMeedcoAppUserOverridesToServer(state.users[userIndex]);
+    }
     renderUserManagementSection();
     populateUserDropdown(); // Update login screen dropdown
 };
@@ -55792,28 +56014,9 @@ const initApp = async () => {
         try {
             loggedInUser = JSON.parse(savedUserJSON);
             if (loggedInUser) {
-                const liveUser = (state.users || []).find((u) => u.username === loggedInUser.username);
+                const liveUser = (state.users || []).find((u) => isSameAppUserRecord(loggedInUser, u));
                 if (liveUser) {
-                    const syncedRoles = getUserRoles(liveUser);
-                    loggedInUser.id = liveUser.id;
-                    loggedInUser.roles = syncedRoles;
-                    loggedInUser.role = syncedRoles[0] || liveUser.role || loggedInUser.role;
-                    if (Array.isArray(liveUser.permissions))
-                        loggedInUser.permissions = liveUser.permissions;
-                    if (Array.isArray(liveUser.deniedPermissions))
-                        loggedInUser.deniedPermissions = liveUser.deniedPermissions;
-                    if (Array.isArray(liveUser.dashboardPermissions))
-                        loggedInUser.dashboardPermissions = liveUser.dashboardPermissions;
-                    if (Array.isArray(liveUser.deniedDashboardPermissions))
-                        loggedInUser.deniedDashboardPermissions = liveUser.deniedDashboardPermissions;
-                    if (Array.isArray(liveUser.buttonPermissions))
-                        loggedInUser.buttonPermissions = liveUser.buttonPermissions;
-                    if (Array.isArray(liveUser.deniedButtonPermissions))
-                        loggedInUser.deniedButtonPermissions = liveUser.deniedButtonPermissions;
-                    if (Array.isArray(liveUser.reportPermissions))
-                        loggedInUser.reportPermissions = liveUser.reportPermissions;
-                    if (Array.isArray(liveUser.deniedReportPermissions))
-                        loggedInUser.deniedReportPermissions = liveUser.deniedReportPermissions;
+                    syncCurrentLoggedInUserMirror(liveUser);
                 }
                 else if (!Array.isArray(loggedInUser.roles)) {
                     loggedInUser.roles = getUserRoles(loggedInUser);
@@ -55822,6 +56025,8 @@ const initApp = async () => {
             updateUI();
             applyLogoSize(state.settings.companyLogoSize);
             showScreen('app-container');
+            void syncRecordedMeedcoUsersFromServer({ refreshUI: true, force: true });
+            installMeedcoPermLiveSync();
             hideAppLoading(0);
             // Restore last active section after frame renders so UI appears immediately
             requestAnimationFrame(() => {
