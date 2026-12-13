@@ -287,7 +287,9 @@ let state = {
             'view_treasury_dashboard': { name: 'عرض لوحة الخزينة اليومية', roles: ['admin', 'supervisor'] },
             'manage_treasury_settlements': { name: 'إدارة تصفيات العهد ووقف الحسابات', roles: ['admin', 'supervisor'] },
             'view_treasury_transactions': { name: 'عرض سجل المعاملات المالية بالخزينة', roles: ['admin', 'supervisor'] },
-            'view_supply_portfolio': { name: 'عرض حافظات التوريد والتقرير المالي للبرامج', roles: ['admin', 'supervisor'] },
+            'view_supply_portfolio': { name: 'عرض قسم وتسجيل حافظات التوريد', roles: ['admin', 'supervisor'] },
+            'view_supply_portfolio_archive': { name: 'صفحة سجل وأرشيف الحافظات', roles: ['admin', 'supervisor'] },
+            'view_supply_portfolio_detailed_report': { name: 'صفحة التقرير المالي والتفصيلي للبرامج', roles: ['admin', 'supervisor'] },
             'view_collection_section': { name: 'عرض قسم التحصيل', roles: ['admin', 'supervisor', 'user'] },
             'view_collection_judicial': { name: 'عرض وإدارة تحصيل الضبطية', roles: ['admin', 'supervisor', 'user'] },
             'view_collection_zinat': { name: 'عرض وإدارة تحصيل زينات', roles: ['admin', 'supervisor', 'user'] },
@@ -645,6 +647,8 @@ let state = {
             'sp_save_print_btn': { name: 'حافظات التوريد: أزرار "حفظ وطباعة / طباعة التقرير الشامل"', roles: ['admin', 'supervisor', 'reports'] },
             'sp_export_excel_btn': { name: 'حافظات التوريد: أزرار "تصدير Excel"', roles: ['admin', 'supervisor', 'reports'] },
             'sp_sync_refresh_btn': { name: 'حافظات التوريد: أزرار تحديث ومزامنة البيانات', roles: ['admin', 'supervisor'] },
+            'sp_goto_archive_btn': { name: 'حافظات التوريد: زر "سجل وأرشيف الحافظات"', roles: ['admin', 'supervisor'] },
+            'sp_goto_detailed_report_btn': { name: 'حافظات التوريد: زر "التقرير المالي التفصيلي للبرامج"', roles: ['admin', 'supervisor'] },
             'tr_loads_print_btn': { name: 'المحولات: زر "طباعة سجلات الأحمال"', roles: ['admin', 'supervisor', 'reports'] },
             'org_add_sector_btn': { name: 'الهيكل الإداري: زر "إضافة قطاع جديد"', roles: ['admin'] },
             'org_add_genadmin_btn': { name: 'الهيكل الإداري: زر "إضافة إدارة عامة"', roles: ['admin'] },
@@ -4303,9 +4307,9 @@ const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData, opts) => {
         },
         {
             when: hasAny(['Elec.Permissions.Financials.CashChequeOrder', 'Elec.Permissions.Financials.Credits', 'Elec.Permissions.Financials.DebtsFeesSettlements']),
-            p: ['manage_cheque_distr', 'manage_meedco_supply_storage', 'view_supply_portfolio', 'view_treasury_section', 'view_treasury_dashboard', 'view_treasury_transactions'],
-            d: ['show_supply_portfolio_card', 'show_panel_supply_portfolios', 'show_treasury_card', 'show_panel_treasury'],
-            b: ['sp_auto_fetch_btn', 'sp_save_btn', 'sp_save_print_btn', 'sp_export_excel_btn', 'sp_sync_refresh_btn']
+            p: ['manage_cheque_distr', 'manage_meedco_supply_storage', 'view_supply_portfolio', 'view_supply_portfolio_archive', 'view_supply_portfolio_detailed_report', 'view_treasury_section', 'view_treasury_dashboard', 'view_treasury_transactions'],
+            d: ['show_supply_portfolio_card', 'show_panel_supply_portfolios', 'show_supply_new_card', 'show_supply_archive_card', 'show_supply_report_card', 'show_treasury_card', 'show_panel_treasury'],
+            b: ['sp_auto_fetch_btn', 'sp_save_btn', 'sp_save_print_btn', 'sp_export_excel_btn', 'sp_sync_refresh_btn', 'sp_goto_archive_btn', 'sp_goto_detailed_report_btn']
         },
         {
             when: hasPrefix('Elec.Permissions.Reports'),
@@ -4979,7 +4983,7 @@ const renderDashboard = () => {
                 { id: 'lost-charges', title: 'الشحنات المفقودة (خدمة العملاء)', permission: 'manage_lost_charges', dashboardPermission: 'show_lost_charges_card', icon: '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>', tileColor: 'tile-amber' },
                 { id: 'citizen-complaints', title: 'تقرير شكاوى المواطنين', permission: 'view_citizen_complaints', dashboardPermission: 'show_citizen_complaints_card', icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>', tileColor: 'tile-blue' },
                 { id: 'supply-portfolio-new', title: 'تسجيل حافظة توريد', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_portfolio_card', icon: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>', tileColor: 'tile-emerald' },
-                { id: 'supply-portfolio-archive', title: 'سجل وأرشيف الحافظات', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_portfolio_card', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tileColor: 'tile-indigo' },
+                { id: 'supply-portfolio-archive', title: 'سجل وأرشيف الحافظات', permission: 'view_supply_portfolio_archive', dashboardPermission: 'show_supply_portfolio_card', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tileColor: 'tile-indigo' },
                 { id: 'subscribers-all', title: 'جميع المشتركين', permission: 'view_subscribers_all', dashboardPermission: 'show_all_subscribers_card', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>', tileColor: 'tile-cyan', count: scopedMeters.length },
                 { id: 'subscribers-new', title: 'مشترك جديد', permission: 'view_subscribers_new', dashboardPermission: 'show_new_meters_card', filter: 'جديد', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>', tileColor: 'tile-emerald', count: scopedMeters.filter(m => m.subscriberType === 'جديد').length },
                 { id: 'subscribers-faults', title: 'مرفوع أعطال', permission: 'view_subscribers_faults', dashboardPermission: 'show_lifted_meters_card', filter: 'مرفوع أعطال', icon: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>', tileColor: 'tile-amber', count: scopedMeters.filter(m => m.subscriberType === 'مرفوع أعطال').length },
@@ -5039,9 +5043,9 @@ const renderDashboard = () => {
             dashboardPermission: 'show_panel_supply_portfolios',
             icon: '<rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line>',
             actions: [
-                { id: 'supply-portfolio-detailed-report', title: 'التقرير المالي والتفصيلي للبرامج', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_report_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>', tileColor: 'tile-purple' },
+                { id: 'supply-portfolio-detailed-report', title: 'التقرير المالي والتفصيلي للبرامج', permission: 'view_supply_portfolio_detailed_report', dashboardPermission: 'show_supply_report_card', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>', tileColor: 'tile-purple' },
                 { id: 'supply-portfolio-new', title: 'تسجيل حافظة توريد جديدة', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_new_card', icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>', tileColor: 'tile-emerald' },
-                { id: 'supply-portfolio-archive', title: 'سجل وأرشيف الحافظات', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_archive_card', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tileColor: 'tile-blue' },
+                { id: 'supply-portfolio-archive', title: 'سجل وأرشيف الحافظات', permission: 'view_supply_portfolio_archive', dashboardPermission: 'show_supply_archive_card', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tileColor: 'tile-blue' },
             ]
         },
         {
@@ -11219,16 +11223,28 @@ const initSupplyPortfoliosListeners = () => {
     (_e = document.getElementById('btn-sp-save-print')) === null || _e === void 0 ? void 0 : _e.addEventListener('click', () => saveSupplyPortfolio(true));
     // Navigation between registration and archive and detailed report
     const gotoArchive = () => {
+        if (!hasPermission('view_supply_portfolio_archive') || !hasButtonPermission('sp_goto_archive_btn')) {
+            showToast('ليس لديك صلاحية الدخول إلى سجل وأرشيف الحافظات.', 'error');
+            return;
+        }
         const link = document.querySelector('.sidebar-nav .nav-link[data-target="supply-portfolio-archive"]');
         if (link)
             link.click();
     };
     const gotoNew = () => {
+        if (!hasPermission('view_supply_portfolio')) {
+            showToast('ليس لديك صلاحية الدخول إلى تسجيل حافظة توريد.', 'error');
+            return;
+        }
         const link = document.querySelector('.sidebar-nav .nav-link[data-target="supply-portfolio-new"]');
         if (link)
             link.click();
     };
     const gotoDetailedReport = () => {
+        if (!hasPermission('view_supply_portfolio_detailed_report') || !hasButtonPermission('sp_goto_detailed_report_btn')) {
+            showToast('ليس لديك صلاحية الدخول إلى صفحة التقرير المالي والتفصيلي للبرامج.', 'error');
+            return;
+        }
         const link = document.querySelector('.sidebar-nav .nav-link[data-target="supply-portfolio-detailed-report"]');
         if (link) {
             link.click();
@@ -12645,6 +12661,10 @@ const renderSupplyPortfolioNewSection = () => {
     void loadSupplyPortfolioUsers(false);
 };
 const renderSupplyPortfolioArchiveSection = () => {
+    if (!hasPermission('view_supply_portfolio_archive')) {
+        showToast('ليس لديك صلاحية الدخول إلى سجل وأرشيف الحافظات.', 'error');
+        return;
+    }
     if (!supplyPortfoliosInitialized) {
         initSupplyPortfoliosListeners();
         supplyPortfoliosInitialized = true;
@@ -12652,6 +12672,10 @@ const renderSupplyPortfolioArchiveSection = () => {
     loadSupplyPortfolios();
 };
 const renderSupplyPortfolioDetailedReportSection = () => {
+    if (!hasPermission('view_supply_portfolio_detailed_report')) {
+        showToast('ليس لديك صلاحية الدخول إلى التقرير المالي والتفصيلي للبرامج.', 'error');
+        return;
+    }
     if (!supplyPortfoliosInitialized) {
         initSupplyPortfoliosListeners();
         supplyPortfoliosInitialized = true;
@@ -21321,7 +21345,7 @@ const UNIFIED_PERMISSION_SECTIONS = [
         icon: '🏦',
         permissions: [
             'view_treasury_section', 'view_treasury_dashboard', 'manage_treasury_settlements',
-            'view_treasury_transactions', 'view_supply_portfolio'
+            'view_treasury_transactions', 'view_supply_portfolio', 'view_supply_portfolio_archive', 'view_supply_portfolio_detailed_report'
         ],
         dashboardPermissions: [
             'show_panel_treasury', 'show_treasury_card', 'show_treasury_settlements_card', 'show_treasury_transactions_card',
@@ -21330,7 +21354,8 @@ const UNIFIED_PERMISSION_SECTIONS = [
         buttonPermissions: [
             'treasury_deposit_btn', 'treasury_reset_btn', 'treasury_print_btn',
             'sp_auto_fetch_btn', 'sp_upload_maasara_btn', 'sp_save_btn',
-            'sp_save_print_btn', 'sp_export_excel_btn', 'sp_sync_refresh_btn'
+            'sp_save_print_btn', 'sp_export_excel_btn', 'sp_sync_refresh_btn',
+            'sp_goto_archive_btn', 'sp_goto_detailed_report_btn'
         ]
     },
     {
@@ -21622,12 +21647,16 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'buttonPermissions', key: 'treasury_deposit_btn' },
     { cat: 'buttonPermissions', key: 'treasury_reset_btn' },
     { cat: 'buttonPermissions', key: 'treasury_print_btn' },
+    { cat: 'permissions', key: 'view_supply_portfolio_archive' },
+    { cat: 'permissions', key: 'view_supply_portfolio_detailed_report' },
     { cat: 'buttonPermissions', key: 'sp_auto_fetch_btn' },
     { cat: 'buttonPermissions', key: 'sp_upload_maasara_btn' },
     { cat: 'buttonPermissions', key: 'sp_save_btn' },
     { cat: 'buttonPermissions', key: 'sp_save_print_btn' },
     { cat: 'buttonPermissions', key: 'sp_export_excel_btn' },
     { cat: 'buttonPermissions', key: 'sp_sync_refresh_btn' },
+    { cat: 'buttonPermissions', key: 'sp_goto_archive_btn' },
+    { cat: 'buttonPermissions', key: 'sp_goto_detailed_report_btn' },
     { cat: 'buttonPermissions', key: 'tr_loads_print_btn' },
     { cat: 'buttonPermissions', key: 'org_add_sector_btn' },
     { cat: 'buttonPermissions', key: 'org_add_genadmin_btn' },
@@ -46577,7 +46606,9 @@ const PAGE_TO_DASHBOARD_CARD_MAP = {
     manage_cancel_charge_without_card: ['show_cancel_charge_without_card'],
     manage_lost_charges: ['show_lost_charges_card'],
     view_citizen_complaints: ['show_citizen_complaints_card'],
-    view_supply_portfolio: ['show_supply_portfolio_card'],
+    view_supply_portfolio: ['show_supply_portfolio_card', 'show_supply_new_card'],
+    view_supply_portfolio_archive: ['show_supply_archive_card'],
+    view_supply_portfolio_detailed_report: ['show_supply_report_card'],
     view_unified_meedco_reports: ['show_unified_reports_card']
 };
 const syncRolePermissionToUsers = (category, roleKey, permissionKey) => {
@@ -49512,8 +49543,8 @@ function handleNavigation(event) {
     // Verify permission for target link or target section
     const sectionPermissionMap = {
         'supply-portfolio-new': 'view_supply_portfolio',
-        'supply-portfolio-archive': 'view_supply_portfolio',
-        'supply-portfolio-detailed-report': 'view_supply_portfolio',
+        'supply-portfolio-archive': 'view_supply_portfolio_archive',
+        'supply-portfolio-detailed-report': 'view_supply_portfolio_detailed_report',
         'read-control-card': 'read_control_card',
         'control-card-details': 'control_card_details',
         'issue-control-card': 'issue_control_card',
