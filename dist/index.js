@@ -8876,6 +8876,7 @@ const loadSupplyPortfolioUsers = async (forceSync = false) => {
         if (userInput) {
             userInput.value = selectedUserValue;
         }
+        syncSupplyUserPickerUI();
         if (!currentEditingSupplyPortfolio) {
             void autoFetchUserProgramsRevenue(false);
         }
@@ -9081,7 +9082,82 @@ function syncSupplyPortfolioBranchField() {
         }
     }
 }
+function syncSupplyUserPickerUI() {
+    var _a;
+    const select = document.getElementById('sp-portfolio-user-select');
+    const labelEl = document.getElementById('sp-user-picker-label');
+    const listEl = document.getElementById('sp-user-picker-list');
+    const searchEl = document.getElementById('sp-user-search-input');
+    const menuEl = document.getElementById('sp-user-picker-menu');
+    const userInput = document.getElementById('sp-portfolio-user');
+    if (!select)
+        return;
+    const selectedOpt = (_a = select.selectedOptions) === null || _a === void 0 ? void 0 : _a[0];
+    if (labelEl) {
+        labelEl.textContent = (selectedOpt && selectedOpt.value)
+            ? (selectedOpt.textContent || selectedOpt.value)
+            : '-- اختر اسم المستخدم / المحصل --';
+    }
+    if (!listEl)
+        return;
+    const q = normalizeArUserKey((searchEl === null || searchEl === void 0 ? void 0 : searchEl.value) || '');
+    const items = [];
+    Array.from(select.children).forEach(child => {
+        if (child.tagName === 'OPTGROUP') {
+            const grpLabel = child.label || '';
+            Array.from(child.children).forEach(optEl => {
+                const opt = optEl;
+                if (!opt.value || opt.disabled)
+                    return;
+                const txt = (opt.textContent || opt.value).trim();
+                if (!q || normalizeArUserKey(txt).includes(q)) {
+                    items.push({ val: opt.value, label: txt, group: grpLabel });
+                }
+            });
+        }
+        else if (child.tagName === 'OPTION') {
+            const opt = child;
+            if (!opt.value || opt.disabled)
+                return;
+            const txt = (opt.textContent || opt.value).trim();
+            if (!q || normalizeArUserKey(txt).includes(q)) {
+                items.push({ val: opt.value, label: txt, group: '' });
+            }
+        }
+    });
+    if (items.length === 0) {
+        listEl.innerHTML = `<div style="padding:12px;text-align:center;color:#64748b;font-size:0.85rem;font-weight:700;">لا توجد نتائج مطابقة</div>`;
+        return;
+    }
+    const escHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    let lastGrp = '__NONE__';
+    let html = '';
+    items.forEach(it => {
+        if (it.group && it.group !== lastGrp) {
+            lastGrp = it.group;
+            html += `<div style="padding:5px 8px;font-size:0.74rem;font-weight:800;color:#475569;background:#f1f5f9;border-radius:4px;margin:4px 2px 2px;">${escHtml(it.group)}</div>`;
+        }
+        const isActive = select.value === it.val;
+        html += `<button type="button" data-sp-user-val="${escHtml(it.val)}" style="width:100%;text-align:right;padding:7px 10px;border:none;border-radius:5px;background:${isActive ? '#e0f2fe' : 'transparent'};color:${isActive ? '#0369a1' : '#0f172a'};font-weight:${isActive ? '800' : '700'};font-size:0.88rem;cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-family:inherit;">
+                <span>${escHtml(it.label)}</span>
+                ${isActive ? '<span style="color:#0284c7;">✓</span>' : ''}
+            </button>`;
+    });
+    listEl.innerHTML = html;
+    listEl.querySelectorAll('button[data-sp-user-val]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const val = btn.getAttribute('data-sp-user-val') || '';
+            select.value = val;
+            if (userInput)
+                userInput.value = val;
+            if (menuEl)
+                menuEl.style.display = 'none';
+            select.dispatchEvent(new Event('change'));
+        });
+    });
+}
 const resetSupplyPortfolioForm = () => {
+    var _a;
     currentEditingSupplyPortfolio = null;
     // Reset edit banner and save button
     const editBanner = document.getElementById('sp-edit-mode-banner');
@@ -9117,10 +9193,11 @@ const resetSupplyPortfolioForm = () => {
     if (notesInput)
         notesInput.value = '';
     const userSelect = document.getElementById('sp-portfolio-user-select');
+    const pickerWrap = document.getElementById('sp-user-picker-wrap');
     if (userSelect && userSelect.options.length > 1) {
-        const targetName = 'سناء عبدالستار عبدالعزيز';
-        const opt = Array.from(userSelect.options).find(o => o.value === targetName)
-            || Array.from(userSelect.options).find(o => (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) && o.value === loggedInUser.fullName);
+        const gwActiveUser = String(((_a = window.__lastMeedcoGatewayStatus) === null || _a === void 0 ? void 0 : _a.user) || '').trim();
+        const opt = ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) ? Array.from(userSelect.options).find(o => o.value === loggedInUser.fullName) : null)
+            || (gwActiveUser ? Array.from(userSelect.options).find(o => o.value === gwActiveUser) : null);
         if (opt)
             userSelect.value = opt.value;
         else
@@ -9131,10 +9208,11 @@ const resetSupplyPortfolioForm = () => {
     else if (userInput) {
         userInput.value = '';
     }
-    if (userInput && userSelect) {
+    if (userInput && pickerWrap) {
         userInput.style.display = 'none';
-        userSelect.style.display = 'block';
+        pickerWrap.style.display = 'block';
     }
+    syncSupplyUserPickerUI();
     ['sp-count-200', 'sp-count-100', 'sp-count-50', 'sp-count-20', 'sp-count-10', 'sp-count-5', 'sp-count-coins', 'sp-system-unified', 'sp-system-iskra', 'sp-system-maasara', 'sp-system-other'].forEach(id => {
         const inp = document.getElementById(id);
         if (inp)
@@ -9324,20 +9402,24 @@ const editSupplyPortfolio = (p) => {
     if (userInput)
         userInput.value = p.userName || '';
     const userSelect = document.getElementById('sp-portfolio-user-select');
+    const pickerWrap = document.getElementById('sp-user-picker-wrap');
     if (userSelect && p.userName) {
         userSelect.value = p.userName;
         if (userSelect.value !== p.userName) {
             if (userInput) {
                 userInput.style.display = 'block';
-                userSelect.style.display = 'none';
+                if (pickerWrap)
+                    pickerWrap.style.display = 'none';
             }
         }
         else {
             if (userInput) {
                 userInput.style.display = 'none';
-                userSelect.style.display = 'block';
+                if (pickerWrap)
+                    pickerWrap.style.display = 'block';
             }
         }
+        syncSupplyUserPickerUI();
     }
     if (branchInput)
         branchInput.value = p.branch || resolveActiveSupplyBranch();
@@ -10033,31 +10115,78 @@ const initSupplyPortfoliosListeners = () => {
             editSupplyPortfolio(modal._currentPortfolio);
         }
     });
+    // Searchable Supply Portfolio user picker UI + custom toggle
+    const syncSupplyUserPickerFn = () => syncSupplyUserPickerUI();
+    const pickerWrap = document.getElementById('sp-user-picker-wrap');
+    const pickerTrig = document.getElementById('sp-user-picker-trigger');
+    const pickerMenu = document.getElementById('sp-user-picker-menu');
+    const pickerSearch = document.getElementById('sp-user-search-input');
+    pickerTrig === null || pickerTrig === void 0 ? void 0 : pickerTrig.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!pickerMenu)
+            return;
+        const willOpen = pickerMenu.style.display === 'none' || !pickerMenu.style.display;
+        pickerMenu.style.display = willOpen ? 'block' : 'none';
+        if (willOpen) {
+            if (pickerSearch)
+                pickerSearch.value = '';
+            syncSupplyUserPickerFn();
+            setTimeout(() => pickerSearch === null || pickerSearch === void 0 ? void 0 : pickerSearch.focus(), 10);
+        }
+    });
+    pickerSearch === null || pickerSearch === void 0 ? void 0 : pickerSearch.addEventListener('input', () => {
+        syncSupplyUserPickerFn();
+    });
+    pickerSearch === null || pickerSearch === void 0 ? void 0 : pickerSearch.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const firstBtn = document.querySelector('#sp-user-picker-list button[data-sp-user-val]');
+            if (firstBtn)
+                firstBtn.click();
+        }
+        else if (e.key === 'Escape') {
+            if (pickerMenu)
+                pickerMenu.style.display = 'none';
+        }
+    });
+    pickerMenu === null || pickerMenu === void 0 ? void 0 : pickerMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+    });
+    document.addEventListener('click', (e) => {
+        if (pickerMenu && pickerWrap && !pickerWrap.contains(e.target)) {
+            pickerMenu.style.display = 'none';
+        }
+    });
     // User select change
     (_r = document.getElementById('sp-portfolio-user-select')) === null || _r === void 0 ? void 0 : _r.addEventListener('change', (e) => {
         const val = e.target.value;
         const input = document.getElementById('sp-portfolio-user');
         if (input)
             input.value = val;
+        syncSupplyUserPickerFn();
     });
     // Toggle custom user typing
     (_s = document.getElementById('btn-sp-toggle-custom-user')) === null || _s === void 0 ? void 0 : _s.addEventListener('click', () => {
         const select = document.getElementById('sp-portfolio-user-select');
+        const pWrap = document.getElementById('sp-user-picker-wrap');
         const input = document.getElementById('sp-portfolio-user');
-        if (select && input) {
+        if (select && input && pWrap) {
             if (input.style.display === 'none') {
                 input.style.display = 'block';
-                select.style.display = 'none';
+                pWrap.style.display = 'none';
+                if (pickerMenu)
+                    pickerMenu.style.display = 'none';
                 input.focus();
             }
             else {
                 input.style.display = 'none';
-                select.style.display = 'block';
+                pWrap.style.display = 'block';
                 if (input.value) {
                     const opt = Array.from(select.options).find(o => o.value === input.value);
                     if (opt)
                         select.value = input.value;
                 }
+                syncSupplyUserPickerFn();
             }
         }
     });
@@ -10896,6 +11025,7 @@ const filterAndRenderComprehensiveTable = () => {
                     sel.value = uname;
                     if (inp)
                         inp.value = uname;
+                    syncSupplyUserPickerUI();
                     sel.dispatchEvent(new Event('change'));
                 }
             }, 200);

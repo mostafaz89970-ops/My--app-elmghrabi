@@ -7792,9 +7792,21 @@
                                 </button>
                             </div>
                             <div style="display: flex; gap: 6px;">
-                                <select id="sp-portfolio-user-select" style="flex: 1; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; font-weight: 800; color: #0284c7; background: #ffffff;">
-                                    <option value="">-- جارِ تحميل المستخدمين من البرامج... --</option>
-                                </select>
+                                <div id="sp-user-picker-wrap" style="position: relative; flex: 1; min-width: 0;">
+                                    <select id="sp-portfolio-user-select" style="display: none;">
+                                        <option value="">-- جارِ تحميل المستخدمين من البرامج... --</option>
+                                    </select>
+                                    <button type="button" id="sp-user-picker-trigger" style="width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; font-weight: 800; color: #0284c7; background: #ffffff; cursor: pointer; text-align: right; font-family: inherit; font-size: 0.92rem;">
+                                        <span id="sp-user-picker-label" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- جارِ تحميل المستخدمين... --</span>
+                                        <span style="color: #64748b; font-size: 0.78rem; flex-shrink: 0;">▾</span>
+                                    </button>
+                                    <div id="sp-user-picker-menu" style="display: none; position: absolute; top: calc(100% + 4px); right: 0; left: 0; background: #ffffff; border: 1.5px solid #0284c7; border-radius: 8px; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16); z-index: 2500; overflow: hidden;">
+                                        <div style="padding: 8px; border-bottom: 1px solid #e2e8f0; background: #f8fafc;">
+                                            <input type="text" id="sp-user-search-input" autocomplete="off" placeholder="🔍 ابحث بكتابة الاسم أو أول حروف..." style="width: 100%; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; font-weight: 700; font-size: 0.88rem; color: #0f172a; outline: none;">
+                                        </div>
+                                        <div id="sp-user-picker-list" style="max-height: 260px; overflow-y: auto; padding: 4px;"></div>
+                                    </div>
+                                </div>
                                 <input type="text" id="sp-portfolio-user" style="display: none; flex: 1; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; font-weight: 800; color: #0284c7;" placeholder="اكتب اسم المحصل يدوياً...">
                                 <button type="button" id="btn-sp-toggle-custom-user" title="التبديل بين القائمة المنسدلة والكتابة اليدوية" style="background: #f1f5f9; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 0 10px; cursor: pointer; color: #475569;">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L18.5 2.5z"></path></svg>

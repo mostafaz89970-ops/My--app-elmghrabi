@@ -13733,6 +13733,7 @@ const handlePrintJudicialControlDetails = () => {
             if (userInput) {
                 userInput.value = selectedUserValue;
             }
+            syncSupplyUserPickerUI();
 
             if (!currentEditingSupplyPortfolio) {
                 void autoFetchUserProgramsRevenue(false);
@@ -13943,6 +13944,78 @@ const handlePrintJudicialControlDetails = () => {
         }
     }
 
+    function syncSupplyUserPickerUI() {
+        const select = document.getElementById('sp-portfolio-user-select') as HTMLSelectElement | null;
+        const labelEl = document.getElementById('sp-user-picker-label');
+        const listEl = document.getElementById('sp-user-picker-list');
+        const searchEl = document.getElementById('sp-user-search-input') as HTMLInputElement | null;
+        const menuEl = document.getElementById('sp-user-picker-menu') as HTMLElement | null;
+        const userInput = document.getElementById('sp-portfolio-user') as HTMLInputElement | null;
+        if (!select) return;
+
+        const selectedOpt = select.selectedOptions?.[0];
+        if (labelEl) {
+            labelEl.textContent = (selectedOpt && selectedOpt.value)
+                ? (selectedOpt.textContent || selectedOpt.value)
+                : '-- اختر اسم المستخدم / المحصل --';
+        }
+        if (!listEl) return;
+
+        const q = normalizeArUserKey(searchEl?.value || '');
+        const items: { val: string; label: string; group: string }[] = [];
+        Array.from(select.children).forEach(child => {
+            if (child.tagName === 'OPTGROUP') {
+                const grpLabel = (child as HTMLOptGroupElement).label || '';
+                Array.from((child as HTMLOptGroupElement).children).forEach(optEl => {
+                    const opt = optEl as HTMLOptionElement;
+                    if (!opt.value || opt.disabled) return;
+                    const txt = (opt.textContent || opt.value).trim();
+                    if (!q || normalizeArUserKey(txt).includes(q)) {
+                        items.push({ val: opt.value, label: txt, group: grpLabel });
+                    }
+                });
+            } else if (child.tagName === 'OPTION') {
+                const opt = child as HTMLOptionElement;
+                if (!opt.value || opt.disabled) return;
+                const txt = (opt.textContent || opt.value).trim();
+                if (!q || normalizeArUserKey(txt).includes(q)) {
+                    items.push({ val: opt.value, label: txt, group: '' });
+                }
+            }
+        });
+
+        if (items.length === 0) {
+            listEl.innerHTML = `<div style="padding:12px;text-align:center;color:#64748b;font-size:0.85rem;font-weight:700;">لا توجد نتائج مطابقة</div>`;
+            return;
+        }
+
+        const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        let lastGrp = '__NONE__';
+        let html = '';
+        items.forEach(it => {
+            if (it.group && it.group !== lastGrp) {
+                lastGrp = it.group;
+                html += `<div style="padding:5px 8px;font-size:0.74rem;font-weight:800;color:#475569;background:#f1f5f9;border-radius:4px;margin:4px 2px 2px;">${escHtml(it.group)}</div>`;
+            }
+            const isActive = select.value === it.val;
+            html += `<button type="button" data-sp-user-val="${escHtml(it.val)}" style="width:100%;text-align:right;padding:7px 10px;border:none;border-radius:5px;background:${isActive ? '#e0f2fe' : 'transparent'};color:${isActive ? '#0369a1' : '#0f172a'};font-weight:${isActive ? '800' : '700'};font-size:0.88rem;cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-family:inherit;">
+                <span>${escHtml(it.label)}</span>
+                ${isActive ? '<span style="color:#0284c7;">✓</span>' : ''}
+            </button>`;
+        });
+        listEl.innerHTML = html;
+
+        listEl.querySelectorAll('button[data-sp-user-val]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const val = btn.getAttribute('data-sp-user-val') || '';
+                select.value = val;
+                if (userInput) userInput.value = val;
+                if (menuEl) menuEl.style.display = 'none';
+                select.dispatchEvent(new Event('change'));
+            });
+        });
+    }
+
     const resetSupplyPortfolioForm = () => {
         currentEditingSupplyPortfolio = null;
 
@@ -13977,20 +14050,22 @@ const handlePrintJudicialControlDetails = () => {
         if (notesInput) notesInput.value = '';
 
         const userSelect = document.getElementById('sp-portfolio-user-select') as HTMLSelectElement | null;
+        const pickerWrap = document.getElementById('sp-user-picker-wrap') as HTMLElement | null;
         if (userSelect && userSelect.options.length > 1) {
-            const targetName = 'سناء عبدالستار عبدالعزيز';
-            const opt = Array.from(userSelect.options).find(o => o.value === targetName)
-                || Array.from(userSelect.options).find(o => loggedInUser?.fullName && o.value === loggedInUser.fullName);
+            const gwActiveUser = String((window as any).__lastMeedcoGatewayStatus?.user || '').trim();
+            const opt = (loggedInUser?.fullName ? Array.from(userSelect.options).find(o => o.value === loggedInUser.fullName) : null)
+                || (gwActiveUser ? Array.from(userSelect.options).find(o => o.value === gwActiveUser) : null);
             if (opt) userSelect.value = opt.value;
             else userSelect.selectedIndex = 1;
             if (userInput) userInput.value = userSelect.value;
         } else if (userInput) {
             userInput.value = '';
         }
-        if (userInput && userSelect) {
+        if (userInput && pickerWrap) {
             userInput.style.display = 'none';
-            userSelect.style.display = 'block';
+            pickerWrap.style.display = 'block';
         }
+        syncSupplyUserPickerUI();
 
         ['sp-count-200', 'sp-count-100', 'sp-count-50', 'sp-count-20', 'sp-count-10', 'sp-count-5', 'sp-count-coins', 'sp-system-unified', 'sp-system-iskra', 'sp-system-maasara', 'sp-system-other'].forEach(id => {
             const inp = document.getElementById(id) as HTMLInputElement | null;
@@ -14185,19 +14260,21 @@ const handlePrintJudicialControlDetails = () => {
         if (userInput) userInput.value = p.userName || '';
 
         const userSelect = document.getElementById('sp-portfolio-user-select') as HTMLSelectElement | null;
+        const pickerWrap = document.getElementById('sp-user-picker-wrap') as HTMLElement | null;
         if (userSelect && p.userName) {
             userSelect.value = p.userName;
             if (userSelect.value !== p.userName) {
                 if (userInput) {
                     userInput.style.display = 'block';
-                    userSelect.style.display = 'none';
+                    if (pickerWrap) pickerWrap.style.display = 'none';
                 }
             } else {
                 if (userInput) {
                     userInput.style.display = 'none';
-                    userSelect.style.display = 'block';
+                    if (pickerWrap) pickerWrap.style.display = 'block';
                 }
             }
+            syncSupplyUserPickerUI();
         }
 
         if (branchInput) branchInput.value = p.branch || resolveActiveSupplyBranch();
@@ -14910,29 +14987,76 @@ const handlePrintJudicialControlDetails = () => {
             }
         });
 
+        // Searchable Supply Portfolio user picker UI + custom toggle
+        const syncSupplyUserPickerFn = () => syncSupplyUserPickerUI();
+        const pickerWrap = document.getElementById('sp-user-picker-wrap');
+        const pickerTrig = document.getElementById('sp-user-picker-trigger');
+        const pickerMenu = document.getElementById('sp-user-picker-menu') as HTMLElement | null;
+        const pickerSearch = document.getElementById('sp-user-search-input') as HTMLInputElement | null;
+
+        pickerTrig?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!pickerMenu) return;
+            const willOpen = pickerMenu.style.display === 'none' || !pickerMenu.style.display;
+            pickerMenu.style.display = willOpen ? 'block' : 'none';
+            if (willOpen) {
+                if (pickerSearch) pickerSearch.value = '';
+                syncSupplyUserPickerFn();
+                setTimeout(() => pickerSearch?.focus(), 10);
+            }
+        });
+
+        pickerSearch?.addEventListener('input', () => {
+            syncSupplyUserPickerFn();
+        });
+
+        pickerSearch?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const firstBtn = document.querySelector('#sp-user-picker-list button[data-sp-user-val]') as HTMLButtonElement | null;
+                if (firstBtn) firstBtn.click();
+            } else if (e.key === 'Escape') {
+                if (pickerMenu) pickerMenu.style.display = 'none';
+            }
+        });
+
+        pickerMenu?.addEventListener('click', (e) => {
+            e.stopPropagation();
+        });
+
+        document.addEventListener('click', (e) => {
+            if (pickerMenu && pickerWrap && !pickerWrap.contains(e.target as Node)) {
+                pickerMenu.style.display = 'none';
+            }
+        });
+
         // User select change
         document.getElementById('sp-portfolio-user-select')?.addEventListener('change', (e: any) => {
             const val = e.target.value;
             const input = document.getElementById('sp-portfolio-user') as HTMLInputElement | null;
             if (input) input.value = val;
+            syncSupplyUserPickerFn();
         });
 
         // Toggle custom user typing
         document.getElementById('btn-sp-toggle-custom-user')?.addEventListener('click', () => {
             const select = document.getElementById('sp-portfolio-user-select') as HTMLSelectElement | null;
+            const pWrap = document.getElementById('sp-user-picker-wrap') as HTMLElement | null;
             const input = document.getElementById('sp-portfolio-user') as HTMLInputElement | null;
-            if (select && input) {
+            if (select && input && pWrap) {
                 if (input.style.display === 'none') {
                     input.style.display = 'block';
-                    select.style.display = 'none';
+                    pWrap.style.display = 'none';
+                    if (pickerMenu) pickerMenu.style.display = 'none';
                     input.focus();
                 } else {
                     input.style.display = 'none';
-                    select.style.display = 'block';
+                    pWrap.style.display = 'block';
                     if (input.value) {
                         const opt = Array.from(select.options).find(o => o.value === input.value);
                         if (opt) select.value = input.value;
                     }
+                    syncSupplyUserPickerFn();
                 }
             }
         });
@@ -15788,6 +15912,7 @@ const handlePrintJudicialControlDetails = () => {
                     if (sel) {
                         sel.value = uname;
                         if (inp) inp.value = uname;
+                        syncSupplyUserPickerUI();
                         sel.dispatchEvent(new Event('change'));
                     }
                 }, 200);
