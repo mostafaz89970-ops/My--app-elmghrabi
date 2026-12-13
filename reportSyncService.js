@@ -11,6 +11,70 @@ if (!fs.existsSync(CACHE_DIR)) {
 
 const roundToTwo = (num) => Math.round((Number(num) || 0) * 100) / 100;
 
+const FRESH_TTL_MS = 60 * 1000;
+const QUICK_CACHE_TTL_MS = 30 * 60 * 1000;
+const _sourceMemCache = { meedco: new Map(), maasara: new Map(), iskra: new Map() };
+const _sourceInFlight = { meedco: new Map(), maasara: new Map(), iskra: new Map() };
+
+function normalizeSyncOptions(options) {
+    return typeof options === 'boolean' ? { forceSync: options } : (options || {});
+}
+
+async function withSourceSyncCache(bucket, cacheKey, cacheFile, options, liveFetcher) {
+    const opts = normalizeSyncOptions(options);
+    const memMap = _sourceMemCache[bucket];
+    const flightMap = _sourceInFlight[bucket];
+
+    if (!opts.forceSync) {
+        const memEntry = memMap.get(cacheKey);
+        if (memEntry) {
+            const age = Date.now() - memEntry.ts;
+            if (age <= FRESH_TTL_MS) {
+                return { ...memEntry.data, isFreshCache: true };
+            }
+            if (opts.preferCache && age <= QUICK_CACHE_TTL_MS) {
+                return { ...memEntry.data, isQuickCache: true };
+            }
+        }
+
+        if (cacheFile && fs.existsSync(cacheFile)) {
+            try {
+                const diskData = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+                if (diskData && diskData.success && Array.isArray(diskData.users)) {
+                    const fetchedMs = diskData.fetchedAt ? Date.parse(diskData.fetchedAt) : fs.statSync(cacheFile).mtimeMs;
+                    const age = Date.now() - (isNaN(fetchedMs) ? 0 : fetchedMs);
+                    if (age <= FRESH_TTL_MS) {
+                        memMap.set(cacheKey, { ts: fetchedMs || Date.now(), data: diskData });
+                        return { ...diskData, isFreshCache: true };
+                    }
+                    if (opts.preferCache && age <= QUICK_CACHE_TTL_MS) {
+                        return { ...diskData, isQuickCache: true };
+                    }
+                }
+            } catch (_) {}
+        }
+
+        if (flightMap.has(cacheKey)) {
+            return flightMap.get(cacheKey);
+        }
+    }
+
+    const workPromise = (async () => {
+        try {
+            const res = await liveFetcher();
+            if (res && res.success && !res.isCached && !res.isQuickCache && res.connected !== false) {
+                memMap.set(cacheKey, { ts: Date.now(), data: res });
+            }
+            return res;
+        } finally {
+            flightMap.delete(cacheKey);
+        }
+    })();
+
+    flightMap.set(cacheKey, workPromise);
+    return workPromise;
+}
+
 function getLocalYmd(date = new Date()) {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -62,7 +126,7 @@ function matchesPaymentDate(paymentTimeStr, targetYmd) {
 /**
  * جلب تقرير مبيعات وشحنات المنظومة الموحدة لليوم المحدد
  */
-async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
+async function fetchMeedcoDailySales(dateStr, toDateStr = null, options = {}) {
     if (!dateStr) {
         dateStr = getLocalYmd();
     }
@@ -72,6 +136,7 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
     const cacheFile = path.join(CACHE_DIR, `meedco_${cacheKey}.json`);
     const unifiedClient = require('./unifiedCardClient');
 
+    return withSourceSyncCache('meedco', cacheKey, cacheFile, options, async () => {
     try {
         let token = await unifiedClient.getReportApiToken(false);
         const cfg = unifiedClient.getMeedcoConfig() || {};
@@ -278,6 +343,7 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
         }
         return { success: false, error: err.message, users: [] };
     }
+    });
 }
 
 function normalizeArabic(str) {
@@ -324,7 +390,7 @@ const maasaraFileParsedCache = new Map();
 /**
  * جلب تقرير معصرة (Maasara) لليوم المحدد
  */
-async function fetchMaasaraDailySales(dateStr, toDateStr = null) {
+async function fetchMaasaraDailySales(dateStr, toDateStr = null, options = {}) {
     if (!dateStr) {
         dateStr = getLocalYmd();
     }
@@ -333,6 +399,7 @@ async function fetchMaasaraDailySales(dateStr, toDateStr = null) {
     const cacheKey = cleanDate === cleanToDate ? cleanDate : `${cleanDate}_${cleanToDate}`;
     const cacheFile = path.join(CACHE_DIR, `maasara_${cacheKey}.json`);
 
+    return withSourceSyncCache('maasara', cacheKey, cacheFile, options, async () => {
     // 1. جلب آلي ومباشر من سيرفر المعصرة عبر maasaraClient لليوم المحدد فقط
     try {
         const maasaraClient = require('./maasaraClient');
@@ -487,12 +554,13 @@ async function fetchMaasaraDailySales(dateStr, toDateStr = null) {
         } catch (e) {}
     }
     return { success: true, connected: false, totalUsers: 0, totalRecharges: 0, totalAmount: 0, users: [] };
+    });
 }
 
 /**
  * جلب تقرير إسكرا (Iskra) لليوم المحدد - اتصال حي وقراءة رسمية
  */
-async function fetchIskraDailySales(dateStr, toDateStr = null) {
+async function fetchIskraDailySales(dateStr, toDateStr = null, options = {}) {
     if (!dateStr) {
         dateStr = getLocalYmd();
     }
@@ -501,6 +569,7 @@ async function fetchIskraDailySales(dateStr, toDateStr = null) {
     const cacheKey = startStr === endStr ? startStr : `${startStr}_${endStr}`;
     const cacheFile = path.join(CACHE_DIR, `iskra_${cacheKey}.json`);
 
+    return withSourceSyncCache('iskra', cacheKey, cacheFile, options, async () => {
     try {
         // 1. تسجيل الدخول إلى منظومة إسكرا
         const loginPayload = JSON.stringify({
@@ -615,10 +684,9 @@ async function fetchIskraDailySales(dateStr, toDateStr = null) {
             });
         };
 
-        // 2. تشغيل تقرير الشحنات التفصيلي (Report 15) أولاً للحصول على تفاصيل العمليات
+        // 2. تشغيل تقرير الشحنات التفصيلي (Report 15) أولاً؛ وتشغيل (Report 14) فقط عند فشل Report 15
         let parsedResult = await executeIskraReport(15).catch(() => null);
-        // في حال لم يعد بيانات، نشغل تقرير مبيعات المستخدمين (Report 14) كخطة بديلة
-        if (!parsedResult || !parsedResult.success || !Array.isArray(parsedResult.users) || parsedResult.users.length === 0) {
+        if (!parsedResult || !parsedResult.success) {
             parsedResult = await executeIskraReport(14).catch(() => null);
         }
 
@@ -641,13 +709,15 @@ async function fetchIskraDailySales(dateStr, toDateStr = null) {
         }
         return { success: false, error: err.message, users: [] };
     }
+    });
 }
 
 /**
  * جلب الأرقام المحددة لمستخدم معين في يوم محدد لجميع البرامج مع دعم النطاق الزمني وفلترة اليوم فقط
  */
-async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, todayOnly = false) {
+async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, todayOnly = false, options = {}) {
     if (!targetUserName) return null;
+    const opts = normalizeSyncOptions(options);
     const cleanTarget = targetUserName.replace(/\s+/g, ' ').trim();
     const cleanDate = (dateStr || getLocalYmd()).trim();
     const cleanToDate = toDateStr ? toDateStr.trim() : cleanDate;
@@ -657,6 +727,13 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
     const maasaraFrom = (todayOnly || cleanDate === cleanToDate) ? targetDay : cleanDate;
     const maasaraTo = (todayOnly || cleanDate === cleanToDate) ? targetDay : cleanToDate;
 
+    // جلب بيانات البرامج الثلاثة بالتوازي لتقليل وقت الانتظار لأدنى حد ممكن
+    const [meedcoData, maasaraData, iskraData] = await Promise.all([
+        fetchMeedcoDailySales(cleanDate, cleanToDate, opts),
+        fetchMaasaraDailySales(maasaraFrom, maasaraTo, opts),
+        fetchIskraDailySales(maasaraFrom, maasaraTo, opts)
+    ]);
+
     // 1. MEEDCO
     let meedcoAmount = 0;
     let meedcoCount = 0;
@@ -664,7 +741,6 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
     let meedcoFullRangeAmount = 0;
     let meedcoFullRangeCount = 0;
 
-    const meedcoData = await fetchMeedcoDailySales(cleanDate, cleanToDate);
     if (meedcoData && meedcoData.success && Array.isArray(meedcoData.users)) {
         const matchedUsers = meedcoData.users.filter(u => isArabicMatch(u.userName, cleanTarget));
         if (matchedUsers.length > 0) {
@@ -690,7 +766,6 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
     let maasaraCount = 0;
     let maasaraItems = [];
     let maasaraDailyBreakdown = [];
-    const maasaraData = await fetchMaasaraDailySales(maasaraFrom, maasaraTo);
     if (maasaraData && Array.isArray(maasaraData.users)) {
         const matchedUsers = maasaraData.users.filter(u => isArabicMatch(u.userName, cleanTarget));
         if (matchedUsers.length > 0) {
@@ -724,7 +799,6 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
     let iskraAmount = 0;
     let iskraCount = 0;
     let iskraItems = [];
-    const iskraData = await fetchIskraDailySales(maasaraFrom, maasaraTo);
     if (iskraData && Array.isArray(iskraData.users)) {
         const matchedUsers = iskraData.users.filter(u => isArabicMatch(u.userName, cleanTarget));
         if (matchedUsers.length > 0) {
@@ -750,6 +824,7 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
     return {
         date: targetDay,
         userName: targetUserName,
+        isQuickCache: Boolean(meedcoData?.isQuickCache || maasaraData?.isQuickCache || iskraData?.isQuickCache),
         unified: { amount: meedcoAmount, count: meedcoCount, itemsCount: meedcoItems.length, items: meedcoItems },
         maasara: { amount: maasaraAmount, count: maasaraCount, items: maasaraItems, dailyBreakdown: maasaraDailyBreakdown },
         iskra: { amount: iskraAmount, count: iskraCount, items: iskraItems },

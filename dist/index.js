@@ -8701,9 +8701,7 @@ const loadSupplyPortfolioUsers = async (forceSync = false) => {
             userInput.value = selectedUserValue;
         }
         if (!currentEditingSupplyPortfolio) {
-            setTimeout(() => {
-                autoFetchUserProgramsRevenue(false);
-            }, 250);
+            void autoFetchUserProgramsRevenue(false);
         }
         if (forceSync) {
             showToast(`تم تحديث وسحب ${users.length} مستخدم من المنظومة الموحدة بنجاح!`, 'success');
@@ -8885,8 +8883,9 @@ const resetSupplyPortfolioForm = () => {
     const shiftInput = document.getElementById('sp-portfolio-shift');
     const notesInput = document.getElementById('sp-notes');
     const now = new Date();
+    const localYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     if (dateInput)
-        dateInput.value = now.toISOString().split('T')[0];
+        dateInput.value = localYmd;
     if (timeInput)
         timeInput.value = now.toTimeString().split(' ')[0].substring(0, 5);
     if (numInput)
@@ -10123,20 +10122,23 @@ const renderComprehensiveSourceWarnings = (warnings = []) => {
     notice.textContent = `تنبيه: التقرير جزئي أو يحتوي على بيانات محفوظة؛ لا تعتبر المبالغ الصفرية تأكيداً بعدم وجود عمليات. ${details}${remaining}`;
     notice.style.display = 'block';
 };
-const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly = false) => {
+let spAutoFetchSeq = 0;
+const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly = false, isSilentBackgroundRefresh = false) => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j;
+    const reqSeq = ++spAutoFetchSeq;
     const dateInput = document.getElementById('sp-portfolio-date');
     const userInput = document.getElementById('sp-portfolio-user');
     const userSelect = document.getElementById('sp-portfolio-user-select');
     const btnText = document.getElementById('btn-sp-auto-fetch-text');
-    const date = ((dateInput === null || dateInput === void 0 ? void 0 : dateInput.value) || new Date().toISOString().slice(0, 10)).trim();
+    const formatLocalYmd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const date = ((dateInput === null || dateInput === void 0 ? void 0 : dateInput.value) || formatLocalYmd(new Date())).trim();
     const userName = ((userInput === null || userInput === void 0 ? void 0 : userInput.value) || (userSelect === null || userSelect === void 0 ? void 0 : userSelect.value) || '').trim();
     if (!userName) {
         if (showToastNotice)
             showToast('يرجى اختيار اسم المستخدم / المحصل أولاً لجلب شحناته ومبيعاته', 'warning');
         return;
     }
-    if (btnText) {
+    if (btnText && !isSilentBackgroundRefresh) {
         btnText.textContent = 'جارِ الجلب والمطابقة... ⏳';
     }
     const statusAlert = document.getElementById('sp-programs-status-alert');
@@ -10181,8 +10183,13 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
             toDate = date;
             todayOnly = 'true';
         }
-        const url = `http://127.0.0.1:5002/api/reports/user-programs?date=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}&todayOnly=${encodeURIComponent(todayOnly)}&user=${encodeURIComponent(userName)}`;
+        const forceFlag = showToastNotice ? '&forceSync=true' : '';
+        const cacheFlag = (!showToastNotice && !isSilentBackgroundRefresh) ? '&preferCache=true' : '';
+        const url = `http://127.0.0.1:5002/api/reports/user-programs?date=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}&todayOnly=${encodeURIComponent(todayOnly)}&user=${encodeURIComponent(userName)}${forceFlag}${cacheFlag}`;
         const res = await fetch(url).then(r => r.json()).catch(() => null);
+        if (reqSeq !== spAutoFetchSeq) {
+            return;
+        }
         if (res && res.success && res.data) {
             const d = res.data;
             const setVal = (id, val) => {
@@ -10247,6 +10254,18 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
                 statusAlert.style.display = 'none';
             }
             calculateSupplyPortfolioLive();
+            if (d.isQuickCache && !showToastNotice && !isSilentBackgroundRefresh) {
+                if (relevantWarnings.length === 0) {
+                    renderSpStatusAlert('info', `<span>⚡ عرض سريع من آخر مزامنة — جاري تحديث أحدث الشحنات في الخلفية...</span>`);
+                }
+                setTimeout(() => {
+                    const curUser = ((userInput === null || userInput === void 0 ? void 0 : userInput.value) || (userSelect === null || userSelect === void 0 ? void 0 : userSelect.value) || '').trim();
+                    const curDate = ((dateInput === null || dateInput === void 0 ? void 0 : dateInput.value) || formatLocalYmd(new Date())).trim();
+                    if (curUser === userName && curDate === date) {
+                        void autoFetchUserProgramsRevenue(false, unifiedOnly, true);
+                    }
+                }, 50);
+            }
             if (showToastNotice) {
                 if (relevantWarnings.length > 0) {
                     const warning = relevantWarnings.map((item) => item.message).join(' | ');

@@ -2581,8 +2581,10 @@ function startInternalServer(port = 5002) {
                 const toDate = url.searchParams.get('toDate') || url.searchParams.get('to') || date;
                 const userName = url.searchParams.get('user') || '';
                 const todayOnly = url.searchParams.get('todayOnly') === 'true' || url.searchParams.get('filterToday') === 'true';
+                const forceSync = url.searchParams.get('forceSync') === 'true';
+                const preferCache = url.searchParams.get('preferCache') === 'true';
                 try {
-                    const data = await reportSync.getUserDailyPrograms(date, userName, toDate, todayOnly);
+                    const data = await reportSync.getUserDailyPrograms(date, userName, toDate, todayOnly, { forceSync, preferCache });
                     res.writeHead(200);
                     res.end(JSON.stringify({ success: true, data }));
                 } catch (e) {

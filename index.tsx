@@ -13571,9 +13571,7 @@ const handlePrintJudicialControlDetails = () => {
             }
 
             if (!currentEditingSupplyPortfolio) {
-                setTimeout(() => {
-                    autoFetchUserProgramsRevenue(false);
-                }, 250);
+                void autoFetchUserProgramsRevenue(false);
             }
 
             if (forceSync) {
@@ -13764,7 +13762,8 @@ const handlePrintJudicialControlDetails = () => {
         const notesInput = document.getElementById('sp-notes') as HTMLTextAreaElement | null;
 
         const now = new Date();
-        if (dateInput) dateInput.value = now.toISOString().split('T')[0];
+        const localYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        if (dateInput) dateInput.value = localYmd;
         if (timeInput) timeInput.value = now.toTimeString().split(' ')[0].substring(0, 5);
         if (numInput) numInput.value = generateSupplyPortfolioNumber();
         if (branchInput) branchInput.value = 'هندسة بنى مزار شرق';
@@ -15021,13 +15020,17 @@ const handlePrintJudicialControlDetails = () => {
         notice.style.display = 'block';
     };
 
-    const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly = false) => {
+    let spAutoFetchSeq = 0;
+
+    const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly = false, isSilentBackgroundRefresh = false) => {
+        const reqSeq = ++spAutoFetchSeq;
         const dateInput = document.getElementById('sp-portfolio-date') as HTMLInputElement | null;
         const userInput = document.getElementById('sp-portfolio-user') as HTMLInputElement | null;
         const userSelect = document.getElementById('sp-portfolio-user-select') as HTMLSelectElement | null;
         const btnText = document.getElementById('btn-sp-auto-fetch-text');
 
-        const date = (dateInput?.value || new Date().toISOString().slice(0, 10)).trim();
+        const formatLocalYmd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const date = (dateInput?.value || formatLocalYmd(new Date())).trim();
         const userName = (userInput?.value || userSelect?.value || '').trim();
 
         if (!userName) {
@@ -15035,7 +15038,7 @@ const handlePrintJudicialControlDetails = () => {
             return;
         }
 
-        if (btnText) {
+        if (btnText && !isSilentBackgroundRefresh) {
             btnText.textContent = 'جارِ الجلب والمطابقة... ⏳';
         }
 
@@ -15083,8 +15086,14 @@ const handlePrintJudicialControlDetails = () => {
                 todayOnly = 'true';
             }
 
-            const url = `http://127.0.0.1:5002/api/reports/user-programs?date=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}&todayOnly=${encodeURIComponent(todayOnly)}&user=${encodeURIComponent(userName)}`;
+            const forceFlag = showToastNotice ? '&forceSync=true' : '';
+            const cacheFlag = (!showToastNotice && !isSilentBackgroundRefresh) ? '&preferCache=true' : '';
+            const url = `http://127.0.0.1:5002/api/reports/user-programs?date=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}&todayOnly=${encodeURIComponent(todayOnly)}&user=${encodeURIComponent(userName)}${forceFlag}${cacheFlag}`;
             const res = await fetch(url).then(r => r.json()).catch(() => null);
+
+            if (reqSeq !== spAutoFetchSeq) {
+                return;
+            }
 
             if (res && res.success && res.data) {
                 const d = res.data;
@@ -15152,6 +15161,19 @@ const handlePrintJudicialControlDetails = () => {
                 }
 
                 calculateSupplyPortfolioLive();
+
+                if (d.isQuickCache && !showToastNotice && !isSilentBackgroundRefresh) {
+                    if (relevantWarnings.length === 0) {
+                        renderSpStatusAlert('info', `<span>⚡ عرض سريع من آخر مزامنة — جاري تحديث أحدث الشحنات في الخلفية...</span>`);
+                    }
+                    setTimeout(() => {
+                        const curUser = (userInput?.value || userSelect?.value || '').trim();
+                        const curDate = (dateInput?.value || formatLocalYmd(new Date())).trim();
+                        if (curUser === userName && curDate === date) {
+                            void autoFetchUserProgramsRevenue(false, unifiedOnly, true);
+                        }
+                    }, 50);
+                }
 
                 if (showToastNotice) {
                     if (relevantWarnings.length > 0) {
