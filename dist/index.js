@@ -3901,31 +3901,20 @@ const renderDashboard = () => {
         renderedPanels.push({ panel, visibleActions, tilesHtml });
     });
     const panelCount = renderedPanels.length;
-    const desktopCols = Math.max(1, Math.min(4, panelCount));
+    const desktopCols = Math.max(1, Math.min(2, panelCount));
     grid.classList.add(`dash-cols-${desktopCols}`);
-    const firstPanel = renderedPanels[0];
-    const useTallSubscribers = Boolean(desktopCols === 4 &&
-        firstPanel &&
-        firstPanel.panel.id === 'panel-subscribers' &&
-        firstPanel.visibleActions.length >= 5 &&
-        panelCount >= 5);
     const spanByIdx = new Array(panelCount).fill(1);
     const tabletFullByIdx = new Array(panelCount).fill(false);
-    if (desktopCols === 4) {
-        const restStart = useTallSubscribers ? 1 : 0;
+    if (desktopCols === 2) {
         const rows = [];
-        let curRow = { indices: [], capacity: useTallSubscribers ? 3 : 4, used: 0 };
-        for (let i = restStart; i < panelCount; i++) {
+        let curRow = { indices: [], capacity: 2, used: 0 };
+        for (let i = 0; i < panelCount; i++) {
             const item = renderedPanels[i];
-            const preferredSpan = item.panel.id === 'panel-admin'
-                ? (item.visibleActions.length <= 2 ? 1 : (item.visibleActions.length <= 4 ? 2 : (item.visibleActions.length <= 8 ? 3 : 4)))
-                : 1;
+            const preferredSpan = (item.panel.id === 'panel-admin' && item.visibleActions.length >= 5) ? 2 : 1;
             const span = Math.min(preferredSpan, curRow.capacity);
             if (curRow.used + span > curRow.capacity && curRow.indices.length > 0) {
                 rows.push(curRow);
-                const nextRowIdx = rows.length;
-                const nextCap = (useTallSubscribers && nextRowIdx < 2) ? 3 : 4;
-                curRow = { indices: [], capacity: nextCap, used: 0 };
+                curRow = { indices: [], capacity: 2, used: 0 };
             }
             curRow.indices.push(i);
             spanByIdx[i] = span;
@@ -3934,29 +3923,17 @@ const renderDashboard = () => {
         if (curRow.indices.length > 0)
             rows.push(curRow);
         rows.forEach(row => {
-            let leftover = row.capacity - row.used;
-            let guard = 0;
-            while (leftover > 0 && row.indices.length > 0 && guard < 20) {
-                for (let k = row.indices.length - 1; k >= 0 && leftover > 0; k--) {
-                    spanByIdx[row.indices[k]] += 1;
-                    leftover -= 1;
-                }
-                guard++;
+            if (row.used < row.capacity && row.indices.length === 1) {
+                spanByIdx[row.indices[0]] = 2;
+                tabletFullByIdx[row.indices[0]] = true;
             }
         });
-    }
-    if (panelCount >= 2) {
-        const tabletRestCount = useTallSubscribers ? panelCount - 1 : panelCount;
-        const remainingAfterTall = useTallSubscribers ? Math.max(0, tabletRestCount - 2) : tabletRestCount;
-        if (remainingAfterTall % 2 === 1) {
-            tabletFullByIdx[panelCount - 1] = true;
-        }
     }
     renderedPanels.forEach((entry, idx) => {
         const { panel, visibleActions, tilesHtml } = entry;
         const span = spanByIdx[idx];
-        const spanClass = span >= 4 ? 'dash-span-4' : (span >= 2 ? `dash-span-${span}` : (panel.id === 'panel-admin' ? 'panel-span-1' : ''));
-        const tallClass = (useTallSubscribers && idx === 0) ? 'dash-sub-tall' : '';
+        const spanClass = span >= 2 ? 'dash-span-2' : (panel.id === 'panel-admin' ? 'panel-span-1' : '');
+        const tallClass = '';
         const tabletClass = tabletFullByIdx[idx] ? 'dash-tablet-span-full' : '';
         const panelHtml = `
 
