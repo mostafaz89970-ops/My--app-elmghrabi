@@ -8385,6 +8385,7 @@ module.exports = {
     executeCustomerActionLive,
     loadUnifiedReportsCatalog,
     getReportApiToken,
+    apiMeedcoReportRequest,
     getUnifiedReportDropdownLive,
     executeUnifiedReportLive,
     getUnifiedCompletedReportsLive,

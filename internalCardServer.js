@@ -2518,53 +2518,30 @@ function startInternalServer(port = 5002) {
                 if (req.method === 'POST') {
                     try {
                         const unifiedClient = require('./unifiedCardClient');
-                        const token = await unifiedClient.ensureValidSession();
-                        const cfg = unifiedClient.getMeedcoConfig();
+                        const cfg = unifiedClient.getMeedcoConfig() || {};
+                        const pubId = cfg.publicAdministrationId ?? cfg.publicAdminId ?? null;
+                        const subId = cfg.subAdministrationId ?? cfg.subAdminId ?? null;
 
-                        const payload = JSON.stringify({
+                        const payload = {
                             pageSize: 9999,
                             pageNumber: 1,
                             searchCriteria: '',
                             filter: {
                                 searchCriteria: '',
                                 sectorIds: cfg.sectorId ? [cfg.sectorId] : [],
-                                publicAdministrationIds: cfg.publicAdminId ? [cfg.publicAdminId] : [],
-                                subAdministrationIds: cfg.subAdminId ? [cfg.subAdminId] : []
+                                publicAdministrationIds: pubId ? [pubId] : [],
+                                subAdministrationIds: subId ? [subId] : []
                             }
-                        });
+                        };
 
-                        const https = require('https');
-                        const liveUsers = await new Promise((resolve) => {
-                            const r = https.request({
-                                hostname: 'report-api-prod.meedco.cyuni.net',
-                                port: 443,
-                                path: '/Users/GetUsersListWithFilterDropDown',
-                                method: 'POST',
-                                headers: {
-                                    'Authorization': 'Bearer ' + token,
-                                    'Content-Type': 'application/json',
-                                    'Content-Length': Buffer.byteLength(payload),
-                                    'Origin': 'https://report-prod.meedco.cyuni.net'
-                                },
-                                rejectUnauthorized: false
-                            }, (resp) => {
-                                let b = '';
-                                resp.on('data', c => b += c);
-                                resp.on('end', () => {
-                                    try {
-                                        const parsed = JSON.parse(b);
-                                        const list = Array.isArray(parsed) ? parsed : (parsed.data || []);
-                                        resolve(list);
-                                    } catch (e) {
-                                        resolve([]);
-                                    }
-                                });
-                            });
-                            r.on('error', () => resolve([]));
-                            r.setTimeout(8000, () => { r.destroy(); resolve([]); });
-                            r.write(payload);
-                            r.end();
-                        });
+                        let liveUsers = [];
+                        try {
+                            const apiResp = await unifiedClient.apiMeedcoReportRequest('/Users/GetUsersListWithFilterDropDown', 'POST', payload, { timeoutMs: 12000 });
+                            const parsed = apiResp?.data;
+                            liveUsers = Array.isArray(parsed) ? parsed : (parsed?.data || []);
+                        } catch (_) {
+                            liveUsers = [];
+                        }
 
                         if (liveUsers && liveUsers.length > 0) {
                             const cleanUsers = liveUsers.map(u => ({

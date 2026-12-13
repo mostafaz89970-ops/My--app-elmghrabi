@@ -47,8 +47,10 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
     const unifiedClient = require('./unifiedCardClient');
 
     try {
-        let token = await unifiedClient.ensureValidSession();
-        const cfg = unifiedClient.getMeedcoConfig();
+        let token = await unifiedClient.getReportApiToken(false);
+        const cfg = unifiedClient.getMeedcoConfig() || {};
+        const pubId = cfg.publicAdministrationId ?? cfg.publicAdminId ?? null;
+        const subId = cfg.subAdministrationId ?? cfg.subAdminId ?? null;
 
         const fromDate = `${startStr}T00:00:00.000Z`;
         const toDate = `${endStr}T23:59:59.999Z`;
@@ -59,8 +61,8 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
             CustomerTypeIds: null,
             ProvinceIds: null,
             sectorIds: cfg.sectorId ? [cfg.sectorId] : [],
-            publicAdminIds: cfg.publicAdminId ? [cfg.publicAdminId] : [],
-            subAdminIds: cfg.subAdminId ? [cfg.subAdminId] : [],
+            publicAdminIds: pubId ? [pubId] : [],
+            subAdminIds: subId ? [subId] : [],
             commercialSectorIds: null,
             purposesOfUseIds: null,
             regionIds: null,
@@ -95,6 +97,7 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
                     'Content-Type': 'application/json',
                     'Content-Length': Buffer.byteLength(customPayload),
                     'Origin': 'https://report-prod.meedco.cyuni.net',
+                    'Referer': 'https://report-prod.meedco.cyuni.net/',
                     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
                 },
                 rejectUnauthorized: false
@@ -127,11 +130,8 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
             excelBuffer = await fetchReport(token);
         } catch (err) {
             if (err.statusCode !== 401) throw err;
-            console.warn(`[ReportSync] MEEDCO rejected the session for ${cacheKey}; refreshing once.`);
-            if (typeof unifiedClient.markAuthTokenInvalid === 'function') {
-                unifiedClient.markAuthTokenInvalid(token, 'انتهت جلسة المنظومة المركزية أو تم إغلاقها، يرجى إعادة تسجيل الدخول');
-            }
-            token = await unifiedClient.refreshMeedcoSession();
+            console.warn(`[ReportSync] MEEDCO Report API rejected the token for ${cacheKey}; refreshing isolated report token.`);
+            token = await unifiedClient.getReportApiToken(true);
             excelBuffer = await fetchReport(token);
         }
 
