@@ -235,6 +235,120 @@ function verifyTokenLiveOnServer(token) {
     });
 }
 
+async function resolveMeedcoAuthProfile(token) {
+    const claims = parseJwtClaims(token) || {};
+    const userId = claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] || claims.u || claims.sub || null;
+    const userName = claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || '';
+    const rawRole = claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+    const jwtRoles = Array.isArray(rawRole)
+        ? rawRole.map(r => String(r || '').trim()).filter(Boolean)
+        : (rawRole ? [String(rawRole).trim()] : []);
+    const isSuperAdmin = String(claims.IsSuperAdmin || '').toLowerCase() === 'true';
+
+    let roleIds = [];
+    let roleDropMap = new Map();
+    const roleNamesSet = new Set(jwtRoles);
+    const permSet = new Set();
+
+    try {
+        const [userRolesRes, rolesDropRes] = await Promise.all([
+            userId ? apiMeedcoRequest('/Users/GetUserRoles?id=' + encodeURIComponent(userId), 'GET', null, false, 7000).catch(() => null) : Promise.resolve(null),
+            apiMeedcoRequest('/Roles/DropDown', 'GET', null, false, 7000).catch(() => null)
+        ]);
+        const rawIds = userRolesRes?.data?.rolesIds;
+        if (Array.isArray(rawIds)) {
+            roleIds = rawIds.map(id => String(id || '').trim()).filter(Boolean);
+        }
+        const dropList = Array.isArray(rolesDropRes) ? rolesDropRes : (Array.isArray(rolesDropRes?.data) ? rolesDropRes.data : []);
+        dropList.forEach(r => {
+            if (r?.id && r?.name) roleDropMap.set(String(r.id), String(r.name).trim());
+        });
+        roleIds.forEach(rid => {
+            const rn = roleDropMap.get(rid);
+            if (rn) roleNamesSet.add(rn);
+        });
+    } catch (_) {}
+
+    // تحميل كتالوج أدوار MEEDCO من الذاكرة المحلية ثم محاولة التحديث المباشر من الخادم إن سمحت الصلاحية
+    let localRolesCatalog = [];
+    try {
+        const storePath = path.join(__dirname, 'staff_roles_store.json');
+        if (fs.existsSync(storePath)) {
+            const store = JSON.parse(fs.readFileSync(storePath, 'utf8'));
+            if (Array.isArray(store?.roles)) localRolesCatalog = store.roles;
+        }
+    } catch (_) {}
+
+    const normRoleName = (s) => String(s || '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+    const roleIdsToCheck = roleIds.length > 0 ? roleIds : (() => {
+        const ids = [];
+        for (const [id, name] of roleDropMap.entries()) {
+            if (Array.from(roleNamesSet).some(rn => normRoleName(rn) === normRoleName(name))) ids.push(id);
+        }
+        return ids;
+    })();
+
+    await Promise.all(roleIdsToCheck.map(async (rid) => {
+        let fetchedPerms = null;
+        try {
+            const rDet = await apiMeedcoRequest('/Roles/Get/' + encodeURIComponent(rid), 'GET', null, false, 5000).catch(() => null);
+            if (rDet?.data && Array.isArray(rDet.data.permissions)) {
+                fetchedPerms = rDet.data.permissions;
+                const liveRoleName = String(rDet.data.nameAr || rDet.data.name || '').trim();
+                if (liveRoleName) roleNamesSet.add(liveRoleName);
+            }
+        } catch (_) {}
+        if (!fetchedPerms) {
+            const catalogEntry = localRolesCatalog.find(r => String(r.id) === String(rid));
+            if (catalogEntry && Array.isArray(catalogEntry.permissions)) {
+                fetchedPerms = catalogEntry.permissions;
+            }
+        }
+        if (Array.isArray(fetchedPerms)) {
+            fetchedPerms.forEach(p => { if (p) permSet.add(String(p)); });
+        }
+    }));
+
+    // إذا لم يُطابق بالمعرف، طابق بالاسم داخل كتالوج الأدوار
+    if (permSet.size === 0 && roleNamesSet.size > 0 && localRolesCatalog.length > 0) {
+        const targetNorms = new Set(Array.from(roleNamesSet).map(normRoleName));
+        localRolesCatalog.forEach(r => {
+            if (targetNorms.has(normRoleName(r.nameAr || r.nameEn || r.name)) && Array.isArray(r.permissions)) {
+                r.permissions.forEach(p => { if (p) permSet.add(String(p)); });
+            }
+        });
+    }
+
+    const meedcoRoles = Array.from(roleNamesSet);
+    return {
+        userId,
+        userName,
+        meedcoRoleIds: roleIdsToCheck,
+        meedcoRoles,
+        roleName: meedcoRoles.join('، '),
+        meedcoPermissions: Array.from(permSet),
+        isSuperAdmin,
+        sectorId: claims.SectorId || null,
+        publicAdminId: claims.PublicAdmistrationId || null,
+        subAdminId: claims.SubAdminstrationId || null,
+        rechargeCenterId: claims.RechargeCenterId || null
+    };
+}
+
+function resolveHierarchyNamesByIds({ sectorId, subAdminId }) {
+    try {
+        const hcPath = path.join(__dirname, 'meedco_hierarchy_cache.json');
+        if (!fs.existsSync(hcPath)) return {};
+        const hc = JSON.parse(fs.readFileSync(hcPath, 'utf8'));
+        return {
+            sectorName: sectorId && hc?.sectorById?.[sectorId]?.name ? String(hc.sectorById[sectorId].name) : null,
+            subAdminName: subAdminId && hc?.subAdminById?.[subAdminId]?.name ? String(hc.subAdminById[subAdminId].name) : null
+        };
+    } catch (_) {
+        return {};
+    }
+}
+
 async function importExistingSessionToken(rawToken, standaloneOnly = false) {
     const cleanToken = String(rawToken || '').trim().replace(/^Bearer\s+/i, '').replace(/^["']|["']$/g, '').trim();
     if (!cleanToken || cleanToken.split('.').length !== 3) {
@@ -274,7 +388,16 @@ async function importExistingSessionToken(rawToken, standaloneOnly = false) {
     cfg.userName = name;
     cfg.standaloneOnly = Boolean(standaloneOnly);
     cfg.lastLogin = new Date().toISOString();
+    if (claims.SectorId) cfg.sectorId = claims.SectorId;
+    if (claims.PublicAdmistrationId) cfg.publicAdminId = claims.PublicAdmistrationId;
+    if (claims.SubAdminstrationId) cfg.subAdminId = claims.SubAdminstrationId;
+    if (claims.RechargeCenterId) cfg.rechargeCenterId = claims.RechargeCenterId;
+    const hNames = resolveHierarchyNamesByIds({ sectorId: cfg.sectorId, subAdminId: cfg.subAdminId });
+    if (hNames.sectorName) cfg.sectorName = hNames.sectorName;
+    if (hNames.subAdminName) cfg.subAdminName = hNames.subAdminName;
     saveMeedcoConfig(cfg);
+
+    const authProfile = await resolveMeedcoAuthProfile(cleanToken).catch(() => null);
 
     syncAndLoginMaasaraQuietly({
         username: name,
@@ -287,9 +410,11 @@ async function importExistingSessionToken(rawToken, standaloneOnly = false) {
         reusedSession: true,
         message: `تم ربط نفس الجلسة النشطة لـ "${name}" (${role}) بنجاح دون تسجيل خروج من أي مكان آخر ✓`,
         data: {
+            token: cleanToken,
             user: name,
             role,
-            validTo: claims.exp ? new Date(claims.exp * 1000).toISOString() : null
+            validTo: claims.exp ? new Date(claims.exp * 1000).toISOString() : null,
+            ...(authProfile || {})
         }
     };
 }
@@ -338,7 +463,20 @@ async function loginMeedcoLive(credentials = {}) {
     const sectorId = credentials.sectorId || cfg.sectorId || "4dc7b305-c91d-41a0-81e4-9ace5c160c1d";
     const publicAdministrationId = credentials.publicAdminId || credentials.publicAdministrationId || cfg.publicAdminId || "22d29793-5055-4068-8fcd-6eb0f74f78c6";
     const subAdministrationId = credentials.subAdminId || credentials.subAdministrationId || cfg.subAdminId || "e294958c-cdf8-4c72-8a3d-16d71bde5cde";
-    const rechargeCenterId = credentials.rechargeCenterId || cfg.rechargeCenterId || "3c2d391a-a917-42d7-834a-02a68b8648e2";
+    let rechargeCenterId = credentials.rechargeCenterId
+        || (publicAdministrationId === cfg.publicAdminId ? cfg.rechargeCenterId : null);
+    let resolvedRcName = credentials.rechargeCenterName
+        || (publicAdministrationId === cfg.publicAdminId ? cfg.rechargeCenterName : null);
+    if (!rechargeCenterId && publicAdministrationId && getActiveAuthToken()) {
+        try {
+            const rcRes = await apiMeedcoRequest('/PublicAdministration/GetRechargeCenter/' + encodeURIComponent(publicAdministrationId), 'GET', null, false, 4000).catch(() => null);
+            const firstRc = Array.isArray(rcRes?.data) ? rcRes.data[0] : null;
+            if (firstRc?.id) {
+                rechargeCenterId = firstRc.id;
+                if (firstRc.name) resolvedRcName = firstRc.name;
+            }
+        } catch (_) {}
+    }
 
     // إذا كانت الجلسة مفتوحة بالفعل على نفس الجهاز (في المتصفح أو التطبيق) ونريد عدم طرد أي جلسة أخرى، نربط بنفس SessionId مباشرة
     if (!transient && preserveOtherSessions) {
@@ -433,19 +571,37 @@ async function loginMeedcoLive(credentials = {}) {
                             } catch (_) {}
                             try { fs.writeFileSync(path.join(__dirname, '.session_token'), cachedAuthToken, 'utf8'); } catch (_) {}
 
+                            const loginClaims = parseJwtClaims(cachedAuthToken) || {};
+                            const effSectorId = loginClaims.SectorId || sectorId;
+                            const effPubId = loginClaims.PublicAdmistrationId || publicAdministrationId;
+                            const effSubId = loginClaims.SubAdminstrationId || subAdministrationId;
+                            let effRcId = loginClaims.RechargeCenterId || rechargeCenterId || null;
+                            if (!effRcId && effPubId) {
+                                try {
+                                    const rcRes = await apiMeedcoRequest('/PublicAdministration/GetRechargeCenter/' + encodeURIComponent(effPubId), 'GET', null, false, 4000).catch(() => null);
+                                    const firstRc = Array.isArray(rcRes?.data) ? rcRes.data[0] : null;
+                                    if (firstRc?.id) {
+                                        effRcId = firstRc.id;
+                                        if (firstRc.name) resolvedRcName = firstRc.name;
+                                    }
+                                } catch (_) {}
+                            }
+                            const hNames = resolveHierarchyNamesByIds({ sectorId: effSectorId, subAdminId: effSubId });
+
                             cfg.saved = credentials.remember !== false;
                             cfg.standaloneOnly = Boolean(credentials.standaloneOnly);
                             cfg.username = username;
                             if (credentials.remember !== false) {
                                 cfg.password = password;
                             }
-                            cfg.sectorId = sectorId;
-                            cfg.publicAdminId = publicAdministrationId;
-                            cfg.subAdminId = subAdministrationId;
-                            cfg.rechargeCenterId = rechargeCenterId;
-                            if (credentials.sectorName) cfg.sectorName = credentials.sectorName;
-                            if (credentials.subAdminName) cfg.subAdminName = credentials.subAdminName;
-                            if (credentials.rechargeCenterName) cfg.rechargeCenterName = credentials.rechargeCenterName;
+                            cfg.sectorId = effSectorId;
+                            cfg.publicAdminId = effPubId;
+                            cfg.subAdminId = effSubId;
+                            if (effRcId) cfg.rechargeCenterId = effRcId;
+                            else delete cfg.rechargeCenterId;
+                            if (hNames.sectorName || credentials.sectorName) cfg.sectorName = hNames.sectorName || credentials.sectorName;
+                            if (hNames.subAdminName || credentials.subAdminName) cfg.subAdminName = hNames.subAdminName || credentials.subAdminName;
+                            if (resolvedRcName) cfg.rechargeCenterName = resolvedRcName;
                             cfg.lastLogin = new Date().toISOString();
                             cfg.userName = parsed.data.userName || username;
                             saveMeedcoConfig(cfg);
@@ -456,6 +612,8 @@ async function loginMeedcoLive(credentials = {}) {
                                 await getUcsToken(true);
                             } catch (uErr) {}
                         }
+
+                        const authProfile = !transient ? await resolveMeedcoAuthProfile(cachedAuthToken).catch(() => null) : null;
 
                         const maasaraStatus = !transient ? await syncAndLoginMaasaraQuietly({
                             username,
@@ -470,8 +628,11 @@ async function loginMeedcoLive(credentials = {}) {
                             maasara: maasaraStatus,
                             data: {
                                 token: parsed.data.token,
-                                user: username,
-                                validTo: parsed.data.tokenValidTo
+                                user: parsed.data.userName || username,
+                                validTo: parsed.data.tokenValidTo,
+                                sectorName: cfg.sectorName || credentials.sectorName || null,
+                                subAdminName: cfg.subAdminName || credentials.subAdminName || null,
+                                ...(authProfile || {})
                             }
                         });
                     } else {
@@ -646,9 +807,10 @@ async function getMeedcoStatus() {
     if (token) {
         const payload = parseJwtClaims(token);
         if (payload) {
-            userId = payload.u || payload.sub || null;
+            userId = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] || payload.u || payload.sub || null;
             userInfo = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || cfg.username;
-            roleInfo = payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || '';
+            const rawRole = payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+            roleInfo = Array.isArray(rawRole) ? rawRole.join('، ') : (rawRole || '');
             const exp = payload.exp ? new Date(payload.exp * 1000) : null;
             isLiveValid = exp ? (Date.now() < exp.getTime()) : true;
             validTo = exp ? exp.toISOString() : null;

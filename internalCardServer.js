@@ -2107,10 +2107,24 @@ function startInternalServer(port = 5002) {
             }
 
             if (pathname === '/api/meedco/login' && req.method === 'POST') {
-                const body = await getBody();
+                const body = (await getBody()) || {};
+                if ((body.sectorName || body.subAdminName) && (!body.subAdminId || !body.publicAdminId || !body.sectorId)) {
+                    try {
+                        const resolvedScope = resolveMeedcoHierarchyScope({
+                            sectorId: body.sectorId || '',
+                            publicAdminId: body.publicAdminId || '',
+                            subAdminId: body.subAdminId || '',
+                            sectorName: body.sectorName || '',
+                            subAdminName: body.subAdminName || ''
+                        });
+                        if (!body.sectorId && resolvedScope.sectorId) body.sectorId = resolvedScope.sectorId;
+                        if (!body.publicAdminId && resolvedScope.publicAdminIds?.length === 1) body.publicAdminId = resolvedScope.publicAdminIds[0];
+                        if (!body.subAdminId && resolvedScope.subAdminIds?.length === 1) body.subAdminId = resolvedScope.subAdminIds[0];
+                    } catch (_) {}
+                }
                 const result = await nativeEngine.loginMeedco(body);
                 if (result && result.success) {
-                    // تحديث قائمة مستخدمي المنظومة الأساسية فورياً على الخلفية وفق القطاع والفرع الجديد للدخول
+                    // تحديث كاش مستخدمي الفرع عند الحاجة في الخلفية
                     try {
                         const unifiedClient = require('./unifiedCardClient');
                         const cfg = unifiedClient.getMeedcoConfig() || {};
@@ -2120,7 +2134,7 @@ function startInternalServer(port = 5002) {
                             sectorIds: cfg.sectorId ? [cfg.sectorId] : [],
                             publicAdminIds: pubId ? [pubId] : [],
                             subAdminIds: subId ? [subId] : [],
-                            forceSync: true,
+                            forceSync: false,
                             cacheToMain: true
                         }).catch(() => {});
                     } catch (_) {}

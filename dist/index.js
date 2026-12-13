@@ -3592,8 +3592,386 @@ function getSectionIcon(targetId) {
         return '❓';
     return '⚡';
 }
+const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData) => {
+    if (!userObj || !meedcoData)
+        return;
+    const rawRoles = Array.isArray(meedcoData.meedcoRoles)
+        ? meedcoData.meedcoRoles.map((r) => String(r || '').trim()).filter(Boolean)
+        : (meedcoData.roleName ? [String(meedcoData.roleName).trim()] : (meedcoData.role ? [String(meedcoData.role).trim()] : []));
+    const meedcoPermsList = Array.isArray(meedcoData.meedcoPermissions)
+        ? meedcoData.meedcoPermissions.map((p) => String(p || '').trim()).filter(Boolean)
+        : [];
+    const isSuperAdmin = Boolean(meedcoData.isSuperAdmin)
+        || rawRoles.some(r => /^(admin|administrator|صلاحيات مدير مسبق الدفع|مدير النظام)$/i.test(r));
+    userObj.meedcoUserId = meedcoData.userId || userObj.meedcoUserId || null;
+    userObj.meedcoRoles = rawRoles;
+    userObj.meedcoPermissions = meedcoPermsList;
+    userObj.meedcoIsSuperAdmin = isSuperAdmin;
+    // إذا قام أدمن المنظومة المحلية بتجميد صلاحيات هذا المستخدم يدوياً، نحتفظ بالتخصيص اليدوي
+    if (userObj.customPermissionsLocked === true)
+        return;
+    if (isSuperAdmin) {
+        userObj.role = 'admin';
+        userObj.roles = ['admin'];
+        delete userObj.permissions;
+        delete userObj.deniedPermissions;
+        delete userObj.dashboardPermissions;
+        delete userObj.deniedDashboardPermissions;
+        delete userObj.buttonPermissions;
+        delete userObj.deniedButtonPermissions;
+        delete userObj.reportPermissions;
+        delete userObj.deniedReportPermissions;
+        return;
+    }
+    const joinedRoles = rawRoles.join(' ');
+    let primaryRole = 'user';
+    if (/(مشرف|رئيس الإير|رئيس الاير)/.test(joinedRoles))
+        primaryRole = 'supervisor';
+    else if (/(مراجع|قراءة فقط|Read Only|المتابعه|المتابعة)/i.test(joinedRoles) && !/(شحن|تهيئة)/.test(joinedRoles))
+        primaryRole = 'reports';
+    else if (/فني/.test(joinedRoles))
+        primaryRole = 'فني_تحصيل';
+    userObj.role = primaryRole;
+    userObj.roles = [primaryRole];
+    // إذا لم تصل قائمة الصلاحيات التفصيلية (Elec.Permissions.*) من الخادم أو الكاش، نكتفي بالدور المحسوب فقط دون إغلاق غير دقيق
+    if (meedcoPermsList.length === 0)
+        return;
+    const permSet = new Set(meedcoPermsList);
+    const hasExact = (p) => permSet.has(p);
+    const hasPrefix = (prefix) => permSet.has(prefix) || meedcoPermsList.some(p => p.startsWith(prefix + '.'));
+    const hasAny = (list) => list.some(item => hasPrefix(item));
+    const allow = {
+        permissions: new Set(['view_dashboard', 'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin', 'view_user_manual_config']),
+        dashboardPermissions: new Set(),
+        buttonPermissions: new Set(),
+        reportPermissions: new Set()
+    };
+    const grant = (cat, keys) => keys.forEach(k => allow[cat].add(k));
+    // مصفوفة ربط صلاحيات MEEDCO بصلاحيات المنظومة الموحدة (صفحات / بطاقات / أزرار / تقارير)
+    const rules = [
+        {
+            when: hasAny(['Elec.Permissions.Main.Customers', 'Elec.Permissions.Main.CustomersInquiry', 'Elec.Permissions.CustomerActions', 'Elec.Permissions.Cards']),
+            p: ['view_subscribers_section', 'view_customer_management', 'view_subscriber_statement', 'view_subscribers_all'],
+            d: ['show_panel_subscribers', 'show_all_subscribers_card', 'show_customer_management_card', 'show_subscriber_statement_card'],
+            b: ['view_button', 'cm_search_btn', 'cm_reset_btn', 'sub_all_search_btn', 'sub_all_reset_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Main.Customers.Add', 'Elec.Permissions.Main.Customers.AddProject', 'Elec.Permissions.Main.Customers.FixedAssay']),
+            p: ['view_subscribers_new'],
+            d: ['show_new_meters_card'],
+            b: ['add_button', 'cm_add_customer_btn', 'cm_add_project_btn', 'cm_add_assay_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.CustomerActions.BasicInformation', 'Elec.Permissions.Main.CustomersInquiry.Details', 'Elec.Permissions.Main.Customers.CustomerService']),
+            b: ['edit_button', 'ci_edit_btn', 'cm_gear_edit_main_data', 'sub_save_details_btn']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Cards.Charges'),
+            p: ['manage_charging_card', 'view_supply_portfolio'],
+            d: ['show_charging_card_shortcut', 'show_supply_portfolio_card', 'show_panel_supply_portfolios'],
+            b: ['charging_card_access', 'quick_header_charging_btn', 'chg_read_card_btn', 'chg_view_debts_btn', 'chg_save_btn', 'search_by_card_btn', 'sp_auto_fetch_btn', 'sp_save_btn', 'sp_save_print_btn']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Cards.ClearCard'),
+            p: ['manage_clear_card'],
+            d: ['show_clear_card_shortcut'],
+            b: ['clr_execute_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Cards.ReadCard', 'Elec.Permissions.Main.CustomersInquiry.ReadingCustomerCard']),
+            p: ['read_customer_card_page'],
+            b: ['read_customer_card', 'rcp_read_card_btn', 'rcp_print_btn', 'rcp_clear_btn', 'quick_header_detect_card_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Cards.MeterRead', 'Elec.Permissions.CustomerActions.MeterRead', 'Elec.Permissions.Main.CustomersInquiry.MeterReads']),
+            p: ['view_meter_read_query'],
+            b: ['mri_search_btn', 'mri_read_card_btn', 'mri_export_btn', 'mri_clear_btn', 'cm_gear_meter_read']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Cards.Update'),
+            p: ['manage_update_card'],
+            b: ['ucp_detect_btn', 'ucp_execute_btn', 'ucp_clear_btn']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Cards.UgradeToG1'),
+            p: ['manage_upgrade_card_g1'],
+            b: ['ug1_detect_btn', 'ug1_execute_btn', 'ug1_clear_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Cards.MeterMovements', 'Elec.Permissions.CustomerActions.MeterMovements', 'Elec.Permissions.Main.CustomersInquiry.MeterMovements']),
+            p: ['view_meter_movements', 'view_meter_logs'],
+            d: ['show_meter_movements_card'],
+            b: ['mm_search_btn', 'mm_clear_btn', 'mm_print_btn', 'cm_gear_meter_movements']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.AccountStatement'),
+            p: ['view_account_statement'],
+            d: ['show_account_statement_card'],
+            b: ['astat_search_btn', 'astat_clear_btn', 'astat_print_btn', 'cm_gear_account_statement']
+        },
+        {
+            when: hasAny(['Elec.Permissions.CustomerActions.NewCardWithCharge', 'Elec.Permissions.CustomerActions.NewCardWithoutCharge', 'Elec.Permissions.Cards.Reuses']),
+            p: ['manage_replacement_cards', 'view_subscribers_replacement'],
+            d: ['show_replace_card_with_charge_card', 'show_replace_card_no_charge_card', 'show_replacement_card'],
+            b: ['new_replacement_card_btn', 'rep_detect_card_btn', 'rep_read_card_btn', 'rep_search_btn', 'rep_view_debts_btn', 'rep_execute_btn', 'cm_gear_replace_card_charge', 'cm_gear_replace_card_no_charge'],
+            r: ['replacement-report', 'replacement-no-charge-report', 'replacement-with-charge-report']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.IssueCard'),
+            b: ['cm_gear_issue_initial_card']
+        },
+        {
+            when: hasAny(['Elec.Permissions.CustomerActions.ReturnInitilzationCharge', 'Elec.Permissions.Main.Customers.CustomerService']),
+            b: ['cm_gear_init_charge_retrieval', 'cm_gear_init_charge_retrieval_no_card', 'cm_gear_change_init_charge']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.TransferCharge'),
+            b: ['cm_gear_transfer_charge']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.ChangeMeterNumber'),
+            b: ['cm_gear_change_meter_number']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.AddMeterInstallationDate'),
+            b: ['cm_gear_add_installation_date']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.ChangeMeter'),
+            p: ['view_subscribers_substituted'],
+            d: ['show_substituted_meters_card'],
+            b: ['cm_gear_change_meter', 'cm_gear_print_meter_permission', 'cm_gear_edit_change_permission', 'cm_gear_add_change_permission']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.UndoChangeMeter'),
+            b: ['cm_gear_undo_change_meter', 'cm_gear_undo_change_meter_no_card']
+        },
+        {
+            when: hasAny(['Elec.Permissions.CustomerActions.StopCharge', 'Elec.Permissions.Main.CustomersInquiry.StopCharge']),
+            b: ['cm_gear_stop_charge', 'cm_gear_activate_charge']
+        },
+        {
+            when: hasAny(['Elec.Permissions.CustomerActions.Block', 'Elec.Permissions.Main.CustomersInquiry.Block']),
+            b: ['cm_gear_stolen_meter', 'cm_gear_return_stolen_meter']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.MoveCustomer'),
+            b: ['cm_gear_move_customer']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.MeterCheckResult'),
+            p: ['manage_meter_check_status'],
+            b: ['cm_gear_meter_check_result']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.Abuses'),
+            b: ['cm_gear_customer_abuses']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.Debts'),
+            b: ['cm_gear_customer_debts', 'cm_gear_credits']
+        },
+        {
+            when: hasAny(['Elec.Permissions.CustomerActions.NewOwner', 'Elec.Permissions.Main.CustomersInquiry.NewOwner']),
+            b: ['cm_gear_assignment']
+        },
+        {
+            when: hasAny(['Elec.Permissions.CustomerActions.AdministrativeCertificate', 'Elec.Permissions.Main.CustomersInquiry.Certificate1']),
+            b: ['cm_gear_admin_cert']
+        },
+        {
+            when: hasAny(['Elec.Permissions.CustomerActions.ConsumptionCertificate', 'Elec.Permissions.Main.CustomersInquiry.Certificate2']),
+            b: ['cm_gear_consumption_cert']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.Recovery'),
+            p: ['view_subscribers_scrapped'],
+            d: ['show_scrapped_only_card'],
+            b: ['cm_gear_recovery', 'cm_gear_customer_liquidation']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.CustomerActions.UpdateMeterSequence'),
+            p: ['manage_order_sequence', 'view_charges_complaints_hub'],
+            d: ['show_charges_complaints_hub_card'],
+            b: ['cm_gear_update_meter_sequence', 'save_order_sequence_btn', 'seq_fetch_btn', 'seq_rpt_load_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.CustomerActions.InitChargeReciept', 'Elec.Permissions.CustomerActions.RecieptPayment', 'Elec.Permissions.CustomerActions.ThermalRecieptPayment', 'Elec.Permissions.CustomerActions.MeterMovements.ReceiptPrint']),
+            b: ['view_charge_receipts', 'print_button', 'cm_gear_print_contract', 'cm_gear_print_init_charge_receipt', 'cm_gear_print_exchange_order', 'cm_gear_print_last_charge_receipt', 'cm_gear_print_thermal_receipt']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Main.Customers.CustomerService', 'Elec.Permissions.Cards.Reuses']) && !/بدون تعديل/.test(joinedRoles),
+            p: ['manage_cancel_charge_with_card', 'manage_cancel_charge_without_card', 'manage_lost_charges', 'manage_charge_correction', 'view_charges_complaints_hub'],
+            d: ['show_cancel_charge_with_card', 'show_cancel_charge_without_card', 'show_lost_charges_card', 'show_charges_complaints_hub_card'],
+            b: ['execute_cancel_charge_with_card_btn', 'execute_cancel_charge_without_card_btn', 'mm_actions_col_access', 'mm_cancel_charge_btn', 'cm_gear_cancel_charge_card', 'cm_gear_cancel_charge_nocard', 'lc_search_btn', 'approve_lost_charge_btn', 'write_lost_charge_card_btn', 'cc_search_btn', 'ccw_search_btn', 'ccn_search_btn', 'execute_charge_correction_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Cards.Controls', 'Elec.Permissions.Cards.ReadControlCard', 'Elec.Permissions.Cards.ReadingsCard']),
+            p: ['view_control_cards_section'],
+            d: ['show_panel_cards']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Cards.ReadControlCard'),
+            p: ['read_control_card', 'control_card_details'],
+            d: ['show_read_control_card', 'show_control_card_details_card'],
+            b: ['ctrl_read_btn', 'ctrl_print_btn']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Cards.Controls'),
+            p: ['issue_control_card', 'advanced_control_card'],
+            d: ['show_issue_control_card', 'show_advanced_control_card'],
+            b: ['ctrl_renew_btn', 'ctrl_clear_btn', 'ctrl_issue_add_meter_btn', 'ctrl_issue_submit_btn', 'ctrl_issue_reset_btn', 'ctrl_adv_search_btn', 'ctrl_adv_read_btn', 'ctrl_adv_write_btn', 'ctrl_adv_clear_btn']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Cards.ReadingsCard'),
+            p: ['tech_collect_card', 'tech_collect_card_details'],
+            d: ['show_tech_collect_card', 'show_tech_collect_card_details_card'],
+            b: ['tech_collect_read_btn', 'tech_collect_renew_btn', 'tech_collect_print_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Financials.Debts', 'Elec.Permissions.Financials.Fees', 'Elec.Permissions.Financials.DebtsFeesSettlements']),
+            p: ['view_debts_and_fees_section', 'debts_management'],
+            d: ['show_panel_debts'],
+            b: ['debt_fetch_customer_btn', 'debt_summary_details_btn', 'debt_clear_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Financials.Debts.Add', 'Elec.Permissions.Financials.Debts.Adjusting']),
+            p: ['debt_types'],
+            b: ['debt_add_meedco_btn', 'debt_types_add_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Financials.Debts.Pay', 'Elec.Permissions.Financials.Debts.Payments']),
+            p: ['view_collection_section', 'manage_collection'],
+            d: ['show_panel_collection'],
+            b: ['debt_cash_payoff_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Financials.Debts.DelayChargeDebt', 'Elec.Permissions.Financials.Debts.DelaySelectedChargeDebt']),
+            b: ['delay_charge_debts', 'rep_installments_btn']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Financials.Fees'),
+            p: ['fees_stamps', 'cleaning_fee_exceptions', 'peak_debt_settings', 'manage_cleaning_classified', 'manage_broadcasting_fee'],
+            b: ['fees_add_btn', 'cleaning_ex_add_btn', 'peak_save_settings_btn', 'peak_add_rule_btn', 'peak_save_rule_btn']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Financials.CashChequeOrder', 'Elec.Permissions.Financials.Credits', 'Elec.Permissions.Financials.DebtsFeesSettlements']),
+            p: ['manage_cheque_distr', 'manage_meedco_supply_storage', 'view_supply_portfolio', 'view_treasury_section', 'view_treasury_dashboard', 'view_treasury_transactions'],
+            d: ['show_supply_portfolio_card', 'show_panel_supply_portfolios', 'show_treasury_card', 'show_panel_treasury'],
+            b: ['sp_auto_fetch_btn', 'sp_save_btn', 'sp_save_print_btn', 'sp_export_excel_btn', 'sp_sync_refresh_btn']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Reports'),
+            p: ['view_reports_section', 'view_reports', 'view_unified_meedco_reports'],
+            d: ['show_unified_reports_card', 'show_general_reports_card'],
+            b: ['ur_view_pdf_btn', 'ur_download_pdf_btn', 'ur_export_excel_btn', 'ur_pdf_print_btn', 'ur_reload_catalog_btn'],
+            r: ['all-meters', 'meters-by-status', 'charging-report', 'all-card-operations']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Reports.Charge'),
+            r: ['ur_cat_charge']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Reports.Calculations'),
+            r: ['ur_cat_calculations']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Reports.Minister'),
+            r: ['ur_cat_minister']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Reports.Technicians'),
+            r: ['ur_cat_technicians', 'technician-activity']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Reports.Statistics'),
+            r: ['ur_cat_statistics', 'ur_cat_consumption']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Reports.Monitor'),
+            r: ['ur_cat_monitor']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Reports.Meter'),
+            r: ['ur_cat_meter', 'repairs']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Reports.Customers'),
+            p: ['view_citizen_complaints'],
+            b: ['export_citizen_complaints_btn'],
+            r: ['ur_cat_customers', 'citizen-complaints']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.TechnicalSettings.Technicians'),
+            p: ['view_technicians', 'view_staff_technicians_section', 'manage_meedco_technicians', 'manage_technician_roles', 'manage_examiners'],
+            d: ['show_technicians_card']
+        },
+        {
+            when: hasAny(['Elec.Permissions.CustomerActions.AddAssay', 'Elec.Permissions.Main.Customers.FixedAssay', 'Elec.Permissions.Main.Customers.AddProject']),
+            p: ['view_mukayasat_section', 'manage_mukayasat', 'view_mukayasat_list', 'view_pending_requests', 'view_mukayasat_report'],
+            d: ['show_panel_mukayasat', 'show_mukayasat_card', 'show_mukayasat_list_card', 'show_pending_requests_card'],
+            r: ['mukayasat']
+        },
+        {
+            when: hasAny(['Elec.Permissions.Meters.MeterMovements', 'Elec.Permissions.CustomerActions.ChangeMeter', 'Elec.Permissions.Reports.Meter']),
+            p: ['view_meter_management_section', 'view_meters', 'view_repaired_meters'],
+            d: ['show_panel_meters', 'show_meter_management_card', 'show_meter_registration_card', 'show_repairs_card'],
+            b: ['meter_search_btn', 'meter_clear_btn']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Meters.MeterMovements'),
+            p: ['add_meter', 'manage_meters'],
+            b: ['meter_add_record_btn']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.AuditLog'),
+            p: ['view_activity_log'],
+            d: ['show_activity_log_card']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.UsersPrivileges.Users'),
+            p: ['manage_users'],
+            d: ['show_users_card', 'show_panel_admin'],
+            b: ['tech_add_staff_btn', 'tech_export_excel_btn']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.UsersPrivileges.Roles'),
+            b: ['tech_add_role_btn', 'tech_save_role_perms_btn']
+        }
+    ];
+    rules.forEach(rule => {
+        if (!rule.when)
+            return;
+        if (rule.p)
+            grant('permissions', rule.p);
+        if (rule.d)
+            grant('dashboardPermissions', rule.d);
+        if (rule.b)
+            grant('buttonPermissions', rule.b);
+        if (rule.r)
+            grant('reportPermissions', rule.r);
+    });
+    if (hasExact('Elec.Permissions.Main.Customers.CustomerService')) {
+        allow.buttonPermissions.add('print_list_button');
+        allow.buttonPermissions.add('sub_all_export_excel_btn');
+    }
+    const cats = [
+        ['permissions', 'deniedPermissions'],
+        ['dashboardPermissions', 'deniedDashboardPermissions'],
+        ['buttonPermissions', 'deniedButtonPermissions'],
+        ['reportPermissions', 'deniedReportPermissions']
+    ];
+    cats.forEach(([catKey, denyKey]) => {
+        const dict = (state.settings && state.settings[catKey]) || {};
+        const allKeys = Object.keys(dict);
+        const allowArr = Array.from(allow[catKey]);
+        const denyArr = allKeys.filter(k => !allow[catKey].has(k));
+        userObj[catKey] = allowArr;
+        userObj[denyKey] = denyArr;
+    });
+};
 const handleLogin = async (event) => {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l;
     event.preventDefault();
     const form = event.target;
     const usernameSelect = form.elements.namedItem('username');
@@ -3620,13 +3998,17 @@ const handleLogin = async (event) => {
     }
     // البحث في قاعدة بيانات المستخدمين المسجلة محلياً
     const cleanUsername = username.toLowerCase();
-    let user = (state.users || []).find(u => {
-        var _a, _b;
-        return (((_a = u.username) === null || _a === void 0 ? void 0 : _a.trim().toLowerCase()) === cleanUsername || (u.fullName && u.fullName.trim() === username)) &&
-            (String((_b = u.password) !== null && _b !== void 0 ? _b : '').trim() === password);
-    });
-    // حساب مسؤول النظام الافتراضي للتوافق وضمان عدم إغلاق المنظومة
-    if (!user && (cleanUsername === 'admin' || cleanUsername === 'المدير') && (password === '123450' || password === '123')) {
+    const selOpt = (_a = usernameSelect === null || usernameSelect === void 0 ? void 0 : usernameSelect.selectedOptions) === null || _a === void 0 ? void 0 : _a[0];
+    const isMeedcoOptSelected = (selOpt === null || selOpt === void 0 ? void 0 : selOpt.getAttribute('data-meedco-synced')) === 'true';
+    const localCandidate = (state.users || []).find(u => { var _a; return (((_a = u.username) === null || _a === void 0 ? void 0 : _a.trim().toLowerCase()) === cleanUsername || (u.fullName && u.fullName.trim() === username)); });
+    const isBuiltInMasterAdmin = (cleanUsername === 'admin' || cleanUsername === 'المدير') && (password === '123450' || password === '123') && !isMeedcoOptSelected;
+    const isLocalOnlyGlobalUser = Boolean(!isMeedcoOptSelected
+        && localCandidate
+        && !localCandidate.isMeedcoSynced
+        && (!localCandidate.sector || localCandidate.sector === 'all' || localCandidate.sector === 'الكل')
+        && String((_b = localCandidate.password) !== null && _b !== void 0 ? _b : '').trim() === password);
+    let user = null;
+    if (isBuiltInMasterAdmin) {
         user = {
             id: 1,
             fullName: 'مصطفى المغربي (مسؤول النظام)',
@@ -3639,10 +4021,14 @@ const handleLogin = async (event) => {
             branch: 'all'
         };
     }
-    // إذا لم يُطابق محلياً، تحقق من مصادقة المستخدم عبر المنظومة الأساسية (MEEDCO) للقطاع والفرع المختار
+    else if (isLocalOnlyGlobalUser) {
+        user = localCandidate;
+    }
+    // المصادقة الحية عبر المنظومة الأساسية (MEEDCO) + تسجيل الدخول التلقائي في بوابة الربط الحي ومزامنة الصلاحيات
     let meedcoAuthErr = '';
+    let liveGatewayConnected = false;
+    let syncedRoleDisplay = '';
     if (!user) {
-        const selOpt = (_a = usernameSelect === null || usernameSelect === void 0 ? void 0 : usernameSelect.selectedOptions) === null || _a === void 0 ? void 0 : _a[0];
         const secEl = document.getElementById('login-sector');
         const genEl = document.getElementById('login-general-admin');
         const subEl = document.getElementById('login-sub-admin');
@@ -3652,8 +4038,10 @@ const handleLogin = async (event) => {
         const sectorIdAttr = (selOpt === null || selOpt === void 0 ? void 0 : selOpt.getAttribute('data-meedco-sector-id')) || '';
         const pubIdAttr = (selOpt === null || selOpt === void 0 ? void 0 : selOpt.getAttribute('data-meedco-pub-id')) || '';
         const subIdAttr = (selOpt === null || selOpt === void 0 ? void 0 : selOpt.getAttribute('data-meedco-sub-id')) || '';
+        let gwRes = null;
+        let networkOffline = false;
         try {
-            const gwRes = await fetch('http://127.0.0.1:5002/api/meedco/login', {
+            gwRes = await fetch('http://127.0.0.1:5002/api/meedco/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -3667,57 +4055,77 @@ const handleLogin = async (event) => {
                     remember: true,
                     preserveOtherSessions: false
                 })
-            }).then(r => r.json()).catch(() => null);
-            if (gwRes && gwRes.success) {
-                const resolvedSec = (selSec && selSec !== 'all') ? selSec : (gwRes.sectorName || 'all');
-                const resolvedSub = (selSub && selSub !== 'all') ? selSub : (gwRes.subAdminName || 'all');
-                const existingIdx = (state.users || []).findIndex(u => { var _a; return ((_a = u.username) === null || _a === void 0 ? void 0 : _a.trim().toLowerCase()) === cleanUsername || (u.fullName && u.fullName.trim() === username); });
-                if (existingIdx >= 0) {
-                    const ex = state.users[existingIdx];
-                    ex.password = password;
-                    if (resolvedSec !== 'all')
-                        ex.sector = resolvedSec;
-                    if (selGen && selGen !== 'all')
-                        ex.generalAdmin = selGen;
-                    if (resolvedSub !== 'all') {
-                        ex.subAdmin = resolvedSub;
-                        ex.branch = resolvedSub;
-                    }
-                    user = ex;
+            }).then(r => r.json());
+        }
+        catch (_) {
+            networkOffline = true;
+            gwRes = null;
+        }
+        if (gwRes && gwRes.success) {
+            liveGatewayConnected = true;
+            const d = gwRes.data || {};
+            syncedRoleDisplay = String(d.roleName || (Array.isArray(d.meedcoRoles) ? d.meedcoRoles.join('، ') : '') || '').trim();
+            const resolvedSec = (selSec && selSec !== 'all') ? selSec : (d.sectorName || gwRes.sectorName || 'all');
+            const resolvedSub = (selSub && selSub !== 'all') ? selSub : (d.subAdminName || gwRes.subAdminName || 'all');
+            const existingIdx = (state.users || []).findIndex(u => { var _a; return ((_a = u.username) === null || _a === void 0 ? void 0 : _a.trim().toLowerCase()) === cleanUsername || (u.fullName && u.fullName.trim() === username); });
+            if (existingIdx >= 0) {
+                const ex = state.users[existingIdx];
+                ex.password = password;
+                ex.isMeedcoSynced = true;
+                if (resolvedSec !== 'all')
+                    ex.sector = resolvedSec;
+                if (selGen && selGen !== 'all')
+                    ex.generalAdmin = selGen;
+                if (resolvedSub !== 'all') {
+                    ex.subAdmin = resolvedSub;
+                    ex.branch = resolvedSub;
                 }
-                else {
-                    user = {
-                        id: Date.now(),
-                        fullName: gwRes.user || username,
-                        username,
-                        password,
-                        role: 'user',
-                        roles: ['user'],
-                        sector: resolvedSec,
-                        generalAdmin: (selGen && selGen !== 'all') ? selGen : 'all',
-                        subAdmin: resolvedSub,
-                        branch: resolvedSub
-                    };
-                    if (!Array.isArray(state.users))
-                        state.users = [];
-                    state.users.push(user);
-                }
-                saveState();
-                setTimeout(() => { var _a, _b; try {
-                    (_b = (_a = window).__refreshMeedcoStatus) === null || _b === void 0 ? void 0 : _b.call(_a);
-                }
-                catch (_) { } }, 100);
+                applyMeedcoPermissionsToLocalUser(ex, d);
+                user = ex;
             }
-            else if (gwRes && gwRes.message) {
-                meedcoAuthErr = gwRes.message;
+            else {
+                user = {
+                    id: Date.now(),
+                    fullName: d.user || gwRes.user || username,
+                    username,
+                    password,
+                    role: 'user',
+                    roles: ['user'],
+                    sector: resolvedSec,
+                    generalAdmin: (selGen && selGen !== 'all') ? selGen : 'all',
+                    subAdmin: resolvedSub,
+                    branch: resolvedSub,
+                    isMeedcoSynced: true
+                };
+                applyMeedcoPermissionsToLocalUser(user, d);
+                if (!Array.isArray(state.users))
+                    state.users = [];
+                state.users.push(user);
+            }
+            saveState();
+            try {
+                await ((_d = (_c = window).__refreshMeedcoStatus) === null || _d === void 0 ? void 0 : _d.call(_c));
+            }
+            catch (_) { }
+        }
+        else {
+            const msg = String((gwRes === null || gwRes === void 0 ? void 0 : gwRes.message) || '');
+            const looksNetworkFail = networkOffline || !gwRes || /(تعذر الاتصال|انتهت مهلة الاتصال|ECONNREFUSED|ETIMEDOUT|ENOTFOUND)/i.test(msg);
+            if (looksNetworkFail && localCandidate && String((_e = localCandidate.password) !== null && _e !== void 0 ? _e : '').trim() === password) {
+                user = localCandidate;
+            }
+            else if (msg) {
+                meedcoAuthErr = msg;
+            }
+            else if (!gwRes && localCandidate && String((_f = localCandidate.password) !== null && _f !== void 0 ? _f : '').trim() === password) {
+                user = localCandidate;
             }
         }
-        catch (_) { }
     }
     if (user) {
         syncCleanAddressHash(window.location.hash || '');
         // فحص وضع الصيانة
-        if (((_b = state.settings) === null || _b === void 0 ? void 0 : _b.maintenanceMode) && !isSystemAdmin(user)) {
+        if (((_g = state.settings) === null || _g === void 0 ? void 0 : _g.maintenanceMode) && !isSystemAdmin(user)) {
             if (errorElement) {
                 errorElement.textContent = state.settings.maintenanceMessage || 'المنظومة في وضع الصيانة من قِبل المطور حالياً.';
                 errorElement.classList.remove('hidden');
@@ -3737,9 +4145,10 @@ const handleLogin = async (event) => {
             showAccountSuspendedAlert(reason);
             return;
         }
-        // تسجيل الدخول محلياً ومباشراً بدون أي ارتباط ببرامج خارجية
+        // تسجيل الدخول وتطبيق صلاحيات المستخدم من المنظومة الأساسية
         const userRoles = getUserRoles(user);
         loggedInUser = {
+            id: user.id,
             fullName: user.fullName || user.username,
             role: userRoles[0] || 'user',
             roles: userRoles,
@@ -3747,7 +4156,17 @@ const handleLogin = async (event) => {
             sector: user.sector || 'all',
             generalAdmin: user.generalAdmin || 'all',
             subAdmin: user.subAdmin || user.branch || 'all',
-            branch: user.subAdmin || user.branch || 'all'
+            branch: user.subAdmin || user.branch || 'all',
+            isMeedcoSynced: Boolean(user.isMeedcoSynced),
+            meedcoRoles: user.meedcoRoles || [],
+            permissions: user.permissions,
+            deniedPermissions: user.deniedPermissions,
+            dashboardPermissions: user.dashboardPermissions,
+            deniedDashboardPermissions: user.deniedDashboardPermissions,
+            buttonPermissions: user.buttonPermissions,
+            deniedButtonPermissions: user.deniedButtonPermissions,
+            reportPermissions: user.reportPermissions,
+            deniedReportPermissions: user.deniedReportPermissions
         };
         localStorage.setItem('currentUser', JSON.stringify(loggedInUser));
         currentAdminScopeSector = 'all';
@@ -3761,12 +4180,21 @@ const handleLogin = async (event) => {
         const pendingHash = (window.location.hash || '').trim();
         updateUI();
         showScreen('app-container');
+        if (liveGatewayConnected) {
+            setTimeout(() => { var _a, _b; try {
+                (_b = (_a = window).__refreshMeedcoStatus) === null || _b === void 0 ? void 0 : _b.call(_a);
+            }
+            catch (_) { } }, 50);
+        }
+        const welcomeSuffix = liveGatewayConnected
+            ? ` (متصل بالربط الحي${syncedRoleDisplay ? ' — ' + syncedRoleDisplay : ''})`
+            : '';
         if (pendingHash && pendingHash !== '#' && pendingHash !== '#dashboard' && navigateToHashTarget(pendingHash)) {
             if (errorElement)
                 errorElement.classList.add('hidden');
             if (passwordInput)
                 passwordInput.value = '';
-            showToast(`مرحباً بك ${user.fullName || user.username}، تم تسجيل الدخول بنجاح!`, 'success');
+            showToast(`مرحباً بك ${user.fullName || user.username}${welcomeSuffix}، تم تسجيل الدخول بنجاح!`, 'success');
             return;
         }
         localStorage.setItem('lastActiveSection', 'dashboard');
@@ -3795,16 +4223,16 @@ const handleLogin = async (event) => {
             dashboard.style.display = 'block';
         }
         document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(link => link.classList.remove('active'));
-        (_c = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]')) === null || _c === void 0 ? void 0 : _c.classList.add('active');
-        setPageTitle(((_d = state.settings) === null || _d === void 0 ? void 0 : _d.companyName) || 'ELMGHRABI', 'لوحة التحكم');
+        (_h = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]')) === null || _h === void 0 ? void 0 : _h.classList.add('active');
+        setPageTitle(((_j = state.settings) === null || _j === void 0 ? void 0 : _j.companyName) || 'ELMGHRABI', 'لوحة التحكم');
         window.requestAnimationFrame(() => renderDashboard());
         window.setTimeout(() => renderDashboard(), 100);
-        showToast(`مرحباً بك ${user.fullName || user.username}، تم تسجيل الدخول بنجاح!`, 'success');
+        showToast(`مرحباً بك ${user.fullName || user.username}${welcomeSuffix}، تم تسجيل الدخول بنجاح!`, 'success');
     }
     else {
         loggedInUser = null;
         try {
-            (_f = (_e = window).__refreshMeedcoGatewayRoleUI) === null || _f === void 0 ? void 0 : _f.call(_e);
+            (_l = (_k = window).__refreshMeedcoGatewayRoleUI) === null || _l === void 0 ? void 0 : _l.call(_k);
         }
         catch (_) { }
         const errMsg = meedcoAuthErr || 'اسم المستخدم أو كلمة المرور غير صحيحة.';
@@ -54677,8 +55105,25 @@ const initApp = async () => {
                 const liveUser = (state.users || []).find((u) => u.username === loggedInUser.username);
                 if (liveUser) {
                     const syncedRoles = getUserRoles(liveUser);
+                    loggedInUser.id = liveUser.id;
                     loggedInUser.roles = syncedRoles;
                     loggedInUser.role = syncedRoles[0] || liveUser.role || loggedInUser.role;
+                    if (Array.isArray(liveUser.permissions))
+                        loggedInUser.permissions = liveUser.permissions;
+                    if (Array.isArray(liveUser.deniedPermissions))
+                        loggedInUser.deniedPermissions = liveUser.deniedPermissions;
+                    if (Array.isArray(liveUser.dashboardPermissions))
+                        loggedInUser.dashboardPermissions = liveUser.dashboardPermissions;
+                    if (Array.isArray(liveUser.deniedDashboardPermissions))
+                        loggedInUser.deniedDashboardPermissions = liveUser.deniedDashboardPermissions;
+                    if (Array.isArray(liveUser.buttonPermissions))
+                        loggedInUser.buttonPermissions = liveUser.buttonPermissions;
+                    if (Array.isArray(liveUser.deniedButtonPermissions))
+                        loggedInUser.deniedButtonPermissions = liveUser.deniedButtonPermissions;
+                    if (Array.isArray(liveUser.reportPermissions))
+                        loggedInUser.reportPermissions = liveUser.reportPermissions;
+                    if (Array.isArray(liveUser.deniedReportPermissions))
+                        loggedInUser.deniedReportPermissions = liveUser.deniedReportPermissions;
                 }
                 else if (!Array.isArray(loggedInUser.roles)) {
                     loggedInUser.roles = getUserRoles(loggedInUser);
@@ -57834,7 +58279,7 @@ function initMeedcoGateway() {
                 btn.setAttribute('aria-disabled', adminAllowed ? 'false' : 'true');
                 btn.title = adminAllowed
                     ? `المنظومة المركزية: متصل (${st.user || 'نشط'}${st.rechargeCenterName ? ' - ' + st.rechargeCenterName : ''})`
-                    : 'حالة الاتصال بالمنظومة المركزية: متصل';
+                    : `حالة الاتصال بالمنظومة المركزية: متصل (${st.user || 'نشط'}${st.role ? ' — ' + st.role : ''})`;
             }
         }
         else {
