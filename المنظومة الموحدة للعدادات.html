@@ -7687,7 +7687,7 @@
                             </div>
                             <div>
                                 <h2 style="margin: 0; font-size: 1.35rem; font-weight: 900; color: #0f172a;">تسجيل حافظة توريد نقدية جديدة</h2>
-                                <p style="margin: 3px 0 0; color: #64748b; font-size: 0.88rem;">حصر فئات النقدية الفعلية ومطابقة إيرادات المنظومات (الموحد - إسكرا - المعصرة)</p>
+                                <p style="margin: 3px 0 0; color: #64748b; font-size: 0.88rem;">حصر فئات النقدية الفعلية ومطابقة إيرادات المنظومة الموحدة الشاملة (شامل جميع التطبيقات المدمجة)</p>
                             </div>
                         </div>
                     </div>
@@ -7912,12 +7912,12 @@
                             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 10px; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
                                 <div style="display: flex; align-items: center; gap: 8px;">
                                     <span style="display: inline-block; width: 4px; height: 18px; background: #0284c7; border-radius: 2px;"></span>
-                                    <h3 style="margin: 0; font-size: 1.1rem; font-weight: 900; color: #0f172a;">إيرادات المنظومات والبرامج المقابلة</h3>
+                                    <h3 style="margin: 0; font-size: 1.1rem; font-weight: 900; color: #0f172a;">إيرادات المنظومة الموحدة</h3>
                                 </div>
                                 <div style="display: flex; align-items: center; gap: 8px;">
-                                    <button type="button" id="btn-sp-auto-fetch-programs" class="btn" style="background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; border: none; padding: 6px 14px; border-radius: 6px; font-size: 0.82rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2,132,199,0.25);" data-button-permission="sp_auto_fetch_btn">
+                                    <button type="button" id="btn-sp-auto-fetch-programs" class="btn" style="background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; border: none; padding: 7px 16px; border-radius: 6px; font-size: 0.84rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2,132,199,0.25);" data-button-permission="sp_auto_fetch_btn">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-                                        <span id="btn-sp-auto-fetch-text">جلب ومطابقة مبالغ البرامج آلياً</span>
+                                        <span id="btn-sp-auto-fetch-text">جلب ومطابقة مبيعات المنظومة آلياً</span>
                                     </button>
                                 </div>
                             </div>
@@ -7925,94 +7925,51 @@
                             <div id="sp-programs-status-alert" style="display: none; margin-bottom: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid #fde68a; background: #fffbeb; color: #92400e; font-size: 0.84rem; font-weight: 700; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;"></div>
 
                             <div style="display: flex; flex-direction: column; gap: 12px;">
-                                <!-- البرنامج الموحد -->
-                                <div style="background: #f0f9ff; border: 1.5px solid #bae6fd; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;">
+                                <!-- المنظومة الموحدة الشاملة (جميع التطبيقات في تطبيق واحد) -->
+                                <div style="background: #f0f9ff; border: 1.5px solid #bae6fd; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;">
                                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
                                         <div>
-                                            <div style="display: flex; align-items: center; gap: 8px;">
-                                                <strong style="color: #0369a1; font-size: 1rem;">البرنامج الموحد</strong>
-                                                <span id="sp-count-unified-badge" style="font-size: 0.75rem; background: #0284c7; color: #ffffff; padding: 2px 8px; border-radius: 12px; font-weight: 800; display: inline-flex; align-items: center;">0 شحنة</span>
-                                                <span id="sp-unified-date-plan-badge" style="font-size: 0.72rem; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 2px 8px; border-radius: 10px; font-weight: 700; display: inline-flex; align-items: center;">خطة اليوم فقط</span>
+                                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                                <strong style="color: #0369a1; font-size: 1.05rem;">المنظومة الموحدة الشاملة</strong>
+                                                <span id="sp-count-unified-badge" style="font-size: 0.78rem; background: #0284c7; color: #ffffff; padding: 2px 10px; border-radius: 12px; font-weight: 800; display: inline-flex; align-items: center;">0 شحنة</span>
+                                                <span id="sp-unified-date-plan-badge" style="font-size: 0.74rem; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 2px 9px; border-radius: 10px; font-weight: 700; display: inline-flex; align-items: center;">خطة اليوم فقط</span>
                                             </div>
-                                            <span style="font-size: 0.78rem; color: #475569;">إجمالي مبيعات وشحن المنظومة (مع فحص تلقائي للنوبات ومطابقة اليوم)</span>
+                                            <span style="font-size: 0.8rem; color: #475569; display: block; margin-top: 3px;">جلب ومطابقة جميع شحنات ومبيعات التطبيقات المدمجة (الموحد وكافة العدادات) في إجمالي واحد</span>
                                         </div>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <button type="button" id="btn-sp-fetch-unified-only" class="btn" title="جلب مبيعات الموحد فقط بالخطة المحددة" style="background: #0284c7; color: #ffffff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 1px 3px rgba(2,132,199,0.3);" data-button-permission="sp_auto_fetch_btn">
-                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-                                                <span>جلب تقرير الموحد</span>
-                                            </button>
-                                            <div style="display: flex; align-items: center; gap: 6px;">
-                                                <input type="number" id="sp-system-unified" min="0" step="0.01" value="0" class="sp-system-input" style="width: 140px; text-align: center; font-weight: 900; font-size: 1.05rem; font-family: monospace; border: 1.5px solid #0284c7; border-radius: 6px; padding: 6px; color: #0369a1; background: #ffffff;">
-                                                <span style="font-weight: 700; color: #0369a1; font-size: 0.85rem;">ج.م</span>
-                                            </div>
+                                        <div style="display: flex; align-items: center; gap: 6px;">
+                                            <input type="number" id="sp-system-unified" min="0" step="0.01" value="0" class="sp-system-input" style="width: 165px; text-align: center; font-weight: 900; font-size: 1.15rem; font-family: monospace; border: 1.5px solid #0284c7; border-radius: 8px; padding: 8px; color: #0369a1; background: #ffffff;">
+                                            <span style="font-weight: 800; color: #0369a1; font-size: 0.9rem;">ج.م</span>
                                         </div>
                                     </div>
                                     <!-- شريط خطة التاريخ السريعة للموحد -->
-                                    <div style="display: flex; align-items: center; justify-content: space-between; background: #ffffff; border: 1px solid #e0f2fe; border-radius: 6px; padding: 6px 10px; font-size: 0.78rem; flex-wrap: wrap; gap: 6px;">
-                                        <span style="color: #64748b; font-weight: 700;">خطة جلب الموحد السريعة:</span>
+                                    <div style="display: flex; align-items: center; justify-content: space-between; background: #ffffff; border: 1px solid #e0f2fe; border-radius: 6px; padding: 7px 10px; font-size: 0.78rem; flex-wrap: wrap; gap: 6px;">
+                                        <span style="color: #64748b; font-weight: 700;">خطة الجلب السريعة:</span>
                                         <div style="display: flex; gap: 4px; align-items: center;" id="sp-unified-plan-group">
-                                            <button type="button" class="sp-unified-plan-btn active" data-plan="today" style="background: #0284c7; color: #fff; border: 1px solid #0284c7; border-radius: 4px; padding: 3px 8px; font-size: 0.75rem; font-weight: 800; cursor: pointer;">اليوم فقط (ذكي)</button>
-                                            <button type="button" class="sp-unified-plan-btn" data-plan="yesterday_today" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 4px; padding: 3px 8px; font-size: 0.75rem; font-weight: 700; cursor: pointer;">أمس واليوم (عزل اليوم)</button>
-                                            <button type="button" class="sp-unified-plan-btn" data-plan="yesterday_only" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 4px; padding: 3px 8px; font-size: 0.75rem; font-weight: 700; cursor: pointer;">أمس فقط</button>
+                                            <button type="button" class="sp-unified-plan-btn active" data-plan="today" style="background: #0284c7; color: #fff; border: 1px solid #0284c7; border-radius: 4px; padding: 4px 10px; font-size: 0.76rem; font-weight: 800; cursor: pointer;">اليوم فقط (ذكي)</button>
+                                            <button type="button" class="sp-unified-plan-btn" data-plan="yesterday_today" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; font-size: 0.76rem; font-weight: 700; cursor: pointer;">أمس واليوم (عزل اليوم)</button>
+                                            <button type="button" class="sp-unified-plan-btn" data-plan="yesterday_only" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; font-size: 0.76rem; font-weight: 700; cursor: pointer;">أمس فقط</button>
                                         </div>
                                         <span id="sp-unified-plan-hint" style="color: #0284c7; font-size: 0.73rem; font-weight: 600;">يتم فحص مبيعات اليوم مع توسيع نافذة الأمس تلقائياً عند الحاجة</span>
                                     </div>
+                                    <div id="sp-unified-breakdown-hint" style="display: none; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 6px 10px; font-size: 0.78rem; color: #065f46; font-weight: 700;"></div>
                                 </div>
 
-                                <!-- منظومة إسكرا ISKRA -->
-                                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-                                    <div>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <strong style="color: #d97706; font-size: 0.95rem;">منظومة إسكرا (Iskra)</strong>
-                                            <span id="sp-count-iskra-badge" style="font-size: 0.75rem; background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 12px; font-weight: 800; display: inline-flex; align-items: center;">0 شحنة</span>
-                                        </div>
-                                        <span style="font-size: 0.78rem; color: #64748b;">إجمالي إيراد شحن وتوريد عدادات إسكرا</span>
-                                    </div>
-                                    <div style="display: flex; align-items: center; gap: 6px;">
-                                        <input type="number" id="sp-system-iskra" min="0" step="0.01" value="0" class="sp-system-input" style="width: 140px; text-align: center; font-weight: 900; font-size: 1.05rem; font-family: monospace; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 6px; color: #d97706;">
-                                        <span style="font-weight: 700; color: #64748b; font-size: 0.85rem;">ج.م</span>
-                                    </div>
-                                </div>
-
-                                <!-- منظومة المعصرة El Maasara -->
-                                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;">
-                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
-                                        <div>
-                                            <div style="display: flex; align-items: center; gap: 8px;">
-                                                <strong style="color: #7c3aed; font-size: 0.95rem;">منظومة المعصرة (El Maasara)</strong>
-                                                <span id="sp-count-maasara-badge" style="font-size: 0.75rem; background: #ede9fe; color: #6d28d9; padding: 2px 8px; border-radius: 12px; font-weight: 800; display: inline-flex; align-items: center;">0 شحنة</span>
-                                                <button type="button" id="btn-sp-upload-maasara" title="رفع شيت مبيعات المعصرة Excel مباشرة" style="background: #f5f3ff; color: #7c3aed; border: 1px dashed #7c3aed; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" data-button-permission="sp_upload_maasara_btn">
-                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                                                    <span>رفع شيت معصرة</span>
-                                                </button>
-                                                <input type="file" id="sp-maasara-file-input" accept=".xlsx" style="display: none;">
-                                            </div>
-                                            <span style="font-size: 0.78rem; color: #64748b;">إجمالي إيراد شحن وتوريد عدادات المعصرة لليوم المحدد</span>
-                                        </div>
-                                        <div style="display: flex; align-items: center; gap: 6px;">
-                                            <input type="number" id="sp-system-maasara" min="0" step="0.01" value="0" class="sp-system-input" style="width: 140px; text-align: center; font-weight: 900; font-size: 1.05rem; font-family: monospace; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 6px; color: #7c3aed;">
-                                            <span style="font-weight: 700; color: #64748b; font-size: 0.85rem;">ج.م</span>
-                                        </div>
-                                    </div>
-                                    <div id="sp-maasara-daily-hint" style="display: none; background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 6px; padding: 6px 10px; font-size: 0.78rem; color: #6d28d9; font-weight: 700;"></div>
-                                </div>
-
-                                <!-- إيرادات أنظمة أخرى -->
-                                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-                                    <div>
-                                        <strong style="color: #475569; font-size: 0.95rem; display: block;">إيرادات أخرى / برامج إضافية</strong>
-                                        <span style="font-size: 0.78rem; color: #64748b;">أي رسوم أو منظومات فرعية أخرى</span>
-                                    </div>
-                                    <div style="display: flex; align-items: center; gap: 6px;">
-                                        <input type="number" id="sp-system-other" min="0" step="0.01" value="0" class="sp-system-input" style="width: 140px; text-align: center; font-weight: 900; font-size: 1.05rem; font-family: monospace; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 6px; color: #475569;">
-                                        <span style="font-weight: 700; color: #64748b; font-size: 0.85rem;">ج.م</span>
-                                    </div>
+                                <!-- حقول مخفية للتوافق الخلفي مع الحافظات المؤرشفة القديمة -->
+                                <div style="display: none;" aria-hidden="true">
+                                    <span id="sp-count-iskra-badge">0 شحنة</span>
+                                    <input type="number" id="sp-system-iskra" min="0" step="0.01" value="0" class="sp-system-input">
+                                    <span id="sp-count-maasara-badge">0 شحنة</span>
+                                    <button type="button" id="btn-sp-upload-maasara" data-button-permission="sp_upload_maasara_btn" style="display:none;"></button>
+                                    <input type="file" id="sp-maasara-file-input" accept=".xlsx" style="display: none;">
+                                    <input type="number" id="sp-system-maasara" min="0" step="0.01" value="0" class="sp-system-input">
+                                    <div id="sp-maasara-daily-hint" style="display: none;"></div>
+                                    <input type="number" id="sp-system-other" min="0" step="0.01" value="0" class="sp-system-input">
                                 </div>
                             </div>
 
                             <div style="background: #f1f5f9; border-radius: 8px; padding: 12px 16px; margin-top: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                                 <div>
-                                    <span style="font-weight: 800; color: #1e293b; font-size: 1rem;">إجمالي مبالغ المنظومات:</span>
+                                    <span style="font-weight: 800; color: #1e293b; font-size: 1rem;">إجمالي مبيعات المنظومة الموحدة:</span>
                                     <span style="font-weight: 900; font-family: monospace; font-size: 1.4rem; color: #0284c7; margin-right: 8px;">
                                         <span id="sp-total-systems">0.00</span> ج.م
                                     </span>

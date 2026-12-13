@@ -8893,6 +8893,9 @@ const resetSupplyPortfolioForm = () => {
     const maasaraHint = document.getElementById('sp-maasara-daily-hint');
     if (maasaraHint)
         maasaraHint.style.display = 'none';
+    const breakdownHint = document.getElementById('sp-unified-breakdown-hint');
+    if (breakdownHint)
+        breakdownHint.style.display = 'none';
     const statusAlert = document.getElementById('sp-programs-status-alert');
     if (statusAlert)
         statusAlert.style.display = 'none';
@@ -9101,12 +9104,13 @@ const editSupplyPortfolio = (p) => {
     setVal('sp-count-10', d.d10);
     setVal('sp-count-5', d.d5);
     setVal('sp-count-coins', d.coins);
-    // Systems
+    // Systems (combined into unified single input)
     const sys = p.systems || {};
-    setVal('sp-system-unified', sys.unified);
-    setVal('sp-system-iskra', sys.iskra);
-    setVal('sp-system-maasara', sys.maasara);
-    setVal('sp-system-other', sys.other);
+    const combinedLegacy = Number(sys.unified || 0) + Number(sys.iskra || 0) + Number(sys.maasara || 0) + Number(sys.other || 0);
+    setVal('sp-system-unified', combinedLegacy.toFixed(2));
+    setVal('sp-system-iskra', '0');
+    setVal('sp-system-maasara', '0');
+    setVal('sp-system-other', '0');
     // Recalculate live
     calculateSupplyPortfolioLive();
     // Show edit mode banner
@@ -9305,10 +9309,10 @@ const showSupplyPortfolioModal = (p) => {
             <div>
                 <h4 style="margin: 0 0 8px; font-size: 0.95rem; font-weight: 800; color: #0f172a;">إيرادات المنظومات والتسوية</h4>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 10px;">
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">المنظومة الموحدة</span><strong style="font-family: monospace; color:#0369a1;">${Number(sys.unified || 0).toFixed(2)} ج.م</strong></div>
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">إسكرا Iskra</span><strong style="font-family: monospace; color:#d97706;">${Number(sys.iskra || 0).toFixed(2)} ج.م</strong></div>
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">المعصرة Maasara</span><strong style="font-family: monospace; color:#7c3aed;">${Number(sys.maasara || 0).toFixed(2)} ج.م</strong></div>
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">أخرى / إضافية</span><strong style="font-family: monospace;">${Number(sys.other || 0).toFixed(2)} ج.م</strong></div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">المنظومة الموحدة الشاملة</span><strong style="font-family: monospace; color:#0369a1;">${Number(sys.unified || 0).toFixed(2)} ج.م</strong></div>
+                    ${Number(sys.iskra || 0) > 0 ? `<div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">إسكرا Iskra</span><strong style="font-family: monospace; color:#d97706;">${Number(sys.iskra || 0).toFixed(2)} ج.م</strong></div>` : ''}
+                    ${Number(sys.maasara || 0) > 0 ? `<div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">المعصرة Maasara</span><strong style="font-family: monospace; color:#7c3aed;">${Number(sys.maasara || 0).toFixed(2)} ج.م</strong></div>` : ''}
+                    ${Number(sys.other || 0) > 0 ? `<div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center;"><span style="font-size:0.75rem; color:#64748b; display:block;">أخرى / إضافية</span><strong style="font-family: monospace;">${Number(sys.other || 0).toFixed(2)} ج.م</strong></div>` : ''}
                 </div>
                 <div style="background: #f1f5f9; padding: 10px 14px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; font-weight: 800;">
                     <span>إجمالي البرامج: <strong style="font-family: monospace; color:#0284c7;">${Number(p.totalSystems || 0).toFixed(2)} ج.م</strong></span>
@@ -9441,10 +9445,10 @@ const printSupplyPortfolioReport = (p) => {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr><td style="padding: 5px 8px; font-weight: 700; color: #0369a1;">البرنامج الموحد</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.unified || 0).toFixed(2)} ج.م</td></tr>
-                                        <tr><td style="padding: 5px 8px; font-weight: 700; color: #d97706;">منظومة إسكرا (Iskra)</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.iskra || 0).toFixed(2)} ج.م</td></tr>
-                                        <tr><td style="padding: 5px 8px; font-weight: 700; color: #7c3aed;">منظومة المعصرة (El Maasara)</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.maasara || 0).toFixed(2)} ج.م</td></tr>
-                                        <tr><td style="padding: 5px 8px; font-weight: 700; color: #475569;">إيرادات أخرى / برامج إضافية</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.other || 0).toFixed(2)} ج.م</td></tr>
+                                        <tr><td style="padding: 5px 8px; font-weight: 700; color: #0369a1;">المنظومة الموحدة الشاملة</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.unified || 0).toFixed(2)} ج.م</td></tr>
+                                        ${Number(sys.iskra || 0) > 0 ? `<tr><td style="padding: 5px 8px; font-weight: 700; color: #d97706;">منظومة إسكرا (Iskra)</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.iskra || 0).toFixed(2)} ج.م</td></tr>` : ''}
+                                        ${Number(sys.maasara || 0) > 0 ? `<tr><td style="padding: 5px 8px; font-weight: 700; color: #7c3aed;">منظومة المعصرة (El Maasara)</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.maasara || 0).toFixed(2)} ج.م</td></tr>` : ''}
+                                        ${Number(sys.other || 0) > 0 ? `<tr><td style="padding: 5px 8px; font-weight: 700; color: #475569;">إيرادات أخرى / برامج إضافية</td><td style="text-align: center; font-family: monospace; font-weight: 700;">${Number(sys.other || 0).toFixed(2)} ج.م</td></tr>` : ''}
                                         <tr style="background: #f1f5f9; font-weight: 900;">
                                             <td style="padding: 6px 8px;">إجمالي البرامج</td>
                                             <td style="text-align: center; font-family: monospace; color: #0284c7; font-size: 11.5px;">${Number(p.totalSystems || 0).toFixed(2)} ج.م</td>
@@ -9728,12 +9732,12 @@ const initSupplyPortfoliosListeners = () => {
                 if (badge)
                     badge.textContent = 'خطة اليوم فقط';
             }
-            autoFetchUserProgramsRevenue(true, true);
+            autoFetchUserProgramsRevenue(true, false);
         });
     });
-    // Fetch unified report only
+    // Fetch unified report (includes all merged programs)
     (_z = document.getElementById('btn-sp-fetch-unified-only')) === null || _z === void 0 ? void 0 : _z.addEventListener('click', () => {
-        autoFetchUserProgramsRevenue(true, true);
+        autoFetchUserProgramsRevenue(true, false);
     });
     // Automatically re-fetch programs revenue when custom user input changes or blurs
     (_0 = document.getElementById('sp-portfolio-user')) === null || _0 === void 0 ? void 0 : _0.addEventListener('change', () => {
@@ -9941,7 +9945,6 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
     const userInput = document.getElementById('sp-portfolio-user');
     const userSelect = document.getElementById('sp-portfolio-user-select');
     const btnText = document.getElementById('btn-sp-auto-fetch-text');
-    const btnUnified = document.getElementById('btn-sp-fetch-unified-only');
     const date = ((dateInput === null || dateInput === void 0 ? void 0 : dateInput.value) || new Date().toISOString().slice(0, 10)).trim();
     const userName = ((userInput === null || userInput === void 0 ? void 0 : userInput.value) || (userSelect === null || userSelect === void 0 ? void 0 : userSelect.value) || '').trim();
     if (!userName) {
@@ -9949,11 +9952,7 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
             showToast('يرجى اختيار اسم المستخدم / المحصل أولاً لجلب شحناته ومبيعاته', 'warning');
         return;
     }
-    if (unifiedOnly && btnUnified) {
-        btnUnified.setAttribute('data-orig-html', btnUnified.innerHTML);
-        btnUnified.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg><span>جارِ الجلب... ⏳</span>';
-    }
-    else if (btnText) {
+    if (btnText) {
         btnText.textContent = 'جارِ الجلب والمطابقة... ⏳';
     }
     const statusAlert = document.getElementById('sp-programs-status-alert');
@@ -10011,21 +10010,50 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
                 if (el)
                     el.textContent = text;
             };
-            setVal('sp-system-unified', ((_a = d.unified) === null || _a === void 0 ? void 0 : _a.amount) || 0);
-            setText('sp-count-unified-badge', `${((_b = d.unified) === null || _b === void 0 ? void 0 : _b.count) || 0} شحنة`);
+            const uAmt = Number(((_a = d.unified) === null || _a === void 0 ? void 0 : _a.amount) || 0);
+            const mAmt = Number(((_b = d.maasara) === null || _b === void 0 ? void 0 : _b.amount) || 0);
+            const iAmt = Number(((_c = d.iskra) === null || _c === void 0 ? void 0 : _c.amount) || 0);
+            const uCnt = Number(((_d = d.unified) === null || _d === void 0 ? void 0 : _d.count) || 0);
+            const mCnt = Number(((_e = d.maasara) === null || _e === void 0 ? void 0 : _e.count) || 0);
+            const iCnt = Number(((_f = d.iskra) === null || _f === void 0 ? void 0 : _f.count) || 0);
+            const combinedAmt = Number(((_g = d.totalAmount) !== null && _g !== void 0 ? _g : (uAmt + mAmt + iAmt)) || 0);
+            const combinedCnt = Number(((_h = d.totalCount) !== null && _h !== void 0 ? _h : (uCnt + mCnt + iCnt)) || 0);
+            setVal('sp-system-unified', combinedAmt);
+            setVal('sp-system-maasara', 0);
+            setVal('sp-system-iskra', 0);
+            setVal('sp-system-other', 0);
+            setText('sp-count-unified-badge', `${combinedCnt} شحنة`);
+            setText('sp-count-maasara-badge', `0 شحنة`);
+            setText('sp-count-iskra-badge', `0 شحنة`);
+            setText('sp-total-recharges-badge', `${combinedCnt} شحنة`);
+            const breakdownHint = document.getElementById('sp-unified-breakdown-hint');
+            if (breakdownHint) {
+                if (combinedCnt > 0 || combinedAmt > 0) {
+                    const parts = [];
+                    if (uCnt > 0 || uAmt > 0)
+                        parts.push(`الموحد: ${uCnt} شحنة (${uAmt.toLocaleString()} ج.م)`);
+                    if (mCnt > 0 || mAmt > 0)
+                        parts.push(`المعصرة المدمجة: ${mCnt} شحنة (${mAmt.toLocaleString()} ج.م)`);
+                    if (iCnt > 0 || iAmt > 0)
+                        parts.push(`إسكرا المدمجة: ${iCnt} شحنة (${iAmt.toLocaleString()} ج.م)`);
+                    breakdownHint.textContent = `✓ تم تجميع كافة التطبيقات المدمجة (${combinedCnt} شحنة — ${combinedAmt.toLocaleString()} ج.م)${parts.length > 1 ? ' | التفصيل: ' + parts.join(' + ') : ''}`;
+                    breakdownHint.style.display = 'block';
+                }
+                else {
+                    breakdownHint.style.display = 'none';
+                }
+            }
             const warningsList = Array.isArray(d.sourceWarnings) ? d.sourceWarnings : [];
-            const relevantWarnings = unifiedOnly
-                ? warningsList.filter((w) => w.source === 'MEEDCO')
-                : warningsList;
+            const relevantWarnings = warningsList.filter((w) => w.source === 'MEEDCO');
             if (relevantWarnings.length > 0) {
                 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                const detailsText = relevantWarnings.map((item) => `${esc(item.source === 'MEEDCO' ? 'المنظومة الموحدة' : item.source)}: ${esc(item.message)}`).join(' | ');
-                const needsMeedcoLogin = relevantWarnings.some((w) => w.source === 'MEEDCO' && /كلمة المرور|جلسة|تسجيل الدخول|401/.test(String(w.message || '')));
+                const detailsText = relevantWarnings.map((item) => `المنظومة الموحدة: ${esc(item.message)}`).join(' | ');
+                const needsMeedcoLogin = relevantWarnings.some((w) => /كلمة المرور|جلسة|تسجيل الدخول|401/.test(String(w.message || '')));
                 renderSpStatusAlert('warning', `<span>⚠️ <strong>تنبيه جلب البيانات:</strong> ${detailsText}</span>` +
                     (needsMeedcoLogin && isSystemAdmin()
                         ? `<button type="button" id="btn-sp-open-meedco-login" style="background:#0284c7;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:800;font-size:0.78rem;cursor:pointer;">🔐 تسجيل الدخول للمنظومة</button>`
                         : ''));
-                (_c = document.getElementById('btn-sp-open-meedco-login')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
+                (_j = document.getElementById('btn-sp-open-meedco-login')) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
                     var _a;
                     (_a = document.getElementById('btn-meedco-gateway')) === null || _a === void 0 ? void 0 : _a.click();
                 });
@@ -10033,58 +10061,14 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
             else if (statusAlert) {
                 statusAlert.style.display = 'none';
             }
-            if (unifiedOnly) {
-                calculateSupplyPortfolioLive();
-                if (showToastNotice) {
-                    const planLabel = currentPlan === 'yesterday_today' ? ' (خطة أمس واليوم - عزل اليوم)' : (currentPlan === 'yesterday_only' ? ' (أمس فقط)' : ' (اليوم فقط)');
-                    showToast(`تم جلب تقرير الموحد لـ (${userName}): ${((_d = d.unified) === null || _d === void 0 ? void 0 : _d.count) || 0} شحنة بإجمالي ${(((_e = d.unified) === null || _e === void 0 ? void 0 : _e.amount) || 0).toLocaleString()} ج.م${planLabel} ✓`, 'success');
-                }
-                return;
-            }
-            setVal('sp-system-maasara', ((_f = d.maasara) === null || _f === void 0 ? void 0 : _f.amount) || 0);
-            setVal('sp-system-iskra', ((_g = d.iskra) === null || _g === void 0 ? void 0 : _g.amount) || 0);
-            setText('sp-count-maasara-badge', `${((_h = d.maasara) === null || _h === void 0 ? void 0 : _h.count) || 0} شحنة`);
-            setText('sp-count-iskra-badge', `${((_j = d.iskra) === null || _j === void 0 ? void 0 : _j.count) || 0} شحنة`);
-            setText('sp-total-recharges-badge', `${d.totalCount || 0} شحنة`);
-            const maasaraHint = document.getElementById('sp-maasara-daily-hint');
-            if (maasaraHint) {
-                if (d.maasara && d.maasara.count > 0) {
-                    maasaraHint.style.display = 'block';
-                    maasaraHint.style.background = '#f0fdf4';
-                    maasaraHint.style.borderColor = '#bbf7d0';
-                    maasaraHint.style.color = '#15803d';
-                    maasaraHint.innerHTML = `✓ تم اعتماد إيراد المعصرة الفعلي لتاريخ <strong>${d.date || date}</strong>: عدد ${d.maasara.count} شحنة بمبلغ ${Number(d.maasara.amount || 0).toLocaleString()} ج.م`;
-                }
-                else if (d.maasara && Array.isArray(d.maasara.dailyBreakdown) && d.maasara.dailyBreakdown.length > 0) {
-                    maasaraHint.style.display = 'block';
-                    maasaraHint.style.background = '#fffbeb';
-                    maasaraHint.style.borderColor = '#fde68a';
-                    maasaraHint.style.color = '#b45309';
-                    const daysLinks = d.maasara.dailyBreakdown.map((b) => `<a href="#" class="sp-maasara-date-link" data-date="${b.date}" style="color: #7c3aed; text-decoration: underline; margin: 0 4px; font-weight: 800;">${b.date} (${b.rechargesCount} شحنة - ${Number(b.totalAmount || 0).toLocaleString()} ج.م)</a>`).join(' | ');
-                    maasaraHint.innerHTML = `ℹ️ لا توجد عمليات معصرة لتاريخ <strong>${d.date || date}</strong>. متوفر في الملف أيام أخرى: ${daysLinks}`;
-                    maasaraHint.querySelectorAll('.sp-maasara-date-link').forEach(link => {
-                        link.addEventListener('click', (e) => {
-                            e.preventDefault();
-                            const chosenDate = e.currentTarget.getAttribute('data-date');
-                            if (chosenDate && dateInput) {
-                                dateInput.value = chosenDate;
-                                autoFetchUserProgramsRevenue(true);
-                            }
-                        });
-                    });
-                }
-                else {
-                    maasaraHint.style.display = 'none';
-                }
-            }
             calculateSupplyPortfolioLive();
             if (showToastNotice) {
-                if (warningsList.length > 0) {
-                    const warning = warningsList.map((item) => `${item.source}: ${item.message}`).join(' | ');
-                    showToast(`تم تحميل البيانات جزئياً لـ (${userName}) بإجمالي ${(d.totalAmount || 0).toLocaleString()} ج.م. ${warning}`, 'warning');
+                if (relevantWarnings.length > 0) {
+                    const warning = relevantWarnings.map((item) => item.message).join(' | ');
+                    showToast(`تم تحميل البيانات لـ (${userName}) بإجمالي ${combinedAmt.toLocaleString()} ج.م (${warning})`, 'warning');
                 }
                 else {
-                    showToast(`تم استيراد مبيعات (${userName}): ${d.totalCount} شحنة بإجمالي ${(d.totalAmount || 0).toLocaleString()} ج.م ✓`, 'success');
+                    showToast(`تم جلب مبيعات المنظومة الموحدة لـ (${userName}): ${combinedCnt} شحنة بإجمالي ${combinedAmt.toLocaleString()} ج.م ✓`, 'success');
                 }
             }
         }
@@ -10097,17 +10081,13 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
     }
     catch (e) {
         console.error('Error fetching user programs revenue:', e);
-        renderSpStatusAlert('error', `<span>⚠️ <strong>خطأ أثناء جلب بيانات البرامج:</strong> ${e.message}</span>`);
+        renderSpStatusAlert('error', `<span>⚠️ <strong>خطأ أثناء جلب بيانات المنظومة:</strong> ${e.message}</span>`);
         if (showToastNotice)
-            showToast('تعذر استيراد مبالغ البرامج: ' + e.message, 'error');
+            showToast('تعذر استيراد مبالغ المنظومة: ' + e.message, 'error');
     }
     finally {
         if (btnText)
-            btnText.textContent = 'جلب ومطابقة مبالغ البرامج آلياً';
-        if (unifiedOnly && btnUnified) {
-            const orig = btnUnified.getAttribute('data-orig-html');
-            btnUnified.innerHTML = orig || '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg><span>جلب تقرير الموحد</span>';
-        }
+            btnText.textContent = 'جلب ومطابقة مبيعات المنظومة آلياً';
     }
 };
 const loadComprehensiveDailyReport = async (forceSync = false) => {
