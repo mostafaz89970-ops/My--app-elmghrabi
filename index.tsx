@@ -46113,6 +46113,31 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
+    const bindEnterFocusSaveButton = (inputId: string, targetButtonIds: string[], beforeFocus?: () => void) => {
+        const inp = document.getElementById(inputId) as HTMLInputElement | null;
+        if (!inp || inp.dataset.enterFocusSaveBound === '1') return;
+        inp.dataset.enterFocusSaveBound = '1';
+        inp.addEventListener('keydown', (e: KeyboardEvent) => {
+            if (e.key !== 'Enter' && e.code !== 'NumpadEnter') return;
+            e.preventDefault();
+            if (beforeFocus) {
+                try { beforeFocus(); } catch (_) {}
+            }
+            const targetBtn = targetButtonIds
+                .map(id => document.getElementById(id) as HTMLButtonElement | null)
+                .find(btn => btn && !btn.disabled && btn.offsetParent !== null);
+            if (!targetBtn) return;
+            targetBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            targetBtn.focus();
+            targetBtn.style.outline = '3px solid #f59e0b';
+            targetBtn.style.outlineOffset = '2px';
+            targetBtn.addEventListener('blur', () => {
+                targetBtn.style.outline = '';
+                targetBtn.style.outlineOffset = '';
+            }, { once: true });
+        });
+    };
+
     const initChargingCardListeners = () => {
 
         document.getElementById('btn-chg-read-card')?.addEventListener('click', () => readChargingSmartCard());
@@ -46136,6 +46161,9 @@ const handlePrintJudicialControlDetails = () => {
             document.getElementById('field-charge-amount')?.addEventListener(evt, () => calculateChargingNetAmount());
 
         });
+
+        bindEnterFocusSaveButton('field-charge-amount', ['btn-chg-save', 'btn-chg-execute-charge'], () => calculateChargingNetAmount());
+        bindEnterFocusSaveButton('chg-recharge-amount', ['btn-chg-save', 'btn-chg-execute-charge'], () => calculateChargingNetAmount());
 
         document.getElementById('field-payment-method')?.addEventListener('change', () => calculateChargingNetAmount());
 
@@ -47572,6 +47600,7 @@ const handlePrintJudicialControlDetails = () => {
         ['input', 'keyup', 'change'].forEach(evt => {
             document.getElementById('ncc-recharge-amount')?.addEventListener(evt, () => calculateNewChargeCardNet());
         });
+        bindEnterFocusSaveButton('ncc-recharge-amount', ['btn-ncc-execute'], () => calculateNewChargeCardNet());
         document.getElementById('ncc-mode-same-card')?.addEventListener('change', () => calculateNewChargeCardNet());
         document.getElementById('ncc-mode-new-card')?.addEventListener('change', () => calculateNewChargeCardNet());
         document.getElementById('ncc-opt-delay-debts')?.addEventListener('change', () => calculateNewChargeCardNet());

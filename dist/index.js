@@ -32792,6 +32792,36 @@ const showChargingReceiptModal = (data) => {
     modal.style.display = 'flex';
     setTimeout(() => prefetchOfficialMeedcoReceipt(currentChargingReceiptData), 0);
 };
+const bindEnterFocusSaveButton = (inputId, targetButtonIds, beforeFocus) => {
+    const inp = document.getElementById(inputId);
+    if (!inp || inp.dataset.enterFocusSaveBound === '1')
+        return;
+    inp.dataset.enterFocusSaveBound = '1';
+    inp.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.code !== 'NumpadEnter')
+            return;
+        e.preventDefault();
+        if (beforeFocus) {
+            try {
+                beforeFocus();
+            }
+            catch (_) { }
+        }
+        const targetBtn = targetButtonIds
+            .map(id => document.getElementById(id))
+            .find(btn => btn && !btn.disabled && btn.offsetParent !== null);
+        if (!targetBtn)
+            return;
+        targetBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        targetBtn.focus();
+        targetBtn.style.outline = '3px solid #f59e0b';
+        targetBtn.style.outlineOffset = '2px';
+        targetBtn.addEventListener('blur', () => {
+            targetBtn.style.outline = '';
+            targetBtn.style.outlineOffset = '';
+        }, { once: true });
+    });
+};
 const initChargingCardListeners = () => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y;
     (_a = document.getElementById('btn-chg-read-card')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => readChargingSmartCard());
@@ -32805,6 +32835,8 @@ const initChargingCardListeners = () => {
         (_a = document.getElementById('chg-recharge-amount')) === null || _a === void 0 ? void 0 : _a.addEventListener(evt, () => calculateChargingNetAmount());
         (_b = document.getElementById('field-charge-amount')) === null || _b === void 0 ? void 0 : _b.addEventListener(evt, () => calculateChargingNetAmount());
     });
+    bindEnterFocusSaveButton('field-charge-amount', ['btn-chg-save', 'btn-chg-execute-charge'], () => calculateChargingNetAmount());
+    bindEnterFocusSaveButton('chg-recharge-amount', ['btn-chg-save', 'btn-chg-execute-charge'], () => calculateChargingNetAmount());
     (_g = document.getElementById('field-payment-method')) === null || _g === void 0 ? void 0 : _g.addEventListener('change', () => calculateChargingNetAmount());
     // MEEDCO Debts Delay Checkbox
     (_h = document.getElementById('field-debits-delay-cb')) === null || _h === void 0 ? void 0 : _h.addEventListener('change', (e) => {
@@ -33994,6 +34026,7 @@ const initNewCardWithChargeListeners = () => {
         var _a;
         (_a = document.getElementById('ncc-recharge-amount')) === null || _a === void 0 ? void 0 : _a.addEventListener(evt, () => calculateNewChargeCardNet());
     });
+    bindEnterFocusSaveButton('ncc-recharge-amount', ['btn-ncc-execute'], () => calculateNewChargeCardNet());
     (_g = document.getElementById('ncc-mode-same-card')) === null || _g === void 0 ? void 0 : _g.addEventListener('change', () => calculateNewChargeCardNet());
     (_h = document.getElementById('ncc-mode-new-card')) === null || _h === void 0 ? void 0 : _h.addEventListener('change', () => calculateNewChargeCardNet());
     (_j = document.getElementById('ncc-opt-delay-debts')) === null || _j === void 0 ? void 0 : _j.addEventListener('change', () => calculateNewChargeCardNet());
