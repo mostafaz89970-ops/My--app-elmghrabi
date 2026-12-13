@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
+const { AsyncLocalStorage } = require('async_hooks');
 const WebSocket = require('ws');
 
 const WS_URL = 'ws://127.0.0.1:5001/v1';
@@ -44,19 +45,134 @@ function cacheCustomerMovesForReceipts(customerId, moves) {
     }
 }
 
-// Cached tokens in memory
-let cachedAuthToken = null;
-let cachedUcsToken = null;
-let lastUcsTokenTime = 0;
+// Per-browser/tab isolated session store using AsyncLocalStorage
+const _clientSessionALS = new AsyncLocalStorage();
+const _clientSessionsMap = new Map();
+const CLIENT_SESSIONS_DIR = path.join(__dirname, 'reports_cache', 'client_sessions');
 const UCS_TOKEN_CACHE_PATH = path.join(__dirname, '.ucs_token');
 const UCS_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
-let reportSessionManaged = false;
-let reportSessionCredentials = null;
-let reportSessionGeneration = 0;
+const CLIENT_SESSION_TTL_MS = 48 * 60 * 60 * 1000;
 const invalidatedAuthTokens = new Set();
-let lastAuthError = null;
+
+function createSessionRecord(sessionId = 'default') {
+    return {
+        sessionId: String(sessionId || 'default'),
+        isolated: false,
+        loggedOut: false,
+        cachedAuthToken: null,
+        cachedUcsToken: null,
+        lastUcsTokenTime: 0,
+        activeTokenSource: null,
+        lastAuthError: null,
+        isReloggingIn: false,
+        reportSessionManaged: false,
+        reportSessionCredentials: null,
+        reportSessionGeneration: 0,
+        lastMeedcoRefreshAt: 0,
+        lastMeedcoRefreshToken: null,
+        lastMeedcoRefreshError: null,
+        lastMeedcoRefreshGeneration: -1,
+        meedcoRefreshPromise: null,
+        meedcoRefreshPromiseGeneration: -1,
+        cachedReportApiToken: null,
+        reportApiTokenAt: 0,
+        reportApiLoginPromise: null,
+        meedcoConfig: null
+    };
+}
+
+const _defaultClientSession = createSessionRecord('default');
+
+function sanitizeClientSessionId(rawId) {
+    const s = String(rawId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    return s && s.length <= 80 ? s : 'default';
+}
+
+function getClientSessionFilePath(safeId) {
+    return path.join(CLIENT_SESSIONS_DIR, `${safeId}.json`);
+}
+
+function saveClientSessionToDisk(ss) {
+    if (!ss || !ss.sessionId || ss.sessionId === 'default') return;
+    try {
+        if (!fs.existsSync(CLIENT_SESSIONS_DIR)) fs.mkdirSync(CLIENT_SESSIONS_DIR, { recursive: true });
+        fs.writeFileSync(getClientSessionFilePath(ss.sessionId), JSON.stringify({
+            sessionId: ss.sessionId,
+            isolated: Boolean(ss.isolated),
+            loggedOut: Boolean(ss.loggedOut),
+            cachedAuthToken: ss.cachedAuthToken || null,
+            cachedUcsToken: ss.cachedUcsToken || null,
+            lastUcsTokenTime: ss.lastUcsTokenTime || 0,
+            activeTokenSource: ss.activeTokenSource || null,
+            meedcoConfig: ss.meedcoConfig || null,
+            updatedAt: Date.now()
+        }, null, 2), 'utf8');
+    } catch (_) {}
+}
+
+function getOrCreateClientSession(rawId) {
+    const safeId = sanitizeClientSessionId(rawId);
+    if (safeId === 'default') return _defaultClientSession;
+    let ss = _clientSessionsMap.get(safeId);
+    if (ss) return ss;
+    ss = createSessionRecord(safeId);
+    try {
+        const fpath = getClientSessionFilePath(safeId);
+        if (fs.existsSync(fpath)) {
+            const disk = JSON.parse(fs.readFileSync(fpath, 'utf8'));
+            if (disk && (!disk.updatedAt || (Date.now() - disk.updatedAt) <= CLIENT_SESSION_TTL_MS)) {
+                ss.isolated = Boolean(disk.isolated);
+                ss.loggedOut = Boolean(disk.loggedOut);
+                ss.cachedAuthToken = disk.cachedAuthToken || null;
+                ss.cachedUcsToken = disk.cachedUcsToken || null;
+                ss.lastUcsTokenTime = disk.lastUcsTokenTime || 0;
+                ss.activeTokenSource = disk.activeTokenSource || null;
+                ss.meedcoConfig = disk.meedcoConfig || null;
+            }
+        }
+    } catch (_) {}
+    _clientSessionsMap.set(safeId, ss);
+    return ss;
+}
+
+function getClientSessionState() {
+    return _clientSessionALS.getStore() || _defaultClientSession;
+}
+
+function runWithClientSession(rawSessionId, fn) {
+    const safeId = sanitizeClientSessionId(rawSessionId);
+    if (safeId === 'default') return fn();
+    const ss = getOrCreateClientSession(safeId);
+    return _clientSessionALS.run(ss, fn);
+}
+
+function logoutClientSession() {
+    const ss = getClientSessionState();
+    ss.isolated = ss.sessionId !== 'default';
+    ss.loggedOut = true;
+    ss.cachedAuthToken = null;
+    ss.cachedUcsToken = null;
+    ss.lastUcsTokenTime = 0;
+    ss.activeTokenSource = null;
+    ss.lastAuthError = null;
+    ss.cachedReportApiToken = null;
+    ss.reportApiTokenAt = 0;
+    ss.reportSessionCredentials = null;
+    if (ss.sessionId === 'default') {
+        try { if (fs.existsSync(appSessionPath)) fs.unlinkSync(appSessionPath); } catch (_) {}
+    } else {
+        saveClientSessionToDisk(ss);
+    }
+    return { success: true, sessionId: ss.sessionId };
+}
 
 function loadUcsTokenFromDisk() {
+    const ss = getClientSessionState();
+    if (ss.isolated && ss.sessionId !== 'default') {
+        return (ss.cachedUcsToken && ss.lastUcsTokenTime && (Date.now() - ss.lastUcsTokenTime < UCS_TOKEN_TTL_MS))
+            ? ss.cachedUcsToken
+            : null;
+    }
     try {
         if (!fs.existsSync(UCS_TOKEN_CACHE_PATH)) return null;
         const raw = JSON.parse(fs.readFileSync(UCS_TOKEN_CACHE_PATH, 'utf8'));
@@ -69,54 +185,65 @@ function loadUcsTokenFromDisk() {
 
 function saveUcsTokenToDisk(token) {
     if (!token) return;
+    const ss = getClientSessionState();
+    if (ss.isolated && ss.sessionId !== 'default') {
+        saveClientSessionToDisk(ss);
+        return;
+    }
     try {
         fs.writeFileSync(UCS_TOKEN_CACHE_PATH, JSON.stringify({ token, timestamp: Date.now() }), 'utf8');
     } catch (_) {}
 }
 
 function markAuthTokenInvalid(token, reason = null) {
+    const ss = getClientSessionState();
     if (token && typeof token === 'string') {
         invalidatedAuthTokens.add(token);
-        if (cachedAuthToken === token) {
-            cachedAuthToken = null;
-            cachedUcsToken = null;
-            lastUcsTokenTime = 0;
-            if (activeTokenSource === 'app') {
-                activeTokenSource = null;
+        if (ss.cachedAuthToken === token) {
+            ss.cachedAuthToken = null;
+            ss.cachedUcsToken = null;
+            ss.lastUcsTokenTime = 0;
+            if (ss.activeTokenSource === 'app') {
+                ss.activeTokenSource = null;
+            }
+            if (ss.sessionId !== 'default' && ss.isolated) {
+                saveClientSessionToDisk(ss);
             }
         }
-        try {
-            if (fs.existsSync(appSessionPath)) {
-                const saved = JSON.parse(fs.readFileSync(appSessionPath, 'utf8'));
-                if (saved && saved.token === token) {
-                    fs.unlinkSync(appSessionPath);
+        if (ss.sessionId === 'default') {
+            try {
+                if (fs.existsSync(appSessionPath)) {
+                    const saved = JSON.parse(fs.readFileSync(appSessionPath, 'utf8'));
+                    if (saved && saved.token === token) {
+                        fs.unlinkSync(appSessionPath);
+                    }
                 }
-            }
-        } catch (_) {}
+            } catch (_) {}
+        }
     }
     if (reason) {
-        lastAuthError = reason;
+        ss.lastAuthError = reason;
     }
 }
 
 function clearReportSession() {
-    reportSessionGeneration += 1;
-    reportSessionManaged = true;
-    reportSessionCredentials = null;
-    cachedAuthToken = null;
-    cachedUcsToken = null;
-    lastUcsTokenTime = 0;
-    lastMeedcoRefreshAt = 0;
-    lastMeedcoRefreshToken = null;
-    lastMeedcoRefreshError = null;
-    lastMeedcoRefreshGeneration = -1;
+    const ss = getClientSessionState();
+    ss.reportSessionGeneration += 1;
+    ss.reportSessionManaged = true;
+    ss.reportSessionCredentials = null;
+    ss.cachedAuthToken = null;
+    ss.cachedUcsToken = null;
+    ss.lastUcsTokenTime = 0;
+    ss.lastMeedcoRefreshAt = 0;
+    ss.lastMeedcoRefreshToken = null;
+    ss.lastMeedcoRefreshError = null;
+    ss.lastMeedcoRefreshGeneration = -1;
 }
 
 
 // --- Direct MEEDCO Live Authentication & Auto-Renewal ---
 const meedcoConfigPath = path.join(__dirname, 'meedco_config.json');
 const appSessionPath = path.join(__dirname, '.app_session.json');
-let activeTokenSource = null; // 'app' | 'chrome' | null
 
 function isJwtUnexpired(token) {
     try {
@@ -140,6 +267,10 @@ function parseJwtClaims(token) {
 }
 
 function getMeedcoConfig() {
+    const ss = getClientSessionState();
+    if (ss.sessionId !== 'default' && ss.isolated && ss.meedcoConfig) {
+        return { ...ss.meedcoConfig };
+    }
     try {
         if (fs.existsSync(meedcoConfigPath)) {
             const parsed = JSON.parse(fs.readFileSync(meedcoConfigPath, 'utf8'));
@@ -166,6 +297,13 @@ function getMeedcoConfig() {
 }
 
 function saveMeedcoConfig(cfg) {
+    const ss = getClientSessionState();
+    if (ss.sessionId !== 'default') {
+        ss.meedcoConfig = { ...(cfg || {}) };
+        ss.isolated = true;
+        saveClientSessionToDisk(ss);
+        return;
+    }
     try {
         fs.writeFileSync(meedcoConfigPath, JSON.stringify(cfg, null, 2), 'utf8');
     } catch (e) {}
@@ -363,25 +501,30 @@ async function importExistingSessionToken(rawToken, standaloneOnly = false) {
         return { success: false, message: 'الجلسة الخاصة بهذا التوكن مغلقة أو مرفوضة على خادم المنظومة.' };
     }
 
+    const ss = getClientSessionState();
     const name = claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || 'مستخدم المنظومة';
     const role = claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || '';
     invalidatedAuthTokens.delete(cleanToken);
-    lastAuthError = null;
-    cachedAuthToken = cleanToken;
-    cachedUcsToken = null;
-    lastUcsTokenTime = 0;
-    activeTokenSource = 'app';
-
-    try {
-        fs.writeFileSync(appSessionPath, JSON.stringify({
-            token: cleanToken,
-            source: 'app',
-            username: name,
-            role,
-            savedAt: new Date().toISOString()
-        }, null, 2), 'utf8');
-    } catch (_) {}
-    try { fs.writeFileSync(path.join(__dirname, '.session_token'), cleanToken, 'utf8'); } catch (_) {}
+    ss.lastAuthError = null;
+    ss.cachedAuthToken = cleanToken;
+    ss.cachedUcsToken = null;
+    ss.lastUcsTokenTime = 0;
+    ss.activeTokenSource = 'app';
+    ss.loggedOut = false;
+    if (ss.sessionId !== 'default') {
+        ss.isolated = true;
+    } else {
+        try {
+            fs.writeFileSync(appSessionPath, JSON.stringify({
+                token: cleanToken,
+                source: 'app',
+                username: name,
+                role,
+                savedAt: new Date().toISOString()
+            }, null, 2), 'utf8');
+        } catch (_) {}
+        try { fs.writeFileSync(path.join(__dirname, '.session_token'), cleanToken, 'utf8'); } catch (_) {}
+    }
 
     const cfg = getMeedcoConfig();
     cfg.username = name;
@@ -438,23 +581,24 @@ async function syncAndLoginMaasaraQuietly(info = {}) {
 }
 
 async function loginMeedcoLive(credentials = {}) {
+    const ss = getClientSessionState();
     const transient = credentials.transient === true;
     const preserveOtherSessions = credentials.preserveOtherSessions !== false;
     if (!credentials.sessionRefresh) {
-        reportSessionGeneration += 1;
-        lastMeedcoRefreshAt = 0;
-        lastMeedcoRefreshToken = null;
-        lastMeedcoRefreshError = null;
+        ss.reportSessionGeneration += 1;
+        ss.lastMeedcoRefreshAt = 0;
+        ss.lastMeedcoRefreshToken = null;
+        ss.lastMeedcoRefreshError = null;
     }
     if (transient) {
-        reportSessionManaged = true;
-        reportSessionCredentials = null;
-        cachedAuthToken = null;
-        cachedUcsToken = null;
-        lastUcsTokenTime = 0;
+        ss.reportSessionManaged = true;
+        ss.reportSessionCredentials = null;
+        ss.cachedAuthToken = null;
+        ss.cachedUcsToken = null;
+        ss.lastUcsTokenTime = 0;
     } else {
-        reportSessionManaged = false;
-        reportSessionCredentials = null;
+        ss.reportSessionManaged = false;
+        ss.reportSessionCredentials = null;
     }
 
     const cfg = getMeedcoConfig();
@@ -483,9 +627,9 @@ async function loginMeedcoLive(credentials = {}) {
         const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ');
         const targetNorm = norm(username);
         const candidates = [];
-        if (cachedAuthToken && isJwtUnexpired(cachedAuthToken) && !invalidatedAuthTokens.has(cachedAuthToken)) {
-            const c = parseJwtClaims(cachedAuthToken);
-            candidates.push({ token: cachedAuthToken, name: c?.['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || '' });
+        if (ss.cachedAuthToken && isJwtUnexpired(ss.cachedAuthToken) && !invalidatedAuthTokens.has(ss.cachedAuthToken)) {
+            const c = parseJwtClaims(ss.cachedAuthToken);
+            candidates.push({ token: ss.cachedAuthToken, name: c?.['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || '' });
         }
         collectChromeTokens().forEach(c => candidates.push({ token: c.token, name: c.name }));
         for (const cand of candidates) {
@@ -544,12 +688,15 @@ async function loginMeedcoLive(credentials = {}) {
                     const parsed = JSON.parse(body);
                     if (parsed && parsed.data && parsed.data.token) {
                         invalidatedAuthTokens.clear();
-                        lastAuthError = null;
-                        cachedAuthToken = parsed.data.token;
-                        cachedUcsToken = null; // force fresh UCS token
+                        ss.lastAuthError = null;
+                        ss.cachedAuthToken = parsed.data.token;
+                        ss.cachedUcsToken = null; // force fresh UCS token
+                        ss.cachedReportApiToken = null;
+                        ss.reportApiTokenAt = 0;
+                        ss.loggedOut = false;
 
                         if (transient) {
-                            reportSessionCredentials = {
+                            ss.reportSessionCredentials = {
                                 username,
                                 password,
                                 sectorId,
@@ -560,18 +707,22 @@ async function loginMeedcoLive(credentials = {}) {
                                 transient: true
                             };
                         } else {
-                            activeTokenSource = 'app';
-                            try {
-                                fs.writeFileSync(appSessionPath, JSON.stringify({
-                                    token: cachedAuthToken,
-                                    source: 'app',
-                                    username: parsed.data.userName || username,
-                                    savedAt: new Date().toISOString()
-                                }, null, 2), 'utf8');
-                            } catch (_) {}
-                            try { fs.writeFileSync(path.join(__dirname, '.session_token'), cachedAuthToken, 'utf8'); } catch (_) {}
+                            ss.activeTokenSource = 'app';
+                            if (ss.sessionId !== 'default') {
+                                ss.isolated = true;
+                            } else {
+                                try {
+                                    fs.writeFileSync(appSessionPath, JSON.stringify({
+                                        token: ss.cachedAuthToken,
+                                        source: 'app',
+                                        username: parsed.data.userName || username,
+                                        savedAt: new Date().toISOString()
+                                    }, null, 2), 'utf8');
+                                } catch (_) {}
+                                try { fs.writeFileSync(path.join(__dirname, '.session_token'), ss.cachedAuthToken, 'utf8'); } catch (_) {}
+                            }
 
-                            const loginClaims = parseJwtClaims(cachedAuthToken) || {};
+                            const loginClaims = parseJwtClaims(ss.cachedAuthToken) || {};
                             const effSectorId = loginClaims.SectorId || sectorId;
                             const effPubId = loginClaims.PublicAdmistrationId || publicAdministrationId;
                             const effSubId = loginClaims.SubAdminstrationId || subAdministrationId;
@@ -613,7 +764,7 @@ async function loginMeedcoLive(credentials = {}) {
                             } catch (uErr) {}
                         }
 
-                        const authProfile = !transient ? await resolveMeedcoAuthProfile(cachedAuthToken).catch(() => null) : null;
+                        const authProfile = !transient ? await resolveMeedcoAuthProfile(ss.cachedAuthToken).catch(() => null) : null;
 
                         const maasaraStatus = !transient ? await syncAndLoginMaasaraQuietly({
                             username,
@@ -637,7 +788,7 @@ async function loginMeedcoLive(credentials = {}) {
                         });
                     } else {
                         const failMsg = parsed.message || 'فشل تسجيل الدخول للمنظومة المركزية. تأكد من صحة البيانات.';
-                        lastAuthError = failMsg;
+                        ss.lastAuthError = failMsg;
                         resolve({
                             success: false,
                             message: failMsg
@@ -665,22 +816,17 @@ async function loginMeedcoLive(credentials = {}) {
     });
 }
 
-let meedcoRefreshPromise = null;
-let lastMeedcoRefreshAt = 0;
-let lastMeedcoRefreshToken = null;
-let lastMeedcoRefreshError = null;
-let lastMeedcoRefreshGeneration = -1;
-let meedcoRefreshPromiseGeneration = -1;
 async function refreshMeedcoSession() {
-    const generation = reportSessionGeneration;
-    if (lastMeedcoRefreshGeneration === generation && Date.now() - lastMeedcoRefreshAt < 60_000) {
-        if (lastMeedcoRefreshError) throw lastMeedcoRefreshError;
-        if (lastMeedcoRefreshToken) return lastMeedcoRefreshToken;
+    const ss = getClientSessionState();
+    const generation = ss.reportSessionGeneration;
+    if (ss.lastMeedcoRefreshGeneration === generation && Date.now() - ss.lastMeedcoRefreshAt < 60_000) {
+        if (ss.lastMeedcoRefreshError) throw ss.lastMeedcoRefreshError;
+        if (ss.lastMeedcoRefreshToken) return ss.lastMeedcoRefreshToken;
     }
-    if (!meedcoRefreshPromise || meedcoRefreshPromiseGeneration !== generation) {
-        meedcoRefreshPromiseGeneration = generation;
-        const credentials = reportSessionCredentials
-            ? { ...reportSessionCredentials, sessionRefresh: true }
+    if (!ss.meedcoRefreshPromise || ss.meedcoRefreshPromiseGeneration !== generation) {
+        ss.meedcoRefreshPromiseGeneration = generation;
+        const credentials = ss.reportSessionCredentials
+            ? { ...ss.reportSessionCredentials, sessionRefresh: true }
             : { sessionRefresh: true };
         const refreshPromise = (async () => {
             const result = await loginMeedcoLive(credentials);
@@ -689,63 +835,64 @@ async function refreshMeedcoSession() {
             }
             return result.data.token;
         })().then(token => {
-            if (generation === reportSessionGeneration) {
-                lastMeedcoRefreshAt = Date.now();
-                lastMeedcoRefreshToken = token;
-                lastMeedcoRefreshError = null;
-                lastMeedcoRefreshGeneration = generation;
+            if (generation === ss.reportSessionGeneration) {
+                ss.lastMeedcoRefreshAt = Date.now();
+                ss.lastMeedcoRefreshToken = token;
+                ss.lastMeedcoRefreshError = null;
+                ss.lastMeedcoRefreshGeneration = generation;
             }
             return token;
         }).catch(err => {
-            if (generation === reportSessionGeneration) {
-                lastMeedcoRefreshAt = Date.now();
-                lastMeedcoRefreshToken = null;
-                lastMeedcoRefreshError = err;
-                lastMeedcoRefreshGeneration = generation;
+            if (generation === ss.reportSessionGeneration) {
+                ss.lastMeedcoRefreshAt = Date.now();
+                ss.lastMeedcoRefreshToken = null;
+                ss.lastMeedcoRefreshError = err;
+                ss.lastMeedcoRefreshGeneration = generation;
             }
             throw err;
         });
-        meedcoRefreshPromise = refreshPromise;
+        ss.meedcoRefreshPromise = refreshPromise;
         const clearRefreshPromise = () => {
-            if (meedcoRefreshPromise === refreshPromise) {
-                meedcoRefreshPromise = null;
-                meedcoRefreshPromiseGeneration = -1;
+            if (ss.meedcoRefreshPromise === refreshPromise) {
+                ss.meedcoRefreshPromise = null;
+                ss.meedcoRefreshPromiseGeneration = -1;
             }
         };
         refreshPromise.then(clearRefreshPromise, clearRefreshPromise);
     }
-    return meedcoRefreshPromise;
+    return ss.meedcoRefreshPromise;
 }
 
 
-let isReloggingIn = false;
 async function ensureValidSession(force = false) {
-    if (reportSessionManaged) {
-        if (!cachedAuthToken) {
-            if (!reportSessionCredentials) {
+    const ss = getClientSessionState();
+    if (ss.loggedOut) return null;
+    if (ss.reportSessionManaged) {
+        if (!ss.cachedAuthToken) {
+            if (!ss.reportSessionCredentials) {
                 throw new Error('سجّل الدخول إلى المنظومة من حساب الموظف أولاً لعرض التقارير.');
             }
             return refreshMeedcoSession();
         }
 
         try {
-            const parts = cachedAuthToken.split('.');
+            const parts = ss.cachedAuthToken.split('.');
             if (parts.length === 3) {
                 const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
                 const exp = payload.exp ? payload.exp * 1000 : 0;
-                if (!exp || exp > Date.now()) return cachedAuthToken;
+                if (!exp || exp > Date.now()) return ss.cachedAuthToken;
             }
         } catch (_) {}
 
         return refreshMeedcoSession();
     }
 
-    if (isReloggingIn) {
+    if (ss.isReloggingIn) {
         await new Promise(resolve => setTimeout(resolve, 2000));
-        return cachedAuthToken;
+        return ss.cachedAuthToken;
     }
 
-    // 1. تحقق أولاً من وجود توكن نشط وصالح في متصفح Chrome أو في الذاكرة
+    // 1. تحقق أولاً من وجود توكن نشط وصالح
     const currentToken = getActiveAuthToken();
     if (currentToken) {
         try {
@@ -753,9 +900,8 @@ async function ensureValidSession(force = false) {
             if (parts.length === 3) {
                 const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
                 const exp = payload.exp ? payload.exp * 1000 : 0;
-                // إذا كان التوكن الحالي صالحاً، استخدمه فوراً وتجنب تماماً تسجيل الدخول الجديد لمنع إغلاق جلسة المتصفح
                 if (exp > Date.now()) {
-                    cachedAuthToken = currentToken;
+                    ss.cachedAuthToken = currentToken;
                     return currentToken;
                 }
             }
@@ -764,41 +910,43 @@ async function ensureValidSession(force = false) {
 
     // 2. إذا طُلِب الإجبار ولم يوجد أي توكن صالح على الإطلاق، نفّذ تسجيل الدخول فقط عند الضرورة القصوى
     const cfg = getMeedcoConfig();
-    if (force && !cachedAuthToken && cfg.password && cfg.username) {
-        isReloggingIn = true;
+    if (force && !ss.cachedAuthToken && cfg.password && cfg.username && (!ss.isolated || ss.sessionId === 'default' || ss.meedcoConfig?.password)) {
+        ss.isReloggingIn = true;
         try {
             const res = await loginMeedcoLive();
-            if (res.success && cachedAuthToken) {
-                return cachedAuthToken;
+            if (res.success && ss.cachedAuthToken) {
+                return ss.cachedAuthToken;
             }
         } finally {
-            isReloggingIn = false;
+            ss.isReloggingIn = false;
         }
     }
 
-    return cachedAuthToken || getActiveAuthToken();
+    return ss.cachedAuthToken || getActiveAuthToken();
 }
 
 
 
 function setStandaloneMode(enabled = true) {
+    const ss = getClientSessionState();
     const cfg = getMeedcoConfig();
     cfg.standaloneOnly = Boolean(enabled);
     saveMeedcoConfig(cfg);
-    if (cfg.standaloneOnly && activeTokenSource === 'chrome') {
-        cachedAuthToken = null;
-        cachedUcsToken = null;
-        lastUcsTokenTime = 0;
-        activeTokenSource = null;
+    if (cfg.standaloneOnly && ss.activeTokenSource === 'chrome') {
+        ss.cachedAuthToken = null;
+        ss.cachedUcsToken = null;
+        ss.lastUcsTokenTime = 0;
+        ss.activeTokenSource = null;
     }
     return { success: true, standaloneOnly: cfg.standaloneOnly };
 }
 
 async function getMeedcoStatus() {
+    const ss = getClientSessionState();
     const cfg = getMeedcoConfig();
     const token = getActiveAuthToken();
     let isLiveValid = false;
-    let userInfo = cfg.username || 'غير محدد';
+    let userInfo = (ss.loggedOut ? 'غير متصل' : (cfg.username || 'غير محدد'));
     let roleInfo = '';
     let validTo = cfg.lastLogin || null;
 
@@ -824,16 +972,18 @@ async function getMeedcoStatus() {
 
     return {
         connected: Boolean(token && isLiveValid),
+        sessionId: ss.sessionId,
+        isolated: Boolean(ss.isolated),
         userId,
         user: userInfo,
         role: roleInfo,
-        sessionSource: (token && isLiveValid) ? (activeTokenSource || 'app') : 'none',
+        sessionSource: (token && isLiveValid) ? (ss.activeTokenSource || 'app') : 'none',
         standaloneOnly: Boolean(cfg.standaloneOnly),
         sectorName: cfg.sectorName || 'المنيا شمال',
         subAdminName: cfg.subAdminName || 'بنى مزار شرق',
         rechargeCenterName: cfg.rechargeCenterName || 'مركز شحن بنى مزار شرق',
         hasSavedCredentials: Boolean(cfg.password),
-        sessionError: (!token || !isLiveValid) ? (lastAuthError || null) : null,
+        sessionError: (!token || !isLiveValid) ? (ss.lastAuthError || null) : null,
         validTo: validTo,
         maasara: maasaraStatus,
         config: {
@@ -913,20 +1063,27 @@ function setLastKnownControlCard(card) {
  * Extract active auth token from Chrome LevelDB local storage
  */
 function getActiveAuthToken() {
-    if (reportSessionManaged) return cachedAuthToken;
+    const ss = getClientSessionState();
+    if (ss.loggedOut) return null;
+    if (ss.reportSessionManaged) return ss.cachedAuthToken;
 
-    // 1. جلسة التطبيق المستقلة في الذاكرة (.app_session.json / loginMeedcoLive) لها الأولوية المطلقة
-    if (cachedAuthToken && activeTokenSource === 'app' && isJwtUnexpired(cachedAuthToken) && !invalidatedAuthTokens.has(cachedAuthToken)) {
-        return cachedAuthToken;
+    // 1. جلسة المتصفح/التبويب المستقلة في الذاكرة لها الأولوية المطلقة
+    if (ss.cachedAuthToken && ss.activeTokenSource === 'app' && isJwtUnexpired(ss.cachedAuthToken) && !invalidatedAuthTokens.has(ss.cachedAuthToken)) {
+        return ss.cachedAuthToken;
     }
 
-    // 2. قراءة جلسة التطبيق المستقلة المحفوظة على القرص (.app_session.json) دون المساس بالمتصفح
+    // إذا كان هذا المتصفح/التبويب لديه جلسة معزولة خاصة به، فلا يقرأ جلسة متصفح آخر من القرص أو Chrome
+    if (ss.isolated && ss.sessionId !== 'default') {
+        return null;
+    }
+
+    // 2. قراءة جلسة التطبيق المحفوظة على القرص (.app_session.json) للجلسة الافتراضية فقط
     if (fs.existsSync(appSessionPath)) {
         try {
             const saved = JSON.parse(fs.readFileSync(appSessionPath, 'utf8'));
             if (saved && saved.token && saved.token.length > 50 && isJwtUnexpired(saved.token) && !invalidatedAuthTokens.has(saved.token)) {
-                cachedAuthToken = saved.token;
-                activeTokenSource = 'app';
+                ss.cachedAuthToken = saved.token;
+                ss.activeTokenSource = 'app';
                 return saved.token;
             }
         } catch (_) {}
@@ -935,22 +1092,22 @@ function getActiveAuthToken() {
     // 3. في وضع الاستقلال الكامل عن المتصفح، لا يتم قراءة أو استيراد أي حساب من Chrome إطلاقاً
     const cfg = getMeedcoConfig();
     if (cfg && cfg.standaloneOnly === true) {
-        if (cachedAuthToken && activeTokenSource === 'chrome') {
-            cachedAuthToken = null;
-            activeTokenSource = null;
+        if (ss.cachedAuthToken && ss.activeTokenSource === 'chrome') {
+            ss.cachedAuthToken = null;
+            ss.activeTokenSource = null;
         }
         return null;
     }
 
-    if (cachedAuthToken && isJwtUnexpired(cachedAuthToken) && !invalidatedAuthTokens.has(cachedAuthToken)) {
-        return cachedAuthToken;
+    if (ss.cachedAuthToken && isJwtUnexpired(ss.cachedAuthToken) && !invalidatedAuthTokens.has(ss.cachedAuthToken)) {
+        return ss.cachedAuthToken;
     }
 
-    // 4. احتياطياً (مشاركة نفس جلسة المتصفح دون تسجيل دخول ثانٍ): قراءة التوكن النشط من Chrome LevelDB
+    // 4. احتياطياً للجلسة الافتراضية فقط: قراءة التوكن النشط من Chrome LevelDB
     const chromeList = collectChromeTokens();
     if (chromeList.length > 0) {
-        cachedAuthToken = chromeList[0].token;
-        activeTokenSource = 'chrome';
+        ss.cachedAuthToken = chromeList[0].token;
+        ss.activeTokenSource = 'chrome';
         return chromeList[0].token;
     }
 
@@ -962,15 +1119,16 @@ function getActiveAuthToken() {
  * Fetch fresh UCS Token from MEEDCO API using the user's active session token
  */
 async function getUcsToken(forceRefresh = false, isRetry = false, skipAutoLogin = false) {
+    const ss = getClientSessionState();
     const now = Date.now();
-    if (!forceRefresh && cachedUcsToken && (now - lastUcsTokenTime < 30 * 60 * 1000)) {
-        return cachedUcsToken;
+    if (!forceRefresh && ss.cachedUcsToken && (now - ss.lastUcsTokenTime < 30 * 60 * 1000)) {
+        return ss.cachedUcsToken;
     }
     if (!forceRefresh) {
         const diskToken = loadUcsTokenFromDisk();
         if (diskToken) {
-            cachedUcsToken = diskToken;
-            lastUcsTokenTime = now;
+            ss.cachedUcsToken = diskToken;
+            ss.lastUcsTokenTime = now;
             return diskToken;
         }
     }
@@ -1023,8 +1181,8 @@ async function getUcsToken(forceRefresh = false, isRetry = false, skipAutoLogin 
                 try {
                     const parsed = JSON.parse(body);
                     if (parsed && parsed.data) {
-                        cachedUcsToken = parsed.data;
-                        lastUcsTokenTime = Date.now();
+                        ss.cachedUcsToken = parsed.data;
+                        ss.lastUcsTokenTime = Date.now();
                         saveUcsTokenToDisk(parsed.data);
                         resolve(parsed.data);
                     } else {
@@ -1037,7 +1195,7 @@ async function getUcsToken(forceRefresh = false, isRetry = false, skipAutoLogin 
         });
 
         req.on('error', (err) => {
-            const fallbackToken = cachedUcsToken || loadUcsTokenFromDisk();
+            const fallbackToken = ss.cachedUcsToken || loadUcsTokenFromDisk();
             if (fallbackToken) {
                 console.warn('[UCS Token] Request failed, using cached token:', err.message);
                 return resolve(fallbackToken);
@@ -1046,7 +1204,7 @@ async function getUcsToken(forceRefresh = false, isRetry = false, skipAutoLogin 
         });
         req.setTimeout(4000, () => {
             req.destroy();
-            const fallbackToken = cachedUcsToken || loadUcsTokenFromDisk();
+            const fallbackToken = ss.cachedUcsToken || loadUcsTokenFromDisk();
             if (fallbackToken) {
                 console.warn('[UCS Token] Request timed out, using cached token.');
                 return resolve(fallbackToken);
@@ -8552,16 +8710,16 @@ module.exports = {
     executeUnifiedReportLive,
     getUnifiedCompletedReportsLive,
     getUnifiedReportFilePasswordLive,
-    proxyDownloadUnifiedReportUrlLive
+    proxyDownloadUnifiedReportUrlLive,
+    runWithClientSession,
+    logoutClientSession,
+    getClientSessionState
 };
 
 // ============================================================================
 //  تقارير الموحد (MEEDCO Report Portal: report-prod.meedco.cyuni.net)
-//  جلسة معزولة تماماً لـ report-api-prod.meedco.cyuni.net بدون أي مساس بجلسة الشحن
+//  جلسة معزولة تماماً لكل متصفح / تبويب بدون أي مساس بجلسة الشحن
 // ============================================================================
-let cachedReportApiToken = null;
-let reportApiTokenAt = 0;
-let reportApiLoginPromise = null;
 let cachedUnifiedReportsCatalog = null;
 let cachedUnifiedReportsMtime = 0;
 const REPORT_TOKEN_TTL_MS = 1000 * 60 * 35;
@@ -8597,16 +8755,17 @@ function loadUnifiedReportsCatalog() {
 }
 
 async function getReportApiToken(forceRefresh = false) {
-    if (!forceRefresh && cachedReportApiToken && (Date.now() - reportApiTokenAt < REPORT_TOKEN_TTL_MS)) {
-        return cachedReportApiToken;
+    const ss = getClientSessionState();
+    if (!forceRefresh && ss.cachedReportApiToken && (Date.now() - ss.reportApiTokenAt < REPORT_TOKEN_TTL_MS)) {
+        return ss.cachedReportApiToken;
     }
-    if (reportApiLoginPromise) {
-        return await reportApiLoginPromise;
+    if (ss.reportApiLoginPromise) {
+        return await ss.reportApiLoginPromise;
     }
 
-    reportApiLoginPromise = (async () => {
+    ss.reportApiLoginPromise = (async () => {
         const cfg = getMeedcoConfig() || {};
-        const creds = reportSessionCredentials || {};
+        const creds = ss.reportSessionCredentials || {};
         const username = cfg.username || creds.username;
         const password = cfg.password || creds.password;
         if (!username || !password) {
@@ -8662,15 +8821,15 @@ async function getReportApiToken(forceRefresh = false) {
             req.end();
         });
 
-        cachedReportApiToken = token;
-        reportApiTokenAt = Date.now();
+        ss.cachedReportApiToken = token;
+        ss.reportApiTokenAt = Date.now();
         return token;
     })();
 
     try {
-        return await reportApiLoginPromise;
+        return await ss.reportApiLoginPromise;
     } finally {
-        reportApiLoginPromise = null;
+        ss.reportApiLoginPromise = null;
     }
 }
 

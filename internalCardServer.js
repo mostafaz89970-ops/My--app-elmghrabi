@@ -531,7 +531,7 @@ function startInternalServer(port = 5002) {
         // CORS Headers
         res.setHeader('Access-Control-Allow-Origin', '*');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-App-Session-Id');
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
         if (req.method === 'OPTIONS') {
@@ -542,6 +542,8 @@ function startInternalServer(port = 5002) {
 
         const url = new URL(req.url, `http://127.0.0.1:${port}`);
         const pathname = url.pathname;
+        const clientSessionId = String(req.headers['x-app-session-id'] || url.searchParams.get('appSessionId') || 'default');
+        const unifiedSessionRunner = require('./unifiedCardClient');
 
         const getBody = () => new Promise((resolve) => {
             let body = '';
@@ -555,6 +557,7 @@ function startInternalServer(port = 5002) {
             });
         });
 
+        await unifiedSessionRunner.runWithClientSession(clientSessionId, async () => {
         try {
             // 1. Status
             if (pathname === '/api/status' || pathname === '/') {
@@ -2135,10 +2138,18 @@ function startInternalServer(port = 5002) {
                             publicAdminIds: pubId ? [pubId] : [],
                             subAdminIds: subId ? [subId] : [],
                             forceSync: false,
-                            cacheToMain: true
+                            cacheToMain: unifiedClient.getClientSessionState().sessionId === 'default'
                         }).catch(() => {});
                     } catch (_) {}
                 }
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+
+            if (pathname === '/api/meedco/logout' && req.method === 'POST') {
+                const unifiedClient = require('./unifiedCardClient');
+                const result = unifiedClient.logoutClientSession();
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
                 return;
@@ -3489,6 +3500,7 @@ function startInternalServer(port = 5002) {
             res.writeHead(500);
             res.end(JSON.stringify({ success: false, message: 'Internal server error: ' + err.message }));
         }
+        });
     });
 
     server.requestTimeout = 300000;

@@ -1,4 +1,39 @@
-// تعريف المتغيرات العامة والمكتبات
+// معرف جلسة مستقل لكل متصفح / تبويب لعزل تسجيل الدخول وبوابة الربط الحي تماماً عن أي متصفح آخر
+const APP_CLIENT_SESSION_ID = (() => {
+    try {
+        let sid = sessionStorage.getItem('app_client_session_id');
+        if (!sid) {
+            sid = 'sess_' + (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                ? crypto.randomUUID().replace(/-/g, '')
+                : (Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10)));
+            sessionStorage.setItem('app_client_session_id', sid);
+        }
+        return sid;
+    }
+    catch (_a) {
+        return 'sess_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+    }
+})();
+if (typeof window !== 'undefined' && typeof window.fetch === 'function' && !window.__meedcoSessionFetchPatched) {
+    window.__meedcoSessionFetchPatched = true;
+    const origFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+        try {
+            const urlStr = typeof input === 'string'
+                ? input
+                : (input instanceof URL ? input.toString() : ((input === null || input === void 0 ? void 0 : input.url) || ''));
+            if (/^https?:\/\/(127\.0\.0\.1|localhost):5002(\/|$)/i.test(urlStr)) {
+                const headers = new Headers((init && init.headers) || (input instanceof Request ? input.headers : undefined) || {});
+                if (!headers.has('X-App-Session-Id')) {
+                    headers.set('X-App-Session-Id', APP_CLIENT_SESSION_ID);
+                }
+                return origFetch(input, Object.assign(Object.assign({}, (init || {})), { headers }));
+            }
+        }
+        catch (_) { }
+        return origFetch(input, init);
+    };
+}
 // إدارة حالة التطبيق
 // --- App State Management ---
 // FIX: Explicitly type meter arrays with DataItem. This resolves a TypeScript error where generic functions
@@ -4168,7 +4203,18 @@ const handleLogin = async (event) => {
             reportPermissions: user.reportPermissions,
             deniedReportPermissions: user.deniedReportPermissions
         };
+        try {
+            sessionStorage.removeItem('explicitlyLoggedOut');
+        }
+        catch (_) { }
+        try {
+            sessionStorage.setItem('currentUser', JSON.stringify(loggedInUser));
+        }
+        catch (_) { }
         localStorage.setItem('currentUser', JSON.stringify(loggedInUser));
+        if (!liveGatewayConnected && !isSystemAdmin(user)) {
+            void fetch('http://127.0.0.1:5002/api/meedco/logout', { method: 'POST' }).catch(() => null);
+        }
         currentAdminScopeSector = 'all';
         currentAdminScopeGeneralAdmin = 'all';
         currentAdminScopeBranch = 'all';
@@ -4197,6 +4243,10 @@ const handleLogin = async (event) => {
             showToast(`مرحباً بك ${user.fullName || user.username}${welcomeSuffix}، تم تسجيل الدخول بنجاح!`, 'success');
             return;
         }
+        try {
+            sessionStorage.setItem('lastActiveSection', 'dashboard');
+        }
+        catch (_) { }
         localStorage.setItem('lastActiveSection', 'dashboard');
         const appContainer = document.getElementById('app-container');
         const mainContent = document.querySelector('#app-container .main-content');
@@ -4249,13 +4299,36 @@ const handleLogin = async (event) => {
  */
 const handleLogout = () => {
     var _a, _b;
+    const prevUsername = loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.username;
     loggedInUser = null;
     try {
         (_b = (_a = window).__refreshMeedcoGatewayRoleUI) === null || _b === void 0 ? void 0 : _b.call(_a);
     }
     catch (_) { }
-    localStorage.removeItem('currentUser');
-    localStorage.removeItem('lastActiveSection');
+    try {
+        sessionStorage.setItem('explicitlyLoggedOut', '1');
+        sessionStorage.removeItem('currentUser');
+        sessionStorage.removeItem('lastActiveSection');
+    }
+    catch (_) { }
+    try {
+        const lsRaw = localStorage.getItem('currentUser');
+        const lsObj = lsRaw ? JSON.parse(lsRaw) : null;
+        if (!prevUsername || !(lsObj === null || lsObj === void 0 ? void 0 : lsObj.username) || lsObj.username === prevUsername) {
+            localStorage.removeItem('currentUser');
+            localStorage.removeItem('lastActiveSection');
+        }
+    }
+    catch (_) {
+        localStorage.removeItem('currentUser');
+        localStorage.removeItem('lastActiveSection');
+    }
+    void fetch('http://127.0.0.1:5002/api/meedco/logout', { method: 'POST' })
+        .then(() => { var _a, _b; try {
+        (_b = (_a = window).__refreshMeedcoStatus) === null || _b === void 0 ? void 0 : _b.call(_a);
+    }
+    catch (_) { } })
+        .catch(() => null);
     // تنظيف جميع الأقسام النشطة عند الخروج
     document.querySelectorAll('.content-section').forEach(section => {
         section.classList.remove('active');
@@ -5790,6 +5863,10 @@ const openMeterForm = () => {
     }
     document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(link => link.classList.remove('active'));
     (_c = document.querySelector('.sidebar-nav .nav-link[data-target="meter-registration"]')) === null || _c === void 0 ? void 0 : _c.classList.add('active');
+    try {
+        sessionStorage.setItem('lastActiveSection', 'meter-registration');
+    }
+    catch (_) { }
     localStorage.setItem('lastActiveSection', 'meter-registration');
     setPageTitle('تسجيل عداد');
 };
@@ -14261,6 +14338,8 @@ function checkUserActiveSession() {
     }
     const found = (state.users || []).find((u) => u.username === loggedInUser.username);
     if (!found) {
+        if (loggedInUser.isMeedcoSynced)
+            return;
         handleLogout();
         return;
     }
@@ -48573,6 +48652,10 @@ function handleNavigation(event) {
     const pageLabel = ((_a = targetLink.querySelector('span')) === null || _a === void 0 ? void 0 : _a.textContent) || ((_b = targetLink.querySelector('h4')) === null || _b === void 0 ? void 0 : _b.textContent) || 'الصفحة';
     const pageIcon = getSectionIcon(targetId);
     showAppLoading('جاري التحميل..');
+    try {
+        sessionStorage.setItem('lastActiveSection', targetId);
+    }
+    catch (_) { }
     localStorage.setItem('lastActiveSection', targetId);
     const navHash = buildSectionHash({ target: targetId, filter, adminModule, cardTool, hubTab, cancelMode });
     syncCleanAddressHash(navHash);
@@ -49081,9 +49164,9 @@ const setupEventListeners = () => {
         checkUserActiveSession();
         updateDeveloperMaintenanceUI();
     }, 2500);
-    // Cross-tab storage listener
+    // Cross-tab storage listener (sync app data changes without forcing other tabs/browsers to switch users)
     window.addEventListener('storage', (e) => {
-        if (e.key === 'appState' || e.key === 'currentUser') {
+        if (e.key === 'appState') {
             checkUserActiveSession();
             updateDeveloperMaintenanceUI();
         }
@@ -54689,9 +54772,23 @@ class CloudSyncManager {
             if (state._deletedIds.transformers.length > 0) {
                 state.transformers = (state.transformers || []).filter(t => !state._deletedIds.transformers.includes(t.id));
             }
-            // 4. تحديث المستخدمين والصلاحيات
+            // 4. تحديث المستخدمين والصلاحيات مع الحفاظ على المستخدمين المحليين النشطين في هذا المتصفح
             if (Array.isArray(remoteState.users) && remoteState.users.length > 0) {
-                state.users = remoteState.users.filter((u) => !state._deletedIds.users.includes(u.username));
+                const remoteFiltered = remoteState.users.filter((u) => !state._deletedIds.users.includes(u.username));
+                const mergedByUser = new Map();
+                remoteFiltered.forEach((u) => {
+                    if (u === null || u === void 0 ? void 0 : u.username)
+                        mergedByUser.set(String(u.username), u);
+                });
+                (state.users || []).forEach((localU) => {
+                    if (!(localU === null || localU === void 0 ? void 0 : localU.username) || state._deletedIds.users.includes(localU.username))
+                        return;
+                    const isCurLoggedIn = typeof loggedInUser !== 'undefined' && loggedInUser && loggedInUser.username === localU.username;
+                    if (isCurLoggedIn || (localU.isMeedcoSynced && !mergedByUser.has(String(localU.username)))) {
+                        mergedByUser.set(String(localU.username), localU);
+                    }
+                });
+                state.users = Array.from(mergedByUser.values());
             }
             if (remoteState.settings) {
                 state.settings = mergeWithDefaults(remoteState.settings, state.settings);
@@ -54699,27 +54796,34 @@ class CloudSyncManager {
             }
             // 5. الحفظ الفوري في قاعدة البيانات المحلية لهذا الجهاز IndexedDB
             await saveToIndexedDB('appState', state);
-            // 6. التحقق من المستخدم الحالي وتحديث صلاحياته أو تسجيل خروجه إذا حُذف أو تم إيقافه
+            // 6. التحقق من المستخدم الحالي وتحديث صلاحياته أو تسجيل خروجه فقط إذا تم إيقافه أو حذفه صراحةً
             if (typeof loggedInUser !== 'undefined' && loggedInUser) {
                 const found = (state.users || []).find((u) => u.username === loggedInUser.username);
                 if (!found) {
-                    showToast('تم إلغاء/حذف هذا الحساب بواسطة المسؤول عن بُعد. جارٍ تسجيل الخروج...', 'warning');
-                    handleLogout();
-                    return;
+                    if (!loggedInUser.isMeedcoSynced) {
+                        showToast('تم إلغاء/حذف هذا الحساب بواسطة المسؤول عن بُعد. جارٍ تسجيل الخروج...', 'warning');
+                        handleLogout();
+                        return;
+                    }
                 }
-                if (found.isSuspended) {
-                    const reason = found.suspendReason || 'تم إيقاف حسابك من قِبل مسؤول الخزينة / الإدارة لعدم تصفية العهدة.';
-                    handleLogout();
-                    showAccountSuspendedAlert(reason);
-                    return;
+                else {
+                    if (found.isSuspended) {
+                        const reason = found.suspendReason || 'تم إيقاف حسابك من قِبل مسؤول الخزينة / الإدارة لعدم تصفية العهدة.';
+                        handleLogout();
+                        showAccountSuspendedAlert(reason);
+                        return;
+                    }
+                    if (((_a = state.settings) === null || _a === void 0 ? void 0 : _a.maintenanceMode) && !isSystemAdmin(found)) {
+                        handleLogout();
+                        showMaintenanceModeAlert();
+                        return;
+                    }
+                    loggedInUser = found;
+                    try {
+                        sessionStorage.setItem('currentUser', JSON.stringify(loggedInUser));
+                    }
+                    catch (_) { }
                 }
-                if (((_a = state.settings) === null || _a === void 0 ? void 0 : _a.maintenanceMode) && !isSystemAdmin(found)) {
-                    handleLogout();
-                    showMaintenanceModeAlert();
-                    return;
-                }
-                loggedInUser = found;
-                localStorage.setItem('currentUser', JSON.stringify(loggedInUser));
             }
             const loginScreen = document.getElementById('login-screen');
             const welcomeScreen = document.getElementById('welcome-screen');
@@ -55097,8 +55201,30 @@ const initApp = async () => {
         || ((_d = (_c = initialHashLink === null || initialHashLink === void 0 ? void 0 : initialHashLink.querySelector('h4')) === null || _c === void 0 ? void 0 : _c.textContent) === null || _d === void 0 ? void 0 : _d.trim());
     document.title = initialHashLabel || 'المنظومة الموحدة للعدادات';
     await loadState(); // Always load state first (now async)
-    const savedUserJSON = localStorage.getItem('currentUser');
+    const tabExplicitlyLoggedOut = (() => {
+        try {
+            return sessionStorage.getItem('explicitlyLoggedOut') === '1';
+        }
+        catch (_a) {
+            return false;
+        }
+    })();
+    const tabUserJSON = (() => {
+        try {
+            return sessionStorage.getItem('currentUser');
+        }
+        catch (_a) {
+            return null;
+        }
+    })();
+    const savedUserJSON = tabExplicitlyLoggedOut
+        ? null
+        : (tabUserJSON || localStorage.getItem('currentUser'));
     if (savedUserJSON) {
+        try {
+            sessionStorage.setItem('currentUser', savedUserJSON);
+        }
+        catch (_) { }
         try {
             loggedInUser = JSON.parse(savedUserJSON);
             if (loggedInUser) {
@@ -55137,7 +55263,14 @@ const initApp = async () => {
             requestAnimationFrame(() => {
                 var _a, _b, _c;
                 const urlHash = (window.location.hash || '').trim();
-                const lastSection = localStorage.getItem('lastActiveSection') || 'dashboard';
+                const lastSection = (() => {
+                    try {
+                        return sessionStorage.getItem('lastActiveSection') || localStorage.getItem('lastActiveSection') || 'dashboard';
+                    }
+                    catch (_a) {
+                        return localStorage.getItem('lastActiveSection') || 'dashboard';
+                    }
+                })();
                 const navigated = (urlHash && urlHash !== '#')
                     ? navigateToHashTarget(urlHash)
                     : (lastSection !== 'dashboard' ? navigateToHashTarget(`#${lastSection}`) : false);
