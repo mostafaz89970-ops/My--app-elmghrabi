@@ -3373,6 +3373,8 @@ const updateAdminScopeUI = () => {
 
     }
 
+    syncSupplyPortfolioBranchField();
+
 };
 
 
@@ -13737,6 +13739,43 @@ const handlePrintJudicialControlDetails = () => {
         }
     };
 
+    function formatSupplyBranchName(raw: string): string {
+        const clean = String(raw || '')
+            .replace(/^\d+\s*-->\s*/g, '')
+            .replace(/^مركز\s*شحن\s*/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (!clean || clean === 'all' || clean.includes('المسؤولين العامين') || clean.includes('المديرين')) return '';
+        return (clean.includes('هندسة') || clean.includes('فرع') || clean.includes('إدارة')) ? clean : `هندسة ${clean}`;
+    }
+
+    function resolveActiveSupplyBranch(): string {
+        if (isSystemAdmin(loggedInUser) && currentAdminScopeBranch && currentAdminScopeBranch !== 'all') {
+            const scopeBr = formatSupplyBranchName(currentAdminScopeBranch);
+            if (scopeBr) return scopeBr;
+        }
+        const userBr = loggedInUser?.subAdmin || loggedInUser?.branch || '';
+        const formattedUserBr = formatSupplyBranchName(userBr);
+        if (formattedUserBr) return formattedUserBr;
+
+        const gw = (window as any).__lastMeedcoGatewayStatus || {};
+        const gwCfg = gw.config || {};
+        const gwBr = gw.subAdminName || gwCfg.subAdminName || gw.publicAdminName || gwCfg.publicAdminName || gw.maasara?.departmentName || gw.rechargeCenterName || gwCfg.rechargeCenterName || '';
+        const formattedGwBr = formatSupplyBranchName(gwBr);
+        if (formattedGwBr) return formattedGwBr;
+
+        const hInfo = getDynamicReceiptHeader(loggedInUser?.fullName);
+        return hInfo?.branchName || 'هندسة بنى مزار شرق';
+    }
+
+    function syncSupplyPortfolioBranchField() {
+        if (typeof currentEditingSupplyPortfolio !== 'undefined' && currentEditingSupplyPortfolio) return;
+        const branchInput = document.getElementById('sp-portfolio-branch') as HTMLInputElement | null;
+        if (branchInput) {
+            branchInput.value = resolveActiveSupplyBranch();
+        }
+    }
+
     const resetSupplyPortfolioForm = () => {
         currentEditingSupplyPortfolio = null;
 
@@ -13766,7 +13805,7 @@ const handlePrintJudicialControlDetails = () => {
         if (dateInput) dateInput.value = localYmd;
         if (timeInput) timeInput.value = now.toTimeString().split(' ')[0].substring(0, 5);
         if (numInput) numInput.value = generateSupplyPortfolioNumber();
-        if (branchInput) branchInput.value = 'هندسة بنى مزار شرق';
+        if (branchInput) branchInput.value = resolveActiveSupplyBranch();
         if (shiftInput) shiftInput.value = 'الوردية الصباحية';
         if (notesInput) notesInput.value = '';
 
@@ -13819,7 +13858,7 @@ const handlePrintJudicialControlDetails = () => {
         const date = dateInput?.value || new Date().toISOString().split('T')[0];
         const time = timeInput?.value || new Date().toTimeString().split(' ')[0].substring(0, 5);
         const userName = userInput?.value?.trim() || loggedInUser?.fullName || 'محمود سعيد محمود شرق';
-        const branch = branchInput?.value?.trim() || 'هندسة بنى مزار شرق';
+        const branch = branchInput?.value?.trim() || resolveActiveSupplyBranch();
         const shift = shiftInput?.value || 'الوردية الصباحية';
         const notes = notesInput?.value?.trim() || '';
 
@@ -13994,7 +14033,7 @@ const handlePrintJudicialControlDetails = () => {
             }
         }
 
-        if (branchInput) branchInput.value = p.branch || 'هندسة بنى مزار شرق';
+        if (branchInput) branchInput.value = p.branch || resolveActiveSupplyBranch();
         if (shiftInput) shiftInput.value = p.shift || 'الوردية الصباحية';
         if (notesInput) notesInput.value = p.notes || '';
 
@@ -82787,6 +82826,8 @@ function initMeedcoGateway() {
 
     const updateStatusUI = (st: any) => {
         lastGatewayStatus = st;
+        (window as any).__lastMeedcoGatewayStatus = st;
+        syncSupplyPortfolioBranchField();
         const adminAllowed = isSystemAdmin();
         const switchAdminBtn = document.getElementById('btn-tech-switch-admin-gw');
         if (switchAdminBtn) switchAdminBtn.style.display = adminAllowed ? '' : 'none';

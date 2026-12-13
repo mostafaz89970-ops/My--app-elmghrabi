@@ -1706,6 +1706,7 @@ const updateAdminScopeUI = () => {
             }
         }
     }
+    syncSupplyPortfolioBranchField();
 };
 const refreshCurrentActiveSection = () => {
     const activeSection = document.querySelector('.content-section.active');
@@ -8861,6 +8862,44 @@ const calculateSupplyPortfolioLive = () => {
         }
     }
 };
+function formatSupplyBranchName(raw) {
+    const clean = String(raw || '')
+        .replace(/^\d+\s*-->\s*/g, '')
+        .replace(/^مركز\s*شحن\s*/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (!clean || clean === 'all' || clean.includes('المسؤولين العامين') || clean.includes('المديرين'))
+        return '';
+    return (clean.includes('هندسة') || clean.includes('فرع') || clean.includes('إدارة')) ? clean : `هندسة ${clean}`;
+}
+function resolveActiveSupplyBranch() {
+    var _a;
+    if (isSystemAdmin(loggedInUser) && currentAdminScopeBranch && currentAdminScopeBranch !== 'all') {
+        const scopeBr = formatSupplyBranchName(currentAdminScopeBranch);
+        if (scopeBr)
+            return scopeBr;
+    }
+    const userBr = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.subAdmin) || (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.branch) || '';
+    const formattedUserBr = formatSupplyBranchName(userBr);
+    if (formattedUserBr)
+        return formattedUserBr;
+    const gw = window.__lastMeedcoGatewayStatus || {};
+    const gwCfg = gw.config || {};
+    const gwBr = gw.subAdminName || gwCfg.subAdminName || gw.publicAdminName || gwCfg.publicAdminName || ((_a = gw.maasara) === null || _a === void 0 ? void 0 : _a.departmentName) || gw.rechargeCenterName || gwCfg.rechargeCenterName || '';
+    const formattedGwBr = formatSupplyBranchName(gwBr);
+    if (formattedGwBr)
+        return formattedGwBr;
+    const hInfo = getDynamicReceiptHeader(loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName);
+    return (hInfo === null || hInfo === void 0 ? void 0 : hInfo.branchName) || 'هندسة بنى مزار شرق';
+}
+function syncSupplyPortfolioBranchField() {
+    if (typeof currentEditingSupplyPortfolio !== 'undefined' && currentEditingSupplyPortfolio)
+        return;
+    const branchInput = document.getElementById('sp-portfolio-branch');
+    if (branchInput) {
+        branchInput.value = resolveActiveSupplyBranch();
+    }
+}
 const resetSupplyPortfolioForm = () => {
     currentEditingSupplyPortfolio = null;
     // Reset edit banner and save button
@@ -8891,7 +8930,7 @@ const resetSupplyPortfolioForm = () => {
     if (numInput)
         numInput.value = generateSupplyPortfolioNumber();
     if (branchInput)
-        branchInput.value = 'هندسة بنى مزار شرق';
+        branchInput.value = resolveActiveSupplyBranch();
     if (shiftInput)
         shiftInput.value = 'الوردية الصباحية';
     if (notesInput)
@@ -8949,7 +8988,7 @@ const saveSupplyPortfolio = async (andPrint = false) => {
     const date = (dateInput === null || dateInput === void 0 ? void 0 : dateInput.value) || new Date().toISOString().split('T')[0];
     const time = (timeInput === null || timeInput === void 0 ? void 0 : timeInput.value) || new Date().toTimeString().split(' ')[0].substring(0, 5);
     const userName = ((_b = userInput === null || userInput === void 0 ? void 0 : userInput.value) === null || _b === void 0 ? void 0 : _b.trim()) || (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'محمود سعيد محمود شرق';
-    const branch = ((_c = branchInput === null || branchInput === void 0 ? void 0 : branchInput.value) === null || _c === void 0 ? void 0 : _c.trim()) || 'هندسة بنى مزار شرق';
+    const branch = ((_c = branchInput === null || branchInput === void 0 ? void 0 : branchInput.value) === null || _c === void 0 ? void 0 : _c.trim()) || resolveActiveSupplyBranch();
     const shift = (shiftInput === null || shiftInput === void 0 ? void 0 : shiftInput.value) || 'الوردية الصباحية';
     const notes = ((_d = notesInput === null || notesInput === void 0 ? void 0 : notesInput.value) === null || _d === void 0 ? void 0 : _d.trim()) || '';
     const getNum = (id) => {
@@ -9120,7 +9159,7 @@ const editSupplyPortfolio = (p) => {
         }
     }
     if (branchInput)
-        branchInput.value = p.branch || 'هندسة بنى مزار شرق';
+        branchInput.value = p.branch || resolveActiveSupplyBranch();
     if (shiftInput)
         shiftInput.value = p.shift || 'الوردية الصباحية';
     if (notesInput)
@@ -57364,6 +57403,8 @@ function initMeedcoGateway() {
     let lastGatewayStatus = null;
     const updateStatusUI = (st) => {
         lastGatewayStatus = st;
+        window.__lastMeedcoGatewayStatus = st;
+        syncSupplyPortfolioBranchField();
         const adminAllowed = isSystemAdmin();
         const switchAdminBtn = document.getElementById('btn-tech-switch-admin-gw');
         if (switchAdminBtn)
