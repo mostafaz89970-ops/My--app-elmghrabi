@@ -6923,11 +6923,38 @@ async function deleteMeedcoUserLive(userId) {
 }
 
 async function assignMeedcoUserRolesLive(userId, rolesIds = []) {
+    const cleanIds = Array.isArray(rolesIds) ? rolesIds.map(String).filter(Boolean) : [];
+    const persistLocalStaffRoles = (synced) => {
+        try {
+            const store = loadStaffRolesStore();
+            if (Array.isArray(store.staff)) {
+                const rolesById = new Map((store.roles || []).map(r => [String(r.id), r.nameAr || r.name || '']));
+                const names = cleanIds.map(id => rolesById.get(id)).filter(Boolean);
+                let touched = false;
+                const nextStaff = store.staff.map(s => {
+                    if (String(s.id) !== String(userId)) return s;
+                    touched = true;
+                    return {
+                        ...s,
+                        roleId: cleanIds[0] || s.roleId || '',
+                        rolesIds: cleanIds,
+                        rolesNames: names.length > 0 ? names : (s.rolesNames || []),
+                        roleName: names.join('، ') || s.roleName || '',
+                        localRolesOverride: !synced
+                    };
+                });
+                if (touched) saveStaffRolesStore({ staff: nextStaff });
+            }
+        } catch (_) {}
+    };
+
     if (!getActiveAuthToken() || !userId || String(userId).startsWith('staff-')) {
+        persistLocalStaffRoles(false);
         return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true };
     }
-    const res = await apiMeedcoRequest('/Users/AssignRoles', 'POST', { userId, rolesIds }).catch(() => null);
+    const res = await apiMeedcoRequest('/Users/AssignRoles', 'POST', { userId, rolesIds: cleanIds }).catch(() => null);
     const outcome = buildMeedcoWriteOutcome(res, 'تم حفظ أدوار الموظف في التطبيق الأساسي بنجاح');
+    persistLocalStaffRoles(Boolean(outcome.syncedWithMeedco));
     if (outcome.syncedWithMeedco) {
         await fetchAndCacheSingleUser(userId).catch(() => null);
         flushUsersDirectoryCache(true);
@@ -6937,10 +6964,28 @@ async function assignMeedcoUserRolesLive(userId, rolesIds = []) {
 
 async function changeMeedcoUserPasswordLive(userId, newPassword, confirmNewPassword, oldPassword = '') {
     const token = getActiveAuthToken();
+    const persistLocalPassword = (synced) => {
+        try {
+            if (!userId || !newPassword) return;
+            const store = loadStaffRolesStore();
+            if (Array.isArray(store.staff)) {
+                let touched = false;
+                const nextStaff = store.staff.map(s => {
+                    if (String(s.id) !== String(userId)) return s;
+                    touched = true;
+                    return { ...s, password: String(newPassword), localPasswordOverride: !synced };
+                });
+                if (touched) saveStaffRolesStore({ staff: nextStaff });
+            }
+        } catch (_) {}
+    };
+
     if (!token || !userId || String(userId).startsWith('staff-')) {
-        return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true, message: 'تم الحفظ في المنظومة المحلية' };
+        persistLocalPassword(false);
+        return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true, message: 'تم تغيير كلمة المرور في المنظومة المحلية بنجاح' };
     }
-    const currentUserId = parseJwtClaims(token)?.u || '';
+    const claims = parseJwtClaims(token) || {};
+    const currentUserId = claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] || claims.u || claims.sub || '';
     const isSelfUser = Boolean(currentUserId && String(userId).toLowerCase() === String(currentUserId).toLowerCase());
 
     if (isSelfUser && oldPassword) {
@@ -6950,7 +6995,9 @@ async function changeMeedcoUserPasswordLive(userId, newPassword, confirmNewPassw
             newPassword,
             confirmNewPassword: confirmNewPassword || newPassword
         }).catch(() => null);
-        return buildMeedcoWriteOutcome(selfRes, 'تم تغيير كلمة مرورك في التطبيق الأساسي بنجاح');
+        const out = buildMeedcoWriteOutcome(selfRes, 'تم تغيير كلمة مرورك في التطبيق الأساسي بنجاح');
+        persistLocalPassword(Boolean(out.syncedWithMeedco));
+        return out;
     }
 
     const adminRes = await apiMeedcoRequest('/Users/ChangePassworForAdmin', 'POST', {
@@ -6958,7 +7005,9 @@ async function changeMeedcoUserPasswordLive(userId, newPassword, confirmNewPassw
         newPassword,
         confirmNewPassword: confirmNewPassword || newPassword
     }).catch(() => null);
-    return buildMeedcoWriteOutcome(adminRes, 'تم تغيير كلمة المرور في التطبيق الأساسي بنجاح');
+    const out = buildMeedcoWriteOutcome(adminRes, 'تم تغيير كلمة المرور في التطبيق الأساسي بنجاح');
+    persistLocalPassword(Boolean(out.syncedWithMeedco));
+    return out;
 }
 
 async function updateMeedcoUserLogLevelLive(id, logLevel) {
@@ -6986,11 +7035,33 @@ async function getMeedcoRoleDetailsLive(roleId) {
 
 async function saveMeedcoRoleLive(payload = {}) {
     const isEdit = Boolean(payload.id && !String(payload.id).startsWith('role-'));
+    const persistLocalRole = () => {
+        try {
+            if (!payload.id) return;
+            const store = loadStaffRolesStore();
+            const roles = Array.isArray(store.roles) ? [...store.roles] : [];
+            const idx = roles.findIndex(r => String(r.id) === String(payload.id));
+            const nextRole = {
+                id: String(payload.id),
+                nameAr: String(payload.name || payload.nameAr || (idx >= 0 ? roles[idx].nameAr : 'دور وظيفي')).trim(),
+                nameEn: String(payload.nameEn || (idx >= 0 ? roles[idx].nameEn : '') || '').trim(),
+                desc: String(payload.notes || payload.desc || (idx >= 0 ? roles[idx].desc : '') || '').trim(),
+                permissions: Array.isArray(payload.permissions) ? payload.permissions : (idx >= 0 ? (roles[idx].permissions || []) : [])
+            };
+            if (idx >= 0) roles[idx] = nextRole;
+            else roles.push(nextRole);
+            saveStaffRolesStore({ roles });
+        } catch (_) {}
+    };
+
     if (!getActiveAuthToken()) {
+        persistLocalRole();
         return { success: true, syncedWithMeedco: false, remoteSynced: false, roleUnauthorized: false, savedLocally: true, data: null, message: '' };
     }
     const res = await apiMeedcoRequest(isEdit ? '/Roles/Update' : '/Roles/Add', isEdit ? 'PUT' : 'POST', payload).catch(() => null);
-    return buildMeedcoWriteOutcome(res, 'تم حفظ الدور وصلاحياته في التطبيق الأساسي بنجاح');
+    const out = buildMeedcoWriteOutcome(res, 'تم حفظ الدور وصلاحياته في التطبيق الأساسي بنجاح');
+    persistLocalRole();
+    return out;
 }
 
 async function deleteMeedcoRoleLive(roleId) {

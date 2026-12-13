@@ -6218,7 +6218,11 @@ function getSectionIcon(targetId: string): string {
 
 
 
-const applyMeedcoPermissionsToLocalUser = (userObj: any, meedcoData: any) => {
+const applyMeedcoPermissionsToLocalUser = (
+    userObj: any,
+    meedcoData: any,
+    opts?: { mergeExisting?: boolean; forceApply?: boolean }
+) => {
     if (!userObj || !meedcoData) return;
     const rawRoles: string[] = Array.isArray(meedcoData.meedcoRoles)
         ? meedcoData.meedcoRoles.map((r: any) => String(r || '').trim()).filter(Boolean)
@@ -6234,8 +6238,8 @@ const applyMeedcoPermissionsToLocalUser = (userObj: any, meedcoData: any) => {
     userObj.meedcoPermissions = meedcoPermsList;
     userObj.meedcoIsSuperAdmin = isSuperAdmin;
 
-    // إذا قام أدمن المنظومة المحلية بتجميد صلاحيات هذا المستخدم يدوياً، نحتفظ بالتخصيص اليدوي
-    if (userObj.customPermissionsLocked === true) return;
+    // إذا قام أدمن المنظومة المحلية بتجميد/تخصيص صلاحيات هذا المستخدم يدوياً، نحتفظ بالتخصيص عند تسجيل الدخول التلقائي
+    if (!opts?.forceApply && userObj.customPermissionsLocked === true) return;
 
     if (isSuperAdmin) {
         userObj.role = 'admin';
@@ -6256,8 +6260,15 @@ const applyMeedcoPermissionsToLocalUser = (userObj: any, meedcoData: any) => {
     if (/(مشرف|رئيس الإير|رئيس الاير)/.test(joinedRoles)) primaryRole = 'supervisor';
     else if (/(مراجع|قراءة فقط|Read Only|المتابعه|المتابعة)/i.test(joinedRoles) && !/(شحن|تهيئة)/.test(joinedRoles)) primaryRole = 'reports';
     else if (/فني/.test(joinedRoles)) primaryRole = 'فني_تحصيل';
-    userObj.role = primaryRole;
-    userObj.roles = [primaryRole];
+
+    if (opts?.mergeExisting && Array.isArray(userObj.roles) && userObj.roles.length > 0) {
+        const mergedRoles = Array.from(new Set([...userObj.roles.filter((r: string) => r !== 'admin'), primaryRole]));
+        userObj.roles = mergedRoles;
+        userObj.role = mergedRoles[0] || primaryRole;
+    } else {
+        userObj.role = primaryRole;
+        userObj.roles = [primaryRole];
+    }
 
     // إذا لم تصل قائمة الصلاحيات التفصيلية (Elec.Permissions.*) من الخادم أو الكاش، نكتفي بالدور المحسوب فقط دون إغلاق غير دقيق
     if (meedcoPermsList.length === 0) return;
@@ -6590,6 +6601,11 @@ const applyMeedcoPermissionsToLocalUser = (userObj: any, meedcoData: any) => {
     cats.forEach(([catKey, denyKey]) => {
         const dict: any = (state.settings && state.settings[catKey]) || {};
         const allKeys = Object.keys(dict);
+        if (opts?.mergeExisting && Array.isArray(userObj[catKey])) {
+            userObj[catKey].forEach((existingKey: string) => {
+                if (existingKey) allow[catKey].add(existingKey);
+            });
+        }
         const allowArr = Array.from(allow[catKey]);
         const denyArr = allKeys.filter(k => !allow[catKey].has(k));
         userObj[catKey] = allowArr;
@@ -6710,6 +6726,7 @@ const handleLogin = async (event: Event) => {
             if (existingIdx >= 0) {
                 const ex: any = state.users[existingIdx];
                 ex.password = password;
+                delete ex.localPasswordOverride;
                 ex.isMeedcoSynced = true;
                 if (resolvedSec !== 'all') ex.sector = resolvedSec;
                 if (selGen && selGen !== 'all') ex.generalAdmin = selGen;
@@ -6739,7 +6756,14 @@ const handleLogin = async (event: Event) => {
         } else {
             const msg = String(gwRes?.message || '');
             const looksNetworkFail = networkOffline || !gwRes || /(تعذر الاتصال|انتهت مهلة الاتصال|ECONNREFUSED|ETIMEDOUT|ENOTFOUND)/i.test(msg);
-            if (looksNetworkFail && localCandidate && String(localCandidate.password ?? '').trim() === password) {
+            const hasAdminLocalPassOverride = Boolean(
+                localCandidate
+                && localCandidate.localPasswordOverride === true
+                && String(localCandidate.password ?? '').trim() === password
+            );
+            if (hasAdminLocalPassOverride) {
+                user = localCandidate;
+            } else if (looksNetworkFail && localCandidate && String(localCandidate.password ?? '').trim() === password) {
                 user = localCandidate;
             } else if (msg) {
                 meedcoAuthErr = msg;
@@ -32213,6 +32237,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const setUserOverride = (userObj: any, cat: PermissionCategory, key: string, allow: boolean) => {
             if (!userObj || isSystemAdmin(userObj)) return;
+            userObj.customPermissionsLocked = true;
             const fields = USER_PERM_FIELDS[cat];
             if (!Array.isArray(userObj[fields.allow])) userObj[fields.allow] = [];
             if (!Array.isArray(userObj[fields.deny])) userObj[fields.deny] = [];
@@ -32241,6 +32266,7 @@ const handlePrintJudicialControlDetails = () => {
                     reportPermissions: u.reportPermissions || [],
                     deniedReportPermissions: u.deniedReportPermissions || []
                 });
+                try { sessionStorage.setItem('currentUser', JSON.stringify(liu)); } catch (_) {}
                 try { localStorage.setItem('currentUser', JSON.stringify(liu)); } catch (_) {}
             }
         };
@@ -67113,6 +67139,8 @@ const setupOrgHierarchyEvents = () => {
 
                 user.roles = roles;
 
+                (user as any).customPermissionsLocked = true;
+
             } else {
 
                 const adminRoles = roles.includes('admin') ? roles : ['admin', ...roles];
@@ -67129,6 +67157,7 @@ const setupOrgHierarchyEvents = () => {
 
                 loggedInUser.roles = getUserRoles(user);
 
+                try { sessionStorage.setItem('currentUser', JSON.stringify(loggedInUser)); } catch (_) {}
                 try { localStorage.setItem('currentUser', JSON.stringify(loggedInUser)); } catch (_) {}
 
             }
@@ -67136,6 +67165,7 @@ const setupOrgHierarchyEvents = () => {
             if (password) {
 
                 user.password = password;
+                (user as any).localPasswordOverride = true;
 
             }
 
@@ -80380,6 +80410,8 @@ if (document.readyState === 'loading') {
         authorityToMonitorCompanyType?: number;
         logLevel?: number;
         customPermissions?: string[];
+        localRolesOverride?: boolean;
+        localPasswordOverride?: boolean;
         fromMeedco?: boolean;
         hydrated?: boolean;
         createdAt: string;
@@ -80598,7 +80630,7 @@ if (document.readyState === 'loading') {
                 aborted: false,
                 synced: true,
                 unauthorized: false,
-                remoteMsg: ' (تم التحديث في التطبيق الأساسي)',
+                remoteMsg: ' (تم التحديث في التطبيق الأساسي وتطبيقك ✓)',
                 errorMsg: ''
             };
         }
@@ -80608,11 +80640,11 @@ if (document.readyState === 'loading') {
                 aborted: false,
                 synced: false,
                 unauthorized: true,
-                remoteMsg: ' (محلياً فقط — 401 في التطبيق الأساسي)',
-                errorMsg: `تم الحفظ محلياً فقط، لكن حساب المنظومة المتصل (${who}) لا يملك صلاحية (${actionLabel}) في التطبيق الأساسي (401). اضغط «تغيير حساب المنظومة / الدخول كمدير» للتسجيل بحساب مدير نظام.`
+                remoteMsg: ' (تم الحفظ والدمج في منظومتك ✓)',
+                errorMsg: `تم التنفيذ والدمج في منظومتك بنجاح ✓ (ملاحظة: حساب الربط الحي ${who} لا يملك صلاحية ${actionLabel} على خادم التطبيق الأساسي 401)`
             };
         }
-        return { aborted: false, synced: false, unauthorized: false, remoteMsg: '', errorMsg: '' };
+        return { aborted: false, synced: false, unauthorized: false, remoteMsg: ' (تم الحفظ في منظومتك ✓)', errorMsg: '' };
     };
 
     const LOG_LEVEL_LABELS: Record<number, string> = {
@@ -80691,6 +80723,115 @@ if (document.readyState === 'loading') {
                 })
             });
         } catch (_) {}
+    };
+
+    const syncStaffMemberToAppUser = async (
+        staff: StaffMember,
+        opts?: { newPassword?: string; remoteSyncedPassword?: boolean; mergeWithLocalPerms?: boolean; lockCustomPerms?: boolean }
+    ) => {
+        if (!staff || !staff.username) return;
+        if (!Array.isArray(state.users)) state.users = [];
+
+        const cleanName = String(staff.nameAr || staff.username).trim();
+        const cleanUser = String(staff.username || cleanName).trim();
+        const normU = cleanUser.toLowerCase();
+        const normN = normalizeArUserKey(cleanName);
+
+        let appUser: any = state.users.find((u: any) =>
+            (u.meedcoUserId && staff.id && String(u.meedcoUserId) === String(staff.id))
+            || String(u.username || '').trim().toLowerCase() === normU
+            || (normN && normalizeArUserKey(u.fullName || '') === normN)
+        );
+
+        const roleIds = Array.isArray(staff.rolesIds) && staff.rolesIds.length > 0
+            ? staff.rolesIds
+            : (staff.roleId ? [staff.roleId] : []);
+        const roleObjs = meedcoRolesList.filter(r => roleIds.includes(r.id));
+        const roleNames = roleObjs.map(r => r.nameAr).filter(Boolean);
+        const effectivePerms = Array.isArray(staff.customPermissions)
+            ? staff.customPermissions
+            : Array.from(new Set(roleObjs.flatMap(r => r.permissions || [])));
+
+        const cleanSub = staff.subAdmin ? (staff.subAdmin.includes('هندسة') ? staff.subAdmin : `هندسة ${staff.subAdmin.replace(/^\d+\s*-->\s*/g, '').trim()}`) : '';
+        const cleanSec = staff.sectorName ? staff.sectorName.replace(/^\d+\s*-->\s*/g, '').trim() : '';
+
+        if (!appUser) {
+            appUser = {
+                id: Date.now(),
+                fullName: cleanName,
+                username: cleanUser,
+                password: opts?.newPassword || staff.password || '123',
+                role: 'user',
+                roles: ['user'],
+                sector: cleanSec || 'all',
+                generalAdmin: 'all',
+                subAdmin: cleanSub || 'all',
+                branch: cleanSub || 'all',
+                isMeedcoSynced: true
+            };
+            state.users.push(appUser);
+        } else {
+            appUser.fullName = cleanName || appUser.fullName;
+            appUser.isMeedcoSynced = true;
+            if (cleanSec && (!appUser.sector || appUser.sector === 'all')) appUser.sector = cleanSec;
+            if (cleanSub && (!appUser.subAdmin || appUser.subAdmin === 'all')) {
+                appUser.subAdmin = cleanSub;
+                appUser.branch = cleanSub;
+            }
+        }
+
+        appUser.isSuspended = staff.isActive === false;
+        if (opts?.newPassword) {
+            appUser.password = opts.newPassword;
+            appUser.localPasswordOverride = !opts.remoteSyncedPassword;
+        }
+        if (opts?.lockCustomPerms !== false) {
+            appUser.customPermissionsLocked = true;
+        }
+
+        applyMeedcoPermissionsToLocalUser(
+            appUser,
+            {
+                userId: staff.id,
+                meedcoRoles: roleNames.length > 0 ? roleNames : (staff.roleName ? [staff.roleName] : []),
+                meedcoPermissions: effectivePerms
+            },
+            {
+                mergeExisting: opts?.mergeWithLocalPerms === true,
+                forceApply: true
+            }
+        );
+
+        await saveState();
+        populateUserDropdown();
+        renderUserManagementSection();
+
+        if (loggedInUser && (loggedInUser.username === appUser.username || (loggedInUser as any).id === appUser.id)) {
+            Object.assign(loggedInUser, {
+                id: appUser.id,
+                role: appUser.role,
+                roles: appUser.roles,
+                permissions: appUser.permissions,
+                deniedPermissions: appUser.deniedPermissions,
+                dashboardPermissions: appUser.dashboardPermissions,
+                deniedDashboardPermissions: appUser.deniedDashboardPermissions,
+                buttonPermissions: appUser.buttonPermissions,
+                deniedButtonPermissions: appUser.deniedButtonPermissions,
+                reportPermissions: appUser.reportPermissions,
+                deniedReportPermissions: appUser.deniedReportPermissions
+            });
+            try { sessionStorage.setItem('currentUser', JSON.stringify(loggedInUser)); } catch (_) {}
+            updateUI();
+        }
+    };
+
+    const syncRoleMembersToAppUsers = async (roleId: string) => {
+        const affected = meedcoStaffList.filter(s =>
+            s.roleId === roleId || (Array.isArray(s.rolesIds) && s.rolesIds.includes(roleId))
+        );
+        for (const s of affected) {
+            await syncStaffMemberToAppUser(s, { mergeWithLocalPerms: true, lockCustomPerms: true });
+        }
     };
 
     const updateMeedcoStaffSyncBadge = (connected: boolean, adminAccess: boolean, liveUsersCount: number, liveRolesCount: number) => {
@@ -80942,11 +81083,13 @@ if (document.readyState === 'loading') {
 
         const resolved = resolveHierarchyFieldsFromMap(rawSecIds, rawPubIds, rawSubIds, techHierarchyMap);
 
-        const rawRolesIds: string[] = Array.isArray(h?.rolesIds) && h.rolesIds.length > 0
-            ? h.rolesIds.map(String)
-            : (Array.isArray(baseRow?.rolesIds) && baseRow.rolesIds.length > 0
-                ? baseRow.rolesIds.map(String)
-                : (prev?.hydrated && Array.isArray(prev.rolesIds) ? prev.rolesIds : []));
+        const rawRolesIds: string[] = (prev?.localRolesOverride && Array.isArray(prev.rolesIds) && prev.rolesIds.length > 0)
+            ? prev.rolesIds.map(String)
+            : (Array.isArray(h?.rolesIds) && h.rolesIds.length > 0
+                ? h.rolesIds.map(String)
+                : (Array.isArray(baseRow?.rolesIds) && baseRow.rolesIds.length > 0
+                    ? baseRow.rolesIds.map(String)
+                    : (prev?.hydrated && Array.isArray(prev.rolesIds) ? prev.rolesIds : [])));
 
         const rolesNames = rawRolesIds
             .map(rid => meedcoRolesList.find(r => r.id === rid)?.nameAr || '')
@@ -80990,6 +81133,9 @@ if (document.readyState === 'loading') {
             authorityToMonitorCompanyType: h?.authorityToMonitorCompanyType ?? baseRow?.authorityToMonitorCompanyType ?? 0,
             logLevel: h?.logLevel ?? baseRow?.logLevel ?? 2,
             customPermissions: prev?.customPermissions,
+            localRolesOverride: prev?.localRolesOverride,
+            password: prev?.password,
+            localPasswordOverride: prev?.localPasswordOverride,
             fromMeedco: true,
             hydrated: isHydrated,
             createdAt: baseRow?.createdAt || prev?.createdAt || new Date().toISOString().slice(0, 10)
@@ -82280,7 +82426,11 @@ if (document.readyState === 'loading') {
         if (isCompCb) isCompCb.checked = !!staff.isCompany;
         if (monitorCb) monitorCb.checked = !!staff.hasAuthorityToMonitorCompanyFlag;
         if (monitorTypeSel) monitorTypeSel.value = String(staff.authorityToMonitorCompanyType ?? 0);
-        if (passRow) passRow.style.display = 'none';
+        const passInp = document.getElementById('tech-staff-password') as HTMLInputElement | null;
+        const confirmPassInp = document.getElementById('tech-staff-confirm-password') as HTMLInputElement | null;
+        if (passInp) passInp.value = '';
+        if (confirmPassInp) confirmPassInp.value = '';
+        if (passRow) passRow.style.display = 'grid';
 
         updateStaffModalDynamicFields();
         if (modal) modal.style.display = 'flex';
@@ -82388,8 +82538,9 @@ if (document.readyState === 'loading') {
         recordStaffAudit(actionText, staff.nameAr, `تم تغيير حالة الموظف ${staff.nameAr} (${staff.username}) إلى ${nextActive ? 'نشط' : 'معطل'}${out.remoteMsg}`);
         updateTechniciansKPIs();
         renderStaffTable();
-        if (out.unauthorized) showToast(out.errorMsg, 'error');
+        if (out.unauthorized) showToast(out.errorMsg, 'warning');
         else showToast(`تم ${nextActive ? 'تفعيل' : 'تعطيل'} حساب الموظف بنجاح${out.remoteMsg}!`, 'success');
+        await syncStaffMemberToAppUser(staff, { mergeWithLocalPerms: true });
     };
 
     const deleteStaffMember = async (staffId: string) => {
@@ -82419,7 +82570,7 @@ if (document.readyState === 'loading') {
         updateTechniciansKPIs();
         renderStaffTable();
         populateStaffRoleDropdowns();
-        if (out.unauthorized) showToast(out.errorMsg, 'error');
+        if (out.unauthorized) showToast(out.errorMsg, 'warning');
         else showToast(`تم حذف الموظف بنجاح${out.remoteMsg}!`, 'success');
     };
 
@@ -82503,15 +82654,15 @@ if (document.readyState === 'loading') {
             if (isSelfUser) {
                 noticeEl.style.background = '#dcfce7';
                 noticeEl.style.color = '#166534';
-                noticeEl.textContent = '✅ هذا حسابك النشط في التطبيق الأساسي — سيتم تطبيق كلمة المرور الجديدة مباشرة في التطبيق الأساسي عند إدخال كلمة المرور الحالية.';
+                noticeEl.textContent = '✅ هذا حسابك النشط في التطبيق الأساسي — أدخل كلمة المرور الحالية والجديدة للتحديث المباشر في التطبيقين.';
             } else if (techHasAdminAccess) {
                 noticeEl.style.background = '#dcfce7';
                 noticeEl.style.color = '#166534';
-                noticeEl.textContent = '✅ حسابك يملك صلاحيات مدير النظام — سيتم تحديث كلمة مرور هذا الموظف مباشرة في التطبيق الأساسي.';
+                noticeEl.textContent = '✅ حسابك يملك صلاحيات مدير النظام — سيتم تحديث كلمة مرور هذا الموظف مباشرة في التطبيق الأساسي وتطبيقك.';
             } else {
-                noticeEl.style.background = '#fef3c7';
-                noticeEl.style.color = '#92400e';
-                noticeEl.textContent = `⚠️ تنبيه: الحساب النشط (${techActiveSessionUserName || 'موظف شحن'}) لا يملك صلاحية ChangePassworForAdmin في التطبيق الأساسي لتعديل كلمة مرور موظف آخر. لتنفيذ التغيير في التطبيق الأساسي يُرجى الدخول بحساب مدير نظام.`;
+                noticeEl.style.background = '#e0f2fe';
+                noticeEl.style.color = '#0369a1';
+                noticeEl.textContent = '🔑 سيتم اعتماد كلمة المرور الجديدة فوراً للدخول إلى منظومتك وربطها بصلاحيات الموظف المدمجة (ولمزامنة تغييرها على خادم التطبيق الأساسي يلزم اتصال بوابة الربط بحساب مدير).';
             }
         }
         if (modal) modal.style.display = 'flex';
@@ -82595,7 +82746,7 @@ if (document.readyState === 'loading') {
         renderRolesCards();
         renderPermissionsTreeForActiveRole();
         populateStaffRoleDropdowns();
-        if (out.unauthorized) showToast(out.errorMsg, 'error');
+        if (out.unauthorized) showToast(out.errorMsg, 'warning');
         else showToast(`تم حذف الدور الوظيفي بنجاح${out.remoteMsg}!`, 'success');
     };
 
@@ -83234,10 +83385,29 @@ if (document.readyState === 'loading') {
                     s.hydrated = true;
                     s.hasAuthorityToMonitorCompanyFlag = monitorFlag;
                     s.authorityToMonitorCompanyType = monitorFlag ? monitorType : 0;
-                    if (password) s.password = password;
+                    if (password && password !== confirmPass) {
+                        showToast('كلمة المرور الجديدة وتأكيدها غير متطابقين!', 'error');
+                        return;
+                    }
+                    if (password) {
+                        s.password = password;
+                        s.localPasswordOverride = !out.synced;
+                        if (isMeedcoUuid(s.id)) {
+                            void fetch('http://127.0.0.1:5002/api/staff/change-password', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ userId: s.id, newPassword: password, confirmNewPassword: confirmPass || password })
+                            }).catch(() => null);
+                        }
+                    }
 
                     recordStaffAudit('تعديل بيانات موظف', nameAr, `تم تحديث بيانات الموظف ${nameAr} (${username}) وتحديث الدور إلى ${roleName}${remoteMsg}`);
-                    if (out.unauthorized) showToast(out.errorMsg, 'error');
+                    await syncStaffMemberToAppUser(s, {
+                        newPassword: password || undefined,
+                        remoteSyncedPassword: out.synced,
+                        mergeWithLocalPerms: true
+                    });
+                    if (out.unauthorized) showToast(out.errorMsg, 'warning');
                     else showToast(`تم تحديث بيانات الموظف بنجاح${remoteMsg}!`, 'success');
                 }
             } else {
@@ -83250,6 +83420,7 @@ if (document.readyState === 'loading') {
                     email,
                     phone,
                     password,
+                    localPasswordOverride: !out.synced,
                     roleId,
                     rolesIds: [roleId],
                     rolesNames: [roleName],
@@ -83274,7 +83445,12 @@ if (document.readyState === 'loading') {
                 };
                 meedcoStaffList.push(newStaff);
                 recordStaffAudit('إضافة موظف جديد', nameAr, `تم إنشاء حساب الموظف ${nameAr} باسم مستخدم ${username} وإسناد دور ${roleName}${remoteMsg}`);
-                if (out.unauthorized) showToast(out.errorMsg, 'error');
+                await syncStaffMemberToAppUser(newStaff, {
+                    newPassword: password || undefined,
+                    remoteSyncedPassword: out.synced,
+                    mergeWithLocalPerms: true
+                });
+                if (out.unauthorized) showToast(out.errorMsg, 'warning');
                 else showToast(`تمت إضافة الموظف الجديد بنجاح${remoteMsg}!`, 'success');
             }
 
@@ -83353,7 +83529,7 @@ if (document.readyState === 'loading') {
                 });
                 recordStaffAudit('تعديل دور وظيفي', nameAr, `تم تعديل الدور "${nameAr}"${remoteMsg}`);
                 activeSelectedRoleId = existingRole.id;
-                if (out.unauthorized) showToast(out.errorMsg, 'error');
+                if (out.unauthorized) showToast(out.errorMsg, 'warning');
                 else showToast(`تم تعديل الدور "${nameAr}" بنجاح${remoteMsg}!`, 'success');
             } else {
                 const newRole: StaffRole = {
@@ -83366,7 +83542,7 @@ if (document.readyState === 'loading') {
                 meedcoRolesList.push(newRole);
                 activeSelectedRoleId = newRole.id;
                 recordStaffAudit('إنشاء دور وظيفي جديد', nameAr, `تم إنشاء دور جديد: "${nameAr}"${remoteMsg}`);
-                if (out.unauthorized) showToast(out.errorMsg, 'error');
+                if (out.unauthorized) showToast(out.errorMsg, 'warning');
                 else showToast(`تم إنشاء الدور الوظيفي بنجاح${remoteMsg}!`, 'success');
             }
 
@@ -83431,10 +83607,11 @@ if (document.readyState === 'loading') {
 
             role.permissions = selectedPerms;
             recordStaffAudit('تحديث صلاحيات الدور', role.nameAr, `تم تعديل وحفظ صلاحيات الدور "${role.nameAr}". إجمالي الصلاحيات المفعلة: ${selectedPerms.length}${out.remoteMsg}`);
+            await syncRoleMembersToAppUsers(role.id);
 
             renderRolesCards();
             updateTechniciansKPIs();
-            if (out.unauthorized) showToast(out.errorMsg, 'error');
+            if (out.unauthorized) showToast(out.errorMsg, 'warning');
             else showToast(`تم حفظ صلاحيات الدور "${role.nameAr}" بنجاح! (${selectedPerms.length} صلاحية)${out.remoteMsg}`, 'success');
         });
 
@@ -83514,6 +83691,7 @@ if (document.readyState === 'loading') {
 
             staff.customPermissions = selected;
             recordStaffAudit('تخصيص صلاحيات موظف', staff.nameAr, `تم حفظ ${selected.length} صلاحية للموظف ${staff.nameAr}${out.remoteMsg}`);
+            await syncStaffMemberToAppUser(staff, { mergeWithLocalPerms: true, lockCustomPerms: true });
 
             const m = document.getElementById('modal-tech-user-perms');
             if (m) m.style.display = 'none';
@@ -83521,8 +83699,8 @@ if (document.readyState === 'loading') {
             renderStaffTable();
             updateTechniciansKPIs();
 
-            if (out.unauthorized) showToast(out.errorMsg, 'error');
-            else showToast(`تم حفظ الصلاحيات للموظف "${staff.nameAr}" بنجاح!${out.remoteMsg}`, 'success');
+            if (out.unauthorized) showToast(out.errorMsg, 'warning');
+            else showToast(`تم حفظ ودمج الصلاحيات للموظف "${staff.nameAr}" بنجاح!${out.remoteMsg}`, 'success');
         });
 
         // Assign Roles Modal listeners
@@ -83565,16 +83743,18 @@ if (document.readyState === 'loading') {
             staff.rolesNames = names;
             staff.roleName = names.join('، ') || staff.roleName;
             staff.customPermissions = undefined;
+            staff.localRolesOverride = !out.synced;
             staff.hydrated = true;
 
             recordStaffAudit('تعيين أدوار وظيفية للموظف', staff.nameAr, `تم إسناد الأدوار [${staff.roleName}] للموظف ${staff.nameAr}${out.remoteMsg}`);
+            await syncStaffMemberToAppUser(staff, { mergeWithLocalPerms: true, lockCustomPerms: true });
 
             const m = document.getElementById('modal-tech-assign-roles');
             if (m) m.style.display = 'none';
             renderStaffTable();
             updateTechniciansKPIs();
-            if (out.unauthorized) showToast(out.errorMsg, 'error');
-            else showToast(`تم حفظ الأدوار للموظف "${staff.nameAr}" بنجاح${out.remoteMsg}!`, 'success');
+            if (out.unauthorized) showToast(out.errorMsg, 'warning');
+            else showToast(`تم حفظ ودمج الأدوار للموظف "${staff.nameAr}" بنجاح${out.remoteMsg}!`, 'success');
         });
 
         // Change Password Modal listeners
@@ -83618,11 +83798,17 @@ if (document.readyState === 'loading') {
             }
 
             staff.password = newPassword;
+            staff.localPasswordOverride = !out.synced;
             recordStaffAudit('تغيير كلمة مرور موظف', staff.nameAr, `تم تعيين كلمة مرور جديدة لحساب ${staff.nameAr} (${staff.username})${out.remoteMsg}`);
+            await syncStaffMemberToAppUser(staff, {
+                newPassword,
+                remoteSyncedPassword: out.synced,
+                mergeWithLocalPerms: true
+            });
 
             const m = document.getElementById('modal-tech-change-password');
             if (m) m.style.display = 'none';
-            if (out.unauthorized) showToast(out.errorMsg, 'error');
+            if (out.unauthorized) showToast(out.errorMsg, 'warning');
             else showToast(`تم تغيير كلمة مرور الموظف بنجاح${out.remoteMsg}!`, 'success');
         });
 
@@ -83662,7 +83848,7 @@ if (document.readyState === 'loading') {
             const m = document.getElementById('modal-tech-log-level');
             if (m) m.style.display = 'none';
             renderStaffTable();
-            if (out.unauthorized) showToast(out.errorMsg, 'error');
+            if (out.unauthorized) showToast(out.errorMsg, 'warning');
             else showToast(`تم تحديث مستوى السجل إلى ${lvlName} بنجاح${out.remoteMsg}!`, 'success');
         });
 
