@@ -4708,13 +4708,103 @@ body.dark-mode #peak-rule-form-wrap select {
     border-radius: 10px;
 }
 
+.perm-scope-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 14px 16px;
+    background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+}
+
+.perm-scope-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.perm-scope-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-weight: 800;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.perm-scope-tab:hover {
+    border-color: #2563eb;
+    color: #1d4ed8;
+}
+
+.perm-scope-tab.active {
+    background: #1d4ed8;
+    color: #ffffff;
+    border-color: #1d4ed8;
+    box-shadow: 0 3px 10px rgba(29, 78, 216, 0.24);
+}
+
+.perm-scope-subbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px dashed #cbd5e1;
+}
+
+.perm-role-pick-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.perm-role-pick-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+    font-weight: 700;
+    font-size: 0.84rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.perm-role-pick-btn.active {
+    background: #0284c7;
+    color: #ffffff;
+    border-color: #0284c7;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+}
+
+.perm-bulk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
 .perm-toolbar {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
     align-items: center;
-    margin-bottom: 12px;
-    padding: 12px 14px;
+    margin-bottom: 10px;
+    padding: 10px 14px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
@@ -4752,17 +4842,17 @@ body.dark-mode #peak-rule-form-wrap select {
     box-shadow: 0 2px 6px rgba(54, 153, 255, 0.25);
 }
 
-.perm-matrix-roles-header {
-    display: grid;
-    grid-template-columns: minmax(250px, 1.5fr) 92px repeat(5, minmax(84px, 0.7fr));
-    gap: 8px;
+.perm-unified-header-row {
+    display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     padding: 10px 16px;
     background: #f1f5f9;
     border: 1px solid #cbd5e1;
     border-radius: 10px;
     margin-bottom: 10px;
-    font-size: 0.84rem;
+    font-size: 0.85rem;
     font-weight: 800;
     color: #0f172a;
     position: sticky;
@@ -4782,20 +4872,16 @@ body.dark-mode #peak-rule-form-wrap select {
 .perm-section-card > summary {
     list-style: none;
     cursor: pointer;
-    padding: 11px 16px;
+    padding: 12px 16px;
     background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-    display: grid;
-    grid-template-columns: minmax(250px, 1.5fr) 92px repeat(5, minmax(84px, 0.7fr));
-    gap: 8px;
+    display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     font-weight: 800;
     color: #0f172a;
     border-bottom: 1px solid transparent;
     user-select: none;
-}
-
-.perm-user-section-card > summary {
-    grid-template-columns: 1fr auto auto !important;
 }
 
 .perm-section-card[open] > summary {
@@ -4815,6 +4901,7 @@ body.dark-mode #peak-rule-form-wrap select {
     gap: 8px;
     flex-wrap: wrap;
     min-width: 0;
+    flex: 1;
 }
 
 .perm-sec-chevron {
@@ -4845,17 +4932,32 @@ body.dark-mode #peak-rule-form-wrap select {
     white-space: nowrap;
 }
 
-.perm-master-cell {
-    display: flex;
+.perm-row-actions {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
+    gap: 10px;
+    flex-shrink: 0;
 }
 
+.perm-status-pill {
+    font-size: 0.75rem;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.perm-status-all { background: #dcfce7; color: #166534; }
+.perm-status-part { background: #fef3c7; color: #92400e; }
+.perm-status-none { background: #f1f5f9; color: #64748b; }
+.perm-status-custom-allow { background: #dbeafe; color: #1e40af; }
+.perm-status-custom-deny { background: #fee2e2; color: #b91c1c; }
+
 .perm-master-cb {
-    width: 18px;
-    height: 18px;
+    width: 19px;
+    height: 19px;
     cursor: pointer;
-    accent-color: #2563eb;
+    accent-color: #1d4ed8;
 }
 
 .perm-master-cb:disabled {
@@ -4884,19 +4986,15 @@ body.dark-mode #peak-rule-form-wrap select {
     cursor: pointer;
     padding: 9px 14px;
     background: #f8fafc;
-    display: grid;
-    grid-template-columns: minmax(236px, 1.5fr) 92px repeat(5, minmax(84px, 0.7fr));
-    gap: 8px;
+    display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     font-weight: 800;
     font-size: 0.88rem;
     color: #1e293b;
     border-bottom: 1px solid transparent;
     user-select: none;
-}
-
-.perm-user-subgroup-card > summary {
-    grid-template-columns: 1fr auto auto !important;
 }
 
 .perm-subgroup-card[open] > summary {
@@ -4905,11 +5003,11 @@ body.dark-mode #peak-rule-form-wrap select {
 }
 
 .perm-item-row {
-    display: grid;
-    grid-template-columns: minmax(236px, 1.5fr) 92px repeat(5, minmax(84px, 0.7fr));
-    gap: 8px;
+    display: flex;
     align-items: center;
-    padding: 8px 14px;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 14px;
     border-bottom: 1px solid #f1f5f9;
     transition: background-color 0.12s ease;
 }
@@ -4920,6 +5018,18 @@ body.dark-mode #peak-rule-form-wrap select {
 
 .perm-item-row:hover {
     background: #f8fafc;
+}
+
+.perm-item-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+    flex: 1;
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: #0f172a;
 }
 
 .perm-sec-quickbar {
@@ -4947,18 +5057,17 @@ body.dark-mode #peak-rule-form-wrap select {
 .perm-type-btn { background: #dcfce7; color: #166534; }
 .perm-type-report { background: #ede9fe; color: #5b21b6; }
 
-@media (max-width: 980px) {
-    .perm-matrix-roles-header,
+@media (max-width: 768px) {
+    .perm-unified-header-row {
+        top: 56px;
+        padding: 8px 10px;
+        font-size: 0.78rem;
+    }
     .perm-section-card > summary,
     .perm-subgroup-card > summary,
     .perm-item-row {
-        grid-template-columns: minmax(170px, 1.4fr) 74px repeat(5, minmax(56px, 0.7fr));
-        gap: 4px;
-        padding: 8px 8px;
-        font-size: 0.78rem;
-    }
-    .perm-matrix-roles-header {
-        top: 56px;
+        padding: 9px 10px;
+        gap: 8px;
     }
 }
 
@@ -4969,11 +5078,9 @@ body.dark-mode .perm-subgroup-card {
     border-color: #334155;
 }
 
-body.dark-mode .meedco-perm-card-header,
-body.dark-mode .meedco-user-perm-toolbar,
+body.dark-mode .perm-scope-panel,
 body.dark-mode .perm-toolbar,
-body.dark-mode .perm-sec-quickbar,
-body.dark-mode .perm-matrix-roles-header,
+body.dark-mode .perm-unified-header-row,
 body.dark-mode .perm-subgroup-card > summary {
     background: #1e293b;
     border-color: #334155;
@@ -4992,6 +5099,10 @@ body.dark-mode .perm-item-row:hover {
     background: #1e293b;
 }
 
+body.dark-mode .perm-item-label {
+    color: #f1f5f9;
+}
+
 body.dark-mode .perm-section-card {
     background: #0f172a;
     border-color: #334155;
@@ -5008,14 +5119,140 @@ body.dark-mode .perm-section-card[open] > summary {
 }
 
 body.dark-mode .perm-role-pill,
-body.dark-mode .perm-filter-pill {
+body.dark-mode .perm-filter-pill,
+body.dark-mode .perm-scope-tab,
+body.dark-mode .perm-role-pick-btn {
     background: #1e293b;
     border-color: #475569;
     color: #f1f5f9;
 }
 
-body.dark-mode .perm-filter-pill.active {
+body.dark-mode .perm-filter-pill.active,
+body.dark-mode .perm-scope-tab.active,
+body.dark-mode .perm-role-pick-btn.active {
     background: #2563eb;
     border-color: #2563eb;
     color: #ffffff;
+}
+
+/* Multi-Role Checklists & Role Management UI */
+.user-roles-field-group {
+    grid-column: 1 / -1;
+}
+
+.user-roles-checklist,
+.perm-user-roles-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.user-role-chip,
+.perm-user-role-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 20px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s ease;
+}
+
+.user-role-chip input,
+.perm-user-role-pill input {
+    accent-color: #2563eb;
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+}
+
+.user-role-chip.is-checked,
+.perm-user-role-pill.is-checked {
+    background: #dbeafe;
+    border-color: #2563eb;
+    color: #1e40af;
+}
+
+.user-role-badges-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+}
+
+.user-role-badge-item {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+}
+
+.user-role-badge-item.is-admin {
+    background: #fef3c7;
+    color: #92400e;
+    border-color: #fcd34d;
+}
+
+.perm-user-roles-box {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 8px;
+    margin-top: 4px;
+    border-top: 1px dashed #cbd5e1;
+}
+
+.perm-role-add-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.perm-role-add-inline input {
+    height: 32px;
+    padding: 4px 10px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.83rem;
+    min-width: 170px;
+}
+
+body.dark-mode .user-roles-checklist,
+body.dark-mode .perm-user-roles-list {
+    background: #0f172a;
+    border-color: #334155;
+}
+
+body.dark-mode .user-role-chip,
+body.dark-mode .perm-user-role-pill {
+    background: #1e293b;
+    border-color: #334155;
+    color: #e2e8f0;
+}
+
+body.dark-mode .user-role-chip.is-checked,
+body.dark-mode .perm-user-role-pill.is-checked {
+    background: #1d4ed8;
+    border-color: #60a5fa;
+    color: #ffffff;
+}
+
+body.dark-mode .perm-user-roles-box {
+    border-top-color: #334155;
 }

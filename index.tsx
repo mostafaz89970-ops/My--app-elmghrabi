@@ -168,6 +168,8 @@ interface AppUser {
 
     role: string;
 
+    roles?: string[];
+
     sector?: string;
 
     generalAdmin?: string;
@@ -1995,13 +1997,127 @@ const getCouncilsForBranch = (branchName?: string): string[] => {
 
 // دالة التحقق مما إذا كان المستخدم مديراً للنظام
 
+const getUserRoles = (user?: any): string[] => {
+
+    const u = user || loggedInUser;
+
+    if (!u) return [];
+
+    const out: string[] = [];
+
+    const pushRole = (r: any) => {
+
+        const key = String(r || '').trim();
+
+        if (key && !out.includes(key)) out.push(key);
+
+    };
+
+    if (Array.isArray(u.roles)) {
+
+        u.roles.forEach(pushRole);
+
+    }
+
+    if (u.role) {
+
+        pushRole(u.role);
+
+    }
+
+    if (u.username && typeof state !== 'undefined' && Array.isArray(state?.users)) {
+
+        const live = state.users.find((x: any) => (u.id !== undefined && x.id === u.id) || x.username === u.username);
+
+        if (live && live !== u) {
+
+            if (Array.isArray(live.roles)) live.roles.forEach(pushRole);
+
+            if (live.role) pushRole(live.role);
+
+        }
+
+    }
+
+    return out.length > 0 ? out : ['user'];
+
+};
+
+const hasUserRole = (user: any, roleKey: string): boolean => {
+
+    return getUserRoles(user).includes(roleKey);
+
+};
+
+const isExclusiveInspectorRole = (user?: any): boolean => {
+
+    const u = user || loggedInUser;
+
+    if (!u || isSystemAdmin(u)) return false;
+
+    const roles = getUserRoles(u);
+
+    return roles.length > 0 && roles.every(r => r === 'معاينات');
+
+};
+
+const getUserRolesDisplay = (user?: any): string => {
+
+    const u = user || loggedInUser;
+
+    if (!u) return '';
+
+    const roleDefs = (typeof state !== 'undefined' && Array.isArray(state?.settings?.roles)) ? state.settings.roles : [];
+
+    return getUserRoles(u).map(rk => {
+
+        if (rk === 'admin') return 'مدير النظام';
+
+        return roleDefs.find((r: any) => r.key === rk)?.name || rk;
+
+    }).join(' + ');
+
+};
+
+const getUserRoleBadgesHtml = (user?: any): string => {
+
+    const u = user || loggedInUser;
+
+    if (!u) return '';
+
+    const roleDefs = (typeof state !== 'undefined' && Array.isArray(state?.settings?.roles)) ? state.settings.roles : [];
+
+    return `<div class="user-role-badges-wrap">${getUserRoles(u).map(rk => {
+
+        const rName = roleDefs.find((r: any) => r.key === rk)?.name || (rk === 'admin' ? 'مدير النظام' : rk);
+
+        return `<span class="user-role-badge-item ${rk === 'admin' ? 'is-admin' : ''}">${rName}</span>`;
+
+    }).join('')}</div>`;
+
+};
+
 const isSystemAdmin = (user?: any): boolean => {
 
     const u = user || loggedInUser;
 
     if (!u) return false;
 
-    return u.username === 'admin' || u.username === 'المدير' || u.role === 'admin';
+    if (u.username === 'admin' || u.username === 'المدير') return true;
+
+    if (u.role === 'admin') return true;
+
+    if (Array.isArray(u.roles) && u.roles.includes('admin')) return true;
+
+    if (u.username && typeof state !== 'undefined' && Array.isArray(state?.users)) {
+
+        const live = state.users.find((x: any) => (u.id !== undefined && x.id === u.id) || x.username === u.username);
+
+        if (live && (live.role === 'admin' || (Array.isArray(live.roles) && live.roles.includes('admin')))) return true;
+
+    }
+
+    return false;
 
 };
 
@@ -2871,7 +2987,7 @@ const ensureDefaultScope = (stateObj: any) => {
 
         stateObj.users.forEach((u: any) => {
 
-            if (u.username === 'admin' || u.username === 'المدير' || u.role === 'admin' || u.role === 'supervisor') {
+            if (u.username === 'admin' || u.username === 'المدير' || getUserRoles(u).some(r => r === 'admin' || r === 'supervisor')) {
 
                 if (!u.sector || u.sector === 'all') {
 
@@ -3363,7 +3479,7 @@ const refreshCurrentActiveSection = () => {
 
 
 
-let loggedInUser: { fullName: string; role: string; username?: string; sector?: string; generalAdmin?: string; subAdmin?: string; branch?: string } | null = null;
+let loggedInUser: { fullName: string; role: string; roles?: string[]; username?: string; sector?: string; generalAdmin?: string; subAdmin?: string; branch?: string } | null = null;
 
 let currentForm: HTMLFormElement | null = null; // This variable is declared but never used. Consider removing it.
 
@@ -4719,8 +4835,10 @@ const populateUserDropdown = () => {
         usernameSelect.disabled = false;
         let html = '<option value="" disabled selected>-- اختر اسم المستخدم (' + filtered.length + ') --</option>';
         filtered.sort((a, b) => {
-            if (a.role === 'admin' && b.role !== 'admin') return -1;
-            if (b.role === 'admin' && a.role !== 'admin') return 1;
+            const aAdmin = hasUserRole(a, 'admin');
+            const bAdmin = hasUserRole(b, 'admin');
+            if (aAdmin && !bAdmin) return -1;
+            if (bAdmin && !aAdmin) return 1;
             return (a.fullName || a.username).localeCompare(b.fullName || b.username, 'ar');
         });
 
@@ -4942,7 +5060,7 @@ const updateUI = () => {
 
         const hInfo = getDynamicReceiptHeader();
 
-        document.getElementById('sidebar-user-role')!.textContent = `${loggedInUser.role === 'admin' ? 'مدير النظام' : loggedInUser.role} (${hInfo.branchName})`;
+        document.getElementById('sidebar-user-role')!.textContent = `${getUserRolesDisplay(loggedInUser) || loggedInUser.role} (${hInfo.branchName})`;
 
         state.settings.companyAddress = `${hInfo.sector} - ${hInfo.branchLine}`;
 
@@ -5051,7 +5169,7 @@ const updateUI = () => {
 
         // Special handling for 'معاينات' role to simplify their sidebar
 
-        if (loggedInUser.role === 'معاينات') {
+        if (isExclusiveInspectorRole(loggedInUser)) {
 
             document.querySelectorAll('.sidebar-nav .nav-link').forEach(el => {
                 const target = (el as HTMLElement).dataset.target || '';
@@ -5240,7 +5358,7 @@ const updateUI = () => {
 
     // If the logged-in user is a mukayasat inspector, show specialized dashboard title/logo
 
-    if (loggedInUser && loggedInUser.role === 'معاينات') {
+    if (isExclusiveInspectorRole(loggedInUser)) {
 
         const mainHeaderTitle = document.querySelector('.main-header h2') as HTMLElement | null;
 
@@ -5346,7 +5464,8 @@ const resolveUserPermissionFor = (user: any, category: PermissionCategory, permi
     const dict: any = state.settings[category];
     const permission = dict ? dict[permissionKey] : null;
     if (!permission) return defaultWhenMissing;
-    return !!(Array.isArray(permission.roles) && permission.roles.includes(user.role));
+    const userRoles = getUserRoles(user);
+    return !!(Array.isArray(permission.roles) && userRoles.some(rk => permission.roles.includes(rk)));
 };
 
 const hasPermission = (permissionKey: keyof typeof state.settings.permissions): boolean => {
@@ -5927,7 +6046,7 @@ const handleLogin = async (event: Event) => {
 
     if (user) {
         // فحص وضع الصيانة
-        if (state.settings?.maintenanceMode && user.username !== 'admin' && user.role !== 'admin') {
+        if (state.settings?.maintenanceMode && !isSystemAdmin(user)) {
             if (errorElement) {
                 errorElement.textContent = state.settings.maintenanceMessage || 'المنظومة في وضع الصيانة من قِبل المطور حالياً.';
                 errorElement.classList.remove('hidden');
@@ -5950,9 +6069,11 @@ const handleLogin = async (event: Event) => {
         }
 
         // تسجيل الدخول محلياً ومباشراً بدون أي ارتباط ببرامج خارجية
+        const userRoles = getUserRoles(user);
         loggedInUser = {
             fullName: user.fullName || user.username,
-            role: user.role || 'user',
+            role: userRoles[0] || 'user',
+            roles: userRoles,
             username: user.username,
             sector: user.sector || 'all',
             generalAdmin: user.generalAdmin || 'all',
@@ -6560,7 +6681,7 @@ const renderDashboard = () => {
 
             // Role 'معاينات' check: only allow inspection actions
 
-            if (loggedInUser && loggedInUser.role === 'معاينات') {
+            if (isExclusiveInspectorRole(loggedInUser)) {
 
                 if (!['mukayasat-registration', 'mukayasat-list', 'pending-requests-section'].includes(action.id)) return false;
 
@@ -6582,7 +6703,7 @@ const renderDashboard = () => {
 
             // Special check for user management
 
-            if (action.id === 'user-management' && loggedInUser && !['admin', 'supervisor'].includes(loggedInUser.role) && loggedInUser.username !== 'admin') {
+            if (action.id === 'user-management' && loggedInUser && !isSystemAdmin(loggedInUser) && !hasUserRole(loggedInUser, 'supervisor')) {
 
                 return false;
 
@@ -9201,7 +9322,7 @@ const applyAndRenderJudicialControlList = () => {
 
 
 
-    const isAdmin = loggedInUser?.role === 'admin';
+    const isAdmin = isSystemAdmin(loggedInUser);
 
 
 
@@ -19437,7 +19558,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        if (state.settings?.maintenanceMode && found.username !== 'admin' && found.role !== 'admin') {
+        if (state.settings?.maintenanceMode && !isSystemAdmin(found)) {
 
             handleLogout();
 
@@ -19459,9 +19580,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const isMaint = Boolean(state.settings?.maintenanceMode);
 
-        const isAdmin = loggedInUser?.username === 'admin' || loggedInUser?.role === 'admin';
-
-
+        const isAdmin = isSystemAdmin(loggedInUser);
 
         if (btn) {
 
@@ -19521,7 +19640,7 @@ const handlePrintJudicialControlDetails = () => {
 
     async function toggleDeveloperMaintenanceMode() {
 
-        if (loggedInUser?.username !== 'admin' && loggedInUser?.role !== 'admin') {
+        if (!isSystemAdmin(loggedInUser)) {
 
             showToast('هذه الخاصية حصرية للمطور والمسؤول العام فقط.', 'error');
 
@@ -19740,6 +19859,8 @@ const handlePrintJudicialControlDetails = () => {
         fullName: string;
 
         role: string;
+
+    roles?: string[];
 
         zinatAmount: number;
 
@@ -20307,7 +20428,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 <td><b>${u.fullName}</b> <br><small style="color:#64748b;">اسم الدخول: @${u.username}</small></td>
 
-                <td><span class="badge" style="background:#f3f4f6; color:#374151;">${u.role}</span></td>
+                <td>${getUserRoleBadgesHtml(u.user || u)}</td>
 
                 <td>${u.zinatAmount.toLocaleString()} ج.م <br><small style="color:#64748b;">(${u.zinatCount} إيصال)</small></td>
 
@@ -20743,7 +20864,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        if (user.username === 'admin' || user.role === 'admin') {
+        if (isSystemAdmin(user)) {
 
             showToast('لا يمكن إيقاف حساب المدير العام للنظام.', 'error');
 
@@ -29815,7 +29936,7 @@ const handlePrintJudicialControlDetails = () => {
 
             const element = formElements[i] as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLFieldSetElement;
 
-            element.disabled = (mode === 'view' || !(loggedInUser?.username === 'admin' || loggedInUser?.role === 'admin' || loggedInUser?.role === 'supervisor'));
+            element.disabled = (mode === 'view' || !(isSystemAdmin(loggedInUser) || hasUserRole(loggedInUser, 'supervisor')));
 
         }
 
@@ -30402,8 +30523,23 @@ const handlePrintJudicialControlDetails = () => {
             ]
         },
         {
+            id: 'sec-reports',
+            title: '13. التقارير والتحليلات وتقارير الموحد المركزية',
+            icon: '📊',
+            permissions: [
+                'view_reports_section', 'view_unified_meedco_reports', 'view_reports',
+                'manage_report_async_settings', 'view_mukayasat_report', 'view_judicial_control_report'
+            ],
+            dashboardPermissions: ['show_unified_reports_card', 'show_general_reports_card'],
+            buttonPermissions: ['ur_view_pdf_btn', 'ur_download_pdf_btn', 'ur_export_excel_btn', 'ur_pdf_print_btn', 'ur_reload_catalog_btn'],
+            reportPermissions: [
+                'ur_cat_charge', 'ur_cat_calculations', 'ur_cat_minister', 'ur_cat_technicians',
+                'ur_cat_consumption', 'ur_cat_statistics', 'ur_cat_monitor', 'ur_cat_meter', 'ur_cat_customers'
+            ]
+        },
+        {
             id: 'sec-org-structure',
-            title: '13. الهيكل الإداري والتعريفات الإدارية',
+            title: '14. الهيكل الإداري والتعريفات الإدارية',
             icon: '🏛️',
             permissions: [
                 'view_org_structure_section', 'manage_sectors', 'manage_public_admins', 'manage_sub_admins',
@@ -30418,7 +30554,7 @@ const handlePrintJudicialControlDetails = () => {
         },
         {
             id: 'sec-staff-bulk',
-            title: '14. الفنيين والكشافين والاستيراد الجماعي',
+            title: '15. الفنيين والكشافين والاستيراد الجماعي',
             icon: '👷',
             permissions: [
                 'view_staff_technicians_section', 'manage_meedco_technicians', 'manage_technician_roles',
@@ -30432,21 +30568,6 @@ const handlePrintJudicialControlDetails = () => {
                 'mah_bulk_template_btn', 'mah_bulk_import_execute_btn'
             ],
             reportPermissions: ['technician-activity']
-        },
-        {
-            id: 'sec-reports',
-            title: '15. التقارير والتحليلات وتقارير الموحد المركزية',
-            icon: '📊',
-            permissions: [
-                'view_reports_section', 'view_unified_meedco_reports', 'view_reports',
-                'manage_report_async_settings', 'view_mukayasat_report', 'view_judicial_control_report'
-            ],
-            dashboardPermissions: ['show_unified_reports_card', 'show_general_reports_card'],
-            buttonPermissions: ['ur_view_pdf_btn', 'ur_download_pdf_btn', 'ur_export_excel_btn', 'ur_pdf_print_btn', 'ur_reload_catalog_btn'],
-            reportPermissions: [
-                'ur_cat_charge', 'ur_cat_calculations', 'ur_cat_minister', 'ur_cat_technicians',
-                'ur_cat_consumption', 'ur_cat_statistics', 'ur_cat_monitor', 'ur_cat_meter', 'ur_cat_customers'
-            ]
         },
         {
             id: 'sec-system-admin',
@@ -30536,6 +30657,9 @@ const handlePrintJudicialControlDetails = () => {
     const collapsedRoleSubgroups = new Set<string>();
     let permRoleUnifiedQuery = '';
     let permRoleTypeFilter: 'all' | PermissionCategory = 'all';
+    let permTargetMode: 'all_users' | 'role' | 'user' = 'all_users';
+    let permSelectedRoleKey = 'user';
+    let selectedPermUserId: number | null = null;
 
     const permTypeBadgeHtml = (cat: PermissionCategory) => {
         if (cat === 'permissions') return '<span class="perm-type-badge perm-type-page">🗂️ صفحة</span>';
@@ -30550,295 +30674,6 @@ const handlePrintJudicialControlDetails = () => {
         c.buttonPermissions ? `<span class="perm-cnt-pill">🔘 ${c.buttonPermissions}</span>` : '',
         c.reportPermissions ? `<span class="perm-cnt-pill">📈 ${c.reportPermissions}</span>` : ''
     ].filter(Boolean).join('');
-
-    const refreshPermSummaryAndMasters = () => {
-        const sections = buildUnifiedPermSections();
-        const allItems = sections.flatMap(s => s.items);
-        const totalAll = allItems.length;
-        const summaryBar = document.getElementById('perm-role-summary-bar');
-        if (summaryBar) {
-            summaryBar.innerHTML = (state.settings.roles || []).map(role => {
-                const cnt = role.key === 'admin'
-                    ? totalAll
-                    : allItems.filter(it => it.roles.includes(role.key)).length;
-                return `<span class="perm-role-pill">${role.key === 'admin' ? '👑 ' : ''}${role.name} <span class="perm-role-count">${cnt}/${totalAll}</span></span>`;
-            }).join('');
-        }
-
-        const listEl = document.getElementById('perm-unified-sections-list');
-        if (!listEl) return;
-
-        // Helper matching MEEDCO RolesModule checkAllGranted / someGranted
-        const computeRoleState = (items: ResolvedPermRow[], roleKey: string) => {
-            if (roleKey === 'admin') return { checked: true, indeterminate: false };
-            const activeItems = permRoleTypeFilter === 'all' ? items : items.filter(it => it.cat === permRoleTypeFilter);
-            if (!activeItems.length) return { checked: false, indeterminate: false };
-            const grantedCount = activeItems.filter(it => it.roles.includes(roleKey)).length;
-            return {
-                checked: grantedCount === activeItems.length,
-                indeterminate: grantedCount > 0 && grantedCount < activeItems.length
-            };
-        };
-
-        listEl.querySelectorAll<HTMLInputElement>('input.perm-master-sec-cb').forEach(cb => {
-            const sec = sections.find(s => s.id === cb.dataset.secId);
-            if (!sec) return;
-            const st = computeRoleState(sec.items, cb.dataset.role || '');
-            cb.checked = st.checked;
-            cb.indeterminate = st.indeterminate;
-        });
-
-        listEl.querySelectorAll<HTMLInputElement>('input.perm-master-sub-cb').forEach(cb => {
-            const sec = sections.find(s => s.id === cb.dataset.secId);
-            const sub = sec?.subgroups.find(g => g.id === cb.dataset.subId);
-            if (!sub) return;
-            const st = computeRoleState(sub.items, cb.dataset.role || '');
-            cb.checked = st.checked;
-            cb.indeterminate = st.indeterminate;
-        });
-    };
-
-    const renderPermissionsSection = () => {
-        const container = document.getElementById('permissions-container');
-        if (!container) return;
-
-        ensureDefaultPermissions(state.settings);
-        const roles = state.settings.roles;
-        const sections = buildUnifiedPermSections();
-
-        container.innerHTML = `
-            <div class="perm-toolbar">
-                <input type="text" id="perm-role-unified-search" class="form-control" value="${permRoleUnifiedQuery.replace(/"/g, '&quot;')}" placeholder="🔍 ابحث باسم أي قسم أو صفحة أو بطاقة أو زر أو تقرير..." style="flex:1; min-width:260px;">
-                <button type="button" id="btn-perm-expand-all" class="btn secondary" style="height:42px; white-space:nowrap;">📂 فتح الكل</button>
-                <button type="button" id="btn-perm-collapse-all" class="btn secondary" style="height:42px; white-space:nowrap;">📁 طي الكل</button>
-            </div>
-            <div class="perm-filter-pills" id="perm-role-type-pills">
-                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'all' ? 'active' : ''}" data-filter="all">🌐 الكل</button>
-                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'permissions' ? 'active' : ''}" data-filter="permissions">🗂️ الصفحات والأقسام فقط</button>
-                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'dashboardPermissions' ? 'active' : ''}" data-filter="dashboardPermissions">📊 بطاقات الرئيسية فقط</button>
-                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'buttonPermissions' ? 'active' : ''}" data-filter="buttonPermissions">🔘 الأزرار والأدوات فقط</button>
-                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'reportPermissions' ? 'active' : ''}" data-filter="reportPermissions">📈 التقارير فقط</button>
-            </div>
-            <div class="perm-matrix-roles-header">
-                <div>القسم / المجموعة الفرعية / العنصر</div>
-                <div style="text-align:center;">النوع</div>
-                ${roles.map(r => `<div style="text-align:center;">${r.name}</div>`).join('')}
-            </div>
-            <div id="perm-unified-sections-list">
-                ${sections.map(sec => {
-                    const isOpen = openRolePermSections.has(sec.id) || Boolean(permRoleUnifiedQuery.trim());
-                    return `
-                        <details class="perm-section-card" data-sec-id="${sec.id}" ${isOpen ? 'open' : ''}>
-                            <summary>
-                                <div class="perm-sec-title-wrap">
-                                    <span class="perm-sec-chevron">◀</span>
-                                    <span>${sec.icon}</span>
-                                    <span>${sec.title}</span>
-                                    <span class="perm-sec-counts">${permCountsHtml(sec.counts)}</span>
-                                </div>
-                                <div style="text-align:center; font-size:0.74rem; color:#64748b;">قسم كامل</div>
-                                ${roles.map(role => `
-                                    <div class="perm-master-cell" onclick="event.stopPropagation()">
-                                        <input type="checkbox" class="perm-master-cb perm-master-sec-cb"
-                                            data-sec-id="${sec.id}" data-role="${role.key}"
-                                            title="تحديد/إلغاء كل قسم «${sec.title}» لدور ${role.name}"
-                                            ${role.key === 'admin' ? 'checked disabled' : ''}>
-                                    </div>
-                                `).join('')}
-                            </summary>
-                            <div class="perm-subgroups-wrap">
-                                ${sec.subgroups.map(sub => {
-                                    const subOpen = !collapsedRoleSubgroups.has(sub.id) || Boolean(permRoleUnifiedQuery.trim());
-                                    return `
-                                        <details class="perm-subgroup-card" data-sub-id="${sub.id}" data-cat="${sub.cat}" ${subOpen ? 'open' : ''}>
-                                            <summary>
-                                                <div class="perm-sec-title-wrap">
-                                                    <span class="perm-sec-chevron">◀</span>
-                                                    <span>${sub.icon}</span>
-                                                    <span>${sub.title}</span>
-                                                    <span class="perm-cnt-pill">${sub.items.length}</span>
-                                                </div>
-                                                <div style="text-align:center;">${permTypeBadgeHtml(sub.cat)}</div>
-                                                ${roles.map(role => `
-                                                    <div class="perm-master-cell" onclick="event.stopPropagation()">
-                                                        <input type="checkbox" class="perm-master-cb perm-master-sub-cb"
-                                                            data-sec-id="${sec.id}" data-sub-id="${sub.id}" data-role="${role.key}"
-                                                            title="تحديد/إلغاء «${sub.title}» لدور ${role.name}"
-                                                            ${role.key === 'admin' ? 'checked disabled' : ''}>
-                                                    </div>
-                                                `).join('')}
-                                            </summary>
-                                            <div>
-                                                ${sub.items.map(it => `
-                                                    <div class="perm-item-row perm-unified-row" data-cat="${it.cat}" data-search="${(sec.title + ' ' + sub.title + ' ' + it.name + ' ' + it.key).toLowerCase()}">
-                                                        <div style="font-weight:600; font-size:0.86rem;">${it.name}</div>
-                                                        <div style="text-align:center;">${permTypeBadgeHtml(it.cat)}</div>
-                                                        ${roles.map(role => {
-                                                            const isChecked = it.roles.includes(role.key);
-                                                            const isDisabled = role.key === 'admin';
-                                                            return `<div style="text-align:center;">
-                                                                <label class="switch">
-                                                                    <input type="checkbox"
-                                                                        data-type="${it.dataType}"
-                                                                        data-role="${role.key}"
-                                                                        data-permission="${it.key}"
-                                                                        ${isChecked ? 'checked' : ''}
-                                                                        ${isDisabled ? 'disabled' : ''}>
-                                                                    <span class="slider round"></span>
-                                                                </label>
-                                                            </div>`;
-                                                        }).join('')}
-                                                    </div>
-                                                `).join('')}
-                                            </div>
-                                        </details>
-                                    `;
-                                }).join('')}
-                            </div>
-                        </details>
-                    `;
-                }).join('')}
-            </div>
-        `;
-
-        const listEl = document.getElementById('perm-unified-sections-list');
-        const applySearchAndTypeFilter = () => {
-            const q = permRoleUnifiedQuery.trim().toLowerCase();
-            listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
-                let secVisible = 0;
-                det.querySelectorAll<HTMLDetailsElement>('.perm-subgroup-card').forEach(subDet => {
-                    const subCat = subDet.dataset.cat as PermissionCategory;
-                    const typeMatchesSub = permRoleTypeFilter === 'all' || permRoleTypeFilter === subCat;
-                    let subVisible = 0;
-                    subDet.querySelectorAll<HTMLElement>('.perm-unified-row').forEach(row => {
-                        const match = typeMatchesSub && (!q || (row.dataset.search || '').includes(q));
-                        row.style.display = match ? '' : 'none';
-                        if (match) subVisible++;
-                    });
-                    subDet.style.display = subVisible > 0 ? '' : 'none';
-                    if (q && subVisible > 0) subDet.open = true;
-                    secVisible += subVisible;
-                });
-                det.style.display = secVisible > 0 ? '' : 'none';
-                if (q && secVisible > 0) det.open = true;
-                else if (!q) det.open = openRolePermSections.has(det.dataset.secId || '');
-            });
-            refreshPermSummaryAndMasters();
-        };
-
-        applySearchAndTypeFilter();
-
-        const searchEl = document.getElementById('perm-role-unified-search') as HTMLInputElement | null;
-        if (searchEl) {
-            searchEl.addEventListener('input', (e) => {
-                e.stopPropagation();
-                permRoleUnifiedQuery = searchEl.value || '';
-                applySearchAndTypeFilter();
-            });
-        }
-
-        document.querySelectorAll<HTMLButtonElement>('#perm-role-type-pills .perm-filter-pill').forEach(pill => {
-            pill.addEventListener('click', () => {
-                permRoleTypeFilter = (pill.dataset.filter || 'all') as any;
-                document.querySelectorAll('#perm-role-type-pills .perm-filter-pill').forEach(p => p.classList.toggle('active', p === pill));
-                applySearchAndTypeFilter();
-            });
-        });
-
-        let isBulkRoleToggle = false;
-        listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
-            det.addEventListener('toggle', () => {
-                const sid = det.dataset.secId || '';
-                if (!sid || permRoleUnifiedQuery.trim() || isBulkRoleToggle) return;
-                if (det.open) {
-                    openRolePermSections.clear();
-                    openRolePermSections.add(sid);
-                    isBulkRoleToggle = true;
-                    listEl.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(other => {
-                        if (other !== det && other.open) other.open = false;
-                    });
-                    isBulkRoleToggle = false;
-                } else {
-                    openRolePermSections.delete(sid);
-                }
-            });
-        });
-
-        listEl?.querySelectorAll<HTMLDetailsElement>('.perm-subgroup-card').forEach(subDet => {
-            subDet.addEventListener('toggle', () => {
-                const subId = subDet.dataset.subId || '';
-                if (!subId || permRoleUnifiedQuery.trim() || isBulkRoleToggle) return;
-                if (subDet.open) collapsedRoleSubgroups.delete(subId);
-                else collapsedRoleSubgroups.add(subId);
-            });
-        });
-
-        document.getElementById('btn-perm-expand-all')?.addEventListener('click', () => {
-            isBulkRoleToggle = true;
-            collapsedRoleSubgroups.clear();
-            listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
-                det.open = true;
-                if (det.dataset.secId) openRolePermSections.add(det.dataset.secId);
-            });
-            listEl?.querySelectorAll<HTMLDetailsElement>('.perm-subgroup-card').forEach(sd => { sd.open = true; });
-            setTimeout(() => { isBulkRoleToggle = false; }, 0);
-        });
-        document.getElementById('btn-perm-collapse-all')?.addEventListener('click', () => {
-            isBulkRoleToggle = true;
-            openRolePermSections.clear();
-            listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => { det.open = false; });
-            setTimeout(() => { isBulkRoleToggle = false; }, 0);
-        });
-
-        const applyRoleItemsBatch = (items: ResolvedPermRow[], roleKey: string, enable: boolean, secId: string, label: string) => {
-            if (!roleKey || roleKey === 'admin') return;
-            const targetItems = permRoleTypeFilter === 'all' ? items : items.filter(it => it.cat === permRoleTypeFilter);
-            targetItems.forEach(it => {
-                const entry = (state.settings[it.cat] as any)?.[it.key];
-                if (!entry) return;
-                if (!Array.isArray(entry.roles)) entry.roles = [];
-                if (enable) {
-                    if (!entry.roles.includes(roleKey)) entry.roles.push(roleKey);
-                } else {
-                    entry.roles = entry.roles.filter((r: string) => r !== roleKey);
-                }
-                syncRolePermissionToUsers(it.cat, roleKey, it.key);
-                const itemCb = listEl?.querySelector<HTMLInputElement>(`input[type="checkbox"][data-role="${roleKey}"][data-permission="${it.key}"][data-type="${it.dataType}"]`);
-                if (itemCb) itemCb.checked = enable;
-            });
-            if (secId) openRolePermSections.add(secId);
-            saveState();
-            updateUI();
-            refreshPermSummaryAndMasters();
-            renderPerUserPermissionsSection();
-            showToast(`${enable ? 'تم منح' : 'تم إغلاق'} صلاحيات «${label}» وتطبيقها على مستخدمي الدور.`);
-        };
-
-        listEl?.querySelectorAll<HTMLInputElement>('input.perm-master-sec-cb').forEach(cb => {
-            cb.addEventListener('change', (ev) => {
-                ev.stopPropagation();
-                const sec = sections.find(s => s.id === cb.dataset.secId);
-                if (!sec) return;
-                applyRoleItemsBatch(sec.items, cb.dataset.role || '', cb.checked, sec.id, sec.title);
-            });
-        });
-
-        listEl?.querySelectorAll<HTMLInputElement>('input.perm-master-sub-cb').forEach(cb => {
-            cb.addEventListener('change', (ev) => {
-                ev.stopPropagation();
-                const sec = sections.find(s => s.id === cb.dataset.secId);
-                const sub = sec?.subgroups.find(g => g.id === cb.dataset.subId);
-                if (!sec || !sub) return;
-                applyRoleItemsBatch(sub.items, cb.dataset.role || '', cb.checked, sec.id, `${sec.title} — ${sub.title}`);
-            });
-        });
-
-        (window as any).__refreshPermMasterStates = refreshPermSummaryAndMasters;
-        renderPerUserPermissionsSection();
-    };
-
-
-    let selectedPermUserId: number | null = null;
 
     const NEW_CARD_AND_BUTTON_KEYS: { cat: PermissionCategory; key: string }[] = [
         { cat: 'permissions', key: 'view_account_statement' },
@@ -31172,309 +31007,745 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'buttonPermissions', key: 'rec_clear_btn' }
     ];
 
-    const openUserPermSections = new Set<string>(['sec-dashboard']);
-    const collapsedUserSubgroups = new Set<string>();
+    const renderPermissionsSection = () => {
+        const container = document.getElementById('permissions-container');
+        if (!container) return;
 
-    const renderPerUserPermissionsSection = () => {
-        const userSelect = document.getElementById('perm-user-select') as HTMLSelectElement | null;
-        const container = document.getElementById('user-direct-permissions-container');
-        const badge = document.getElementById('perm-user-role-badge');
-        const searchInp = document.getElementById('perm-user-search') as HTMLInputElement | null;
-        if (!userSelect || !container) return;
-
+        ensureDefaultPermissions(state.settings);
+        const roles = state.settings.roles || [];
+        const nonAdminRoles = roles.filter(r => r.key !== 'admin');
         const users = state.users || [];
-        if (users.length === 0) {
-            container.innerHTML = '<p style="color:#64748b;">لا يوجد مستخدمون مسجلون.</p>';
-            return;
-        }
-        if (selectedPermUserId === null || !users.some(u => u.id === selectedPermUserId)) {
-            const firstNonAdmin = users.find(u => !isSystemAdmin(u)) || users[0];
-            selectedPermUserId = firstNonAdmin.id;
-        }
-
-        userSelect.innerHTML = users.map(u => {
-            const roleObj = state.settings.roles.find(r => r.key === u.role);
-            const rName = roleObj ? roleObj.name : u.role;
-            return `<option value="${u.id}" ${u.id === selectedPermUserId ? 'selected' : ''}>${u.fullName} (@${u.username}) — ${rName}</option>`;
-        }).join('');
-
-        const activeUser: any = users.find(u => u.id === selectedPermUserId);
-        if (!activeUser) return;
-        const isTargetAdmin = isSystemAdmin(activeUser);
-        const roleObj = state.settings.roles.find(r => r.key === activeUser.role);
-        if (badge) {
-            badge.textContent = isTargetAdmin
-                ? `👑 ${activeUser.fullName} (مدير نظام — صلاحيات كاملة دائماً)`
-                : `الدور: ${roleObj ? roleObj.name : activeUser.role}`;
-        }
-
-        const q = (searchInp?.value || '').trim().toLowerCase();
+        const nonAdminUsers = users.filter((u: any) => !isSystemAdmin(u));
         const sections = buildUnifiedPermSections();
+        const newKeySet = new Set(NEW_CARD_AND_BUTTON_KEYS.map(x => `${x.cat}:${x.key}`));
 
-        const isUserGranted = (it: ResolvedPermRow) => isTargetAdmin || resolveUserPermissionFor(activeUser, it.cat, it.key, it.cat === 'dashboardPermissions' || it.cat === 'reportPermissions');
+        if (selectedPermUserId === null || !users.some(u => u.id === selectedPermUserId)) {
+            const firstNonAdmin = nonAdminUsers[0] || users[0];
+            selectedPermUserId = firstNonAdmin ? firstNonAdmin.id : null;
+        }
+        const activeUser: any = users.find(u => u.id === selectedPermUserId) || null;
+        const isTargetUserAdmin = activeUser ? isSystemAdmin(activeUser) : false;
 
-        const syncUserOverride = (cat: PermissionCategory, permKey: string, allow: boolean) => {
-            if (isTargetAdmin) return;
-            const fields = USER_PERM_FIELDS[cat];
-            if (!Array.isArray(activeUser[fields.allow])) activeUser[fields.allow] = [];
-            if (!Array.isArray(activeUser[fields.deny])) activeUser[fields.deny] = [];
-            activeUser[fields.allow] = activeUser[fields.allow].filter((k: string) => k !== permKey);
-            activeUser[fields.deny] = activeUser[fields.deny].filter((k: string) => k !== permKey);
+        if (!nonAdminRoles.some(r => r.key === permSelectedRoleKey)) {
+            permSelectedRoleKey = nonAdminRoles[0]?.key || 'user';
+        }
 
-            const roleHasIt = !!(state.settings[cat] as any)?.[permKey]?.roles?.includes(activeUser.role);
-            if (allow && !roleHasIt) activeUser[fields.allow].push(permKey);
-            if (!allow && roleHasIt) activeUser[fields.deny].push(permKey);
+        const isRoleLockedAdmin = permTargetMode === 'role' && permSelectedRoleKey === 'admin';
+        const isTargetReadonly = (permTargetMode === 'user' && (!activeUser || isTargetUserAdmin)) || isRoleLockedAdmin;
+
+        const getItemTargetState = (it: ResolvedPermRow): { checked: boolean; indeterminate: boolean; statusText: string; statusClass: string } => {
+            const defDashboardOrReport = it.cat === 'dashboardPermissions' || it.cat === 'reportPermissions';
+            if (permTargetMode === 'all_users') {
+                if (nonAdminUsers.length > 0) {
+                    const grantedCnt = nonAdminUsers.filter((u: any) => resolveUserPermissionFor(u, it.cat, it.key, defDashboardOrReport)).length;
+                    const total = nonAdminUsers.length;
+                    if (grantedCnt === total) return { checked: true, indeterminate: false, statusText: `مفعل للجميع (${grantedCnt}/${total})`, statusClass: 'perm-status-all' };
+                    if (grantedCnt > 0) return { checked: false, indeterminate: true, statusText: `جزئي (${grantedCnt}/${total} مستخدم)`, statusClass: 'perm-status-part' };
+                    return { checked: false, indeterminate: false, statusText: `مغلق للجميع (0/${total})`, statusClass: 'perm-status-none' };
+                }
+                const roleKeys = nonAdminRoles.map(r => r.key);
+                const grantedCnt = roleKeys.filter(rk => it.roles.includes(rk)).length;
+                if (grantedCnt === roleKeys.length) return { checked: true, indeterminate: false, statusText: 'مفعل لكل الأدوار', statusClass: 'perm-status-all' };
+                if (grantedCnt > 0) return { checked: false, indeterminate: true, statusText: `جزئي (${grantedCnt}/${roleKeys.length} أدوار)`, statusClass: 'perm-status-part' };
+                return { checked: false, indeterminate: false, statusText: 'مغلق لكل الأدوار', statusClass: 'perm-status-none' };
+            }
+            if (permTargetMode === 'role') {
+                const granted = permSelectedRoleKey === 'admin' || it.roles.includes(permSelectedRoleKey);
+                const roleLabel = roles.find(r => r.key === permSelectedRoleKey)?.name || permSelectedRoleKey;
+                return granted
+                    ? { checked: true, indeterminate: false, statusText: `مفعل لدور ${roleLabel}`, statusClass: 'perm-status-all' }
+                    : { checked: false, indeterminate: false, statusText: `مغلق لدور ${roleLabel}`, statusClass: 'perm-status-none' };
+            }
+            if (!activeUser) return { checked: false, indeterminate: false, statusText: '-', statusClass: 'perm-status-none' };
+            if (isTargetUserAdmin) return { checked: true, indeterminate: false, statusText: 'مدير نظام (شامل)', statusClass: 'perm-status-all' };
+            const granted = resolveUserPermissionFor(activeUser, it.cat, it.key, defDashboardOrReport);
+            const fields = USER_PERM_FIELDS[it.cat];
+            const isAllow = Array.isArray(activeUser[fields.allow]) && activeUser[fields.allow].includes(it.key);
+            const isDeny = Array.isArray(activeUser[fields.deny]) && activeUser[fields.deny].includes(it.key);
+            if (isAllow) return { checked: true, indeterminate: false, statusText: 'ممنوح فردياً', statusClass: 'perm-status-custom-allow' };
+            if (isDeny) return { checked: false, indeterminate: false, statusText: 'محظور فردياً', statusClass: 'perm-status-custom-deny' };
+            return granted
+                ? { checked: true, indeterminate: false, statusText: 'مفعّل (من الدور)', statusClass: 'perm-status-all' }
+                : { checked: false, indeterminate: false, statusText: 'مغلق (من الدور)', statusClass: 'perm-status-none' };
         };
 
-        const commitUserPerms = () => {
+        const computeGroupState = (items: ResolvedPermRow[]) => {
+            const activeItems = permRoleTypeFilter === 'all' ? items : items.filter(it => it.cat === permRoleTypeFilter);
+            if (!activeItems.length) return { checked: false, indeterminate: false, granted: 0, total: 0 };
+            let allChecked = true;
+            let anyGranted = false;
+            let fullGranted = 0;
+            activeItems.forEach(it => {
+                const st = getItemTargetState(it);
+                if (st.checked) fullGranted++;
+                else allChecked = false;
+                if (st.checked || st.indeterminate) anyGranted = true;
+            });
+            return {
+                checked: allChecked,
+                indeterminate: !allChecked && anyGranted,
+                granted: fullGranted,
+                total: activeItems.length
+            };
+        };
+
+        const setUserOverride = (userObj: any, cat: PermissionCategory, key: string, allow: boolean) => {
+            if (!userObj || isSystemAdmin(userObj)) return;
+            const fields = USER_PERM_FIELDS[cat];
+            if (!Array.isArray(userObj[fields.allow])) userObj[fields.allow] = [];
+            if (!Array.isArray(userObj[fields.deny])) userObj[fields.deny] = [];
+            userObj[fields.allow] = userObj[fields.allow].filter((k: string) => k !== key);
+            userObj[fields.deny] = userObj[fields.deny].filter((k: string) => k !== key);
+            const userRoles = getUserRoles(userObj);
+            const roleList = (state.settings[cat] as any)?.[key]?.roles;
+            const roleHasIt = !!(Array.isArray(roleList) && userRoles.some(rk => roleList.includes(rk)));
+            if (allow && !roleHasIt) userObj[fields.allow].push(key);
+            if (!allow && roleHasIt) userObj[fields.deny].push(key);
+        };
+
+        const syncLoggedInMirror = (u: any) => {
             const liu: any = loggedInUser;
-            if (liu && ((liu.id !== undefined && liu.id === activeUser.id) || liu.username === activeUser.username)) {
-                Object.assign(loggedInUser as any, {
-                    permissions: activeUser.permissions || [],
-                    deniedPermissions: activeUser.deniedPermissions || [],
-                    dashboardPermissions: activeUser.dashboardPermissions || [],
-                    deniedDashboardPermissions: activeUser.deniedDashboardPermissions || [],
-                    buttonPermissions: activeUser.buttonPermissions || [],
-                    deniedButtonPermissions: activeUser.deniedButtonPermissions || [],
-                    reportPermissions: activeUser.reportPermissions || [],
-                    deniedReportPermissions: activeUser.deniedReportPermissions || []
+            if (liu && u && ((liu.id !== undefined && liu.id === u.id) || (liu.username && liu.username === u.username))) {
+                const uRoles = getUserRoles(u);
+                Object.assign(liu, {
+                    role: uRoles[0] || u.role || 'user',
+                    roles: uRoles,
+                    permissions: u.permissions || [],
+                    deniedPermissions: u.deniedPermissions || [],
+                    dashboardPermissions: u.dashboardPermissions || [],
+                    deniedDashboardPermissions: u.deniedDashboardPermissions || [],
+                    buttonPermissions: u.buttonPermissions || [],
+                    deniedButtonPermissions: u.deniedButtonPermissions || [],
+                    reportPermissions: u.reportPermissions || [],
+                    deniedReportPermissions: u.deniedReportPermissions || []
                 });
+                try { localStorage.setItem('currentUser', JSON.stringify(liu)); } catch (_) {}
             }
+        };
+
+        const applyItemsForCurrentTarget = (items: ResolvedPermRow[], allow: boolean) => {
+            if (isTargetReadonly) return;
+            items.forEach(it => {
+                const entry = (state.settings[it.cat] as any)?.[it.key];
+                if (!entry) return;
+                if (!Array.isArray(entry.roles)) entry.roles = [];
+
+                if (permTargetMode === 'all_users') {
+                    nonAdminRoles.forEach(r => {
+                        if (allow) {
+                            if (!entry.roles.includes(r.key)) entry.roles.push(r.key);
+                        } else {
+                            entry.roles = entry.roles.filter((k: string) => k !== r.key);
+                        }
+                        syncRolePermissionToUsers(it.cat, r.key, it.key);
+                    });
+                    // Ensure even users whose role isn't in nonAdminRoles get the bulk change cleanly
+                    nonAdminUsers.forEach((u: any) => {
+                        const fields = USER_PERM_FIELDS[it.cat];
+                        if (fields) {
+                            if (Array.isArray(u[fields.allow])) u[fields.allow] = u[fields.allow].filter((k: string) => k !== it.key);
+                            if (Array.isArray(u[fields.deny])) u[fields.deny] = u[fields.deny].filter((k: string) => k !== it.key);
+                            const uRoles = getUserRoles(u);
+                            const roleHasIt = uRoles.some(rk => entry.roles.includes(rk));
+                            if (allow && !roleHasIt) {
+                                u[fields.allow] = u[fields.allow] || [];
+                                u[fields.allow].push(it.key);
+                            } else if (!allow && roleHasIt) {
+                                u[fields.deny] = u[fields.deny] || [];
+                                u[fields.deny].push(it.key);
+                            }
+                            syncLoggedInMirror(u);
+                        }
+                    });
+                } else if (permTargetMode === 'role') {
+                    if (allow) {
+                        if (!entry.roles.includes(permSelectedRoleKey)) entry.roles.push(permSelectedRoleKey);
+                    } else {
+                        entry.roles = entry.roles.filter((k: string) => k !== permSelectedRoleKey);
+                    }
+                    syncRolePermissionToUsers(it.cat, permSelectedRoleKey, it.key);
+                } else if (permTargetMode === 'user' && activeUser) {
+                    setUserOverride(activeUser, it.cat, it.key, allow);
+                    syncLoggedInMirror(activeUser);
+                }
+            });
+
             saveState();
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
             try { (window as any).__refreshCustomerManagementTable?.(); } catch (_) {}
         };
 
-        const newKeySet = new Set(NEW_CARD_AND_BUTTON_KEYS.map(x => `${x.cat}:${x.key}`));
-        const cats: PermissionCategory[] = ['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'];
+        const activeTargetSummary = () => {
+            if (permTargetMode === 'all_users') {
+                return `إجمالي جميع المستخدمين (${nonAdminUsers.length} مستخدم و${nonAdminRoles.length} أدوار)`;
+            }
+            if (permTargetMode === 'role') {
+                const rName = roles.find(r => r.key === permSelectedRoleKey)?.name || permSelectedRoleKey;
+                const rCount = nonAdminUsers.filter(u => getUserRoles(u).includes(permSelectedRoleKey)).length;
+                return `الدور الوظيفي: ${rName} (${rCount} مستخدم تابع)`;
+            }
+            if (!activeUser) return 'لا يوجد مستخدم';
+            return `المستخدم: ${activeUser.fullName} — (${getUserRolesDisplay(activeUser)})`;
+        };
 
-        container.innerHTML = sections.map(sec => {
-            const matchedSubgroups = sec.subgroups.map(sub => {
-                const subItems = q
-                    ? sub.items.filter(it => `${sec.title} ${sub.title} ${it.name} ${it.key}`.toLowerCase().includes(q))
-                    : sub.items;
-                return { sub, subItems };
-            }).filter(x => x.subItems.length > 0);
-            if (matchedSubgroups.length === 0) return '';
-            const isOpen = openUserPermSections.has(sec.id) || Boolean(q);
-            return `
-                <details class="perm-section-card perm-user-section-card" data-sec-id="${sec.id}" ${isOpen ? 'open' : ''}>
-                    <summary>
-                        <div class="perm-sec-title-wrap">
-                            <span class="perm-sec-chevron">◀</span>
-                            <span>${sec.icon}</span>
-                            <span>${sec.title}</span>
-                            <span class="perm-sec-counts">${permCountsHtml(sec.counts)}</span>
+        const activeHeaderStatusLabel = permTargetMode === 'all_users'
+            ? 'حالة الإجمالي لكل المستخدمين / تبديل'
+            : (permTargetMode === 'role' ? 'حالة الدور / تبديل' : 'حالة المستخدم / تبديل');
+
+        const scopeSubbarHtml = permTargetMode === 'all_users'
+            ? `
+                <div style="font-size:0.86rem; font-weight:700; color:#1e40af;">
+                    🌐 وضع الضبط الإجمالي: أي تعديل هنا يطبَّق فوراً على <strong>جميع المستخدمين (${nonAdminUsers.length})</strong> والأدوار معاً.
+                </div>
+                <div class="perm-bulk-actions">
+                    <button type="button" id="btn-perm-target-grant-all" class="btn btn-sm" style="background:#16a34a;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">✅ منح الكل للجميع</button>
+                    <button type="button" id="btn-perm-target-grant-new" class="btn btn-sm" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🆕 منح الجديد للجميع</button>
+                    <button type="button" id="btn-perm-target-revoke-all" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🚫 إغلاق الكل عن الجميع</button>
+                    <button type="button" id="btn-perm-all-users-sync-roles" class="btn btn-sm" style="background:#f59e0b;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🔄 مسح استثناءات الأفراد وتوحيد الأدوار</button>
+                </div>
+            `
+            : (permTargetMode === 'role'
+                ? `
+                    <div class="perm-role-pick-pills">
+                        <strong style="font-size:0.84rem; color:#334155;">اختر الدور:</strong>
+                        ${nonAdminRoles.map(r => `
+                            <button type="button" class="perm-role-pick-btn ${permSelectedRoleKey === r.key ? 'active' : ''}" data-role-pick="${r.key}">${r.name}</button>
+                        `).join('')}
+                        ${!['admin', 'supervisor', 'user', 'معاينات'].includes(permSelectedRoleKey) ? `
+                            <button type="button" id="btn-perm-delete-role" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;padding:5px 10px;border-radius:16px;font-weight:700;cursor:pointer;" title="حذف هذا الدور المخصص">🗑️ حذف الدور</button>
+                        ` : ''}
+                        <div class="perm-role-add-inline">
+                            <input type="text" id="perm-new-role-name" placeholder="اسم دور جديد (مثلاً: الشحن)...">
+                            <button type="button" id="btn-perm-create-role" class="btn btn-sm" style="background:#0f766e;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:700;cursor:pointer;">➕ إضافة دور</button>
                         </div>
-                        <span style="font-size:0.76rem; color:#64748b;">تحديد القسم</span>
-                        <div class="perm-master-cell" onclick="event.stopPropagation()">
-                            <input type="checkbox" class="perm-master-cb perm-user-master-sec-cb" data-sec-id="${sec.id}" ${isTargetAdmin ? 'checked disabled' : ''} title="منح/إغلاق هذا القسم بالكامل للمستخدم">
-                        </div>
-                    </summary>
-                    <div class="perm-subgroups-wrap">
-                        ${matchedSubgroups.map(({ sub, subItems }) => {
-                            const subOpen = !collapsedUserSubgroups.has(sub.id) || Boolean(q);
-                            return `
-                                <details class="perm-subgroup-card perm-user-subgroup-card" data-sub-id="${sub.id}" ${subOpen ? 'open' : ''}>
-                                    <summary>
-                                        <div class="perm-sec-title-wrap">
-                                            <span class="perm-sec-chevron">◀</span>
-                                            <span>${sub.icon}</span>
-                                            <span>${sub.title}</span>
-                                            <span class="perm-cnt-pill">${subItems.length}</span>
-                                        </div>
-                                        <div>${permTypeBadgeHtml(sub.cat)}</div>
-                                        <div class="perm-master-cell" onclick="event.stopPropagation()">
-                                            <input type="checkbox" class="perm-master-cb perm-user-master-sub-cb" data-sec-id="${sec.id}" data-sub-id="${sub.id}" ${isTargetAdmin ? 'checked disabled' : ''} title="منح/إغلاق «${sub.title}» بالكامل للمستخدم">
-                                        </div>
-                                    </summary>
-                                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:8px; padding:10px 12px;">
-                                        ${subItems.map(it => {
-                                            const checked = isUserGranted(it);
-                                            const fields = USER_PERM_FIELDS[it.cat];
-                                            const isAllow = Array.isArray(activeUser[fields.allow]) && activeUser[fields.allow].includes(it.key);
-                                            const isDeny = Array.isArray(activeUser[fields.deny]) && activeUser[fields.deny].includes(it.key);
-                                            const isNew = newKeySet.has(`${it.cat}:${it.key}`);
-                                            const tag = isAllow
-                                                ? '<span class="perm-user-state-tag" style="font-size:0.72rem;background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:10px;font-weight:700;">ممنوح فردياً</span>'
-                                                : (isDeny ? '<span class="perm-user-state-tag" style="font-size:0.72rem;background:#fee2e2;color:#b91c1c;padding:1px 6px;border-radius:10px;font-weight:700;">محظور فردياً</span>' : '<span class="perm-user-state-tag"></span>');
-                                            const newTag = isNew ? '<span style="font-size:0.7rem;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:10px;font-weight:700;">جديد</span>' : '';
-                                            return `
-                                                <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; cursor:${isTargetAdmin ? 'not-allowed' : 'pointer'}; background:#f8fafc;">
-                                                    <span style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:0.85rem; font-weight:600; color:#1e293b;">
-                                                        <input type="checkbox" class="cb-user-direct-perm" data-cat="${it.cat}" data-key="${it.key}" ${checked ? 'checked' : ''} ${isTargetAdmin ? 'disabled' : ''} style="width:17px; height:17px; accent-color:#1e40af;">
-                                                        ${permTypeBadgeHtml(it.cat)}
-                                                        <span>${it.name}</span>
-                                                        ${newTag}
-                                                    </span>
-                                                    ${tag}
-                                                </label>
-                                            `;
-                                        }).join('')}
-                                    </div>
-                                </details>
-                            `;
-                        }).join('')}
                     </div>
-                </details>
-            `;
-        }).join('');
+                    <div class="perm-bulk-actions">
+                        <button type="button" id="btn-perm-target-grant-all" class="btn btn-sm" style="background:#16a34a;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">✅ منح الكل للدور</button>
+                        <button type="button" id="btn-perm-target-grant-new" class="btn btn-sm" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🆕 منح الجديد للدور</button>
+                        <button type="button" id="btn-perm-target-revoke-all" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🚫 إغلاق الكل عن الدور</button>
+                    </div>
+                `
+                : `
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; flex:1; min-width:260px;">
+                        <label for="perm-user-select" style="font-weight:800; font-size:0.86rem; color:#1e293b; white-space:nowrap;">اختر المستخدم:</label>
+                        <select id="perm-user-select" class="form-control" style="max-width:380px; height:38px;">
+                            ${users.map(u => {
+                                return `<option value="${u.id}" ${u.id === selectedPermUserId ? 'selected' : ''}>${u.fullName} (@${u.username}) — ${getUserRolesDisplay(u)}</option>`;
+                            }).join('')}
+                        </select>
+                        ${isTargetUserAdmin ? '<span class="meedco-perm-badge-lock">👑 مدير النظام — صلاحيات كاملة دائماً</span>' : ''}
+                    </div>
+                    ${!isTargetUserAdmin ? `
+                        <div class="perm-bulk-actions">
+                            <button type="button" id="btn-perm-target-grant-all" class="btn btn-sm" style="background:#16a34a;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">✅ منح الكل</button>
+                            <button type="button" id="btn-perm-target-grant-new" class="btn btn-sm" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🆕 منح الجديد</button>
+                            <button type="button" id="btn-perm-target-revoke-all" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🚫 إغلاق الكل</button>
+                            <button type="button" id="btn-perm-user-reset" class="btn btn-sm secondary" style="padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🔄 استعادة صلاحيات الأدوار</button>
+                        </div>
+                    ` : ''}
+                    ${activeUser ? `
+                        <div class="perm-user-roles-box">
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <strong style="font-size:0.84rem; color:#1e293b;">🛡️ الأدوار المسندة للمستخدم (يمكن اختيار أكثر من دور):</strong>
+                                <span style="font-size:0.78rem; color:#64748b;">يرث المستخدم جميع صلاحيات الأدوار المحددة معاً فوراً</span>
+                            </div>
+                            <div class="perm-user-roles-list" id="perm-user-roles-list">
+                                ${roles.filter(r => r.key !== 'admin' || activeUser.username === 'admin' || hasUserRole(activeUser, 'admin')).map(r => {
+                                    const hasR = getUserRoles(activeUser).includes(r.key);
+                                    const lockedAdminRole = activeUser.username === 'admin' && r.key === 'admin';
+                                    return `
+                                        <label class="perm-user-role-pill ${hasR ? 'is-checked' : ''}">
+                                            <input type="checkbox" class="cb-perm-user-role" data-role-key="${r.key}" ${hasR ? 'checked' : ''} ${lockedAdminRole ? 'disabled' : ''}>
+                                            <span>${r.name}</span>
+                                        </label>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                `);
 
-        const refreshUserMasterStates = () => {
-            container.querySelectorAll<HTMLInputElement>('input.perm-user-master-sec-cb').forEach(cb => {
-                if (isTargetAdmin) { cb.checked = true; cb.indeterminate = false; return; }
-                const sec = sections.find(s => s.id === cb.dataset.secId);
-                if (!sec) return;
-                const granted = sec.items.filter(it => isUserGranted(it)).length;
-                cb.checked = granted === sec.items.length;
-                cb.indeterminate = granted > 0 && granted < sec.items.length;
+        container.innerHTML = `
+            <div class="perm-scope-panel">
+                <div class="perm-scope-tabs" id="perm-scope-tabs">
+                    <button type="button" class="perm-scope-tab ${permTargetMode === 'all_users' ? 'active' : ''}" data-mode="all_users">👥 إجمالي كل المستخدمين</button>
+                    <button type="button" class="perm-scope-tab ${permTargetMode === 'role' ? 'active' : ''}" data-mode="role">🛡️ حسب الدور الوظيفي</button>
+                    <button type="button" class="perm-scope-tab ${permTargetMode === 'user' ? 'active' : ''}" data-mode="user">👤 مستخدم محدد</button>
+                    <span id="perm-active-target-label" style="margin-right:auto; font-size:0.84rem; font-weight:800; color:#1e3a8a;">${activeTargetSummary()}</span>
+                </div>
+                <div class="perm-scope-subbar">
+                    ${scopeSubbarHtml}
+                </div>
+            </div>
+
+            <div class="perm-toolbar">
+                <input type="text" id="perm-role-unified-search" class="form-control" value="${permRoleUnifiedQuery.replace(/"/g, '&quot;')}" placeholder="🔍 ابحث باسم أي قسم أو صفحة أو بطاقة أو زر أو تقرير..." style="flex:1; min-width:260px;">
+                <button type="button" id="btn-perm-expand-all" class="btn secondary" style="height:42px; white-space:nowrap;">📂 فتح كل الأقسام</button>
+                <button type="button" id="btn-perm-collapse-all" class="btn secondary" style="height:42px; white-space:nowrap;">📁 طي كل الأقسام</button>
+            </div>
+
+            <div class="perm-filter-pills" id="perm-role-type-pills">
+                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'all' ? 'active' : ''}" data-filter="all">🌐 الكل</button>
+                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'permissions' ? 'active' : ''}" data-filter="permissions">🗂️ الصفحات والأقسام فقط</button>
+                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'dashboardPermissions' ? 'active' : ''}" data-filter="dashboardPermissions">📊 بطاقات الرئيسية فقط</button>
+                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'buttonPermissions' ? 'active' : ''}" data-filter="buttonPermissions">🔘 الأزرار والأدوات فقط</button>
+                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'reportPermissions' ? 'active' : ''}" data-filter="reportPermissions">📈 التقارير فقط</button>
+            </div>
+
+            <div class="perm-unified-header-row">
+                <div>القسم / المجموعة الفرعية / الصلاحية (مرتبة حسب التطبيق الأساسي)</div>
+                <div>${activeHeaderStatusLabel}</div>
+            </div>
+
+            <div id="perm-unified-sections-list">
+                ${sections.map(sec => {
+                    const isOpen = openRolePermSections.has(sec.id) || Boolean(permRoleUnifiedQuery.trim());
+                    return `
+                        <details class="perm-section-card" data-sec-id="${sec.id}" ${isOpen ? 'open' : ''}>
+                            <summary>
+                                <div class="perm-sec-title-wrap">
+                                    <span class="perm-sec-chevron">◀</span>
+                                    <span>${sec.icon}</span>
+                                    <span>${sec.title}</span>
+                                    <span class="perm-sec-counts">${permCountsHtml(sec.counts)}</span>
+                                </div>
+                                <div class="perm-row-actions" onclick="event.stopPropagation()">
+                                    <span class="perm-status-pill perm-sec-status-pill" data-sec-id="${sec.id}">-</span>
+                                    <input type="checkbox" class="perm-master-cb perm-master-sec-cb" data-sec-id="${sec.id}"
+                                        title="تحديد/إلغاء كل قسم «${sec.title}»" ${isTargetReadonly ? 'disabled' : ''}>
+                                </div>
+                            </summary>
+                            <div class="perm-subgroups-wrap">
+                                ${sec.subgroups.map(sub => {
+                                    const subOpen = !collapsedRoleSubgroups.has(sub.id) || Boolean(permRoleUnifiedQuery.trim());
+                                    return `
+                                        <details class="perm-subgroup-card" data-sub-id="${sub.id}" data-cat="${sub.cat}" ${subOpen ? 'open' : ''}>
+                                            <summary>
+                                                <div class="perm-sec-title-wrap">
+                                                    <span class="perm-sec-chevron">◀</span>
+                                                    <span>${sub.icon}</span>
+                                                    <span>${sub.title}</span>
+                                                    <span class="perm-cnt-pill">${sub.items.length}</span>
+                                                </div>
+                                                <div class="perm-row-actions" onclick="event.stopPropagation()">
+                                                    <span class="perm-status-pill perm-sub-status-pill" data-sec-id="${sec.id}" data-sub-id="${sub.id}">-</span>
+                                                    <input type="checkbox" class="perm-master-cb perm-master-sub-cb"
+                                                        data-sec-id="${sec.id}" data-sub-id="${sub.id}"
+                                                        title="تحديد/إلغاء «${sub.title}» بالكامل" ${isTargetReadonly ? 'disabled' : ''}>
+                                                </div>
+                                            </summary>
+                                            <div>
+                                                ${sub.items.map(it => {
+                                                    const st = getItemTargetState(it);
+                                                    const isNew = newKeySet.has(`${it.cat}:${it.key}`);
+                                                    const newTag = isNew ? '<span style="font-size:0.7rem;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:10px;font-weight:700;">جديد</span>' : '';
+                                                    return `
+                                                        <div class="perm-item-row perm-unified-row" data-cat="${it.cat}" data-key="${it.key}" data-search="${(sec.title + ' ' + sub.title + ' ' + it.name + ' ' + it.key).toLowerCase()}">
+                                                            <div class="perm-item-label">
+                                                                ${permTypeBadgeHtml(it.cat)}
+                                                                <span>${it.name}</span>
+                                                                ${newTag}
+                                                            </div>
+                                                            <div class="perm-row-actions">
+                                                                <span class="perm-status-pill perm-item-status-pill ${st.statusClass}" data-cat="${it.cat}" data-key="${it.key}">${st.statusText}</span>
+                                                                <label class="switch">
+                                                                    <input type="checkbox" class="cb-unified-item-perm"
+                                                                        data-cat="${it.cat}" data-key="${it.key}"
+                                                                        ${st.checked ? 'checked' : ''}
+                                                                        ${isTargetReadonly ? 'disabled' : ''}>
+                                                                    <span class="slider round"></span>
+                                                                </label>
+                                                            </div>
+                                                        </div>
+                                                    `;
+                                                }).join('')}
+                                            </div>
+                                        </details>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </details>
+                    `;
+                }).join('')}
+            </div>
+        `;
+
+        const listEl = document.getElementById('perm-unified-sections-list');
+
+        const refreshUnifiedStatesInPlace = () => {
+            const freshSections = buildUnifiedPermSections();
+            const allItems = freshSections.flatMap(s => s.items);
+            const totalAll = allItems.length;
+            const summaryBar = document.getElementById('perm-role-summary-bar');
+            if (summaryBar) {
+                summaryBar.innerHTML = roles.map(role => {
+                    const cnt = role.key === 'admin'
+                        ? totalAll
+                        : allItems.filter(it => it.roles.includes(role.key)).length;
+                    return `<span class="perm-role-pill">${role.key === 'admin' ? '👑 ' : ''}${role.name} <span class="perm-role-count">${cnt}/${totalAll}</span></span>`;
+                }).join('');
+            }
+
+            listEl?.querySelectorAll<HTMLInputElement>('input.cb-unified-item-perm').forEach(cb => {
+                const cat = cb.dataset.cat as PermissionCategory;
+                const key = cb.dataset.key || '';
+                const it = allItems.find(x => x.cat === cat && x.key === key);
+                if (!it) return;
+                const st = getItemTargetState(it);
+                cb.checked = st.checked;
+                cb.indeterminate = st.indeterminate;
+                const row = cb.closest('.perm-item-row');
+                const pill = row?.querySelector<HTMLElement>('.perm-item-status-pill');
+                if (pill) {
+                    pill.textContent = st.statusText;
+                    pill.className = `perm-status-pill perm-item-status-pill ${st.statusClass}`;
+                }
             });
-            container.querySelectorAll<HTMLInputElement>('input.perm-user-master-sub-cb').forEach(cb => {
-                if (isTargetAdmin) { cb.checked = true; cb.indeterminate = false; return; }
-                const sec = sections.find(s => s.id === cb.dataset.secId);
+
+            listEl?.querySelectorAll<HTMLInputElement>('input.perm-master-sec-cb').forEach(cb => {
+                const sec = freshSections.find(s => s.id === cb.dataset.secId);
+                if (!sec) return;
+                const st = computeGroupState(sec.items);
+                cb.checked = isTargetReadonly && (isTargetUserAdmin || isRoleLockedAdmin) ? true : st.checked;
+                cb.indeterminate = isTargetReadonly ? false : st.indeterminate;
+                const pill = cb.closest('.perm-row-actions')?.querySelector<HTMLElement>('.perm-sec-status-pill');
+                if (pill) {
+                    pill.textContent = `${st.granted}/${st.total} عنصر`;
+                    pill.className = `perm-status-pill ${st.checked ? 'perm-status-all' : (st.indeterminate ? 'perm-status-part' : 'perm-status-none')}`;
+                }
+            });
+
+            listEl?.querySelectorAll<HTMLInputElement>('input.perm-master-sub-cb').forEach(cb => {
+                const sec = freshSections.find(s => s.id === cb.dataset.secId);
                 const sub = sec?.subgroups.find(g => g.id === cb.dataset.subId);
                 if (!sub) return;
-                const granted = sub.items.filter(it => isUserGranted(it)).length;
-                cb.checked = granted === sub.items.length;
-                cb.indeterminate = granted > 0 && granted < sub.items.length;
+                const st = computeGroupState(sub.items);
+                cb.checked = isTargetReadonly && (isTargetUserAdmin || isRoleLockedAdmin) ? true : st.checked;
+                cb.indeterminate = isTargetReadonly ? false : st.indeterminate;
+                const pill = cb.closest('.perm-row-actions')?.querySelector<HTMLElement>('.perm-sub-status-pill');
+                if (pill) {
+                    pill.textContent = `${st.granted}/${st.total}`;
+                    pill.className = `perm-status-pill ${st.checked ? 'perm-status-all' : (st.indeterminate ? 'perm-status-part' : 'perm-status-none')}`;
+                }
             });
         };
-        refreshUserMasterStates();
 
-        let isBulkUserToggle = false;
-        container.querySelectorAll<HTMLDetailsElement>('.perm-user-section-card').forEach(det => {
+        const applySearchAndTypeFilter = () => {
+            const q = permRoleUnifiedQuery.trim().toLowerCase();
+            listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
+                let secVisible = 0;
+                det.querySelectorAll<HTMLDetailsElement>('.perm-subgroup-card').forEach(subDet => {
+                    const subCat = subDet.dataset.cat as PermissionCategory;
+                    const typeMatchesSub = permRoleTypeFilter === 'all' || permRoleTypeFilter === subCat;
+                    let subVisible = 0;
+                    subDet.querySelectorAll<HTMLElement>('.perm-unified-row').forEach(row => {
+                        const match = typeMatchesSub && (!q || (row.dataset.search || '').includes(q));
+                        row.style.display = match ? '' : 'none';
+                        if (match) subVisible++;
+                    });
+                    subDet.style.display = subVisible > 0 ? '' : 'none';
+                    if (q && subVisible > 0) subDet.open = true;
+                    secVisible += subVisible;
+                });
+                det.style.display = secVisible > 0 ? '' : 'none';
+                if (q && secVisible > 0) det.open = true;
+                else if (!q) det.open = openRolePermSections.has(det.dataset.secId || '');
+            });
+            refreshUnifiedStatesInPlace();
+        };
+
+        applySearchAndTypeFilter();
+
+        // Scope Tab Switching
+        document.querySelectorAll<HTMLButtonElement>('#perm-scope-tabs .perm-scope-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                const mode = tab.dataset.mode as 'all_users' | 'role' | 'user';
+                if (!mode || mode === permTargetMode) return;
+                permTargetMode = mode;
+                renderPermissionsSection();
+            });
+        });
+
+        document.querySelectorAll<HTMLButtonElement>('.perm-role-pick-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const rk = btn.dataset.rolePick || 'user';
+                if (rk === permSelectedRoleKey) return;
+                permSelectedRoleKey = rk;
+                renderPermissionsSection();
+            });
+        });
+
+        document.getElementById('btn-perm-create-role')?.addEventListener('click', () => {
+            const inp = document.getElementById('perm-new-role-name') as HTMLInputElement | null;
+            const roleName = (inp?.value || '').trim();
+            if (!roleName) {
+                showToast('يرجى كتابة اسم الدور الجديد أولاً.', 'error');
+                inp?.focus();
+                return;
+            }
+            const exists = (state.settings.roles || []).some(r => r.name.trim() === roleName || r.key.trim() === roleName);
+            if (exists) {
+                showToast(`الدور "${roleName}" موجود بالفعل.`, 'warning');
+                return;
+            }
+            const slugBase = roleName.replace(/[^\u0600-\u06FFa-zA-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'custom_role';
+            let newKey = slugBase;
+            let suffix = 2;
+            while ((state.settings.roles || []).some(r => r.key === newKey)) {
+                newKey = `${slugBase}_${suffix++}`;
+            }
+            state.settings.roles.push({ key: newKey, name: roleName });
+            permSelectedRoleKey = newKey;
+            logActivity('إضافة دور وظيفي', `إضافة دور جديد: "${roleName}" (${newKey}).`, '');
+            saveState();
+            renderPermissionsSection();
+            try { renderUserManagementSection(); } catch (_) {}
+            showToast(`تم إنشاء الدور "${roleName}" بنجاح ويمكنك الآن تحديد صلاحياته أو منحه للمستخدمين.`);
+        });
+
+        document.getElementById('btn-perm-delete-role')?.addEventListener('click', () => {
+            if (['admin', 'supervisor', 'user', 'معاينات'].includes(permSelectedRoleKey)) {
+                showToast('لا يمكن حذف الأدوار الأساسية في المنظومة.', 'error');
+                return;
+            }
+            const targetRole = (state.settings.roles || []).find(r => r.key === permSelectedRoleKey);
+            if (!targetRole) return;
+            if (!confirm(`هل أنت متأكد من حذف الدور "${targetRole.name}"؟ سيتم إزالته من جميع المستخدمين والصلاحيات.`)) return;
+            state.settings.roles = (state.settings.roles || []).filter(r => r.key !== permSelectedRoleKey);
+            (['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'] as PermissionCategory[]).forEach(cat => {
+                const dict: any = state.settings[cat] || {};
+                Object.values(dict).forEach((entry: any) => {
+                    if (Array.isArray(entry?.roles)) {
+                        entry.roles = entry.roles.filter((k: string) => k !== permSelectedRoleKey);
+                    }
+                });
+            });
+            (state.users || []).forEach((u: any) => {
+                const filtered = getUserRoles(u).filter(k => k !== permSelectedRoleKey);
+                const nextRoles = filtered.length > 0 ? filtered : ['user'];
+                u.roles = nextRoles;
+                u.role = nextRoles[0];
+                syncLoggedInMirror(u);
+            });
+            permSelectedRoleKey = 'user';
+            logActivity('حذف دور وظيفي', `حذف الدور المخصص "${targetRole.name}".`, '');
+            saveState();
+            updateUI();
+            if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            renderPermissionsSection();
+            try { renderUserManagementSection(); } catch (_) {}
+            showToast(`تم حذف الدور "${targetRole.name}" بنجاح.`);
+        });
+
+        document.querySelectorAll<HTMLInputElement>('#perm-user-roles-list .cb-perm-user-role').forEach(cb => {
+            cb.addEventListener('change', () => {
+                if (!activeUser) return;
+                const allChecks = Array.from(document.querySelectorAll<HTMLInputElement>('#perm-user-roles-list .cb-perm-user-role'));
+                const checkedRoles = allChecks.filter(el => el.checked).map(el => el.dataset.roleKey || '').filter(Boolean);
+                if (checkedRoles.length === 0) {
+                    cb.checked = true;
+                    showToast('يجب أن يمتلك المستخدم دوراً واحداً على الأقل.', 'warning');
+                    return;
+                }
+                if (activeUser.username === 'admin' && !checkedRoles.includes('admin')) {
+                    cb.checked = true;
+                    showToast('لا يمكن إزالة دور مدير النظام عن الحساب الرئيسي.', 'error');
+                    return;
+                }
+                activeUser.roles = checkedRoles;
+                activeUser.role = checkedRoles[0];
+                allChecks.forEach(el => el.closest('.perm-user-role-pill')?.classList.toggle('is-checked', el.checked));
+                syncLoggedInMirror(activeUser);
+                const targetLbl = document.getElementById('perm-active-target-label');
+                if (targetLbl) targetLbl.textContent = activeTargetSummary();
+                const selOpt = document.querySelector(`#perm-user-select option[value="${activeUser.id}"]`);
+                if (selOpt) selOpt.textContent = `${activeUser.fullName} (@${activeUser.username}) — ${getUserRolesDisplay(activeUser)}`;
+                logActivity('تحديث أدوار مستخدم', `تحديث أدوار "${activeUser.fullName}" إلى (${getUserRolesDisplay(activeUser)}).`, '');
+                saveState();
+                updateUI();
+                if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+                refreshUnifiedStatesInPlace();
+                try { renderUserManagementSection(); } catch (_) {}
+                showToast(`تم تحديث أدوار "${activeUser.fullName}": ${getUserRolesDisplay(activeUser)}`);
+            });
+        });
+
+        const userSel = document.getElementById('perm-user-select') as HTMLSelectElement | null;
+        if (userSel) {
+            userSel.addEventListener('change', () => {
+                selectedPermUserId = Number(userSel.value);
+                renderPermissionsSection();
+            });
+        }
+
+        const searchEl = document.getElementById('perm-role-unified-search') as HTMLInputElement | null;
+        if (searchEl) {
+            searchEl.addEventListener('input', (e) => {
+                e.stopPropagation();
+                permRoleUnifiedQuery = searchEl.value || '';
+                applySearchAndTypeFilter();
+            });
+        }
+
+        document.querySelectorAll<HTMLButtonElement>('#perm-role-type-pills .perm-filter-pill').forEach(pill => {
+            pill.addEventListener('click', () => {
+                permRoleTypeFilter = (pill.dataset.filter || 'all') as any;
+                document.querySelectorAll('#perm-role-type-pills .perm-filter-pill').forEach(p => p.classList.toggle('active', p === pill));
+                applySearchAndTypeFilter();
+            });
+        });
+
+        let isBulkToggle = false;
+        listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
             det.addEventListener('toggle', () => {
                 const sid = det.dataset.secId || '';
-                if (!sid || q || isBulkUserToggle) return;
+                if (!sid || permRoleUnifiedQuery.trim() || isBulkToggle) return;
                 if (det.open) {
-                    openUserPermSections.clear();
-                    openUserPermSections.add(sid);
-                    isBulkUserToggle = true;
-                    container.querySelectorAll<HTMLDetailsElement>('.perm-user-section-card').forEach(other => {
+                    openRolePermSections.clear();
+                    openRolePermSections.add(sid);
+                    isBulkToggle = true;
+                    listEl.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(other => {
                         if (other !== det && other.open) other.open = false;
                     });
-                    isBulkUserToggle = false;
+                    isBulkToggle = false;
                 } else {
-                    openUserPermSections.delete(sid);
+                    openRolePermSections.delete(sid);
                 }
             });
         });
 
-        container.querySelectorAll<HTMLDetailsElement>('.perm-user-subgroup-card').forEach(subDet => {
+        listEl?.querySelectorAll<HTMLDetailsElement>('.perm-subgroup-card').forEach(subDet => {
             subDet.addEventListener('toggle', () => {
                 const subId = subDet.dataset.subId || '';
-                if (!subId || q || isBulkUserToggle) return;
-                if (subDet.open) collapsedUserSubgroups.delete(subId);
-                else collapsedUserSubgroups.add(subId);
+                if (!subId || permRoleUnifiedQuery.trim() || isBulkToggle) return;
+                if (subDet.open) collapsedRoleSubgroups.delete(subId);
+                else collapsedRoleSubgroups.add(subId);
             });
         });
 
-        userSelect.onchange = () => {
-            selectedPermUserId = Number(userSelect.value);
-            renderPerUserPermissionsSection();
-        };
-        if (searchInp) {
-            searchInp.oninput = () => renderPerUserPermissionsSection();
-        }
-        container.querySelectorAll('.cb-user-direct-perm').forEach(cb => {
-            cb.addEventListener('change', (ev) => {
-                const el = ev.target as HTMLInputElement;
-                const cat = el.dataset.cat as PermissionCategory;
-                const key = el.dataset.key || '';
-                syncUserOverride(cat, key, el.checked);
-                commitUserPerms();
-                refreshUserMasterStates();
-                showToast(`تم تحديث صلاحية "${activeUser.fullName}" بنجاح.`);
+        document.getElementById('btn-perm-expand-all')?.addEventListener('click', () => {
+            isBulkToggle = true;
+            collapsedRoleSubgroups.clear();
+            listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
+                det.open = true;
+                if (det.dataset.secId) openRolePermSections.add(det.dataset.secId);
             });
+            listEl?.querySelectorAll<HTMLDetailsElement>('.perm-subgroup-card').forEach(sd => { sd.open = true; });
+            setTimeout(() => { isBulkToggle = false; }, 0);
         });
 
-        const applyUserItemsBatch = (items: ResolvedPermRow[], allow: boolean, secId: string, label: string) => {
-            if (isTargetAdmin) return;
-            items.forEach(it => syncUserOverride(it.cat, it.key, allow));
-            if (secId) openUserPermSections.add(secId);
-            commitUserPerms();
-            renderPerUserPermissionsSection();
-            showToast(`${allow ? 'تم منح' : 'تم إغلاق'} صلاحيات «${label}» للمستخدم "${activeUser.fullName}".`);
-        };
+        document.getElementById('btn-perm-collapse-all')?.addEventListener('click', () => {
+            isBulkToggle = true;
+            openRolePermSections.clear();
+            listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => { det.open = false; });
+            setTimeout(() => { isBulkToggle = false; }, 0);
+        });
 
-        container.querySelectorAll<HTMLInputElement>('input.perm-user-master-sec-cb').forEach(cb => {
+        // Individual Item Switch
+        listEl?.querySelectorAll<HTMLInputElement>('input.cb-unified-item-perm').forEach(cb => {
             cb.addEventListener('change', (ev) => {
                 ev.stopPropagation();
+                if (isTargetReadonly) return;
+                const cat = cb.dataset.cat as PermissionCategory;
+                const key = cb.dataset.key || '';
+                const sec = sections.find(s => s.items.some(it => it.cat === cat && it.key === key));
+                const it = sec?.items.find(x => x.cat === cat && x.key === key);
+                if (!it) return;
+                applyItemsForCurrentTarget([it], cb.checked);
+                refreshUnifiedStatesInPlace();
+                showToast(`تم تحديث «${it.name}» وتطبيقها بنجاح.`);
+            });
+        });
+
+        // Level 1 Section Master Checkbox
+        listEl?.querySelectorAll<HTMLInputElement>('input.perm-master-sec-cb').forEach(cb => {
+            cb.addEventListener('change', (ev) => {
+                ev.stopPropagation();
+                if (isTargetReadonly) return;
                 const sec = sections.find(s => s.id === cb.dataset.secId);
                 if (!sec) return;
-                applyUserItemsBatch(sec.items, cb.checked, sec.id, sec.title);
+                const targetItems = permRoleTypeFilter === 'all' ? sec.items : sec.items.filter(it => it.cat === permRoleTypeFilter);
+                applyItemsForCurrentTarget(targetItems, cb.checked);
+                openRolePermSections.add(sec.id);
+                refreshUnifiedStatesInPlace();
+                showToast(`${cb.checked ? 'تم منح' : 'تم إغلاق'} صلاحيات قسم «${sec.title}» بنجاح.`);
             });
         });
-        container.querySelectorAll<HTMLInputElement>('input.perm-user-master-sub-cb').forEach(cb => {
+
+        // Level 2 Subgroup Master Checkbox
+        listEl?.querySelectorAll<HTMLInputElement>('input.perm-master-sub-cb').forEach(cb => {
             cb.addEventListener('change', (ev) => {
                 ev.stopPropagation();
+                if (isTargetReadonly) return;
                 const sec = sections.find(s => s.id === cb.dataset.secId);
                 const sub = sec?.subgroups.find(g => g.id === cb.dataset.subId);
                 if (!sec || !sub) return;
-                applyUserItemsBatch(sub.items, cb.checked, sec.id, `${sec.title} — ${sub.title}`);
+                applyItemsForCurrentTarget(sub.items, cb.checked);
+                openRolePermSections.add(sec.id);
+                refreshUnifiedStatesInPlace();
+                showToast(`${cb.checked ? 'تم منح' : 'تم إغلاق'} «${sub.title}» في قسم «${sec.title}» بنجاح.`);
             });
         });
 
-        const grantAllBtn = document.getElementById('btn-perm-user-grant-all');
-        const grantNewBtn = document.getElementById('btn-perm-user-grant-new');
-        const resetBtn = document.getElementById('btn-perm-user-reset');
-        if (grantAllBtn) {
-            grantAllBtn.onclick = () => {
-                if (isTargetAdmin) return;
-                cats.forEach(cat => {
-                    Object.keys((state.settings[cat] as any) || {}).forEach(k => syncUserOverride(cat, k, true));
-                });
-                commitUserPerms();
-                renderPerUserPermissionsSection();
-                showToast(`تم منح جميع الصلاحيات للمستخدم "${activeUser.fullName}".`);
-            };
-        }
-        if (grantNewBtn) {
-            grantNewBtn.onclick = () => {
-                if (isTargetAdmin) return;
-                NEW_CARD_AND_BUTTON_KEYS.forEach(({ cat, key }) => syncUserOverride(cat, key, true));
-                commitUserPerms();
-                renderPerUserPermissionsSection();
-                showToast(`تم منح جميع البطاقات والأزرار الجديدة للمستخدم "${activeUser.fullName}".`);
-            };
-        }
-        if (resetBtn) {
-            resetBtn.onclick = () => {
-                if (isTargetAdmin) return;
+        // Global / Role / User Bulk Target Buttons
+        const allResolvedItems = sections.flatMap(s => s.items);
+        document.getElementById('btn-perm-target-grant-all')?.addEventListener('click', () => {
+            if (isTargetReadonly) return;
+            const items = permRoleTypeFilter === 'all' ? allResolvedItems : allResolvedItems.filter(it => it.cat === permRoleTypeFilter);
+            applyItemsForCurrentTarget(items, true);
+            refreshUnifiedStatesInPlace();
+            showToast('تم منح جميع الصلاحيات للهدف المحدد بنجاح.');
+        });
+        document.getElementById('btn-perm-target-revoke-all')?.addEventListener('click', () => {
+            if (isTargetReadonly) return;
+            const items = permRoleTypeFilter === 'all' ? allResolvedItems : allResolvedItems.filter(it => it.cat === permRoleTypeFilter);
+            applyItemsForCurrentTarget(items, false);
+            refreshUnifiedStatesInPlace();
+            showToast('تم إغلاق جميع الصلاحيات للهدف المحدد بنجاح.');
+        });
+        document.getElementById('btn-perm-target-grant-new')?.addEventListener('click', () => {
+            if (isTargetReadonly) return;
+            const items = allResolvedItems.filter(it => newKeySet.has(`${it.cat}:${it.key}`));
+            applyItemsForCurrentTarget(items, true);
+            refreshUnifiedStatesInPlace();
+            showToast('تم منح جميع البطاقات والأزرار الجديدة للهدف المحدد بنجاح.');
+        });
+        document.getElementById('btn-perm-user-reset')?.addEventListener('click', () => {
+            if (!activeUser || isTargetUserAdmin) return;
+            Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
+                activeUser[allow] = [];
+                activeUser[deny] = [];
+            });
+            syncLoggedInMirror(activeUser);
+            saveState();
+            updateUI();
+            if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            refreshUnifiedStatesInPlace();
+            showToast(`تمت استعادة صلاحيات الدور الافتراضية للمستخدم "${activeUser.fullName}".`);
+        });
+        document.getElementById('btn-perm-all-users-sync-roles')?.addEventListener('click', () => {
+            if (!confirm('هل تريد مسح جميع الاستثناءات الفردية وتوحيد كل مستخدم حسب صلاحيات دوره؟')) return;
+            users.forEach((u: any) => {
+                if (isSystemAdmin(u)) return;
                 Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
-                    activeUser[allow] = [];
-                    activeUser[deny] = [];
+                    u[allow] = [];
+                    u[deny] = [];
                 });
-                commitUserPerms();
-                renderPerUserPermissionsSection();
-                showToast(`تمت استعادة صلاحيات الدور الافتراضية للمستخدم "${activeUser.fullName}".`);
-            };
-        }
-        const syncAllUsersRolesBtn = document.getElementById('btn-perm-all-users-sync-roles');
-        if (syncAllUsersRolesBtn) {
-            syncAllUsersRolesBtn.onclick = () => {
-                if (!confirm('هل تريد تطبيق صلاحيات الأدوار المحددة في الأعلى على جميع المستخدمين وإزالة أي استثناءات فردية متعارضة؟')) return;
-                (state.users || []).forEach((u: any) => {
-                    if (isSystemAdmin(u)) return;
-                    Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
-                        u[allow] = [];
-                        u[deny] = [];
-                    });
-                    const liu: any = loggedInUser;
-                    if (liu && ((liu.id !== undefined && liu.id === u.id) || liu.username === u.username)) {
-                        Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
-                            liu[allow] = [];
-                            liu[deny] = [];
-                        });
-                    }
-                });
-                saveState();
-                updateUI();
-                renderPerUserPermissionsSection();
-                showToast('تم تطبيق صلاحيات الأدوار على جميع المستخدمين بنجاح.');
-            };
-        }
+                syncLoggedInMirror(u);
+            });
+            saveState();
+            updateUI();
+            if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            refreshUnifiedStatesInPlace();
+            showToast('تم توحيد صلاحيات جميع المستخدمين حسب أدوارهم بنجاح.');
+        });
+
+        (window as any).__refreshPermMasterStates = refreshUnifiedStatesInPlace;
+    };
+
+    const renderPerUserPermissionsSection = () => {
+        /* مدمج بالكامل داخل نظام الصلاحيات الواحد renderPermissionsSection */
     };
 
 
@@ -65347,7 +65618,7 @@ const setupOrgHierarchyEvents = () => {
 
             let toggleSuspendBtn = '';
 
-            if (user.username !== 'admin' && (loggedInUser?.username === 'admin' || loggedInUser?.role === 'admin' || hasPermission('manage_treasury_settlements'))) {
+            if (user.username !== 'admin' && (isSystemAdmin(loggedInUser) || hasPermission('manage_treasury_settlements'))) {
 
                 toggleSuspendBtn = `<button type="button" class="btn btn-sm" onclick="window.toggleUserSuspension('${user.username}')" style="margin-top:4px; padding:3px 8px; font-size:0.8rem; background:${isSusp ? '#10b981' : '#dc2626'}; color:#fff; border-radius:4px; border:none; cursor:pointer;">${isSusp ? 'تفعيل الحساب 🔓' : 'إيقاف الحساب ⛔'}</button>`;
 
@@ -65383,7 +65654,7 @@ const setupOrgHierarchyEvents = () => {
 
             <td><code>@${user.username}</code></td>
 
-            <td><span class="badge" style="background:#f1f5f9; color:#334155;">${roleName}</span></td>
+            <td>${getUserRoleBadgesHtml(user)}</td>
 
             <td>${secBadge}</td>
 
@@ -65401,11 +65672,11 @@ const setupOrgHierarchyEvents = () => {
 
             <td class="actions-cell">
 
-                ${(loggedInUser?.username === 'admin' || loggedInUser?.role === 'admin') ? `<button class="btn btn-user-perms-shortcut" data-id="${user.id}" style="background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;">🔑 الصلاحيات</button>` : ''}
+                ${isSystemAdmin(loggedInUser) ? `<button class="btn btn-user-perms-shortcut" data-id="${user.id}" style="background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;">🔑 الصلاحيات</button>` : ''}
 
-                ${(loggedInUser?.username === 'admin' || loggedInUser?.role === 'admin') ? `<button class="btn btn-edit-details" data-id="${user.id}">تعديل</button>` : ''}
+                ${isSystemAdmin(loggedInUser) ? `<button class="btn btn-edit-details" data-id="${user.id}">تعديل</button>` : ''}
 
-                ${user.username !== 'admin' && (loggedInUser?.username === 'admin' || loggedInUser?.role === 'admin') ? `<button class="btn btn-delete" data-id="${user.id}">حذف</button>` : ''}
+                ${user.username !== 'admin' && isSystemAdmin(loggedInUser) ? `<button class="btn btn-delete" data-id="${user.id}">حذف</button>` : ''}
 
             </td>
 
@@ -65417,10 +65688,11 @@ const setupOrgHierarchyEvents = () => {
 
         tableBody.querySelectorAll('.btn-user-perms-shortcut').forEach(btn => {
             btn.addEventListener('click', () => {
+                permTargetMode = 'user';
                 selectedPermUserId = Number((btn as HTMLElement).dataset.id || 0) || null;
                 (document.querySelector('.sidebar-nav .nav-link[data-target="permissions"]') as HTMLElement)?.click();
                 setTimeout(() => {
-                    document.getElementById('per-user-permissions-card')?.scrollIntoView({ behavior: 'smooth' });
+                    document.getElementById('permissions-container')?.scrollIntoView({ behavior: 'smooth' });
                 }, 80);
             });
         });
@@ -65441,7 +65713,7 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        // Populate roles dropdown
+        // Populate roles dropdown & multi-role checklist
 
         roleSelect.innerHTML = '';
 
@@ -65456,6 +65728,35 @@ const setupOrgHierarchyEvents = () => {
             roleSelect.appendChild(option);
 
         });
+
+        const renderUserRolesChecklist = (selectedKeys: string[], isLockedAdmin = false) => {
+            const checklist = form.querySelector('#user-roles-checklist') as HTMLElement | null;
+            if (!checklist) return;
+            const activeSet = new Set(selectedKeys.length > 0 ? selectedKeys : ['user']);
+            checklist.innerHTML = (state.settings.roles || []).map(r => {
+                const isChecked = activeSet.has(r.key);
+                const disableCb = isLockedAdmin && r.key === 'admin';
+                return `
+                    <label class="user-role-chip ${isChecked ? 'is-checked' : ''}">
+                        <input type="checkbox" class="cb-user-form-role" value="${r.key}" ${isChecked ? 'checked' : ''} ${disableCb ? 'disabled' : ''}>
+                        <span>${r.name}</span>
+                    </label>
+                `;
+            }).join('');
+            const syncPrimarySelect = () => {
+                const checked = Array.from(checklist.querySelectorAll<HTMLInputElement>('.cb-user-form-role:checked')).map(c => c.value);
+                roleSelect.value = checked[0] || 'user';
+                checklist.querySelectorAll<HTMLInputElement>('.cb-user-form-role').forEach(c => {
+                    c.closest('.user-role-chip')?.classList.toggle('is-checked', c.checked);
+                });
+            };
+            checklist.querySelectorAll<HTMLInputElement>('.cb-user-form-role').forEach(c => {
+                c.addEventListener('change', syncPrimarySelect);
+            });
+            syncPrimarySelect();
+        };
+        (form as any).__renderUserRolesChecklist = renderUserRolesChecklist;
+        renderUserRolesChecklist([roleSelect.value || 'user'], false);
 
 
 
@@ -65557,7 +65858,7 @@ const setupOrgHierarchyEvents = () => {
 
         if (userFormContainer) {
 
-            (userFormContainer as HTMLElement).style.display = (loggedInUser?.username === 'admin' || loggedInUser?.role === 'admin') ? 'block' : 'none';
+            (userFormContainer as HTMLElement).style.display = isSystemAdmin(loggedInUser) ? 'block' : 'none';
 
         }
 
@@ -65591,7 +65892,10 @@ const setupOrgHierarchyEvents = () => {
 
         const username = (form.querySelector('#user-username') as HTMLInputElement).value;
 
-        const role = (form.querySelector('#user-role') as HTMLSelectElement).value;
+        const checkedRoles = Array.from(form.querySelectorAll<HTMLInputElement>('#user-roles-checklist .cb-user-form-role:checked')).map(c => c.value).filter(Boolean);
+        const fallbackRole = (form.querySelector('#user-role') as HTMLSelectElement)?.value || 'user';
+        const roles = checkedRoles.length > 0 ? checkedRoles : [fallbackRole];
+        const role = roles[0] || 'user';
 
         const password = (form.querySelector('#user-password') as HTMLInputElement).value;
 
@@ -65645,6 +65949,26 @@ const setupOrgHierarchyEvents = () => {
 
                 user.role = role;
 
+                user.roles = roles;
+
+            } else {
+
+                const adminRoles = roles.includes('admin') ? roles : ['admin', ...roles];
+
+                user.role = 'admin';
+
+                user.roles = adminRoles;
+
+            }
+
+            if (loggedInUser && (loggedInUser.username === user.username || (loggedInUser as any).id === user.id)) {
+
+                loggedInUser.role = user.role;
+
+                loggedInUser.roles = getUserRoles(user);
+
+                try { localStorage.setItem('currentUser', JSON.stringify(loggedInUser)); } catch (_) {}
+
             }
 
             if (password) {
@@ -65669,7 +65993,9 @@ const setupOrgHierarchyEvents = () => {
 
             if (originalUser.username !== username) changes.push(`اسم المستخدم: من "${originalUser.username}" إلى "${username}"`);
 
-            if (originalUser.role !== role) changes.push(`الدور الوظيفي: من "${originalUser.role}" إلى "${role}"`);
+            const prevRoles = getUserRoles(originalUser).join(', ');
+            const nextRoles = getUserRoles(user).join(', ');
+            if (prevRoles !== nextRoles) changes.push(`الأدوار الوظيفية: من "${prevRoles}" إلى "${nextRoles}"`);
 
             if (password) changes.push('تم تغيير كلمة المرور');
 
@@ -65693,9 +66019,9 @@ const setupOrgHierarchyEvents = () => {
 
             }
 
-            state.users.push({ id, fullName, username, password, role, sector, generalAdmin, subAdmin, branch });
+            state.users.push({ id, fullName, username, password, role, roles, sector, generalAdmin, subAdmin, branch });
 
-            logActivity('إضافة مستخدم', `إضافة مستخدم جديد: "${fullName}".`, `اسم المستخدم: ${username}, الدور الوظيفي: ${role}`);
+            logActivity('إضافة مستخدم', `إضافة مستخدم جديد: "${fullName}".`, `اسم المستخدم: ${username}, الأدوار الوظيفية: ${roles.join(', ')}`);
 
             showToast('تمت إضافة المستخدم بنجاح.');
 
@@ -65731,7 +66057,11 @@ const setupOrgHierarchyEvents = () => {
 
         (form.querySelector('#user-username') as HTMLInputElement).value = user.username;
 
-        (form.querySelector('#user-role') as HTMLSelectElement).value = user.role;
+        const userRoles = getUserRoles(user);
+        (form.querySelector('#user-role') as HTMLSelectElement).value = userRoles[0] || user.role;
+        if (typeof (form as any).__renderUserRolesChecklist === 'function') {
+            (form as any).__renderUserRolesChecklist(userRoles, user.username === 'admin');
+        }
 
         (form.querySelector('#user-password') as HTMLInputElement).value = '';
 
@@ -65889,7 +66219,7 @@ const setupOrgHierarchyEvents = () => {
         const fields = USER_PERM_FIELDS[category];
         if (!fields) return;
         (state.users || []).forEach((u: any) => {
-            if (isSystemAdmin(u) || u.role !== roleKey) return;
+            if (isSystemAdmin(u) || !getUserRoles(u).includes(roleKey)) return;
             if (Array.isArray(u[fields.allow])) {
                 u[fields.allow] = u[fields.allow].filter((k: string) => k !== permissionKey);
             }
@@ -77785,7 +78115,7 @@ const initMobileAdaptation = () => {
 
                     }
 
-                    if (state.settings?.maintenanceMode && found.username !== 'admin' && found.role !== 'admin') {
+                    if (state.settings?.maintenanceMode && !isSystemAdmin(found)) {
 
                         handleLogout();
 
@@ -78428,6 +78758,16 @@ const initMobileAdaptation = () => {
             try {
 
                 loggedInUser = JSON.parse(savedUserJSON);
+                if (loggedInUser) {
+                    const liveUser = (state.users || []).find((u: any) => u.username === loggedInUser!.username);
+                    if (liveUser) {
+                        const syncedRoles = getUserRoles(liveUser);
+                        loggedInUser.roles = syncedRoles;
+                        loggedInUser.role = syncedRoles[0] || liveUser.role || loggedInUser.role;
+                    } else if (!Array.isArray(loggedInUser.roles)) {
+                        loggedInUser.roles = getUserRoles(loggedInUser);
+                    }
+                }
 
                 updateUI();
 

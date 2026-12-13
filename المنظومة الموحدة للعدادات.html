@@ -5252,9 +5252,10 @@
                         <label for="user-username">اسم المستخدم</label>
                         <input type="text" id="user-username" required>
                     </div>
-                    <div class="input-group">
-                        <label for="user-role">الصلاحية</label>
-                        <select id="user-role" required></select>
+                    <div class="input-group user-roles-field-group">
+                        <label>الأدوار الوظيفية (يمكن منح أكثر من دور)</label>
+                        <select id="user-role" class="hidden" aria-hidden="true" tabindex="-1"></select>
+                        <div id="user-roles-checklist" class="user-roles-checklist"></div>
                     </div>
                     <div class="input-group">
                         <label for="user-sector">القطاع التابع له</label>
@@ -5364,56 +5365,22 @@
             </div>
         </section>
 
-<!-- Permissions Section (MEEDCO Tree & Matrix Style) -->
+<!-- Permissions Section (Unified Single System) -->
         <section id="permissions" class="content-section">
             <div class="meedco-perm-page-header">
                 <div>
                     <h2 style="margin:0; display:flex; align-items:center; gap:8px;">
                         <span>🛡️</span>
-                        <span>إدارة الأدوار والصلاحيات (بنفس نظام وتنسيق التطبيق الأساسي)</span>
+                        <span>إدارة الصلاحيات الموحدة</span>
                     </h2>
-                    <small style="color:#64748b;">تحكم كامل وشجري في كل قسم وصفحة وبطاقة وزر وتقرير مرتبة حسب القائمة الجانبية والتطبيق الأساسي</small>
+                    <small style="color:#64748b;">نظام واحد متكامل لضبط الصلاحيات إجمالياً لجميع المستخدمين أو حسب الدور الوظيفي أو لمستخدم محدد، مع التحكم بكل قسم وصفحة وبطاقة وزر وتقرير</small>
                 </div>
                 <div id="perm-role-summary-bar" class="perm-role-summary-bar"></div>
             </div>
 
             <div class="card meedco-perm-card">
-                <div class="card-header meedco-perm-card-header">
-                    <div>
-                        <h4 style="margin:0;">🌳 شجرة صلاحيات الأدوار الوظيفية</h4>
-                        <small style="color:#64748b;">افتح أي قسم لإدارة صفحاته وبطاقاته وأزراره وتقاريره — كل تعديل يطبَّق تلقائياً على المستخدمين التابعين للدور</small>
-                    </div>
-                    <span class="meedco-perm-badge-lock">👑 مدير النظام: صلاحيات كاملة دائماً</span>
-                </div>
-                <div class="card-body">
+                <div class="card-body" style="padding: 16px;">
                     <div id="permissions-container"></div>
-                </div>
-            </div>
-
-            <div class="card meedco-perm-card" id="per-user-permissions-card" style="margin-top: 1.5rem; border-right: 4px solid #1e40af;">
-                <div class="card-header meedco-perm-card-header">
-                    <div>
-                        <h4 style="margin:0;">👤 تخصيص الصلاحيات لكل مستخدم (نفس شجرة التطبيق الأساسي)</h4>
-                        <small style="color:#64748b;">منح أو حظر أي قسم / بطاقة / زر / تقرير لمستخدم بعينه دون التأثير على باقي مستخدمي نفس الدور</small>
-                    </div>
-                    <span id="perm-user-role-badge" style="font-size:0.84rem; font-weight:700; background:#e0f2fe; color:#0369a1; padding:5px 14px; border-radius:20px;">-</span>
-                </div>
-                <div class="card-body">
-                    <div class="meedco-user-perm-toolbar">
-                        <div style="flex:1; min-width:240px;">
-                            <label for="perm-user-select" style="font-weight:700; display:block; margin-bottom:4px;">اختر المستخدم:</label>
-                            <select id="perm-user-select" class="form-control"></select>
-                        </div>
-                        <div style="flex:1; min-width:220px;">
-                            <label for="perm-user-search" style="font-weight:700; display:block; margin-bottom:4px;">بحث في صلاحيات المستخدم:</label>
-                            <input type="text" id="perm-user-search" class="form-control" placeholder="🔍 اكتب اسم قسم أو صفحة أو بطاقة أو زر أو تقرير...">
-                        </div>
-                        <button type="button" id="btn-perm-user-grant-all" class="btn primary" data-button-permission="perm_bulk_actions_btn" style="height:42px; padding:0 16px; background:#15803d;">✅ منح الكل</button>
-                        <button type="button" id="btn-perm-user-grant-new" class="btn secondary" data-button-permission="perm_bulk_actions_btn" style="height:42px; padding:0 16px; background:#0284c7; color:#fff; border:none;">🆕 منح البطاقات والأزرار الجديدة</button>
-                        <button type="button" id="btn-perm-user-reset" class="btn secondary" data-button-permission="perm_bulk_actions_btn" style="height:42px; padding:0 16px;">🔄 استعادة صلاحيات الدور</button>
-                        <button type="button" id="btn-perm-all-users-sync-roles" class="btn secondary" data-button-permission="perm_bulk_actions_btn" style="height:42px; padding:0 16px; background:#f59e0b; color:#fff; border:none;">🔁 تطبيق الأدوار على كل المستخدمين</button>
-                    </div>
-                    <div id="user-direct-permissions-container"></div>
                 </div>
             </div>
         </section>
