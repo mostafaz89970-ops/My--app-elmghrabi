@@ -127,8 +127,65 @@ def parse_report(file_path):
     except Exception as e:
         return {"success": False, "error": str(e)}
 
+
+def extract_cashiers_only(file_path):
+    """Fast scan of MEEDCO TotalSalesUserExcel returning only unique cashier names."""
+    if not os.path.exists(file_path):
+        return {"success": False, "error": "File not found", "cashiers": []}
+    try:
+        with zipfile.ZipFile(file_path) as z:
+            shared = []
+            if 'xl/sharedStrings.xml' in z.namelist():
+                tree = ET.fromstring(z.read('xl/sharedStrings.xml'))
+                ns = {'main': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+                for si in tree.findall('main:si', ns):
+                    texts = [t.text for t in si.findall('.//main:t', ns) if t.text]
+                    shared.append(''.join(texts))
+
+            sheet_name = 'xl/worksheets/sheet1.xml'
+            if sheet_name not in z.namelist():
+                sheets = [n for n in z.namelist() if n.startswith('xl/worksheets/sheet') and n.endswith('.xml')]
+                if not sheets:
+                    return {"success": True, "cashiers": []}
+                sheet_name = sorted(sheets)[0]
+
+            sheet_tree = ET.fromstring(z.read(sheet_name))
+            ns = {'main': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+            seen = set()
+            cashiers = []
+            for row in sheet_tree.findall('.//main:row', ns):
+                val_a = ''
+                val_b = ''
+                for c in row.findall('main:c', ns):
+                    ref = c.attrib.get('r', '')
+                    col = ''.join(ch for ch in ref if ch.isalpha())
+                    if col != 'A' and col != 'B':
+                        continue
+                    t = c.attrib.get('t', '')
+                    v = c.find('main:v', ns)
+                    val = v.text if v is not None else ''
+                    if t == 's' and val.isdigit():
+                        idx = int(val)
+                        val = shared[idx] if idx < len(shared) else val
+                    if col == 'A':
+                        val_a = val
+                    elif col == 'B':
+                        val_b = val
+                if val_a == 'اسم المستخدم':
+                    uname = ' '.join((val_b or '').split()).strip()
+                    if uname and uname not in seen:
+                        seen.add(uname)
+                        cashiers.append(uname)
+            return {"success": True, "cashiers": cashiers}
+    except Exception as e:
+        return {"success": False, "error": str(e), "cashiers": []}
+
+
 if __name__ == '__main__':
-    target = sys.argv[1] if len(sys.argv) > 1 else 'D:/منظومة العدادت 2025/test_meedco_report.xlsx'
-    res = parse_report(target)
+    args = sys.argv[1:]
+    cashiers_only = '--cashiers-only' in args
+    pos_args = [a for a in args if a != '--cashiers-only']
+    target = pos_args[0] if pos_args else 'D:/منظومة العدادت 2025/test_meedco_report.xlsx'
+    res = extract_cashiers_only(target) if cashiers_only else parse_report(target)
     sys.stdout.reconfigure(encoding='utf-8')
     print(json.dumps(res, ensure_ascii=False))

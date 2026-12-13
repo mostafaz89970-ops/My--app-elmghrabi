@@ -2610,30 +2610,39 @@ const populateUserDropdown = () => {
     // دالة تحديث قائمة المستخدمين وحصر كل مستخدم في قطاعه وإدارته وفرعه (المحليين + مستخدمي المنظومة الأساسية)
     const updateUsersDropdown = (sec, gen, sub) => {
         const curUser = usernameSelect.value;
-        // إذا لم يتم اختيار أي قطاع بعد، يتم تعطيل القائمة تماماً وعدم إظهار أي مستخدم
+        // إذا لم يتم اختيار أي قطاع أو لم تكتمل الإدارة العامة والفرعية، يتم تعطيل القائمة تماماً وعدم إظهار أي مستخدم لمنع الخلط
         if (!sec) {
             usernameSelect.disabled = true;
             usernameSelect.innerHTML = '<option value="" disabled selected>-- اختر القطاع والإدارة أولاً --</option>';
             return;
         }
+        const isAllSectors = (sec === 'all' || sec === 'الكل');
+        if (!isAllSectors && (!gen || !sub || (sub === 'all' && gen !== 'all'))) {
+            usernameSelect.disabled = true;
+            usernameSelect.innerHTML = '<option value="" disabled selected>-- اختر الإدارة العامة والفرعية أولاً --</option>';
+            return;
+        }
+        const normSec = normalizeArUserKey(sec);
+        const normGen = normalizeArUserKey(gen || '');
+        const normSub = normalizeArUserKey(sub || '');
         const localFiltered = allUsers.filter(u => {
             const uSec = (u.sector || '').trim();
             const uGen = (u.generalAdmin || '').trim();
             const uSub = (u.subAdmin || u.branch || '').trim();
-            if (sec === 'all' || sec === 'الكل') {
+            if (isAllSectors) {
                 if (uSec !== 'all' && uSec !== 'الكل' && uSec !== '')
                     return false;
             }
             else {
-                if (uSec !== sec)
+                if (!uSec || uSec === 'all' || uSec === 'الكل' || normalizeArUserKey(uSec) !== normSec)
                     return false;
             }
             if (gen && gen !== 'all' && gen !== '') {
-                if (uGen && uGen !== 'all' && uGen !== gen)
+                if (!uGen || uGen === 'all' || normalizeArUserKey(uGen) !== normGen)
                     return false;
             }
             if (sub && sub !== 'all' && sub !== '') {
-                if (uSub && uSub !== 'all' && uSub !== sub)
+                if (!uSub || uSub === 'all' || normalizeArUserKey(uSub) !== normSub)
                     return false;
             }
             return true;
@@ -2642,10 +2651,12 @@ const populateUserDropdown = () => {
         localFiltered.forEach(u => {
             mergedMap.set(normalizeArUserKey(u.fullName || u.username), u);
         });
-        if (sec !== 'all' && sec !== 'الكل') {
+        if (!isAllSectors && gen && sub) {
             syncedMeedcoLoginUsers.forEach(mu => {
+                if (mu.scopeSec !== sec || mu.scopeGen !== (gen || '') || mu.scopeSub !== (sub || ''))
+                    return;
                 const key = normalizeArUserKey(mu.fullName || mu.username);
-                if (!mergedMap.has(key)) {
+                if (key && !mergedMap.has(key)) {
                     mergedMap.set(key, mu);
                 }
             });
@@ -2680,10 +2691,10 @@ const populateUserDropdown = () => {
             usernameSelect.value = curUser;
         }
     };
-    const fetchMeedcoUsersForLoginScope = async (sec, gen, sub) => {
+    const fetchMeedcoUsersForLoginScope = async (sec, gen, sub, branchesOnly = false) => {
         const mySeq = ++loginUsersFetchSeq;
+        syncedMeedcoLoginUsers = [];
         if (!sec || sec === 'all' || sec === 'الكل') {
-            syncedMeedcoLoginUsers = [];
             return;
         }
         try {
@@ -2693,28 +2704,35 @@ const populateUserDropdown = () => {
                 qs.set('generalAdmin', gen);
             if (sub && sub !== 'all')
                 qs.set('subAdminName', sub);
+            if (branchesOnly || !sub)
+                qs.set('branchesOnly', 'true');
             const res = await fetch(`http://127.0.0.1:5002/api/meedco/users-by-scope?${qs.toString()}`).then(r => r.json()).catch(() => null);
             if (mySeq !== loginUsersFetchSeq)
                 return;
             if (res && res.success) {
                 if (Array.isArray(res.branchesInSector) && res.branchesInSector.length > 0) {
                     lastMeedcoBranchesBySector[sec] = res.branchesInSector;
-                    if (subAdminSelect && gen && gen !== 'all') {
+                    if (subAdminSelect && gen && gen !== 'all' && (!gen || gen === 'all' || gen.includes('هندسات'))) {
                         const prevSub = subAdminSelect.value;
-                        const existingVals = new Set(Array.from(subAdminSelect.options).map(o => o.value));
+                        const existingVals = new Set(Array.from(subAdminSelect.options).map(o => normalizeArUserKey(o.value)));
                         res.branchesInSector.forEach((b) => {
                             const bLabel = b.name.includes('هندسة') ? b.name : `هندسة ${b.name}`;
-                            if (!existingVals.has(bLabel) && !existingVals.has(b.name)) {
+                            if (!existingVals.has(normalizeArUserKey(bLabel)) && !existingVals.has(normalizeArUserKey(b.name))) {
                                 const opt = document.createElement('option');
                                 opt.value = bLabel;
                                 opt.textContent = bLabel;
                                 subAdminSelect.appendChild(opt);
-                                existingVals.add(bLabel);
+                                existingVals.add(normalizeArUserKey(bLabel));
                             }
                         });
                         if (prevSub)
                             subAdminSelect.value = prevSub;
                     }
+                }
+                if (branchesOnly || !sub)
+                    return;
+                if (sectorSelect.value !== sec || ((genAdminSelect === null || genAdminSelect === void 0 ? void 0 : genAdminSelect.value) || '') !== (gen || '') || ((subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value) || '') !== (sub || '')) {
+                    return;
                 }
                 const list = Array.isArray(res.data) ? res.data : [];
                 syncedMeedcoLoginUsers = list.map((u) => ({
@@ -2727,6 +2745,9 @@ const populateUserDropdown = () => {
                     generalAdmin: gen || 'all',
                     subAdmin: sub || 'all',
                     branch: sub || 'all',
+                    scopeSec: sec,
+                    scopeGen: gen || '',
+                    scopeSub: sub || '',
                     isMeedcoSynced: true,
                     meedcoSectorId: res.sectorId || '',
                     meedcoPublicAdminId: Array.isArray(res.publicAdminIds) ? (res.publicAdminIds[0] || '') : '',
@@ -2750,13 +2771,21 @@ const populateUserDropdown = () => {
                     subSet.add(sub);
             }
         });
-        const cachedMeedcoBranches = lastMeedcoBranchesBySector[sec] || [];
-        cachedMeedcoBranches.forEach((b) => {
-            const bLabel = b.name.includes('هندسة') ? b.name : `هندسة ${b.name}`;
-            if (!subSet.has(bLabel) && !subSet.has(b.name)) {
-                subSet.add(bLabel);
-            }
-        });
+        if (!gen || gen === 'all' || gen.includes('هندسات')) {
+            const cachedMeedcoBranches = lastMeedcoBranchesBySector[sec] || [];
+            cachedMeedcoBranches.forEach((b) => {
+                const bLabel = b.name.includes('هندسة') ? b.name : `هندسة ${b.name}`;
+                const normBLabel = normalizeArUserKey(bLabel);
+                const normBName = normalizeArUserKey(b.name);
+                const alreadyExists = Array.from(subSet).some(s => {
+                    const ns = normalizeArUserKey(s);
+                    return ns === normBLabel || ns === normBName;
+                });
+                if (!alreadyExists) {
+                    subSet.add(bLabel);
+                }
+            });
+        }
         const subList = Array.from(subSet);
         let html = '<option value="" disabled selected>-- اختر الإدارة الفرعية / الهندسة --</option>';
         if (sec === 'all' || gen === 'all') {
@@ -2839,13 +2868,15 @@ const populateUserDropdown = () => {
             passwordInput.value = '';
         if (affBoxEl)
             affBoxEl.style.display = 'none';
+        syncedMeedcoLoginUsers = [];
+        ++loginUsersFetchSeq;
         if (selSec) {
             updateGenAdmins(selSec);
-            updateUsersDropdown(selSec);
-            void fetchMeedcoUsersForLoginScope(selSec, genAdminSelect === null || genAdminSelect === void 0 ? void 0 : genAdminSelect.value, subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value);
+            updateUsersDropdown(selSec, genAdminSelect === null || genAdminSelect === void 0 ? void 0 : genAdminSelect.value, subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value);
+            const hasSub = !!(subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value);
+            void fetchMeedcoUsersForLoginScope(selSec, genAdminSelect === null || genAdminSelect === void 0 ? void 0 : genAdminSelect.value, subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value, !hasSub);
         }
         else {
-            syncedMeedcoLoginUsers = [];
             if (genAdminSelect) {
                 genAdminSelect.innerHTML = '<option value="" disabled selected>-- اختر الإدارة العامة --</option>';
                 genAdminSelect.disabled = true;
@@ -2866,10 +2897,13 @@ const populateUserDropdown = () => {
                 passwordInput.value = '';
             if (affBoxEl)
                 affBoxEl.style.display = 'none';
+            syncedMeedcoLoginUsers = [];
+            ++loginUsersFetchSeq;
             if (selGen) {
                 updateSubAdmins(selSec, selGen);
                 updateUsersDropdown(selSec, selGen, subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value);
-                void fetchMeedcoUsersForLoginScope(selSec, selGen, subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value);
+                const hasSub = !!(subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value);
+                void fetchMeedcoUsersForLoginScope(selSec, selGen, subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value, !hasSub);
             }
             else {
                 if (subAdminSelect) {
@@ -2890,8 +2924,12 @@ const populateUserDropdown = () => {
                 passwordInput.value = '';
             if (affBoxEl)
                 affBoxEl.style.display = 'none';
+            syncedMeedcoLoginUsers = [];
+            ++loginUsersFetchSeq;
             updateUsersDropdown(selSec, selGen, selSub);
-            void fetchMeedcoUsersForLoginScope(selSec, selGen, selSub);
+            if (selSub) {
+                void fetchMeedcoUsersForLoginScope(selSec, selGen, selSub, false);
+            }
         };
     }
     // حدث اختيار اسم المستخدم: تحديد القطاع والإدارة والهندسة تلقائياً
@@ -8831,22 +8869,44 @@ const loadSupplyPortfolioUsers = async (forceSync = false) => {
         const res = await fetch(url, {
             method: forceSync ? 'POST' : 'GET'
         }).then(r => r.json()).catch(() => null);
+        const normKeySet = new Set();
         if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
-            users = res.data;
+            res.data.forEach((u) => {
+                const name = String((u === null || u === void 0 ? void 0 : u.name) || '').trim().replace(/\s+/g, ' ');
+                const nk = normalizeArUserKey(name);
+                if (nk && !normKeySet.has(nk)) {
+                    normKeySet.add(nk);
+                    users.push(Object.assign(Object.assign({}, u), { name }));
+                }
+            });
         }
-        else {
-            users = [];
-            if ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.username)) {
-                users.push({ name: loggedInUser.fullName || loggedInUser.username, source: 'المستخدم الحالي' });
-            }
-            if (state.users && Array.isArray(state.users)) {
-                state.users.forEach((u) => {
-                    const name = (u.fullName || u.username || '').trim();
-                    if (name && !users.some(x => x.name === name)) {
-                        users.push({ name, source: 'مستخدمي النظام' });
-                    }
-                });
-            }
+        // دمج المستخدمين المحليين المطابقين للفرع النشط دون خلط فروع أخرى
+        const normActiveBr = normalizeArUserKey(activeBranch);
+        const matchesSupplyBranch = (uBrRaw) => {
+            if (!normActiveBr)
+                return true;
+            const uBr = normalizeArUserKey(uBrRaw || '');
+            if (!uBr || uBr === 'all')
+                return false;
+            return uBr === normActiveBr || uBr.includes(normActiveBr) || normActiveBr.includes(uBr);
+        };
+        const loggedName = String((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.username) || '').trim().replace(/\s+/g, ' ');
+        const loggedKey = normalizeArUserKey(loggedName);
+        const loggedBr = String((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.subAdmin) || (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.branch) || '').trim();
+        if (loggedKey && !normKeySet.has(loggedKey) && (!normActiveBr || !loggedBr || loggedBr === 'all' || matchesSupplyBranch(loggedBr))) {
+            normKeySet.add(loggedKey);
+            users.push({ name: loggedName, source: 'المستخدم الحالي' });
+        }
+        if (state.users && Array.isArray(state.users)) {
+            state.users.forEach((u) => {
+                const name = String(u.fullName || u.username || '').trim().replace(/\s+/g, ' ');
+                const nk = normalizeArUserKey(name);
+                const uBr = String(u.subAdmin || u.branch || '').trim();
+                if (nk && !normKeySet.has(nk) && matchesSupplyBranch(uBr)) {
+                    normKeySet.add(nk);
+                    users.push({ name, source: 'مستخدمي النظام المحلي' });
+                }
+            });
         }
         supplyPortfolioUsersList = users;
         const meedcoUsers = users.filter(u => u.source && (u.source.includes('المنظومة الموحدة') || u.source.includes('المستخدم الحالي') || u.source.includes('MEEDCO')));

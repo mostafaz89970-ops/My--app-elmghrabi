@@ -11,7 +11,10 @@ const zlib = require('zlib');
 const nativeEngine = require('./nativeCardEngine');
 
 const _meedcoScopeUsersMem = new Map();
-const MEEDCO_USERS_SCOPE_TTL_MS = 15 * 60 * 1000;
+const _meedcoCentralUsersMem = new Map();
+const MEEDCO_USERS_SCOPE_TTL_MS = 60 * 60 * 1000;
+const MEEDCO_CENTRAL_USERS_TTL_MS = 6 * 60 * 60 * 1000;
+const MEEDCO_USERS_CACHE_VERSION = 3;
 
 function normalizeMeedcoOrgText(str = '') {
     return String(str || '')
@@ -58,6 +61,15 @@ function readMeedcoHierarchyCache() {
     return null;
 }
 
+function findExactOrSubsetOrgMatches(items = [], query = '') {
+    const qTokens = getOrgTokens(query);
+    if (qTokens.length === 0) return [];
+    const qExact = qTokens.join(' ');
+    const exactMatches = items.filter(item => getOrgTokens(item.name).join(' ') === qExact);
+    if (exactMatches.length > 0) return exactMatches;
+    return items.filter(item => orgNamesMatch(item.name, query));
+}
+
 function resolveMeedcoHierarchyScope(params = {}) {
     const hc = readMeedcoHierarchyCache();
     const sectors = Array.isArray(hc?.sectors) ? hc.sectors : [];
@@ -66,7 +78,7 @@ function resolveMeedcoHierarchyScope(params = {}) {
 
     let sectorId = params.sectorId || '';
     if (!sectorId && params.sectorName && params.sectorName !== 'all' && params.sectorName !== 'الكل') {
-        const matchedSec = sectors.find(s => orgNamesMatch(s.name, params.sectorName));
+        const matchedSec = findExactOrSubsetOrgMatches(sectors, params.sectorName)[0];
         if (matchedSec) sectorId = matchedSec.id;
     }
 
@@ -80,7 +92,7 @@ function resolveMeedcoHierarchyScope(params = {}) {
     const genQuery = params.generalAdmin && params.generalAdmin !== 'all' ? params.generalAdmin : '';
 
     if (subAdminIds.length === 0 && branchQuery) {
-        const matchedSubs = sectorSubs.filter(s => orgNamesMatch(s.name, branchQuery));
+        const matchedSubs = findExactOrSubsetOrgMatches(sectorSubs, branchQuery);
         if (matchedSubs.length > 0) {
             subAdminIds = matchedSubs.map(s => s.id);
             if (publicAdminIds.length === 0) {
@@ -91,7 +103,7 @@ function resolveMeedcoHierarchyScope(params = {}) {
 
     if (publicAdminIds.length === 0 && (branchQuery || genQuery)) {
         const q = branchQuery || genQuery;
-        const matchedPubs = sectorPubs.filter(p => orgNamesMatch(p.name, q));
+        const matchedPubs = findExactOrSubsetOrgMatches(sectorPubs, q);
         if (matchedPubs.length > 0) {
             publicAdminIds = matchedPubs.map(p => p.id);
         }
@@ -114,6 +126,74 @@ function resolveMeedcoHierarchyScope(params = {}) {
     };
 }
 
+async function getCentralSharedUserIdsForSector(sectorId, forceSync = false) {
+    if (!sectorId) return new Set();
+    const reportsCacheDir = path.join(__dirname, 'reports_cache');
+    const centralCacheFile = path.join(reportsCacheDir, `meedco_central_users_v3_${sectorId.replace(/[^a-zA-Z0-9_-]/g, '')}.json`);
+
+    if (!forceSync) {
+        const mem = _meedcoCentralUsersMem.get(sectorId);
+        if (mem && (Date.now() - mem.ts) <= MEEDCO_CENTRAL_USERS_TTL_MS) {
+            return mem.ids;
+        }
+        if (fs.existsSync(centralCacheFile)) {
+            try {
+                const disk = JSON.parse(fs.readFileSync(centralCacheFile, 'utf8'));
+                if (disk && Array.isArray(disk.ids) && (Date.now() - (disk.ts || 0)) <= MEEDCO_CENTRAL_USERS_TTL_MS) {
+                    const idSet = new Set(disk.ids);
+                    _meedcoCentralUsersMem.set(sectorId, { ts: disk.ts, ids: idSet });
+                    return idSet;
+                }
+            } catch (_) {}
+        }
+    }
+
+    const hc = readMeedcoHierarchyCache();
+    const probeSubs = Object.values(hc?.subAdminById || {})
+        .filter(s => s.sectorId === sectorId && !String(s.name || '').includes('المتابعه التجاريه'));
+    if (probeSubs.length < 2) return new Set();
+
+    const unifiedClient = require('./unifiedCardClient');
+    const counts = new Map();
+    await Promise.all(probeSubs.map(async (sb) => {
+        try {
+            const resp = await unifiedClient.apiMeedcoReportRequest('/Users/GetUsersListWithFilterDropDown', 'POST', {
+                pageSize: 9999,
+                pageNumber: 1,
+                searchCriteria: '',
+                filter: {
+                    searchCriteria: '',
+                    sectorIds: [sectorId],
+                    publicAdministrationIds: sb.publicAdminId ? [sb.publicAdminId] : [],
+                    subAdministrationIds: [sb.id]
+                }
+            }, { timeoutMs: 12000 });
+            const arr = Array.isArray(resp?.data) ? resp.data : (resp?.data?.data || []);
+            const seenInBranch = new Set();
+            arr.forEach(u => {
+                if (u?.id && !seenInBranch.has(u.id)) {
+                    seenInBranch.add(u.id);
+                    counts.set(u.id, (counts.get(u.id) || 0) + 1);
+                }
+            });
+        } catch (_) {}
+    }));
+
+    const sharedIds = new Set();
+    for (const [id, c] of counts.entries()) {
+        if (c >= 2) sharedIds.add(id);
+    }
+
+    const ts = Date.now();
+    _meedcoCentralUsersMem.set(sectorId, { ts, ids: sharedIds });
+    try {
+        if (!fs.existsSync(reportsCacheDir)) fs.mkdirSync(reportsCacheDir, { recursive: true });
+        fs.writeFileSync(centralCacheFile, JSON.stringify({ sectorId, ts, ids: Array.from(sharedIds) }, null, 2), 'utf8');
+    } catch (_) {}
+
+    return sharedIds;
+}
+
 async function fetchMeedcoUsersForScope({ sectorIds = [], publicAdminIds = [], subAdminIds = [], forceSync = false, cacheToMain = false } = {}) {
     const sIds = (sectorIds || []).filter(Boolean);
     const pIds = (publicAdminIds || []).filter(Boolean);
@@ -123,7 +203,7 @@ async function fetchMeedcoUsersForScope({ sectorIds = [], publicAdminIds = [], s
     if (!fs.existsSync(reportsCacheDir)) {
         try { fs.mkdirSync(reportsCacheDir, { recursive: true }); } catch (_) {}
     }
-    const scopeCacheFile = path.join(reportsCacheDir, `meedco_users_scope_${Buffer.from(scopeKey).toString('base64url').slice(0, 64)}.json`);
+    const scopeCacheFile = path.join(reportsCacheDir, `meedco_users_scope_v3_${Buffer.from(scopeKey).toString('base64url').slice(0, 64)}.json`);
 
     if (!forceSync) {
         const mem = _meedcoScopeUsersMem.get(scopeKey);
@@ -133,7 +213,7 @@ async function fetchMeedcoUsersForScope({ sectorIds = [], publicAdminIds = [], s
         if (fs.existsSync(scopeCacheFile)) {
             try {
                 const disk = JSON.parse(fs.readFileSync(scopeCacheFile, 'utf8'));
-                if (disk && Array.isArray(disk.users) && (Date.now() - (disk.ts || 0)) <= MEEDCO_USERS_SCOPE_TTL_MS) {
+                if (disk && disk.cacheVersion === MEEDCO_USERS_CACHE_VERSION && Array.isArray(disk.users) && (Date.now() - (disk.ts || 0)) <= MEEDCO_USERS_SCOPE_TTL_MS) {
                     _meedcoScopeUsersMem.set(scopeKey, { ts: disk.ts, users: disk.users });
                     return { scopeKey, users: disk.users, fromCache: true };
                 }
@@ -142,6 +222,7 @@ async function fetchMeedcoUsersForScope({ sectorIds = [], publicAdminIds = [], s
     }
 
     const unifiedClient = require('./unifiedCardClient');
+    const reportSync = require('./reportSyncService');
     const payload = {
         pageSize: 9999,
         pageNumber: 1,
@@ -154,36 +235,76 @@ async function fetchMeedcoUsersForScope({ sectorIds = [], publicAdminIds = [], s
         }
     };
 
-    let liveUsers = [];
-    try {
-        const apiResp = await unifiedClient.apiMeedcoReportRequest('/Users/GetUsersListWithFilterDropDown', 'POST', payload, { timeoutMs: 12000 });
-        const parsed = apiResp?.data;
-        liveUsers = Array.isArray(parsed) ? parsed : (parsed?.data || []);
-    } catch (_) {
-        liveUsers = [];
-    }
+    const isSpecificBranch = bIds.length > 0 && sIds.length > 0;
+    const [liveUsers, centralIds, activeCashiers] = await Promise.all([
+        unifiedClient.apiMeedcoReportRequest('/Users/GetUsersListWithFilterDropDown', 'POST', payload, { timeoutMs: 12000 })
+            .then(apiResp => {
+                const parsed = apiResp?.data;
+                return Array.isArray(parsed) ? parsed : (parsed?.data || []);
+            })
+            .catch(() => []),
+        isSpecificBranch ? getCentralSharedUserIdsForSector(sIds[0], forceSync).catch(() => new Set()) : Promise.resolve(new Set()),
+        (sIds.length > 0 || pIds.length > 0 || bIds.length > 0)
+            ? reportSync.fetchActiveMeedcoCashiersForScope({ sectorIds: sIds, publicAdminIds: pIds, subAdminIds: bIds, daysBack: 5 }).catch(() => [])
+            : Promise.resolve([])
+    ]);
 
-    const cleanUsers = Array.from(new Map(
-        (liveUsers || [])
-            .map(u => ({
-                id: u.id,
-                name: String(u.name || '').trim().replace(/\s+/g, ' '),
-                source: 'MEEDCO'
-            }))
-            .filter(u => u.name)
-            .map(u => [u.name, u])
-    ).values()).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    const activeCashierNormSet = new Set((activeCashiers || []).map(n => normalizeMeedcoOrgText(n)).filter(Boolean));
+    const branchCodeMatch = (() => {
+        if (!isSpecificBranch) return '';
+        const hc = readMeedcoHierarchyCache();
+        const rawName = hc?.subAdminById?.[bIds[0]]?.name || '';
+        const m = String(rawName).match(/^(\d+)\s*-->/);
+        return m ? m[1] : '';
+    })();
+
+    const mergedByNorm = new Map();
+    const addCleanUser = (u) => {
+        const cleanName = String(u?.name || '').trim().replace(/\s+/g, ' ');
+        const normKey = normalizeMeedcoOrgText(cleanName);
+        if (!normKey) return;
+        const existing = mergedByNorm.get(normKey);
+        if (!existing || (u.id && !String(u.id).startsWith('sales-') && (!existing.id || String(existing.id).startsWith('sales-')))) {
+            mergedByNorm.set(normKey, {
+                id: u.id || ('sales-' + cleanName),
+                name: cleanName,
+                source: u.source || 'MEEDCO'
+            });
+        }
+    };
+
+    // 1. المحصلون الفعليون بالفرع من تقرير المبيعات (مضمون انتماؤهم للفرع بنسبة 100%)
+    (activeCashiers || []).forEach(cName => {
+        addCleanUser({ id: 'sales-' + cName, name: cName, source: 'MEEDCO' });
+    });
+
+    // 2. مستخدمو القائمة المنسدلة للفرع مع استبعاد المستخدمين المركزيين المشتركين بين عدة فروع
+    (liveUsers || []).forEach(u => {
+        const cleanName = String(u?.name || '').trim().replace(/\s+/g, ' ');
+        const normKey = normalizeMeedcoOrgText(cleanName);
+        if (!normKey) return;
+        const isActiveInBranch = activeCashierNormSet.has(normKey);
+        if (isSpecificBranch && !isActiveInBranch) {
+            if (u?.id && centralIds.has(u.id)) return;
+            if (/(مركزيه|مركزية|المعمل المركزي|الديوان العام|رئيس القطاع|قطاع التفتيش|قطاع النظم)/.test(normKey)) return;
+            const explicitCodes = cleanName.match(/\b5\d{2}\b/g);
+            if (explicitCodes && branchCodeMatch && !explicitCodes.includes(branchCodeMatch)) return;
+        }
+        addCleanUser({ id: u.id, name: cleanName, source: 'MEEDCO' });
+    });
+
+    const cleanUsers = Array.from(mergedByNorm.values()).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 
     if (cleanUsers.length > 0) {
         const ts = Date.now();
         _meedcoScopeUsersMem.set(scopeKey, { ts, users: cleanUsers });
         try {
-            fs.writeFileSync(scopeCacheFile, JSON.stringify({ scopeKey, ts, users: cleanUsers }, null, 2), 'utf8');
+            fs.writeFileSync(scopeCacheFile, JSON.stringify({ cacheVersion: MEEDCO_USERS_CACHE_VERSION, scopeKey, ts, users: cleanUsers }, null, 2), 'utf8');
         } catch (_) {}
         if (cacheToMain) {
             try {
                 fs.writeFileSync(path.join(__dirname, 'meedco_users_cache.json'), JSON.stringify(cleanUsers, null, 2), 'utf8');
-                fs.writeFileSync(path.join(__dirname, 'meedco_users_cache_meta.json'), JSON.stringify({ scopeKey, updatedAt: new Date(ts).toISOString() }, null, 2), 'utf8');
+                fs.writeFileSync(path.join(__dirname, 'meedco_users_cache_meta.json'), JSON.stringify({ cacheVersion: MEEDCO_USERS_CACHE_VERSION, scopeKey, updatedAt: new Date(ts).toISOString() }, null, 2), 'utf8');
             } catch (_) {}
         }
         return { scopeKey, users: cleanUsers, fromCache: false };
@@ -192,7 +313,7 @@ async function fetchMeedcoUsersForScope({ sectorIds = [], publicAdminIds = [], s
     if (fs.existsSync(scopeCacheFile)) {
         try {
             const disk = JSON.parse(fs.readFileSync(scopeCacheFile, 'utf8'));
-            if (disk && Array.isArray(disk.users)) {
+            if (disk && disk.cacheVersion === MEEDCO_USERS_CACHE_VERSION && Array.isArray(disk.users)) {
                 return { scopeKey, users: disk.users, fromCache: true };
             }
         } catch (_) {}
@@ -2020,6 +2141,7 @@ function startInternalServer(port = 5002) {
                     const pubIdParam = url.searchParams.get('publicAdminId') || '';
                     const subIdParam = url.searchParams.get('subAdminId') || '';
                     const forceSync = url.searchParams.get('forceSync') === 'true';
+                    const branchesOnly = url.searchParams.get('branchesOnly') === 'true';
 
                     const resolved = resolveMeedcoHierarchyScope({
                         sectorId: sectorIdParam,
@@ -2043,8 +2165,9 @@ function startInternalServer(port = 5002) {
                         if (bIds.length === 0 && cfgSub) bIds = [cfgSub];
                     }
 
-                    const scopeResult = (sectorName === 'all' && !subAdminName && !sectorIdParam)
-                        ? { scopeKey: 'all', users: [], fromCache: true }
+                    const hasExplicitBranch = bIds.length > 0 || pIds.length > 0 || (subAdminName && subAdminName !== 'all');
+                    const scopeResult = (branchesOnly || (sectorName === 'all' && !subAdminName && !sectorIdParam) || (sectorName && !hasExplicitBranch && !subIdParam))
+                        ? { scopeKey: 'branches-only', users: [], fromCache: true }
                         : await fetchMeedcoUsersForScope({
                             sectorIds: sIds,
                             publicAdminIds: pIds,
@@ -2735,15 +2858,22 @@ function startInternalServer(port = 5002) {
                 const targetSubIds = (resolvedScope.subAdminIds && resolvedScope.subAdminIds.length > 0) ? resolvedScope.subAdminIds : (cfgSubId ? [cfgSubId] : []);
                 const targetScopeKey = `${targetSectorIds.join(',') || 'all'}__${targetPubIds.join(',') || 'all'}__${targetSubIds.join(',') || 'all'}`;
 
+                const isDefaultActiveCfgScope = (!reqBranchName && !reqSectorName)
+                    || (targetSectorIds[0] === cfg.sectorId && (!targetSubIds.length || targetSubIds.includes(cfgSubId)));
+
                 const buildCombinedUsersList = (meedcoUsersList = []) => {
                     const usersMap = new Map();
-
-                    // 1. مستخدمو المنظومة الموحدة للفرع/القطاع النشط
-                    (meedcoUsersList || []).forEach(u => {
-                        const name = (u.name || '').trim().replace(/\s+/g, ' ');
-                        if (name && !usersMap.has(name)) {
-                            usersMap.set(name, { id: u.id, name, source: 'المنظومة الموحدة' });
+                    const upsertUser = (rawName, userObj) => {
+                        const name = String(rawName || '').trim().replace(/\s+/g, ' ');
+                        const normKey = normalizeMeedcoOrgText(name);
+                        if (normKey && !usersMap.has(normKey)) {
+                            usersMap.set(normKey, { ...userObj, name });
                         }
+                    };
+
+                    // 1. مستخدمو المنظومة الموحدة ومحصلو تقارير المبيعات للفرع/القطاع النشط
+                    (meedcoUsersList || []).forEach(u => {
+                        upsertUser(u.name, { id: u.id, source: 'المنظومة الموحدة' });
                     });
 
                     // 2. مستخدم جلسة المنظومة الحالي (إن طابق النطاق أو لم تُحدد إدارة مخصصة)
@@ -2752,57 +2882,77 @@ function startInternalServer(port = 5002) {
                             const diskCfg = JSON.parse(fs.readFileSync(meedcoCfgPath, 'utf8'));
                             const activeUser = (diskCfg.username || diskCfg.userName || '').trim();
                             const sameBranch = !reqBranchName || orgNamesMatch(diskCfg.subAdminName || diskCfg.rechargeCenterName || '', reqBranchName);
-                            if (activeUser && sameBranch && !usersMap.has(activeUser)) {
-                                usersMap.set(activeUser, { id: 'meedco-active', name: activeUser, source: 'المستخدم الحالي (المنظومة الموحدة)' });
+                            if (activeUser && sameBranch) {
+                                upsertUser(activeUser, { id: 'meedco-active', source: 'المستخدم الحالي (المنظومة الموحدة)' });
                             }
                         }
                     } catch (e) {}
 
-                    // 3. مستخدمو النظام المحلي المطابقون للفرع والقطاع النشط
+                    // 3. مستخدمو النظام المحلي المطابقون للفرع والقطاع النشط دون خلط فروع أخرى
                     try {
                         if (fs.existsSync(initialDataPath)) {
                             const init = JSON.parse(fs.readFileSync(initialDataPath, 'utf8'));
                             (init.users || []).forEach(u => {
                                 const name = (u.fullName || u.username || '').trim();
                                 const uBr = (u.subAdmin || u.branch || '').trim();
-                                const matchesBr = !reqBranchName || !uBr || uBr === 'all' || orgNamesMatch(uBr, reqBranchName);
-                                if (name && matchesBr && !usersMap.has(name)) {
-                                    usersMap.set(name, { id: 'local-' + (u.id || u.username), name, source: 'مستخدمي النظام المحلي' });
+                                const matchesBr = !reqBranchName || (uBr && uBr !== 'all' && orgNamesMatch(uBr, reqBranchName));
+                                if (name && matchesBr) {
+                                    upsertUser(name, { id: 'local-' + (u.id || u.username), source: 'مستخدمي النظام المحلي' });
                                 }
                             });
                         }
                     } catch (e) {}
 
-                    // 4. المحصلين المحفوظين في الحافظات السابقة لنفس الفرع
+                    // 4. المحصلون المحفوظون في الحافظات السابقة لنفس الفرع
                     try {
                         const storePath = path.join(__dirname, 'supply_portfolios_store.json');
                         if (fs.existsSync(storePath)) {
                             const ports = JSON.parse(fs.readFileSync(storePath, 'utf8')) || [];
                             ports.forEach(p => {
                                 const name = (p.userName || '').trim();
-                                const matchesBr = !reqBranchName || !p.branch || orgNamesMatch(p.branch, reqBranchName);
-                                if (name && matchesBr && !usersMap.has(name)) {
-                                    usersMap.set(name, { id: 'sp-' + name, name, source: 'سجل الحافظات' });
+                                const matchesBr = !reqBranchName || (p.branch && p.branch !== 'all' && orgNamesMatch(p.branch, reqBranchName));
+                                if (name && matchesBr) {
+                                    upsertUser(name, { id: 'sp-' + name, source: 'سجل الحافظات' });
                                 }
                             });
                         }
                     } catch (e) {}
 
+                    // 5. محصلو تقارير المنظومة والمعصرة المحفوظون بالكاش للفرع النشط
+                    if (isDefaultActiveCfgScope) {
+                        try {
+                            const cacheDir = path.join(__dirname, 'reports_cache');
+                            if (fs.existsSync(cacheDir)) {
+                                const recentFiles = fs.readdirSync(cacheDir)
+                                    .filter(f => /^(meedco|maasara)_\d{4}-\d{2}-\d{2}.*\.json$/.test(f))
+                                    .map(f => ({ f, m: fs.statSync(path.join(cacheDir, f)).mtimeMs }))
+                                    .sort((a, b) => b.m - a.m)
+                                    .slice(0, 5);
+                                recentFiles.forEach(({ f }) => {
+                                    try {
+                                        const data = JSON.parse(fs.readFileSync(path.join(cacheDir, f), 'utf8'));
+                                        (data?.users || []).forEach(u => {
+                                            if (u?.userName) upsertUser(u.userName, { id: 'rep-' + u.userName, source: 'المنظومة الموحدة' });
+                                        });
+                                    } catch (_) {}
+                                });
+                            }
+                        } catch (_) {}
+                    }
+
                     return Array.from(usersMap.values());
                 };
 
                 try {
-                    const isDefaultActiveCfgScope = (!reqBranchName && !reqSectorName)
-                        || (targetSectorIds[0] === cfg.sectorId && (!targetSubIds.length || targetSubIds.includes(cfgSubId)));
-                    let cachedMainScope = '';
+                    let cachedMainMeta = null;
                     try {
                         if (fs.existsSync(metaPath)) {
-                            cachedMainScope = JSON.parse(fs.readFileSync(metaPath, 'utf8'))?.scopeKey || '';
+                            cachedMainMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
                         }
                     } catch (_) {}
 
                     let syncedUsers = [];
-                    if (!forceSync && isDefaultActiveCfgScope && cachedMainScope === targetScopeKey && fs.existsSync(cachePath)) {
+                    if (!forceSync && isDefaultActiveCfgScope && cachedMainMeta?.cacheVersion === MEEDCO_USERS_CACHE_VERSION && cachedMainMeta?.scopeKey === targetScopeKey && fs.existsSync(cachePath)) {
                         try {
                             syncedUsers = JSON.parse(fs.readFileSync(cachePath, 'utf8')) || [];
                         } catch (_) { syncedUsers = []; }

@@ -123,6 +123,128 @@ function matchesPaymentDate(paymentTimeStr, targetYmd) {
     return matchesPaymentDateRange(paymentTimeStr, targetYmd, targetYmd);
 }
 
+function buildMeedcoTotalSalesPayload(fromDate, toDate, { sectorIds = [], publicAdminIds = [], subAdminIds = [] } = {}) {
+    return JSON.stringify({
+        fromDate,
+        toDate,
+        CustomerTypeIds: null,
+        ProvinceIds: null,
+        sectorIds: (sectorIds || []).filter(Boolean),
+        publicAdminIds: (publicAdminIds || []).filter(Boolean),
+        subAdminIds: (subAdminIds || []).filter(Boolean),
+        commercialSectorIds: null,
+        purposesOfUseIds: null,
+        regionIds: null,
+        engineerCode: "",
+        accountRefrence: "",
+        SubscriptionTypesIds: null,
+        activityIds: null,
+        placeDescriptionIds: null,
+        meterCompanyIds: null,
+        meterIds: null,
+        customerNumber: "",
+        meterNumber: "",
+        customerName: "",
+        reChargeCenters: null,
+        reportType: 1,
+        paymentType: null,
+        userId: null,
+        sectorIdsOnCharge: null,
+        publicAdminIdsOnCharge: null
+    });
+}
+
+async function downloadMeedcoTotalSalesExcel(payloadJson, timeoutMs = 60000) {
+    const unifiedClient = require('./unifiedCardClient');
+    const fetchReport = (authToken) => new Promise((resolve, reject) => {
+        const req = https.request({
+            hostname: 'report-api-prod.meedco.cyuni.net',
+            port: 443,
+            path: '/ChargingReports/TotalSalesUserExcel',
+            method: 'POST',
+            headers: {
+                'Authorization': 'Bearer ' + authToken,
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(payloadJson),
+                'Origin': 'https://report-prod.meedco.cyuni.net',
+                'Referer': 'https://report-prod.meedco.cyuni.net/',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+            },
+            rejectUnauthorized: false
+        }, (res) => {
+            if (res.statusCode !== 200) {
+                let errBody = '';
+                res.on('data', d => errBody += d);
+                res.on('end', () => {
+                    const error = new Error(`MEEDCO HTTP ${res.statusCode}: ${errBody}`);
+                    error.statusCode = res.statusCode;
+                    reject(error);
+                });
+                return;
+            }
+            const chunks = [];
+            res.on('data', c => chunks.push(c));
+            res.on('end', () => resolve(Buffer.concat(chunks)));
+        });
+        req.on('error', reject);
+        req.setTimeout(timeoutMs, () => {
+            req.destroy();
+            reject(new Error('انتهت مهلة الاتصال بسيرفر التقارير'));
+        });
+        req.write(payloadJson);
+        req.end();
+    });
+
+    let token = await unifiedClient.getReportApiToken(false);
+    try {
+        return await fetchReport(token);
+    } catch (err) {
+        if (err.statusCode !== 401) throw err;
+        console.warn('[ReportSync] MEEDCO Report API rejected the token; refreshing isolated report token.');
+        token = await unifiedClient.getReportApiToken(true);
+        return await fetchReport(token);
+    }
+}
+
+/**
+ * جلب أسماء المحصلين الفعليين من تقرير المبيعات لفرع محدد خلال آخر N يوم
+ */
+async function fetchActiveMeedcoCashiersForScope({ sectorIds = [], publicAdminIds = [], subAdminIds = [], daysBack = 14 } = {}) {
+    const sIds = (sectorIds || []).filter(Boolean);
+    const pIds = (publicAdminIds || []).filter(Boolean);
+    const bIds = (subAdminIds || []).filter(Boolean);
+    if (sIds.length === 0 && pIds.length === 0 && bIds.length === 0) return [];
+
+    const endStr = getLocalYmd();
+    const startStr = shiftYmd(endStr, -Math.max(1, Number(daysBack) || 14));
+    const fromDate = `${shiftYmd(startStr, -1)}T21:00:00.000Z`;
+    const toDate = `${endStr}T23:59:59.999Z`;
+    const payload = buildMeedcoTotalSalesPayload(fromDate, toDate, {
+        sectorIds: sIds,
+        publicAdminIds: pIds,
+        subAdminIds: bIds
+    });
+
+    const excelBuffer = await downloadMeedcoTotalSalesExcel(payload, 45000);
+    const tempExcelPath = path.join(CACHE_DIR, `temp_cashiers_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.xlsx`);
+    fs.writeFileSync(tempExcelPath, excelBuffer);
+
+    const scriptPath = path.join(__dirname, 'parse_meedco_excel.py');
+    const parsed = await new Promise((resolve, reject) => {
+        execFile('python', [scriptPath, '--cashiers-only', tempExcelPath], { maxBuffer: 1024 * 1024 * 20, encoding: 'utf8' }, (err, stdout, stderr) => {
+            try { fs.unlinkSync(tempExcelPath); } catch (_) {}
+            if (err) return reject(new Error('Python cashiers parse error: ' + (stderr || err.message)));
+            try {
+                resolve(JSON.parse(stdout));
+            } catch (e) {
+                reject(new Error('Failed to parse cashiers JSON output: ' + e.message));
+            }
+        });
+    });
+
+    return (parsed && parsed.success && Array.isArray(parsed.cashiers)) ? parsed.cashiers : [];
+}
+
 /**
  * جلب تقرير مبيعات وشحنات المنظومة الموحدة لليوم المحدد
  */
@@ -138,7 +260,6 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null, options = {}) {
 
     return withSourceSyncCache('meedco', cacheKey, cacheFile, options, async () => {
     try {
-        let token = await unifiedClient.getReportApiToken(false);
         const cfg = unifiedClient.getMeedcoConfig() || {};
         const pubId = cfg.publicAdministrationId ?? cfg.publicAdminId ?? null;
         const subId = cfg.subAdministrationId ?? cfg.subAdminId ?? null;
@@ -147,85 +268,14 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null, options = {}) {
         const fromDate = `${prevDateStr}T21:00:00.000Z`;
         const toDate = `${endStr}T23:59:59.999Z`;
 
-        const buildPayload = (fDate, tDate) => JSON.stringify({
-            fromDate: fDate,
-            toDate: tDate,
-            CustomerTypeIds: null,
-            ProvinceIds: null,
+        const buildPayload = (fDate, tDate) => buildMeedcoTotalSalesPayload(fDate, tDate, {
             sectorIds: cfg.sectorId ? [cfg.sectorId] : [],
             publicAdminIds: pubId ? [pubId] : [],
-            subAdminIds: subId ? [subId] : [],
-            commercialSectorIds: null,
-            purposesOfUseIds: null,
-            regionIds: null,
-            engineerCode: "",
-            accountRefrence: "",
-            SubscriptionTypesIds: null,
-            activityIds: null,
-            placeDescriptionIds: null,
-            meterCompanyIds: null,
-            meterIds: null,
-            customerNumber: "",
-            meterNumber: "",
-            customerName: "",
-            reChargeCenters: null,
-            reportType: 1, // Total
-            paymentType: null,
-            userId: null,
-            sectorIdsOnCharge: null,
-            publicAdminIdsOnCharge: null
+            subAdminIds: subId ? [subId] : []
         });
 
         const initialPayload = buildPayload(fromDate, toDate);
-
-        const fetchReport = (authToken, customPayload = initialPayload) => new Promise((resolve, reject) => {
-            const req = https.request({
-                hostname: 'report-api-prod.meedco.cyuni.net',
-                port: 443,
-                path: '/ChargingReports/TotalSalesUserExcel',
-                method: 'POST',
-                headers: {
-                    'Authorization': 'Bearer ' + authToken,
-                    'Content-Type': 'application/json',
-                    'Content-Length': Buffer.byteLength(customPayload),
-                    'Origin': 'https://report-prod.meedco.cyuni.net',
-                    'Referer': 'https://report-prod.meedco.cyuni.net/',
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
-                },
-                rejectUnauthorized: false
-            }, (res) => {
-                if (res.statusCode !== 200) {
-                    let errBody = '';
-                    res.on('data', d => errBody += d);
-                    res.on('end', () => {
-                        const error = new Error(`MEEDCO HTTP ${res.statusCode}: ${errBody}`);
-                        error.statusCode = res.statusCode;
-                        reject(error);
-                    });
-                    return;
-                }
-                const chunks = [];
-                res.on('data', c => chunks.push(c));
-                res.on('end', () => resolve(Buffer.concat(chunks)));
-            });
-            req.on('error', reject);
-            req.setTimeout(60000, () => {
-                req.destroy();
-                reject(new Error('انتهت مهلة الاتصال بسيرفر التقارير'));
-            });
-            req.write(customPayload);
-            req.end();
-        });
-
-        let excelBuffer;
-        try {
-            excelBuffer = await fetchReport(token);
-        } catch (err) {
-            if (err.statusCode !== 401) throw err;
-            console.warn(`[ReportSync] MEEDCO Report API rejected the token for ${cacheKey}; refreshing isolated report token.`);
-            token = await unifiedClient.getReportApiToken(true);
-            excelBuffer = await fetchReport(token);
-        }
+        const excelBuffer = await downloadMeedcoTotalSalesExcel(initialPayload, 60000);
 
         const tempExcelPath = path.join(CACHE_DIR, `temp_meedco_${cacheKey}_${Date.now()}.xlsx`);
         fs.writeFileSync(tempExcelPath, excelBuffer);
@@ -1105,6 +1155,7 @@ async function getComprehensiveDailyReport(fromDateStr, toDateStr, branchFilter)
 
 module.exports = {
     fetchMeedcoDailySales,
+    fetchActiveMeedcoCashiersForScope,
     fetchMaasaraDailySales,
     fetchIskraDailySales,
     getUserDailyPrograms,
