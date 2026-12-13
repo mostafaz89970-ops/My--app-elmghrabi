@@ -5714,6 +5714,17 @@ const renderFilteredMeterTable = (tableElementId, filters, columns, dataOverride
         tbody.appendChild(row);
     });
 };
+const debounceUiInput = (fn, delayMs = 110) => {
+    let timer = null;
+    return ((...args) => {
+        if (timer)
+            clearTimeout(timer);
+        timer = setTimeout(() => {
+            timer = null;
+            fn(...args);
+        }, delayMs);
+    });
+};
 const filterTableByMultipleCriteria = (tableId) => {
     const table = document.getElementById(tableId);
     if (!table)
@@ -5722,32 +5733,41 @@ const filterTableByMultipleCriteria = (tableId) => {
     if (!filterContainer)
         return;
     const filters = Array.from(filterContainer.querySelectorAll('.table-filter'));
-    const filterValues = {};
+    const activeFilters = [];
     filters.forEach(input => {
         const colIndex = parseInt(input.dataset.colIndex || '-1', 10);
-        if (colIndex !== -1) {
-            filterValues[colIndex] = input.value.toLowerCase();
+        const val = input.value.trim().toLowerCase();
+        if (colIndex !== -1 && val) {
+            activeFilters.push({ colIndex, val });
         }
     });
     const tbody = table.querySelector('tbody');
     if (!tbody)
         return;
-    const rows = tbody.querySelectorAll('tr');
-    rows.forEach(row => {
-        var _a;
+    const rows = tbody.rows;
+    if (activeFilters.length === 0) {
+        for (let i = 0; i < rows.length; i++) {
+            if (rows[i].style.display !== '')
+                rows[i].style.display = '';
+        }
+        return;
+    }
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const cells = row.cells;
         let isVisible = true;
-        const cells = row.querySelectorAll('td');
-        for (const colIndexStr in filterValues) {
-            const colIndex = parseInt(colIndexStr, 10);
-            const filterValue = filterValues[colIndex];
-            const cell = cells[colIndex];
-            if (filterValue && cell && !((_a = cell.textContent) === null || _a === void 0 ? void 0 : _a.toLowerCase().includes(filterValue))) {
+        for (let j = 0; j < activeFilters.length; j++) {
+            const f = activeFilters[j];
+            const cell = cells[f.colIndex];
+            if (!cell || !(cell.textContent || '').toLowerCase().includes(f.val)) {
                 isVisible = false;
                 break;
             }
         }
-        row.style.display = isVisible ? '' : 'none';
-    });
+        const nextDisplay = isVisible ? '' : 'none';
+        if (row.style.display !== nextDisplay)
+            row.style.display = nextDisplay;
+    }
 };
 // دالة مساعدة لتوحيد النصوص العربية والأرقام للبحث الدقيق
 const normalizeString = (str) => {
@@ -9935,6 +9955,8 @@ const initAccountStatementListeners = () => {
 let supplyPortfoliosInitialized = false;
 let currentEditingSupplyPortfolio = null;
 let supplyPortfolioUsersList = [];
+let supplyPortfolioUsersFetchedAt = 0;
+let supplyPortfolioUsersScopeKey = '';
 const loadSupplyPortfolioUsers = async (forceSync = false) => {
     var _a, _b, _c;
     const select = document.getElementById('sp-portfolio-user-select');
@@ -9942,11 +9964,19 @@ const loadSupplyPortfolioUsers = async (forceSync = false) => {
     if (!select)
         return;
     try {
-        let users = [];
         const activeBranch = resolveActiveSupplyBranch();
         const activeSector = (isSystemAdmin(loggedInUser) && currentAdminScopeSector && currentAdminScopeSector !== 'all')
             ? currentAdminScopeSector
             : (((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.sector) && loggedInUser.sector !== 'all') ? loggedInUser.sector : '');
+        const scopeKey = `${activeSector}__${activeBranch}`;
+        if (!forceSync && supplyPortfolioUsersList.length > 0 && supplyPortfolioUsersScopeKey === scopeKey && (Date.now() - supplyPortfolioUsersFetchedAt) < 45000 && select.options.length > 1) {
+            syncSupplyUserPickerUI();
+            if (!currentEditingSupplyPortfolio) {
+                void autoFetchUserProgramsRevenue(false);
+            }
+            return;
+        }
+        let users = [];
         const qs = new URLSearchParams();
         if (activeBranch)
             qs.set('branchName', activeBranch);
@@ -9998,6 +10028,8 @@ const loadSupplyPortfolioUsers = async (forceSync = false) => {
             });
         }
         supplyPortfolioUsersList = users;
+        supplyPortfolioUsersScopeKey = scopeKey;
+        supplyPortfolioUsersFetchedAt = Date.now();
         const meedcoUsers = users.filter(u => u.source && (u.source.includes('المنظومة الموحدة') || u.source.includes('المستخدم الحالي') || u.source.includes('MEEDCO')));
         const otherUsers = users.filter(u => !u.source || (!u.source.includes('المنظومة الموحدة') && !u.source.includes('المستخدم الحالي') && !u.source.includes('MEEDCO')));
         let html = '<option value="" disabled>-- اختر اسم المستخدم / المحصل من البرامج --</option>';
@@ -11632,9 +11664,18 @@ const renderComprehensiveSourceWarnings = (warnings = []) => {
     notice.style.display = 'block';
 };
 let spAutoFetchSeq = 0;
-const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly = false, isSilentBackgroundRefresh = false) => {
+let spAutoFetchAbortCtrl = null;
+const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly = false, isSilentBackgroundRefresh = false, bgWarmRetryCount = 0) => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j;
     const reqSeq = ++spAutoFetchSeq;
+    if (spAutoFetchAbortCtrl) {
+        try {
+            spAutoFetchAbortCtrl.abort();
+        }
+        catch (_) { }
+    }
+    spAutoFetchAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const reqSignal = spAutoFetchAbortCtrl === null || spAutoFetchAbortCtrl === void 0 ? void 0 : spAutoFetchAbortCtrl.signal;
     const dateInput = document.getElementById('sp-portfolio-date');
     const userInput = document.getElementById('sp-portfolio-user');
     const userSelect = document.getElementById('sp-portfolio-user-select');
@@ -11693,10 +11734,11 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
             todayOnly = 'true';
         }
         const forceFlag = showToastNotice ? '&forceSync=true' : '';
-        const cacheFlag = (!showToastNotice && !isSilentBackgroundRefresh) ? '&preferCache=true' : '';
+        const useInstantCache = !showToastNotice && !isSilentBackgroundRefresh;
+        const cacheFlag = useInstantCache ? '&preferCache=true&cacheOnly=true' : '';
         const url = `http://127.0.0.1:5002/api/reports/user-programs?date=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}&todayOnly=${encodeURIComponent(todayOnly)}&user=${encodeURIComponent(userName)}${forceFlag}${cacheFlag}`;
-        const res = await fetch(url).then(r => r.json()).catch(() => null);
-        if (reqSeq !== spAutoFetchSeq) {
+        const res = await fetch(url, reqSignal ? { signal: reqSignal } : undefined).then(r => r.json()).catch(() => null);
+        if (reqSeq !== spAutoFetchSeq || (reqSignal === null || reqSignal === void 0 ? void 0 : reqSignal.aborted)) {
             return;
         }
         if (res && res.success && res.data) {
@@ -11763,17 +11805,22 @@ const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly 
                 statusAlert.style.display = 'none';
             }
             calculateSupplyPortfolioLive();
-            if (d.isQuickCache && !showToastNotice && !isSilentBackgroundRefresh) {
+            if ((d.isQuickCache || d.isPendingBackgroundWarm) && !showToastNotice && (!isSilentBackgroundRefresh || (d.isPendingBackgroundWarm && bgWarmRetryCount < 3))) {
                 if (relevantWarnings.length === 0) {
-                    renderSpStatusAlert('info', `<span>⚡ عرض سريع من آخر مزامنة — جاري تحديث أحدث الشحنات في الخلفية...</span>`);
+                    renderSpStatusAlert('info', d.isPendingBackgroundWarm
+                        ? `<span>⚡ تم فتح الصفحة فوراً — جاري تحميل مبيعات البرامج في الخلفية الآن... (يمكنك إدخال النقدية حالياً)</span>`
+                        : `<span>⚡ عرض سريع من آخر مزامنة — جاري تحديث أحدث الشحنات في الخلفية...</span>`);
                 }
+                const nextDelay = d.isPendingBackgroundWarm ? 3500 : 80;
                 setTimeout(() => {
+                    var _a;
                     const curUser = ((userInput === null || userInput === void 0 ? void 0 : userInput.value) || (userSelect === null || userSelect === void 0 ? void 0 : userSelect.value) || '').trim();
                     const curDate = ((dateInput === null || dateInput === void 0 ? void 0 : dateInput.value) || formatLocalYmd(new Date())).trim();
-                    if (curUser === userName && curDate === date) {
-                        void autoFetchUserProgramsRevenue(false, unifiedOnly, true);
+                    const isPageOpen = (_a = document.getElementById('supply-portfolio-new')) === null || _a === void 0 ? void 0 : _a.classList.contains('active');
+                    if (isPageOpen && curUser === userName && curDate === date) {
+                        void autoFetchUserProgramsRevenue(false, unifiedOnly, d.isPendingBackgroundWarm ? false : true, bgWarmRetryCount + 1);
                     }
-                }, 50);
+                }, nextDelay);
             }
             if (showToastNotice) {
                 if (relevantWarnings.length > 0) {
@@ -27535,10 +27582,19 @@ const getCustomerStatusLabel = (status, installationDate) => {
         return { text: 'تمت تهيئته', bg: '#e0e7ff', color: '#3730a3', border: '#c7d2fe' };
     return { text: sTxt || (hasInst ? 'مركب' : 'مهيأ'), bg: '#dcfce7', color: '#166534', border: '#86efac' };
 };
+let cmLoadAbortCtrl = null;
 const loadCustomers = async (page = 1, filterByCustomerId) => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y;
     customerState.page = page;
     customerState.isLoading = true;
+    if (cmLoadAbortCtrl) {
+        try {
+            cmLoadAbortCtrl.abort();
+        }
+        catch (_) { }
+    }
+    cmLoadAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const cmSignal = cmLoadAbortCtrl === null || cmLoadAbortCtrl === void 0 ? void 0 : cmLoadAbortCtrl.signal;
     const tbody = document.getElementById('cm-table-tbody');
     if (tbody) {
         tbody.innerHTML = `
@@ -27649,15 +27705,19 @@ const loadCustomers = async (page = 1, filterByCustomerId) => {
         let res = null;
         // 1. Prefer live local server bridge (port 5002) first so all updates reflect immediately
         try {
-            res = await fetch('http://127.0.0.1:5002/api/customers', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            }).then(r => r.json()).catch(() => null);
+            res = await fetch('http://127.0.0.1:5002/api/customers', Object.assign({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }, (cmSignal ? { signal: cmSignal } : {}))).then(r => r.json()).catch((err) => {
+                if ((err === null || err === void 0 ? void 0 : err.name) === 'AbortError')
+                    throw err;
+                return null;
+            });
         }
         catch (e) {
+            if ((e === null || e === void 0 ? void 0 : e.name) === 'AbortError' || (cmSignal === null || cmSignal === void 0 ? void 0 : cmSignal.aborted))
+                return;
             console.warn('Backend customers fetch notice:', e);
         }
+        if (cmSignal === null || cmSignal === void 0 ? void 0 : cmSignal.aborted)
+            return;
         // 2. Fallback to Electron IPC bridge if server bridge was unavailable
         if ((!res || !res.success) && typeof window.getAllCustomers === 'function') {
             try {
@@ -27701,11 +27761,15 @@ const loadCustomers = async (page = 1, filterByCustomerId) => {
         }
     }
     catch (err) {
+        if ((err === null || err === void 0 ? void 0 : err.name) === 'AbortError' || (cmSignal === null || cmSignal === void 0 ? void 0 : cmSignal.aborted))
+            return;
         console.error('Error in loadCustomers:', err);
         customerState.items = [];
         customerState.total = 0;
     }
     finally {
+        if (cmSignal === null || cmSignal === void 0 ? void 0 : cmSignal.aborted)
+            return;
         customerState.isLoading = false;
         renderCustomersTable();
     }
@@ -46810,12 +46874,14 @@ const filterTable = (table, filterValue) => {
     const tbody = table.querySelector('tbody');
     if (!tbody)
         return;
-    const rows = tbody.querySelectorAll('tr');
-    rows.forEach(row => {
-        var _a;
-        const text = ((_a = row.textContent) === null || _a === void 0 ? void 0 : _a.toLowerCase()) || '';
-        row.style.display = text.includes(filterValue) ? '' : 'none';
-    });
+    const q = String(filterValue || '').trim().toLowerCase();
+    const rows = tbody.rows;
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const nextDisplay = (!q || (row.textContent || '').toLowerCase().includes(q)) ? '' : 'none';
+        if (row.style.display !== nextDisplay)
+            row.style.display = nextDisplay;
+    }
 };
 const formatBytes = (bytes, decimals = 2) => {
     if (bytes === 0)
@@ -50266,10 +50332,10 @@ const setupEventListeners = () => {
         e.preventDefault(); // Prevent form from submitting the traditional way
         applyAndRenderJudicialControlList();
     });
-    judicialControlFilterForm === null || judicialControlFilterForm === void 0 ? void 0 : judicialControlFilterForm.addEventListener('input', (e) => {
+    judicialControlFilterForm === null || judicialControlFilterForm === void 0 ? void 0 : judicialControlFilterForm.addEventListener('input', debounceUiInput((e) => {
         e.preventDefault(); // Prevent form from submitting the traditional way
         applyAndRenderJudicialControlList();
-    });
+    }, 120));
     judicialControlFilterForm === null || judicialControlFilterForm === void 0 ? void 0 : judicialControlFilterForm.addEventListener('reset', () => {
         setTimeout(() => applyAndRenderJudicialControlList(), 0); // Use timeout to allow form to reset first
     });
@@ -50280,7 +50346,7 @@ const setupEventListeners = () => {
     const mukSearchForm = document.getElementById('mukayasat-search-form');
     mukSearchForm === null || mukSearchForm === void 0 ? void 0 : mukSearchForm.addEventListener('submit', handleMukayasatSearch);
     if (mukSearchForm) {
-        mukSearchForm.addEventListener('input', () => handleMukayasatSearch({ preventDefault: () => { }, target: mukSearchForm }));
+        mukSearchForm.addEventListener('input', debounceUiInput(() => handleMukayasatSearch({ preventDefault: () => { }, target: mukSearchForm }), 120));
     }
     // Header navigation buttons
     document.body.addEventListener('click', (e) => {
@@ -50288,19 +50354,20 @@ const setupEventListeners = () => {
             handleGoBack();
         }
     });
-    (_45 = document.getElementById('meters-table-filter')) === null || _45 === void 0 ? void 0 : _45.addEventListener('input', (e) => {
+    (_45 = document.getElementById('meters-table-filter')) === null || _45 === void 0 ? void 0 : _45.addEventListener('input', debounceUiInput((e) => {
         const filterValue = e.target.value.toLowerCase();
         const table = document.getElementById('meters-table');
         filterTable(table, filterValue);
-    });
+    }, 110));
     // Add listeners for multi-filter inputs
     document.querySelectorAll('.multi-filter-container').forEach(container => {
         // استثناء نموذج زينات من المستمع العام لأنه يستخدم منطق بحث مخصص
         if (container.id === 'zinat-collection-filter-form')
             return;
-        container.addEventListener('input', (e) => {
-            filterTableByMultipleCriteria(e.currentTarget.dataset.tableId);
-        });
+        const targetTableId = container.dataset.tableId;
+        container.addEventListener('input', debounceUiInput(() => {
+            filterTableByMultipleCriteria(targetTableId);
+        }, 110));
     });
     // All Subscribers Search - تفعيل البحث المباشر والمتعدد
     const allSearchIds = ['search-all-name', 'search-all-code', 'search-all-chassis', 'search-all-panel', 'search-all-status', 'search-all-refF', 'search-all-refH', 'search-all-refY', 'search-all-refM'];

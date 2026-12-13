@@ -149,18 +149,25 @@ function getMaasaraStatus() {
     };
 }
 
+const _maasaraHttpAgent = new http.Agent({
+    keepAlive: true,
+    keepAliveMsecs: 30000,
+    maxSockets: 10,
+    maxFreeSockets: 6
+});
+
 function httpReq(options, postBody, retryCount = 1) {
     return new Promise((resolve, reject) => {
         const reqOpts = {
             hostname: MAASARA_HOST,
             port: MAASARA_PORT,
+            agent: _maasaraHttpAgent,
             method: options.method || 'GET',
             path: options.path,
             headers: {
                 'Host': `${MAASARA_HOST}:${MAASARA_PORT}`,
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
                 'Accept': options.accept || '*/*',
-                'Connection': 'close',
                 ...(options.headers || {})
             },
             timeout: Number(options.timeout) || 20000
@@ -385,7 +392,7 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
     try {
         let authCookie = await ensureSession();
 
-        // 1. جلب كشف الشحنات التفصيلي لكافة المستخدمين والمحصلين
+        // 1 & 2. جلب كشف الشحنات التفصيلي والتجميعي بالتوازي لتسريع زمن الاستجابة للنصف
         const detailedPayload = JSON.stringify({
             Page: 1,
             Sort: '',
@@ -394,30 +401,50 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
             ToDate: toDate,
             Orderstatus: 'شحنة ناجحة'
         });
+        const totallyPayload = JSON.stringify({
+            Page: 1,
+            Sort: '',
+            ItemsPerPage: '1000',
+            SearchType: '1',
+            FromDate: fromDate,
+            ToDate: toDate,
+            IsPrepeared: '2'
+        });
 
-        let detailedResp = await httpReq({
+        const fetchDetailed = (cookie) => httpReq({
             path: '/Contract/GetAllCustomersRechargeReportWithPointOfSale',
             method: 'POST',
             contentType: 'application/json',
             headers: {
-                'Cookie': authCookie,
+                'Cookie': cookie,
                 'Referer': `http://${MAASARA_HOST}:${MAASARA_PORT}/Reports/CustomerRechargeByUsers`
             }
         }, detailedPayload);
 
-        // إذا كانت الجلسة منتهية، أعد تسجيل الدخول مرة أخرى
-        if (detailedResp.status === 302 || detailedResp.status === 401 || (detailedResp.body && detailedResp.body.includes('/Account/Login'))) {
+        const fetchTotally = (cookie) => httpReq({
+            path: '/Contract/GetAllCustomersRechargeReportWithPointOfSaleTotally',
+            method: 'POST',
+            contentType: 'application/json',
+            headers: {
+                'Cookie': cookie,
+                'Referer': `http://${MAASARA_HOST}:${MAASARA_PORT}/Reports/CustomersRechargesTotalPaymentByUser`
+            }
+        }, totallyPayload);
+
+        const isSessionExpiredResp = (r) => !r || r.status === 302 || r.status === 401 || (r.body && r.body.includes('/Account/Login'));
+
+        let [detailedResp, repResp] = await Promise.all([
+            fetchDetailed(authCookie),
+            fetchTotally(authCookie)
+        ]);
+
+        if (isSessionExpiredResp(detailedResp) || isSessionExpiredResp(repResp)) {
             console.log('[Maasara] Session expired, re-authenticating...');
             authCookie = await ensureSession(true);
-            detailedResp = await httpReq({
-                path: '/Contract/GetAllCustomersRechargeReportWithPointOfSale',
-                method: 'POST',
-                contentType: 'application/json',
-                headers: {
-                    'Cookie': authCookie,
-                    'Referer': `http://${MAASARA_HOST}:${MAASARA_PORT}/Reports/CustomerRechargeByUsers`
-                }
-            }, detailedPayload);
+            [detailedResp, repResp] = await Promise.all([
+                fetchDetailed(authCookie),
+                fetchTotally(authCookie)
+            ]);
         }
 
         const userItemsMap = {};
@@ -449,27 +476,6 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
         } catch (e) {
             console.warn('[Maasara] Failed to parse detailed transactions:', e.message);
         }
-
-        // 2. جلب التقرير التجميعي الإجمالي للتأكد من شمول كافة المحصلين
-        const totallyPayload = JSON.stringify({
-            Page: 1,
-            Sort: '',
-            ItemsPerPage: '1000',
-            SearchType: '1',
-            FromDate: fromDate,
-            ToDate: toDate,
-            IsPrepeared: '2'
-        });
-
-        let repResp = await httpReq({
-            path: '/Contract/GetAllCustomersRechargeReportWithPointOfSaleTotally',
-            method: 'POST',
-            contentType: 'application/json',
-            headers: {
-                'Cookie': authCookie,
-                'Referer': `http://${MAASARA_HOST}:${MAASARA_PORT}/Reports/CustomersRechargesTotalPaymentByUser`
-            }
-        }, totallyPayload);
 
         const usersMap = {};
 

@@ -2861,6 +2861,7 @@ function startInternalServer(port = 5002) {
                     }
 
                     savePortfolios(list);
+                    try { global.__spUsersScopeMemCache?.clear?.(); } catch (_) {}
 
                     res.writeHead(200);
                     res.end(JSON.stringify({
@@ -2892,6 +2893,7 @@ function startInternalServer(port = 5002) {
                     }
 
                     savePortfolios(list);
+                    try { global.__spUsersScopeMemCache?.clear?.(); } catch (_) {}
                     res.writeHead(200);
                     res.end(JSON.stringify({ success: true, message: 'تم حذف حافظة التوريد بنجاح من الأرشيف' }));
                     return;
@@ -2920,6 +2922,24 @@ function startInternalServer(port = 5002) {
                 const targetPubIds = (resolvedScope.publicAdminIds && resolvedScope.publicAdminIds.length > 0) ? resolvedScope.publicAdminIds : (cfgPubId ? [cfgPubId] : []);
                 const targetSubIds = (resolvedScope.subAdminIds && resolvedScope.subAdminIds.length > 0) ? resolvedScope.subAdminIds : (cfgSubId ? [cfgSubId] : []);
                 const targetScopeKey = `${targetSectorIds.join(',') || 'all'}__${targetPubIds.join(',') || 'all'}__${targetSubIds.join(',') || 'all'}`;
+
+                if (!global.__spUsersScopeMemCache) global.__spUsersScopeMemCache = new Map();
+                const memHit = !forceSync ? global.__spUsersScopeMemCache.get(targetScopeKey) : null;
+                if (memHit && (Date.now() - memHit.ts) < 60 * 1000 && Array.isArray(memHit.data) && memHit.data.length > 0) {
+                    setImmediate(() => {
+                        try { require('./reportSyncService').prewarmDailyProgramsCache(cfg.userName || cfg.username || 'default'); } catch (_) {}
+                    });
+                    res.writeHead(200);
+                    res.end(JSON.stringify({
+                        success: true,
+                        scopeKey: targetScopeKey,
+                        fromMemCache: true,
+                        message: `تم جلب ${memHit.data.length} مستخدم مطابق لتسجيل الدخول بنجاح`,
+                        count: memHit.data.length,
+                        data: memHit.data
+                    }));
+                    return;
+                }
 
                 const isDefaultActiveCfgScope = (!reqBranchName && !reqSectorName)
                     || (targetSectorIds[0] === cfg.sectorId && (!targetSubIds.length || targetSubIds.includes(cfgSubId)));
@@ -3039,6 +3059,12 @@ function startInternalServer(port = 5002) {
                     }
 
                     const finalList = buildCombinedUsersList(syncedUsers);
+                    if (finalList.length > 0) {
+                        global.__spUsersScopeMemCache.set(targetScopeKey, { ts: Date.now(), data: finalList });
+                    }
+                    setImmediate(() => {
+                        try { require('./reportSyncService').prewarmDailyProgramsCache(cfg.userName || cfg.username || 'default'); } catch (_) {}
+                    });
                     res.writeHead(200);
                     res.end(JSON.stringify({
                         success: true,
@@ -3071,8 +3097,9 @@ function startInternalServer(port = 5002) {
                 const todayOnly = url.searchParams.get('todayOnly') === 'true' || url.searchParams.get('filterToday') === 'true';
                 const forceSync = url.searchParams.get('forceSync') === 'true';
                 const preferCache = url.searchParams.get('preferCache') === 'true';
+                const cacheOnly = url.searchParams.get('cacheOnly') === 'true' || url.searchParams.get('cacheOnly') === '1';
                 try {
-                    const data = await reportSync.getUserDailyPrograms(date, userName, toDate, todayOnly, { forceSync, preferCache });
+                    const data = await reportSync.getUserDailyPrograms(date, userName, toDate, todayOnly, { forceSync, preferCache, cacheOnly });
                     res.writeHead(200);
                     res.end(JSON.stringify({ success: true, data }));
                 } catch (e) {

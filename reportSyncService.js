@@ -11,8 +11,8 @@ if (!fs.existsSync(CACHE_DIR)) {
 
 const roundToTwo = (num) => Math.round((Number(num) || 0) * 100) / 100;
 
-const FRESH_TTL_MS = 60 * 1000;
-const QUICK_CACHE_TTL_MS = 30 * 60 * 1000;
+const FRESH_TTL_MS = 2 * 60 * 1000;
+const QUICK_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const _sourceMemCache = { meedco: new Map(), maasara: new Map(), iskra: new Map() };
 const _sourceInFlight = { meedco: new Map(), maasara: new Map(), iskra: new Map() };
 
@@ -32,7 +32,7 @@ async function withSourceSyncCache(bucket, cacheKey, cacheFile, options, liveFet
             if (age <= FRESH_TTL_MS) {
                 return { ...memEntry.data, isFreshCache: true };
             }
-            if (opts.preferCache && age <= QUICK_CACHE_TTL_MS) {
+            if ((opts.preferCache || opts.cacheOnly) && age <= QUICK_CACHE_TTL_MS) {
                 return { ...memEntry.data, isQuickCache: true };
             }
         }
@@ -43,15 +43,35 @@ async function withSourceSyncCache(bucket, cacheKey, cacheFile, options, liveFet
                 if (diskData && diskData.success && Array.isArray(diskData.users)) {
                     const fetchedMs = diskData.fetchedAt ? Date.parse(diskData.fetchedAt) : fs.statSync(cacheFile).mtimeMs;
                     const age = Date.now() - (isNaN(fetchedMs) ? 0 : fetchedMs);
+                    memMap.set(cacheKey, { ts: fetchedMs || Date.now(), data: diskData });
                     if (age <= FRESH_TTL_MS) {
-                        memMap.set(cacheKey, { ts: fetchedMs || Date.now(), data: diskData });
                         return { ...diskData, isFreshCache: true };
                     }
-                    if (opts.preferCache && age <= QUICK_CACHE_TTL_MS) {
+                    if ((opts.preferCache || opts.cacheOnly) && age <= QUICK_CACHE_TTL_MS) {
                         return { ...diskData, isQuickCache: true };
                     }
                 }
             } catch (_) {}
+        }
+
+        if (opts.cacheOnly) {
+            if (!flightMap.has(cacheKey)) {
+                const bgPromise = (async () => {
+                    try {
+                        const res = await liveFetcher();
+                        if (res && res.success && !res.isCached && !res.isQuickCache && res.connected !== false) {
+                            memMap.set(cacheKey, { ts: Date.now(), data: res });
+                        }
+                        return res;
+                    } catch (_) {
+                        return null;
+                    } finally {
+                        flightMap.delete(cacheKey);
+                    }
+                })();
+                flightMap.set(cacheKey, bgPromise);
+            }
+            return { success: true, connected: false, isPendingBackgroundWarm: true, users: [] };
         }
 
         if (flightMap.has(cacheKey)) {
@@ -330,7 +350,7 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null, options = {}) {
             try {
                 const widerFromDate = `${prevDateStr}T00:00:00.000Z`;
                 const widerPayload = buildPayload(widerFromDate, toDate);
-                const widerBuffer = await fetchReport(token, widerPayload);
+                const widerBuffer = await downloadMeedcoTotalSalesExcel(widerPayload, 45000);
                 const widerTempPath = path.join(CACHE_DIR, `temp_meedco_wider_${cacheKey}_${Date.now()}.xlsx`);
                 fs.writeFileSync(widerTempPath, widerBuffer);
                 const widerParsed = await new Promise((resolve) => {
@@ -863,6 +883,7 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
         { source: 'المعصرة', data: maasaraData },
         { source: 'إسكرا', data: iskraData }
     ].flatMap(({ source, data }) => {
+        if (data && data.isPendingBackgroundWarm) return [];
         if (!data || data.success === false || data.connected === false) {
             return [{ source, date: targetDay, message: data?.error || 'تعذر الاتصال المباشر بالمنظومة' }];
         }
@@ -871,10 +892,15 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
             : [];
     });
 
+    const isPendingBackgroundWarm = Boolean(
+        meedcoData?.isPendingBackgroundWarm || maasaraData?.isPendingBackgroundWarm || iskraData?.isPendingBackgroundWarm
+    );
+
     return {
         date: targetDay,
         userName: targetUserName,
         isQuickCache: Boolean(meedcoData?.isQuickCache || maasaraData?.isQuickCache || iskraData?.isQuickCache),
+        isPendingBackgroundWarm,
         unified: { amount: meedcoAmount, count: meedcoCount, itemsCount: meedcoItems.length, items: meedcoItems },
         maasara: { amount: maasaraAmount, count: maasaraCount, items: maasaraItems, dailyBreakdown: maasaraDailyBreakdown },
         iskra: { amount: iskraAmount, count: iskraCount, items: iskraItems },
@@ -1153,6 +1179,15 @@ async function getComprehensiveDailyReport(fromDateStr, toDateStr, branchFilter)
     return result;
 }
 
+let _lastPrewarmAt = 0;
+function prewarmDailyProgramsCache(targetUserName = 'default') {
+    const now = Date.now();
+    if (now - _lastPrewarmAt < 90 * 1000) return;
+    _lastPrewarmAt = now;
+    const today = getLocalYmd();
+    void getUserDailyPrograms(today, targetUserName || 'default', today, true, { forceSync: false }).catch(() => null);
+}
+
 module.exports = {
     fetchMeedcoDailySales,
     fetchActiveMeedcoCashiersForScope,
@@ -1160,5 +1195,6 @@ module.exports = {
     fetchIskraDailySales,
     getUserDailyPrograms,
     getComprehensiveDailyReport,
-    getComprehensiveReportFromCache
+    getComprehensiveReportFromCache,
+    prewarmDailyProgramsCache
 };

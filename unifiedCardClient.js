@@ -1069,6 +1069,14 @@ async function loginMeedcoLive(credentials = {}) {
                             subAdminName: credentials.subAdminName || cfg.subAdminName
                         }) : null;
 
+                        if (!transient) {
+                            setImmediate(() => {
+                                try {
+                                    require('./reportSyncService').prewarmDailyProgramsCache(parsed.data.userName || username);
+                                } catch (_) {}
+                            });
+                        }
+
                         resolve({
                             success: true,
                             message: 'تم تسجيل الدخول للمنظومة المركزية وتفعيل الربط الحي بنجاح.',

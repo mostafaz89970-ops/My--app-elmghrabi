@@ -8920,6 +8920,17 @@ const renderFilteredMeterTable = (tableElementId: string, filters: string[], col
 
 
 
+const debounceUiInput = <T extends (...args: any[]) => void>(fn: T, delayMs = 110): T => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    return ((...args: any[]) => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+            timer = null;
+            fn(...args);
+        }, delayMs);
+    }) as T;
+};
+
 const filterTableByMultipleCriteria = (tableId: string) => {
 
     const table = document.getElementById(tableId);
@@ -8936,15 +8947,17 @@ const filterTableByMultipleCriteria = (tableId: string) => {
 
     const filters = Array.from(filterContainer.querySelectorAll<HTMLInputElement>('.table-filter'));
 
-    const filterValues: { [key: number]: string } = {};
+    const activeFilters: Array<{ colIndex: number; val: string }> = [];
 
     filters.forEach(input => {
 
         const colIndex = parseInt(input.dataset.colIndex || '-1', 10);
 
-        if (colIndex !== -1) {
+        const val = input.value.trim().toLowerCase();
 
-            filterValues[colIndex] = input.value.toLowerCase();
+        if (colIndex !== -1 && val) {
+
+            activeFilters.push({ colIndex, val });
 
         }
 
@@ -8958,25 +8971,35 @@ const filterTableByMultipleCriteria = (tableId: string) => {
 
 
 
-    const rows = tbody.querySelectorAll('tr');
+    const rows = tbody.rows;
 
-    rows.forEach(row => {
+    if (activeFilters.length === 0) {
+
+        for (let i = 0; i < rows.length; i++) {
+
+            if (rows[i].style.display !== '') rows[i].style.display = '';
+
+        }
+
+        return;
+
+    }
+
+    for (let i = 0; i < rows.length; i++) {
+
+        const row = rows[i];
+
+        const cells = row.cells;
 
         let isVisible = true;
 
-        const cells = row.querySelectorAll('td');
+        for (let j = 0; j < activeFilters.length; j++) {
 
+            const f = activeFilters[j];
 
+            const cell = cells[f.colIndex];
 
-        for (const colIndexStr in filterValues) {
-
-            const colIndex = parseInt(colIndexStr, 10);
-
-            const filterValue = filterValues[colIndex];
-
-            const cell = cells[colIndex];
-
-            if (filterValue && cell && !cell.textContent?.toLowerCase().includes(filterValue)) {
+            if (!cell || !(cell.textContent || '').toLowerCase().includes(f.val)) {
 
                 isVisible = false;
 
@@ -8986,9 +9009,11 @@ const filterTableByMultipleCriteria = (tableId: string) => {
 
         }
 
-        row.style.display = isVisible ? '' : 'none';
+        const nextDisplay = isVisible ? '' : 'none';
 
-    });
+        if (row.style.display !== nextDisplay) row.style.display = nextDisplay;
+
+    }
 
 };
 
@@ -14771,6 +14796,8 @@ const handlePrintJudicialControlDetails = () => {
     let supplyPortfoliosInitialized = false;
     let currentEditingSupplyPortfolio: any = null;
     let supplyPortfolioUsersList: any[] = [];
+    let supplyPortfolioUsersFetchedAt = 0;
+    let supplyPortfolioUsersScopeKey = '';
 
     const loadSupplyPortfolioUsers = async (forceSync: boolean = false) => {
         const select = document.getElementById('sp-portfolio-user-select') as HTMLSelectElement | null;
@@ -14778,11 +14805,21 @@ const handlePrintJudicialControlDetails = () => {
         if (!select) return;
 
         try {
-            let users: any[] = [];
             const activeBranch = resolveActiveSupplyBranch();
             const activeSector = (isSystemAdmin(loggedInUser) && currentAdminScopeSector && currentAdminScopeSector !== 'all')
                 ? currentAdminScopeSector
                 : ((loggedInUser?.sector && loggedInUser.sector !== 'all') ? loggedInUser.sector : '');
+            const scopeKey = `${activeSector}__${activeBranch}`;
+
+            if (!forceSync && supplyPortfolioUsersList.length > 0 && supplyPortfolioUsersScopeKey === scopeKey && (Date.now() - supplyPortfolioUsersFetchedAt) < 45000 && select.options.length > 1) {
+                syncSupplyUserPickerUI();
+                if (!currentEditingSupplyPortfolio) {
+                    void autoFetchUserProgramsRevenue(false);
+                }
+                return;
+            }
+
+            let users: any[] = [];
             const qs = new URLSearchParams();
             if (activeBranch) qs.set('branchName', activeBranch);
             if (activeSector) qs.set('sectorName', activeSector);
@@ -14832,6 +14869,8 @@ const handlePrintJudicialControlDetails = () => {
             }
 
             supplyPortfolioUsersList = users;
+            supplyPortfolioUsersScopeKey = scopeKey;
+            supplyPortfolioUsersFetchedAt = Date.now();
 
             const meedcoUsers = users.filter(u => u.source && (u.source.includes('المنظومة الموحدة') || u.source.includes('المستخدم الحالي') || u.source.includes('MEEDCO')));
             const otherUsers = users.filter(u => !u.source || (!u.source.includes('المنظومة الموحدة') && !u.source.includes('المستخدم الحالي') && !u.source.includes('MEEDCO')));
@@ -16495,9 +16534,15 @@ const handlePrintJudicialControlDetails = () => {
     };
 
     let spAutoFetchSeq = 0;
+    let spAutoFetchAbortCtrl: AbortController | null = null;
 
-    const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly = false, isSilentBackgroundRefresh = false) => {
+    const autoFetchUserProgramsRevenue = async (showToastNotice = true, unifiedOnly = false, isSilentBackgroundRefresh = false, bgWarmRetryCount = 0) => {
         const reqSeq = ++spAutoFetchSeq;
+        if (spAutoFetchAbortCtrl) {
+            try { spAutoFetchAbortCtrl.abort(); } catch (_) {}
+        }
+        spAutoFetchAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const reqSignal = spAutoFetchAbortCtrl?.signal;
         const dateInput = document.getElementById('sp-portfolio-date') as HTMLInputElement | null;
         const userInput = document.getElementById('sp-portfolio-user') as HTMLInputElement | null;
         const userSelect = document.getElementById('sp-portfolio-user-select') as HTMLSelectElement | null;
@@ -16561,11 +16606,12 @@ const handlePrintJudicialControlDetails = () => {
             }
 
             const forceFlag = showToastNotice ? '&forceSync=true' : '';
-            const cacheFlag = (!showToastNotice && !isSilentBackgroundRefresh) ? '&preferCache=true' : '';
+            const useInstantCache = !showToastNotice && !isSilentBackgroundRefresh;
+            const cacheFlag = useInstantCache ? '&preferCache=true&cacheOnly=true' : '';
             const url = `http://127.0.0.1:5002/api/reports/user-programs?date=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}&todayOnly=${encodeURIComponent(todayOnly)}&user=${encodeURIComponent(userName)}${forceFlag}${cacheFlag}`;
-            const res = await fetch(url).then(r => r.json()).catch(() => null);
+            const res = await fetch(url, reqSignal ? { signal: reqSignal } : undefined).then(r => r.json()).catch(() => null);
 
-            if (reqSeq !== spAutoFetchSeq) {
+            if (reqSeq !== spAutoFetchSeq || reqSignal?.aborted) {
                 return;
             }
 
@@ -16636,17 +16682,24 @@ const handlePrintJudicialControlDetails = () => {
 
                 calculateSupplyPortfolioLive();
 
-                if (d.isQuickCache && !showToastNotice && !isSilentBackgroundRefresh) {
+                if ((d.isQuickCache || d.isPendingBackgroundWarm) && !showToastNotice && (!isSilentBackgroundRefresh || (d.isPendingBackgroundWarm && bgWarmRetryCount < 3))) {
                     if (relevantWarnings.length === 0) {
-                        renderSpStatusAlert('info', `<span>⚡ عرض سريع من آخر مزامنة — جاري تحديث أحدث الشحنات في الخلفية...</span>`);
+                        renderSpStatusAlert(
+                            'info',
+                            d.isPendingBackgroundWarm
+                                ? `<span>⚡ تم فتح الصفحة فوراً — جاري تحميل مبيعات البرامج في الخلفية الآن... (يمكنك إدخال النقدية حالياً)</span>`
+                                : `<span>⚡ عرض سريع من آخر مزامنة — جاري تحديث أحدث الشحنات في الخلفية...</span>`
+                        );
                     }
+                    const nextDelay = d.isPendingBackgroundWarm ? 3500 : 80;
                     setTimeout(() => {
                         const curUser = (userInput?.value || userSelect?.value || '').trim();
                         const curDate = (dateInput?.value || formatLocalYmd(new Date())).trim();
-                        if (curUser === userName && curDate === date) {
-                            void autoFetchUserProgramsRevenue(false, unifiedOnly, true);
+                        const isPageOpen = document.getElementById('supply-portfolio-new')?.classList.contains('active');
+                        if (isPageOpen && curUser === userName && curDate === date) {
+                            void autoFetchUserProgramsRevenue(false, unifiedOnly, d.isPendingBackgroundWarm ? false : true, bgWarmRetryCount + 1);
                         }
-                    }, 50);
+                    }, nextDelay);
                 }
 
                 if (showToastNotice) {
@@ -39685,11 +39738,17 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
+    let cmLoadAbortCtrl: AbortController | null = null;
     const loadCustomers = async (page = 1, filterByCustomerId?: string) => {
 
         customerState.page = page;
 
         customerState.isLoading = true;
+        if (cmLoadAbortCtrl) {
+            try { cmLoadAbortCtrl.abort(); } catch (_) {}
+        }
+        cmLoadAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const cmSignal = cmLoadAbortCtrl?.signal;
 
 
 
@@ -39867,11 +39926,17 @@ const handlePrintJudicialControlDetails = () => {
                 res = await fetch('http://127.0.0.1:5002/api/customers', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                }).then(r => r.json()).catch(() => null);
-            } catch (e) {
+                    body: JSON.stringify(payload),
+                    ...(cmSignal ? { signal: cmSignal } : {})
+                }).then(r => r.json()).catch((err: any) => {
+                    if (err?.name === 'AbortError') throw err;
+                    return null;
+                });
+            } catch (e: any) {
+                if (e?.name === 'AbortError' || cmSignal?.aborted) return;
                 console.warn('Backend customers fetch notice:', e);
             }
+            if (cmSignal?.aborted) return;
 
             // 2. Fallback to Electron IPC bridge if server bridge was unavailable
             if ((!res || !res.success) && typeof (window as any).getAllCustomers === 'function') {
@@ -39942,6 +40007,7 @@ const handlePrintJudicialControlDetails = () => {
 
         } catch (err: any) {
 
+            if (err?.name === 'AbortError' || cmSignal?.aborted) return;
             console.error('Error in loadCustomers:', err);
 
             customerState.items = [];
@@ -39950,6 +40016,7 @@ const handlePrintJudicialControlDetails = () => {
 
         } finally {
 
+            if (cmSignal?.aborted) return;
             customerState.isLoading = false;
 
             renderCustomersTable();
@@ -68719,15 +68786,19 @@ const setupOrgHierarchyEvents = () => {
 
         if (!tbody) return;
 
-        const rows = tbody.querySelectorAll('tr');
+        const q = String(filterValue || '').trim().toLowerCase();
 
-        rows.forEach(row => {
+        const rows = tbody.rows;
 
-            const text = row.textContent?.toLowerCase() || '';
+        for (let i = 0; i < rows.length; i++) {
 
-            row.style.display = text.includes(filterValue) ? '' : 'none';
+            const row = rows[i];
 
-        });
+            const nextDisplay = (!q || (row.textContent || '').toLowerCase().includes(q)) ? '' : 'none';
+
+            if (row.style.display !== nextDisplay) row.style.display = nextDisplay;
+
+        }
 
     };
 
@@ -73915,13 +73986,13 @@ const setupOrgHierarchyEvents = () => {
 
         });
 
-        judicialControlFilterForm?.addEventListener('input', (e) => {
+        judicialControlFilterForm?.addEventListener('input', debounceUiInput((e) => {
 
             e.preventDefault(); // Prevent form from submitting the traditional way
 
             applyAndRenderJudicialControlList();
 
-        });
+        }, 120));
 
         judicialControlFilterForm?.addEventListener('reset', () => {
 
@@ -73949,7 +74020,7 @@ const setupOrgHierarchyEvents = () => {
 
         if (mukSearchForm) {
 
-            mukSearchForm.addEventListener('input', () => handleMukayasatSearch({ preventDefault: () => { }, target: mukSearchForm } as any));
+            mukSearchForm.addEventListener('input', debounceUiInput(() => handleMukayasatSearch({ preventDefault: () => { }, target: mukSearchForm } as any), 120));
 
         }
 
@@ -73969,7 +74040,7 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        document.getElementById('meters-table-filter')?.addEventListener('input', (e) => {
+        document.getElementById('meters-table-filter')?.addEventListener('input', debounceUiInput((e) => {
 
             const filterValue = (e.target as HTMLInputElement).value.toLowerCase();
 
@@ -73977,7 +74048,7 @@ const setupOrgHierarchyEvents = () => {
 
             filterTable(table!, filterValue);
 
-        });
+        }, 110));
 
 
 
@@ -73991,11 +74062,13 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-            container.addEventListener('input', (e) => {
+            const targetTableId = (container as HTMLElement).dataset.tableId!;
 
-                filterTableByMultipleCriteria((e.currentTarget as HTMLElement).dataset.tableId!);
+            container.addEventListener('input', debounceUiInput(() => {
 
-            });
+                filterTableByMultipleCriteria(targetTableId);
+
+            }, 110));
 
         });
 
