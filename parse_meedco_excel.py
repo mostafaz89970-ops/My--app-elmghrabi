@@ -75,25 +75,23 @@ def parse_report(file_path):
                     pay_time = row_dict.get('E', '').strip()
                     pay_type = row_dict.get('F', '').strip()
                     
-                    v_str = row_dict.get('V', '0').strip()
-                    t_str = row_dict.get('T', '0').strip()
-                    u_str = row_dict.get('U', '0').strip()
-                    try:
-                        v = float(v_str) if v_str else 0.0
-                    except:
-                        v = 0.0
-                    try:
-                        t = float(t_str) if t_str else 0.0
-                    except:
-                        t = 0.0
-                    try:
-                        u = float(u_str) if u_str else 0.0
-                    except:
-                        u = 0.0
-                        
+                    def parse_num(col_key):
+                        raw_s = row_dict.get(col_key, '0').replace(',', '').strip()
+                        try:
+                            return float(raw_s) if raw_s else 0.0
+                        except Exception:
+                            return 0.0
+
+                    v = parse_num('V')
+                    t = parse_num('T')
+                    u = parse_num('U')
                     amt = round(v + t + u, 2)
+                    if amt == 0.0:
+                        r = parse_num('R')
+                        s = parse_num('S')
+                        amt = round(r + s, 2)
                         
-                    if meter_no and amt > 0:
+                    if (meter_no or (receipt_no and pay_time)) and amt > 0:
                         users[current_user]["items"].append({
                             "meterNumber": meter_no,
                             "customerName": cust_name,

@@ -11,26 +11,52 @@ if (!fs.existsSync(CACHE_DIR)) {
 
 const roundToTwo = (num) => Math.round((Number(num) || 0) * 100) / 100;
 
-function matchesPaymentDate(paymentTimeStr, targetYmd) {
-    if (!paymentTimeStr || !targetYmd) return false;
-    const cleanTarget = String(targetYmd).trim().slice(0, 10);
-    const parts = cleanTarget.split('-');
-    if (parts.length !== 3) return String(paymentTimeStr).includes(cleanTarget);
-    const [yyyy, mm, dd] = parts;
-    const mNum = String(parseInt(mm, 10));
-    const dNum = String(parseInt(dd, 10));
+function getLocalYmd(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
 
-    // إزالة علامات الاتجاه الخفية (RTL/LTR marks) وتحويل الأرقام العربية إن وجدت
+function shiftYmd(ymd, deltaDays) {
+    const parts = String(ymd || '').slice(0, 10).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return String(ymd || '').slice(0, 10);
+    const utcMs = Date.UTC(parts[0], parts[1] - 1, parts[2]) + deltaDays * 86400000;
+    return new Date(utcMs).toISOString().slice(0, 10);
+}
+
+function extractPaymentYmd(paymentTimeStr) {
+    if (!paymentTimeStr) return null;
     const cleanTime = String(paymentTimeStr)
         .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
         .replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))
         .trim();
 
-    const dayPat = `(?:0?${dNum})`;
-    const monthPat = `(?:0?${mNum})`;
-    const dmyRegex = new RegExp(`(^|\\D)${dayPat}[/\\-]${monthPat}[/\\-]${yyyy}(\\D|$)`);
-    const ymdRegex = new RegExp(`(^|\\D)${yyyy}[/\\-]${monthPat}[/\\-]${dayPat}(\\D|$)`);
-    return dmyRegex.test(cleanTime) || ymdRegex.test(cleanTime);
+    const ymdMatch = cleanTime.match(/(?:^|\D)(\d{4})[/\-](\d{1,2})[/\-](\d{1,2})(?:\D|$)/);
+    if (ymdMatch) {
+        const [, yyyy, m, d] = ymdMatch;
+        return `${yyyy}-${String(parseInt(m, 10)).padStart(2, '0')}-${String(parseInt(d, 10)).padStart(2, '0')}`;
+    }
+    const dmyMatch = cleanTime.match(/(?:^|\D)(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})(?:\D|$)/);
+    if (dmyMatch) {
+        const [, d, m, yyyy] = dmyMatch;
+        return `${yyyy}-${String(parseInt(m, 10)).padStart(2, '0')}-${String(parseInt(d, 10)).padStart(2, '0')}`;
+    }
+    return null;
+}
+
+function matchesPaymentDateRange(paymentTimeStr, startYmd, endYmd) {
+    const startClean = String(startYmd || '').trim().slice(0, 10);
+    const endClean = String(endYmd || startClean).trim().slice(0, 10);
+    const itemYmd = extractPaymentYmd(paymentTimeStr);
+    if (itemYmd) {
+        return itemYmd >= startClean && itemYmd <= endClean;
+    }
+    return startClean ? String(paymentTimeStr || '').includes(startClean) : false;
+}
+
+function matchesPaymentDate(paymentTimeStr, targetYmd) {
+    return matchesPaymentDateRange(paymentTimeStr, targetYmd, targetYmd);
 }
 
 /**
@@ -38,7 +64,7 @@ function matchesPaymentDate(paymentTimeStr, targetYmd) {
  */
 async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
     if (!dateStr) {
-        dateStr = new Date().toISOString().slice(0, 10);
+        dateStr = getLocalYmd();
     }
     const startStr = String(dateStr).trim().slice(0, 10);
     const endStr = toDateStr ? String(toDateStr).trim().slice(0, 10) : startStr;
@@ -52,7 +78,8 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
         const pubId = cfg.publicAdministrationId ?? cfg.publicAdminId ?? null;
         const subId = cfg.subAdministrationId ?? cfg.subAdminId ?? null;
 
-        const fromDate = `${startStr}T00:00:00.000Z`;
+        const prevDateStr = shiftYmd(startStr, -1);
+        const fromDate = `${prevDateStr}T21:00:00.000Z`;
         const toDate = `${endStr}T23:59:59.999Z`;
 
         const buildPayload = (fDate, tDate) => JSON.stringify({
@@ -117,7 +144,7 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
                 res.on('end', () => resolve(Buffer.concat(chunks)));
             });
             req.on('error', reject);
-            req.setTimeout(25000, () => {
+            req.setTimeout(60000, () => {
                 req.destroy();
                 reject(new Error('انتهت مهلة الاتصال بسيرفر التقارير'));
             });
@@ -155,13 +182,37 @@ async function fetchMeedcoDailySales(dateStr, toDateStr = null) {
             });
         });
 
-        // خطة ذكية للتعامل مع فرق التاريخ في سيرفر المنظومة:
-        // إذا كان البحث ليوم واحد وعادت النتيجة فارغة، نطلب من خادم المنظومة فترة موسعة (أمس + اليوم)
-        // ثم نفلتر داخلياً لاستخراج عمليات اليوم فقط وعرض اليوم فقط
+        // عزل شحنات النطاق الزمني المطلوب بدقة حسب وقت السداد المحلي (لمنع فقدان عمليات 00:00-03:00 ص أو تداخل أيام مجاورة)
+        if (parsedResult && parsedResult.success && Array.isArray(parsedResult.users)) {
+            const filteredUsers = parsedResult.users.map(u => {
+                const rawItems = Array.isArray(u.items) ? u.items : [];
+                if (rawItems.length === 0) return u;
+                const scopedItems = rawItems.filter(it => {
+                    const payRaw = it.paymentTime || it.paymentDate;
+                    return !extractPaymentYmd(payRaw) || matchesPaymentDateRange(payRaw, startStr, endStr);
+                });
+                if (scopedItems.length === 0) return null;
+                const sumAmount = roundToTwo(scopedItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0));
+                return {
+                    ...u,
+                    totalAmount: sumAmount,
+                    rechargesCount: scopedItems.length,
+                    items: scopedItems
+                };
+            }).filter(Boolean);
+
+            parsedResult = {
+                ...parsedResult,
+                users: filteredUsers,
+                totalUsers: filteredUsers.length,
+                totalRecharges: filteredUsers.reduce((s, u) => s + (u.rechargesCount || 0), 0),
+                totalRevenue: roundToTwo(filteredUsers.reduce((s, u) => s + (u.totalAmount || 0), 0))
+            };
+        }
+
+        // خطة بديلة إذا عادت النتيجة فارغة لليوم الواحد: تجربة نافذة أوسع بيوم كامل
         if (startStr === endStr && (!parsedResult || !parsedResult.users || parsedResult.users.length === 0)) {
             try {
-                const prevDateObj = new Date(new Date(startStr).getTime() - 86400000);
-                const prevDateStr = prevDateObj.toISOString().slice(0, 10);
                 const widerFromDate = `${prevDateStr}T00:00:00.000Z`;
                 const widerPayload = buildPayload(widerFromDate, toDate);
                 const widerBuffer = await fetchReport(token, widerPayload);
@@ -275,7 +326,7 @@ const maasaraFileParsedCache = new Map();
  */
 async function fetchMaasaraDailySales(dateStr, toDateStr = null) {
     if (!dateStr) {
-        dateStr = new Date().toISOString().slice(0, 10);
+        dateStr = getLocalYmd();
     }
     const cleanDate = String(dateStr).trim().slice(0, 10);
     const cleanToDate = toDateStr ? String(toDateStr).trim().slice(0, 10) : cleanDate;
@@ -441,11 +492,14 @@ async function fetchMaasaraDailySales(dateStr, toDateStr = null) {
 /**
  * جلب تقرير إسكرا (Iskra) لليوم المحدد - اتصال حي وقراءة رسمية
  */
-async function fetchIskraDailySales(dateStr) {
+async function fetchIskraDailySales(dateStr, toDateStr = null) {
     if (!dateStr) {
-        dateStr = new Date().toISOString().slice(0, 10);
+        dateStr = getLocalYmd();
     }
-    const cacheFile = path.join(CACHE_DIR, `iskra_${dateStr}.json`);
+    const startStr = String(dateStr).trim().slice(0, 10);
+    const endStr = toDateStr ? String(toDateStr).trim().slice(0, 10) : startStr;
+    const cacheKey = startStr === endStr ? startStr : `${startStr}_${endStr}`;
+    const cacheFile = path.join(CACHE_DIR, `iskra_${cacheKey}.json`);
 
     try {
         // 1. تسجيل الدخول إلى منظومة إسكرا
@@ -505,8 +559,8 @@ async function fetchIskraDailySales(dateStr) {
                 reportId: repId,
                 extention: 'XLSX',
                 filters: [
-                    { name: 'FROM_DATE', jasperKey: 'FROM_DATE', value: dateStr },
-                    { name: 'TO_DATE', jasperKey: 'TO_DATE', value: dateStr },
+                    { name: 'FROM_DATE', jasperKey: 'FROM_DATE', value: startStr },
+                    { name: 'TO_DATE', jasperKey: 'TO_DATE', value: endStr },
                     { name: 'STATION_IDS', jasperKey: 'STATION_IDS', value: '32' },
                     { name: 'SECTOR_IDS', jasperKey: 'SECTOR_IDS', value: '5' }
                 ]
@@ -595,11 +649,13 @@ async function fetchIskraDailySales(dateStr) {
 async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, todayOnly = false) {
     if (!targetUserName) return null;
     const cleanTarget = targetUserName.replace(/\s+/g, ' ').trim();
-    const cleanDate = (dateStr || new Date().toISOString().slice(0, 10)).trim();
+    const cleanDate = (dateStr || getLocalYmd()).trim();
     const cleanToDate = toDateStr ? toDateStr.trim() : cleanDate;
     const targetDay = (todayOnly && cleanDate !== cleanToDate)
         ? (cleanToDate > cleanDate ? cleanToDate : cleanDate)
         : cleanDate;
+    const maasaraFrom = (todayOnly || cleanDate === cleanToDate) ? targetDay : cleanDate;
+    const maasaraTo = (todayOnly || cleanDate === cleanToDate) ? targetDay : cleanToDate;
 
     // 1. MEEDCO
     let meedcoAmount = 0;
@@ -610,55 +666,54 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
 
     const meedcoData = await fetchMeedcoDailySales(cleanDate, cleanToDate);
     if (meedcoData && meedcoData.success && Array.isArray(meedcoData.users)) {
-        const found = meedcoData.users.find(u => isArabicMatch(u.userName, cleanTarget));
-        if (found) {
-            meedcoFullRangeAmount = found.totalAmount || 0;
-            meedcoFullRangeCount = found.rechargesCount || (found.items ? found.items.length : 0);
-            
+        const matchedUsers = meedcoData.users.filter(u => isArabicMatch(u.userName, cleanTarget));
+        if (matchedUsers.length > 0) {
+            const allItems = matchedUsers.flatMap(u => Array.isArray(u.items) ? u.items : []);
+            meedcoFullRangeAmount = roundToTwo(matchedUsers.reduce((s, u) => s + (Number(u.totalAmount) || 0), 0));
+            meedcoFullRangeCount = matchedUsers.reduce((s, u) => s + (Number(u.rechargesCount) || (u.items ? u.items.length : 0)), 0);
+
             if (todayOnly && cleanDate !== cleanToDate) {
-                // فلترة وعرض شحنات اليوم فقط (اليوم الأحدث في النطاق)
-                const todayItems = (found.items || []).filter(it => matchesPaymentDate(it.paymentTime || it.paymentDate, targetDay));
+                const todayItems = allItems.filter(it => matchesPaymentDate(it.paymentTime || it.paymentDate, targetDay));
                 meedcoAmount = roundToTwo(todayItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0));
                 meedcoCount = todayItems.length;
                 meedcoItems = todayItems;
             } else {
-                meedcoAmount = found.totalAmount || 0;
-                meedcoCount = found.rechargesCount || (found.items ? found.items.length : 0);
-                meedcoItems = found.items || [];
+                meedcoAmount = meedcoFullRangeAmount;
+                meedcoCount = meedcoFullRangeCount;
+                meedcoItems = allItems;
             }
         }
     }
 
-    // 2. معصرة - أولاً من الكاش المباشر للتاريخ المحدد
+    // 2. معصرة - جلب النطاق أو اليوم المحدد مباشرة
     let maasaraAmount = 0;
     let maasaraCount = 0;
     let maasaraItems = [];
     let maasaraDailyBreakdown = [];
-    const maasaraData = await fetchMaasaraDailySales(targetDay);
+    const maasaraData = await fetchMaasaraDailySales(maasaraFrom, maasaraTo);
     if (maasaraData && Array.isArray(maasaraData.users)) {
-        const found = maasaraData.users.find(u => isArabicMatch(u.userName, cleanTarget));
-        if (found) {
-            maasaraAmount = Number(found.totalAmount || found.amount || 0);
-            maasaraCount = Number(found.rechargesCount || found.count || 0);
-            maasaraItems = found.items || [];
-            maasaraDailyBreakdown = found.dailyBreakdown || [];
+        const matchedUsers = maasaraData.users.filter(u => isArabicMatch(u.userName, cleanTarget));
+        if (matchedUsers.length > 0) {
+            maasaraAmount = roundToTwo(matchedUsers.reduce((s, u) => s + Number(u.totalAmount || u.amount || 0), 0));
+            maasaraCount = matchedUsers.reduce((s, u) => s + Number(u.rechargesCount || u.count || 0), 0);
+            maasaraItems = matchedUsers.flatMap(u => Array.isArray(u.items) ? u.items : []);
+            maasaraDailyBreakdown = matchedUsers.flatMap(u => Array.isArray(u.dailyBreakdown) ? u.dailyBreakdown : []);
         }
     }
-    // إذا لم توجد بيانات، نفحص كل ملفات الكاش الحية لهذا اليوم في reports_cache
+    // إذا لم توجد بيانات، نفحص كل ملفات الكاش الحية في reports_cache
     if (maasaraAmount === 0) {
         try {
             const liveFiles = fs.readdirSync(CACHE_DIR).filter(f => f.startsWith('maasara_live_') && f.endsWith('.json'));
             for (const lf of liveFiles) {
                 const datePart = lf.replace('maasara_live_', '').replace('.json', '');
-                if (datePart !== targetDay) continue;
+                if (datePart < maasaraFrom || datePart > maasaraTo) continue;
                 const liveObj = JSON.parse(fs.readFileSync(path.join(CACHE_DIR, lf), 'utf8'));
                 if (liveObj && Array.isArray(liveObj.users)) {
-                    const found = liveObj.users.find(u => isArabicMatch(u.userName || u.name || '', cleanTarget));
-                    if (found) {
-                        maasaraAmount = Number(found.totalAmount || found.amount || 0);
-                        maasaraCount = Number(found.rechargesCount || found.count || 0);
-                        maasaraItems = (found.items || []).map(it => ({ ...it, paymentDate: it.paymentDate || targetDay, amount: Number(it.amount || 0) }));
-                        break;
+                    const matched = liveObj.users.filter(u => isArabicMatch(u.userName || u.name || '', cleanTarget));
+                    if (matched.length > 0) {
+                        maasaraAmount = roundToTwo(maasaraAmount + matched.reduce((s, u) => s + Number(u.totalAmount || u.amount || 0), 0));
+                        maasaraCount += matched.reduce((s, u) => s + Number(u.rechargesCount || u.count || 0), 0);
+                        maasaraItems.push(...matched.flatMap(u => (u.items || []).map(it => ({ ...it, paymentDate: it.paymentDate || datePart, amount: Number(it.amount || 0) }))));
                     }
                 }
             }
@@ -669,13 +724,13 @@ async function getUserDailyPrograms(dateStr, targetUserName, toDateStr = null, t
     let iskraAmount = 0;
     let iskraCount = 0;
     let iskraItems = [];
-    const iskraData = await fetchIskraDailySales(targetDay);
+    const iskraData = await fetchIskraDailySales(maasaraFrom, maasaraTo);
     if (iskraData && Array.isArray(iskraData.users)) {
-        const found = iskraData.users.find(u => isArabicMatch(u.userName, cleanTarget));
-        if (found) {
-            iskraAmount = found.totalAmount || 0;
-            iskraCount = found.rechargesCount || (found.items ? found.items.length : 0);
-            iskraItems = found.items || [];
+        const matchedUsers = iskraData.users.filter(u => isArabicMatch(u.userName, cleanTarget));
+        if (matchedUsers.length > 0) {
+            iskraAmount = roundToTwo(matchedUsers.reduce((s, u) => s + Number(u.totalAmount || 0), 0));
+            iskraCount = matchedUsers.reduce((s, u) => s + Number(u.rechargesCount || (u.items ? u.items.length : 0)), 0);
+            iskraItems = matchedUsers.flatMap(u => Array.isArray(u.items) ? u.items : []);
         }
     }
 
@@ -730,27 +785,25 @@ function getComprehensiveReportFromCache(fromDateStr, toDateStr, branchFilter) {
  */
 async function getComprehensiveDailyReport(fromDateStr, toDateStr, branchFilter) {
     if (!fromDateStr) {
-        fromDateStr = new Date().toISOString().slice(0, 10);
+        fromDateStr = getLocalYmd();
     }
     if (!toDateStr) {
         toDateStr = fromDateStr;
     }
 
-    // بناء قائمة التواريخ ضمن النطاق
+    // بناء قائمة التواريخ ضمن النطاق باستخدام حساب UTC آمن بلا انحراف للتوقيت الصيفي
     const dateList = [];
-    let cur = new Date(fromDateStr);
-    const end = new Date(toDateStr);
-    if (isNaN(cur.getTime()) || isNaN(end.getTime()) || cur > end) {
-        dateList.push(fromDateStr);
-    } else {
+    if (fromDateStr <= toDateStr) {
+        let curYmd = fromDateStr.slice(0, 10);
+        const endYmd = toDateStr.slice(0, 10);
         let cnt = 0;
-        while (cur <= end && cnt < 60) {
-            dateList.push(cur.toISOString().slice(0, 10));
-            cur.setDate(cur.getDate() + 1);
+        while (curYmd <= endYmd && cnt < 60) {
+            dateList.push(curYmd);
+            curYmd = shiftYmd(curYmd, 1);
             cnt++;
         }
     }
-    if (dateList.length === 0) dateList.push(fromDateStr);
+    if (dateList.length === 0) dateList.push(fromDateStr.slice(0, 10));
 
     // جلب بيانات البرامج لكافة أيام الفترة (المنظومة الموحدة، إسكرا، والمعصرة آلياً)
     const dayResults = await Promise.all(dateList.map(async (d) => {
@@ -828,9 +881,15 @@ async function getComprehensiveDailyReport(fromDateStr, toDateStr, branchFilter)
                     entry.meedco.count += (u.rechargesCount || 0);
                     if (Array.isArray(u.items)) {
                         entry.meedco.items.push(...u.items);
-                        if (u.items.length > 0 && u.items[0].subAdmin) {
-                            entry.subAdmin = u.items[0].subAdmin;
-                            entry.branch = u.items[0].subAdmin.includes('هندسة') ? u.items[0].subAdmin : `هندسة ${u.items[0].subAdmin}`;
+                        // تحديد الإدارة الأساسية للمحصل حسب الإدارة الأكثر تكراراً بدلاً من أول عملية عشوائياً
+                        const freq = {};
+                        for (const it of entry.meedco.items) {
+                            if (it.subAdmin) freq[it.subAdmin] = (freq[it.subAdmin] || 0) + 1;
+                        }
+                        const primarySub = Object.entries(freq).sort((a, b) => b[1] - a[1])[0]?.[0];
+                        if (primarySub) {
+                            entry.subAdmin = primarySub;
+                            entry.branch = primarySub.includes('هندسة') ? primarySub : `هندسة ${primarySub}`;
                         }
                     }
                 }

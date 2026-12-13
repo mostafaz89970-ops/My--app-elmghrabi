@@ -365,9 +365,16 @@ async function discoverMaasaraRoutes() {
  * @param {string} dateStr تاريخ البداية (صيغة YYYY-MM-DD)
  * @param {string} toDateStr تاريخ النهاية اختياري (إن لم يحدد يقرأ اليوم المحدد فقط)
  */
+function getLocalYmd(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
 async function fetchDailyReport(dateStr, toDateStr = null) {
     if (!dateStr || dateStr.toLowerCase() === 'all') {
-        dateStr = new Date().toISOString().slice(0, 10);
+        dateStr = getLocalYmd();
     }
     const fromDate = String(dateStr).trim().slice(0, 10);
     const toDate = toDateStr ? String(toDateStr).trim().slice(0, 10) : fromDate;
@@ -421,7 +428,9 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
                     const uName = (it.OrderCreator || '').trim();
                     if (!uName) return;
                     if (!userItemsMap[uName]) userItemsMap[uName] = [];
-                    const txAmt = Math.round((Number(it.TotalAmount) || Number(it.NetAmount) || 0) * 100) / 100;
+                    const rawAmt = Number(it.TotalAmount) || 0;
+                    const debtAmt = Number(it.TotalAmountDebt) || Number(it.TotalPaydebit) || 0;
+                    const txAmt = Math.round((rawAmt > 0 ? rawAmt : (debtAmt > 0 ? debtAmt : (Number(it.NetAmount) || 0))) * 100) / 100;
                     userItemsMap[uName].push({
                         meterNumber: String(it.SerialNumber || '').trim(),
                         customerName: String(it.CustomerCodyName || it.Name || it.CustomerCode || '').trim(),
@@ -466,27 +475,37 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
                 data.Result.Items.forEach(it => {
                     const uName = (it.OrderCreator || '').trim();
                     if (!uName) return;
-                    const totalAmt = Math.round((Number(it.TotalAmount) || 0) * 100) / 100;
+                    // شمل إجمالي الدفع العادي + إجمالي الشحن الآجل وسداد المديونيات (TotalAmountDebt)
+                    const rowBaseTotal = (Number(it.TotalAmount) || 0) + (Number(it.TotalAmountDebt) || 0);
+                    const rowExtraDebit = rowBaseTotal === 0 ? (Number(it.TotalPaydebit) || 0) : 0;
+                    const totalAmt = Math.round((rowBaseTotal + rowExtraDebit) * 100) / 100;
                     const netAmt = Math.round((Number(it.NetAmount) || 0) * 100) / 100;
                     const count = Number(it.RechargesCount) || 0;
                     if (totalAmt > 0 || count > 0) {
-                        usersMap[uName] = {
-                            userName: uName,
-                            totalAmount: totalAmt,
-                            netAmount: netAmt,
-                            rechargesCount: count,
-                            branch: it.PointOfSaleName || 'بنى مزار شرق',
-                            items: userItemsMap[uName] || []
-                        };
+                        if (!usersMap[uName]) {
+                            usersMap[uName] = {
+                                userName: uName,
+                                totalAmount: totalAmt,
+                                netAmount: netAmt,
+                                rechargesCount: count,
+                                branch: it.PointOfSaleName || 'بنى مزار شرق',
+                                items: userItemsMap[uName] || []
+                            };
+                        } else {
+                            usersMap[uName].totalAmount = Math.round((usersMap[uName].totalAmount + totalAmt) * 100) / 100;
+                            usersMap[uName].netAmount = Math.round((usersMap[uName].netAmount + netAmt) * 100) / 100;
+                            usersMap[uName].rechargesCount += count;
+                        }
                     }
                 });
             }
         } catch (_) {}
 
-        // دمج المحصلين الذين وردت لهم شحنات تفصيلية ولم يظهروا في التجميعي
+        // دمج المحصلين الذين وردت لهم شحنات تفصيلية ومطابقة الإجماليات مع مجموع الإيصالات الفعلي
         for (const [uName, itms] of Object.entries(userItemsMap)) {
-            if (!usersMap[uName] && itms.length > 0) {
-                const uTotal = Math.round(itms.reduce((acc, x) => acc + x.amount, 0) * 100) / 100;
+            if (!itms || itms.length === 0) continue;
+            const uTotal = Math.round(itms.reduce((acc, x) => acc + (Number(x.amount) || 0), 0) * 100) / 100;
+            if (!usersMap[uName]) {
                 usersMap[uName] = {
                     userName: uName,
                     totalAmount: uTotal,
@@ -495,8 +514,16 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
                     branch: itms[0]?.subAdmin || 'بنى مزار شرق',
                     items: itms
                 };
-            } else if (usersMap[uName] && (!usersMap[uName].items || usersMap[uName].items.length === 0)) {
-                usersMap[uName].items = itms;
+            } else {
+                if (!usersMap[uName].items || usersMap[uName].items.length === 0) {
+                    usersMap[uName].items = itms;
+                }
+                if (uTotal > usersMap[uName].totalAmount) {
+                    usersMap[uName].totalAmount = uTotal;
+                }
+                if (itms.length > usersMap[uName].rechargesCount) {
+                    usersMap[uName].rechargesCount = itms.length;
+                }
             }
         }
 

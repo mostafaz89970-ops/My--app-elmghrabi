@@ -14898,8 +14898,9 @@ const handlePrintJudicialControlDetails = () => {
             let toDate = date;
             let todayOnly = 'true';
 
-            const todayStr = new Date().toISOString().slice(0, 10);
-            const yesterdayStr = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+            const formatLocalYmd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const todayStr = formatLocalYmd(new Date());
+            const yesterdayStr = formatLocalYmd(new Date(Date.now() - 86400000));
 
             if (currentPlan === 'yesterday_today') {
                 fromDate = yesterdayStr;
