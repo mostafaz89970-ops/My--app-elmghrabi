@@ -5551,6 +5551,14 @@ const updateUI = () => {
                     showForButton(permission, el);
                 }
             });
+            const nccInstBtn = document.getElementById('btn-ncc-installments-modal') as HTMLElement | null;
+            if (nccInstBtn) {
+                nccInstBtn.style.display = (hasButtonPermission('delay_charge_debts') && hasButtonPermission('rep_installments_btn')) ? '' : 'none';
+            }
+            if (!hasButtonPermission('delay_charge_debts')) {
+                const nccDelayCb = document.getElementById('ncc-opt-delay-debts') as HTMLInputElement | null;
+                if (nccDelayCb && nccDelayCb.checked) nccDelayCb.checked = false;
+            }
         };
         (window as any).__applyAllButtonPermissions = applyAllButtonPermissions;
 
@@ -47492,7 +47500,11 @@ const handlePrintJudicialControlDetails = () => {
         const netDisplay = document.getElementById('ncc-net-amount-display');
 
         const recharge = Number(rechargeAmtInp?.value) || 0;
-        const isDelay = Boolean(delayDebtsCb?.checked);
+        const canDelayDebts = hasButtonPermission('delay_charge_debts');
+        if (!canDelayDebts && delayDebtsCb && delayDebtsCb.checked) {
+            delayDebtsCb.checked = false;
+        }
+        const isDelay = canDelayDebts && Boolean(delayDebtsCb?.checked);
         const onSameCard = getReplacementOnSameCard('ncc');
         let debts = isDelay ? 0 : currentNewChargeFinancials.debts;
         const abuses = isDelay ? 0 : currentNewChargeFinancials.abuses;
@@ -47548,7 +47560,7 @@ const handlePrintJudicialControlDetails = () => {
         const onSameCard = getReplacementOnSameCard('ncc');
         const isFireCharge = Boolean(fireChargeCb?.checked);
         const isTimeAdapt = Boolean(timeAdaptCb?.checked);
-        const isDebitsDelay = Boolean(delayDebtsCb?.checked);
+        const isDebitsDelay = hasButtonPermission('delay_charge_debts') && Boolean(delayDebtsCb?.checked);
         const notesText = notesInp?.value.trim() || '';
 
         const confirmMsg = `تأكيد إصدار كارت بديل مع شحن:\nالمشترك: ${currentNewChargeCustomer.name}\nعداد: ${currentNewChargeCustomer.meterNumber}\nنوع العداد المخصص: ${formatMeterPersonalizeLabel(currentNewChargeCustomer)}\nقيمة الشحن (المبلغ): ${rechargeAmount.toFixed(2)} ج.م\nاجمالي الخصومات: ${totalDeductions.toFixed(2)} ج.م\nصافي القيمة للعداد: ${netCredited.toFixed(2)} ج.م\nوضع الكارت: ${onSameCard ? 'على نفس الكارت' : 'كارت جديد'}\n\nسيقوم التطبيق بقراءة نوع الكارت من القارئ وتخصيصه على نوع العداد. هل تريد المتابعة؟`;
@@ -47699,7 +47711,15 @@ const handlePrintJudicialControlDetails = () => {
         bindEnterFocusSaveButton('ncc-recharge-amount', ['btn-ncc-execute'], () => calculateNewChargeCardNet());
         document.getElementById('ncc-mode-same-card')?.addEventListener('change', () => calculateNewChargeCardNet());
         document.getElementById('ncc-mode-new-card')?.addEventListener('change', () => calculateNewChargeCardNet());
-        document.getElementById('ncc-opt-delay-debts')?.addEventListener('change', () => calculateNewChargeCardNet());
+        document.getElementById('ncc-opt-delay-debts')?.addEventListener('change', (e) => {
+            const cb = e.target as HTMLInputElement;
+            if (cb.checked && !hasButtonPermission('delay_charge_debts')) {
+                cb.checked = false;
+                showToast('ليس لديك صلاحية تأجيل ديون وأقساط الشحن.', 'error');
+                return;
+            }
+            calculateNewChargeCardNet();
+        });
         document.getElementById('ncc-opt-fire-charge')?.addEventListener('change', () => calculateNewChargeCardNet());
 
         const openNccModal = (fn: () => void) => {
@@ -47711,7 +47731,13 @@ const handlePrintJudicialControlDetails = () => {
         };
         document.getElementById('ncc-card-debts')?.addEventListener('click', () => openNccModal(openChargingDebtsModal));
         document.getElementById('btn-ncc-view-debts-modal')?.addEventListener('click', () => openNccModal(openChargingDebtsModal));
-        document.getElementById('btn-ncc-installments-modal')?.addEventListener('click', () => openNccModal(openChargingDebtsModal));
+        document.getElementById('btn-ncc-installments-modal')?.addEventListener('click', () => {
+            if (!hasButtonPermission('delay_charge_debts') || !hasButtonPermission('rep_installments_btn')) {
+                showToast('ليس لديك صلاحية جدولة وتأجيل الأقساط الشهرية.', 'error');
+                return;
+            }
+            openNccModal(openChargingDebtsModal);
+        });
         document.getElementById('ncc-card-fees')?.addEventListener('click', () => openNccModal(openFeesDetailsModal));
         document.getElementById('ncc-card-fines')?.addEventListener('click', () => openNccModal(openAbusesDetailsModal));
         document.getElementById('ncc-card-credits')?.addEventListener('click', () => openNccModal(openCreditsDetailsModal));
