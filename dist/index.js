@@ -3538,8 +3538,17 @@ const handleLogin = async (event) => {
             errorElement.classList.add('hidden');
         if (passwordInput)
             passwordInput.value = '';
+        const pendingHash = (window.location.hash || '').trim();
         updateUI();
         showScreen('app-container');
+        if (pendingHash && pendingHash !== '#' && pendingHash !== '#dashboard' && navigateToHashTarget(pendingHash)) {
+            if (errorElement)
+                errorElement.classList.add('hidden');
+            if (passwordInput)
+                passwordInput.value = '';
+            showToast(`مرحباً بك ${user.fullName || user.username}، تم تسجيل الدخول بنجاح!`, 'success');
+            return;
+        }
         localStorage.setItem('lastActiveSection', 'dashboard');
         const appContainer = document.getElementById('app-container');
         const mainContent = document.querySelector('#app-container .main-content');
@@ -3880,9 +3889,15 @@ const renderDashboard = () => {
         const tilesHtml = visibleActions.map(action => {
             const filterStr = Array.isArray(action.filter) ? action.filter.join(',') : (action.filter || '');
             const countBadge = action.count !== undefined ? `<span class="card-tile-count">${action.count}</span>` : '';
+            const tileHref = buildSectionHash({
+                target: action.targetId || action.id,
+                filter: filterStr,
+                hubTab: action.hubTab || '',
+                cancelMode: action.cancelMode || ''
+            });
             return `
 
-                <a href="#" class="panel-action-card nav-link" data-target="${action.targetId || action.id}" data-filter="${filterStr}" data-permission="${action.permission}"${action.hubTab ? ` data-hub-tab="${action.hubTab}"` : ''}${action.cancelMode ? ` data-cancel-mode="${action.cancelMode}"` : ''}>
+                <a href="${tileHref}" class="panel-action-card nav-link" data-target="${action.targetId || action.id}" data-filter="${filterStr}" data-permission="${action.permission}"${action.hubTab ? ` data-hub-tab="${action.hubTab}"` : ''}${action.cancelMode ? ` data-cancel-mode="${action.cancelMode}"` : ''}>
 
                     <div class="card-tile-icon ${action.tileColor}">
 
@@ -47365,8 +47380,106 @@ async function renderCardToolsHubSection(toolKey = 'read-customer-card') {
  * @param event The click event.
 
  */
+const buildSectionHash = (attrs) => {
+    const target = (attrs.target || 'dashboard').trim();
+    const params = new URLSearchParams();
+    if (attrs.filter)
+        params.set('filter', attrs.filter);
+    if (attrs.adminModule)
+        params.set('adminModule', attrs.adminModule);
+    if (attrs.cardTool)
+        params.set('cardTool', attrs.cardTool);
+    if (attrs.hubTab)
+        params.set('hubTab', attrs.hubTab);
+    if (attrs.cancelMode)
+        params.set('cancelMode', attrs.cancelMode);
+    const qs = params.toString();
+    return qs ? `#${target}?${qs}` : `#${target}`;
+};
+const applyNavLinkHrefs = (root = document) => {
+    root.querySelectorAll('a.nav-link[data-target], a.card.nav-link[data-target]').forEach(a => {
+        const target = a.dataset.target;
+        if (!target)
+            return;
+        a.href = buildSectionHash({
+            target,
+            filter: a.dataset.filter || '',
+            adminModule: a.dataset.adminModule || '',
+            cardTool: a.dataset.cardTool || '',
+            hubTab: a.dataset.hubTab || '',
+            cancelMode: a.dataset.cancelMode || ''
+        });
+    });
+};
+const navigateToHashTarget = (rawHash) => {
+    const cleaned = (rawHash || '').replace(/^#/, '').trim();
+    if (!cleaned)
+        return false;
+    const qIdx = cleaned.indexOf('?');
+    const targetSection = (qIdx >= 0 ? cleaned.slice(0, qIdx) : cleaned).trim();
+    if (!targetSection)
+        return false;
+    const params = new URLSearchParams(qIdx >= 0 ? cleaned.slice(qIdx + 1) : '');
+    const filter = params.get('filter') || '';
+    const adminModule = params.get('adminModule') || '';
+    const cardTool = params.get('cardTool') || '';
+    const hubTab = params.get('hubTab') || '';
+    const cancelMode = params.get('cancelMode') || '';
+    const allLinks = Array.from(document.querySelectorAll('.nav-link[data-target]'));
+    const matched = allLinks.find(el => {
+        if ((el.dataset.target || '') !== targetSection)
+            return false;
+        if (adminModule && (el.dataset.adminModule || '') !== adminModule)
+            return false;
+        if (cardTool && (el.dataset.cardTool || '') !== cardTool)
+            return false;
+        if (hubTab && (el.dataset.hubTab || '') !== hubTab)
+            return false;
+        if (cancelMode && (el.dataset.cancelMode || '') !== cancelMode)
+            return false;
+        if (filter && (el.dataset.filter || '') !== filter)
+            return false;
+        return true;
+    }) || allLinks.find(el => (el.dataset.target || '') === targetSection);
+    if (matched && !adminModule && !cardTool && !hubTab && !cancelMode && !filter) {
+        const details = matched.closest('details');
+        if (details)
+            details.open = true;
+        matched.click();
+        return true;
+    }
+    if (matched) {
+        const details = matched.closest('details');
+        if (details)
+            details.open = true;
+        handleNavigation({ preventDefault: () => { }, currentTarget: matched });
+        return true;
+    }
+    const sectionEl = document.getElementById(targetSection);
+    if (!sectionEl)
+        return false;
+    const syntheticLink = document.createElement('a');
+    syntheticLink.className = 'nav-link';
+    syntheticLink.dataset.target = targetSection;
+    if (filter)
+        syntheticLink.dataset.filter = filter;
+    if (adminModule)
+        syntheticLink.dataset.adminModule = adminModule;
+    if (cardTool)
+        syntheticLink.dataset.cardTool = cardTool;
+    if (hubTab)
+        syntheticLink.dataset.hubTab = hubTab;
+    if (cancelMode)
+        syntheticLink.dataset.cancelMode = cancelMode;
+    handleNavigation({ preventDefault: () => { }, currentTarget: syntheticLink });
+    return true;
+};
 function handleNavigation(event) {
     var _a, _b, _c, _d, _e, _f, _g;
+    const mouseEv = event;
+    if (mouseEv && (mouseEv.ctrlKey || mouseEv.metaKey || mouseEv.shiftKey || mouseEv.button === 1)) {
+        return;
+    }
     const currentActiveSection = document.querySelector('.content-section.active');
     if (!isNavigatingBack && currentActiveSection) {
         // Don't push if we are already on the target page to avoid duplicates on refresh-like actions
@@ -47415,6 +47528,13 @@ function handleNavigation(event) {
     const pageIcon = getSectionIcon(targetId);
     showAppLoading('جاري التحميل..');
     localStorage.setItem('lastActiveSection', targetId);
+    try {
+        const navHash = buildSectionHash({ target: targetId, filter, adminModule, cardTool, hubTab, cancelMode });
+        if (window.location.hash !== navHash) {
+            window.history.replaceState(null, '', navHash);
+        }
+    }
+    catch (_) { }
     // Update mobile bottom bar active item if target matches
     document.querySelectorAll('.mobile-bottom-bar-item').forEach(btn => {
         if (btn.dataset.target === targetId) {
@@ -53898,6 +54018,15 @@ const initApp = async () => {
     setupLiquidationSection();
     addSidebarArrows();
     setupEventListeners();
+    applyNavLinkHrefs();
+    if (!window.__hashChangeBound) {
+        window.__hashChangeBound = true;
+        window.addEventListener('hashchange', () => {
+            if (loggedInUser && window.location.hash && window.location.hash !== '#') {
+                navigateToHashTarget(window.location.hash);
+            }
+        });
+    }
     setupOrgHierarchyEvents();
     updateFavicon('normal');
     // Ensure sidebar categories are all collapsed on app start
@@ -53937,19 +54066,12 @@ const initApp = async () => {
             // Restore last active section after frame renders so UI appears immediately
             requestAnimationFrame(() => {
                 var _a, _b;
-                const urlHash = (window.location.hash || '').replace('#', '').trim();
-                const lastSection = urlHash || localStorage.getItem('lastActiveSection') || 'dashboard';
-                const link = document.querySelector(`.nav-link[data-target="${lastSection}"]`);
-                if (link) {
-                    const details = link.closest('details');
-                    if (details)
-                        details.open = true;
-                    link.click();
-                    if (lastSection === 'dashboard') {
-                        renderDashboard();
-                    }
-                }
-                else {
+                const urlHash = (window.location.hash || '').trim();
+                const lastSection = localStorage.getItem('lastActiveSection') || 'dashboard';
+                const navigated = (urlHash && urlHash !== '#')
+                    ? navigateToHashTarget(urlHash)
+                    : (lastSection !== 'dashboard' ? navigateToHashTarget(`#${lastSection}`) : false);
+                if (!navigated) {
                     renderDashboard();
                     (_a = document.querySelector('.nav-link[data-target="dashboard"]')) === null || _a === void 0 ? void 0 : _a.classList.add('active');
                     const dashboardLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]');
