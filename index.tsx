@@ -5184,7 +5184,7 @@ const updateUI = () => {
 
             document.querySelectorAll('.sidebar-nav .nav-link').forEach(el => {
                 const target = (el as HTMLElement).dataset.target || '';
-                const isMukayasatLink = target.startsWith('mukayasat') || target === 'dashboard' || target === 'pending-requests-section';
+                const isMukayasatLink = target.startsWith('mukayasat') || target === 'dashboard' || target === 'pending-requests-section' || (target === 'developer-info' && hasPermission('view_developer_info'));
                 (el as HTMLElement).style.display = isMukayasatLink ? '' : 'none';
             });
             const quickChgBtn = document.getElementById('header-quick-charging-btn');
@@ -30597,13 +30597,13 @@ const handlePrintJudicialControlDetails = () => {
         },
         {
             id: 'sec-system-admin',
-            title: '16-17. الإدارة والسوبر أدمن والمساعدة والمطور',
+            title: '16. الإدارة والسوبر أدمن والمساعدة',
             icon: '🛠️',
             permissions: [
                 'manage_users', 'manage_settings', 'view_activity_log', 'manage_general_pages',
                 'manage_admin_settings', 'manage_charge_settings', 'manage_exceptional_privileges',
                 'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content',
-                'view_help_section', 'view_developer_info'
+                'view_help_section'
             ],
             dashboardPermissions: ['show_panel_admin', 'show_users_card', 'show_permissions_card', 'show_activity_log_card'],
             buttonPermissions: [
@@ -30612,6 +30612,12 @@ const handlePrintJudicialControlDetails = () => {
                 'sys_cloud_sync_btn', 'sys_export_csv_btn', 'sys_save_settings_btn', 'sys_media_upload_btn',
                 'perm_bulk_actions_btn'
             ]
+        },
+        {
+            id: 'sec-developer',
+            title: '17. صفحة المطور (مستقلة)',
+            icon: '👨‍💻',
+            permissions: ['view_developer_info']
         }
     ];
 
