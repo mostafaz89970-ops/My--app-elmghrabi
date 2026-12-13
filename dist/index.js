@@ -2566,6 +2566,15 @@ const populateSelect = (selectElement, options, includeEmpty = false) => {
  * Populates the username dropdown on the login screen.
 
  */
+let loginUsersFetchSeq = 0;
+let syncedMeedcoLoginUsers = [];
+let lastMeedcoBranchesBySector = {};
+const normalizeArUserKey = (s) => String(s || '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .trim();
 const populateUserDropdown = () => {
     const sectorSelect = document.getElementById('login-sector');
     const genAdminSelect = document.getElementById('login-general-admin');
@@ -2588,7 +2597,7 @@ const populateUserDropdown = () => {
             { id: 2, fullName: 'مصطفى المغربي (المدير)', username: 'المدير', password: '123', role: 'admin', sector: 'all', generalAdmin: 'all', subAdmin: 'all' }
         ];
     }
-    // دالة تحديث قائمة المستخدمين وحصر كل مستخدم حصرياً في قطاعه وإدارته وفرعه المسجل
+    // دالة تحديث قائمة المستخدمين وحصر كل مستخدم في قطاعه وإدارته وفرعه (المحليين + مستخدمي المنظومة الأساسية)
     const updateUsersDropdown = (sec, gen, sub) => {
         const curUser = usernameSelect.value;
         // إذا لم يتم اختيار أي قطاع بعد، يتم تعطيل القائمة تماماً وعدم إظهار أي مستخدم
@@ -2597,33 +2606,41 @@ const populateUserDropdown = () => {
             usernameSelect.innerHTML = '<option value="" disabled selected>-- اختر القطاع والإدارة أولاً --</option>';
             return;
         }
-        const filtered = allUsers.filter(u => {
+        const localFiltered = allUsers.filter(u => {
             const uSec = (u.sector || '').trim();
             const uGen = (u.generalAdmin || '').trim();
             const uSub = (u.subAdmin || u.branch || '').trim();
-            // 1. فحص القطاع بدقة تامة
             if (sec === 'all' || sec === 'الكل') {
-                // العرض العام يقتصر على أصحاب الصلاحية العامة (الإدارة المركزية)
                 if (uSec !== 'all' && uSec !== 'الكل' && uSec !== '')
                     return false;
             }
             else {
-                // قطاع محدد: يجب أن يطابق المستخدم تماماً هذا القطاع
                 if (uSec !== sec)
                     return false;
             }
-            // 2. فحص الإدارة العامة (إذا تم اختيار إدارة محددة)
             if (gen && gen !== 'all' && gen !== '') {
                 if (uGen && uGen !== 'all' && uGen !== gen)
                     return false;
             }
-            // 3. فحص الفرع / الهندسة (إذا تم اختيار فرع أو هندسة محددة)
             if (sub && sub !== 'all' && sub !== '') {
                 if (uSub && uSub !== 'all' && uSub !== sub)
                     return false;
             }
             return true;
         });
+        const mergedMap = new Map();
+        localFiltered.forEach(u => {
+            mergedMap.set(normalizeArUserKey(u.fullName || u.username), u);
+        });
+        if (sec !== 'all' && sec !== 'الكل') {
+            syncedMeedcoLoginUsers.forEach(mu => {
+                const key = normalizeArUserKey(mu.fullName || mu.username);
+                if (!mergedMap.has(key)) {
+                    mergedMap.set(key, mu);
+                }
+            });
+        }
+        const filtered = Array.from(mergedMap.values());
         if (filtered.length === 0) {
             usernameSelect.disabled = true;
             usernameSelect.innerHTML = '<option value="" disabled selected>-- لا يوجد مستخدمين مسجلين في هذا القطاع / الفرع --</option>';
@@ -2638,15 +2655,77 @@ const populateUserDropdown = () => {
                 return -1;
             if (bAdmin && !aAdmin)
                 return 1;
+            if (!a.isMeedcoSynced && b.isMeedcoSynced)
+                return -1;
+            if (a.isMeedcoSynced && !b.isMeedcoSynced)
+                return 1;
             return (a.fullName || a.username).localeCompare(b.fullName || b.username, 'ar');
         });
         filtered.forEach(u => {
-            html += `<option value="${u.username}">${u.fullName || u.username}</option>`;
+            const badgeSuffix = u.isMeedcoSynced ? ' (المنظومة)' : '';
+            html += `<option value="${String(u.username || '').replace(/"/g, '&quot;')}" data-meedco-synced="${u.isMeedcoSynced ? 'true' : 'false'}" data-meedco-sector-id="${u.meedcoSectorId || ''}" data-meedco-pub-id="${u.meedcoPublicAdminId || ''}" data-meedco-sub-id="${u.meedcoSubAdminId || ''}">${(u.fullName || u.username)}${badgeSuffix}</option>`;
         });
         usernameSelect.innerHTML = html;
         if (curUser && filtered.some(u => u.username === curUser)) {
             usernameSelect.value = curUser;
         }
+    };
+    const fetchMeedcoUsersForLoginScope = async (sec, gen, sub) => {
+        const mySeq = ++loginUsersFetchSeq;
+        if (!sec || sec === 'all' || sec === 'الكل') {
+            syncedMeedcoLoginUsers = [];
+            return;
+        }
+        try {
+            const qs = new URLSearchParams();
+            qs.set('sectorName', sec);
+            if (gen && gen !== 'all')
+                qs.set('generalAdmin', gen);
+            if (sub && sub !== 'all')
+                qs.set('subAdminName', sub);
+            const res = await fetch(`http://127.0.0.1:5002/api/meedco/users-by-scope?${qs.toString()}`).then(r => r.json()).catch(() => null);
+            if (mySeq !== loginUsersFetchSeq)
+                return;
+            if (res && res.success) {
+                if (Array.isArray(res.branchesInSector) && res.branchesInSector.length > 0) {
+                    lastMeedcoBranchesBySector[sec] = res.branchesInSector;
+                    if (subAdminSelect && gen && gen !== 'all') {
+                        const prevSub = subAdminSelect.value;
+                        const existingVals = new Set(Array.from(subAdminSelect.options).map(o => o.value));
+                        res.branchesInSector.forEach((b) => {
+                            const bLabel = b.name.includes('هندسة') ? b.name : `هندسة ${b.name}`;
+                            if (!existingVals.has(bLabel) && !existingVals.has(b.name)) {
+                                const opt = document.createElement('option');
+                                opt.value = bLabel;
+                                opt.textContent = bLabel;
+                                subAdminSelect.appendChild(opt);
+                                existingVals.add(bLabel);
+                            }
+                        });
+                        if (prevSub)
+                            subAdminSelect.value = prevSub;
+                    }
+                }
+                const list = Array.isArray(res.data) ? res.data : [];
+                syncedMeedcoLoginUsers = list.map((u) => ({
+                    id: u.id || u.name,
+                    username: u.name,
+                    fullName: u.name,
+                    role: 'user',
+                    roles: ['user'],
+                    sector: sec,
+                    generalAdmin: gen || 'all',
+                    subAdmin: sub || 'all',
+                    branch: sub || 'all',
+                    isMeedcoSynced: true,
+                    meedcoSectorId: res.sectorId || '',
+                    meedcoPublicAdminId: Array.isArray(res.publicAdminIds) ? (res.publicAdminIds[0] || '') : '',
+                    meedcoSubAdminId: Array.isArray(res.subAdminIds) ? (res.subAdminIds[0] || '') : ''
+                }));
+                updateUsersDropdown(sectorSelect.value, genAdminSelect === null || genAdminSelect === void 0 ? void 0 : genAdminSelect.value, subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value);
+            }
+        }
+        catch (_) { }
     };
     // دالة تحديث الفروع التابعة للإدارة العامة
     const updateSubAdmins = (sec, gen) => {
@@ -2659,6 +2738,13 @@ const populateUserDropdown = () => {
                 const sub = u.subAdmin || u.branch;
                 if (sub && sub !== 'all')
                     subSet.add(sub);
+            }
+        });
+        const cachedMeedcoBranches = lastMeedcoBranchesBySector[sec] || [];
+        cachedMeedcoBranches.forEach((b) => {
+            const bLabel = b.name.includes('هندسة') ? b.name : `هندسة ${b.name}`;
+            if (!subSet.has(bLabel) && !subSet.has(b.name)) {
+                subSet.add(bLabel);
             }
         });
         const subList = Array.from(subSet);
@@ -2746,8 +2832,10 @@ const populateUserDropdown = () => {
         if (selSec) {
             updateGenAdmins(selSec);
             updateUsersDropdown(selSec);
+            void fetchMeedcoUsersForLoginScope(selSec, genAdminSelect === null || genAdminSelect === void 0 ? void 0 : genAdminSelect.value, subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value);
         }
         else {
+            syncedMeedcoLoginUsers = [];
             if (genAdminSelect) {
                 genAdminSelect.innerHTML = '<option value="" disabled selected>-- اختر الإدارة العامة --</option>';
                 genAdminSelect.disabled = true;
@@ -2771,6 +2859,7 @@ const populateUserDropdown = () => {
             if (selGen) {
                 updateSubAdmins(selSec, selGen);
                 updateUsersDropdown(selSec, selGen, subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value);
+                void fetchMeedcoUsersForLoginScope(selSec, selGen, subAdminSelect === null || subAdminSelect === void 0 ? void 0 : subAdminSelect.value);
             }
             else {
                 if (subAdminSelect) {
@@ -2792,12 +2881,13 @@ const populateUserDropdown = () => {
             if (affBoxEl)
                 affBoxEl.style.display = 'none';
             updateUsersDropdown(selSec, selGen, selSub);
+            void fetchMeedcoUsersForLoginScope(selSec, selGen, selSub);
         };
     }
     // حدث اختيار اسم المستخدم: تحديد القطاع والإدارة والهندسة تلقائياً
     usernameSelect.onchange = () => {
         const val = usernameSelect.value;
-        const u = allUsers.find(usr => usr.username === val);
+        const u = allUsers.find(usr => usr.username === val) || syncedMeedcoLoginUsers.find(usr => usr.username === val);
         if (u) {
             if (u.sector && u.sector !== 'all') {
                 sectorSelect.value = u.sector;
@@ -3455,7 +3545,7 @@ function getSectionIcon(targetId) {
     return '⚡';
 }
 const handleLogin = async (event) => {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     event.preventDefault();
     const form = event.target;
     const usernameSelect = form.elements.namedItem('username');
@@ -3501,9 +3591,84 @@ const handleLogin = async (event) => {
             branch: 'all'
         };
     }
+    // إذا لم يُطابق محلياً، تحقق من مصادقة المستخدم عبر المنظومة الأساسية (MEEDCO) للقطاع والفرع المختار
+    let meedcoAuthErr = '';
+    if (!user) {
+        const selOpt = (_a = usernameSelect === null || usernameSelect === void 0 ? void 0 : usernameSelect.selectedOptions) === null || _a === void 0 ? void 0 : _a[0];
+        const secEl = document.getElementById('login-sector');
+        const genEl = document.getElementById('login-general-admin');
+        const subEl = document.getElementById('login-sub-admin');
+        const selSec = (secEl === null || secEl === void 0 ? void 0 : secEl.value) || '';
+        const selGen = (genEl === null || genEl === void 0 ? void 0 : genEl.value) || '';
+        const selSub = (subEl === null || subEl === void 0 ? void 0 : subEl.value) || '';
+        const sectorIdAttr = (selOpt === null || selOpt === void 0 ? void 0 : selOpt.getAttribute('data-meedco-sector-id')) || '';
+        const pubIdAttr = (selOpt === null || selOpt === void 0 ? void 0 : selOpt.getAttribute('data-meedco-pub-id')) || '';
+        const subIdAttr = (selOpt === null || selOpt === void 0 ? void 0 : selOpt.getAttribute('data-meedco-sub-id')) || '';
+        try {
+            const gwRes = await fetch('http://127.0.0.1:5002/api/meedco/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username,
+                    password,
+                    sectorId: sectorIdAttr || undefined,
+                    sectorName: selSec && selSec !== 'all' ? selSec : undefined,
+                    publicAdminId: pubIdAttr || undefined,
+                    subAdminId: subIdAttr || undefined,
+                    subAdminName: selSub && selSub !== 'all' ? selSub : undefined,
+                    remember: true,
+                    preserveOtherSessions: false
+                })
+            }).then(r => r.json()).catch(() => null);
+            if (gwRes && gwRes.success) {
+                const resolvedSec = (selSec && selSec !== 'all') ? selSec : (gwRes.sectorName || 'all');
+                const resolvedSub = (selSub && selSub !== 'all') ? selSub : (gwRes.subAdminName || 'all');
+                const existingIdx = (state.users || []).findIndex(u => { var _a; return ((_a = u.username) === null || _a === void 0 ? void 0 : _a.trim().toLowerCase()) === cleanUsername || (u.fullName && u.fullName.trim() === username); });
+                if (existingIdx >= 0) {
+                    const ex = state.users[existingIdx];
+                    ex.password = password;
+                    if (resolvedSec !== 'all')
+                        ex.sector = resolvedSec;
+                    if (selGen && selGen !== 'all')
+                        ex.generalAdmin = selGen;
+                    if (resolvedSub !== 'all') {
+                        ex.subAdmin = resolvedSub;
+                        ex.branch = resolvedSub;
+                    }
+                    user = ex;
+                }
+                else {
+                    user = {
+                        id: Date.now(),
+                        fullName: gwRes.user || username,
+                        username,
+                        password,
+                        role: 'user',
+                        roles: ['user'],
+                        sector: resolvedSec,
+                        generalAdmin: (selGen && selGen !== 'all') ? selGen : 'all',
+                        subAdmin: resolvedSub,
+                        branch: resolvedSub
+                    };
+                    if (!Array.isArray(state.users))
+                        state.users = [];
+                    state.users.push(user);
+                }
+                saveState();
+                setTimeout(() => { var _a, _b; try {
+                    (_b = (_a = window).__refreshMeedcoStatus) === null || _b === void 0 ? void 0 : _b.call(_a);
+                }
+                catch (_) { } }, 100);
+            }
+            else if (gwRes && gwRes.message) {
+                meedcoAuthErr = gwRes.message;
+            }
+        }
+        catch (_) { }
+    }
     if (user) {
         // فحص وضع الصيانة
-        if (((_a = state.settings) === null || _a === void 0 ? void 0 : _a.maintenanceMode) && !isSystemAdmin(user)) {
+        if (((_b = state.settings) === null || _b === void 0 ? void 0 : _b.maintenanceMode) && !isSystemAdmin(user)) {
             if (errorElement) {
                 errorElement.textContent = state.settings.maintenanceMessage || 'المنظومة في وضع الصيانة من قِبل المطور حالياً.';
                 errorElement.classList.remove('hidden');
@@ -3581,8 +3746,8 @@ const handleLogin = async (event) => {
             dashboard.style.display = 'block';
         }
         document.querySelectorAll('.sidebar-nav .nav-link.active').forEach(link => link.classList.remove('active'));
-        (_b = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]')) === null || _b === void 0 ? void 0 : _b.classList.add('active');
-        setPageTitle(((_c = state.settings) === null || _c === void 0 ? void 0 : _c.companyName) || 'ELMGHRABI', 'لوحة التحكم');
+        (_c = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]')) === null || _c === void 0 ? void 0 : _c.classList.add('active');
+        setPageTitle(((_d = state.settings) === null || _d === void 0 ? void 0 : _d.companyName) || 'ELMGHRABI', 'لوحة التحكم');
         window.requestAnimationFrame(() => renderDashboard());
         window.setTimeout(() => renderDashboard(), 100);
         showToast(`مرحباً بك ${user.fullName || user.username}، تم تسجيل الدخول بنجاح!`, 'success');
@@ -3590,14 +3755,15 @@ const handleLogin = async (event) => {
     else {
         loggedInUser = null;
         try {
-            (_e = (_d = window).__refreshMeedcoGatewayRoleUI) === null || _e === void 0 ? void 0 : _e.call(_d);
+            (_f = (_e = window).__refreshMeedcoGatewayRoleUI) === null || _f === void 0 ? void 0 : _f.call(_e);
         }
         catch (_) { }
+        const errMsg = meedcoAuthErr || 'اسم المستخدم أو كلمة المرور غير صحيحة.';
         if (errorElement) {
-            errorElement.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
+            errorElement.textContent = errMsg;
             errorElement.classList.remove('hidden');
         }
-        showToast('اسم المستخدم أو كلمة المرور غير صحيحة.', 'error');
+        showToast(errMsg, 'error');
     }
 };
 /**
@@ -8639,7 +8805,18 @@ const loadSupplyPortfolioUsers = async (forceSync = false) => {
         return;
     try {
         let users = [];
-        const url = 'http://127.0.0.1:5002/api/supply-portfolios/users';
+        const activeBranch = resolveActiveSupplyBranch();
+        const activeSector = (isSystemAdmin(loggedInUser) && currentAdminScopeSector && currentAdminScopeSector !== 'all')
+            ? currentAdminScopeSector
+            : (((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.sector) && loggedInUser.sector !== 'all') ? loggedInUser.sector : '');
+        const qs = new URLSearchParams();
+        if (activeBranch)
+            qs.set('branchName', activeBranch);
+        if (activeSector)
+            qs.set('sectorName', activeSector);
+        if (forceSync)
+            qs.set('forceSync', 'true');
+        const url = `http://127.0.0.1:5002/api/supply-portfolios/users?${qs.toString()}`;
         const res = await fetch(url, {
             method: forceSync ? 'POST' : 'GET'
         }).then(r => r.json()).catch(() => null);
@@ -8647,11 +8824,10 @@ const loadSupplyPortfolioUsers = async (forceSync = false) => {
             users = res.data;
         }
         else {
-            users = [
-                { name: 'سناء عبدالستار عبدالعزيز', source: 'المنظومة الموحدة' },
-                { name: 'محمود سعيد محمود شرق', source: 'محصل معتمد' },
-                { name: 'مصطفى المغربي', source: 'مدير المنظومة' }
-            ];
+            users = [];
+            if ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.username)) {
+                users.push({ name: loggedInUser.fullName || loggedInUser.username, source: 'المستخدم الحالي' });
+            }
             if (state.users && Array.isArray(state.users)) {
                 state.users.forEach((u) => {
                     const name = (u.fullName || u.username || '').trim();
@@ -8665,14 +8841,13 @@ const loadSupplyPortfolioUsers = async (forceSync = false) => {
         const meedcoUsers = users.filter(u => u.source && (u.source.includes('المنظومة الموحدة') || u.source.includes('المستخدم الحالي') || u.source.includes('MEEDCO')));
         const otherUsers = users.filter(u => !u.source || (!u.source.includes('المنظومة الموحدة') && !u.source.includes('المستخدم الحالي') && !u.source.includes('MEEDCO')));
         let html = '<option value="" disabled>-- اختر اسم المستخدم / المحصل من البرامج --</option>';
-        const defaultUser = 'سناء عبدالستار عبدالعزيز';
         const meedcoActiveUser = (_a = users.find(u => u.source && u.source.includes('المستخدم الحالي'))) === null || _a === void 0 ? void 0 : _a.name;
+        const loggedDisplay = ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || '').trim();
+        const loggedInUsers = loggedDisplay && users.some(u => u.name === loggedDisplay) ? loggedDisplay : '';
         const currentUser = ((userInput === null || userInput === void 0 ? void 0 : userInput.value) || select.value || '').trim();
-        const firstAvailableUser = meedcoActiveUser || defaultUser || ((_b = meedcoUsers[0]) === null || _b === void 0 ? void 0 : _b.name) || ((_c = otherUsers[0]) === null || _c === void 0 ? void 0 : _c.name);
+        const firstAvailableUser = loggedInUsers || meedcoActiveUser || ((_b = meedcoUsers[0]) === null || _b === void 0 ? void 0 : _b.name) || ((_c = otherUsers[0]) === null || _c === void 0 ? void 0 : _c.name) || '';
         const isExplicitUserValid = currentUser && Array.from((users || [])).some(u => (u.name || '') === currentUser);
-        const resolvedUser = isExplicitUserValid
-            ? currentUser
-            : (Array.from((users || [])).some(u => (u.name || '') === defaultUser) ? defaultUser : firstAvailableUser);
+        const resolvedUser = isExplicitUserValid ? currentUser : firstAvailableUser;
         const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         if (meedcoUsers.length > 0) {
             html += `<optgroup label="🏢 مستخدمو ومحصلو المنظومة الموحدة والبرامج (${meedcoUsers.length} مستخدم)">`;
@@ -8697,7 +8872,7 @@ const loadSupplyPortfolioUsers = async (forceSync = false) => {
         else if (select.options.length > 1) {
             select.selectedIndex = 1;
         }
-        const selectedUserValue = select.value || resolvedUser || defaultUser;
+        const selectedUserValue = select.value || resolvedUser || '';
         if (userInput) {
             userInput.value = selectedUserValue;
         }
@@ -8893,11 +9068,17 @@ function resolveActiveSupplyBranch() {
     return (hInfo === null || hInfo === void 0 ? void 0 : hInfo.branchName) || 'هندسة بنى مزار شرق';
 }
 function syncSupplyPortfolioBranchField() {
+    var _a;
     if (typeof currentEditingSupplyPortfolio !== 'undefined' && currentEditingSupplyPortfolio)
         return;
     const branchInput = document.getElementById('sp-portfolio-branch');
     if (branchInput) {
-        branchInput.value = resolveActiveSupplyBranch();
+        const nextBranch = resolveActiveSupplyBranch();
+        const changed = branchInput.value !== nextBranch;
+        branchInput.value = nextBranch;
+        if (changed && ((_a = document.getElementById('supply-portfolio-new')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))) {
+            void loadSupplyPortfolioUsers(false);
+        }
     }
 }
 const resetSupplyPortfolioForm = () => {
@@ -57486,6 +57667,7 @@ function initMeedcoGateway() {
     window.__refreshMeedcoGatewayRoleUI = () => {
         updateStatusUI(lastGatewayStatus);
     };
+    window.__refreshMeedcoStatus = () => fetchStatus();
     const fetchStatus = async () => {
         try {
             // أولاً: تحقق من أن السيرفر المحلي يعمل
