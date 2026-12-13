@@ -487,6 +487,182 @@ function resolveHierarchyNamesByIds({ sectorId, subAdminId }) {
     }
 }
 
+const MEEDCO_LOGGED_USERS_PATH = path.join(__dirname, 'reports_cache', 'meedco_logged_in_users.json');
+
+function readLoggedInMeedcoUsersFile() {
+    try {
+        if (fs.existsSync(MEEDCO_LOGGED_USERS_PATH)) {
+            const parsed = JSON.parse(fs.readFileSync(MEEDCO_LOGGED_USERS_PATH, 'utf8'));
+            if (Array.isArray(parsed)) return parsed;
+        }
+    } catch (_) {}
+    return [];
+}
+
+function writeLoggedInMeedcoUsersFile(list) {
+    try {
+        const dir = path.dirname(MEEDCO_LOGGED_USERS_PATH);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(MEEDCO_LOGGED_USERS_PATH, JSON.stringify(Array.isArray(list) ? list : [], null, 2), 'utf8');
+    } catch (_) {}
+}
+
+function normalizeLoggedUserKey(val) {
+    return String(val || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function recordLoggedInMeedcoUser(entry = {}, persistFile = true) {
+    try {
+        const rawUser = String(entry.username || entry.userName || entry.fullName || '').trim();
+        if (!rawUser || rawUser === 'admin' || rawUser === 'المدير') return null;
+
+        const key = normalizeLoggedUserKey(rawUser);
+        const nowIso = new Date().toISOString();
+        const hNames = resolveHierarchyNamesByIds({
+            sectorId: entry.sectorId,
+            subAdminId: entry.subAdminId
+        });
+
+        const cleanRoles = Array.isArray(entry.meedcoRoles)
+            ? entry.meedcoRoles.map(r => String(r || '').trim()).filter(Boolean)
+            : (entry.roleName ? [String(entry.roleName).trim()] : (entry.role ? [String(entry.role).trim()] : []));
+        const cleanPerms = Array.isArray(entry.meedcoPermissions)
+            ? entry.meedcoPermissions.map(p => String(p || '').trim()).filter(Boolean)
+            : [];
+
+        const list = readLoggedInMeedcoUsersFile();
+        const idx = list.findIndex(item => normalizeLoggedUserKey(item && (item.username || item.fullName)) === key);
+        const prev = idx >= 0 ? (list[idx] || {}) : {};
+
+        const merged = {
+            username: rawUser,
+            fullName: String(entry.fullName || prev.fullName || rawUser).trim(),
+            userId: entry.userId || prev.userId || null,
+            roleName: String(entry.roleName || cleanRoles.join('، ') || prev.roleName || '').trim() || null,
+            meedcoRoles: cleanRoles.length > 0 ? cleanRoles : (Array.isArray(prev.meedcoRoles) ? prev.meedcoRoles : []),
+            meedcoPermissions: cleanPerms.length > 0 ? cleanPerms : (Array.isArray(prev.meedcoPermissions) ? prev.meedcoPermissions : []),
+            isSuperAdmin: typeof entry.isSuperAdmin === 'boolean' ? entry.isSuperAdmin : Boolean(prev.isSuperAdmin),
+            sectorId: entry.sectorId || prev.sectorId || null,
+            sectorName: String(entry.sectorName || hNames.sectorName || prev.sectorName || '').trim() || null,
+            publicAdminId: entry.publicAdminId || prev.publicAdminId || null,
+            generalAdminName: String(entry.generalAdminName || prev.generalAdminName || '').trim() || null,
+            subAdminId: entry.subAdminId || prev.subAdminId || null,
+            subAdminName: String(entry.subAdminName || hNames.subAdminName || prev.subAdminName || '').trim() || null,
+            rechargeCenterId: entry.rechargeCenterId || prev.rechargeCenterId || null,
+            rechargeCenterName: String(entry.rechargeCenterName || prev.rechargeCenterName || '').trim() || null,
+            source: String(entry.source || prev.source || 'meedco_live_login'),
+            firstLoginAt: prev.firstLoginAt || entry.lastLoginAt || nowIso,
+            lastLoginAt: entry.lastLoginAt || nowIso,
+            loginCount: (Number(prev.loginCount) || 0) + (entry.incrementLoginCount === false ? 0 : 1)
+        };
+
+        if (idx >= 0) list[idx] = merged;
+        else list.unshift(merged);
+
+        list.sort((a, b) => new Date(b.lastLoginAt || 0).getTime() - new Date(a.lastLoginAt || 0).getTime());
+        if (persistFile) writeLoggedInMeedcoUsersFile(list);
+        return merged;
+    } catch (_) {
+        return null;
+    }
+}
+
+function extractSeedEntryFromTokenAndCfg(token, cfg = {}, fallbackSource = 'session_disk') {
+    try {
+        const claims = token ? parseJwtClaims(token) : null;
+        const uname = String(
+            (claims && (claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || claims.unique_name))
+            || cfg.userName
+            || cfg.username
+            || ''
+        ).trim();
+        if (!uname || uname === 'admin' || uname === 'المدير') return null;
+
+        const rawRole = claims && claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+        const rolesArr = Array.isArray(rawRole)
+            ? rawRole.map(r => String(r || '').trim()).filter(Boolean)
+            : (rawRole ? [String(rawRole).trim()] : (cfg.role ? [String(cfg.role).trim()] : []));
+
+        const sId = (claims && claims.SectorId) || cfg.sectorId || null;
+        const bId = (claims && claims.SubAdminstrationId) || cfg.subAdminId || null;
+        const hNames = resolveHierarchyNamesByIds({ sectorId: sId, subAdminId: bId });
+
+        return {
+            username: uname,
+            fullName: uname,
+            userId: (claims && (claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] || claims.u || claims.sub)) || null,
+            meedcoRoles: rolesArr,
+            roleName: rolesArr.join('، ') || undefined,
+            isSuperAdmin: claims ? String(claims.IsSuperAdmin || '').toLowerCase() === 'true' : false,
+            sectorId: sId,
+            sectorName: cfg.sectorName || hNames.sectorName || null,
+            publicAdminId: (claims && claims.PublicAdmistrationId) || cfg.publicAdminId || null,
+            subAdminId: bId,
+            subAdminName: cfg.subAdminName || hNames.subAdminName || null,
+            rechargeCenterId: (claims && claims.RechargeCenterId) || cfg.rechargeCenterId || null,
+            rechargeCenterName: cfg.rechargeCenterName || null,
+            lastLoginAt: cfg.lastLogin || cfg.savedAt || new Date().toISOString(),
+            source: fallbackSource
+        };
+    } catch (_) {
+        return null;
+    }
+}
+
+function getLoggedInMeedcoUsersRegistry() {
+    const list = readLoggedInMeedcoUsersFile();
+    let changed = false;
+
+    const appendSeedIfMissing = (seed) => {
+        if (!seed || !seed.username) return;
+        const k = normalizeLoggedUserKey(seed.username);
+        if (list.some(item => normalizeLoggedUserKey(item && (item.username || item.fullName)) === k)) return;
+        list.push({
+            ...seed,
+            firstLoginAt: seed.lastLoginAt,
+            loginCount: 1
+        });
+        changed = true;
+    };
+
+    try {
+        if (fs.existsSync(appSessionPath)) {
+            const sess = JSON.parse(fs.readFileSync(appSessionPath, 'utf8'));
+            if (sess && sess.token) {
+                appendSeedIfMissing(extractSeedEntryFromTokenAndCfg(sess.token, {
+                    username: sess.username,
+                    role: sess.role,
+                    savedAt: sess.savedAt
+                }, 'active_app_session'));
+            }
+        }
+    } catch (_) {}
+
+    try {
+        if (fs.existsSync(CLIENT_SESSIONS_DIR)) {
+            const files = fs.readdirSync(CLIENT_SESSIONS_DIR).filter(f => f.endsWith('.json'));
+            for (const fname of files) {
+                try {
+                    const disk = JSON.parse(fs.readFileSync(path.join(CLIENT_SESSIONS_DIR, fname), 'utf8'));
+                    if (disk && !disk.loggedOut && (disk.cachedAuthToken || (disk.meedcoConfig && (disk.meedcoConfig.username || disk.meedcoConfig.userName)))) {
+                        appendSeedIfMissing(extractSeedEntryFromTokenAndCfg(disk.cachedAuthToken, disk.meedcoConfig || {}, 'client_session_disk'));
+                    }
+                } catch (_) {}
+            }
+        }
+    } catch (_) {}
+
+    for (const ss of _clientSessionsMap.values()) {
+        if (ss && !ss.loggedOut && (ss.cachedAuthToken || ss.meedcoConfig)) {
+            appendSeedIfMissing(extractSeedEntryFromTokenAndCfg(ss.cachedAuthToken, ss.meedcoConfig || {}, 'memory_client_session'));
+        }
+    }
+
+    list.sort((a, b) => new Date(b.lastLoginAt || 0).getTime() - new Date(a.lastLoginAt || 0).getTime());
+    if (changed) writeLoggedInMeedcoUsersFile(list);
+    return list;
+}
+
 async function importExistingSessionToken(rawToken, standaloneOnly = false) {
     const cleanToken = String(rawToken || '').trim().replace(/^Bearer\s+/i, '').replace(/^["']|["']$/g, '').trim();
     if (!cleanToken || cleanToken.split('.').length !== 3) {
@@ -541,6 +717,24 @@ async function importExistingSessionToken(rawToken, standaloneOnly = false) {
     saveMeedcoConfig(cfg);
 
     const authProfile = await resolveMeedcoAuthProfile(cleanToken).catch(() => null);
+
+    recordLoggedInMeedcoUser({
+        username: name,
+        fullName: name,
+        userId: authProfile?.userId || claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] || null,
+        roleName: authProfile?.roleName || role,
+        meedcoRoles: authProfile?.meedcoRoles || (role ? [role] : []),
+        meedcoPermissions: authProfile?.meedcoPermissions || [],
+        isSuperAdmin: authProfile ? authProfile.isSuperAdmin : (String(claims.IsSuperAdmin || '').toLowerCase() === 'true'),
+        sectorId: cfg.sectorId || claims.SectorId || null,
+        sectorName: cfg.sectorName || hNames.sectorName || null,
+        publicAdminId: cfg.publicAdminId || claims.PublicAdmistrationId || null,
+        subAdminId: cfg.subAdminId || claims.SubAdminstrationId || null,
+        subAdminName: cfg.subAdminName || hNames.subAdminName || null,
+        rechargeCenterId: cfg.rechargeCenterId || claims.RechargeCenterId || null,
+        rechargeCenterName: cfg.rechargeCenterName || null,
+        source: 'token_import'
+    });
 
     syncAndLoginMaasaraQuietly({
         username: name,
@@ -765,6 +959,27 @@ async function loginMeedcoLive(credentials = {}) {
                         }
 
                         const authProfile = !transient ? await resolveMeedcoAuthProfile(ss.cachedAuthToken).catch(() => null) : null;
+
+                        if (!transient) {
+                            recordLoggedInMeedcoUser({
+                                username: parsed.data.userName || username,
+                                fullName: parsed.data.userName || username,
+                                userId: authProfile?.userId || parsed.data.userId || null,
+                                roleName: authProfile?.roleName || null,
+                                meedcoRoles: authProfile?.meedcoRoles || [],
+                                meedcoPermissions: authProfile?.meedcoPermissions || [],
+                                isSuperAdmin: Boolean(authProfile?.isSuperAdmin),
+                                sectorId: cfg.sectorId || credentials.sectorId || null,
+                                sectorName: cfg.sectorName || credentials.sectorName || null,
+                                publicAdminId: cfg.publicAdminId || credentials.publicAdminId || null,
+                                generalAdminName: credentials.generalAdminName || cfg.generalAdminName || null,
+                                subAdminId: cfg.subAdminId || credentials.subAdminId || null,
+                                subAdminName: cfg.subAdminName || credentials.subAdminName || null,
+                                rechargeCenterId: cfg.rechargeCenterId || null,
+                                rechargeCenterName: cfg.rechargeCenterName || null,
+                                source: 'meedco_live_login'
+                            });
+                        }
 
                         const maasaraStatus = !transient ? await syncAndLoginMaasaraQuietly({
                             username,
@@ -8784,7 +8999,9 @@ module.exports = {
     proxyDownloadUnifiedReportUrlLive,
     runWithClientSession,
     logoutClientSession,
-    getClientSessionState
+    getClientSessionState,
+    recordLoggedInMeedcoUser,
+    getLoggedInMeedcoUsersRegistry
 };
 
 // ============================================================================

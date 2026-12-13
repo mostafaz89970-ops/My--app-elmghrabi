@@ -3846,6 +3846,30 @@ function getSectionIcon(targetId) {
         return '❓';
     return '⚡';
 }
+const formatMeedcoLastLogin = (iso) => {
+    if (!iso)
+        return 'غير محدد';
+    const d = new Date(iso);
+    if (isNaN(d.getTime()))
+        return 'غير محدد';
+    return d.toLocaleString('ar-EG', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+};
+const getMeedcoLoggedInAppUsers = () => {
+    const list = (state.users || []).filter((u) => Boolean(u === null || u === void 0 ? void 0 : u.isMeedcoSynced) && u.username !== 'admin');
+    return list.sort((a, b) => {
+        const ta = a.meedcoLastLoginAt ? new Date(a.meedcoLastLoginAt).getTime() : 0;
+        const tb = b.meedcoLastLoginAt ? new Date(b.meedcoLastLoginAt).getTime() : 0;
+        return tb - ta;
+    });
+};
+let _lastMeedcoLoggedSyncAt = 0;
+let _meedcoLoggedSyncInFlight = null;
 const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData, opts) => {
     if (!userObj || !meedcoData)
         return;
@@ -4237,6 +4261,108 @@ const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData, opts) => {
         userObj[denyKey] = denyArr;
     });
 };
+const syncRecordedMeedcoUsersFromServer = async (opts) => {
+    const now = Date.now();
+    if (!(opts === null || opts === void 0 ? void 0 : opts.force) && _meedcoLoggedSyncInFlight)
+        return _meedcoLoggedSyncInFlight;
+    if (!(opts === null || opts === void 0 ? void 0 : opts.force) && (now - _lastMeedcoLoggedSyncAt) < 3000)
+        return false;
+    const run = async () => {
+        var _a, _b, _c, _d, _e, _f;
+        try {
+            const res = await fetch('http://127.0.0.1:5002/api/meedco/logged-in-users').then(r => r.json()).catch(() => null);
+            _lastMeedcoLoggedSyncAt = Date.now();
+            if (!res || !res.success || !Array.isArray(res.data))
+                return false;
+            if (!Array.isArray(state.users))
+                state.users = [];
+            let changed = false;
+            for (const srv of res.data) {
+                if (!srv)
+                    continue;
+                const uname = String(srv.username || srv.fullName || '').trim();
+                if (!uname || uname === 'admin' || uname === 'المدير')
+                    continue;
+                const normU = normalizeArUserKey(uname);
+                const normFull = normalizeArUserKey(srv.fullName || uname);
+                const existing = state.users.find((u) => normalizeArUserKey(u.username || '') === normU
+                    || (u.fullName && normalizeArUserKey(u.fullName) === normFull)
+                    || (srv.userId && u.meedcoUserId && String(u.meedcoUserId) === String(srv.userId)));
+                if (existing) {
+                    const prevPermsCount = Array.isArray(existing.meedcoPermissions) ? existing.meedcoPermissions.length : 0;
+                    const srvPermsCount = Array.isArray(srv.meedcoPermissions) ? srv.meedcoPermissions.length : 0;
+                    const prevLast = existing.meedcoLastLoginAt || '';
+                    const srvLast = srv.lastLoginAt || '';
+                    const needsMetaUpdate = !existing.isMeedcoSynced
+                        || (srvLast && srvLast !== prevLast)
+                        || (srvPermsCount > 0 && srvPermsCount !== prevPermsCount)
+                        || (srv.sectorName && (!existing.sector || existing.sector === 'all'))
+                        || (srv.subAdminName && (!existing.subAdmin || existing.subAdmin === 'all'));
+                    if (needsMetaUpdate) {
+                        existing.isMeedcoSynced = true;
+                        if (srvLast)
+                            existing.meedcoLastLoginAt = srvLast;
+                        if (srv.sectorName && (!existing.sector || existing.sector === 'all'))
+                            existing.sector = srv.sectorName;
+                        if (srv.generalAdminName && (!existing.generalAdmin || existing.generalAdmin === 'all'))
+                            existing.generalAdmin = srv.generalAdminName;
+                        if (srv.subAdminName && (!existing.subAdmin || existing.subAdmin === 'all')) {
+                            existing.subAdmin = srv.subAdminName;
+                            existing.branch = srv.subAdminName;
+                        }
+                        applyMeedcoPermissionsToLocalUser(existing, srv);
+                        changed = true;
+                    }
+                }
+                else {
+                    const newUser = {
+                        id: Date.now() + Math.floor(Math.random() * 100000),
+                        fullName: String(srv.fullName || uname).trim(),
+                        username: uname,
+                        password: '',
+                        role: 'user',
+                        roles: ['user'],
+                        sector: srv.sectorName || 'all',
+                        generalAdmin: srv.generalAdminName || 'all',
+                        subAdmin: srv.subAdminName || 'all',
+                        branch: srv.subAdminName || 'all',
+                        isMeedcoSynced: true,
+                        meedcoLastLoginAt: srv.lastLoginAt || new Date().toISOString()
+                    };
+                    applyMeedcoPermissionsToLocalUser(newUser, srv);
+                    state.users.push(newUser);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                saveState();
+                if ((opts === null || opts === void 0 ? void 0 : opts.refreshUI) !== false) {
+                    try {
+                        if ((_a = document.getElementById('permissions')) === null || _a === void 0 ? void 0 : _a.classList.contains('active')) {
+                            (_c = (_b = window).__renderPermissionsSectionSafe) === null || _c === void 0 ? void 0 : _c.call(_b);
+                        }
+                    }
+                    catch (_) { }
+                    try {
+                        if ((_d = document.getElementById('user-management')) === null || _d === void 0 ? void 0 : _d.classList.contains('active')) {
+                            (_f = (_e = window).__renderUserManagementSafe) === null || _f === void 0 ? void 0 : _f.call(_e);
+                        }
+                    }
+                    catch (_) { }
+                }
+            }
+            return changed;
+        }
+        catch (_) {
+            return false;
+        }
+        finally {
+            _meedcoLoggedSyncInFlight = null;
+        }
+    };
+    _meedcoLoggedSyncInFlight = run();
+    return _meedcoLoggedSyncInFlight;
+};
 const handleLogin = async (event) => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
     event.preventDefault();
@@ -4317,6 +4443,7 @@ const handleLogin = async (event) => {
                     sectorId: sectorIdAttr || undefined,
                     sectorName: selSec && selSec !== 'all' ? selSec : undefined,
                     publicAdminId: pubIdAttr || undefined,
+                    generalAdminName: selGen && selGen !== 'all' ? selGen : undefined,
                     subAdminId: subIdAttr || undefined,
                     subAdminName: selSub && selSub !== 'all' ? selSub : undefined,
                     remember: true,
@@ -4340,6 +4467,7 @@ const handleLogin = async (event) => {
                 ex.password = password;
                 delete ex.localPasswordOverride;
                 ex.isMeedcoSynced = true;
+                ex.meedcoLastLoginAt = new Date().toISOString();
                 if (resolvedSec !== 'all')
                     ex.sector = resolvedSec;
                 if (selGen && selGen !== 'all')
@@ -4363,7 +4491,8 @@ const handleLogin = async (event) => {
                     generalAdmin: (selGen && selGen !== 'all') ? selGen : 'all',
                     subAdmin: resolvedSub,
                     branch: resolvedSub,
-                    isMeedcoSynced: true
+                    isMeedcoSynced: true,
+                    meedcoLastLoginAt: new Date().toISOString()
                 };
                 applyMeedcoPermissionsToLocalUser(user, d);
                 if (!Array.isArray(state.users))
@@ -21108,6 +21237,7 @@ let permRoleTypeFilter = 'all';
 let permTargetMode = 'all_users';
 let permSelectedRoleKey = 'user';
 let selectedPermUserId = null;
+let permMeedcoUserQuery = '';
 const permTypeBadgeHtml = (cat) => {
     if (cat === 'permissions')
         return '<span class="perm-type-badge perm-type-page">🗂️ صفحة</span>';
@@ -21462,28 +21592,32 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'buttonPermissions', key: 'rec_clear_btn' }
 ];
 const renderPermissionsSection = () => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
     const container = document.getElementById('permissions-container');
     if (!container)
         return;
+    window.__renderPermissionsSectionSafe = renderPermissionsSection;
+    void syncRecordedMeedcoUsersFromServer({ refreshUI: true });
     ensureDefaultPermissions(state.settings);
     const roles = state.settings.roles || [];
     const nonAdminRoles = roles.filter(r => r.key !== 'admin');
     const users = state.users || [];
     const nonAdminUsers = users.filter((u) => !isSystemAdmin(u));
+    const meedcoUsers = getMeedcoLoggedInAppUsers();
     const sections = buildUnifiedPermSections();
     const newKeySet = new Set(NEW_CARD_AND_BUTTON_KEYS.map(x => `${x.cat}:${x.key}`));
-    if (selectedPermUserId === null || !users.some(u => u.id === selectedPermUserId)) {
-        const firstNonAdmin = nonAdminUsers[0] || users[0];
-        selectedPermUserId = firstNonAdmin ? firstNonAdmin.id : null;
+    const activePool = permTargetMode === 'meedco_users' ? meedcoUsers : users;
+    if (selectedPermUserId === null || !activePool.some(u => u.id === selectedPermUserId)) {
+        const firstPick = permTargetMode === 'meedco_users' ? activePool[0] : (nonAdminUsers[0] || activePool[0]);
+        selectedPermUserId = firstPick ? firstPick.id : null;
     }
-    const activeUser = users.find(u => u.id === selectedPermUserId) || null;
+    const activeUser = activePool.find(u => u.id === selectedPermUserId) || null;
     const isTargetUserAdmin = activeUser ? isSystemAdmin(activeUser) : false;
     if (!nonAdminRoles.some(r => r.key === permSelectedRoleKey)) {
         permSelectedRoleKey = ((_a = nonAdminRoles[0]) === null || _a === void 0 ? void 0 : _a.key) || 'user';
     }
     const isRoleLockedAdmin = permTargetMode === 'role' && permSelectedRoleKey === 'admin';
-    const isTargetReadonly = (permTargetMode === 'user' && (!activeUser || isTargetUserAdmin)) || isRoleLockedAdmin;
+    const isTargetReadonly = ((permTargetMode === 'user' || permTargetMode === 'meedco_users') && (!activeUser || isTargetUserAdmin)) || isRoleLockedAdmin;
     const getItemTargetState = (it) => {
         var _a;
         const defDashboardOrReport = it.cat === 'dashboardPermissions' || it.cat === 'reportPermissions';
@@ -21651,7 +21785,7 @@ const renderPermissionsSection = () => {
                 }
                 syncRolePermissionToUsers(it.cat, permSelectedRoleKey, it.key);
             }
-            else if (permTargetMode === 'user' && activeUser) {
+            else if ((permTargetMode === 'user' || permTargetMode === 'meedco_users') && activeUser) {
                 setUserOverride(activeUser, it.cat, it.key, allow);
                 syncLoggedInMirror(activeUser);
             }
@@ -21680,6 +21814,11 @@ const renderPermissionsSection = () => {
             const rCount = nonAdminUsers.filter(u => getUserRoles(u).includes(permSelectedRoleKey)).length;
             return `الدور الوظيفي: ${rName} (${rCount} مستخدم تابع)`;
         }
+        if (permTargetMode === 'meedco_users') {
+            if (!activeUser)
+                return `مستخدمو المنظومة الأساسية (${meedcoUsers.length})`;
+            return `مستخدم المنظومة: ${activeUser.fullName} — (${getUserRolesDisplay(activeUser)})`;
+        }
         if (!activeUser)
             return 'لا يوجد مستخدم';
         return `المستخدم: ${activeUser.fullName} — (${getUserRolesDisplay(activeUser)})`;
@@ -21687,6 +21826,39 @@ const renderPermissionsSection = () => {
     const activeHeaderStatusLabel = permTargetMode === 'all_users'
         ? 'حالة الإجمالي لكل المستخدمين / تبديل'
         : (permTargetMode === 'role' ? 'حالة الدور / تبديل' : 'حالة المستخدم / تبديل');
+    const activeUserCustomHtml = activeUser ? `
+            ${!isTargetUserAdmin ? `
+                <div class="perm-bulk-actions">
+                    <button type="button" id="btn-perm-target-grant-all" class="btn btn-sm" style="background:#16a34a;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">✅ منح الكل</button>
+                    <button type="button" id="btn-perm-target-grant-new" class="btn btn-sm" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🆕 منح الجديد</button>
+                    <button type="button" id="btn-perm-target-revoke-all" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🚫 إغلاق الكل</button>
+                    <button type="button" id="btn-perm-user-reset" class="btn btn-sm secondary" style="padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">${activeUser.isMeedcoSynced && Array.isArray(activeUser.meedcoPermissions) && activeUser.meedcoPermissions.length > 0 ? '🔄 استعادة صلاحيات المنظومة الأساسية' : '🔄 استعادة صلاحيات الأدوار'}</button>
+                </div>
+            ` : ''}
+            <div class="perm-user-roles-box">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong style="font-size:0.84rem; color:#1e293b;">🛡️ الأدوار المسندة للمستخدم (يمكن اختيار أكثر من دور):</strong>
+                    <span style="font-size:0.78rem; color:#64748b;">يرث المستخدم جميع صلاحيات الأدوار المحددة معاً فوراً</span>
+                    ${activeUser.isMeedcoSynced ? `
+                        <span style="margin-right:auto;font-size:0.78rem;font-weight:800;padding:3px 10px;border-radius:12px;${activeUser.customPermissionsLocked ? 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;' : 'background:#dcfce7;color:#166534;border:1px solid #86efac;'}">
+                            ${activeUser.customPermissionsLocked ? '🔒 صلاحيات مخصصة في تطبيقي (تُحفظ تلقائياً عند دخوله القادم)' : '⚡ يتزامن تلقائياً مع صلاحياته في المنظومة الأساسية'}
+                        </span>
+                    ` : ''}
+                </div>
+                <div class="perm-user-roles-list" id="perm-user-roles-list">
+                    ${roles.filter(r => r.key !== 'admin' || activeUser.username === 'admin' || hasUserRole(activeUser, 'admin')).map(r => {
+        const hasR = getUserRoles(activeUser).includes(r.key);
+        const lockedAdminRole = activeUser.username === 'admin' && r.key === 'admin';
+        return `
+                            <label class="perm-user-role-pill ${hasR ? 'is-checked' : ''}">
+                                <input type="checkbox" class="cb-perm-user-role" data-role-key="${r.key}" ${hasR ? 'checked' : ''} ${lockedAdminRole ? 'disabled' : ''}>
+                                <span>${r.name}</span>
+                            </label>
+                        `;
+    }).join('')}
+                </div>
+            </div>
+        ` : '';
     const scopeSubbarHtml = permTargetMode === 'all_users'
         ? `
                 <div style="font-size:0.86rem; font-weight:700; color:#1e40af;">
@@ -21720,51 +21892,74 @@ const renderPermissionsSection = () => {
                         <button type="button" id="btn-perm-target-revoke-all" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🚫 إغلاق الكل عن الدور</button>
                     </div>
                 `
-            : `
-                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; flex:1; min-width:260px;">
-                        <label for="perm-user-select" style="font-weight:800; font-size:0.86rem; color:#1e293b; white-space:nowrap;">اختر المستخدم:</label>
-                        <select id="perm-user-select" class="form-control" style="max-width:380px; height:38px;">
-                            ${users.map(u => {
-                return `<option value="${u.id}" ${u.id === selectedPermUserId ? 'selected' : ''}>${u.fullName} (@${u.username}) — ${getUserRolesDisplay(u)}</option>`;
-            }).join('')}
-                        </select>
-                        ${isTargetUserAdmin ? '<span class="meedco-perm-badge-lock">👑 مدير النظام — صلاحيات كاملة دائماً</span>' : ''}
-                    </div>
-                    ${!isTargetUserAdmin ? `
-                        <div class="perm-bulk-actions">
-                            <button type="button" id="btn-perm-target-grant-all" class="btn btn-sm" style="background:#16a34a;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">✅ منح الكل</button>
-                            <button type="button" id="btn-perm-target-grant-new" class="btn btn-sm" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🆕 منح الجديد</button>
-                            <button type="button" id="btn-perm-target-revoke-all" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🚫 إغلاق الكل</button>
-                            <button type="button" id="btn-perm-user-reset" class="btn btn-sm secondary" style="padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🔄 استعادة صلاحيات الأدوار</button>
-                        </div>
-                    ` : ''}
-                    ${activeUser ? `
-                        <div class="perm-user-roles-box">
-                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                <strong style="font-size:0.84rem; color:#1e293b;">🛡️ الأدوار المسندة للمستخدم (يمكن اختيار أكثر من دور):</strong>
-                                <span style="font-size:0.78rem; color:#64748b;">يرث المستخدم جميع صلاحيات الأدوار المحددة معاً فوراً</span>
+            : (permTargetMode === 'meedco_users'
+                ? `
+                        <div style="width:100%; display:flex; flex-direction:column; gap:10px;">
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                                <div style="font-size:0.86rem; font-weight:800; color:#0f172a;">
+                                    🌐 مستخدمو المنظومة الأساسية المسجلون دخولاً إلى تطبيقك (${meedcoUsers.length})
+                                    <span style="display:block; font-size:0.78rem; font-weight:600; color:#475569; margin-top:2px;">يُقرأ تلقائياً كل من يسجّل دخولاً بحسابه في المنظومة الأساسية (MEEDCO) لتتمكن من ضبط صلاحياته داخل تطبيقك بشكل مستقل.</span>
+                                </div>
+                                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                                    <input type="text" id="perm-meedco-user-filter" class="form-control" value="${permMeedcoUserQuery.replace(/"/g, '&quot;')}" placeholder="🔍 ابحث باسم المستخدم أو الفرع..." style="width:230px; height:36px; font-size:0.84rem;">
+                                    <button type="button" id="btn-perm-refresh-meedco-users" class="btn btn-sm" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;white-space:nowrap;">🔄 تحديث القائمة الآن</button>
+                                </div>
                             </div>
-                            <div class="perm-user-roles-list" id="perm-user-roles-list">
-                                ${roles.filter(r => r.key !== 'admin' || activeUser.username === 'admin' || hasUserRole(activeUser, 'admin')).map(r => {
-                const hasR = getUserRoles(activeUser).includes(r.key);
-                const lockedAdminRole = activeUser.username === 'admin' && r.key === 'admin';
-                return `
-                                        <label class="perm-user-role-pill ${hasR ? 'is-checked' : ''}">
-                                            <input type="checkbox" class="cb-perm-user-role" data-role-key="${r.key}" ${hasR ? 'checked' : ''} ${lockedAdminRole ? 'disabled' : ''}>
-                                            <span>${r.name}</span>
-                                        </label>
-                                    `;
-            }).join('')}
-                            </div>
+                            ${meedcoUsers.length === 0
+                    ? `<div style="padding:14px 16px; border-radius:10px; background:#f8fafc; border:1px dashed #94a3b8; color:#475569; font-size:0.85rem; font-weight:600;">لم يسجّل أي مستخدم من المنظومة الأساسية دخوله إلى تطبيقك بعد. بمجرد دخول أي مستخدم باسمه وكلمة مروره من المنظومة الأساسية سيظهر اسمه هنا تلقائياً لضبط صلاحياته.</div>`
+                    : `
+                                    <div id="perm-meedco-users-list" style="display:flex; gap:8px; flex-wrap:wrap; max-height:210px; overflow-y:auto; padding:4px 2px;">
+                                        ${meedcoUsers.map((u) => {
+                        const isSel = u.id === selectedPermUserId;
+                        const mRoles = Array.isArray(u.meedcoRoles) && u.meedcoRoles.length > 0 ? u.meedcoRoles.join('، ') : getUserRolesDisplay(u);
+                        const branchLbl = u.subAdmin && u.subAdmin !== 'all' ? u.subAdmin : (u.sector && u.sector !== 'all' ? u.sector : 'عام');
+                        const searchTxt = `${u.fullName || ''} ${u.username || ''} ${branchLbl} ${mRoles}`.toLowerCase();
+                        const hiddenByQ = permMeedcoUserQuery.trim() && !searchTxt.includes(permMeedcoUserQuery.trim().toLowerCase());
+                        return `
+                                                <button type="button" class="perm-meedco-user-pill ${isSel ? 'active' : ''}" data-meedco-uid="${u.id}" data-search="${searchTxt.replace(/"/g, '&quot;')}"
+                                                    style="${hiddenByQ ? 'display:none;' : 'display:flex;'} flex-direction:column; align-items:flex-start; gap:3px; padding:8px 12px; border-radius:10px; cursor:pointer; text-align:right; min-width:210px; border:1.5px solid ${isSel ? '#1d4ed8' : '#cbd5e1'}; background:${isSel ? '#eff6ff' : '#ffffff'}; box-shadow:${isSel ? '0 0 0 2px rgba(29,78,216,0.16)' : 'none'}; transition:all 0.15s;">
+                                                    <div style="display:flex; align-items:center; justify-content:space-between; width:100%; gap:8px;">
+                                                        <span style="font-weight:800; font-size:0.86rem; color:${isSel ? '#1e3a8a' : '#0f172a'};">👤 ${u.fullName || u.username}</span>
+                                                        <span style="font-size:0.7rem; font-weight:700; padding:1px 7px; border-radius:10px; ${u.customPermissionsLocked ? 'background:#fef3c7;color:#92400e;' : 'background:#dcfce7;color:#166534;'}">${u.customPermissionsLocked ? '🔒 مخصص' : '⚡ تلقائي'}</span>
+                                                    </div>
+                                                    <div style="font-size:0.75rem; color:#475569;"><code>@${u.username}</code> • 🏛️ ${branchLbl}</div>
+                                                    <div style="font-size:0.73rem; color:#0369a1; font-weight:700;">🛡️ المنظومة: ${mRoles}</div>
+                                                    <div style="font-size:0.7rem; color:#64748b;">🕒 آخر دخول: ${formatMeedcoLastLogin(u.meedcoLastLoginAt)}</div>
+                                                </button>
+                                            `;
+                    }).join('')}
+                                    </div>
+                                `}
+                            ${activeUser ? `
+                                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 12px; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe;">
+                                    <span style="font-weight:800; font-size:0.85rem; color:#1e3a8a;">المحدد حالياً: ${activeUser.fullName} (<code>@${activeUser.username}</code>)</span>
+                                    ${((_b = activeUser.meedcoRoles) === null || _b === void 0 ? void 0 : _b.length) ? `<span style="font-size:0.78rem; color:#0369a1; font-weight:700;">دور المنظومة: ${activeUser.meedcoRoles.join('، ')}</span>` : ''}
+                                    ${isTargetUserAdmin ? '<span class="meedco-perm-badge-lock">👑 مدير النظام — صلاحيات كاملة دائماً</span>' : ''}
+                                </div>
+                                ${activeUserCustomHtml}
+                            ` : ''}
                         </div>
-                    ` : ''}
-                `);
+                    `
+                : `
+                        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; flex:1; min-width:260px;">
+                            <label for="perm-user-select" style="font-weight:800; font-size:0.86rem; color:#1e293b; white-space:nowrap;">اختر المستخدم:</label>
+                            <select id="perm-user-select" class="form-control" style="max-width:380px; height:38px;">
+                                ${users.map(u => {
+                    const mTag = u.isMeedcoSynced ? ' 🌐' : '';
+                    return `<option value="${u.id}" ${u.id === selectedPermUserId ? 'selected' : ''}>${u.fullName}${mTag} (@${u.username}) — ${getUserRolesDisplay(u)}</option>`;
+                }).join('')}
+                            </select>
+                            ${isTargetUserAdmin ? '<span class="meedco-perm-badge-lock">👑 مدير النظام — صلاحيات كاملة دائماً</span>' : ''}
+                        </div>
+                        ${activeUserCustomHtml}
+                    `));
     container.innerHTML = `
             <div class="perm-scope-panel">
                 <div class="perm-scope-tabs" id="perm-scope-tabs">
                     <button type="button" class="perm-scope-tab ${permTargetMode === 'all_users' ? 'active' : ''}" data-mode="all_users">👥 إجمالي كل المستخدمين</button>
                     <button type="button" class="perm-scope-tab ${permTargetMode === 'role' ? 'active' : ''}" data-mode="role">🛡️ حسب الدور الوظيفي</button>
                     <button type="button" class="perm-scope-tab ${permTargetMode === 'user' ? 'active' : ''}" data-mode="user">👤 مستخدم محدد</button>
+                    <button type="button" class="perm-scope-tab ${permTargetMode === 'meedco_users' ? 'active' : ''}" data-mode="meedco_users">🌐 مستخدمو المنظومة المسجلون (${meedcoUsers.length})</button>
                     <span id="perm-active-target-label" style="margin-right:auto; font-size:0.84rem; font-weight:800; color:#1e3a8a;">${activeTargetSummary()}</span>
                 </div>
                 <div class="perm-scope-subbar">
@@ -21961,6 +22156,29 @@ const renderPermissionsSection = () => {
             renderPermissionsSection();
         });
     });
+    document.querySelectorAll('.perm-meedco-user-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+            const uid = Number(pill.dataset.meedcoUid || 0) || null;
+            if (!uid || uid === selectedPermUserId)
+                return;
+            selectedPermUserId = uid;
+            renderPermissionsSection();
+        });
+    });
+    const meedcoFilterInp = document.getElementById('perm-meedco-user-filter');
+    meedcoFilterInp === null || meedcoFilterInp === void 0 ? void 0 : meedcoFilterInp.addEventListener('input', () => {
+        permMeedcoUserQuery = meedcoFilterInp.value || '';
+        const q = permMeedcoUserQuery.trim().toLowerCase();
+        document.querySelectorAll('#perm-meedco-users-list .perm-meedco-user-pill').forEach(pill => {
+            const txt = pill.dataset.search || '';
+            pill.style.display = (!q || txt.includes(q)) ? 'flex' : 'none';
+        });
+    });
+    (_c = document.getElementById('btn-perm-refresh-meedco-users')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', async () => {
+        await syncRecordedMeedcoUsersFromServer({ force: true, refreshUI: false });
+        renderPermissionsSection();
+        showToast(`تمت مزامنة قائمة مستخدمي المنظومة المسجلين (${getMeedcoLoggedInAppUsers().length} مستخدم).`);
+    });
     document.querySelectorAll('.perm-role-pick-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const rk = btn.dataset.rolePick || 'user';
@@ -21970,7 +22188,7 @@ const renderPermissionsSection = () => {
             renderPermissionsSection();
         });
     });
-    (_b = document.getElementById('btn-perm-create-role')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => {
+    (_d = document.getElementById('btn-perm-create-role')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', () => {
         const inp = document.getElementById('perm-new-role-name');
         const roleName = ((inp === null || inp === void 0 ? void 0 : inp.value) || '').trim();
         if (!roleName) {
@@ -22000,7 +22218,7 @@ const renderPermissionsSection = () => {
         catch (_) { }
         showToast(`تم إنشاء الدور "${roleName}" بنجاح ويمكنك الآن تحديد صلاحياته أو منحه للمستخدمين.`);
     });
-    (_c = document.getElementById('btn-perm-delete-role')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
+    (_e = document.getElementById('btn-perm-delete-role')) === null || _e === void 0 ? void 0 : _e.addEventListener('click', () => {
         var _a;
         if (['admin', 'supervisor', 'user', 'معاينات'].includes(permSelectedRoleKey)) {
             showToast('لا يمكن حذف الأدوار الأساسية في المنظومة.', 'error');
@@ -22059,6 +22277,8 @@ const renderPermissionsSection = () => {
             }
             activeUser.roles = checkedRoles;
             activeUser.role = checkedRoles[0];
+            if (activeUser.isMeedcoSynced)
+                activeUser.customPermissionsLocked = true;
             allChecks.forEach(el => { var _a; return (_a = el.closest('.perm-user-role-pill')) === null || _a === void 0 ? void 0 : _a.classList.toggle('is-checked', el.checked); });
             syncLoggedInMirror(activeUser);
             const targetLbl = document.getElementById('perm-active-target-label');
@@ -22134,7 +22354,7 @@ const renderPermissionsSection = () => {
                 collapsedRoleSubgroups.add(subId);
         });
     });
-    (_d = document.getElementById('btn-perm-expand-all')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', () => {
+    (_f = document.getElementById('btn-perm-expand-all')) === null || _f === void 0 ? void 0 : _f.addEventListener('click', () => {
         isBulkToggle = true;
         collapsedRoleSubgroups.clear();
         listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-section-card').forEach(det => {
@@ -22145,7 +22365,7 @@ const renderPermissionsSection = () => {
         listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-subgroup-card').forEach(sd => { sd.open = true; });
         setTimeout(() => { isBulkToggle = false; }, 0);
     });
-    (_e = document.getElementById('btn-perm-collapse-all')) === null || _e === void 0 ? void 0 : _e.addEventListener('click', () => {
+    (_g = document.getElementById('btn-perm-collapse-all')) === null || _g === void 0 ? void 0 : _g.addEventListener('click', () => {
         isBulkToggle = true;
         openRolePermSections.clear();
         listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-section-card').forEach(det => { det.open = false; });
@@ -22202,7 +22422,7 @@ const renderPermissionsSection = () => {
     });
     // Global / Role / User Bulk Target Buttons
     const allResolvedItems = sections.flatMap(s => s.items);
-    (_f = document.getElementById('btn-perm-target-grant-all')) === null || _f === void 0 ? void 0 : _f.addEventListener('click', () => {
+    (_h = document.getElementById('btn-perm-target-grant-all')) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => {
         if (isTargetReadonly)
             return;
         const items = permRoleTypeFilter === 'all' ? allResolvedItems : allResolvedItems.filter(it => it.cat === permRoleTypeFilter);
@@ -22210,7 +22430,7 @@ const renderPermissionsSection = () => {
         refreshUnifiedStatesInPlace();
         showToast('تم منح جميع الصلاحيات للهدف المحدد بنجاح.');
     });
-    (_g = document.getElementById('btn-perm-target-revoke-all')) === null || _g === void 0 ? void 0 : _g.addEventListener('click', () => {
+    (_j = document.getElementById('btn-perm-target-revoke-all')) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
         if (isTargetReadonly)
             return;
         const items = permRoleTypeFilter === 'all' ? allResolvedItems : allResolvedItems.filter(it => it.cat === permRoleTypeFilter);
@@ -22218,7 +22438,7 @@ const renderPermissionsSection = () => {
         refreshUnifiedStatesInPlace();
         showToast('تم إغلاق جميع الصلاحيات للهدف المحدد بنجاح.');
     });
-    (_h = document.getElementById('btn-perm-target-grant-new')) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => {
+    (_k = document.getElementById('btn-perm-target-grant-new')) === null || _k === void 0 ? void 0 : _k.addEventListener('click', () => {
         if (isTargetReadonly)
             return;
         const items = allResolvedItems.filter(it => newKeySet.has(`${it.cat}:${it.key}`));
@@ -22226,23 +22446,34 @@ const renderPermissionsSection = () => {
         refreshUnifiedStatesInPlace();
         showToast('تم منح جميع البطاقات والأزرار الجديدة للهدف المحدد بنجاح.');
     });
-    (_j = document.getElementById('btn-perm-user-reset')) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
-        var _a;
+    (_l = document.getElementById('btn-perm-user-reset')) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
+        var _a, _b;
         if (!activeUser || isTargetUserAdmin)
             return;
         Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
             activeUser[allow] = [];
             activeUser[deny] = [];
         });
+        activeUser.customPermissionsLocked = false;
+        if (activeUser.isMeedcoSynced && Array.isArray(activeUser.meedcoPermissions) && activeUser.meedcoPermissions.length > 0) {
+            applyMeedcoPermissionsToLocalUser(activeUser, {
+                meedcoRoles: activeUser.meedcoRoles || [],
+                meedcoPermissions: activeUser.meedcoPermissions || [],
+                isSuperAdmin: Boolean(activeUser.meedcoIsSuperAdmin),
+                userId: activeUser.meedcoUserId || null
+            }, { forceApply: true });
+        }
         syncLoggedInMirror(activeUser);
         saveState();
         updateUI();
         if ((_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))
             renderDashboard();
         refreshUnifiedStatesInPlace();
-        showToast(`تمت استعادة صلاحيات الدور الافتراضية للمستخدم "${activeUser.fullName}".`);
+        showToast(activeUser.isMeedcoSynced && ((_b = activeUser.meedcoPermissions) === null || _b === void 0 ? void 0 : _b.length)
+            ? `تمت استعادة صلاحيات المنظومة الأساسية للمستخدم "${activeUser.fullName}".`
+            : `تمت استعادة صلاحيات الدور الافتراضية للمستخدم "${activeUser.fullName}".`);
     });
-    (_k = document.getElementById('btn-perm-all-users-sync-roles')) === null || _k === void 0 ? void 0 : _k.addEventListener('click', () => {
+    (_m = document.getElementById('btn-perm-all-users-sync-roles')) === null || _m === void 0 ? void 0 : _m.addEventListener('click', () => {
         var _a;
         if (!confirm('هل تريد مسح جميع الاستثناءات الفردية وتوحيد كل مستخدم حسب صلاحيات دوره؟'))
             return;
@@ -45572,6 +45803,87 @@ const setupOrgHierarchyEvents = () => {
 };
 // --- إدارة المستخدمين ---
 const renderUserManagementSection = () => {
+    var _a, _b;
+    window.__renderUserManagementSafe = renderUserManagementSection;
+    void syncRecordedMeedcoUsersFromServer({ refreshUI: true });
+    const usersTable = document.getElementById('users-table');
+    const usersHost = (usersTable === null || usersTable === void 0 ? void 0 : usersTable.closest('.table-container')) || (usersTable === null || usersTable === void 0 ? void 0 : usersTable.parentElement);
+    if (usersHost && usersHost.parentElement) {
+        let panel = document.getElementById('meedco-logged-users-panel');
+        if (!panel) {
+            panel = document.createElement('div');
+            panel.id = 'meedco-logged-users-panel';
+            panel.style.cssText = 'margin-bottom:18px; padding:16px; border-radius:12px; background:linear-gradient(135deg,#f0f9ff 0%,#eff6ff 100%); border:1.5px solid #bfdbfe; box-shadow:0 2px 8px rgba(30,58,138,0.06);';
+            usersHost.parentElement.insertBefore(panel, usersHost);
+        }
+        const meedcoLoggedUsers = getMeedcoLoggedInAppUsers();
+        panel.innerHTML = `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+                    <div>
+                        <h3 style="margin:0; font-size:1.05rem; color:#1e3a8a; display:flex; align-items:center; gap:8px;">
+                            <span>🌐 مستخدمو المنظومة الأساسية المسجّلون دخولهم إلى تطبيقك</span>
+                            <span style="background:#1d4ed8; color:#fff; font-size:0.78rem; padding:2px 9px; border-radius:12px;">${meedcoLoggedUsers.length}</span>
+                        </h3>
+                        <p style="margin:4px 0 0; font-size:0.82rem; color:#475569;">يقرأ تلقائياً أسماء المستخدمين الذين سجّلوا دخولاً إلى تطبيقك من المنظومة الأساسية (MEEDCO) لتتمكن من إعطائهم صلاحيات مخصصة داخل التطبيق.</p>
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <button type="button" id="btn-um-refresh-meedco-users" class="btn btn-sm" style="background:#0284c7; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:700; cursor:pointer;">🔄 تحديث من الخادم</button>
+                        ${isSystemAdmin(loggedInUser) ? `<button type="button" id="btn-um-open-meedco-perms-tab" class="btn btn-sm" style="background:#1e3a8a; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:700; cursor:pointer;">🛡️ فتح تبويب الصلاحيات المخصص</button>` : ''}
+                    </div>
+                </div>
+                ${meedcoLoggedUsers.length === 0
+            ? `<div style="padding:12px 14px; border-radius:8px; background:#ffffff; border:1px dashed #93c5fd; color:#475569; font-size:0.85rem;">لم يقم أي مستخدم من المنظومة الأساسية بتسجيل الدخول إلى تطبيقك حتى الآن. عند دخول أي مستخدم سيظهر اسمه هنا فوراً.</div>`
+            : `
+                        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(275px,1fr)); gap:10px;">
+                            ${meedcoLoggedUsers.map((mu) => {
+                const mRoles = Array.isArray(mu.meedcoRoles) && mu.meedcoRoles.length > 0 ? mu.meedcoRoles.join('، ') : getUserRolesDisplay(mu);
+                const branchTxt = mu.subAdmin && mu.subAdmin !== 'all' ? mu.subAdmin : (mu.sector && mu.sector !== 'all' ? mu.sector : 'عام');
+                return `
+                                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:11px 13px; display:flex; flex-direction:column; gap:6px; justify-content:space-between;">
+                                        <div>
+                                            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                                                <strong style="color:#0f172a; font-size:0.9rem;">👤 ${mu.fullName || mu.username}</strong>
+                                                <span style="font-size:0.7rem; font-weight:700; padding:2px 7px; border-radius:10px; ${mu.customPermissionsLocked ? 'background:#fef3c7;color:#92400e;' : 'background:#dcfce7;color:#166534;'}">${mu.customPermissionsLocked ? '🔒 مخصص في تطبيقي' : '⚡ تلقائي'}</span>
+                                            </div>
+                                            <div style="font-size:0.78rem; color:#475569; margin-top:3px;"><code>@${mu.username}</code> • 🏛️ ${branchTxt}</div>
+                                            <div style="font-size:0.76rem; color:#0369a1; font-weight:700; margin-top:2px;">🛡️ المنظومة: ${mRoles}</div>
+                                            <div style="font-size:0.72rem; color:#64748b; margin-top:2px;">🕒 آخر دخول: ${formatMeedcoLastLogin(mu.meedcoLastLoginAt)}</div>
+                                        </div>
+                                        ${isSystemAdmin(loggedInUser) ? `
+                                            <button type="button" class="btn btn-sm btn-meedco-user-perms-jump" data-id="${mu.id}" style="width:100%; background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; padding:6px 10px; border-radius:7px; font-weight:800; cursor:pointer; margin-top:4px;">🔑 إعطاء وتعديل الصلاحيات في تطبيقي</button>
+                                        ` : ''}
+                                    </div>
+                                `;
+            }).join('')}
+                        </div>
+                    `}
+            `;
+        (_a = document.getElementById('btn-um-refresh-meedco-users')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', async () => {
+            await syncRecordedMeedcoUsersFromServer({ force: true, refreshUI: false });
+            renderUserManagementSection();
+            showToast(`تم تحديث مستخدمي المنظومة المسجلين (${getMeedcoLoggedInAppUsers().length} مستخدم).`);
+        });
+        (_b = document.getElementById('btn-um-open-meedco-perms-tab')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => {
+            var _a;
+            permTargetMode = 'meedco_users';
+            const firstM = getMeedcoLoggedInAppUsers()[0];
+            if (firstM)
+                selectedPermUserId = firstM.id;
+            (_a = document.querySelector('.sidebar-nav .nav-link[data-target="permissions"]')) === null || _a === void 0 ? void 0 : _a.click();
+        });
+        panel.querySelectorAll('.btn-meedco-user-perms-jump').forEach(btn => {
+            btn.addEventListener('click', () => {
+                var _a;
+                permTargetMode = 'meedco_users';
+                selectedPermUserId = Number(btn.dataset.id || 0) || null;
+                (_a = document.querySelector('.sidebar-nav .nav-link[data-target="permissions"]')) === null || _a === void 0 ? void 0 : _a.click();
+                setTimeout(() => {
+                    var _a;
+                    (_a = document.getElementById('permissions-container')) === null || _a === void 0 ? void 0 : _a.scrollIntoView({ behavior: 'smooth' });
+                }, 80);
+            });
+        });
+    }
     const tableBody = document.querySelector('#users-table tbody');
     if (!tableBody)
         return;
@@ -45628,7 +45940,7 @@ const renderUserManagementSection = () => {
             : `<span class="badge" style="background:#f8fafc; color:#334155; font-weight:600;">${user.subAdmin || user.branch || 'هندسة كهرباء بني مزار'}</span>`;
         row.innerHTML = ` 
 
-            <td><b>${user.fullName}</b></td>
+            <td><b>${user.fullName}</b>${user.isMeedcoSynced ? ' <span class="badge" style="background:#dbeafe;color:#1d4ed8;font-size:0.72rem;padding:2px 7px;border-radius:10px;">🌐 المنظومة الأساسية</span>' : ''}</td>
 
             <td><code>@${user.username}</code></td>
 
@@ -45664,8 +45976,10 @@ const renderUserManagementSection = () => {
     tableBody.querySelectorAll('.btn-user-perms-shortcut').forEach(btn => {
         btn.addEventListener('click', () => {
             var _a;
-            permTargetMode = 'user';
-            selectedPermUserId = Number(btn.dataset.id || 0) || null;
+            const uid = Number(btn.dataset.id || 0) || null;
+            const picked = (state.users || []).find((u) => u.id === uid);
+            permTargetMode = (picked === null || picked === void 0 ? void 0 : picked.isMeedcoSynced) ? 'meedco_users' : 'user';
+            selectedPermUserId = uid;
             (_a = document.querySelector('.sidebar-nav .nav-link[data-target="permissions"]')) === null || _a === void 0 ? void 0 : _a.click();
             setTimeout(() => {
                 var _a;

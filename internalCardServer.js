@@ -2237,6 +2237,33 @@ function startInternalServer(port = 5002) {
                 return;
             }
 
+            if (pathname === '/api/meedco/logged-in-users' && req.method === 'GET') {
+                const unifiedClient = require('./unifiedCardClient');
+                const list = typeof unifiedClient.getLoggedInMeedcoUsersRegistry === 'function'
+                    ? unifiedClient.getLoggedInMeedcoUsersRegistry()
+                    : [];
+                res.writeHead(200);
+                res.end(JSON.stringify({ success: true, count: list.length, data: list }));
+                return;
+            }
+
+            if (pathname === '/api/meedco/logged-in-users' && req.method === 'POST') {
+                const body = await getBody();
+                const unifiedClient = require('./unifiedCardClient');
+                if (typeof unifiedClient.recordLoggedInMeedcoUser === 'function' && body && (body.username || body.fullName)) {
+                    unifiedClient.recordLoggedInMeedcoUser({
+                        ...body,
+                        incrementLoginCount: body.incrementLoginCount !== undefined ? Boolean(body.incrementLoginCount) : false
+                    });
+                }
+                const list = typeof unifiedClient.getLoggedInMeedcoUsersRegistry === 'function'
+                    ? unifiedClient.getLoggedInMeedcoUsersRegistry()
+                    : [];
+                res.writeHead(200);
+                res.end(JSON.stringify({ success: true, count: list.length, data: list }));
+                return;
+            }
+
             if (pathname === '/api/meedco/current-token' && req.method === 'GET') {
                 const unifiedClient = require('./unifiedCardClient');
                 let tok = typeof unifiedClient.getActiveAuthToken === 'function' ? unifiedClient.getActiveAuthToken() : null;
