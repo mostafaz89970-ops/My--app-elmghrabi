@@ -1405,9 +1405,9 @@ let state = {
             'meter_unlock_fields_btn': { name: 'تسجيل عداد: زر "تعديل كافة الحقول"', roles: ['admin', 'supervisor'] },
             'meter_clear_btn': { name: 'تسجيل عداد: زر "إلغاء وتفريغ"', roles: ['admin', 'supervisor'] },
 
-            'ctrl_read_btn': { name: 'قراءة كارت التحكم: زر "قراءة الكارت"', roles: ['admin', 'supervisor'] },
+            'ctrl_read_btn': { name: 'قراءة كارت التحكم: زر "قراءة الكارت"', roles: ['admin', 'supervisor', 'user'] },
             'ctrl_renew_btn': { name: 'قراءة كارت التحكم: زر "تحديث الكارت"', roles: ['admin', 'supervisor'] },
-            'ctrl_clear_btn': { name: 'قراءة كارت التحكم: زر "مسح الكارت"', roles: ['admin', 'supervisor'] },
+            'ctrl_clear_btn': { name: 'قراءة كارت التحكم: زر "مسح / حذف الكارت"', roles: ['admin', 'supervisor'] },
             'ctrl_print_btn': { name: 'قراءة كارت التحكم: زر "طباعة تقرير الكارت"', roles: ['admin', 'supervisor', 'reports'] },
             'ctrl_issue_add_meter_btn': { name: 'إصدار كروت التحكم: زر "+ إضافة عداد"', roles: ['admin', 'supervisor'] },
             'ctrl_issue_submit_btn': { name: 'إصدار كروت التحكم: زر "كتابة وإصدار الكارت"', roles: ['admin', 'supervisor'] },
@@ -1415,9 +1415,9 @@ let state = {
             'ctrl_adv_search_btn': { name: 'كارت تحكم متقدم: زر "بحث"', roles: ['admin', 'supervisor'] },
             'ctrl_adv_read_btn': { name: 'كارت تحكم متقدم: زر "قراءة الكارت الحالي"', roles: ['admin', 'supervisor'] },
             'ctrl_adv_write_btn': { name: 'كارت تحكم متقدم: زر "كتابة كارت التحكم المتقدم"', roles: ['admin', 'supervisor'] },
-            'ctrl_adv_clear_btn': { name: 'كارت تحكم متقدم: زر "مسح الكارت"', roles: ['admin', 'supervisor'] },
+            'ctrl_adv_clear_btn': { name: 'كارت تحكم متقدم: زر "مسح / حذف الكارت"', roles: ['admin', 'supervisor'] },
             'tech_collect_read_btn': { name: 'كارت تجميع فني: زر "قراءة الكارت"', roles: ['admin', 'supervisor'] },
-            'tech_collect_renew_btn': { name: 'كارت تجميع فني: زر "تجديد الكارت"', roles: ['admin', 'supervisor'] },
+            'tech_collect_renew_btn': { name: 'كارت تجميع فني: زر "تجديد / تحديث الكارت"', roles: ['admin', 'supervisor'] },
             'tech_collect_print_btn': { name: 'كارت تجميع فني: زر "طباعة تقرير"', roles: ['admin', 'supervisor', 'reports'] },
 
             'debt_add_meedco_btn': { name: 'إدارة الديون: زر "إضافة دين"', roles: ['admin', 'supervisor'] },
@@ -4031,6 +4031,10 @@ function ensureDefaultPermissions(settings: any) {
 
             settings.buttonPermissions[key] = JSON.parse(JSON.stringify(val));
 
+        } else if (['ctrl_clear_btn', 'ctrl_adv_clear_btn', 'tech_collect_renew_btn', 'ci_edit_btn'].includes(key)) {
+
+            settings.buttonPermissions[key].name = (val as any).name;
+
         }
 
     }
@@ -5103,14 +5107,34 @@ const updateUI = () => {
 
         const showForButton = (permissionKey: keyof typeof state.settings.buttonPermissions, element: HTMLElement) => {
 
+            if (element.dataset.origDisplay === undefined) {
+                element.dataset.origDisplay = (element.style.display && element.style.display !== 'none') ? element.style.display : '';
+            }
             const pagePerm = element.dataset.permission as keyof typeof state.settings.permissions | undefined;
             if (pagePerm && !hasPermission(pagePerm)) {
-                element.style.display = 'none';
+                element.style.setProperty('display', 'none', 'important');
                 return;
             }
-            element.style.display = hasButtonPermission(permissionKey) ? '' : 'none';
+            if (hasButtonPermission(permissionKey)) {
+                element.style.removeProperty('display');
+                if (element.dataset.origDisplay) {
+                    element.style.display = element.dataset.origDisplay;
+                }
+            } else {
+                element.style.setProperty('display', 'none', 'important');
+            }
 
         };
+
+        const applyAllButtonPermissions = () => {
+            document.querySelectorAll<HTMLElement>('[data-button-permission]').forEach(el => {
+                const permission = el.dataset.buttonPermission as keyof typeof state.settings.buttonPermissions;
+                if (permission) {
+                    showForButton(permission, el);
+                }
+            });
+        };
+        (window as any).__applyAllButtonPermissions = applyAllButtonPermissions;
 
         document.querySelectorAll<HTMLElement>('#charges-complaints-hub .cc-action-btn').forEach(btn => {
             btn.setAttribute('data-button-permission', 'execute_charge_correction_btn');
@@ -5149,20 +5173,6 @@ const updateUI = () => {
             const btn = document.getElementById(id);
 
             if (btn) btn.setAttribute('data-button-permission', 'print_list_button');
-
-        });
-
-
-
-        document.querySelectorAll<HTMLElement>('[data-button-permission]').forEach(el => {
-
-            const permission = el.dataset.buttonPermission as keyof typeof state.settings.buttonPermissions;
-
-            if (permission) {
-
-                showForButton(permission, el);
-
-            }
 
         });
 
@@ -5226,19 +5236,27 @@ const updateUI = () => {
 
             });
 
-            // Auto-hide empty categories where all child links are hidden
+            // Auto-hide empty categories where all child links are hidden, and auto-show parent category if any child page is authorized (unless explicitly denied)
 
+            const liveCurUser = getLiveCurrentUserRecord();
             document.querySelectorAll('.sidebar-nav .nav-category').forEach(cat => {
 
-                const navLinks = Array.from(cat.querySelectorAll<HTMLElement>('.nav-link'));
+                const catEl = cat as HTMLElement;
+                const catPerm = catEl.dataset.permission || '';
+                const explicitlyDeniedCat = !!(catPerm && !isSystemAdmin(liveCurUser) && Array.isArray(liveCurUser?.deniedPermissions) && liveCurUser.deniedPermissions.includes(catPerm));
+                const navLinks = Array.from(catEl.querySelectorAll<HTMLElement>('.nav-link'));
 
                 if (navLinks.length > 0) {
 
                     const hasVisible = navLinks.some(l => l.style.display !== 'none');
 
-                    if (!hasVisible) {
+                    if (!hasVisible || explicitlyDeniedCat) {
 
-                        (cat as HTMLElement).style.display = 'none';
+                        catEl.style.display = 'none';
+
+                    } else {
+
+                        catEl.style.display = '';
 
                     }
 
@@ -5247,6 +5265,8 @@ const updateUI = () => {
             });
 
         }
+
+        applyAllButtonPermissions();
 
     }
 
@@ -6674,7 +6694,12 @@ const renderDashboard = () => {
     panels.forEach(panel => {
 
         if (!isSystemAdmin(loggedInUser)) {
-            if (panel.sectionPermission && !hasPermission(panel.sectionPermission)) return;
+            const liveU = getLiveCurrentUserRecord();
+            const deniedCat = !!(panel.sectionPermission && Array.isArray(liveU?.deniedPermissions) && liveU.deniedPermissions.includes(String(panel.sectionPermission)));
+            if (deniedCat) return;
+            const hasSectionPerm = !panel.sectionPermission || hasPermission(panel.sectionPermission);
+            const hasAnyChildPagePerm = panel.actions.some(a => a.permission && hasPermission(a.permission));
+            if (!hasSectionPerm && !hasAnyChildPagePerm) return;
             if (panel.dashboardPermission && !hasDashboardPermission(panel.dashboardPermission)) return;
         }
 
@@ -33128,6 +33153,7 @@ const handlePrintJudicialControlDetails = () => {
 
     const renderReadControlCardSection = () => {
         clearControlCardDisplay();
+        try { (window as any).__applyAllButtonPermissions?.(); } catch (_) {}
     };
 
     const updateControlCardUI = (cardData: any) => {
@@ -33189,7 +33215,7 @@ const handlePrintJudicialControlDetails = () => {
                 badgeEl.style.color = '#0369a1';
                 badgeEl.style.border = '1px solid #7dd3fc';
             } else if (cardData.status === 'inactive' || (typeof cardData.status === 'string' && cardData.status.includes('غير مفعل'))) {
-                badgeEl.textContent = 'الكارت غير مفعل (اضغط "تحديث الكارت")';
+                badgeEl.textContent = hasButtonPermission('ctrl_renew_btn') ? 'الكارت غير مفعل (اضغط "تحديث الكارت")' : 'الكارت غير مفعل';
                 badgeEl.style.backgroundColor = '#fef3c7';
                 badgeEl.style.color = '#b45309';
                 badgeEl.style.border = '1px solid #fcd34d';
@@ -33397,6 +33423,11 @@ const handlePrintJudicialControlDetails = () => {
     };
 
     const handleReadControlCard = async (explicitVendorCode?: number) => {
+
+        if (!hasButtonPermission('ctrl_read_btn')) {
+            showToast('ليس لديك صلاحية قراءة كارت التحكم.', 'error');
+            return;
+        }
 
         if (isControlCardReadInProgress) {
             return;
@@ -33694,6 +33725,11 @@ const handlePrintJudicialControlDetails = () => {
 
 
     const handleRenewControlCard = async (explicitVendorCode?: number) => {
+
+        if (!hasButtonPermission('ctrl_renew_btn')) {
+            showToast('ليس لديك صلاحية تحديث كارت التحكم.', 'error');
+            return;
+        }
 
         if (isControlCardRenewInProgress) {
             return;
@@ -34158,6 +34194,11 @@ const handlePrintJudicialControlDetails = () => {
 
 
     const handlePrintControlCardReport = () => {
+
+        if (!hasButtonPermission('ctrl_print_btn')) {
+            showToast('ليس لديك صلاحية طباعة تقرير كارت التحكم.', 'error');
+            return;
+        }
 
         if (!currentControlCardData) {
 
@@ -35099,7 +35140,12 @@ const handlePrintJudicialControlDetails = () => {
 
     // --- مسح وتفريغ كارت التحكم ---
 
-    const handleClearControlCard = async () => {
+    const handleClearControlCard = async (permKey: 'ctrl_clear_btn' | 'ctrl_adv_clear_btn' = 'ctrl_clear_btn') => {
+
+        if (!hasButtonPermission(permKey)) {
+            showToast('ليس لديك صلاحية مسح / حذف كارت التحكم.', 'error');
+            return;
+        }
 
         const clearBtn = document.getElementById('btn-clear-control-card') as HTMLButtonElement | null;
 
@@ -35472,17 +35518,24 @@ const handlePrintJudicialControlDetails = () => {
 
             updateTechCollectUI(currentTechCollectData);
 
-        } else {
+        } else if (hasButtonPermission('tech_collect_read_btn')) {
 
             handleReadTechCollectCard();
 
         }
+
+        try { (window as any).__applyAllButtonPermissions?.(); } catch (_) {}
 
     };
 
 
 
     const handleReadTechCollectCard = async () => {
+
+        if (!hasButtonPermission('tech_collect_read_btn')) {
+            showToast('ليس لديك صلاحية قراءة كارت التجميع الفني.', 'error');
+            return;
+        }
 
         const readBtn = document.getElementById('btn-read-tech-collect-card') as HTMLButtonElement | null;
 
@@ -35545,6 +35598,11 @@ const handlePrintJudicialControlDetails = () => {
 
 
     const handleRenewTechCollectCard = async () => {
+
+        if (!hasButtonPermission('tech_collect_renew_btn')) {
+            showToast('ليس لديك صلاحية تجديد / تحديث كارت التجميع الفني.', 'error');
+            return;
+        }
 
         const renewBtn = document.getElementById('btn-renew-tech-collect-card') as HTMLButtonElement | null;
 
@@ -72271,7 +72329,7 @@ const setupOrgHierarchyEvents = () => {
 
         document.getElementById('btn-adv-ctrl-clear')?.addEventListener('click', () => {
 
-            handleClearControlCard();
+            handleClearControlCard('ctrl_adv_clear_btn');
 
         });
 

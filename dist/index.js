@@ -565,9 +565,9 @@ let state = {
             'meter_search_btn': { name: 'تسجيل عداد: زر "بحث"', roles: ['admin', 'supervisor'] },
             'meter_unlock_fields_btn': { name: 'تسجيل عداد: زر "تعديل كافة الحقول"', roles: ['admin', 'supervisor'] },
             'meter_clear_btn': { name: 'تسجيل عداد: زر "إلغاء وتفريغ"', roles: ['admin', 'supervisor'] },
-            'ctrl_read_btn': { name: 'قراءة كارت التحكم: زر "قراءة الكارت"', roles: ['admin', 'supervisor'] },
+            'ctrl_read_btn': { name: 'قراءة كارت التحكم: زر "قراءة الكارت"', roles: ['admin', 'supervisor', 'user'] },
             'ctrl_renew_btn': { name: 'قراءة كارت التحكم: زر "تحديث الكارت"', roles: ['admin', 'supervisor'] },
-            'ctrl_clear_btn': { name: 'قراءة كارت التحكم: زر "مسح الكارت"', roles: ['admin', 'supervisor'] },
+            'ctrl_clear_btn': { name: 'قراءة كارت التحكم: زر "مسح / حذف الكارت"', roles: ['admin', 'supervisor'] },
             'ctrl_print_btn': { name: 'قراءة كارت التحكم: زر "طباعة تقرير الكارت"', roles: ['admin', 'supervisor', 'reports'] },
             'ctrl_issue_add_meter_btn': { name: 'إصدار كروت التحكم: زر "+ إضافة عداد"', roles: ['admin', 'supervisor'] },
             'ctrl_issue_submit_btn': { name: 'إصدار كروت التحكم: زر "كتابة وإصدار الكارت"', roles: ['admin', 'supervisor'] },
@@ -575,9 +575,9 @@ let state = {
             'ctrl_adv_search_btn': { name: 'كارت تحكم متقدم: زر "بحث"', roles: ['admin', 'supervisor'] },
             'ctrl_adv_read_btn': { name: 'كارت تحكم متقدم: زر "قراءة الكارت الحالي"', roles: ['admin', 'supervisor'] },
             'ctrl_adv_write_btn': { name: 'كارت تحكم متقدم: زر "كتابة كارت التحكم المتقدم"', roles: ['admin', 'supervisor'] },
-            'ctrl_adv_clear_btn': { name: 'كارت تحكم متقدم: زر "مسح الكارت"', roles: ['admin', 'supervisor'] },
+            'ctrl_adv_clear_btn': { name: 'كارت تحكم متقدم: زر "مسح / حذف الكارت"', roles: ['admin', 'supervisor'] },
             'tech_collect_read_btn': { name: 'كارت تجميع فني: زر "قراءة الكارت"', roles: ['admin', 'supervisor'] },
-            'tech_collect_renew_btn': { name: 'كارت تجميع فني: زر "تجديد الكارت"', roles: ['admin', 'supervisor'] },
+            'tech_collect_renew_btn': { name: 'كارت تجميع فني: زر "تجديد / تحديث الكارت"', roles: ['admin', 'supervisor'] },
             'tech_collect_print_btn': { name: 'كارت تجميع فني: زر "طباعة تقرير"', roles: ['admin', 'supervisor', 'reports'] },
             'debt_add_meedco_btn': { name: 'إدارة الديون: زر "إضافة دين"', roles: ['admin', 'supervisor'] },
             'debt_cash_payoff_btn': { name: 'إدارة الديون: زر "دفع بدون شحن"', roles: ['admin', 'supervisor'] },
@@ -2104,6 +2104,9 @@ function ensureDefaultPermissions(settings) {
         if (!settings.buttonPermissions[key] || (needsGearEnableAll && key.startsWith('cm_gear_'))) {
             settings.buttonPermissions[key] = JSON.parse(JSON.stringify(val));
         }
+        else if (['ctrl_clear_btn', 'ctrl_adv_clear_btn', 'tech_collect_renew_btn', 'ci_edit_btn'].includes(key)) {
+            settings.buttonPermissions[key].name = val.name;
+        }
     }
     if (needsGearEnableAll) {
         try {
@@ -2844,13 +2847,33 @@ const updateUI = () => {
         });
         // --- Button Permission-based access control ---
         const showForButton = (permissionKey, element) => {
+            if (element.dataset.origDisplay === undefined) {
+                element.dataset.origDisplay = (element.style.display && element.style.display !== 'none') ? element.style.display : '';
+            }
             const pagePerm = element.dataset.permission;
             if (pagePerm && !hasPermission(pagePerm)) {
-                element.style.display = 'none';
+                element.style.setProperty('display', 'none', 'important');
                 return;
             }
-            element.style.display = hasButtonPermission(permissionKey) ? '' : 'none';
+            if (hasButtonPermission(permissionKey)) {
+                element.style.removeProperty('display');
+                if (element.dataset.origDisplay) {
+                    element.style.display = element.dataset.origDisplay;
+                }
+            }
+            else {
+                element.style.setProperty('display', 'none', 'important');
+            }
         };
+        const applyAllButtonPermissions = () => {
+            document.querySelectorAll('[data-button-permission]').forEach(el => {
+                const permission = el.dataset.buttonPermission;
+                if (permission) {
+                    showForButton(permission, el);
+                }
+            });
+        };
+        window.__applyAllButtonPermissions = applyAllButtonPermissions;
         document.querySelectorAll('#charges-complaints-hub .cc-action-btn').forEach(btn => {
             btn.setAttribute('data-button-permission', 'execute_charge_correction_btn');
         });
@@ -2871,12 +2894,6 @@ const updateUI = () => {
             const btn = document.getElementById(id);
             if (btn)
                 btn.setAttribute('data-button-permission', 'print_list_button');
-        });
-        document.querySelectorAll('[data-button-permission]').forEach(el => {
-            const permission = el.dataset.buttonPermission;
-            if (permission) {
-                showForButton(permission, el);
-            }
         });
         // Special handling for 'معاينات' role to simplify their sidebar
         if (isExclusiveInspectorRole(loggedInUser)) {
@@ -2913,17 +2930,25 @@ const updateUI = () => {
                     showFor(permission, el);
                 }
             });
-            // Auto-hide empty categories where all child links are hidden
+            // Auto-hide empty categories where all child links are hidden, and auto-show parent category if any child page is authorized (unless explicitly denied)
+            const liveCurUser = getLiveCurrentUserRecord();
             document.querySelectorAll('.sidebar-nav .nav-category').forEach(cat => {
-                const navLinks = Array.from(cat.querySelectorAll('.nav-link'));
+                const catEl = cat;
+                const catPerm = catEl.dataset.permission || '';
+                const explicitlyDeniedCat = !!(catPerm && !isSystemAdmin(liveCurUser) && Array.isArray(liveCurUser === null || liveCurUser === void 0 ? void 0 : liveCurUser.deniedPermissions) && liveCurUser.deniedPermissions.includes(catPerm));
+                const navLinks = Array.from(catEl.querySelectorAll('.nav-link'));
                 if (navLinks.length > 0) {
                     const hasVisible = navLinks.some(l => l.style.display !== 'none');
-                    if (!hasVisible) {
-                        cat.style.display = 'none';
+                    if (!hasVisible || explicitlyDeniedCat) {
+                        catEl.style.display = 'none';
+                    }
+                    else {
+                        catEl.style.display = '';
                     }
                 }
             });
         }
+        applyAllButtonPermissions();
     }
     // Handle Company Logo - Remove from sidebar and update other containers
     const defaultLogoSVG = `<svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L2 7V17L12 22L22 17V7L12 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M2 7L12 12M22 7L12 12M12 22V12M17 4.5L7 9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
@@ -3809,7 +3834,13 @@ const renderDashboard = () => {
     const renderedPanels = [];
     panels.forEach(panel => {
         if (!isSystemAdmin(loggedInUser)) {
-            if (panel.sectionPermission && !hasPermission(panel.sectionPermission))
+            const liveU = getLiveCurrentUserRecord();
+            const deniedCat = !!(panel.sectionPermission && Array.isArray(liveU === null || liveU === void 0 ? void 0 : liveU.deniedPermissions) && liveU.deniedPermissions.includes(String(panel.sectionPermission)));
+            if (deniedCat)
+                return;
+            const hasSectionPerm = !panel.sectionPermission || hasPermission(panel.sectionPermission);
+            const hasAnyChildPagePerm = panel.actions.some(a => a.permission && hasPermission(a.permission));
+            if (!hasSectionPerm && !hasAnyChildPagePerm)
                 return;
             if (panel.dashboardPermission && !hasDashboardPermission(panel.dashboardPermission))
                 return;
@@ -21731,7 +21762,12 @@ const clearControlCardDisplay = () => {
         printButton.disabled = true;
 };
 const renderReadControlCardSection = () => {
+    var _a, _b;
     clearControlCardDisplay();
+    try {
+        (_b = (_a = window).__applyAllButtonPermissions) === null || _b === void 0 ? void 0 : _b.call(_a);
+    }
+    catch (_) { }
 };
 const updateControlCardUI = (cardData) => {
     const companyEl = document.getElementById('ctrl-company-name');
@@ -21775,7 +21811,7 @@ const updateControlCardUI = (cardData) => {
             badgeEl.style.border = '1px solid #7dd3fc';
         }
         else if (cardData.status === 'inactive' || (typeof cardData.status === 'string' && cardData.status.includes('غير مفعل'))) {
-            badgeEl.textContent = 'الكارت غير مفعل (اضغط "تحديث الكارت")';
+            badgeEl.textContent = hasButtonPermission('ctrl_renew_btn') ? 'الكارت غير مفعل (اضغط "تحديث الكارت")' : 'الكارت غير مفعل';
             badgeEl.style.backgroundColor = '#fef3c7';
             badgeEl.style.color = '#b45309';
             badgeEl.style.border = '1px solid #fcd34d';
@@ -21961,6 +21997,10 @@ const promptControlNativeVendor = async () => {
     });
 };
 const handleReadControlCard = async (explicitVendorCode) => {
+    if (!hasButtonPermission('ctrl_read_btn')) {
+        showToast('ليس لديك صلاحية قراءة كارت التحكم.', 'error');
+        return;
+    }
     if (isControlCardReadInProgress) {
         return;
     }
@@ -22202,6 +22242,10 @@ const openRenewControlCardSuccessModal = (result) => {
 };
 const handleRenewControlCard = async (explicitVendorCode) => {
     var _a, _b, _c;
+    if (!hasButtonPermission('ctrl_renew_btn')) {
+        showToast('ليس لديك صلاحية تحديث كارت التحكم.', 'error');
+        return;
+    }
     if (isControlCardRenewInProgress) {
         return;
     }
@@ -22584,6 +22628,10 @@ const showControlCardMeterDetails = async (meter) => {
     }
 };
 const handlePrintControlCardReport = () => {
+    if (!hasButtonPermission('ctrl_print_btn')) {
+        showToast('ليس لديك صلاحية طباعة تقرير كارت التحكم.', 'error');
+        return;
+    }
     if (!currentControlCardData) {
         showToast('لا توجد بيانات كارت تحكم للطباعة.', 'error');
         return;
@@ -23147,7 +23195,11 @@ const navigateToSection = (targetId) => {
     }
 };
 // --- مسح وتفريغ كارت التحكم ---
-const handleClearControlCard = async () => {
+const handleClearControlCard = async (permKey = 'ctrl_clear_btn') => {
+    if (!hasButtonPermission(permKey)) {
+        showToast('ليس لديك صلاحية مسح / حذف كارت التحكم.', 'error');
+        return;
+    }
     const clearBtn = document.getElementById('btn-clear-control-card');
     if (!confirm('هل أنت متأكد من رغبتك في مسح وتفريغ كارت التحكم الحالي؟'))
         return;
@@ -23396,14 +23448,23 @@ const renderAdvancedControlCardSection = async () => {
 let currentTechCollectData = null;
 let selectedTechCollectMeter = null;
 const renderTechCollectCardSection = () => {
+    var _a, _b;
     if (currentTechCollectData) {
         updateTechCollectUI(currentTechCollectData);
     }
-    else {
+    else if (hasButtonPermission('tech_collect_read_btn')) {
         handleReadTechCollectCard();
     }
+    try {
+        (_b = (_a = window).__applyAllButtonPermissions) === null || _b === void 0 ? void 0 : _b.call(_a);
+    }
+    catch (_) { }
 };
 const handleReadTechCollectCard = async () => {
+    if (!hasButtonPermission('tech_collect_read_btn')) {
+        showToast('ليس لديك صلاحية قراءة كارت التجميع الفني.', 'error');
+        return;
+    }
     const readBtn = document.getElementById('btn-read-tech-collect-card');
     const origHtml = readBtn ? readBtn.innerHTML : '';
     if (readBtn) {
@@ -23435,6 +23496,10 @@ const handleReadTechCollectCard = async () => {
     }
 };
 const handleRenewTechCollectCard = async () => {
+    if (!hasButtonPermission('tech_collect_renew_btn')) {
+        showToast('ليس لديك صلاحية تجديد / تحديث كارت التجميع الفني.', 'error');
+        return;
+    }
     const renewBtn = document.getElementById('btn-renew-tech-collect-card');
     const origHtml = renewBtn ? renewBtn.innerHTML : '';
     if (renewBtn) {
@@ -48351,7 +48416,7 @@ const setupEventListeners = () => {
         showToast('تمت كتابة وتجهيز كارت التحكم المتقدم بنجاح!', 'success');
     });
     (_63 = document.getElementById('btn-adv-ctrl-clear')) === null || _63 === void 0 ? void 0 : _63.addEventListener('click', () => {
-        handleClearControlCard();
+        handleClearControlCard('ctrl_adv_clear_btn');
     });
     // كارت تجميع فني
     (_64 = document.getElementById('btn-read-tech-collect-card')) === null || _64 === void 0 ? void 0 : _64.addEventListener('click', (e) => {
