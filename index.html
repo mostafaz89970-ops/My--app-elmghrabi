@@ -1920,7 +1920,7 @@
                     </div>
                     <div class="table-actions">
                         <input type="text" class="table-filter" placeholder="بحث في العدادات..." data-table-id="meters-table" id="meters-table-filter">
-                        <button class="btn" id="add-meter-record-btn" data-permission="add_meter">
+                        <button class="btn" id="add-meter-record-btn" data-permission="add_meter" data-button-permission="meter_add_record_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                             <span>إضافة سجل عداد</span>
                         </button>
@@ -1951,11 +1951,11 @@
                         <input type="text" id="meter-search-query" placeholder="🔍 ابحث بالاسم، رقم الشاسية، كود المشترك، مرجع الحساب، أو العنوان..." class="form-control" autocomplete="off" style="width: 100%; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
                         <div id="meter-search-suggestions" class="hidden" style="position: absolute; top: 100%; left: 0; right: 0; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); max-height: 280px; overflow-y: auto; z-index: 1050; margin-top: 4px;"></div>
                     </div>
-                    <button type="button" id="meter-search-btn" class="btn" style="background: #0284c7; color: #fff; padding: 10px 20px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                    <button type="button" id="meter-search-btn" class="btn" style="background: #0284c7; color: #fff; padding: 10px 20px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px;" data-button-permission="meter_search_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                         <span>بحث</span>
                     </button>
-                    <button type="button" id="meter-search-clear-btn" class="btn btn-secondary hidden" style="background: #e2e8f0; color: #334155; padding: 10px 16px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;">
+                    <button type="button" id="meter-search-clear-btn" class="btn btn-secondary hidden" style="background: #e2e8f0; color: #334155; padding: 10px 16px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;" data-button-permission="meter_clear_btn">
                         إلغاء وتفريغ
                     </button>
                 </div>
@@ -1964,7 +1964,7 @@
                 <!-- شريط تنبيه بحالة العداد المحدد -->
                 <div id="meter-search-active-notice" class="hidden" style="margin-top: 12px; padding: 10px 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; color: #065f46;">
                     <span id="meter-search-active-text">تم تحميل بيانات العداد</span>
-                    <button type="button" id="btn-meter-search-unlock" class="btn btn-sm" style="background: #059669; color: #fff; border: none; padding: 4px 12px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer;">
+                    <button type="button" id="btn-meter-search-unlock" class="btn btn-sm" style="background: #059669; color: #fff; border: none; padding: 4px 12px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer;" data-button-permission="meter_unlock_fields_btn">
                         تعديل كافة الحقول 🔓
                     </button>
                 </div>
@@ -2253,8 +2253,8 @@
                     </div>
                  </form>
                  <div class="form-actions">
-                    <button id="save-details-btn" class="btn">حفظ التعديلات</button>
-                    <button id="delete-subscriber-btn" class="btn btn-delete">حذف المشترك</button>
+                    <button id="save-details-btn" class="btn" data-button-permission="sub_save_details_btn">حفظ التعديلات</button>
+                    <button id="delete-subscriber-btn" class="btn btn-delete" data-button-permission="sub_delete_btn">حذف المشترك</button>
                  </div>
             </div>
         </section>
@@ -2390,11 +2390,11 @@
                         <fieldset class="search-group">
                             <legend>بحث متقدم</legend>
                             <div class="custom-multiselect" style="flex: 1; min-width: 150px;">
-                                <button type="button" class="multiselect-btn" id="btn-search-all-address" data-placeholder="بحث بالعنوان...">بحث بالعنوان...</button>
+                                <button type="button" class="multiselect-btn" id="btn-search-all-address" data-placeholder="بحث بالعنوان..." data-button-permission="sub_all_search_btn">بحث بالعنوان...</button>
                                 <div class="multiselect-options hidden" id="options-search-all-address"></div>
                             </div>
                             <div class="custom-multiselect" style="flex: 1; min-width: 120px;">
-                                <button type="button" class="multiselect-btn" id="btn-search-all-activity" data-placeholder="بحث بنوع النشاط...">بحث بنوع النشاط...</button>
+                                <button type="button" class="multiselect-btn" id="btn-search-all-activity" data-placeholder="بحث بنوع النشاط..." data-button-permission="sub_all_search_btn">بحث بنوع النشاط...</button>
                                 <div class="multiselect-options hidden" id="options-search-all-activity"></div>
                             </div>
                             <div class="input-group compound" style="flex-grow: 2; margin-bottom: 0; min-width: 200px;">
@@ -2410,10 +2410,10 @@
                         </fieldset>
                     </div>
                     <div class="actions-container" style="padding: 10px; border-top: 1px solid var(--border-color); margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;">
-                        <button class="btn btn-primary" id="btn-search-subscribers-all" style="height: 38px;">بحث</button>
-                        <button class="btn btn-secondary" id="btn-reset-subscribers-all" style="height: 38px;">إعادة تعيين</button>
-                        <button class="btn" id="export-subscribers-all-csv" style="background-color: #198754; color: white;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 5px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg> تصدير Excel</button>
-                        <button class="btn btn-delete" id="btn-delete-by-status" data-permission="delete_meter"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 5px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2-2v2"></path></svg> حذف حسب الحالة</button>
+                        <button class="btn btn-primary" id="btn-search-subscribers-all" style="height: 38px;" data-button-permission="sub_all_search_btn">بحث</button>
+                        <button class="btn btn-secondary" id="btn-reset-subscribers-all" style="height: 38px;" data-button-permission="sub_all_reset_btn">إعادة تعيين</button>
+                        <button class="btn" id="export-subscribers-all-csv" style="background-color: #198754; color: white;" data-button-permission="sub_all_export_excel_btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 5px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg> تصدير Excel</button>
+                        <button class="btn btn-delete" id="btn-delete-by-status" data-permission="delete_meter" data-button-permission="sub_delete_by_status_btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 5px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2-2v2"></path></svg> حذف حسب الحالة</button>
                     </div>
                 </div>
                 <div class="responsive-table">
@@ -2847,7 +2847,7 @@
                         <!-- Attachments (Hidden from print view usually, but needed for input) -->
                         <div style="margin-top: 30px; border-top: 1px dashed #ccc; padding-top: 15px;">
                             <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px;">
-                                <button type="button" id="mukaysa-ocr-upload-btn" class="btn secondary">قراءة المقايسة الورقية</button>
+                                <button type="button" id="mukaysa-ocr-upload-btn" class="btn secondary" data-button-permission="muk_ocr_upload_btn">قراءة المقايسة الورقية</button>
                                 <input type="file" id="mukaysa-ocr-input" accept="image/*" multiple hidden>
                                 <span id="mukaysa-ocr-status" style="color: #64748b; font-size: 0.9rem;">اختر صورة أو أكثر للمقايسة الورقية</span>
                             </div>
@@ -2858,7 +2858,7 @@
                         <!-- Actions -->
                         <div style="display: flex; gap: 15px; margin-top: 30px;">
                             <button type="submit" class="btn" style="flex: 1; padding: 12px; font-size: 1.1rem;">حفظ المقايسة</button>
-                            <button type="button" id="clear-mukayasa-form-btn" class="btn secondary" style="flex: 1;">مسح النموذج</button>
+                            <button type="button" id="clear-mukayasa-form-btn" class="btn secondary" style="flex: 1;" data-button-permission="muk_clear_btn">مسح النموذج</button>
                         </div>
                     </div>
                 </form>
@@ -2876,27 +2876,27 @@
                             <select id="assign-target-address-select" class="table-filter" style="max-width: 150px; height: 32px; padding: 0 5px; font-size: 0.85rem; background-color: var(--input-bg);">
                                 <option value="">اختر منطقة</option>
                             </select>
-                            <button id="assign-pending-requests-btn" class="btn" style="padding: 5px 10px; font-size: 0.85rem; background-color: #10b981;">
+                            <button id="assign-pending-requests-btn" class="btn" style="padding: 5px 10px; font-size: 0.85rem; background-color: #10b981;" data-button-permission="pending_assign_btn">
                                 <span>نقل</span>
                             </button>
                         </div>
-                        <button id="mark-pending-inspected-btn" class="btn" style="padding: 5px 10px; font-size: 0.85rem; background-color: #0ea5e9;">
+                        <button id="mark-pending-inspected-btn" class="btn" style="padding: 5px 10px; font-size: 0.85rem; background-color: #0ea5e9;" data-button-permission="pending_mark_inspected_btn">
                             <span>تم عمل المعاينة للمحدد</span>
                         </button>
-                        <button id="print-pending-inspection-btn" class="btn secondary" style="padding: 5px 10px; font-size: 0.85rem;">
+                        <button id="print-pending-inspection-btn" class="btn secondary" style="padding: 5px 10px; font-size: 0.85rem;" data-button-permission="pending_print_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                             <span>طباعة المعاينة</span>
                         </button>
-                        <button id="print-pending-requests-btn" class="btn">
+                        <button id="print-pending-requests-btn" class="btn" data-button-permission="pending_print_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                             <span>طباعة</span>
                         </button>
-                        <button id="import-pending-excel-trigger-btn" class="btn secondary">
+                        <button id="import-pending-excel-trigger-btn" class="btn secondary" data-button-permission="pending_import_excel_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                             <span>استيراد من Excel</span>
                         </button>
                         <input type="file" id="pending-excel-upload" accept=".xlsx, .xls" class="hidden">
-                        <button id="export-pending-excel-btn" class="btn secondary">
+                        <button id="export-pending-excel-btn" class="btn secondary" data-button-permission="pending_export_excel_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
                             <span>تصدير إلى Excel</span>
                         </button>
@@ -2926,7 +2926,7 @@
                 <div class="responsive-table" id="pending-table-wrapper"></div>
                 <div class="table-footer-actions" style="margin-top: 1rem; display: flex; justify-content: space-between; align-items: center;">
                     <div id="pending-selected-count" style="font-weight: bold; color: var(--primary-color);">0 طلب محدد</div>
-                    <button id="delete-selected-pending-btn" class="btn btn-delete" style="padding: 8px 15px; font-size: 0.9rem;">
+                    <button id="delete-selected-pending-btn" class="btn btn-delete" style="padding: 8px 15px; font-size: 0.9rem;" data-button-permission="pending_delete_selected_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                         <span>حذف المحدد</span>
                     </button>
@@ -2986,7 +2986,7 @@
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
                         <span>طباعة تفاصيل التركيب</span>
                     </button>
-                    <button id="print-mukayasa-btn" class="btn">
+                    <button id="print-mukayasa-btn" class="btn" data-button-permission="muk_print_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                         <span>طباعة</span>
                     </button>
@@ -3151,10 +3151,10 @@
                         <!-- Search Row matching Primary /customerinquiry -->
                         <div style="display: flex; justify-content: flex-start; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid #f1f5f9; flex-wrap: wrap; gap: 10px;">
                             <input type="text" id="ci-filter-search-term" class="form-control" placeholder="بحث" style="flex: 1; max-width: 360px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem;">
-                            <button type="submit" id="btn-ci-search" class="btn" style="background-color: #14b8a6; color: white; border: none; padding: 8px 24px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(20,184,166,0.25);">
+                            <button type="submit" id="btn-ci-search" class="btn" style="background-color: #14b8a6; color: white; border: none; padding: 8px 24px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(20,184,166,0.25);" data-button-permission="cm_search_btn">
                                 <span>بحث</span>
                             </button>
-                            <button type="button" id="btn-ci-reset" class="btn secondary" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                            <button type="button" id="btn-ci-reset" class="btn secondary" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" data-button-permission="cm_reset_btn">
                                 <span>مسح</span>
                                 <span>↻</span>
                             </button>
@@ -3317,7 +3317,7 @@
             </div>
             <div class="form-container">
                 <div class="form-actions" style="justify-content: flex-end;">
-                    <button id="print-judicial-control-btn" class="btn">
+                    <button id="print-judicial-control-btn" class="btn" data-button-permission="judicial_print_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                         <span>طباعة</span>
                     </button>
@@ -3346,21 +3346,21 @@
                     </div>
                 </div>
                 <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                    <button type="button" id="btn-sync-tech-meedco" class="btn" style="background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; font-weight: 700; padding: 8px 14px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                    <button type="button" id="btn-sync-tech-meedco" class="btn" style="background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; font-weight: 700; padding: 8px 14px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px;" data-button-permission="tech_sync_meedco_btn">
                         <span>🔄 مزامنة حية</span>
                     </button>
-                    <button type="button" id="btn-export-tech-excel" class="btn" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 700; padding: 8px 14px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                    <button type="button" id="btn-export-tech-excel" class="btn" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 700; padding: 8px 14px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px;" data-button-permission="tech_export_excel_btn">
                         <span>📥 تصدير Excel</span>
                     </button>
-                    <button type="button" id="btn-open-tech-staff-modal" class="btn" style="background: #0284c7; color: #fff; font-weight: 700; padding: 8px 18px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 4px rgba(2,132,199,0.3);">
+                    <button type="button" id="btn-open-tech-staff-modal" class="btn" style="background: #0284c7; color: #fff; font-weight: 700; padding: 8px 18px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 4px rgba(2,132,199,0.3);" data-button-permission="tech_add_staff_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span>إضافة موظف / مستخدم</span>
                     </button>
-                    <button type="button" id="btn-open-tech-role-modal" class="btn" style="background: #10b981; color: #fff; font-weight: 700; padding: 8px 18px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 4px rgba(16,185,129,0.3);">
+                    <button type="button" id="btn-open-tech-role-modal" class="btn" style="background: #10b981; color: #fff; font-weight: 700; padding: 8px 18px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 4px rgba(16,185,129,0.3);" data-button-permission="tech_add_role_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                         <span>إضافة دور وظيفي</span>
                     </button>
-                    <button type="button" id="btn-print-tech-audit-report" class="btn" style="background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; font-weight: 600; padding: 8px 16px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                    <button type="button" id="btn-print-tech-audit-report" class="btn" style="background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; font-weight: 600; padding: 8px 16px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px;" data-button-permission="tech_print_audit_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                         <span>طباعة تقرير الصلاحيات المعتمد</span>
                     </button>
@@ -3506,7 +3506,7 @@
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
                             <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #1e293b;">الأدوار الوظيفية</h4>
-                            <button type="button" id="btn-quick-add-role" class="btn" style="background: #e0f2fe; color: #0284c7; border: none; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; cursor: pointer;">+ دور جديد</button>
+                            <button type="button" id="btn-quick-add-role" class="btn" style="background: #e0f2fe; color: #0284c7; border: none; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; cursor: pointer;" data-button-permission="tech_add_role_btn">+ دور جديد</button>
                         </div>
                         <div id="tech-roles-cards-container" style="display: flex; flex-direction: column; gap: 10px;">
                             <!-- Populated dynamically -->
@@ -3524,7 +3524,7 @@
                             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                                 <button type="button" id="btn-select-all-tech-perms" class="btn" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 6px 14px; border-radius: 6px; font-weight: 600; font-size: 0.85rem; cursor: pointer;">تحديد الكل</button>
                                 <button type="button" id="btn-deselect-all-tech-perms" class="btn" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 6px 14px; border-radius: 6px; font-weight: 600; font-size: 0.85rem; cursor: pointer;">إلغاء التحديد</button>
-                                <button type="button" id="btn-save-role-perms" class="btn" style="background: #16a34a; color: #fff; border: none; padding: 6px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; box-shadow: 0 2px 4px rgba(22,163,74,0.3);">💾 حفظ الصلاحيات</button>
+                                <button type="button" id="btn-save-role-perms" class="btn" style="background: #16a34a; color: #fff; border: none; padding: 6px 18px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; box-shadow: 0 2px 4px rgba(22,163,74,0.3);" data-button-permission="tech_save_role_perms_btn">💾 حفظ الصلاحيات</button>
                             </div>
                         </div>
 
@@ -3548,7 +3548,7 @@
                             <h4 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: #1e293b;">سجل تدقيق وتغييرات الصلاحيات والأدوار المعتمد</h4>
                             <small style="color: #64748b;">جميع التعديلات والقرارات يتم تقييدها رسمياً تحت إشراف المنظومة الآلية</small>
                         </div>
-                        <button type="button" id="btn-print-audit-table" class="btn" style="background: #0284c7; color: #fff; border: none; padding: 6px 16px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
+                        <button type="button" id="btn-print-audit-table" class="btn" style="background: #0284c7; color: #fff; border: none; padding: 6px 16px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; cursor: pointer;" data-button-permission="tech_print_audit_btn">
                             طباعة هذا التقرير
                         </button>
                     </div>
@@ -3657,7 +3657,7 @@
             </div>
             <div class="form-container">
                 <div class="form-actions" style="justify-content: flex-end;">
-                    <button id="print-lost-memo-btn" class="btn">
+                    <button id="print-lost-memo-btn" class="btn" data-button-permission="memo_print_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                         <span>طباعة</span>
                     </button>
@@ -3714,7 +3714,7 @@
                         <button type="reset" class="btn secondary">إعادة تعيين</button>
                     </form>
                     <div class="table-actions">
-                        <button class="btn" id="add-zinat-btn">
+                        <button class="btn" id="add-zinat-btn" data-button-permission="zinat_add_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                             <span>إضافة طلب زينات</span>
                         </button>
@@ -3757,15 +3757,15 @@
                     <p style="color: #64748b; margin: 4px 0 0 0; font-size: 0.9rem;">متابعة الإيرادات اليومية وتوريدات الزينات والضبطية القضائية وتصفية عهد المحصلين</p>
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button id="treasury-open-deposit-btn" class="btn btn-primary" style="background: #10b981; border-color: #10b981;">
+                    <button id="treasury-open-deposit-btn" class="btn btn-primary" style="background: #10b981; border-color: #10b981;" data-button-permission="treasury_deposit_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span>إيداع نقدي مباشر</span>
                     </button>
-                                        <button id="treasury-reset-btn" class="btn btn-danger" style="background: #dc2626; border-color: #dc2626; color: #fff;" title="تصفير الخزينة">
+                                        <button id="treasury-reset-btn" class="btn btn-danger" style="background: #dc2626; border-color: #dc2626; color: #fff;" title="تصفير الخزينة" data-button-permission="treasury_reset_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
                         <span>تصفير الخزينة</span>
                     </button>
-                    <button id="treasury-print-daily-btn" class="btn">
+                    <button id="treasury-print-daily-btn" class="btn" data-button-permission="treasury_print_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                         <span>طباعة تقرير الخزينة</span>
                     </button>
@@ -3883,7 +3883,7 @@
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <button class="btn btn-back-page" title="رجوع"><span>رجوع</span></button>
-                    <button id="treasury-print-settlements-btn" class="btn">
+                    <button id="treasury-print-settlements-btn" class="btn" data-button-permission="treasury_print_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                         <span>طباعة تقرير العهد والتصفيات</span>
                     </button>
@@ -3947,7 +3947,7 @@
                 </div>
                 <div style="display: flex; gap: 8px;">
                     <button class="btn btn-back-page" title="رجوع"><span>رجوع</span></button>
-                    <button id="treasury-print-log-btn" class="btn">
+                    <button id="treasury-print-log-btn" class="btn" data-button-permission="treasury_print_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                         <span>طباعة السجل</span>
                     </button>
@@ -4506,8 +4506,8 @@
                             <div style="padding:10px 14px; background:#e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                                 <strong id="ur-pdf-viewer-title" style="color:#0f172a;">معاينة التقرير</strong>
                                 <div style="display:flex; gap:8px;">
-                                    <button type="button" id="ur-pdf-print-btn" class="btn btn-primary" style="padding:5px 12px; font-size:0.82rem;">طباعة</button>
-                                    <button type="button" id="ur-pdf-open-tab-btn" class="btn" style="background:#0284c7; color:#fff; padding:5px 12px; font-size:0.82rem;">فتح في نافذة</button>
+                                    <button type="button" id="ur-pdf-print-btn" class="btn btn-primary" style="padding:5px 12px; font-size:0.82rem;" data-button-permission="ur_pdf_print_btn">طباعة</button>
+                                    <button type="button" id="ur-pdf-open-tab-btn" class="btn" style="background:#0284c7; color:#fff; padding:5px 12px; font-size:0.82rem;" data-button-permission="ur_pdf_print_btn">فتح في نافذة</button>
                                     <button type="button" id="ur-pdf-close-btn" class="btn" style="background:#fff; color:#334155; padding:5px 12px; font-size:0.82rem;">إغلاق</button>
                                 </div>
                             </div>
@@ -4800,7 +4800,7 @@
                     <div class="input-group full-width" style="display:flex; gap:10px; align-items:flex-end;">
                         <button type="submit" class="btn">بحث</button>
                         <button type="reset" class="btn btn-secondary">مسح</button>
-                        <button type="button" id="print-transformer-load-records-btn" class="btn btn-secondary">طباعة</button>
+                        <button type="button" id="print-transformer-load-records-btn" class="btn btn-secondary" data-button-permission="tr_loads_print_btn">طباعة</button>
                     </div>
                 </form>
             </div>
@@ -4934,10 +4934,10 @@
                   </div>
 
                   <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                      <button id="settings-push-cloud-btn" class="btn btn-primary" style="flex: 1; min-width: 160px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                      <button id="settings-push-cloud-btn" class="btn btn-primary" style="flex: 1; min-width: 160px; display: flex; align-items: center; justify-content: center; gap: 6px;" data-button-permission="sys_cloud_sync_btn">
                           <span>⬆️</span> رفع نسختي للسحابة الآن
                       </button>
-                      <button id="settings-pull-cloud-btn" class="btn secondary" style="flex: 1; min-width: 160px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                      <button id="settings-pull-cloud-btn" class="btn secondary" style="flex: 1; min-width: 160px; display: flex; align-items: center; justify-content: center; gap: 6px;" data-button-permission="sys_cloud_sync_btn">
                           <span>⬇️</span> سحب أحدث نسخة من السحابة
                       </button>
                       <a href="https://console.firebase.google.com/project/elmghrabyelectric/database" target="_blank" rel="noopener noreferrer" class="btn" style="background: #ef4444; color: #fff; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 6px; font-weight: bold;">
@@ -5126,7 +5126,7 @@
                   </div>
                   
                   <div class="settings-actions">
-                      <button id="save-company-report-settings-btn" class="btn">حفظ إعدادات الشركة والتقارير</button>
+                      <button id="save-company-report-settings-btn" class="btn" data-button-permission="sys_save_settings_btn">حفظ إعدادات الشركة والتقارير</button>
                   </div>
               </div>
 
@@ -5166,7 +5166,7 @@
                   <h3>تصدير البيانات</h3>
                   <p class="text-muted">تصدير بيانات محددة من النظام إلى ملف CSV.</p>
                   <div class="settings-actions">
-                      <button id="export-csv-btn" class="btn">
+                      <button id="export-csv-btn" class="btn" data-button-permission="sys_export_csv_btn">
                           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
                           تصدير العدادات إلى CSV
                       </button>
@@ -5185,11 +5185,11 @@
                     <input type="range" id="logo-size-slider" min="50" max="150" step="10">
                   </div>
                   <div class="settings-actions">
-                      <button id="upload-logo-btn" class="btn">
+                      <button id="upload-logo-btn" class="btn" data-button-permission="sys_media_upload_btn">
                           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                           رفع شعار
                       </button>
-                      <button id="remove-logo-btn" class="btn btn-delete">
+                      <button id="remove-logo-btn" class="btn btn-delete" data-button-permission="sys_media_upload_btn">
                           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                           إزالة الشعار
                       </button>
@@ -5202,8 +5202,8 @@
                   <p class="text-muted">ارفع صورتك لتظهر في صفحة المطور داخل النظام للمستخدمين.</p>
                   <div class="developer-settings-preview" id="developer-image-preview"></div>
                   <div class="settings-actions">
-                      <button id="upload-developer-image-btn" class="btn" type="button">رفع صورة المطور</button>
-                      <button id="remove-developer-image-btn" class="btn btn-delete" type="button">إزالة الصورة</button>
+                      <button id="upload-developer-image-btn" class="btn" type="button" data-button-permission="sys_media_upload_btn">رفع صورة المطور</button>
+                      <button id="remove-developer-image-btn" class="btn btn-delete" type="button" data-button-permission="sys_media_upload_btn">إزالة الصورة</button>
                       <input type="file" id="developer-image-upload-input" accept="image/*" class="hidden">
                   </div>
               </div>
@@ -5226,7 +5226,7 @@
                       <textarea id="report-footer-text" rows="3"></textarea>
                   </div>
                   <div class="settings-actions">
-                      <button id="save-report-settings-btn" class="btn">حفظ إعدادات التقارير</button>
+                      <button id="save-report-settings-btn" class="btn" data-button-permission="sys_save_settings_btn">حفظ إعدادات التقارير</button>
                   </div>
               </div>
           </div>
@@ -5343,13 +5343,13 @@
             <!-- Toolbar / Actions -->
             <div class="card" style="padding: 15px; margin-bottom: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
                 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                    <button type="button" class="btn" id="btn-open-add-sector-modal" style="background: #2563eb; color: #fff; font-weight: 600; display: flex; align-items: center; gap: 6px;">
+                    <button type="button" class="btn" id="btn-open-add-sector-modal" style="background: #2563eb; color: #fff; font-weight: 600; display: flex; align-items: center; gap: 6px;" data-button-permission="org_add_sector_btn">
                         <span>🌐 إضافة قطاع جديد</span>
                     </button>
-                    <button type="button" class="btn" id="btn-open-add-genadmin-modal" style="background: #059669; color: #fff; font-weight: 600; display: flex; align-items: center; gap: 6px;">
+                    <button type="button" class="btn" id="btn-open-add-genadmin-modal" style="background: #059669; color: #fff; font-weight: 600; display: flex; align-items: center; gap: 6px;" data-button-permission="org_add_genadmin_btn">
                         <span>🏢 إضافة إدارة عامة</span>
                     </button>
-                    <button type="button" class="btn" id="btn-open-add-subadmin-modal" style="background: #d97706; color: #fff; font-weight: 600; display: flex; align-items: center; gap: 6px;">
+                    <button type="button" class="btn" id="btn-open-add-subadmin-modal" style="background: #d97706; color: #fff; font-weight: 600; display: flex; align-items: center; gap: 6px;" data-button-permission="org_add_subadmin_btn">
                         <span>🏛️ إضافة إدارة فرعية / هندسة</span>
                     </button>
                 </div>
@@ -5364,39 +5364,54 @@
             </div>
         </section>
 
-<!-- Permissions Section -->
+<!-- Permissions Section (MEEDCO Tree & Matrix Style) -->
         <section id="permissions" class="content-section">
-            <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div class="meedco-perm-page-header">
                 <div>
-                    <h2 style="margin:0;">إدارة الصلاحيات الموحدة</h2>
-                    <small style="color:#64748b;">كل قسم يضم صفحاته وبطاقاته وأزراره وتقاريره معاً في مكان واحد لسهولة التحكم ومنع التوهان</small>
+                    <h2 style="margin:0; display:flex; align-items:center; gap:8px;">
+                        <span>🛡️</span>
+                        <span>إدارة الأدوار والصلاحيات (بنفس نظام وتنسيق التطبيق الأساسي)</span>
+                    </h2>
+                    <small style="color:#64748b;">تحكم كامل وشجري في كل قسم وصفحة وبطاقة وزر وتقرير مرتبة حسب القائمة الجانبية والتطبيق الأساسي</small>
                 </div>
+                <div id="perm-role-summary-bar" class="perm-role-summary-bar"></div>
             </div>
-            <div class="card"><div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;"><h4 style="margin:0;">🛡️ صلاحيات الأدوار الوظيفية (لكل قسم بأزراره وبطاقاته)</h4><small style="color:#64748b;">صلاحيات "مدير النظام" ثابتة دائماً</small></div>
-                <div class="card-body"><div id="permissions-container" class="responsive-table"></div></div></div>
 
-            <div class="card" id="per-user-permissions-card" style="margin-top: 1.75rem; border-right: 4px solid #1e40af;">
-                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                    <h4 style="margin:0;">👤 تخصيص الصلاحيات لكل مستخدم (بنفس تقسيم الأقسام)</h4>
-                    <span id="perm-user-role-badge" style="font-size:0.84rem; font-weight:700; background:#e0f2fe; color:#0369a1; padding:4px 12px; border-radius:20px;">-</span>
+            <div class="card meedco-perm-card">
+                <div class="card-header meedco-perm-card-header">
+                    <div>
+                        <h4 style="margin:0;">🌳 شجرة صلاحيات الأدوار الوظيفية</h4>
+                        <small style="color:#64748b;">افتح أي قسم لإدارة صفحاته وبطاقاته وأزراره وتقاريره — كل تعديل يطبَّق تلقائياً على المستخدمين التابعين للدور</small>
+                    </div>
+                    <span class="meedco-perm-badge-lock">👑 مدير النظام: صلاحيات كاملة دائماً</span>
                 </div>
                 <div class="card-body">
-                    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:14px;">
+                    <div id="permissions-container"></div>
+                </div>
+            </div>
+
+            <div class="card meedco-perm-card" id="per-user-permissions-card" style="margin-top: 1.5rem; border-right: 4px solid #1e40af;">
+                <div class="card-header meedco-perm-card-header">
+                    <div>
+                        <h4 style="margin:0;">👤 تخصيص الصلاحيات لكل مستخدم (نفس شجرة التطبيق الأساسي)</h4>
+                        <small style="color:#64748b;">منح أو حظر أي قسم / بطاقة / زر / تقرير لمستخدم بعينه دون التأثير على باقي مستخدمي نفس الدور</small>
+                    </div>
+                    <span id="perm-user-role-badge" style="font-size:0.84rem; font-weight:700; background:#e0f2fe; color:#0369a1; padding:5px 14px; border-radius:20px;">-</span>
+                </div>
+                <div class="card-body">
+                    <div class="meedco-user-perm-toolbar">
                         <div style="flex:1; min-width:240px;">
                             <label for="perm-user-select" style="font-weight:700; display:block; margin-bottom:4px;">اختر المستخدم:</label>
                             <select id="perm-user-select" class="form-control"></select>
                         </div>
                         <div style="flex:1; min-width:220px;">
                             <label for="perm-user-search" style="font-weight:700; display:block; margin-bottom:4px;">بحث في صلاحيات المستخدم:</label>
-                            <input type="text" id="perm-user-search" class="form-control" placeholder="اكتب اسم قسم أو صفحة أو بطاقة أو زر...">
+                            <input type="text" id="perm-user-search" class="form-control" placeholder="🔍 اكتب اسم قسم أو صفحة أو بطاقة أو زر أو تقرير...">
                         </div>
-                        <button type="button" id="btn-perm-user-grant-all" class="btn primary" style="height:42px; padding:0 16px; background:#15803d;">✅ منح الكل</button>
-                        <button type="button" id="btn-perm-user-grant-new" class="btn secondary" style="height:42px; padding:0 16px; background:#0284c7; color:#fff; border:none;">🆕 منح البطاقات والأزرار الجديدة</button>
-                        <button type="button" id="btn-perm-user-reset" class="btn secondary" style="height:42px; padding:0 16px;">🔄 استعادة صلاحيات الدور</button>
-                        <button type="button" id="btn-perm-all-users-sync-roles" class="btn secondary" style="height:42px; padding:0 16px; background:#f59e0b; color:#fff; border:none;">🔁 تطبيق الأدوار على كل المستخدمين</button>
-                    </div>
-                    <div style="margin-bottom:12px; padding:10px 14px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; color:#1e40af; font-size:0.86rem; font-weight:700;">
-                        ℹ️ أي تعديل في جدول الأدوار بالأعلى (مدير النظام / مشرف / مستخدم / تقارير / معاينات) يُطبَّق تلقائياً على الجدول الأسفل لجميع المستخدمين التابعين لنفس الدور.
+                        <button type="button" id="btn-perm-user-grant-all" class="btn primary" data-button-permission="perm_bulk_actions_btn" style="height:42px; padding:0 16px; background:#15803d;">✅ منح الكل</button>
+                        <button type="button" id="btn-perm-user-grant-new" class="btn secondary" data-button-permission="perm_bulk_actions_btn" style="height:42px; padding:0 16px; background:#0284c7; color:#fff; border:none;">🆕 منح البطاقات والأزرار الجديدة</button>
+                        <button type="button" id="btn-perm-user-reset" class="btn secondary" data-button-permission="perm_bulk_actions_btn" style="height:42px; padding:0 16px;">🔄 استعادة صلاحيات الدور</button>
+                        <button type="button" id="btn-perm-all-users-sync-roles" class="btn secondary" data-button-permission="perm_bulk_actions_btn" style="height:42px; padding:0 16px; background:#f59e0b; color:#fff; border:none;">🔁 تطبيق الأدوار على كل المستخدمين</button>
                     </div>
                     <div id="user-direct-permissions-container"></div>
                 </div>
@@ -5697,10 +5712,10 @@
                             <!-- Search Input and Buttons on left (in RTL) -->
                             <div style="display: flex; gap: 8px; align-items: center; flex: 1; max-width: 500px; justify-content: flex-end;">
                                 <input type="text" id="cm-filter-search-term" class="form-control" placeholder="بحث بكود المشترك" style="flex: 1; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem;">
-                                <button type="submit" id="btn-cm-search" class="btn" style="background-color: #14b8a6; color: white; border: none; padding: 8px 24px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(20,184,166,0.25);">
+                                <button type="submit" id="btn-cm-search" class="btn" style="background-color: #14b8a6; color: white; border: none; padding: 8px 24px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(20,184,166,0.25);" data-button-permission="cm_search_btn">
                                     <span>بحث</span>
                                 </button>
-                                <button type="button" id="btn-cm-reset" class="btn secondary" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                                <button type="button" id="btn-cm-reset" class="btn secondary" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" data-button-permission="cm_reset_btn">
                                     <span>مسح</span>
                                     <span>↻</span>
                                 </button>
@@ -5920,7 +5935,7 @@
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
                             <span>سجل وتقارير الشحن</span>
                         </button>
-                        <button type="button" id="btn-chg-read-card" class="btn" style="background: #f59e0b; color: #ffffff; font-weight: 700; font-size: 0.95rem; padding: 8px 18px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 4px rgba(245, 158, 11, 0.3); transition: all 0.2s;">
+                        <button type="button" id="btn-chg-read-card" class="btn" style="background: #f59e0b; color: #ffffff; font-weight: 700; font-size: 0.95rem; padding: 8px 18px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 4px rgba(245, 158, 11, 0.3); transition: all 0.2s;" data-button-permission="chg_read_card_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                             <span>قراءة الكارت</span>
                         </button>
@@ -5990,7 +6005,7 @@
                         </div>
 
                         <!-- Debt Details Trigger Button -->
-                        <button type="button" id="btn-chg-view-debts-modal" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px; margin-top: 12px; font-size: 0.8rem; font-weight: 600; color: #64748b; cursor: pointer; text-align: center;">
+                        <button type="button" id="btn-chg-view-debts-modal" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px; margin-top: 12px; font-size: 0.8rem; font-weight: 600; color: #64748b; cursor: pointer; text-align: center;" data-button-permission="chg_view_debts_btn">
                             عرض كشف تفاصيل الديون والأقساط 📋
                         </button>
                     </div>
@@ -6136,7 +6151,7 @@
                                     <span>تأجيل سداد الديون والغرامات لهذه الشحنة فقط</span>
                                 </label>
                                 <div style="display: flex; align-items: center; gap: 8px;">
-                                    <button type="button" id="btn-open-installments-modal" class="btn btn-sm" style="background: #ffffff; color: #dc2626; border: 1px solid #fca5a5; font-size: 0.85rem; font-weight: 700; padding: 5px 14px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(220, 38, 38, 0.1);">
+                                    <button type="button" id="btn-open-installments-modal" class="btn btn-sm" style="background: #ffffff; color: #dc2626; border: 1px solid #fca5a5; font-size: 0.85rem; font-weight: 700; padding: 5px 14px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(220, 38, 38, 0.1);" data-button-permission="delay_charge_debts">
                                         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                                         <span>جدولة وتأجيل الأقساط الشهرية ⏱️</span>
                                     </button>
@@ -6155,7 +6170,7 @@
                             <button type="button" id="btn-chg-cancel" class="btn" style="background: #f1f5f9; color: #475569; font-weight: 700; font-size: 1rem; padding: 10px 24px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer;">
                                 إلغاء
                             </button>
-                            <button type="button" id="btn-chg-save" class="btn" style="background: #0284c7; color: #ffffff; font-weight: 700; font-size: 1rem; padding: 10px 32px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 6px -1px rgba(2, 132, 199, 0.3);">
+                            <button type="button" id="btn-chg-save" class="btn" style="background: #0284c7; color: #ffffff; font-weight: 700; font-size: 1rem; padding: 10px 32px; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 6px -1px rgba(2, 132, 199, 0.3);" data-button-permission="chg_save_btn">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                                 <span>حفظ</span>
                             </button>
@@ -6398,7 +6413,7 @@
                         </div>
                     </div>
                     <div class="section-actions" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                        <button type="button" id="btn-clr-execute" class="btn" style="background: #dc2626; color: #fff; padding: 9px 28px; font-weight: 700; font-size: 1.05rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; border: none; box-shadow: 0 2px 4px rgba(220, 38, 38, 0.25);">
+                        <button type="button" id="btn-clr-execute" class="btn" style="background: #dc2626; color: #fff; padding: 9px 28px; font-weight: 700; font-size: 1.05rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; border: none; box-shadow: 0 2px 4px rgba(220, 38, 38, 0.25);" data-button-permission="clr_execute_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5"/><path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12"/><path d="m14 16-3 3 3 3"/><path d="M8.293 13.596 3.371 5.07a1.82 1.82 0 0 1 0-1.785A1.783 1.783 0 0 1 4.927 2.4h9.846a1.83 1.83 0 0 1 1.57.885 1.785 1.785 0 0 1 .004 1.784L15 7.5"/><path d="M17 3.5v6h6"/><path d="m3 9 3-3-3-3"/></svg>
                             <span>مسح</span>
                         </button>
@@ -6457,10 +6472,10 @@
                         <button type="button" class="btn secondary" data-target="reports" data-report-type="replacement-no-charge-report" style="display: flex; align-items: center; gap: 6px; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; cursor: pointer;">
                             <span>سجل البديل بدون شحن</span>
                         </button>
-                        <button type="button" id="btn-nc-detect-card" class="btn" style="background: #0ea5e9; color: #ffffff; font-weight: 700; padding: 8px 14px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer;" title="قراءة نوع الكارت والجيل والشركة من القارئ دون اشتراط تفعيله">
+                        <button type="button" id="btn-nc-detect-card" class="btn" style="background: #0ea5e9; color: #ffffff; font-weight: 700; padding: 8px 14px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer;" title="قراءة نوع الكارت والجيل والشركة من القارئ دون اشتراط تفعيله" data-button-permission="rep_detect_card_btn">
                             <span>فحص نوع الكارت</span>
                         </button>
-                        <button type="button" id="btn-nc-read-card" class="btn" style="background: #f59e0b; color: #ffffff; font-weight: 700; padding: 8px 16px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                        <button type="button" id="btn-nc-read-card" class="btn" style="background: #f59e0b; color: #ffffff; font-weight: 700; padding: 8px 16px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer;" data-button-permission="rep_read_card_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                             <span>قراءة الكارت</span>
                         </button>
@@ -6473,7 +6488,7 @@
                     <label for="nc-search-input" style="font-weight: 700; color: #1e293b; font-size: 0.92rem; white-space: nowrap;">بحث برقم العداد / كود المشترك / الرقم القومي:</label>
                     <div style="display: flex; flex: 1; min-width: 260px; gap: 8px;">
                         <input type="text" id="nc-search-input" class="form-control" placeholder="أدخل رقم الشاسيه (العداد) أو كود المشترك..." style="flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; background: #fff;" />
-                        <button type="button" id="btn-nc-search" class="btn primary" style="background: #0284c7; color: #fff; padding: 8px 20px; font-weight: 700; border-radius: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; border: none; cursor: pointer;">
+                        <button type="button" id="btn-nc-search" class="btn primary" style="background: #0284c7; color: #fff; padding: 8px 20px; font-weight: 700; border-radius: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; border: none; cursor: pointer;" data-button-permission="rep_search_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                             <span>بحث</span>
                         </button>
@@ -6605,7 +6620,7 @@
                     </div>
                     <div style="display: flex; gap: 10px; align-items: center;">
                         <button type="button" id="btn-nc-cancel" class="btn" style="background: #f1f5f9; color: #475569; font-weight: 700; padding: 10px 22px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer;">إلغاء</button>
-                        <button type="button" id="btn-nc-execute" class="btn primary" style="background: #2563eb; color: #fff; padding: 10px 26px; font-weight: 700; font-size: 1rem; border-radius: 8px; border: none; display: flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0 4px 8px rgba(37, 99, 235, 0.28);">
+                        <button type="button" id="btn-nc-execute" class="btn primary" style="background: #2563eb; color: #fff; padding: 10px 26px; font-weight: 700; font-size: 1rem; border-radius: 8px; border: none; display: flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0 4px 8px rgba(37, 99, 235, 0.28);" data-button-permission="rep_execute_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                             <span>إصدار وكتابة الكارت البديل</span>
                         </button>
@@ -6632,10 +6647,10 @@
                         <button type="button" class="btn secondary" data-target="reports" data-report-type="replacement-with-charge-report" style="display: flex; align-items: center; gap: 6px; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; cursor: pointer;">
                             <span>سجل البديل بشحن</span>
                         </button>
-                        <button type="button" id="btn-ncc-detect-card" class="btn" style="background: #0ea5e9; color: #ffffff; font-weight: 700; padding: 8px 14px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer;" title="قراءة نوع الكارت والجيل والشركة من القارئ دون اشتراط تفعيله">
+                        <button type="button" id="btn-ncc-detect-card" class="btn" style="background: #0ea5e9; color: #ffffff; font-weight: 700; padding: 8px 14px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer;" title="قراءة نوع الكارت والجيل والشركة من القارئ دون اشتراط تفعيله" data-button-permission="rep_detect_card_btn">
                             <span>فحص نوع الكارت</span>
                         </button>
-                        <button type="button" id="btn-ncc-read-card" class="btn" style="background: #f59e0b; color: #ffffff; font-weight: 700; padding: 8px 16px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                        <button type="button" id="btn-ncc-read-card" class="btn" style="background: #f59e0b; color: #ffffff; font-weight: 700; padding: 8px 16px; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer;" data-button-permission="rep_read_card_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                             <span>قراءة الكارت</span>
                         </button>
@@ -6648,7 +6663,7 @@
                     <label for="ncc-search-input" style="font-weight: 700; color: #1e293b; font-size: 0.92rem; white-space: nowrap;">بحث برقم العداد / كود المشترك / الرقم القومي:</label>
                     <div style="display: flex; flex: 1; min-width: 260px; gap: 8px;">
                         <input type="text" id="ncc-search-input" class="form-control" placeholder="أدخل رقم الشاسيه (العداد) أو كود المشترك..." style="flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600; color: #1e293b; background: #fff;" />
-                        <button type="button" id="btn-ncc-search" class="btn primary" style="background: #059669; color: #fff; padding: 8px 20px; font-weight: 700; border-radius: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; border: none; cursor: pointer;">
+                        <button type="button" id="btn-ncc-search" class="btn primary" style="background: #059669; color: #fff; padding: 8px 20px; font-weight: 700; border-radius: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; border: none; cursor: pointer;" data-button-permission="rep_search_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                             <span>بحث</span>
                         </button>
@@ -6701,7 +6716,7 @@
                                 </div>
                             </div>
                         </div>
-                        <button type="button" id="btn-ncc-view-debts-modal" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px; margin-top: 10px; font-size: 0.8rem; font-weight: 600; color: #64748b; cursor: pointer; text-align: center;">
+                        <button type="button" id="btn-ncc-view-debts-modal" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px; margin-top: 10px; font-size: 0.8rem; font-weight: 600; color: #64748b; cursor: pointer; text-align: center;" data-button-permission="rep_view_debts_btn">
                             عرض كشف تفاصيل الديون والأقساط 📋
                         </button>
                     </div>
@@ -6860,7 +6875,7 @@
                                         <span>تعديل وقت العداد</span>
                                     </label>
                                 </div>
-                                <button type="button" id="btn-ncc-installments-modal" class="btn btn-sm" style="background: #ffffff; color: #dc2626; border: 1px solid #fca5a5; font-size: 0.84rem; font-weight: 700; padding: 5px 12px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                                <button type="button" id="btn-ncc-installments-modal" class="btn btn-sm" style="background: #ffffff; color: #dc2626; border: 1px solid #fca5a5; font-size: 0.84rem; font-weight: 700; padding: 5px 12px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 5px;" data-button-permission="rep_installments_btn">
                                     <span>جدولة وتأجيل الأقساط الشهرية ⏱️</span>
                                 </button>
                             </div>
@@ -6874,7 +6889,7 @@
                         <!-- Action Buttons -->
                         <div style="display: flex; gap: 10px; align-items: flex-end; align-self: flex-end; padding-top: 10px;">
                             <button type="button" id="btn-ncc-cancel" class="btn" style="background: #f1f5f9; color: #475569; font-weight: 700; font-size: 1rem; padding: 10px 22px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer;">إلغاء</button>
-                            <button type="button" id="btn-ncc-execute" class="btn primary" style="background: #059669; color: #fff; padding: 10px 26px; font-weight: 700; font-size: 1rem; border-radius: 8px; border: none; display: flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.3);">
+                            <button type="button" id="btn-ncc-execute" class="btn primary" style="background: #059669; color: #fff; padding: 10px 26px; font-weight: 700; font-size: 1rem; border-radius: 8px; border: none; display: flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.3);" data-button-permission="rep_execute_btn">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                                 <span>حفظ وإصدار الكارت البديل بشحن</span>
                             </button>
@@ -6908,7 +6923,7 @@
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                             <span>بحث بالكارت</span>
                         </button>
-                        <button type="button" id="btn-mm-print-report" class="btn" style="background: #0284c7; color: #ffffff; padding: 9px 18px; font-weight: 800; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);">
+                        <button type="button" id="btn-mm-print-report" class="btn" style="background: #0284c7; color: #ffffff; padding: 9px 18px; font-weight: 800; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);" data-button-permission="mm_print_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                             <span>طباعة التقرير</span>
                         </button>
@@ -6933,10 +6948,10 @@
                         </div>
 
                         <div style="display: flex; gap: 8px;">
-                            <button type="submit" id="btn-mm-search" class="btn" style="background: #0284c7; color: #fff; padding: 10px 22px; font-weight: 800; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2, 132, 199, 0.25);">
+                            <button type="submit" id="btn-mm-search" class="btn" style="background: #0284c7; color: #fff; padding: 10px 22px; font-weight: 800; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2, 132, 199, 0.25);" data-button-permission="mm_search_btn">
                                 <span>بحث</span>
                             </button>
-                            <button type="button" id="btn-mm-clear" class="btn" style="background: #f1f5f9; color: #64748b; padding: 10px 16px; font-weight: 700; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer;">
+                            <button type="button" id="btn-mm-clear" class="btn" style="background: #f1f5f9; color: #64748b; padding: 10px 16px; font-weight: 700; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer;" data-button-permission="mm_clear_btn">
                                 <span>تفريغ</span>
                             </button>
                         </div>
@@ -7082,7 +7097,7 @@
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                             <span>بحث بالكارت</span>
                         </button>
-                        <button type="button" id="btn-astat-print-report" class="btn" style="background: #0284c7; color: #ffffff; padding: 9px 18px; font-weight: 800; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);">
+                        <button type="button" id="btn-astat-print-report" class="btn" style="background: #0284c7; color: #ffffff; padding: 9px 18px; font-weight: 800; border-radius: 8px; border: none; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);" data-button-permission="astat_print_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                             <span>طباعة كشف الحساب</span>
                         </button>
@@ -7107,10 +7122,10 @@
                         </div>
 
                         <div style="display: flex; gap: 8px;">
-                            <button type="submit" id="btn-astat-search" class="btn" style="background: #0284c7; color: #fff; padding: 10px 22px; font-weight: 800; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2, 132, 199, 0.25);">
+                            <button type="submit" id="btn-astat-search" class="btn" style="background: #0284c7; color: #fff; padding: 10px 22px; font-weight: 800; border-radius: 8px; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2, 132, 199, 0.25);" data-button-permission="astat_search_btn">
                                 <span>بحث</span>
                             </button>
-                            <button type="button" id="btn-astat-clear" class="btn" style="background: #f1f5f9; color: #64748b; padding: 10px 16px; font-weight: 700; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer;">
+                            <button type="button" id="btn-astat-clear" class="btn" style="background: #f1f5f9; color: #64748b; padding: 10px 16px; font-weight: 700; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer;" data-button-permission="astat_clear_btn">
                                 <span>تفريغ</span>
                             </button>
                         </div>
@@ -7758,7 +7773,7 @@
                         <div>
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
                                 <label style="font-size: 0.82rem; font-weight: 700; color: #475569;">اسم المستخدم / المحصل</label>
-                                <button type="button" id="btn-sp-sync-users" title="تحديث وسحب المستخدمين من المنظومة الموحدة" style="background: none; border: none; color: #0284c7; cursor: pointer; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 3px; padding: 0;">
+                                <button type="button" id="btn-sp-sync-users" title="تحديث وسحب المستخدمين من المنظومة الموحدة" style="background: none; border: none; color: #0284c7; cursor: pointer; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 3px; padding: 0;" data-button-permission="sp_sync_refresh_btn">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                                     <span>تحديث من المنظومة</span>
                                 </button>
@@ -7922,7 +7937,7 @@
                                     <h3 style="margin: 0; font-size: 1.1rem; font-weight: 900; color: #0f172a;">إيرادات المنظومات والبرامج المقابلة</h3>
                                 </div>
                                 <div style="display: flex; align-items: center; gap: 8px;">
-                                    <button type="button" id="btn-sp-auto-fetch-programs" class="btn" style="background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; border: none; padding: 6px 14px; border-radius: 6px; font-size: 0.82rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2,132,199,0.25);">
+                                    <button type="button" id="btn-sp-auto-fetch-programs" class="btn" style="background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; border: none; padding: 6px 14px; border-radius: 6px; font-size: 0.82rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2,132,199,0.25);" data-button-permission="sp_auto_fetch_btn">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
                                         <span id="btn-sp-auto-fetch-text">جلب ومطابقة مبالغ البرامج آلياً</span>
                                     </button>
@@ -7944,7 +7959,7 @@
                                             <span style="font-size: 0.78rem; color: #475569;">إجمالي مبيعات وشحن المنظومة (مع فحص تلقائي للنوبات ومطابقة اليوم)</span>
                                         </div>
                                         <div style="display: flex; align-items: center; gap: 8px;">
-                                            <button type="button" id="btn-sp-fetch-unified-only" class="btn" title="جلب مبيعات الموحد فقط بالخطة المحددة" style="background: #0284c7; color: #ffffff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 1px 3px rgba(2,132,199,0.3);">
+                                            <button type="button" id="btn-sp-fetch-unified-only" class="btn" title="جلب مبيعات الموحد فقط بالخطة المحددة" style="background: #0284c7; color: #ffffff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 1px 3px rgba(2,132,199,0.3);" data-button-permission="sp_auto_fetch_btn">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
                                                 <span>جلب تقرير الموحد</span>
                                             </button>
@@ -7988,7 +8003,7 @@
                                             <div style="display: flex; align-items: center; gap: 8px;">
                                                 <strong style="color: #7c3aed; font-size: 0.95rem;">منظومة المعصرة (El Maasara)</strong>
                                                 <span id="sp-count-maasara-badge" style="font-size: 0.75rem; background: #ede9fe; color: #6d28d9; padding: 2px 8px; border-radius: 12px; font-weight: 800; display: inline-flex; align-items: center;">0 شحنة</span>
-                                                <button type="button" id="btn-sp-upload-maasara" title="رفع شيت مبيعات المعصرة Excel مباشرة" style="background: #f5f3ff; color: #7c3aed; border: 1px dashed #7c3aed; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                                                <button type="button" id="btn-sp-upload-maasara" title="رفع شيت مبيعات المعصرة Excel مباشرة" style="background: #f5f3ff; color: #7c3aed; border: 1px dashed #7c3aed; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" data-button-permission="sp_upload_maasara_btn">
                                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                                                     <span>رفع شيت معصرة</span>
                                                 </button>
@@ -8068,11 +8083,11 @@
                 <!-- شريط أزرار الحفظ والطباعة -->
                 <div style="background: #ffffff; border-radius: 12px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <button type="button" id="btn-sp-save" class="btn" style="background: #16a34a; color: #ffffff; border: none; padding: 10px 24px; border-radius: 8px; font-weight: 800; font-size: 1rem; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 6px rgba(22,163,74,0.3);">
+                        <button type="button" id="btn-sp-save" class="btn" style="background: #16a34a; color: #ffffff; border: none; padding: 10px 24px; border-radius: 8px; font-weight: 800; font-size: 1rem; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 6px rgba(22,163,74,0.3);" data-button-permission="sp_save_btn">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                             <span>حفظ الحافظة في السجل</span>
                         </button>
-                        <button type="button" id="btn-sp-save-print" class="btn" style="background: #0284c7; color: #ffffff; border: none; padding: 10px 22px; border-radius: 8px; font-weight: 800; font-size: 1rem; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 6px rgba(2,132,199,0.3);">
+                        <button type="button" id="btn-sp-save-print" class="btn" style="background: #0284c7; color: #ffffff; border: none; padding: 10px 22px; border-radius: 8px; font-weight: 800; font-size: 1rem; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 6px rgba(2,132,199,0.3);" data-button-permission="sp_save_print_btn">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                             <span>حفظ وطباعة إيصال معتمد</span>
                         </button>
@@ -8115,7 +8130,7 @@
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
                             <span>التقرير المالي والتفصيلي للبرامج</span>
                         </button>
-                        <button type="button" id="btn-sp-export-excel" class="btn" style="background: #047857; color: #ffffff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                        <button type="button" id="btn-sp-export-excel" class="btn" style="background: #047857; color: #ffffff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px;" data-button-permission="sp_export_excel_btn">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                             <span>تصدير Excel</span>
                         </button>
@@ -8351,15 +8366,15 @@
 
                     <!-- أزرار الإجراءات الرئيسية -->
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <button type="button" id="btn-sp-detail-refresh" class="btn" style="background: #0284c7; color: #ffffff; border: none; padding: 9px 18px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(2,132,199,0.3);">
+                        <button type="button" id="btn-sp-detail-refresh" class="btn" style="background: #0284c7; color: #ffffff; border: none; padding: 9px 18px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(2,132,199,0.3);" data-button-permission="sp_sync_refresh_btn">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
                             <span id="btn-sp-detail-refresh-text">تحديث ومزامنة البرامج الحية</span>
                         </button>
-                        <button type="button" id="btn-sp-detail-print-all" class="btn" style="background: #0f172a; color: #ffffff; border: none; padding: 9px 20px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 6px rgba(15,23,42,0.25);">
+                        <button type="button" id="btn-sp-detail-print-all" class="btn" style="background: #0f172a; color: #ffffff; border: none; padding: 9px 20px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 6px rgba(15,23,42,0.25);" data-button-permission="sp_save_print_btn">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                             <span>طباعة التقرير الشامل لجميع المستخدمين</span>
                         </button>
-                        <button type="button" id="btn-sp-detail-export-excel" class="btn" style="background: #16a34a; color: #ffffff; border: none; padding: 9px 16px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(22,163,74,0.25);">
+                        <button type="button" id="btn-sp-detail-export-excel" class="btn" style="background: #16a34a; color: #ffffff; border: none; padding: 9px 16px; border-radius: 8px; font-weight: 800; font-size: 0.92rem; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(22,163,74,0.25);" data-button-permission="sp_export_excel_btn">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line></svg>
                             <span>تصدير Excel</span>
                         </button>
@@ -8556,11 +8571,11 @@
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
                             <span>بحث بالكارت</span>
                         </button>
-                        <button type="button" id="btn-meedco-add-debt" class="btn" style="background-color: #3699ff; border-color: #3699ff; color: #ffffff; font-weight: 600; padding: 0.65rem 1.25rem; font-size: 0.95rem; border-radius: 0.42rem; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                        <button type="button" id="btn-meedco-add-debt" class="btn" style="background-color: #3699ff; border-color: #3699ff; color: #ffffff; font-weight: 600; padding: 0.65rem 1.25rem; font-size: 0.95rem; border-radius: 0.42rem; display: flex; align-items: center; gap: 6px; cursor: pointer;" data-button-permission="debt_add_meedco_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                             <span>إضافة دين</span>
                         </button>
-                        <button type="button" id="btn-meedco-cash-payoff" class="btn" style="background-color: #ffa800; border-color: #ffa800; color: #ffffff; font-weight: 600; padding: 0.65rem 1.25rem; font-size: 0.95rem; border-radius: 0.42rem; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                        <button type="button" id="btn-meedco-cash-payoff" class="btn" style="background-color: #ffa800; border-color: #ffa800; color: #ffffff; font-weight: 600; padding: 0.65rem 1.25rem; font-size: 0.95rem; border-radius: 0.42rem; display: flex; align-items: center; gap: 6px; cursor: pointer;" data-button-permission="debt_cash_payoff_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                             <span>دفع بدون شحن</span>
                         </button>
@@ -8583,11 +8598,11 @@
                             <div style="flex: 1; min-width: 280px; position: relative;">
                                 <input type="text" id="debts-customer-search-input" class="form-control" autocomplete="off" placeholder="أدخل رقم العداد أو كود المشترك فقط (مثال: 71310234 أو 0503480366)..." style="width: 100%; height: 46px; border: 2px solid #cbd5e1; border-radius: 0.42rem; padding: 0 16px; font-size: 1rem; font-weight: 600; color: #0f172a;" />
                             </div>
-                            <button type="button" id="btn-debts-fetch-customer" class="btn" style="height: 46px; background-color: #3699ff; border: none; color: #ffffff; font-weight: 700; font-size: 0.95rem; border-radius: 0.42rem; padding: 0 24px; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 6px rgba(54,153,255,0.3);">
+                            <button type="button" id="btn-debts-fetch-customer" class="btn" style="height: 46px; background-color: #3699ff; border: none; color: #ffffff; font-weight: 700; font-size: 0.95rem; border-radius: 0.42rem; padding: 0 24px; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 6px rgba(54,153,255,0.3);" data-button-permission="debt_fetch_customer_btn">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                                 <span>استدعاء البيانات</span>
                             </button>
-                            <button type="button" id="btn-debts-clear-customer-filter" class="btn" style="height: 46px; background: #e2e8f0; color: #475569; font-weight: 600; border-radius: 0.42rem; border: none; padding: 0 18px; cursor: pointer;">
+                            <button type="button" id="btn-debts-clear-customer-filter" class="btn" style="height: 46px; background: #e2e8f0; color: #475569; font-weight: 600; border-radius: 0.42rem; border: none; padding: 0 18px; cursor: pointer;" data-button-permission="debt_clear_btn">
                                 تفريغ الحقول
                             </button>
                         </form>
@@ -8630,7 +8645,7 @@
                                 <input type="text" id="debts-summary-remaining-amount" readonly placeholder="اجمالي المتبقي" class="form-control form-control-solid" style="background-color: #f3f6f9; border-color: #f3f6f9; color: #ffa800; font-weight: 700; height: 44px; border-radius: 0.42rem; padding: 0 14px; width: 100%; font-family: monospace;" value="0.00" />
                             </div>
                             <div>
-                                <button type="button" id="btn-debts-summary-details" class="btn" style="background-color: #3699ff; border-color: #3699ff; color: #ffffff; font-weight: 600; height: 44px; width: 100%; border-radius: 0.42rem; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;">
+                                <button type="button" id="btn-debts-summary-details" class="btn" style="background-color: #3699ff; border-color: #3699ff; color: #ffffff; font-weight: 600; height: 44px; width: 100%; border-radius: 0.42rem; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;" data-button-permission="debt_summary_details_btn">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                                     <span>تفاصيل</span>
                                 </button>
@@ -10507,19 +10522,19 @@
                             <option value="7">الهيئة (ElHay2aa)</option>
                             <option value="20">السويدي الموحد</option>
                         </select>
-                        <button type="button" id="btn-read-control-card" class="btn" style="background-color: #0284c7; color: white; display: inline-flex; align-items: center; gap: 8px;">
+                        <button type="button" id="btn-read-control-card" class="btn" style="background-color: #0284c7; color: white; display: inline-flex; align-items: center; gap: 8px;" data-button-permission="ctrl_read_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><circle cx="7" cy="15" r="1.5"/></svg>
                             <span>قراءة الكارت</span>
                         </button>
-                        <button type="button" id="btn-renew-control-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 8px;" title="تحديث الكارت وتفعيله للعمل">
+                        <button type="button" id="btn-renew-control-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 8px;" title="تحديث الكارت وتفعيله للعمل" data-button-permission="ctrl_renew_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
                             <span>تحديث الكارت</span>
                         </button>
-                        <button type="button" id="btn-clear-control-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 8px; color: #dc2626;" title="مسح وتفريغ كارت التحكم">
+                        <button type="button" id="btn-clear-control-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 8px; color: #dc2626;" title="مسح وتفريغ كارت التحكم" data-button-permission="ctrl_clear_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                             <span>مسح الكارت</span>
                         </button>
-                        <button type="button" id="btn-print-control-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 8px;" disabled>
+                        <button type="button" id="btn-print-control-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 8px;" disabled data-button-permission="ctrl_print_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                             <span>طباعة تقرير الكارت</span>
                         </button>
@@ -10708,7 +10723,7 @@
                         <label>إضافة أرقام العدادات للقائمة</label>
                         <div style="display: flex; gap: 8px; margin-bottom: 8px;">
                             <input type="text" id="issue-multi-meter-input" placeholder="أدخل رقم العداد واضغط إضافة..." style="flex: 1;">
-                            <button type="button" id="btn-add-meter-to-list" class="btn" style="background: #2563eb; color: white;">+ إضافة عداد</button>
+                            <button type="button" id="btn-add-meter-to-list" class="btn" style="background: #2563eb; color: white;" data-button-permission="ctrl_issue_add_meter_btn">+ إضافة عداد</button>
                         </div>
                         <div id="issue-meters-tags-list" style="display: flex; flex-wrap: wrap; gap: 6px; min-height: 38px; padding: 8px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 6px;">
                             <span class="text-muted" style="font-size: 0.85rem;" id="no-meters-added-hint">لم تتم إضافة أي أرقام عدادات بعد.</span>
@@ -10742,11 +10757,11 @@
                     </div>
 
                     <div class="input-group full-width" style="margin-top: 1rem; display: flex; gap: 12px;">
-                        <button type="submit" id="btn-issue-card-submit" class="btn" style="background-color: #059669; color: white; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 10px 24px; font-size: 1rem;">
+                        <button type="submit" id="btn-issue-card-submit" class="btn" style="background-color: #059669; color: white; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 10px 24px; font-size: 1rem;" data-button-permission="ctrl_issue_submit_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="12" y1="14" x2="12" y2="18"/><line x1="10" y1="16" x2="14" y2="16"/></svg>
                             <span>كتابة وإصدار الكارت على القارئ</span>
                         </button>
-                        <button type="reset" id="btn-issue-card-reset" class="btn secondary">إعادة تعيين</button>
+                        <button type="reset" id="btn-issue-card-reset" class="btn secondary" data-button-permission="ctrl_issue_reset_btn">إعادة تعيين</button>
                     </div>
                 </form>
 
@@ -11104,11 +11119,11 @@
                             <label for="adv-ctrl-search-input">البحث بكود المشترك أو رقم العداد</label>
                             <input type="text" id="adv-ctrl-search-input" placeholder="أدخل كود المشترك أو رقم شاسيه العداد...">
                         </div>
-                        <button type="button" id="btn-adv-ctrl-search" class="btn" style="background: #0284c7; color: white; display: inline-flex; align-items: center; gap: 6px;">
+                        <button type="button" id="btn-adv-ctrl-search" class="btn" style="background: #0284c7; color: white; display: inline-flex; align-items: center; gap: 6px;" data-button-permission="ctrl_adv_search_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             <span>بحث</span>
                         </button>
-                        <button type="button" id="btn-adv-ctrl-read-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 6px;">
+                        <button type="button" id="btn-adv-ctrl-read-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 6px;" data-button-permission="ctrl_adv_read_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
                             <span>قراءة الكارت الحالي</span>
                         </button>
@@ -11160,11 +11175,11 @@
                     </div>
 
                     <div class="input-group full-width" style="margin-top: 1rem; display: flex; gap: 12px;">
-                        <button type="submit" id="btn-adv-ctrl-write" class="btn" style="background-color: #16a34a; color: white; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 10px 24px;">
+                        <button type="submit" id="btn-adv-ctrl-write" class="btn" style="background-color: #16a34a; color: white; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 10px 24px;" data-button-permission="ctrl_adv_write_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
                             <span>كتابة كارت التحكم المتقدم</span>
                         </button>
-                        <button type="button" id="btn-adv-ctrl-clear" class="btn secondary" style="color: #dc2626;">مسح الكارت</button>
+                        <button type="button" id="btn-adv-ctrl-clear" class="btn secondary" style="color: #dc2626;" data-button-permission="ctrl_adv_clear_btn">مسح الكارت</button>
                     </div>
                 </form>
             </div>
@@ -11184,15 +11199,15 @@
                         </div>
                     </div>
                     <div class="section-actions" style="display: flex; gap: 10px; align-items: center;">
-                        <button type="button" id="btn-read-tech-collect-card" class="btn" style="background-color: #0284c7; color: white; display: inline-flex; align-items: center; gap: 8px;">
+                        <button type="button" id="btn-read-tech-collect-card" class="btn" style="background-color: #0284c7; color: white; display: inline-flex; align-items: center; gap: 8px;" data-button-permission="tech_collect_read_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><circle cx="7" cy="15" r="1.5"/></svg>
                             <span>قراءة الكارت</span>
                         </button>
-                        <button type="button" id="btn-renew-tech-collect-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 8px;" title="تجديد وتفريغ كارت التجميع الفني">
+                        <button type="button" id="btn-renew-tech-collect-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 8px;" title="تجديد وتفريغ كارت التجميع الفني" data-button-permission="tech_collect_renew_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
                             <span>تجديد الكارت</span>
                         </button>
-                        <button type="button" id="btn-print-tech-collect-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 8px;" disabled>
+                        <button type="button" id="btn-print-tech-collect-card" class="btn secondary" style="display: inline-flex; align-items: center; gap: 8px;" disabled data-button-permission="tech_collect_print_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                             <span>طباعة تقرير</span>
                         </button>
@@ -11436,7 +11451,7 @@
                             <label for="cc-search-input" style="font-weight:700; display:block; margin-bottom:6px;">البحث برقم العداد / الشاسيه / كود المشترك:</label>
                             <input type="text" id="cc-search-input" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك..." style="width:100%;">
                         </div>
-                        <button type="button" id="btn-cc-search" class="btn primary" style="height:42px; padding:0 20px;">🔍 جلب بيانات آخر شحنة</button>
+                        <button type="button" id="btn-cc-search" class="btn primary" style="height:42px; padding:0 20px;" data-button-permission="cc_search_btn">🔍 جلب بيانات آخر شحنة</button>
                         <button type="button" id="btn-cc-read-card" data-button-permission="execute_charge_correction_btn" class="btn secondary" style="height:42px; padding:0 18px; background:#0f766e; color:#fff; border:none;">💳 قراءة من الكارت</button>
                     </div>
                     <div id="cc-status-msg" style="margin-top:10px; font-size:0.9rem; font-weight:600; display:none;"></div>
@@ -11581,7 +11596,7 @@
                             <label for="seq-hub-search" style="font-weight:700; font-size:0.95rem; display:block; margin-bottom:6px;">رقم العداد / كود المشترك:</label>
                             <input type="text" id="seq-hub-search" class="form-control seq-field-input" placeholder="أدخل رقم العداد أو كود المشترك...">
                         </div>
-                        <button type="button" id="btn-seq-hub-fetch" class="btn primary" style="height:56px; padding:0 22px; font-size:1rem;">🔍 جلب التسلسل</button>
+                        <button type="button" id="btn-seq-hub-fetch" class="btn primary" style="height:56px; padding:0 22px; font-size:1rem;" data-button-permission="seq_fetch_btn">🔍 جلب التسلسل</button>
                         <button type="button" id="btn-seq-hub-read-card" data-button-permission="save_order_sequence_btn" class="btn secondary" style="height:56px; padding:0 20px; font-size:1rem; background:#0f766e; color:#fff; border:none;">💳 قراءة التسلسل من الكارت</button>
                     </div>
 
@@ -11716,7 +11731,7 @@
                                 <option value="200">200 سجل</option>
                             </select>
                         </div>
-                        <button type="button" id="btn-seq-rpt-load" class="btn primary" style="height:44px; font-size:0.95rem; font-weight:700;">📊 عرض التقرير</button>
+                        <button type="button" id="btn-seq-rpt-load" class="btn primary" style="height:44px; font-size:0.95rem; font-weight:700;" data-button-permission="seq_rpt_load_btn">📊 عرض التقرير</button>
                     </div>
                     <div class="responsive-table" style="max-height:480px; overflow:auto;">
                         <table>
@@ -11858,7 +11873,7 @@
                     <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
                         <button type="button" id="btn-cmp-view-pdf" data-button-permission="export_citizen_complaints_btn" class="btn primary" style="padding:10px 22px; font-weight:700;">📄 عرض وطباعة تقرير شكاوى المواطنين (PDF)</button>
                         <button type="button" id="btn-cmp-export-excel" data-button-permission="export_citizen_complaints_btn" class="btn secondary" style="padding:10px 22px; background:#15803d; color:#fff; border:none; font-weight:700;">📊 تصدير شكاوى المواطنين (Excel)</button>
-                        <button type="button" id="btn-cmp-reset" class="btn secondary">🔄 إعادة ضبط الفلاتر</button>
+                        <button type="button" id="btn-cmp-reset" class="btn secondary" data-button-permission="cmp_reset_btn">🔄 إعادة ضبط الفلاتر</button>
                     </div>
                     <div id="cmp-status-msg" style="margin-top:12px; font-size:0.9rem; font-weight:600; display:none;"></div>
                 </div>
@@ -11882,7 +11897,7 @@
                         <label for="ccw-search-input" style="font-weight:700; display:block; margin-bottom:6px;">أو ابحث برقم العداد / كود المشترك:</label>
                         <input type="text" id="ccw-search-input" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك...">
                     </div>
-                    <button type="button" id="btn-ccw-search" class="btn secondary" style="height:48px; padding:0 20px;">🔍 جلب بيانات الشحنة</button>
+                    <button type="button" id="btn-ccw-search" class="btn secondary" style="height:48px; padding:0 20px;" data-button-permission="ccw_search_btn">🔍 جلب بيانات الشحنة</button>
                 </div>
                 <div id="ccw-status-msg" style="margin-top:10px; font-size:0.9rem; font-weight:600; display:none;"></div>
             </div>
@@ -11956,7 +11971,7 @@
                         <label for="ccn-search-input" style="font-weight:700; display:block; margin-bottom:6px;">البحث برقم العداد / الشاسيه / كود المشترك:</label>
                         <input type="text" id="ccn-search-input" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك...">
                     </div>
-                    <button type="button" id="btn-ccn-search" class="btn primary" style="height:48px; padding:0 22px;">🔍 فحص وجلب بيانات الشحنة</button>
+                    <button type="button" id="btn-ccn-search" class="btn primary" style="height:48px; padding:0 22px;" data-button-permission="ccn_search_btn">🔍 فحص وجلب بيانات الشحنة</button>
                 </div>
                 <div id="ccn-status-msg" style="margin-top:10px; font-size:0.9rem; font-weight:600; display:none;"></div>
             </div>
@@ -12030,7 +12045,7 @@
                         <label for="lc-search-input" style="font-weight:700; display:block; margin-bottom:6px;">أو البحث السريع برقم العداد / كود المشترك / معرف العميل:</label>
                         <input type="text" id="lc-search-input" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك...">
                     </div>
-                    <button type="button" id="btn-lc-search" class="btn secondary" style="height:46px; padding:0 20px; font-weight:700;">🔍 بحث</button>
+                    <button type="button" id="btn-lc-search" class="btn secondary" style="height:46px; padding:0 20px; font-weight:700;" data-button-permission="lc_search_btn">🔍 بحث</button>
                 </div>
                 <div id="lc-status-msg" style="margin-top:10px; font-size:0.9rem; font-weight:600; display:none;"></div>
             </div>

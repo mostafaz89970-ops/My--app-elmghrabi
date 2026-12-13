@@ -529,6 +529,97 @@ let state = {
             'rec_download_tpl_btn': { name: 'تسوية الشحنات الخارجية: زر "تنزيل قالب التسوية"', roles: ['admin', 'supervisor', 'reports'] },
             'rec_submit_btn': { name: 'تسوية الشحنات الخارجية: زر "تنفيذ التسوية مع المنظومة"', roles: ['admin', 'supervisor'] },
             'rec_clear_btn': { name: 'تسوية الشحنات الخارجية: زر "تفريغ"', roles: ['admin', 'supervisor'] },
+            'cm_search_btn': { name: 'إدارة المشتركين والاستعلام: زر "بحث"', roles: ['admin', 'supervisor', 'user'] },
+            'cm_reset_btn': { name: 'إدارة المشتركين والاستعلام: زر "مسح ↻"', roles: ['admin', 'supervisor', 'user'] },
+            'chg_read_card_btn': { name: 'شحن طاقة: زر "قراءة الكارت"', roles: ['admin', 'supervisor', 'user'] },
+            'chg_view_debts_btn': { name: 'شحن طاقة: زر "عرض كشف تفاصيل الديون والأقساط"', roles: ['admin', 'supervisor', 'user'] },
+            'chg_save_btn': { name: 'شحن طاقة: زر "حفظ / شحن الكارت"', roles: ['admin', 'supervisor', 'user'] },
+            'clr_execute_btn': { name: 'مسح كارت: زر "مسح"', roles: ['admin', 'supervisor'] },
+            'rep_detect_card_btn': { name: 'كارت بديل: زر "فحص نوع الكارت"', roles: ['admin', 'supervisor'] },
+            'rep_read_card_btn': { name: 'كارت بديل: زر "قراءة الكارت"', roles: ['admin', 'supervisor'] },
+            'rep_search_btn': { name: 'كارت بديل: زر "بحث"', roles: ['admin', 'supervisor'] },
+            'rep_view_debts_btn': { name: 'كارت بديل بشحن: زر "عرض كشف الديون والأقساط"', roles: ['admin', 'supervisor'] },
+            'rep_installments_btn': { name: 'كارت بديل بشحن: زر "جدولة وتأجيل الأقساط"', roles: ['admin', 'supervisor'] },
+            'rep_execute_btn': { name: 'كارت بديل: زر "إصدار وكتابة الكارت البديل"', roles: ['admin', 'supervisor'] },
+            'mm_search_btn': { name: 'حركات عداد: زر "بحث"', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'mm_clear_btn': { name: 'حركات عداد: زر "تفريغ"', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'mm_print_btn': { name: 'حركات عداد: زر "طباعة التقرير"', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'astat_search_btn': { name: 'كشف حساب مشترك: زر "بحث"', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'astat_clear_btn': { name: 'كشف حساب مشترك: زر "تفريغ"', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'astat_print_btn': { name: 'كشف حساب مشترك: زر "طباعة كشف الحساب"', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'sub_save_details_btn': { name: 'تفاصيل مشترك: زر "حفظ التعديلات"', roles: ['admin', 'supervisor'] },
+            'sub_delete_btn': { name: 'تفاصيل مشترك: زر "حذف المشترك"', roles: ['admin'] },
+            'sub_all_search_btn': { name: 'قوائم المشتركين: أزرار البحث والفلترة', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'sub_all_reset_btn': { name: 'قوائم المشتركين: زر "إعادة تعيين"', roles: ['admin', 'supervisor', 'user', 'reports'] },
+            'sub_all_export_excel_btn': { name: 'قوائم المشتركين: زر "تصدير Excel"', roles: ['admin', 'supervisor', 'reports'] },
+            'sub_delete_by_status_btn': { name: 'قوائم المشتركين: زر "حذف حسب الحالة"', roles: ['admin'] },
+            'ccw_search_btn': { name: 'إلغاء شحنة بكارت: زر "جلب بيانات الشحنة"', roles: ['admin', 'supervisor'] },
+            'ccn_search_btn': { name: 'إلغاء شحنة بدون كارت: زر "فحص وجلب بيانات الشحنة"', roles: ['admin', 'supervisor'] },
+            'lc_search_btn': { name: 'الشحنات المفقودة: زر "بحث"', roles: ['admin', 'supervisor'] },
+            'cc_search_btn': { name: 'تصحيح الشحنات: زر "جلب بيانات آخر شحنة"', roles: ['admin', 'supervisor'] },
+            'seq_fetch_btn': { name: 'تسلسل الشحنات: زر "جلب التسلسل"', roles: ['admin', 'supervisor'] },
+            'seq_rpt_load_btn': { name: 'تسلسل الشحنات: زر "عرض تقرير التسلسلات"', roles: ['admin', 'supervisor', 'reports'] },
+            'cmp_reset_btn': { name: 'شكاوى المواطنين: زر "إعادة ضبط الفلاتر"', roles: ['admin', 'supervisor', 'reports'] },
+            'meter_add_record_btn': { name: 'إدارة العدادات: زر "إضافة سجل عداد"', roles: ['admin', 'supervisor'] },
+            'meter_search_btn': { name: 'تسجيل عداد: زر "بحث"', roles: ['admin', 'supervisor'] },
+            'meter_unlock_fields_btn': { name: 'تسجيل عداد: زر "تعديل كافة الحقول"', roles: ['admin', 'supervisor'] },
+            'meter_clear_btn': { name: 'تسجيل عداد: زر "إلغاء وتفريغ"', roles: ['admin', 'supervisor'] },
+            'ctrl_read_btn': { name: 'قراءة كارت التحكم: زر "قراءة الكارت"', roles: ['admin', 'supervisor'] },
+            'ctrl_renew_btn': { name: 'قراءة كارت التحكم: زر "تحديث الكارت"', roles: ['admin', 'supervisor'] },
+            'ctrl_clear_btn': { name: 'قراءة كارت التحكم: زر "مسح الكارت"', roles: ['admin', 'supervisor'] },
+            'ctrl_print_btn': { name: 'قراءة كارت التحكم: زر "طباعة تقرير الكارت"', roles: ['admin', 'supervisor', 'reports'] },
+            'ctrl_issue_add_meter_btn': { name: 'إصدار كروت التحكم: زر "+ إضافة عداد"', roles: ['admin', 'supervisor'] },
+            'ctrl_issue_submit_btn': { name: 'إصدار كروت التحكم: زر "كتابة وإصدار الكارت"', roles: ['admin', 'supervisor'] },
+            'ctrl_issue_reset_btn': { name: 'إصدار كروت التحكم: زر "إعادة تعيين"', roles: ['admin', 'supervisor'] },
+            'ctrl_adv_search_btn': { name: 'كارت تحكم متقدم: زر "بحث"', roles: ['admin', 'supervisor'] },
+            'ctrl_adv_read_btn': { name: 'كارت تحكم متقدم: زر "قراءة الكارت الحالي"', roles: ['admin', 'supervisor'] },
+            'ctrl_adv_write_btn': { name: 'كارت تحكم متقدم: زر "كتابة كارت التحكم المتقدم"', roles: ['admin', 'supervisor'] },
+            'ctrl_adv_clear_btn': { name: 'كارت تحكم متقدم: زر "مسح الكارت"', roles: ['admin', 'supervisor'] },
+            'tech_collect_read_btn': { name: 'كارت تجميع فني: زر "قراءة الكارت"', roles: ['admin', 'supervisor'] },
+            'tech_collect_renew_btn': { name: 'كارت تجميع فني: زر "تجديد الكارت"', roles: ['admin', 'supervisor'] },
+            'tech_collect_print_btn': { name: 'كارت تجميع فني: زر "طباعة تقرير"', roles: ['admin', 'supervisor', 'reports'] },
+            'debt_add_meedco_btn': { name: 'إدارة الديون: زر "إضافة دين"', roles: ['admin', 'supervisor'] },
+            'debt_cash_payoff_btn': { name: 'إدارة الديون: زر "دفع بدون شحن"', roles: ['admin', 'supervisor'] },
+            'debt_fetch_customer_btn': { name: 'إدارة الديون: زر "استدعاء البيانات"', roles: ['admin', 'supervisor'] },
+            'debt_summary_details_btn': { name: 'إدارة الديون: زر "تفاصيل"', roles: ['admin', 'supervisor'] },
+            'debt_clear_btn': { name: 'إدارة الديون: زر "تفريغ الحقول"', roles: ['admin', 'supervisor'] },
+            'muk_ocr_upload_btn': { name: 'المقايسات: زر "قراءة المقايسة الورقية"', roles: ['admin', 'supervisor', 'معاينات'] },
+            'muk_clear_btn': { name: 'المقايسات: زر "مسح النموذج"', roles: ['admin', 'supervisor', 'معاينات'] },
+            'muk_print_btn': { name: 'المقايسات: زر "طباعة المقايسة"', roles: ['admin', 'supervisor', 'معاينات', 'reports'] },
+            'pending_assign_btn': { name: 'الطلبات قيد الانتظار: زر "نقل"', roles: ['admin', 'supervisor', 'معاينات'] },
+            'pending_mark_inspected_btn': { name: 'الطلبات قيد الانتظار: زر "تم عمل المعاينة للمحدد"', roles: ['admin', 'supervisor', 'معاينات'] },
+            'pending_print_btn': { name: 'الطلبات قيد الانتظار: أزرار "طباعة المعاينة / القائمة"', roles: ['admin', 'supervisor', 'معاينات', 'reports'] },
+            'pending_import_excel_btn': { name: 'الطلبات قيد الانتظار: زر "استيراد من Excel"', roles: ['admin', 'supervisor'] },
+            'pending_export_excel_btn': { name: 'الطلبات قيد الانتظار: زر "تصدير إلى Excel"', roles: ['admin', 'supervisor', 'reports'] },
+            'pending_delete_selected_btn': { name: 'الطلبات قيد الانتظار: زر "حذف المحدد"', roles: ['admin'] },
+            'memo_print_btn': { name: 'المذكرات: زر "طباعة المذكرة"', roles: ['admin', 'supervisor', 'reports'] },
+            'judicial_print_btn': { name: 'الضبطية القضائية: زر "طباعة المحضر"', roles: ['admin', 'supervisor', 'reports'] },
+            'zinat_add_btn': { name: 'تحصيل زينات: زر "إضافة طلب زينات"', roles: ['admin', 'supervisor'] },
+            'treasury_deposit_btn': { name: 'الخزينة: زر "إيداع نقدي مباشر"', roles: ['admin', 'supervisor'] },
+            'treasury_reset_btn': { name: 'الخزينة: زر "تصفير الخزينة"', roles: ['admin'] },
+            'treasury_print_btn': { name: 'الخزينة: أزرار طباعة التقارير والسجلات', roles: ['admin', 'supervisor', 'reports'] },
+            'sp_auto_fetch_btn': { name: 'حافظات التوريد: أزرار جلب ومطابقة مبالغ البرامج', roles: ['admin', 'supervisor'] },
+            'sp_upload_maasara_btn': { name: 'حافظات التوريد: زر "رفع شيت معصرة"', roles: ['admin', 'supervisor'] },
+            'sp_save_btn': { name: 'حافظات التوريد: زر "حفظ الحافظة"', roles: ['admin', 'supervisor'] },
+            'sp_save_print_btn': { name: 'حافظات التوريد: أزرار "حفظ وطباعة / طباعة التقرير الشامل"', roles: ['admin', 'supervisor', 'reports'] },
+            'sp_export_excel_btn': { name: 'حافظات التوريد: أزرار "تصدير Excel"', roles: ['admin', 'supervisor', 'reports'] },
+            'sp_sync_refresh_btn': { name: 'حافظات التوريد: أزرار تحديث ومزامنة البيانات', roles: ['admin', 'supervisor'] },
+            'tr_loads_print_btn': { name: 'المحولات: زر "طباعة سجلات الأحمال"', roles: ['admin', 'supervisor', 'reports'] },
+            'org_add_sector_btn': { name: 'الهيكل الإداري: زر "إضافة قطاع جديد"', roles: ['admin'] },
+            'org_add_genadmin_btn': { name: 'الهيكل الإداري: زر "إضافة إدارة عامة"', roles: ['admin'] },
+            'org_add_subadmin_btn': { name: 'الهيكل الإداري: زر "إضافة إدارة فرعية / هندسة"', roles: ['admin'] },
+            'tech_sync_meedco_btn': { name: 'الفنيين والموظفين: زر "مزامنة حية"', roles: ['admin', 'supervisor'] },
+            'tech_export_excel_btn': { name: 'الفنيين والموظفين: زر "تصدير Excel"', roles: ['admin', 'supervisor', 'reports'] },
+            'tech_add_staff_btn': { name: 'الفنيين والموظفين: زر "إضافة موظف / مستخدم"', roles: ['admin', 'supervisor'] },
+            'tech_add_role_btn': { name: 'الفنيين والموظفين: أزرار "إضافة دور وظيفي"', roles: ['admin'] },
+            'tech_save_role_perms_btn': { name: 'الفنيين والموظفين: زر "حفظ الصلاحيات"', roles: ['admin'] },
+            'tech_print_audit_btn': { name: 'الفنيين والموظفين: أزرار طباعة تقرير الصلاحيات والتدقيق', roles: ['admin', 'supervisor', 'reports'] },
+            'ur_pdf_print_btn': { name: 'تقارير الموحد: أزرار "طباعة / فتح في نافذة"', roles: ['admin', 'supervisor', 'reports'] },
+            'sys_cloud_sync_btn': { name: 'الإعدادات: أزرار رفع/سحب النسخة السحابية', roles: ['admin'] },
+            'sys_export_csv_btn': { name: 'الإعدادات: زر "تصدير العدادات إلى CSV"', roles: ['admin'] },
+            'sys_save_settings_btn': { name: 'الإعدادات: أزرار حفظ إعدادات الشركة والتقارير', roles: ['admin'] },
+            'sys_media_upload_btn': { name: 'الإعدادات: أزرار رفع/إزالة الشعار وصورة المطور', roles: ['admin'] },
+            'perm_bulk_actions_btn': { name: 'الصلاحيات: أزرار المنح والاستعادة الجماعية', roles: ['admin'] },
         },
         reportPermissions: {
             'all-meters': { name: 'تقرير جميع العدادات', roles: ['admin', 'supervisor', 'reports'] },
@@ -19204,20 +19295,25 @@ const handleSaveDetails = () => {
 const UNIFIED_PERMISSION_SECTIONS = [
     {
         id: 'sec-dashboard',
-        title: 'لوحة التحكم والإجراءات السريعة',
-        icon: '📊',
+        title: 'الرئيسية والشريط العلوي والأزرار العامة',
+        icon: '🏠',
         permissions: ['view_dashboard'],
-        buttonPermissions: ['view_button', 'add_button', 'edit_button', 'delete_button', 'print_button', 'print_list_button', 'quick_header_charging_btn', 'quick_header_detect_card_btn']
+        buttonPermissions: [
+            'quick_header_charging_btn', 'quick_header_detect_card_btn',
+            'view_button', 'add_button', 'edit_button', 'delete_button', 'print_button', 'print_list_button'
+        ]
     },
     {
         id: 'sec-subscribers',
-        title: 'المشتركين وخدمة العملاء والشحن',
+        title: '1. المشتركين وخدمة العملاء والشحن والكروت',
         icon: '👥',
         permissions: [
             'view_subscribers_section', 'view_customer_management', 'view_subscriber_statement',
-            'view_account_statement', 'manage_charging_card', 'view_meter_movements', 'manage_clear_card',
-            'manage_replacement_cards', 'view_subscribers_all', 'view_subscribers_new',
-            'view_subscribers_faults', 'view_subscribers_replacement', 'view_subscribers_substituted',
+            'view_account_statement', 'manage_charging_card', 'read_customer_card_page',
+            'view_meter_read_query', 'view_meter_movements', 'manage_clear_card',
+            'manage_update_card', 'manage_upgrade_card_g1', 'manage_replacement_cards',
+            'view_subscribers_all', 'view_subscribers_new', 'view_subscribers_faults',
+            'view_subscribers_replacement', 'view_subscribers_substituted',
             'view_subscribers_scrapped', 'view_subscribers_demolition'
         ],
         dashboardPermissions: [
@@ -19230,10 +19326,21 @@ const UNIFIED_PERMISSION_SECTIONS = [
             'show_scrapped_meters_card'
         ],
         buttonPermissions: [
-            'charging_card_access', 'search_by_card_btn', 'new_replacement_card_btn',
-            'delay_charge_debts', 'read_customer_card', 'view_charge_receipts',
-            'bulk_delete_subscribers', 'bulk_edit_subscribers',
-            'cm_add_customer_btn', 'cm_add_project_btn', 'cm_add_assay_btn', 'cm_delete_customer_btn'
+            'cm_add_customer_btn', 'cm_add_project_btn', 'cm_add_assay_btn',
+            'cm_search_btn', 'search_by_card_btn', 'cm_reset_btn',
+            'charging_card_access', 'chg_read_card_btn', 'chg_view_debts_btn', 'delay_charge_debts', 'chg_save_btn', 'view_charge_receipts',
+            'astat_search_btn', 'astat_clear_btn', 'astat_print_btn',
+            'mm_search_btn', 'mm_clear_btn', 'mm_print_btn',
+            'read_customer_card', 'rcp_read_card_btn', 'rcp_print_btn', 'rcp_clear_btn',
+            'mri_search_btn', 'mri_read_card_btn', 'mri_export_btn', 'mri_clear_btn',
+            'clr_execute_btn',
+            'ucp_detect_btn', 'ucp_execute_btn', 'ucp_clear_btn',
+            'ug1_detect_btn', 'ug1_execute_btn', 'ug1_clear_btn',
+            'new_replacement_card_btn', 'rep_detect_card_btn', 'rep_read_card_btn', 'rep_search_btn',
+            'rep_view_debts_btn', 'rep_installments_btn', 'rep_execute_btn',
+            'sub_save_details_btn', 'sub_delete_btn', 'sub_all_search_btn', 'sub_all_reset_btn',
+            'sub_all_export_excel_btn', 'sub_delete_by_status_btn',
+            'bulk_edit_subscribers', 'bulk_delete_subscribers'
         ],
         reportPermissions: [
             'charging-report', 'replacement-no-charge-report', 'replacement-with-charge-report',
@@ -19242,49 +19349,38 @@ const UNIFIED_PERMISSION_SECTIONS = [
     },
     {
         id: 'sec-gear-menu',
-        title: 'أزرار قائمة الترس — عامود إجراءات إدارة المشتركين',
+        title: '1ب. قائمة أدوات الترس — إجراءات المشترك',
         icon: '⚙️',
-        buttonPermissions: []
-    },
-    {
-        id: 'sec-card-tools',
-        title: 'أدوات الكروت الذكية وقراءات العداد والتسوية',
-        icon: '💳',
-        permissions: [
-            'read_customer_card_page', 'view_meter_read_query', 'manage_update_card',
-            'manage_upgrade_card_g1', 'manage_reconciliation'
-        ],
-        buttonPermissions: [
-            'rcp_read_card_btn', 'rcp_print_btn', 'rcp_clear_btn',
-            'mri_search_btn', 'mri_read_card_btn', 'mri_export_btn', 'mri_clear_btn',
-            'ucp_detect_btn', 'ucp_execute_btn', 'ucp_clear_btn',
-            'ug1_detect_btn', 'ug1_execute_btn', 'ug1_clear_btn',
-            'rec_download_tpl_btn', 'rec_submit_btn', 'rec_clear_btn'
-        ]
+        buttonPermissions: ['cm_delete_customer_btn']
     },
     {
         id: 'sec-charges-complaints',
-        title: 'التصحيح والتسلسل وإلغاء الشحن والشكاوى والشحنات المفقودة',
-        icon: '🛠️',
+        title: '2. التصحيح وإلغاء الشحن والشكاوى والتسوية',
+        icon: '🔄',
         permissions: [
-            'view_charges_complaints_hub', 'manage_charge_correction', 'manage_order_sequence',
-            'view_citizen_complaints', 'manage_cancel_charge_with_card',
-            'manage_cancel_charge_without_card', 'manage_lost_charges'
+            'manage_cancel_charge_with_card', 'manage_cancel_charge_without_card',
+            'manage_lost_charges', 'view_charges_complaints_hub',
+            'manage_charge_correction', 'manage_order_sequence',
+            'view_citizen_complaints', 'manage_reconciliation'
         ],
         dashboardPermissions: [
-            'show_charges_complaints_hub_card', 'show_cancel_charge_with_card',
-            'show_cancel_charge_without_card', 'show_lost_charges_card', 'show_citizen_complaints_card'
+            'show_cancel_charge_with_card', 'show_cancel_charge_without_card',
+            'show_lost_charges_card', 'show_charges_complaints_hub_card', 'show_citizen_complaints_card'
         ],
         buttonPermissions: [
-            'execute_charge_correction_btn', 'save_order_sequence_btn', 'export_citizen_complaints_btn',
-            'execute_cancel_charge_with_card_btn', 'execute_cancel_charge_without_card_btn',
-            'approve_lost_charge_btn', 'write_lost_charge_card_btn'
+            'ccw_search_btn', 'execute_cancel_charge_with_card_btn',
+            'ccn_search_btn', 'execute_cancel_charge_without_card_btn',
+            'lc_search_btn', 'approve_lost_charge_btn', 'write_lost_charge_card_btn',
+            'cc_search_btn', 'execute_charge_correction_btn',
+            'seq_fetch_btn', 'save_order_sequence_btn', 'seq_rpt_load_btn',
+            'cmp_reset_btn', 'export_citizen_complaints_btn',
+            'rec_download_tpl_btn', 'rec_submit_btn', 'rec_clear_btn'
         ],
         reportPermissions: ['citizen-complaints']
     },
     {
         id: 'sec-meters',
-        title: 'إدارة العدادات والمعدات',
+        title: '3. إدارة العدادات والمعدات',
         icon: '⚡',
         permissions: [
             'view_meter_management_section', 'view_meters', 'add_meter', 'manage_meters',
@@ -19293,116 +19389,139 @@ const UNIFIED_PERMISSION_SECTIONS = [
             'view_meter_logs', 'manage_meter_error_codes'
         ],
         dashboardPermissions: ['show_panel_meters', 'show_meter_management_card', 'show_meter_registration_card', 'show_repairs_card'],
+        buttonPermissions: ['meter_add_record_btn', 'meter_search_btn', 'meter_unlock_fields_btn', 'meter_clear_btn'],
         reportPermissions: ['all-meters', 'meters-by-status', 'repairs']
     },
     {
         id: 'sec-control-cards',
-        title: 'كروت التحكم الذكية (Smart Cards)',
+        title: '4. كروت التحكم الذكية (Control Cards)',
         icon: '🔐',
         permissions: [
-            'view_control_cards_section', 'read_control_card', 'issue_control_card',
-            'control_card_details', 'advanced_control_card', 'tech_collect_card',
+            'view_control_cards_section', 'read_control_card', 'control_card_details',
+            'issue_control_card', 'advanced_control_card', 'tech_collect_card',
             'tech_collect_card_details'
         ],
         dashboardPermissions: [
             'show_panel_cards', 'show_read_control_card', 'show_control_card_details_card',
             'show_issue_control_card', 'show_advanced_control_card', 'show_tech_collect_card',
             'show_tech_collect_card_details_card'
+        ],
+        buttonPermissions: [
+            'ctrl_read_btn', 'ctrl_renew_btn', 'ctrl_clear_btn', 'ctrl_print_btn',
+            'ctrl_issue_add_meter_btn', 'ctrl_issue_submit_btn', 'ctrl_issue_reset_btn',
+            'ctrl_adv_search_btn', 'ctrl_adv_read_btn', 'ctrl_adv_write_btn', 'ctrl_adv_clear_btn',
+            'tech_collect_read_btn', 'tech_collect_renew_btn', 'tech_collect_print_btn'
         ]
     },
     {
         id: 'sec-finance-fees',
-        title: 'المالية والرسوم والاستثناءات والمديونيات',
+        title: '5. المالية والرسوم والاستثناءات والمديونيات',
         icon: '💰',
         permissions: [
             'view_debts_and_fees_section', 'debts_management', 'debt_types', 'fees_stamps',
-            'cleaning_fee_exceptions', 'peak_debt_settings', 'manage_cleaning_classified',
-            'manage_broadcasting_fee', 'manage_cheque_distr', 'manage_meedco_supply_storage'
+            'cleaning_fee_exceptions', 'manage_cleaning_classified', 'manage_broadcasting_fee',
+            'peak_debt_settings', 'manage_cheque_distr', 'manage_meedco_supply_storage'
         ],
         dashboardPermissions: [
             'show_panel_debts', 'show_debts_management_card', 'show_debt_types_card',
             'show_fees_stamps_card', 'show_cleaning_exceptions_card', 'show_peak_debt_card'
         ],
         buttonPermissions: [
-            'debt_types_add_btn', 'debt_types_del_btn', 'fees_add_btn', 'fees_del_btn',
-            'cleaning_ex_add_btn', 'cleaning_ex_del_btn', 'peak_save_settings_btn',
-            'peak_add_rule_btn', 'peak_save_rule_btn', 'peak_del_rule_btn'
+            'debt_add_meedco_btn', 'debt_cash_payoff_btn', 'debt_fetch_customer_btn',
+            'debt_summary_details_btn', 'debt_clear_btn',
+            'debt_types_add_btn', 'debt_types_del_btn',
+            'fees_add_btn', 'fees_del_btn',
+            'cleaning_ex_add_btn', 'cleaning_ex_del_btn',
+            'peak_save_settings_btn', 'peak_add_rule_btn', 'peak_save_rule_btn', 'peak_del_rule_btn'
         ]
     },
     {
         id: 'sec-mukayasat',
-        title: 'المقايسات والطلبات قيد الانتظار',
+        title: '6. المقايسات والطلبات قيد الانتظار',
         icon: '📐',
         permissions: ['view_mukayasat_section', 'manage_mukayasat', 'view_mukayasat_list', 'view_pending_requests'],
         dashboardPermissions: ['show_panel_mukayasat', 'show_mukayasat_card', 'show_mukayasat_list_card', 'show_pending_requests_card'],
+        buttonPermissions: [
+            'muk_ocr_upload_btn', 'muk_clear_btn', 'muk_print_btn',
+            'pending_assign_btn', 'pending_mark_inspected_btn', 'pending_print_btn',
+            'pending_import_excel_btn', 'pending_export_excel_btn', 'pending_delete_selected_btn'
+        ],
         reportPermissions: ['mukayasat']
     },
     {
-        id: 'sec-memos-judicial-collection',
-        title: 'المذكرات والضبطية القضائية والتحصيل وزينات',
+        id: 'sec-memos',
+        title: '7. المذكرات (مذكرات العدادات المفقودة)',
+        icon: '📝',
+        permissions: ['view_lost_meter_memos_section', 'manage_lost_meter_memos'],
+        dashboardPermissions: ['show_panel_memos', 'show_lost_memos_write_card', 'show_lost_memos_card'],
+        buttonPermissions: ['memo_print_btn'],
+        reportPermissions: ['memos']
+    },
+    {
+        id: 'sec-judicial-collection',
+        title: '8-9. الضبطية القضائية والتحصيل وزينات',
         icon: '⚖️',
         permissions: [
-            'view_lost_meter_memos_section', 'manage_lost_meter_memos',
             'view_judicial_control_section', 'view_judicial_control_list', 'manage_judicial_control',
             'view_collection_section', 'view_collection_judicial', 'view_collection_zinat',
             'register_zinat', 'manage_collection'
         ],
         dashboardPermissions: [
-            'show_panel_memos', 'show_lost_memos_write_card', 'show_lost_memos_card',
             'show_panel_judicial', 'show_judicial_control_card', 'show_judicial_reg_card',
             'show_panel_collection', 'show_judicial_collection_card', 'show_zinat_collection_card', 'show_zinat_registration_card'
         ],
-        reportPermissions: ['memos', 'judicial_control', 'judicial_collection_report', 'zinat_collection_report']
+        buttonPermissions: ['judicial_print_btn', 'zinat_add_btn'],
+        reportPermissions: ['judicial_control', 'judicial_collection_report', 'zinat_collection_report']
     },
     {
-        id: 'sec-treasury-accounting',
-        title: 'الخزينة العامة وحافظات التوريد ونظام المحاسبة',
+        id: 'sec-treasury-supply',
+        title: '10. الخزينة العامة وحافظات التوريد',
         icon: '🏦',
         permissions: [
             'view_treasury_section', 'view_treasury_dashboard', 'manage_treasury_settlements',
-            'view_treasury_transactions', 'view_supply_portfolio',
-            'view_accounting_system', 'accounting_save_registration', 'accounting_saved_records', 'accounting_query'
+            'view_treasury_transactions', 'view_supply_portfolio'
         ],
         dashboardPermissions: [
             'show_panel_treasury', 'show_treasury_card', 'show_treasury_settlements_card', 'show_treasury_transactions_card',
-            'show_panel_supply_portfolios', 'show_supply_portfolio_card', 'show_supply_report_card', 'show_supply_new_card', 'show_supply_archive_card',
-            'show_panel_accounting', 'show_accounting_card', 'show_accounting_reg_card', 'show_accounting_records_card', 'show_accounting_query_card', 'show_accounting_subs_card'
+            'show_panel_supply_portfolios', 'show_supply_portfolio_card', 'show_supply_report_card', 'show_supply_new_card', 'show_supply_archive_card'
+        ],
+        buttonPermissions: [
+            'treasury_deposit_btn', 'treasury_reset_btn', 'treasury_print_btn',
+            'sp_auto_fetch_btn', 'sp_upload_maasara_btn', 'sp_save_btn',
+            'sp_save_print_btn', 'sp_export_excel_btn', 'sp_sync_refresh_btn'
         ]
     },
     {
         id: 'sec-transformers',
-        title: 'إدارة المحولات والأحمال',
+        title: '11. المحولات والشبكات والأحمال',
         icon: '🔌',
         permissions: [
-            'view_transformer_management_section', 'register_transformer', 'query_transformer',
-            'view_transformer_list', 'manage_transformer_loads', 'view_transformer_load_records'
+            'view_transformer_management_section', 'view_transformer_list', 'register_transformer',
+            'query_transformer', 'manage_transformer_loads', 'view_transformer_load_records'
         ],
         dashboardPermissions: [
             'show_panel_transformers', 'show_transformers_card', 'show_transformer_reg_card',
             'show_transformer_query_card', 'show_transformer_loads_card'
         ],
-        buttonPermissions: ['export_transformers_excel', 'import_transformers_excel', 'transfer_transformers', 'bulk_delete_transformers_scope'],
+        buttonPermissions: ['export_transformers_excel', 'import_transformers_excel', 'transfer_transformers', 'bulk_delete_transformers_scope', 'tr_loads_print_btn'],
         reportPermissions: ['transformers']
     },
     {
-        id: 'sec-reports',
-        title: 'التقارير وتقارير الموحد المركزية',
+        id: 'sec-accounting',
+        title: '12. تغيير نظام المحاسبة',
         icon: '📈',
         permissions: [
-            'view_reports_section', 'view_unified_meedco_reports', 'view_reports',
-            'manage_report_async_settings', 'view_mukayasat_report', 'view_judicial_control_report'
+            'view_accounting_system', 'accounting_save_registration', 'accounting_saved_records', 'accounting_query'
         ],
-        dashboardPermissions: ['show_general_reports_card', 'show_unified_reports_card'],
-        buttonPermissions: ['ur_view_pdf_btn', 'ur_download_pdf_btn', 'ur_export_excel_btn', 'ur_reload_catalog_btn'],
-        reportPermissions: [
-            'ur_cat_charge', 'ur_cat_calculations', 'ur_cat_minister', 'ur_cat_technicians',
-            'ur_cat_consumption', 'ur_cat_statistics', 'ur_cat_monitor', 'ur_cat_meter', 'ur_cat_customers'
+        dashboardPermissions: [
+            'show_panel_accounting', 'show_accounting_card', 'show_accounting_reg_card',
+            'show_accounting_records_card', 'show_accounting_query_card', 'show_accounting_subs_card'
         ]
     },
     {
         id: 'sec-org-structure',
-        title: 'الهيكل الإداري والتعريفات الإدارية',
-        icon: '🗺️',
+        title: '13. الهيكل الإداري والتعريفات الإدارية',
+        icon: '🏛️',
         permissions: [
             'view_org_structure_section', 'manage_sectors', 'manage_public_admins', 'manage_sub_admins',
             'manage_regions', 'manage_dailies', 'manage_commercial_sectors', 'manage_purposes_use',
@@ -19410,41 +19529,65 @@ const UNIFIED_PERMISSION_SECTIONS = [
             'manage_cody_tariff', 'manage_temp_cody_tariff', 'manage_customize_abuses',
             'manage_recharge_centers', 'manage_charge_units', 'manage_contracting_companies',
             'manage_reasons', 'manage_reason_types', 'manage_jobs', 'manage_holidays', 'manage_alerts'
-        ]
+        ],
+        dashboardPermissions: ['show_org_hierarchy_card'],
+        buttonPermissions: ['org_add_sector_btn', 'org_add_genadmin_btn', 'org_add_subadmin_btn']
     },
     {
         id: 'sec-staff-bulk',
-        title: 'الفنيين والكشافين والاستيراد الجماعي',
+        title: '14. الفنيين والكشافين والاستيراد الجماعي',
         icon: '👷',
         permissions: [
             'view_staff_technicians_section', 'manage_meedco_technicians', 'manage_technician_roles',
             'manage_examiners', 'view_technicians', 'view_bulk_import_section',
             'manage_bulk_import', 'view_excel_import'
         ],
-        buttonPermissions: ['mah_bulk_template_btn', 'mah_bulk_import_execute_btn'],
         dashboardPermissions: ['show_technicians_card'],
+        buttonPermissions: [
+            'tech_sync_meedco_btn', 'tech_export_excel_btn', 'tech_add_staff_btn',
+            'tech_add_role_btn', 'tech_save_role_perms_btn', 'tech_print_audit_btn',
+            'mah_bulk_template_btn', 'mah_bulk_import_execute_btn'
+        ],
         reportPermissions: ['technician-activity']
     },
     {
+        id: 'sec-reports',
+        title: '15. التقارير والتحليلات وتقارير الموحد المركزية',
+        icon: '📊',
+        permissions: [
+            'view_reports_section', 'view_unified_meedco_reports', 'view_reports',
+            'manage_report_async_settings', 'view_mukayasat_report', 'view_judicial_control_report'
+        ],
+        dashboardPermissions: ['show_unified_reports_card', 'show_general_reports_card'],
+        buttonPermissions: ['ur_view_pdf_btn', 'ur_download_pdf_btn', 'ur_export_excel_btn', 'ur_pdf_print_btn', 'ur_reload_catalog_btn'],
+        reportPermissions: [
+            'ur_cat_charge', 'ur_cat_calculations', 'ur_cat_minister', 'ur_cat_technicians',
+            'ur_cat_consumption', 'ur_cat_statistics', 'ur_cat_monitor', 'ur_cat_meter', 'ur_cat_customers'
+        ]
+    },
+    {
         id: 'sec-system-admin',
-        title: 'إدارة النظام ومركز الإدارة والصلاحيات والمساعدة',
+        title: '16-17. الإدارة والسوبر أدمن والمساعدة والمطور',
         icon: '🛠️',
         permissions: [
             'manage_users', 'manage_settings', 'view_activity_log', 'manage_general_pages',
             'manage_admin_settings', 'manage_charge_settings', 'manage_exceptional_privileges',
-            'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content', 'view_help_section', 'view_developer_info'
+            'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content',
+            'view_help_section', 'view_developer_info'
         ],
-        dashboardPermissions: ['show_panel_admin', 'show_users_card', 'show_org_hierarchy_card', 'show_permissions_card', 'show_activity_log_card'],
+        dashboardPermissions: ['show_panel_admin', 'show_users_card', 'show_permissions_card', 'show_activity_log_card'],
         buttonPermissions: [
             'mah_add_btn', 'mah_edit_btn', 'mah_delete_btn', 'mah_toggle_btn',
-            'mah_refresh_btn', 'mah_sync_btn', 'mah_export_btn', 'mah_save_charge_settings_btn'
+            'mah_refresh_btn', 'mah_sync_btn', 'mah_export_btn', 'mah_save_charge_settings_btn',
+            'sys_cloud_sync_btn', 'sys_export_csv_btn', 'sys_save_settings_btn', 'sys_media_upload_btn',
+            'perm_bulk_actions_btn'
         ]
     }
 ];
 const buildUnifiedPermSections = () => {
     const seen = new Set();
     const allButtons = Object.keys(state.settings.buttonPermissions || {});
-    const gearKeys = allButtons.filter(k => k.startsWith('cm_gear_') && k !== 'cm_gear_menu_btn');
+    const gearKeys = ['cm_delete_customer_btn', ...allButtons.filter(k => k.startsWith('cm_gear_') && k !== 'cm_gear_menu_btn')];
     const out = [];
     const pushItem = (items, counts, cat, key) => {
         const sig = `${cat}:${key}`;
@@ -19459,6 +19602,23 @@ const buildUnifiedPermSections = () => {
         const dataType = cat === 'permissions' ? 'general' : (cat === 'dashboardPermissions' ? 'dashboard' : (cat === 'buttonPermissions' ? 'button' : 'report'));
         items.push({ cat, dataType, key, name: entry.name || key, roles: Array.isArray(entry.roles) ? entry.roles : [] });
     };
+    const buildSubgroups = (secId, items) => {
+        const meta = [
+            { cat: 'permissions', title: 'صفحات القسم والقوائم الجانبية', icon: '🗂️' },
+            { cat: 'dashboardPermissions', title: 'لوحات وبطاقات الشاشة الرئيسية', icon: '📊' },
+            { cat: 'buttonPermissions', title: secId === 'sec-gear-menu' ? 'عناصر وأزرار قائمة الترس' : 'أزرار الصفحات والعمليات', icon: secId === 'sec-gear-menu' ? '⚙️' : '🔘' },
+            { cat: 'reportPermissions', title: 'التقارير والإحصائيات', icon: '📈' }
+        ];
+        return meta
+            .map(m => ({
+            id: `${secId}:${m.cat}`,
+            cat: m.cat,
+            title: m.title,
+            icon: m.icon,
+            items: items.filter(it => it.cat === m.cat)
+        }))
+            .filter(g => g.items.length > 0);
+    };
     UNIFIED_PERMISSION_SECTIONS.forEach(sec => {
         const items = [];
         const counts = { permissions: 0, dashboardPermissions: 0, buttonPermissions: 0, reportPermissions: 0 };
@@ -19468,7 +19628,7 @@ const buildUnifiedPermSections = () => {
         btnList.forEach(k => pushItem(items, counts, 'buttonPermissions', k));
         (sec.reportPermissions || []).forEach(k => pushItem(items, counts, 'reportPermissions', k));
         if (items.length > 0) {
-            out.push({ id: sec.id, title: sec.title, icon: sec.icon, items, counts });
+            out.push({ id: sec.id, title: sec.title, icon: sec.icon, items, subgroups: buildSubgroups(sec.id, items), counts });
         }
     });
     const leftoverItems = [];
@@ -19477,12 +19637,14 @@ const buildUnifiedPermSections = () => {
         Object.keys(state.settings[cat] || {}).forEach(k => pushItem(leftoverItems, leftoverCounts, cat, k));
     });
     if (leftoverItems.length > 0) {
-        out.push({ id: 'sec-other', title: 'صلاحيات أخرى متنوعة', icon: '📦', items: leftoverItems, counts: leftoverCounts });
+        out.push({ id: 'sec-other', title: 'صلاحيات أخرى متنوعة', icon: '📦', items: leftoverItems, subgroups: buildSubgroups('sec-other', leftoverItems), counts: leftoverCounts });
     }
     return out;
 };
 const openRolePermSections = new Set(['sec-dashboard']);
+const collapsedRoleSubgroups = new Set();
 let permRoleUnifiedQuery = '';
+let permRoleTypeFilter = 'all';
 const permTypeBadgeHtml = (cat) => {
     if (cat === 'permissions')
         return '<span class="perm-type-badge perm-type-page">🗂️ صفحة</span>';
@@ -19493,11 +19655,58 @@ const permTypeBadgeHtml = (cat) => {
     return '<span class="perm-type-badge perm-type-report">📈 تقرير</span>';
 };
 const permCountsHtml = (c) => [
-    c.permissions ? `<span class="perm-cnt-pill">🗂️ ${c.permissions} صفحة</span>` : '',
-    c.dashboardPermissions ? `<span class="perm-cnt-pill">📊 ${c.dashboardPermissions} بطاقة</span>` : '',
-    c.buttonPermissions ? `<span class="perm-cnt-pill">🔘 ${c.buttonPermissions} زر</span>` : '',
-    c.reportPermissions ? `<span class="perm-cnt-pill">📈 ${c.reportPermissions} تقرير</span>` : ''
+    c.permissions ? `<span class="perm-cnt-pill">🗂️ ${c.permissions}</span>` : '',
+    c.dashboardPermissions ? `<span class="perm-cnt-pill">📊 ${c.dashboardPermissions}</span>` : '',
+    c.buttonPermissions ? `<span class="perm-cnt-pill">🔘 ${c.buttonPermissions}</span>` : '',
+    c.reportPermissions ? `<span class="perm-cnt-pill">📈 ${c.reportPermissions}</span>` : ''
 ].filter(Boolean).join('');
+const refreshPermSummaryAndMasters = () => {
+    const sections = buildUnifiedPermSections();
+    const allItems = sections.flatMap(s => s.items);
+    const totalAll = allItems.length;
+    const summaryBar = document.getElementById('perm-role-summary-bar');
+    if (summaryBar) {
+        summaryBar.innerHTML = (state.settings.roles || []).map(role => {
+            const cnt = role.key === 'admin'
+                ? totalAll
+                : allItems.filter(it => it.roles.includes(role.key)).length;
+            return `<span class="perm-role-pill">${role.key === 'admin' ? '👑 ' : ''}${role.name} <span class="perm-role-count">${cnt}/${totalAll}</span></span>`;
+        }).join('');
+    }
+    const listEl = document.getElementById('perm-unified-sections-list');
+    if (!listEl)
+        return;
+    // Helper matching MEEDCO RolesModule checkAllGranted / someGranted
+    const computeRoleState = (items, roleKey) => {
+        if (roleKey === 'admin')
+            return { checked: true, indeterminate: false };
+        const activeItems = permRoleTypeFilter === 'all' ? items : items.filter(it => it.cat === permRoleTypeFilter);
+        if (!activeItems.length)
+            return { checked: false, indeterminate: false };
+        const grantedCount = activeItems.filter(it => it.roles.includes(roleKey)).length;
+        return {
+            checked: grantedCount === activeItems.length,
+            indeterminate: grantedCount > 0 && grantedCount < activeItems.length
+        };
+    };
+    listEl.querySelectorAll('input.perm-master-sec-cb').forEach(cb => {
+        const sec = sections.find(s => s.id === cb.dataset.secId);
+        if (!sec)
+            return;
+        const st = computeRoleState(sec.items, cb.dataset.role || '');
+        cb.checked = st.checked;
+        cb.indeterminate = st.indeterminate;
+    });
+    listEl.querySelectorAll('input.perm-master-sub-cb').forEach(cb => {
+        const sec = sections.find(s => s.id === cb.dataset.secId);
+        const sub = sec === null || sec === void 0 ? void 0 : sec.subgroups.find(g => g.id === cb.dataset.subId);
+        if (!sub)
+            return;
+        const st = computeRoleState(sub.items, cb.dataset.role || '');
+        cb.checked = st.checked;
+        cb.indeterminate = st.indeterminate;
+    });
+};
 const renderPermissionsSection = () => {
     var _a, _b;
     const container = document.getElementById('permissions-container');
@@ -19506,12 +19715,23 @@ const renderPermissionsSection = () => {
     ensureDefaultPermissions(state.settings);
     const roles = state.settings.roles;
     const sections = buildUnifiedPermSections();
-    const nonAdminRoles = roles.filter(r => r.key !== 'admin');
     container.innerHTML = `
             <div class="perm-toolbar">
                 <input type="text" id="perm-role-unified-search" class="form-control" value="${permRoleUnifiedQuery.replace(/"/g, '&quot;')}" placeholder="🔍 ابحث باسم أي قسم أو صفحة أو بطاقة أو زر أو تقرير..." style="flex:1; min-width:260px;">
-                <button type="button" id="btn-perm-expand-all" class="btn secondary" style="height:42px; white-space:nowrap;">📂 فتح كل الأقسام</button>
-                <button type="button" id="btn-perm-collapse-all" class="btn secondary" style="height:42px; white-space:nowrap;">📁 طي كل الأقسام</button>
+                <button type="button" id="btn-perm-expand-all" class="btn secondary" style="height:42px; white-space:nowrap;">📂 فتح الكل</button>
+                <button type="button" id="btn-perm-collapse-all" class="btn secondary" style="height:42px; white-space:nowrap;">📁 طي الكل</button>
+            </div>
+            <div class="perm-filter-pills" id="perm-role-type-pills">
+                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'all' ? 'active' : ''}" data-filter="all">🌐 الكل</button>
+                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'permissions' ? 'active' : ''}" data-filter="permissions">🗂️ الصفحات والأقسام فقط</button>
+                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'dashboardPermissions' ? 'active' : ''}" data-filter="dashboardPermissions">📊 بطاقات الرئيسية فقط</button>
+                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'buttonPermissions' ? 'active' : ''}" data-filter="buttonPermissions">🔘 الأزرار والأدوات فقط</button>
+                <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'reportPermissions' ? 'active' : ''}" data-filter="reportPermissions">📈 التقارير فقط</button>
+            </div>
+            <div class="perm-matrix-roles-header">
+                <div>القسم / المجموعة الفرعية / العنصر</div>
+                <div style="text-align:center;">النوع</div>
+                ${roles.map(r => `<div style="text-align:center;">${r.name}</div>`).join('')}
             </div>
             <div id="perm-unified-sections-list">
                 ${sections.map(sec => {
@@ -19519,53 +19739,70 @@ const renderPermissionsSection = () => {
         return `
                         <details class="perm-section-card" data-sec-id="${sec.id}" ${isOpen ? 'open' : ''}>
                             <summary>
-                                <span style="display:flex; align-items:center; gap:8px;">
+                                <div class="perm-sec-title-wrap">
+                                    <span class="perm-sec-chevron">◀</span>
                                     <span>${sec.icon}</span>
                                     <span>${sec.title}</span>
-                                </span>
-                                <span class="perm-sec-counts">${permCountsHtml(sec.counts)}</span>
+                                    <span class="perm-sec-counts">${permCountsHtml(sec.counts)}</span>
+                                </div>
+                                <div style="text-align:center; font-size:0.74rem; color:#64748b;">قسم كامل</div>
+                                ${roles.map(role => `
+                                    <div class="perm-master-cell" onclick="event.stopPropagation()">
+                                        <input type="checkbox" class="perm-master-cb perm-master-sec-cb"
+                                            data-sec-id="${sec.id}" data-role="${role.key}"
+                                            title="تحديد/إلغاء كل قسم «${sec.title}» لدور ${role.name}"
+                                            ${role.key === 'admin' ? 'checked disabled' : ''}>
+                                    </div>
+                                `).join('')}
                             </summary>
-                            <div class="perm-sec-quickbar">
-                                <strong style="color:#334155;">إجراء سريع للقسم:</strong>
-                                <select class="form-control perm-sec-role-sel" style="width:auto; min-width:150px; height:36px; padding:4px 10px;">
-                                    ${nonAdminRoles.map(r => `<option value="${r.key}">${r.name}</option>`).join('')}
-                                </select>
-                                <button type="button" class="btn btn-sm perm-sec-grant-btn" data-sec-id="${sec.id}" style="background:#16a34a;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer;">✓ تفعيل القسم بالكامل</button>
-                                <button type="button" class="btn btn-sm perm-sec-revoke-btn" data-sec-id="${sec.id}" style="background:#dc2626;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer;">✕ إغلاق القسم بالكامل</button>
-                            </div>
-                            <div class="responsive-table" style="margin:0;">
-                                <table class="permissions-table" style="margin:0;">
-                                    <thead>
-                                        <tr>
-                                            <th style="text-align:right;">العنصر</th>
-                                            <th style="text-align:center; width:95px;">النوع</th>
-                                            ${roles.map(r => `<th style="text-align:center;">${r.name}</th>`).join('')}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        ${sec.items.map(it => `
-                                            <tr class="perm-unified-row" data-search="${(sec.title + ' ' + it.name + ' ' + it.key).toLowerCase()}">
-                                                <td style="font-weight:600; padding-right:1rem;">${it.name}</td>
-                                                <td style="text-align:center;">${permTypeBadgeHtml(it.cat)}</td>
-                                                ${roles.map(role => {
-            const isChecked = it.roles.includes(role.key);
-            const isDisabled = role.key === 'admin';
-            return `<td style="text-align:center;">
-                                                        <label class="switch">
-                                                            <input type="checkbox"
-                                                                data-type="${it.dataType}"
-                                                                data-role="${role.key}"
-                                                                data-permission="${it.key}"
-                                                                ${isChecked ? 'checked' : ''}
-                                                                ${isDisabled ? 'disabled' : ''}>
-                                                            <span class="slider round"></span>
-                                                        </label>
-                                                    </td>`;
+                            <div class="perm-subgroups-wrap">
+                                ${sec.subgroups.map(sub => {
+            const subOpen = !collapsedRoleSubgroups.has(sub.id) || Boolean(permRoleUnifiedQuery.trim());
+            return `
+                                        <details class="perm-subgroup-card" data-sub-id="${sub.id}" data-cat="${sub.cat}" ${subOpen ? 'open' : ''}>
+                                            <summary>
+                                                <div class="perm-sec-title-wrap">
+                                                    <span class="perm-sec-chevron">◀</span>
+                                                    <span>${sub.icon}</span>
+                                                    <span>${sub.title}</span>
+                                                    <span class="perm-cnt-pill">${sub.items.length}</span>
+                                                </div>
+                                                <div style="text-align:center;">${permTypeBadgeHtml(sub.cat)}</div>
+                                                ${roles.map(role => `
+                                                    <div class="perm-master-cell" onclick="event.stopPropagation()">
+                                                        <input type="checkbox" class="perm-master-cb perm-master-sub-cb"
+                                                            data-sec-id="${sec.id}" data-sub-id="${sub.id}" data-role="${role.key}"
+                                                            title="تحديد/إلغاء «${sub.title}» لدور ${role.name}"
+                                                            ${role.key === 'admin' ? 'checked disabled' : ''}>
+                                                    </div>
+                                                `).join('')}
+                                            </summary>
+                                            <div>
+                                                ${sub.items.map(it => `
+                                                    <div class="perm-item-row perm-unified-row" data-cat="${it.cat}" data-search="${(sec.title + ' ' + sub.title + ' ' + it.name + ' ' + it.key).toLowerCase()}">
+                                                        <div style="font-weight:600; font-size:0.86rem;">${it.name}</div>
+                                                        <div style="text-align:center;">${permTypeBadgeHtml(it.cat)}</div>
+                                                        ${roles.map(role => {
+                const isChecked = it.roles.includes(role.key);
+                const isDisabled = role.key === 'admin';
+                return `<div style="text-align:center;">
+                                                                <label class="switch">
+                                                                    <input type="checkbox"
+                                                                        data-type="${it.dataType}"
+                                                                        data-role="${role.key}"
+                                                                        data-permission="${it.key}"
+                                                                        ${isChecked ? 'checked' : ''}
+                                                                        ${isDisabled ? 'disabled' : ''}>
+                                                                    <span class="slider round"></span>
+                                                                </label>
+                                                            </div>`;
+            }).join('')}
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        </details>
+                                    `;
         }).join('')}
-                                            </tr>
-                                        `).join('')}
-                                    </tbody>
-                                </table>
                             </div>
                         </details>
                     `;
@@ -19573,34 +19810,49 @@ const renderPermissionsSection = () => {
             </div>
         `;
     const listEl = document.getElementById('perm-unified-sections-list');
-    const applySearchFilter = (qRaw) => {
-        const q = qRaw.trim().toLowerCase();
+    const applySearchAndTypeFilter = () => {
+        const q = permRoleUnifiedQuery.trim().toLowerCase();
         listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-section-card').forEach(det => {
-            const rows = Array.from(det.querySelectorAll('.perm-unified-row'));
-            let visibleCount = 0;
-            rows.forEach(tr => {
-                const match = !q || (tr.dataset.search || '').includes(q);
-                tr.style.display = match ? '' : 'none';
-                if (match)
-                    visibleCount++;
+            let secVisible = 0;
+            det.querySelectorAll('.perm-subgroup-card').forEach(subDet => {
+                const subCat = subDet.dataset.cat;
+                const typeMatchesSub = permRoleTypeFilter === 'all' || permRoleTypeFilter === subCat;
+                let subVisible = 0;
+                subDet.querySelectorAll('.perm-unified-row').forEach(row => {
+                    const match = typeMatchesSub && (!q || (row.dataset.search || '').includes(q));
+                    row.style.display = match ? '' : 'none';
+                    if (match)
+                        subVisible++;
+                });
+                subDet.style.display = subVisible > 0 ? '' : 'none';
+                if (q && subVisible > 0)
+                    subDet.open = true;
+                secVisible += subVisible;
             });
-            det.style.display = visibleCount > 0 ? '' : 'none';
-            if (q && visibleCount > 0)
+            det.style.display = secVisible > 0 ? '' : 'none';
+            if (q && secVisible > 0)
                 det.open = true;
             else if (!q)
                 det.open = openRolePermSections.has(det.dataset.secId || '');
         });
+        refreshPermSummaryAndMasters();
     };
+    applySearchAndTypeFilter();
     const searchEl = document.getElementById('perm-role-unified-search');
     if (searchEl) {
-        if (permRoleUnifiedQuery)
-            applySearchFilter(permRoleUnifiedQuery);
         searchEl.addEventListener('input', (e) => {
             e.stopPropagation();
             permRoleUnifiedQuery = searchEl.value || '';
-            applySearchFilter(permRoleUnifiedQuery);
+            applySearchAndTypeFilter();
         });
     }
+    document.querySelectorAll('#perm-role-type-pills .perm-filter-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+            permRoleTypeFilter = (pill.dataset.filter || 'all');
+            document.querySelectorAll('#perm-role-type-pills .perm-filter-pill').forEach(p => p.classList.toggle('active', p === pill));
+            applySearchAndTypeFilter();
+        });
+    });
     let isBulkRoleToggle = false;
     listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-section-card').forEach(det => {
         det.addEventListener('toggle', () => {
@@ -19622,13 +19874,26 @@ const renderPermissionsSection = () => {
             }
         });
     });
+    listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-subgroup-card').forEach(subDet => {
+        subDet.addEventListener('toggle', () => {
+            const subId = subDet.dataset.subId || '';
+            if (!subId || permRoleUnifiedQuery.trim() || isBulkRoleToggle)
+                return;
+            if (subDet.open)
+                collapsedRoleSubgroups.delete(subId);
+            else
+                collapsedRoleSubgroups.add(subId);
+        });
+    });
     (_a = document.getElementById('btn-perm-expand-all')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => {
         isBulkRoleToggle = true;
+        collapsedRoleSubgroups.clear();
         listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-section-card').forEach(det => {
             det.open = true;
             if (det.dataset.secId)
                 openRolePermSections.add(det.dataset.secId);
         });
+        listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-subgroup-card').forEach(sd => { sd.open = true; });
         setTimeout(() => { isBulkRoleToggle = false; }, 0);
     });
     (_b = document.getElementById('btn-perm-collapse-all')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => {
@@ -19637,11 +19902,11 @@ const renderPermissionsSection = () => {
         listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-section-card').forEach(det => { det.open = false; });
         setTimeout(() => { isBulkRoleToggle = false; }, 0);
     });
-    const handleBulkSectionToggle = (secId, roleKey, enable) => {
-        const sec = sections.find(s => s.id === secId);
-        if (!sec || !roleKey || roleKey === 'admin')
+    const applyRoleItemsBatch = (items, roleKey, enable, secId, label) => {
+        if (!roleKey || roleKey === 'admin')
             return;
-        sec.items.forEach(it => {
+        const targetItems = permRoleTypeFilter === 'all' ? items : items.filter(it => it.cat === permRoleTypeFilter);
+        targetItems.forEach(it => {
             var _a;
             const entry = (_a = state.settings[it.cat]) === null || _a === void 0 ? void 0 : _a[it.key];
             if (!entry)
@@ -19656,27 +19921,38 @@ const renderPermissionsSection = () => {
                 entry.roles = entry.roles.filter((r) => r !== roleKey);
             }
             syncRolePermissionToUsers(it.cat, roleKey, it.key);
+            const itemCb = listEl === null || listEl === void 0 ? void 0 : listEl.querySelector(`input[type="checkbox"][data-role="${roleKey}"][data-permission="${it.key}"][data-type="${it.dataType}"]`);
+            if (itemCb)
+                itemCb.checked = enable;
         });
-        openRolePermSections.add(secId);
+        if (secId)
+            openRolePermSections.add(secId);
         saveState();
         updateUI();
-        renderPermissionsSection();
-        showToast(`${enable ? 'تم تفعيل' : 'تم إغلاق'} جميع صلاحيات "${sec.title}" للدور المحدد وتطبيقها على مستخدميه.`);
+        refreshPermSummaryAndMasters();
+        renderPerUserPermissionsSection();
+        showToast(`${enable ? 'تم منح' : 'تم إغلاق'} صلاحيات «${label}» وتطبيقها على مستخدمي الدور.`);
     };
-    listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-sec-grant-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const card = btn.closest('.perm-section-card');
-            const sel = card === null || card === void 0 ? void 0 : card.querySelector('.perm-sec-role-sel');
-            handleBulkSectionToggle(btn.dataset.secId || '', (sel === null || sel === void 0 ? void 0 : sel.value) || '', true);
+    listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('input.perm-master-sec-cb').forEach(cb => {
+        cb.addEventListener('change', (ev) => {
+            ev.stopPropagation();
+            const sec = sections.find(s => s.id === cb.dataset.secId);
+            if (!sec)
+                return;
+            applyRoleItemsBatch(sec.items, cb.dataset.role || '', cb.checked, sec.id, sec.title);
         });
     });
-    listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('.perm-sec-revoke-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const card = btn.closest('.perm-section-card');
-            const sel = card === null || card === void 0 ? void 0 : card.querySelector('.perm-sec-role-sel');
-            handleBulkSectionToggle(btn.dataset.secId || '', (sel === null || sel === void 0 ? void 0 : sel.value) || '', false);
+    listEl === null || listEl === void 0 ? void 0 : listEl.querySelectorAll('input.perm-master-sub-cb').forEach(cb => {
+        cb.addEventListener('change', (ev) => {
+            ev.stopPropagation();
+            const sec = sections.find(s => s.id === cb.dataset.secId);
+            const sub = sec === null || sec === void 0 ? void 0 : sec.subgroups.find(g => g.id === cb.dataset.subId);
+            if (!sec || !sub)
+                return;
+            applyRoleItemsBatch(sub.items, cb.dataset.role || '', cb.checked, sec.id, `${sec.title} — ${sub.title}`);
         });
     });
+    window.__refreshPermMasterStates = refreshPermSummaryAndMasters;
     renderPerUserPermissionsSection();
 };
 let selectedPermUserId = null;
@@ -19712,6 +19988,97 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'buttonPermissions', key: 'cm_add_customer_btn' },
     { cat: 'buttonPermissions', key: 'cm_add_project_btn' },
     { cat: 'buttonPermissions', key: 'cm_add_assay_btn' },
+    { cat: 'buttonPermissions', key: 'cm_search_btn' },
+    { cat: 'buttonPermissions', key: 'cm_reset_btn' },
+    { cat: 'buttonPermissions', key: 'chg_read_card_btn' },
+    { cat: 'buttonPermissions', key: 'chg_view_debts_btn' },
+    { cat: 'buttonPermissions', key: 'chg_save_btn' },
+    { cat: 'buttonPermissions', key: 'clr_execute_btn' },
+    { cat: 'buttonPermissions', key: 'rep_detect_card_btn' },
+    { cat: 'buttonPermissions', key: 'rep_read_card_btn' },
+    { cat: 'buttonPermissions', key: 'rep_search_btn' },
+    { cat: 'buttonPermissions', key: 'rep_view_debts_btn' },
+    { cat: 'buttonPermissions', key: 'rep_installments_btn' },
+    { cat: 'buttonPermissions', key: 'rep_execute_btn' },
+    { cat: 'buttonPermissions', key: 'mm_search_btn' },
+    { cat: 'buttonPermissions', key: 'mm_clear_btn' },
+    { cat: 'buttonPermissions', key: 'mm_print_btn' },
+    { cat: 'buttonPermissions', key: 'astat_search_btn' },
+    { cat: 'buttonPermissions', key: 'astat_clear_btn' },
+    { cat: 'buttonPermissions', key: 'astat_print_btn' },
+    { cat: 'buttonPermissions', key: 'sub_save_details_btn' },
+    { cat: 'buttonPermissions', key: 'sub_delete_btn' },
+    { cat: 'buttonPermissions', key: 'sub_all_search_btn' },
+    { cat: 'buttonPermissions', key: 'sub_all_reset_btn' },
+    { cat: 'buttonPermissions', key: 'sub_all_export_excel_btn' },
+    { cat: 'buttonPermissions', key: 'sub_delete_by_status_btn' },
+    { cat: 'buttonPermissions', key: 'ccw_search_btn' },
+    { cat: 'buttonPermissions', key: 'ccn_search_btn' },
+    { cat: 'buttonPermissions', key: 'lc_search_btn' },
+    { cat: 'buttonPermissions', key: 'cc_search_btn' },
+    { cat: 'buttonPermissions', key: 'seq_fetch_btn' },
+    { cat: 'buttonPermissions', key: 'seq_rpt_load_btn' },
+    { cat: 'buttonPermissions', key: 'cmp_reset_btn' },
+    { cat: 'buttonPermissions', key: 'meter_add_record_btn' },
+    { cat: 'buttonPermissions', key: 'meter_search_btn' },
+    { cat: 'buttonPermissions', key: 'meter_unlock_fields_btn' },
+    { cat: 'buttonPermissions', key: 'meter_clear_btn' },
+    { cat: 'buttonPermissions', key: 'ctrl_read_btn' },
+    { cat: 'buttonPermissions', key: 'ctrl_renew_btn' },
+    { cat: 'buttonPermissions', key: 'ctrl_clear_btn' },
+    { cat: 'buttonPermissions', key: 'ctrl_print_btn' },
+    { cat: 'buttonPermissions', key: 'ctrl_issue_add_meter_btn' },
+    { cat: 'buttonPermissions', key: 'ctrl_issue_submit_btn' },
+    { cat: 'buttonPermissions', key: 'ctrl_issue_reset_btn' },
+    { cat: 'buttonPermissions', key: 'ctrl_adv_search_btn' },
+    { cat: 'buttonPermissions', key: 'ctrl_adv_read_btn' },
+    { cat: 'buttonPermissions', key: 'ctrl_adv_write_btn' },
+    { cat: 'buttonPermissions', key: 'ctrl_adv_clear_btn' },
+    { cat: 'buttonPermissions', key: 'tech_collect_read_btn' },
+    { cat: 'buttonPermissions', key: 'tech_collect_renew_btn' },
+    { cat: 'buttonPermissions', key: 'tech_collect_print_btn' },
+    { cat: 'buttonPermissions', key: 'debt_add_meedco_btn' },
+    { cat: 'buttonPermissions', key: 'debt_cash_payoff_btn' },
+    { cat: 'buttonPermissions', key: 'debt_fetch_customer_btn' },
+    { cat: 'buttonPermissions', key: 'debt_summary_details_btn' },
+    { cat: 'buttonPermissions', key: 'debt_clear_btn' },
+    { cat: 'buttonPermissions', key: 'muk_ocr_upload_btn' },
+    { cat: 'buttonPermissions', key: 'muk_clear_btn' },
+    { cat: 'buttonPermissions', key: 'muk_print_btn' },
+    { cat: 'buttonPermissions', key: 'pending_assign_btn' },
+    { cat: 'buttonPermissions', key: 'pending_mark_inspected_btn' },
+    { cat: 'buttonPermissions', key: 'pending_print_btn' },
+    { cat: 'buttonPermissions', key: 'pending_import_excel_btn' },
+    { cat: 'buttonPermissions', key: 'pending_export_excel_btn' },
+    { cat: 'buttonPermissions', key: 'pending_delete_selected_btn' },
+    { cat: 'buttonPermissions', key: 'memo_print_btn' },
+    { cat: 'buttonPermissions', key: 'judicial_print_btn' },
+    { cat: 'buttonPermissions', key: 'zinat_add_btn' },
+    { cat: 'buttonPermissions', key: 'treasury_deposit_btn' },
+    { cat: 'buttonPermissions', key: 'treasury_reset_btn' },
+    { cat: 'buttonPermissions', key: 'treasury_print_btn' },
+    { cat: 'buttonPermissions', key: 'sp_auto_fetch_btn' },
+    { cat: 'buttonPermissions', key: 'sp_upload_maasara_btn' },
+    { cat: 'buttonPermissions', key: 'sp_save_btn' },
+    { cat: 'buttonPermissions', key: 'sp_save_print_btn' },
+    { cat: 'buttonPermissions', key: 'sp_export_excel_btn' },
+    { cat: 'buttonPermissions', key: 'sp_sync_refresh_btn' },
+    { cat: 'buttonPermissions', key: 'tr_loads_print_btn' },
+    { cat: 'buttonPermissions', key: 'org_add_sector_btn' },
+    { cat: 'buttonPermissions', key: 'org_add_genadmin_btn' },
+    { cat: 'buttonPermissions', key: 'org_add_subadmin_btn' },
+    { cat: 'buttonPermissions', key: 'tech_sync_meedco_btn' },
+    { cat: 'buttonPermissions', key: 'tech_export_excel_btn' },
+    { cat: 'buttonPermissions', key: 'tech_add_staff_btn' },
+    { cat: 'buttonPermissions', key: 'tech_add_role_btn' },
+    { cat: 'buttonPermissions', key: 'tech_save_role_perms_btn' },
+    { cat: 'buttonPermissions', key: 'tech_print_audit_btn' },
+    { cat: 'buttonPermissions', key: 'ur_pdf_print_btn' },
+    { cat: 'buttonPermissions', key: 'sys_cloud_sync_btn' },
+    { cat: 'buttonPermissions', key: 'sys_export_csv_btn' },
+    { cat: 'buttonPermissions', key: 'sys_save_settings_btn' },
+    { cat: 'buttonPermissions', key: 'sys_media_upload_btn' },
+    { cat: 'buttonPermissions', key: 'perm_bulk_actions_btn' },
     { cat: 'buttonPermissions', key: 'cm_gear_edit_main_data' },
     { cat: 'buttonPermissions', key: 'cm_gear_cancel_charge_card' },
     { cat: 'buttonPermissions', key: 'cm_gear_cancel_charge_nocard' },
@@ -19921,6 +20288,7 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'buttonPermissions', key: 'rec_clear_btn' }
 ];
 const openUserPermSections = new Set(['sec-dashboard']);
+const collapsedUserSubgroups = new Set();
 const renderPerUserPermissionsSection = () => {
     const userSelect = document.getElementById('perm-user-select');
     const container = document.getElementById('user-direct-permissions-container');
@@ -19954,6 +20322,7 @@ const renderPerUserPermissionsSection = () => {
     }
     const q = ((searchInp === null || searchInp === void 0 ? void 0 : searchInp.value) || '').trim().toLowerCase();
     const sections = buildUnifiedPermSections();
+    const isUserGranted = (it) => isTargetAdmin || resolveUserPermissionFor(activeUser, it.cat, it.key, it.cat === 'dashboardPermissions' || it.cat === 'reportPermissions');
     const syncUserOverride = (cat, permKey, allow) => {
         var _a, _b, _c;
         if (isTargetAdmin)
@@ -19998,53 +20367,107 @@ const renderPerUserPermissionsSection = () => {
     const newKeySet = new Set(NEW_CARD_AND_BUTTON_KEYS.map(x => `${x.cat}:${x.key}`));
     const cats = ['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'];
     container.innerHTML = sections.map(sec => {
-        const filteredItems = q
-            ? sec.items.filter(it => `${sec.title} ${it.name} ${it.key}`.toLowerCase().includes(q))
-            : sec.items;
-        if (filteredItems.length === 0)
+        const matchedSubgroups = sec.subgroups.map(sub => {
+            const subItems = q
+                ? sub.items.filter(it => `${sec.title} ${sub.title} ${it.name} ${it.key}`.toLowerCase().includes(q))
+                : sub.items;
+            return { sub, subItems };
+        }).filter(x => x.subItems.length > 0);
+        if (matchedSubgroups.length === 0)
             return '';
         const isOpen = openUserPermSections.has(sec.id) || Boolean(q);
         return `
                 <details class="perm-section-card perm-user-section-card" data-sec-id="${sec.id}" ${isOpen ? 'open' : ''}>
                     <summary>
-                        <span style="display:flex; align-items:center; gap:8px;">
+                        <div class="perm-sec-title-wrap">
+                            <span class="perm-sec-chevron">◀</span>
                             <span>${sec.icon}</span>
                             <span>${sec.title}</span>
-                        </span>
-                        <span class="perm-sec-counts">${permCountsHtml(sec.counts)}</span>
+                            <span class="perm-sec-counts">${permCountsHtml(sec.counts)}</span>
+                        </div>
+                        <span style="font-size:0.76rem; color:#64748b;">تحديد القسم</span>
+                        <div class="perm-master-cell" onclick="event.stopPropagation()">
+                            <input type="checkbox" class="perm-master-cb perm-user-master-sec-cb" data-sec-id="${sec.id}" ${isTargetAdmin ? 'checked disabled' : ''} title="منح/إغلاق هذا القسم بالكامل للمستخدم">
+                        </div>
                     </summary>
-                    ${!isTargetAdmin ? `<div class="perm-sec-quickbar">
-                        <strong style="color:#334155;">إجراء سريع للمستخدم في هذا القسم:</strong>
-                        <button type="button" class="btn btn-sm btn-perm-user-sec-all" data-sec-id="${sec.id}" style="background:#16a34a;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:700;cursor:pointer;">✓ منح القسم بالكامل</button>
-                        <button type="button" class="btn btn-sm btn-perm-user-sec-none" data-sec-id="${sec.id}" style="background:#dc2626;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:700;cursor:pointer;">✕ إخفاء القسم بالكامل</button>
-                    </div>` : ''}
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:8px; padding:12px;">
-                        ${filteredItems.map(it => {
-            const checked = resolveUserPermissionFor(activeUser, it.cat, it.key, it.cat === 'dashboardPermissions' || it.cat === 'reportPermissions');
-            const fields = USER_PERM_FIELDS[it.cat];
-            const isAllow = Array.isArray(activeUser[fields.allow]) && activeUser[fields.allow].includes(it.key);
-            const isDeny = Array.isArray(activeUser[fields.deny]) && activeUser[fields.deny].includes(it.key);
-            const isNew = newKeySet.has(`${it.cat}:${it.key}`);
-            const tag = isAllow
-                ? '<span style="font-size:0.72rem;background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:10px;font-weight:700;">ممنوح فردياً</span>'
-                : (isDeny ? '<span style="font-size:0.72rem;background:#fee2e2;color:#b91c1c;padding:1px 6px;border-radius:10px;font-weight:700;">محظور فردياً</span>' : '');
-            const newTag = isNew ? '<span style="font-size:0.7rem;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:10px;font-weight:700;">جديد</span>' : '';
+                    <div class="perm-subgroups-wrap">
+                        ${matchedSubgroups.map(({ sub, subItems }) => {
+            const subOpen = !collapsedUserSubgroups.has(sub.id) || Boolean(q);
             return `
-                                <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; cursor:${isTargetAdmin ? 'not-allowed' : 'pointer'}; background:#f8fafc;">
-                                    <span style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:0.86rem; font-weight:600; color:#1e293b;">
-                                        <input type="checkbox" class="cb-user-direct-perm" data-cat="${it.cat}" data-key="${it.key}" ${checked ? 'checked' : ''} ${isTargetAdmin ? 'disabled' : ''} style="width:17px; height:17px; accent-color:#1e40af;">
-                                        ${permTypeBadgeHtml(it.cat)}
-                                        <span>${it.name}</span>
-                                        ${newTag}
-                                    </span>
-                                    ${tag}
-                                </label>
+                                <details class="perm-subgroup-card perm-user-subgroup-card" data-sub-id="${sub.id}" ${subOpen ? 'open' : ''}>
+                                    <summary>
+                                        <div class="perm-sec-title-wrap">
+                                            <span class="perm-sec-chevron">◀</span>
+                                            <span>${sub.icon}</span>
+                                            <span>${sub.title}</span>
+                                            <span class="perm-cnt-pill">${subItems.length}</span>
+                                        </div>
+                                        <div>${permTypeBadgeHtml(sub.cat)}</div>
+                                        <div class="perm-master-cell" onclick="event.stopPropagation()">
+                                            <input type="checkbox" class="perm-master-cb perm-user-master-sub-cb" data-sec-id="${sec.id}" data-sub-id="${sub.id}" ${isTargetAdmin ? 'checked disabled' : ''} title="منح/إغلاق «${sub.title}» بالكامل للمستخدم">
+                                        </div>
+                                    </summary>
+                                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:8px; padding:10px 12px;">
+                                        ${subItems.map(it => {
+                const checked = isUserGranted(it);
+                const fields = USER_PERM_FIELDS[it.cat];
+                const isAllow = Array.isArray(activeUser[fields.allow]) && activeUser[fields.allow].includes(it.key);
+                const isDeny = Array.isArray(activeUser[fields.deny]) && activeUser[fields.deny].includes(it.key);
+                const isNew = newKeySet.has(`${it.cat}:${it.key}`);
+                const tag = isAllow
+                    ? '<span class="perm-user-state-tag" style="font-size:0.72rem;background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:10px;font-weight:700;">ممنوح فردياً</span>'
+                    : (isDeny ? '<span class="perm-user-state-tag" style="font-size:0.72rem;background:#fee2e2;color:#b91c1c;padding:1px 6px;border-radius:10px;font-weight:700;">محظور فردياً</span>' : '<span class="perm-user-state-tag"></span>');
+                const newTag = isNew ? '<span style="font-size:0.7rem;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:10px;font-weight:700;">جديد</span>' : '';
+                return `
+                                                <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; cursor:${isTargetAdmin ? 'not-allowed' : 'pointer'}; background:#f8fafc;">
+                                                    <span style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:0.85rem; font-weight:600; color:#1e293b;">
+                                                        <input type="checkbox" class="cb-user-direct-perm" data-cat="${it.cat}" data-key="${it.key}" ${checked ? 'checked' : ''} ${isTargetAdmin ? 'disabled' : ''} style="width:17px; height:17px; accent-color:#1e40af;">
+                                                        ${permTypeBadgeHtml(it.cat)}
+                                                        <span>${it.name}</span>
+                                                        ${newTag}
+                                                    </span>
+                                                    ${tag}
+                                                </label>
+                                            `;
+            }).join('')}
+                                    </div>
+                                </details>
                             `;
         }).join('')}
                     </div>
                 </details>
             `;
     }).join('');
+    const refreshUserMasterStates = () => {
+        container.querySelectorAll('input.perm-user-master-sec-cb').forEach(cb => {
+            if (isTargetAdmin) {
+                cb.checked = true;
+                cb.indeterminate = false;
+                return;
+            }
+            const sec = sections.find(s => s.id === cb.dataset.secId);
+            if (!sec)
+                return;
+            const granted = sec.items.filter(it => isUserGranted(it)).length;
+            cb.checked = granted === sec.items.length;
+            cb.indeterminate = granted > 0 && granted < sec.items.length;
+        });
+        container.querySelectorAll('input.perm-user-master-sub-cb').forEach(cb => {
+            if (isTargetAdmin) {
+                cb.checked = true;
+                cb.indeterminate = false;
+                return;
+            }
+            const sec = sections.find(s => s.id === cb.dataset.secId);
+            const sub = sec === null || sec === void 0 ? void 0 : sec.subgroups.find(g => g.id === cb.dataset.subId);
+            if (!sub)
+                return;
+            const granted = sub.items.filter(it => isUserGranted(it)).length;
+            cb.checked = granted === sub.items.length;
+            cb.indeterminate = granted > 0 && granted < sub.items.length;
+        });
+    };
+    refreshUserMasterStates();
     let isBulkUserToggle = false;
     container.querySelectorAll('.perm-user-section-card').forEach(det => {
         det.addEventListener('toggle', () => {
@@ -20066,6 +20489,17 @@ const renderPerUserPermissionsSection = () => {
             }
         });
     });
+    container.querySelectorAll('.perm-user-subgroup-card').forEach(subDet => {
+        subDet.addEventListener('toggle', () => {
+            const subId = subDet.dataset.subId || '';
+            if (!subId || q || isBulkUserToggle)
+                return;
+            if (subDet.open)
+                collapsedUserSubgroups.delete(subId);
+            else
+                collapsedUserSubgroups.add(subId);
+        });
+    });
     userSelect.onchange = () => {
         selectedPermUserId = Number(userSelect.value);
         renderPerUserPermissionsSection();
@@ -20080,38 +20514,37 @@ const renderPerUserPermissionsSection = () => {
             const key = el.dataset.key || '';
             syncUserOverride(cat, key, el.checked);
             commitUserPerms();
-            renderPerUserPermissionsSection();
+            refreshUserMasterStates();
             showToast(`تم تحديث صلاحية "${activeUser.fullName}" بنجاح.`);
         });
     });
-    container.querySelectorAll('.btn-perm-user-sec-all').forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (isTargetAdmin)
-                return;
-            const sid = btn.dataset.secId || '';
-            const sec = sections.find(s => s.id === sid);
+    const applyUserItemsBatch = (items, allow, secId, label) => {
+        if (isTargetAdmin)
+            return;
+        items.forEach(it => syncUserOverride(it.cat, it.key, allow));
+        if (secId)
+            openUserPermSections.add(secId);
+        commitUserPerms();
+        renderPerUserPermissionsSection();
+        showToast(`${allow ? 'تم منح' : 'تم إغلاق'} صلاحيات «${label}» للمستخدم "${activeUser.fullName}".`);
+    };
+    container.querySelectorAll('input.perm-user-master-sec-cb').forEach(cb => {
+        cb.addEventListener('change', (ev) => {
+            ev.stopPropagation();
+            const sec = sections.find(s => s.id === cb.dataset.secId);
             if (!sec)
                 return;
-            sec.items.forEach(it => syncUserOverride(it.cat, it.key, true));
-            openUserPermSections.add(sid);
-            commitUserPerms();
-            renderPerUserPermissionsSection();
-            showToast(`تم منح قسم "${sec.title}" بالكامل للمستخدم "${activeUser.fullName}".`);
+            applyUserItemsBatch(sec.items, cb.checked, sec.id, sec.title);
         });
     });
-    container.querySelectorAll('.btn-perm-user-sec-none').forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (isTargetAdmin)
+    container.querySelectorAll('input.perm-user-master-sub-cb').forEach(cb => {
+        cb.addEventListener('change', (ev) => {
+            ev.stopPropagation();
+            const sec = sections.find(s => s.id === cb.dataset.secId);
+            const sub = sec === null || sec === void 0 ? void 0 : sec.subgroups.find(g => g.id === cb.dataset.subId);
+            if (!sec || !sub)
                 return;
-            const sid = btn.dataset.secId || '';
-            const sec = sections.find(s => s.id === sid);
-            if (!sec)
-                return;
-            sec.items.forEach(it => syncUserOverride(it.cat, it.key, false));
-            openUserPermSections.add(sid);
-            commitUserPerms();
-            renderPerUserPermissionsSection();
-            showToast(`تم إخفاء أزرار وبطاقات قسم "${sec.title}" للمستخدم "${activeUser.fullName}".`);
+            applyUserItemsBatch(sub.items, cb.checked, sec.id, `${sec.title} — ${sub.title}`);
         });
     });
     const grantAllBtn = document.getElementById('btn-perm-user-grant-all');
@@ -20155,7 +20588,7 @@ const renderPerUserPermissionsSection = () => {
     const syncAllUsersRolesBtn = document.getElementById('btn-perm-all-users-sync-roles');
     if (syncAllUsersRolesBtn) {
         syncAllUsersRolesBtn.onclick = () => {
-            if (!confirm('هل تريد تطبيق صلاحيات الأدوار المحددة في الجدول الأول على جميع المستخدمين وإزالة أي استثناءات فردية متعارضة؟'))
+            if (!confirm('هل تريد تطبيق صلاحيات الأدوار المحددة في الأعلى على جميع المستخدمين وإزالة أي استثناءات فردية متعارضة؟'))
                 return;
             (state.users || []).forEach((u) => {
                 if (isSystemAdmin(u))
@@ -43779,6 +44212,7 @@ const syncRolePermissionToUsers = (category, roleKey, permissionKey) => {
     });
 };
 const handlePermissionChange = (event) => {
+    var _a, _b;
     const checkbox = event.target;
     const roleKey = checkbox.dataset.role;
     const permissionKey = checkbox.dataset.permission;
@@ -43803,6 +44237,10 @@ const handlePermissionChange = (event) => {
     // ملاحظة: إخفاء أو إظهار الصفحة يتحكم في القائمة الجانبية والوصول لها، بينما تظل بطاقة الاختصار بالرئيسية مستقلة عبر صلاحية البطاقة نفسها
     saveState();
     updateUI();
+    try {
+        (_b = (_a = window).__refreshPermMasterStates) === null || _b === void 0 ? void 0 : _b.call(_a);
+    }
+    catch (_) { }
     renderPerUserPermissionsSection();
     showToast('تم تحديث الصلاحيات وتطبيقها على الدور والمستخدمين التابعين له.');
 };
@@ -43810,6 +44248,7 @@ const renderDashboardPermissionsSection = () => { };
 const renderButtonPermissionsSection = () => { };
 const renderReportPermissionsSection = () => { };
 const handleDashboardPermissionChange = (event) => {
+    var _a, _b;
     const checkbox = event.target;
     const roleKey = checkbox.dataset.role;
     const permissionKey = checkbox.dataset.permission;
@@ -43833,10 +44272,15 @@ const handleDashboardPermissionChange = (event) => {
     syncRolePermissionToUsers('dashboardPermissions', roleKey, String(permissionKey));
     saveState();
     updateUI();
+    try {
+        (_b = (_a = window).__refreshPermMasterStates) === null || _b === void 0 ? void 0 : _b.call(_a);
+    }
+    catch (_) { }
     renderPerUserPermissionsSection();
     showToast('تم تحديث صلاحيات لوحة التحكم وتطبيقها على المستخدمين التابعين للدور.');
 };
 const handleButtonPermissionChange = (event) => {
+    var _a, _b;
     const checkbox = event.target;
     const roleKey = checkbox.dataset.role;
     const permissionKey = checkbox.dataset.permission;
@@ -43860,10 +44304,15 @@ const handleButtonPermissionChange = (event) => {
     syncRolePermissionToUsers('buttonPermissions', roleKey, String(permissionKey));
     saveState();
     updateUI();
+    try {
+        (_b = (_a = window).__refreshPermMasterStates) === null || _b === void 0 ? void 0 : _b.call(_a);
+    }
+    catch (_) { }
     renderPerUserPermissionsSection();
     showToast('تم تحديث صلاحيات الأزرار وتطبيقها على المستخدمين التابعين للدور.');
 };
 const handleReportPermissionChange = (event) => {
+    var _a, _b;
     const checkbox = event.target;
     const roleKey = checkbox.dataset.role;
     const permissionKey = checkbox.dataset.permission;
@@ -43887,6 +44336,10 @@ const handleReportPermissionChange = (event) => {
     syncRolePermissionToUsers('reportPermissions', roleKey, String(permissionKey));
     saveState();
     updateUI();
+    try {
+        (_b = (_a = window).__refreshPermMasterStates) === null || _b === void 0 ? void 0 : _b.call(_a);
+    }
+    catch (_) { }
     renderPerUserPermissionsSection();
     showToast('تم تحديث صلاحيات التقارير وتطبيقها على المستخدمين التابعين للدور.');
 };
@@ -51893,6 +52346,8 @@ const setupEventListeners = () => {
     (_139 = document.getElementById('permissions')) === null || _139 === void 0 ? void 0 : _139.addEventListener('change', (event) => {
         const target = event.target;
         if (!target.matches('input[type="checkbox"]'))
+            return;
+        if (!target.dataset.role || !target.dataset.permission)
             return;
         if (target.dataset.type === 'dashboard')
             handleDashboardPermissionChange(event);

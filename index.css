@@ -4624,12 +4624,83 @@ body.dark-mode #peak-rule-form-wrap select {
     border-color: #475569 !important;
 }
 
-/* نظام الصلاحيات الموحد لكل قسم بصفحاته وبطاقاته وأزراره */
-.perm-toolbar {
+/* نظام الصلاحيات الموحد الشجري (مطابق للتطبيق الأساسي MEEDCO RolesModule) */
+.meedco-perm-page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding: 14px 18px;
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.perm-role-summary-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.perm-role-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.perm-role-pill .perm-role-count {
+    background: #3699ff;
+    color: #fff;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 0.74rem;
+    font-weight: 800;
+}
+
+.meedco-perm-card {
+    border-radius: 12px;
+    border: 1px solid var(--border-color, #e2e8f0);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+}
+
+.meedco-perm-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 18px;
+    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.meedco-perm-badge-lock {
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+    padding: 4px 12px;
+    border-radius: 999px;
+}
+
+.meedco-user-perm-toolbar {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     margin-bottom: 14px;
     padding: 12px 14px;
     background: #f8fafc;
@@ -4637,10 +4708,72 @@ body.dark-mode #peak-rule-form-wrap select {
     border-radius: 10px;
 }
 
+.perm-toolbar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 12px;
+    padding: 12px 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.perm-filter-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.perm-filter-pill {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    border-radius: 999px;
+    padding: 5px 13px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.perm-filter-pill:hover {
+    border-color: #3699ff;
+    color: #1d4ed8;
+}
+
+.perm-filter-pill.active {
+    background: #3699ff;
+    color: #ffffff;
+    border-color: #3699ff;
+    box-shadow: 0 2px 6px rgba(54, 153, 255, 0.25);
+}
+
+.perm-matrix-roles-header {
+    display: grid;
+    grid-template-columns: minmax(250px, 1.5fr) 92px repeat(5, minmax(84px, 0.7fr));
+    gap: 8px;
+    align-items: center;
+    padding: 10px 16px;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #0f172a;
+    position: sticky;
+    top: 64px;
+    z-index: 15;
+}
+
 .perm-section-card {
     border: 1px solid #cbd5e1;
     border-radius: 11px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     background: #ffffff;
     overflow: hidden;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
@@ -4649,17 +4782,20 @@ body.dark-mode #peak-rule-form-wrap select {
 .perm-section-card > summary {
     list-style: none;
     cursor: pointer;
-    padding: 12px 16px;
+    padding: 11px 16px;
     background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(250px, 1.5fr) 92px repeat(5, minmax(84px, 0.7fr));
     gap: 8px;
+    align-items: center;
     font-weight: 800;
     color: #0f172a;
     border-bottom: 1px solid transparent;
     user-select: none;
+}
+
+.perm-user-section-card > summary {
+    grid-template-columns: 1fr auto auto !important;
 }
 
 .perm-section-card[open] > summary {
@@ -4668,23 +4804,122 @@ body.dark-mode #peak-rule-form-wrap select {
     color: #1e3a8a;
 }
 
-.perm-section-card > summary::-webkit-details-marker {
+.perm-section-card > summary::-webkit-details-marker,
+.perm-subgroup-card > summary::-webkit-details-marker {
     display: none;
+}
+
+.perm-sec-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.perm-sec-chevron {
+    display: inline-block;
+    transition: transform 0.2s ease;
+    font-size: 0.78rem;
+    color: #64748b;
+}
+
+.perm-section-card[open] > summary .perm-sec-chevron,
+.perm-subgroup-card[open] > summary .perm-sec-chevron {
+    transform: rotate(-90deg);
 }
 
 .perm-sec-counts {
     display: inline-flex;
-    gap: 6px;
+    gap: 5px;
     flex-wrap: wrap;
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     font-weight: 700;
 }
 
 .perm-cnt-pill {
-    padding: 2px 9px;
+    padding: 2px 8px;
     border-radius: 999px;
     background: #e2e8f0;
     color: #334155;
+    white-space: nowrap;
+}
+
+.perm-master-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.perm-master-cb {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: #2563eb;
+}
+
+.perm-master-cb:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+/* Level 2: Sub-groups (MEEDCO moduleChildNode) */
+.perm-subgroups-wrap {
+    padding: 10px 14px 12px;
+    background: #fafbfc;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.perm-subgroup-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.perm-subgroup-card > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 9px 14px;
+    background: #f8fafc;
+    display: grid;
+    grid-template-columns: minmax(236px, 1.5fr) 92px repeat(5, minmax(84px, 0.7fr));
+    gap: 8px;
+    align-items: center;
+    font-weight: 800;
+    font-size: 0.88rem;
+    color: #1e293b;
+    border-bottom: 1px solid transparent;
+    user-select: none;
+}
+
+.perm-user-subgroup-card > summary {
+    grid-template-columns: 1fr auto auto !important;
+}
+
+.perm-subgroup-card[open] > summary {
+    border-bottom-color: #e2e8f0;
+    background: #f1f5f9;
+}
+
+.perm-item-row {
+    display: grid;
+    grid-template-columns: minmax(236px, 1.5fr) 92px repeat(5, minmax(84px, 0.7fr));
+    gap: 8px;
+    align-items: center;
+    padding: 8px 14px;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.12s ease;
+}
+
+.perm-item-row:last-child {
+    border-bottom: none;
+}
+
+.perm-item-row:hover {
+    background: #f8fafc;
 }
 
 .perm-sec-quickbar {
@@ -4712,10 +4947,49 @@ body.dark-mode #peak-rule-form-wrap select {
 .perm-type-btn { background: #dcfce7; color: #166534; }
 .perm-type-report { background: #ede9fe; color: #5b21b6; }
 
+@media (max-width: 980px) {
+    .perm-matrix-roles-header,
+    .perm-section-card > summary,
+    .perm-subgroup-card > summary,
+    .perm-item-row {
+        grid-template-columns: minmax(170px, 1.4fr) 74px repeat(5, minmax(56px, 0.7fr));
+        gap: 4px;
+        padding: 8px 8px;
+        font-size: 0.78rem;
+    }
+    .perm-matrix-roles-header {
+        top: 56px;
+    }
+}
+
+body.dark-mode .meedco-perm-page-header,
+body.dark-mode .meedco-perm-card,
+body.dark-mode .perm-subgroup-card {
+    background: #0f172a;
+    border-color: #334155;
+}
+
+body.dark-mode .meedco-perm-card-header,
+body.dark-mode .meedco-user-perm-toolbar,
 body.dark-mode .perm-toolbar,
-body.dark-mode .perm-sec-quickbar {
+body.dark-mode .perm-sec-quickbar,
+body.dark-mode .perm-matrix-roles-header,
+body.dark-mode .perm-subgroup-card > summary {
     background: #1e293b;
     border-color: #334155;
+    color: #f8fafc;
+}
+
+body.dark-mode .perm-subgroups-wrap {
+    background: #0b1220;
+}
+
+body.dark-mode .perm-item-row {
+    border-bottom-color: #1e293b;
+}
+
+body.dark-mode .perm-item-row:hover {
+    background: #1e293b;
 }
 
 body.dark-mode .perm-section-card {
@@ -4730,5 +5004,18 @@ body.dark-mode .perm-section-card > summary {
 
 body.dark-mode .perm-section-card[open] > summary {
     background: #1e3a8a;
+    color: #ffffff;
+}
+
+body.dark-mode .perm-role-pill,
+body.dark-mode .perm-filter-pill {
+    background: #1e293b;
+    border-color: #475569;
+    color: #f1f5f9;
+}
+
+body.dark-mode .perm-filter-pill.active {
+    background: #2563eb;
+    border-color: #2563eb;
     color: #ffffff;
 }
