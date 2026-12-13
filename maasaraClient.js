@@ -427,10 +427,13 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
                 dData.Result.Items.forEach(it => {
                     const uName = (it.OrderCreator || '').trim();
                     if (!uName) return;
+                    // استبعاد عمليات الشحن الآجل والشيكات وإذن الدفع وسحب الشحنة لأنها لا تدخل في المطلوب توريده
+                    const payMethod = String(it.PaymentMethod || '').trim();
+                    if (/اجل|آجل|شيك|سحب\s*شحنة|اذن\s*دفع|إذن\s*دفع/i.test(payMethod)) return;
                     if (!userItemsMap[uName]) userItemsMap[uName] = [];
                     const rawAmt = Number(it.TotalAmount) || 0;
-                    const debtAmt = Number(it.TotalAmountDebt) || Number(it.TotalPaydebit) || 0;
-                    const txAmt = Math.round((rawAmt > 0 ? rawAmt : (debtAmt > 0 ? debtAmt : (Number(it.NetAmount) || 0))) * 100) / 100;
+                    const txAmt = Math.round((rawAmt > 0 ? rawAmt : (Number(it.NetAmount) || 0)) * 100) / 100;
+                    if (txAmt <= 0) return;
                     userItemsMap[uName].push({
                         meterNumber: String(it.SerialNumber || '').trim(),
                         customerName: String(it.CustomerCodyName || it.Name || it.CustomerCode || '').trim(),
@@ -438,6 +441,7 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
                         receiptNumber: String(it.OrderSequence || it.orderID || it.FawryFCRN || '').trim(),
                         paymentTime: String(it.TransactionDate || '').replace('T', ' ').trim(),
                         paymentDate: (it.TransactionDate ? it.TransactionDate.slice(0, 10) : fromDate),
+                        paymentMethod: payMethod || 'نقدي',
                         amount: txAmt
                     });
                 });
@@ -475,12 +479,20 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
                 data.Result.Items.forEach(it => {
                     const uName = (it.OrderCreator || '').trim();
                     if (!uName) return;
-                    // شمل إجمالي الدفع العادي + إجمالي الشحن الآجل وسداد المديونيات (TotalAmountDebt)
-                    const rowBaseTotal = (Number(it.TotalAmount) || 0) + (Number(it.TotalAmountDebt) || 0);
-                    const rowExtraDebit = rowBaseTotal === 0 ? (Number(it.TotalPaydebit) || 0) : 0;
-                    const totalAmt = Math.round((rowBaseTotal + rowExtraDebit) * 100) / 100;
+                    // المطابقة الدقيقة لعمود "المطلوب توريده" في تقرير المعصرة (النقدي + أقساط نقدية - المستقطعات غير النقدية، بدون الآجل)
+                    const mustSupplyRaw = (Number(it.TotalPayDebitLogsAmountCash) || 0)
+                        + (Number(it.TotalAmount) || 0)
+                        - (
+                            (Number(it.TotalDue) || 0)
+                            + (Number(it.TotalPullRecharge) || 0)
+                            + (Number(it.TotalCheque) || 0)
+                            + (Number(it.TotalEPaymentPermission) || 0)
+                            + (Number(it.TotalMFP) || 0)
+                        );
+                    const totalAmt = Math.max(0, Math.round(mustSupplyRaw * 100) / 100);
                     const netAmt = Math.round((Number(it.NetAmount) || 0) * 100) / 100;
-                    const count = Number(it.RechargesCount) || 0;
+                    const cashItems = userItemsMap[uName] || [];
+                    const count = cashItems.length > 0 ? cashItems.length : (Number(it.RechargesCount) || 0);
                     if (totalAmt > 0 || count > 0) {
                         if (!usersMap[uName]) {
                             usersMap[uName] = {
@@ -489,19 +501,21 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
                                 netAmount: netAmt,
                                 rechargesCount: count,
                                 branch: it.PointOfSaleName || 'بنى مزار شرق',
-                                items: userItemsMap[uName] || []
+                                items: cashItems
                             };
                         } else {
                             usersMap[uName].totalAmount = Math.round((usersMap[uName].totalAmount + totalAmt) * 100) / 100;
                             usersMap[uName].netAmount = Math.round((usersMap[uName].netAmount + netAmt) * 100) / 100;
-                            usersMap[uName].rechargesCount += count;
+                            if (cashItems.length === 0) {
+                                usersMap[uName].rechargesCount += (Number(it.RechargesCount) || 0);
+                            }
                         }
                     }
                 });
             }
         } catch (_) {}
 
-        // دمج المحصلين الذين وردت لهم شحنات تفصيلية ومطابقة الإجماليات مع مجموع الإيصالات الفعلي
+        // دمج المحصلين الذين وردت لهم شحنات نقدية تفصيلية ولم يظهروا في التجميعي
         for (const [uName, itms] of Object.entries(userItemsMap)) {
             if (!itms || itms.length === 0) continue;
             const uTotal = Math.round(itms.reduce((acc, x) => acc + (Number(x.amount) || 0), 0) * 100) / 100;
@@ -514,16 +528,8 @@ async function fetchDailyReport(dateStr, toDateStr = null) {
                     branch: itms[0]?.subAdmin || 'بنى مزار شرق',
                     items: itms
                 };
-            } else {
-                if (!usersMap[uName].items || usersMap[uName].items.length === 0) {
-                    usersMap[uName].items = itms;
-                }
-                if (uTotal > usersMap[uName].totalAmount) {
-                    usersMap[uName].totalAmount = uTotal;
-                }
-                if (itms.length > usersMap[uName].rechargesCount) {
-                    usersMap[uName].rechargesCount = itms.length;
-                }
+            } else if (!usersMap[uName].items || usersMap[uName].items.length === 0) {
+                usersMap[uName].items = itms;
             }
         }
 
