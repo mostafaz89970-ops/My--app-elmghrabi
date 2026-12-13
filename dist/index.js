@@ -2634,6 +2634,209 @@ const populateUserDropdown = () => {
         passwordInput.value = '';
     if (affBoxEl)
         affBoxEl.style.display = 'none';
+    // إعداد حقل البحث السريع لاسم المستخدم في شاشة الدخول (إظهار فوري بمجرد كتابة أول حرف أو اسم)
+    let pickerWrap = document.getElementById('login-username-picker-wrap');
+    if (!pickerWrap && usernameSelect.parentElement) {
+        usernameSelect.required = false;
+        usernameSelect.tabIndex = -1;
+        usernameSelect.style.cssText = 'position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;margin:0;padding:0;border:0;';
+        pickerWrap = document.createElement('div');
+        pickerWrap.id = 'login-username-picker-wrap';
+        pickerWrap.style.cssText = 'position:relative;width:100%;';
+        pickerWrap.innerHTML = `
+            <div style="position:relative;width:100%;display:flex;align-items:center;">
+                <input type="text" id="login-username-search" autocomplete="off" placeholder="-- اختر القطاع والإدارة أولاً --" disabled style="width:100%;padding-left:40px;" />
+                <button type="button" id="login-username-toggle-btn" title="عرض أو إخفاء قائمة المستخدمين" tabindex="-1" style="position:absolute;left:8px;background:none;border:none;color:rgba(255,255,255,0.75);cursor:pointer;padding:6px 8px;font-size:0.95rem;line-height:1;">▾</button>
+            </div>
+            <div id="login-username-menu" style="display:none;position:absolute;top:100%;left:0;right:0;margin-top:4px;background:#0f172a;border:1px solid rgba(148,163,184,0.38);border-radius:10px;box-shadow:0 14px 30px rgba(0,0,0,0.45);max-height:230px;overflow-y:auto;z-index:9999;padding:4px;"></div>
+        `;
+        usernameSelect.parentElement.insertBefore(pickerWrap, usernameSelect.nextSibling);
+    }
+    const searchInput = document.getElementById('login-username-search');
+    const toggleBtn = document.getElementById('login-username-toggle-btn');
+    const menuEl = document.getElementById('login-username-menu');
+    let activeHighlightIdx = 0;
+    const getSelectableLoginOptions = () => Array.from(usernameSelect.options)
+        .filter(o => o.value && !o.disabled)
+        .map(o => ({ value: o.value, label: (o.textContent || o.value).trim() }));
+    const selectLoginUserOption = (val, label, moveFocusToPassword = true) => {
+        usernameSelect.value = val;
+        if (searchInput)
+            searchInput.value = label;
+        if (menuEl)
+            menuEl.style.display = 'none';
+        if (typeof usernameSelect.onchange === 'function') {
+            usernameSelect.onchange(new Event('change'));
+        }
+        else {
+            usernameSelect.dispatchEvent(new Event('change'));
+        }
+        if (moveFocusToPassword && passwordInput) {
+            passwordInput.focus();
+        }
+    };
+    const syncLoginUserPickerUI = (openMenu = false, filterByInput = false) => {
+        var _a, _b;
+        if (!searchInput || !menuEl)
+            return;
+        const realOpts = getSelectableLoginOptions();
+        if (usernameSelect.disabled || realOpts.length === 0) {
+            searchInput.disabled = true;
+            if (toggleBtn)
+                toggleBtn.disabled = true;
+            searchInput.value = '';
+            searchInput.placeholder = ((_b = (_a = usernameSelect.options[0]) === null || _a === void 0 ? void 0 : _a.textContent) === null || _b === void 0 ? void 0 : _b.trim()) || '-- اختر القطاع والإدارة أولاً --';
+            menuEl.style.display = 'none';
+            menuEl.innerHTML = '';
+            return;
+        }
+        searchInput.disabled = false;
+        if (toggleBtn)
+            toggleBtn.disabled = false;
+        searchInput.placeholder = `اكتب أول حرف أو اسم للبحث الفوري (${realOpts.length} مستخدم)...`;
+        if (!filterByInput) {
+            const curSelected = realOpts.find(o => o.value === usernameSelect.value);
+            if (curSelected) {
+                searchInput.value = curSelected.label;
+            }
+        }
+        if (!openMenu) {
+            menuEl.style.display = 'none';
+            return;
+        }
+        const q = filterByInput ? normalizeArUserKey(searchInput.value) : '';
+        let matched = realOpts;
+        if (q) {
+            const prefixMatches = [];
+            const wordStartMatches = [];
+            const containsMatches = [];
+            realOpts.forEach(o => {
+                const nl = normalizeArUserKey(o.label);
+                if (nl.startsWith(q))
+                    prefixMatches.push(o);
+                else if (nl.split(' ').some(w => w.startsWith(q)))
+                    wordStartMatches.push(o);
+                else if (nl.includes(q))
+                    containsMatches.push(o);
+            });
+            matched = [...prefixMatches, ...wordStartMatches, ...containsMatches];
+        }
+        if (matched.length === 0) {
+            menuEl.innerHTML = `<div style="padding:10px 12px;text-align:center;color:#94a3b8;font-size:0.86rem;font-weight:700;">لا يوجد اسم مطابق في هذا الفرع</div>`;
+            menuEl.style.display = 'block';
+            return;
+        }
+        if (activeHighlightIdx >= matched.length)
+            activeHighlightIdx = 0;
+        if (activeHighlightIdx < 0)
+            activeHighlightIdx = 0;
+        const escHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        menuEl.innerHTML = matched.map((item, idx) => {
+            const isSelected = usernameSelect.value === item.value;
+            const isHi = idx === activeHighlightIdx;
+            return `<button type="button" class="login-user-pick-item" data-user-val="${escHtml(item.value)}" data-user-label="${escHtml(item.label)}" data-idx="${idx}" style="width:100%;text-align:right;padding:9px 12px;border:none;border-radius:7px;background:${isHi ? 'rgba(59,130,246,0.32)' : (isSelected ? 'rgba(16,185,129,0.2)' : 'transparent')};color:#f8fafc;font-weight:${isSelected || isHi ? '800' : '600'};font-size:0.93rem;cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-family:inherit;">
+                <span>${escHtml(item.label)}</span>
+                ${isSelected ? '<span style="color:#34d399;">✓</span>' : ''}
+            </button>`;
+        }).join('');
+        menuEl.style.display = 'block';
+        menuEl.querySelectorAll('.login-user-pick-item').forEach(btn => {
+            btn.addEventListener('mousedown', (ev) => {
+                ev.preventDefault();
+                const val = btn.getAttribute('data-user-val') || '';
+                const lbl = btn.getAttribute('data-user-label') || val;
+                selectLoginUserOption(val, lbl, true);
+            });
+        });
+    };
+    if (searchInput && !searchInput.__loginPickerBound) {
+        searchInput.__loginPickerBound = true;
+        searchInput.addEventListener('focus', () => {
+            if (!usernameSelect.disabled) {
+                activeHighlightIdx = 0;
+                const hasSelected = Boolean(usernameSelect.value);
+                syncLoginUserPickerUI(true, !hasSelected && Boolean(searchInput.value.trim()));
+            }
+        });
+        searchInput.addEventListener('click', () => {
+            if (!usernameSelect.disabled) {
+                activeHighlightIdx = 0;
+                syncLoginUserPickerUI(true, false);
+            }
+        });
+        searchInput.addEventListener('input', () => {
+            activeHighlightIdx = 0;
+            if (!searchInput.value.trim()) {
+                usernameSelect.value = '';
+            }
+            else {
+                const realOpts = getSelectableLoginOptions();
+                const nq = normalizeArUserKey(searchInput.value);
+                const exact = realOpts.find(o => normalizeArUserKey(o.label) === nq || normalizeArUserKey(o.value) === nq);
+                usernameSelect.value = exact ? exact.value : '';
+            }
+            syncLoginUserPickerUI(true, true);
+        });
+        searchInput.addEventListener('keydown', (e) => {
+            var _a, _b;
+            const items = Array.from(document.querySelectorAll('#login-username-menu .login-user-pick-item'));
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (menuEl && menuEl.style.display === 'none') {
+                    syncLoginUserPickerUI(true, Boolean(searchInput.value.trim()));
+                    return;
+                }
+                if (items.length > 0) {
+                    activeHighlightIdx = (activeHighlightIdx + 1) % items.length;
+                    syncLoginUserPickerUI(true, Boolean(searchInput.value.trim()));
+                    (_a = document.querySelector(`#login-username-menu .login-user-pick-item[data-idx="${activeHighlightIdx}"]`)) === null || _a === void 0 ? void 0 : _a.scrollIntoView({ block: 'nearest' });
+                }
+            }
+            else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (items.length > 0) {
+                    activeHighlightIdx = (activeHighlightIdx - 1 + items.length) % items.length;
+                    syncLoginUserPickerUI(true, Boolean(searchInput.value.trim()));
+                    (_b = document.querySelector(`#login-username-menu .login-user-pick-item[data-idx="${activeHighlightIdx}"]`)) === null || _b === void 0 ? void 0 : _b.scrollIntoView({ block: 'nearest' });
+                }
+            }
+            else if (e.key === 'Enter') {
+                const targetItem = items[activeHighlightIdx] || items[0];
+                if (menuEl && menuEl.style.display !== 'none' && targetItem) {
+                    e.preventDefault();
+                    const val = targetItem.getAttribute('data-user-val') || '';
+                    const lbl = targetItem.getAttribute('data-user-label') || val;
+                    selectLoginUserOption(val, lbl, true);
+                }
+            }
+            else if (e.key === 'Escape') {
+                if (menuEl)
+                    menuEl.style.display = 'none';
+            }
+        });
+        toggleBtn === null || toggleBtn === void 0 ? void 0 : toggleBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!menuEl || usernameSelect.disabled)
+                return;
+            const willOpen = menuEl.style.display === 'none' || !menuEl.style.display;
+            if (willOpen) {
+                activeHighlightIdx = 0;
+                syncLoginUserPickerUI(true, false);
+                searchInput.focus();
+            }
+            else {
+                menuEl.style.display = 'none';
+            }
+        });
+        document.addEventListener('click', (e) => {
+            const curWrap = document.getElementById('login-username-picker-wrap');
+            const curMenu = document.getElementById('login-username-menu');
+            if (curMenu && curWrap && !curWrap.contains(e.target)) {
+                curMenu.style.display = 'none';
+            }
+        });
+    }
     // التأكد من توفر قائمة المستخدمين كاملة
     let allUsers = (state.users && state.users.length > 0) ? state.users : [];
     if (!allUsers || allUsers.length === 0) {
@@ -2649,12 +2852,14 @@ const populateUserDropdown = () => {
         if (!sec) {
             usernameSelect.disabled = true;
             usernameSelect.innerHTML = '<option value="" disabled selected>-- اختر القطاع والإدارة أولاً --</option>';
+            syncLoginUserPickerUI(false, false);
             return;
         }
         const isAllSectors = (sec === 'all' || sec === 'الكل');
         if (!isAllSectors && (!gen || !sub || (sub === 'all' && gen !== 'all'))) {
             usernameSelect.disabled = true;
             usernameSelect.innerHTML = '<option value="" disabled selected>-- اختر الإدارة العامة والفرعية أولاً --</option>';
+            syncLoginUserPickerUI(false, false);
             return;
         }
         const normSec = normalizeArUserKey(sec);
@@ -2700,6 +2905,7 @@ const populateUserDropdown = () => {
         if (filtered.length === 0) {
             usernameSelect.disabled = true;
             usernameSelect.innerHTML = '<option value="" disabled selected>-- لا يوجد مستخدمين مسجلين في هذا القطاع / الفرع --</option>';
+            syncLoginUserPickerUI(false, false);
             return;
         }
         usernameSelect.disabled = false;
@@ -2725,6 +2931,10 @@ const populateUserDropdown = () => {
         if (curUser && filtered.some(u => u.username === curUser)) {
             usernameSelect.value = curUser;
         }
+        else if (searchInput) {
+            searchInput.value = '';
+        }
+        syncLoginUserPickerUI(false, false);
     };
     const fetchMeedcoUsersForLoginScope = async (sec, gen, sub, branchesOnly = false) => {
         const mySeq = ++loginUsersFetchSeq;
@@ -2901,6 +3111,9 @@ const populateUserDropdown = () => {
         const selSec = sectorSelect.value;
         if (passwordInput)
             passwordInput.value = '';
+        if (searchInput)
+            searchInput.value = '';
+        usernameSelect.value = '';
         if (affBoxEl)
             affBoxEl.style.display = 'none';
         syncedMeedcoLoginUsers = [];
@@ -2930,6 +3143,9 @@ const populateUserDropdown = () => {
             const selGen = genAdminSelect.value;
             if (passwordInput)
                 passwordInput.value = '';
+            if (searchInput)
+                searchInput.value = '';
+            usernameSelect.value = '';
             if (affBoxEl)
                 affBoxEl.style.display = 'none';
             syncedMeedcoLoginUsers = [];
@@ -2957,6 +3173,9 @@ const populateUserDropdown = () => {
             const selSub = subAdminSelect.value;
             if (passwordInput)
                 passwordInput.value = '';
+            if (searchInput)
+                searchInput.value = '';
+            usernameSelect.value = '';
             if (affBoxEl)
                 affBoxEl.style.display = 'none';
             syncedMeedcoLoginUsers = [];
