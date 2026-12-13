@@ -45339,8 +45339,8 @@ const handleDownloadExcelTemplate = async () => {
 const setupExcelImportSection = () => {
     // Inject Sidebar Item
     var _a, _b, _c, _d, _e;
-    const sidebarNav = document.querySelector('.sidebar-nav');
-    if (sidebarNav && !document.getElementById('excel-import-link')) {
+    const sidebarNavUl = document.querySelector('.sidebar-nav > ul') || document.querySelector('.sidebar-nav');
+    if (sidebarNavUl && !document.getElementById('excel-import-link')) {
         const li = document.createElement('li');
         li.className = 'nav-item';
         li.setAttribute('data-permission', 'view_excel_import');
@@ -45361,11 +45361,11 @@ const setupExcelImportSection = () => {
         `;
         // Insert before Help category
         const helpCat = document.getElementById('help-category');
-        if (helpCat) {
-            sidebarNav.insertBefore(li, helpCat);
+        if (helpCat && helpCat.parentElement) {
+            helpCat.parentElement.insertBefore(li, helpCat);
         }
         else {
-            sidebarNav.appendChild(li);
+            sidebarNavUl.appendChild(li);
         }
         (_a = li.querySelector('.nav-link')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', handleNavigation);
     }

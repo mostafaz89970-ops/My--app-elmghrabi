@@ -67559,9 +67559,9 @@ const setupOrgHierarchyEvents = () => {
 
         // Inject Sidebar Item
 
-        const sidebarNav = document.querySelector('.sidebar-nav');
+        const sidebarNavUl = document.querySelector('.sidebar-nav > ul') || document.querySelector('.sidebar-nav');
 
-        if (sidebarNav && !document.getElementById('excel-import-link')) {
+        if (sidebarNavUl && !document.getElementById('excel-import-link')) {
 
             const li = document.createElement('li');
 
@@ -67591,13 +67591,13 @@ const setupOrgHierarchyEvents = () => {
 
             const helpCat = document.getElementById('help-category');
 
-            if (helpCat) {
+            if (helpCat && helpCat.parentElement) {
 
-                sidebarNav.insertBefore(li, helpCat);
+                helpCat.parentElement.insertBefore(li, helpCat);
 
             } else {
 
-                sidebarNav.appendChild(li);
+                sidebarNavUl.appendChild(li);
 
             }
 
