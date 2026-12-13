@@ -531,6 +531,7 @@ let state = {
             'rec_clear_btn': { name: 'تسوية الشحنات الخارجية: زر "تفريغ"', roles: ['admin', 'supervisor'] },
             'cm_search_btn': { name: 'إدارة المشتركين والاستعلام: زر "بحث"', roles: ['admin', 'supervisor', 'user'] },
             'cm_reset_btn': { name: 'إدارة المشتركين والاستعلام: زر "مسح ↻"', roles: ['admin', 'supervisor', 'user'] },
+            'ci_edit_btn': { name: 'الاستعلام عن مشترك: زر "تعديل (✏️)"', roles: ['admin', 'supervisor'] },
             'chg_read_card_btn': { name: 'شحن طاقة: زر "قراءة الكارت"', roles: ['admin', 'supervisor', 'user'] },
             'chg_view_debts_btn': { name: 'شحن طاقة: زر "عرض كشف تفاصيل الديون والأقساط"', roles: ['admin', 'supervisor', 'user'] },
             'chg_save_btn': { name: 'شحن طاقة: زر "حفظ / شحن الكارت"', roles: ['admin', 'supervisor', 'user'] },
@@ -19405,7 +19406,7 @@ const UNIFIED_PERMISSION_SECTIONS = [
         ],
         buttonPermissions: [
             'cm_add_customer_btn', 'cm_add_project_btn', 'cm_add_assay_btn',
-            'cm_search_btn', 'search_by_card_btn', 'cm_reset_btn',
+            'cm_search_btn', 'search_by_card_btn', 'cm_reset_btn', 'ci_edit_btn',
             'charging_card_access', 'chg_read_card_btn', 'chg_view_debts_btn', 'delay_charge_debts', 'chg_save_btn', 'view_charge_receipts',
             'astat_search_btn', 'astat_clear_btn', 'astat_print_btn',
             'mm_search_btn', 'mm_clear_btn', 'mm_print_btn',
@@ -19912,6 +19913,7 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'buttonPermissions', key: 'cm_gear_meter_read' },
     { cat: 'buttonPermissions', key: 'cm_gear_meter_movements' },
     { cat: 'buttonPermissions', key: 'cm_delete_customer_btn' },
+    { cat: 'buttonPermissions', key: 'ci_edit_btn' },
     { cat: 'buttonPermissions', key: 'ur_view_pdf_btn' },
     { cat: 'buttonPermissions', key: 'ur_download_pdf_btn' },
     { cat: 'buttonPermissions', key: 'ur_export_excel_btn' },
@@ -20268,6 +20270,11 @@ const renderPermissionsSection = () => {
             renderDashboard();
         try {
             (_c = (_b = window).__refreshCustomerManagementTable) === null || _c === void 0 ? void 0 : _c.call(_b);
+        }
+        catch (_) { }
+        try {
+            if (document.getElementById('ci-table-tbody'))
+                renderCustomerInquiryTable();
         }
         catch (_) { }
     };
@@ -28290,6 +28297,7 @@ const renderCustomerInquiryTable = () => {
             const statusTooltip = st.text;
             const statusCodeNum = Number(cust.statusCode);
             const isContracted = statusCodeNum === 1 || st.text === 'متعاقد';
+            const canEditCi = hasButtonPermission('ci_edit_btn');
             const canCharge = !cust.isChargeStop && (statusCodeNum === 2 || st.text === 'مركب' || st.text === 'مهيأ');
             const codeNumberVal = cust.codeNumber != null && String(cust.codeNumber).trim() !== '' ? cust.codeNumber : '-';
             const oldCodeVal = cust.oldCode != null && String(cust.oldCode).trim() !== '' ? cust.oldCode : '-';
@@ -28309,7 +28317,7 @@ const renderCustomerInquiryTable = () => {
                         </td>
                         <td style="padding: 8px 10px; text-align: center;">
                             <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: center;">
-                                ${isContracted ? `<button type="button" class="btn ci-edit-btn" data-idx="${idx}" title="تعديل" style="background: #f1f5f9; color: #0284c7; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 0.78rem;">✏️</button>` : ''}
+                                ${(isContracted && canEditCi) ? `<button type="button" class="btn ci-edit-btn" data-idx="${idx}" data-button-permission="ci_edit_btn" title="تعديل" style="background: #f1f5f9; color: #0284c7; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 0.78rem;">✏️</button>` : ''}
                                 ${canCharge ? `<button type="button" class="btn ci-charge-btn" data-idx="${idx}" style="background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 0.78rem;">شحن</button>` : ''}
                                 <button type="button" class="btn ci-view-btn" data-idx="${idx}" title="عرض بيانات المشترك" style="background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; padding: 4px 9px; border-radius: 6px; cursor: pointer; font-size: 0.88rem; display:inline-flex; align-items:center;" aria-label="عرض بيانات المشترك">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -28339,6 +28347,10 @@ const renderCustomerInquiryTable = () => {
     });
     tbody.querySelectorAll('.ci-edit-btn').forEach(btn => {
         btn.addEventListener('click', () => {
+            if (!hasButtonPermission('ci_edit_btn')) {
+                showToast('ليس لديك صلاحية تعديل بيانات المشترك من صفحة الاستعلام.', 'error');
+                return;
+            }
             const idx = Number(btn.getAttribute('data-idx'));
             const row = customerInquiryState.items[idx];
             if (row)
