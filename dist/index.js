@@ -4145,16 +4145,18 @@ const updateUI = () => {
             });
             // Auto-hide empty categories where all child links are hidden, and auto-show parent category if any child page is authorized (unless explicitly denied)
             const liveCurUser = getLiveCurrentUserRecord();
+            const manualOverrideSet = new Set(Array.isArray(liveCurUser === null || liveCurUser === void 0 ? void 0 : liveCurUser.manualOverrideKeys) ? liveCurUser.manualOverrideKeys : []);
             document.querySelectorAll('.sidebar-nav .nav-category').forEach(cat => {
                 const catEl = cat;
                 const catPerm = catEl.dataset.permission || '';
                 const explicitlyDeniedCat = !!(catPerm && !isSystemAdmin(liveCurUser) && Array.isArray(liveCurUser === null || liveCurUser === void 0 ? void 0 : liveCurUser.deniedPermissions) && liveCurUser.deniedPermissions.includes(catPerm));
+                const manuallyDeniedCat = !!(explicitlyDeniedCat && manualOverrideSet.has(`permissions:${catPerm}`));
                 const navLinks = Array.from(catEl.querySelectorAll('.nav-link'));
                 if (catPerm === 'view_help_section') {
                     catEl.style.display = hasPermission('view_help_section') ? '' : 'none';
                 }
                 else if (catPerm === 'view_admin_super_section') {
-                    const hasVisible = navLinks.some(l => l.style.display !== 'none');
+                    const hasVisible = navLinks.some(l => l.style.display !== 'none' && (!l.parentElement || l.parentElement.style.display !== 'none'));
                     catEl.style.display = (hasPermission('view_admin_super_section') && hasVisible) ? '' : 'none';
                 }
                 else if (catPerm === 'view_treasury_section') {
@@ -4180,12 +4182,12 @@ const updateUI = () => {
                                 pLi.style.setProperty('display', 'none', 'important');
                         }
                     });
-                    const hasVisible = navLinks.some(l => l.style.display !== 'none');
+                    const hasVisible = navLinks.some(l => l.style.display !== 'none' && (!l.parentElement || l.parentElement.style.display !== 'none'));
                     catEl.style.display = hasVisible ? '' : 'none';
                 }
                 else if (navLinks.length > 0) {
-                    const hasVisible = navLinks.some(l => l.style.display !== 'none');
-                    if (!hasVisible || explicitlyDeniedCat) {
+                    const hasVisible = navLinks.some(l => l.style.display !== 'none' && (!l.parentElement || l.parentElement.style.display !== 'none'));
+                    if (!hasVisible || manuallyDeniedCat) {
                         catEl.style.display = 'none';
                     }
                     else {
@@ -4325,6 +4327,178 @@ const USER_PERM_FIELDS = {
     buttonPermissions: { allow: 'buttonPermissions', deny: 'deniedButtonPermissions' },
     reportPermissions: { allow: 'reportPermissions', deny: 'deniedReportPermissions' }
 };
+const PAGE_TO_DASHBOARD_CARD_MAP = {
+    view_customer_management: ['show_customer_management_card'],
+    view_subscriber_statement: ['show_subscriber_statement_card'],
+    view_account_statement: ['show_account_statement_card'],
+    manage_charging_card: ['show_charging_card_shortcut'],
+    view_meter_movements: ['show_meter_movements_card'],
+    manage_clear_card: ['show_clear_card_shortcut'],
+    manage_replacement_cards: ['show_replace_card_with_charge_card', 'show_replace_card_no_charge_card'],
+    view_charges_complaints_hub: ['show_charges_complaints_hub_card'],
+    manage_cancel_charge_with_card: ['show_cancel_charge_with_card'],
+    manage_cancel_charge_without_card: ['show_cancel_charge_without_card'],
+    manage_lost_charges: ['show_lost_charges_card'],
+    view_citizen_complaints: ['show_citizen_complaints_card'],
+    view_subscribers_all: ['show_all_subscribers_card'],
+    view_subscribers_new: ['show_new_meters_card'],
+    view_subscribers_faults: ['show_lifted_meters_card'],
+    view_subscribers_replacement: ['show_replacement_card'],
+    view_subscribers_substituted: ['show_substituted_meters_card'],
+    view_subscribers_scrapped: ['show_scrapped_only_card'],
+    view_subscribers_demolition: ['show_scrapped_meters_card'],
+    view_meters: ['show_meter_management_card'],
+    add_meter: ['show_meter_registration_card'],
+    view_repaired_meters: ['show_repairs_card'],
+    read_control_card: ['show_read_control_card'],
+    control_card_details: ['show_control_card_details_card'],
+    issue_control_card: ['show_issue_control_card'],
+    advanced_control_card: ['show_advanced_control_card'],
+    tech_collect_card: ['show_tech_collect_card'],
+    tech_collect_card_details: ['show_tech_collect_card_details_card'],
+    view_collection_judicial: ['show_judicial_collection_card'],
+    view_collection_zinat: ['show_zinat_collection_card'],
+    register_zinat: ['show_zinat_registration_card'],
+    view_judicial_control_list: ['show_judicial_control_card'],
+    manage_judicial_control: ['show_judicial_reg_card'],
+    manage_mukayasat: ['show_mukayasat_card'],
+    view_mukayasat_list: ['show_mukayasat_list_card'],
+    view_pending_requests: ['show_pending_requests_card'],
+    view_accounting_system: ['show_accounting_card', 'show_accounting_subs_card'],
+    accounting_save_registration: ['show_accounting_reg_card'],
+    accounting_saved_records: ['show_accounting_records_card'],
+    accounting_query: ['show_accounting_query_card'],
+    debts_management: ['show_debts_management_card'],
+    debt_types: ['show_debt_types_card'],
+    fees_stamps: ['show_fees_stamps_card'],
+    cleaning_fee_exceptions: ['show_cleaning_exceptions_card'],
+    peak_debt_settings: ['show_peak_debt_card'],
+    view_transformer_list: ['show_transformers_card'],
+    register_transformer: ['show_transformer_reg_card'],
+    query_transformer: ['show_transformer_query_card'],
+    manage_transformer_loads: ['show_transformer_loads_card'],
+    manage_lost_meter_memos: ['show_lost_memos_write_card', 'show_lost_memos_card'],
+    view_treasury_dashboard: ['show_treasury_card'],
+    manage_treasury_settlements: ['show_treasury_settlements_card'],
+    view_treasury_transactions: ['show_treasury_transactions_card'],
+    view_supply_portfolio: ['show_supply_portfolio_card', 'show_supply_new_card'],
+    view_supply_portfolio_archive: ['show_supply_archive_card'],
+    view_supply_portfolio_detailed_report: ['show_supply_report_card'],
+    manage_users: ['show_users_card', 'show_org_hierarchy_card'],
+    manage_settings: ['show_permissions_card'],
+    view_activity_log: ['show_activity_log_card'],
+    view_technicians: ['show_technicians_card'],
+    view_reports: ['show_general_reports_card'],
+    view_unified_meedco_reports: ['show_unified_reports_card']
+};
+// الأقسام الاعتيادية فقط (مع استثناء الخزينة وحافظات التوريد والإدارة والسوبر أدمن والمساعدة)
+const PAGE_TO_ORDINARY_SECTION_MAP = {
+    view_customer_management: 'view_subscribers_section',
+    view_subscriber_statement: 'view_subscribers_section',
+    view_account_statement: 'view_subscribers_section',
+    manage_charging_card: 'view_subscribers_section',
+    read_customer_card_page: 'view_subscribers_section',
+    view_meter_read_query: 'view_subscribers_section',
+    view_meter_movements: 'view_subscribers_section',
+    manage_clear_card: 'view_subscribers_section',
+    manage_update_card: 'view_subscribers_section',
+    manage_upgrade_card_g1: 'view_subscribers_section',
+    manage_replacement_cards: 'view_subscribers_section',
+    view_subscribers_all: 'view_subscribers_section',
+    view_subscribers_new: 'view_subscribers_section',
+    view_subscribers_faults: 'view_subscribers_section',
+    view_subscribers_replacement: 'view_subscribers_section',
+    view_subscribers_substituted: 'view_subscribers_section',
+    view_subscribers_scrapped: 'view_subscribers_section',
+    view_subscribers_demolition: 'view_subscribers_section',
+    view_charges_complaints_hub: 'view_charges_complaints_hub',
+    manage_cancel_charge_with_card: 'view_charges_complaints_hub',
+    manage_cancel_charge_without_card: 'view_charges_complaints_hub',
+    manage_lost_charges: 'view_charges_complaints_hub',
+    manage_charge_correction: 'view_charges_complaints_hub',
+    manage_order_sequence: 'view_charges_complaints_hub',
+    view_citizen_complaints: 'view_charges_complaints_hub',
+    view_meters: 'view_meter_management_section',
+    add_meter: 'view_meter_management_section',
+    view_repaired_meters: 'view_meter_management_section',
+    read_control_card: 'view_control_cards_section',
+    control_card_details: 'view_control_cards_section',
+    issue_control_card: 'view_control_cards_section',
+    advanced_control_card: 'view_control_cards_section',
+    tech_collect_card: 'view_control_cards_section',
+    tech_collect_card_details: 'view_control_cards_section',
+    view_collection_judicial: 'view_collection_section',
+    view_collection_zinat: 'view_collection_section',
+    register_zinat: 'view_collection_section',
+    view_judicial_control_list: 'view_judicial_control_section',
+    manage_judicial_control: 'view_judicial_control_section',
+    manage_mukayasat: 'view_mukayasat_section',
+    view_mukayasat_list: 'view_mukayasat_section',
+    view_pending_requests: 'view_mukayasat_section',
+    view_accounting_system: 'view_accounting_system',
+    accounting_save_registration: 'view_accounting_system',
+    accounting_saved_records: 'view_accounting_system',
+    accounting_query: 'view_accounting_system',
+    debts_management: 'view_debts_and_fees_section',
+    debt_types: 'view_debts_and_fees_section',
+    fees_stamps: 'view_debts_and_fees_section',
+    cleaning_fee_exceptions: 'view_debts_and_fees_section',
+    peak_debt_settings: 'view_debts_and_fees_section',
+    view_transformer_list: 'view_transformer_management_section',
+    register_transformer: 'view_transformer_management_section',
+    query_transformer: 'view_transformer_management_section',
+    manage_transformer_loads: 'view_transformer_management_section',
+    manage_lost_meter_memos: 'view_lost_meter_memos_section'
+};
+const SECTION_TO_DASHBOARD_PANEL_MAP = {
+    view_subscribers_section: 'show_panel_subscribers',
+    view_charges_complaints_hub: 'show_panel_subscribers',
+    view_meter_management_section: 'show_panel_meters',
+    view_control_cards_section: 'show_panel_cards',
+    view_collection_section: 'show_panel_collection',
+    view_judicial_control_section: 'show_panel_judicial',
+    view_mukayasat_section: 'show_panel_mukayasat',
+    view_accounting_system: 'show_panel_accounting',
+    view_debts_and_fees_section: 'show_panel_debts',
+    view_transformer_management_section: 'show_panel_transformers',
+    view_lost_meter_memos_section: 'show_panel_memos'
+};
+const unlockDashboardAndSectionForGrantedPage = (userObj, pageKey, grantIfNotInRole = false) => {
+    if (!userObj || isSystemAdmin(userObj) || !pageKey)
+        return;
+    const manualSet = new Set(Array.isArray(userObj.manualOverrideKeys) ? userObj.manualOverrideKeys : []);
+    const userRoles = getUserRoles(userObj);
+    const ensureUnblocked = (cat, key) => {
+        var _a, _b;
+        if (!key)
+            return;
+        const fields = USER_PERM_FIELDS[cat];
+        if (!Array.isArray(userObj[fields.allow]))
+            userObj[fields.allow] = [];
+        if (!Array.isArray(userObj[fields.deny]))
+            userObj[fields.deny] = [];
+        const isManualDeny = manualSet.has(`${cat}:${key}`) && userObj[fields.deny].includes(key);
+        if (isManualDeny)
+            return;
+        userObj[fields.deny] = userObj[fields.deny].filter((k) => k !== key);
+        if (grantIfNotInRole) {
+            const roleList = (_b = (_a = state.settings[cat]) === null || _a === void 0 ? void 0 : _a[key]) === null || _b === void 0 ? void 0 : _b.roles;
+            const roleHasIt = !!(Array.isArray(roleList) && userRoles.some(rk => roleList.includes(rk)));
+            if (!roleHasIt && !userObj[fields.allow].includes(key)) {
+                userObj[fields.allow].push(key);
+            }
+        }
+    };
+    const ordSec = PAGE_TO_ORDINARY_SECTION_MAP[pageKey];
+    if (ordSec) {
+        ensureUnblocked('permissions', ordSec);
+        const panelPerm = SECTION_TO_DASHBOARD_PANEL_MAP[ordSec];
+        if (panelPerm)
+            ensureUnblocked('dashboardPermissions', panelPerm);
+    }
+    const cardKeys = PAGE_TO_DASHBOARD_CARD_MAP[pageKey] || [];
+    cardKeys.forEach(cardKey => ensureUnblocked('dashboardPermissions', cardKey));
+};
 const getLiveCurrentUserRecord = () => {
     if (!loggedInUser)
         return null;
@@ -4372,7 +4546,9 @@ const syncCurrentLoggedInUserMirror = (u) => {
         reportPermissions: u.reportPermissions,
         deniedReportPermissions: u.deniedReportPermissions,
         allowedCouncils: Array.isArray(u.allowedCouncils) ? [...u.allowedCouncils] : [],
-        manualOverrideKeys: Array.isArray(u.manualOverrideKeys) ? [...u.manualOverrideKeys] : []
+        manualOverrideKeys: Array.isArray(u.manualOverrideKeys) ? [...u.manualOverrideKeys] : [],
+        appOverridesSyncedAt: u.appOverridesSyncedAt || '',
+        appOverridesLocalUpdatedAt: Number(u.appOverridesLocalUpdatedAt || 0)
     });
     try {
         sessionStorage.setItem('currentUser', JSON.stringify(liu));
@@ -4829,6 +5005,11 @@ const applyServerAppOverridesToLocalUser = (userObj, srvEntry) => {
         return false;
     if (userObj.appOverridesSyncedAt === ov.updatedAt)
         return false;
+    const srvTs = ov.clientUpdatedAt ? Number(ov.clientUpdatedAt) : Date.parse(String(ov.updatedAt));
+    const localTs = Number(userObj.appOverridesLocalUpdatedAt || 0);
+    if (localTs > 0 && Number.isFinite(srvTs) && srvTs < localTs - 2000 && !ov.resetToMeedcoDefaults) {
+        return false;
+    }
     if (ov.resetToMeedcoDefaults) {
         Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
             userObj[allow] = [];
@@ -4890,6 +5071,8 @@ const applyServerAppOverridesToLocalUser = (userObj, srvEntry) => {
         userObj.isSuspended = Boolean(ov.isSuspended);
         userObj.suspendReason = ov.suspendReason ? String(ov.suspendReason) : '';
         userObj.appOverridesSyncedAt = ov.updatedAt;
+        if (Number.isFinite(srvTs) && srvTs > localTs)
+            userObj.appOverridesLocalUpdatedAt = srvTs;
         return true;
     }
     if (Array.isArray(ov.allowedCouncils)) {
@@ -4931,6 +5114,7 @@ const pushMeedcoAppUserOverridesToServer = async (target, resetToMeedcoDefaults 
             policyRev: 3,
             customPermissionsLocked: resetToMeedcoDefaults ? false : Boolean(u.customPermissionsLocked !== false),
             resetToMeedcoDefaults,
+            clientUpdatedAt: Number(u.appOverridesLocalUpdatedAt || Date.now()),
             isSuspended: Boolean(u.isSuspended),
             suspendReason: u.suspendReason ? String(u.suspendReason) : ''
         }));
@@ -5398,7 +5582,7 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
     if (!(opts === null || opts === void 0 ? void 0 : opts.force) && (now - _lastMeedcoLoggedSyncAt) < 3000)
         return false;
     const run = async () => {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _j;
+        var _a, _b, _c, _d, _e, _f, _g, _h;
         try {
             const res = await fetch('http://127.0.0.1:5002/api/meedco/logged-in-users').then(r => r.json()).catch(() => null);
             _lastMeedcoLoggedSyncAt = Date.now();
@@ -5450,9 +5634,37 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
                     if (applyServerAppOverridesToLocalUser(existing, srv)) {
                         changed = true;
                     }
-                    if (changed && loggedInUser && isSameAppUserRecord(loggedInUser, existing)) {
+                    if (loggedInUser && isSameAppUserRecord(loggedInUser, existing)) {
+                        const prevSig = JSON.stringify({
+                            r: loggedInUser.roles || loggedInUser.role,
+                            p: loggedInUser.permissions,
+                            dp: loggedInUser.deniedPermissions,
+                            d: loggedInUser.dashboardPermissions,
+                            dd: loggedInUser.deniedDashboardPermissions,
+                            b: loggedInUser.buttonPermissions,
+                            db: loggedInUser.deniedButtonPermissions,
+                            rp: loggedInUser.reportPermissions,
+                            dr: loggedInUser.deniedReportPermissions,
+                            ac: loggedInUser.allowedCouncils,
+                            lk: loggedInUser.customPermissionsLocked
+                        });
                         if (syncCurrentLoggedInUserMirror(existing)) {
-                            currentUserSynced = true;
+                            const nextSig = JSON.stringify({
+                                r: loggedInUser.roles || loggedInUser.role,
+                                p: loggedInUser.permissions,
+                                dp: loggedInUser.deniedPermissions,
+                                d: loggedInUser.dashboardPermissions,
+                                dd: loggedInUser.deniedDashboardPermissions,
+                                b: loggedInUser.buttonPermissions,
+                                db: loggedInUser.deniedButtonPermissions,
+                                rp: loggedInUser.reportPermissions,
+                                dr: loggedInUser.deniedReportPermissions,
+                                ac: loggedInUser.allowedCouncils,
+                                lk: loggedInUser.customPermissionsLocked
+                            });
+                            if (changed || prevSig !== nextSig) {
+                                currentUserSynced = true;
+                            }
                         }
                     }
                 }
@@ -5482,8 +5694,9 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
                     }
                 }
             }
-            if (changed) {
-                saveState();
+            if (changed || currentUserSynced) {
+                if (changed)
+                    saveState();
                 if (currentUserSynced && (opts === null || opts === void 0 ? void 0 : opts.refreshUI) !== false) {
                     try {
                         updateUI();
@@ -5492,25 +5705,21 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
                     try {
                         if ((_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))
                             renderDashboard();
-                        if ((_b = document.getElementById('transformer-list')) === null || _b === void 0 ? void 0 : _b.classList.contains('active'))
-                            renderTransformerListSection();
-                        if ((_c = document.getElementById('transformer-loads')) === null || _c === void 0 ? void 0 : _c.classList.contains('active')) {
-                            populateTransformerLoadNameOptions();
-                            renderTransformerLoadSection();
-                        }
+                        else
+                            (_b = cloudSyncManager === null || cloudSyncManager === void 0 ? void 0 : cloudSyncManager.refreshCurrentActiveView) === null || _b === void 0 ? void 0 : _b.call(cloudSyncManager);
                     }
                     catch (_) { }
                 }
                 if ((opts === null || opts === void 0 ? void 0 : opts.refreshUI) !== false) {
                     try {
-                        if ((_d = document.getElementById('permissions')) === null || _d === void 0 ? void 0 : _d.classList.contains('active')) {
-                            (_f = (_e = window).__renderPermissionsSectionSafe) === null || _f === void 0 ? void 0 : _f.call(_e);
+                        if ((_c = document.getElementById('permissions')) === null || _c === void 0 ? void 0 : _c.classList.contains('active')) {
+                            (_e = (_d = window).__renderPermissionsSectionSafe) === null || _e === void 0 ? void 0 : _e.call(_d);
                         }
                     }
                     catch (_) { }
                     try {
-                        if ((_g = document.getElementById('user-management')) === null || _g === void 0 ? void 0 : _g.classList.contains('active')) {
-                            (_j = (_h = window).__renderUserManagementSafe) === null || _j === void 0 ? void 0 : _j.call(_h);
+                        if ((_f = document.getElementById('user-management')) === null || _f === void 0 ? void 0 : _f.classList.contains('active')) {
+                            (_h = (_g = window).__renderUserManagementSafe) === null || _h === void 0 ? void 0 : _h.call(_g);
                         }
                     }
                     catch (_) { }
@@ -5529,7 +5738,7 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
     return _meedcoLoggedSyncInFlight;
 };
 const refreshPermissionsFromIndexedDB = async () => {
-    var _a, _b, _c;
+    var _a, _b;
     try {
         const fresh = await loadFromIndexedDB('appState');
         if (!fresh || typeof fresh !== 'object')
@@ -5547,11 +5756,11 @@ const refreshPermissionsFromIndexedDB = async () => {
             updateUI();
             if ((_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))
                 renderDashboard();
-            if ((_b = document.getElementById('transformer-list')) === null || _b === void 0 ? void 0 : _b.classList.contains('active'))
-                renderTransformerListSection();
-            if ((_c = document.getElementById('transformer-loads')) === null || _c === void 0 ? void 0 : _c.classList.contains('active')) {
-                populateTransformerLoadNameOptions();
-                renderTransformerLoadSection();
+            else {
+                try {
+                    (_b = cloudSyncManager === null || cloudSyncManager === void 0 ? void 0 : cloudSyncManager.refreshCurrentActiveView) === null || _b === void 0 ? void 0 : _b.call(cloudSyncManager);
+                }
+                catch (_) { }
             }
         }
     }
@@ -6185,22 +6394,40 @@ const renderDashboard = () => {
     panels.forEach(panel => {
         if (!isSystemAdmin(loggedInUser)) {
             const liveU = getLiveCurrentUserRecord();
+            const manualSet = new Set(Array.isArray(liveU === null || liveU === void 0 ? void 0 : liveU.manualOverrideKeys) ? liveU.manualOverrideKeys : []);
+            const isProtectedPanel = panel.id === 'panel-treasury' || panel.id === 'panel-supply-portfolios' || panel.id === 'panel-admin';
             const deniedCat = !!(panel.sectionPermission && Array.isArray(liveU === null || liveU === void 0 ? void 0 : liveU.deniedPermissions) && liveU.deniedPermissions.includes(String(panel.sectionPermission)));
-            if (deniedCat)
-                return;
+            const manuallyDeniedCat = !!(deniedCat && panel.sectionPermission && manualSet.has(`permissions:${panel.sectionPermission}`));
             const hasSectionPerm = !panel.sectionPermission || hasPermission(panel.sectionPermission);
-            if ((panel.id === 'panel-treasury' || panel.id === 'panel-supply-portfolios') && !hasSectionPerm)
-                return;
-            if (panel.id === 'panel-supply-portfolios' && !hasDashboardPermission('show_supply_portfolio_card'))
-                return;
             const hasAnyChildPagePerm = panel.actions.some(a => a.permission && hasPermission(a.permission));
-            if (!hasSectionPerm && !hasAnyChildPagePerm)
-                return;
-            if (panel.dashboardPermission && !hasDashboardPermission(panel.dashboardPermission))
-                return;
+            if (isProtectedPanel) {
+                if (deniedCat)
+                    return;
+                if ((panel.id === 'panel-treasury' || panel.id === 'panel-supply-portfolios') && !hasSectionPerm)
+                    return;
+                if (panel.id === 'panel-supply-portfolios' && !hasDashboardPermission('show_supply_portfolio_card'))
+                    return;
+                if (panel.dashboardPermission && !hasDashboardPermission(panel.dashboardPermission))
+                    return;
+            }
+            else {
+                if (manuallyDeniedCat)
+                    return;
+                if (deniedCat && !hasAnyChildPagePerm)
+                    return;
+                if (!hasSectionPerm && !hasAnyChildPagePerm)
+                    return;
+                if (panel.dashboardPermission) {
+                    const manuallyDeniedPanel = manualSet.has(`dashboardPermissions:${panel.dashboardPermission}`);
+                    const hasPanelDash = hasDashboardPermission(panel.dashboardPermission);
+                    if (!hasPanelDash && (manuallyDeniedPanel || !hasAnyChildPagePerm))
+                        return;
+                }
+            }
         }
         const visibleActions = panel.actions.filter(action => {
             // Role 'معاينات' check: only allow inspection actions
+            var _a, _b, _c;
             if (isExclusiveInspectorRole(loggedInUser)) {
                 if (!['mukayasat-registration', 'mukayasat-list', 'pending-requests-section'].includes(action.id))
                     return false;
@@ -6211,8 +6438,24 @@ const renderDashboard = () => {
             // Check page permission & independent dashboard shortcut card permission
             if (action.permission && !hasPermission(action.permission))
                 return false;
-            if (action.dashboardPermission && !hasDashboardPermission(action.dashboardPermission))
-                return false;
+            if (action.dashboardPermission && !hasDashboardPermission(action.dashboardPermission)) {
+                const liveU = getLiveCurrentUserRecord();
+                const manualSet = new Set(Array.isArray(liveU === null || liveU === void 0 ? void 0 : liveU.manualOverrideKeys) ? liveU.manualOverrideKeys : []);
+                const isProtectedCard = action.dashboardPermission.startsWith('show_treasury_')
+                    || action.dashboardPermission.startsWith('show_supply_')
+                    || action.id === 'supply-portfolio-new'
+                    || panel.id === 'panel-admin';
+                const uRoles = getUserRoles(liveU);
+                const roleAllowsCard = !!((_c = (_b = (_a = state.settings.dashboardPermissions) === null || _a === void 0 ? void 0 : _a[action.dashboardPermission]) === null || _b === void 0 ? void 0 : _b.roles) === null || _c === void 0 ? void 0 : _c.some((rk) => uRoles.includes(rk)));
+                const staleMeedcoDeny = Boolean(!isProtectedCard
+                    && action.permission
+                    && Array.isArray(liveU === null || liveU === void 0 ? void 0 : liveU.deniedDashboardPermissions)
+                    && liveU.deniedDashboardPermissions.includes(action.dashboardPermission)
+                    && !manualSet.has(`dashboardPermissions:${action.dashboardPermission}`)
+                    && roleAllowsCard);
+                if (!staleMeedcoDeny)
+                    return false;
+            }
             if (action.id === 'supply-portfolio-new' && !hasDashboardPermission('show_supply_portfolio_card'))
                 return false;
             // Special check for user management
@@ -23271,6 +23514,7 @@ const renderPermissionsSection = () => {
         if (!userObj || isSystemAdmin(userObj))
             return;
         userObj.customPermissionsLocked = true;
+        userObj.appOverridesLocalUpdatedAt = Date.now();
         const fields = USER_PERM_FIELDS[cat];
         if (!Array.isArray(userObj[fields.allow]))
             userObj[fields.allow] = [];
@@ -23293,16 +23537,19 @@ const renderPermissionsSection = () => {
             userObj[fields.deny].push(key);
             userObj.manualOverrideKeys.push(compositeKey);
         }
+        if (allow && cat === 'permissions') {
+            unlockDashboardAndSectionForGrantedPage(userObj, key, true);
+        }
     };
     const syncLoggedInMirror = (u) => {
         syncCurrentLoggedInUserMirror(u);
     };
     const applyItemsForCurrentTarget = (items, allow) => {
-        var _a, _b, _c, _d, _e;
+        var _a, _b, _c, _d;
         if (isTargetReadonly)
             return;
         items.forEach(it => {
-            var _a;
+            var _a, _b, _c;
             const entry = (_a = state.settings[it.cat]) === null || _a === void 0 ? void 0 : _a[it.key];
             if (!entry)
                 return;
@@ -23323,6 +23570,9 @@ const renderPermissionsSection = () => {
                 nonAdminUsers.forEach((u) => {
                     const fields = USER_PERM_FIELDS[it.cat];
                     if (fields) {
+                        u.appOverridesLocalUpdatedAt = Date.now();
+                        if (u.isMeedcoSynced)
+                            u.customPermissionsLocked = true;
                         if (Array.isArray(u[fields.allow]))
                             u[fields.allow] = u[fields.allow].filter((k) => k !== it.key);
                         if (Array.isArray(u[fields.deny]))
@@ -23339,6 +23589,9 @@ const renderPermissionsSection = () => {
                             u[fields.deny] = u[fields.deny] || [];
                             u[fields.deny].push(it.key);
                         }
+                        if (allow && it.cat === 'permissions') {
+                            unlockDashboardAndSectionForGrantedPage(u, it.key, true);
+                        }
                         syncLoggedInMirror(u);
                     }
                 });
@@ -23347,6 +23600,29 @@ const renderPermissionsSection = () => {
                 if (allow) {
                     if (!entry.roles.includes(permSelectedRoleKey))
                         entry.roles.push(permSelectedRoleKey);
+                    if (it.cat === 'permissions') {
+                        const ordSec = PAGE_TO_ORDINARY_SECTION_MAP[it.key];
+                        if (ordSec) {
+                            const secEntry = (_b = state.settings.permissions) === null || _b === void 0 ? void 0 : _b[ordSec];
+                            if (secEntry && Array.isArray(secEntry.roles) && !secEntry.roles.includes(permSelectedRoleKey)) {
+                                secEntry.roles.push(permSelectedRoleKey);
+                            }
+                            const panelPerm = SECTION_TO_DASHBOARD_PANEL_MAP[ordSec];
+                            if (panelPerm) {
+                                const pEntry = (_c = state.settings.dashboardPermissions) === null || _c === void 0 ? void 0 : _c[panelPerm];
+                                if (pEntry && Array.isArray(pEntry.roles) && !pEntry.roles.includes(permSelectedRoleKey)) {
+                                    pEntry.roles.push(permSelectedRoleKey);
+                                }
+                            }
+                        }
+                        (PAGE_TO_DASHBOARD_CARD_MAP[it.key] || []).forEach(cardKey => {
+                            var _a;
+                            const cEntry = (_a = state.settings.dashboardPermissions) === null || _a === void 0 ? void 0 : _a[cardKey];
+                            if (cEntry && Array.isArray(cEntry.roles) && !cEntry.roles.includes(permSelectedRoleKey)) {
+                                cEntry.roles.push(permSelectedRoleKey);
+                            }
+                        });
+                    }
                 }
                 else {
                     entry.roles = entry.roles.filter((k) => k !== permSelectedRoleKey);
@@ -23368,14 +23644,14 @@ const renderPermissionsSection = () => {
         updateUI();
         if ((_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))
             renderDashboard();
-        if ((_b = document.getElementById('transformer-list')) === null || _b === void 0 ? void 0 : _b.classList.contains('active'))
-            renderTransformerListSection();
-        if ((_c = document.getElementById('transformer-loads')) === null || _c === void 0 ? void 0 : _c.classList.contains('active')) {
-            populateTransformerLoadNameOptions();
-            renderTransformerLoadSection();
+        else {
+            try {
+                (_b = cloudSyncManager === null || cloudSyncManager === void 0 ? void 0 : cloudSyncManager.refreshCurrentActiveView) === null || _b === void 0 ? void 0 : _b.call(cloudSyncManager);
+            }
+            catch (_) { }
         }
         try {
-            (_e = (_d = window).__refreshCustomerManagementTable) === null || _e === void 0 ? void 0 : _e.call(_d);
+            (_d = (_c = window).__refreshCustomerManagementTable) === null || _d === void 0 ? void 0 : _d.call(_c);
         }
         catch (_) { }
         try {
@@ -23959,6 +24235,7 @@ const renderPermissionsSection = () => {
             }
             if (activeUser.isMeedcoSynced)
                 activeUser.customPermissionsLocked = true;
+            activeUser.appOverridesLocalUpdatedAt = Date.now();
             allChecks.forEach(el => { var _a; return (_a = el.closest('.perm-user-role-pill')) === null || _a === void 0 ? void 0 : _a.classList.toggle('is-checked', el.checked); });
             syncLoggedInMirror(activeUser);
             const targetLbl = document.getElementById('perm-active-target-label');
@@ -23994,6 +24271,7 @@ const renderPermissionsSection = () => {
         activeUser.allowedCouncils = nextCouncils;
         if (activeUser.isMeedcoSynced)
             activeUser.customPermissionsLocked = true;
+        activeUser.appOverridesLocalUpdatedAt = Date.now();
         syncLoggedInMirror(activeUser);
         const listContainer = document.getElementById('perm-user-councils-list');
         const isAllAssigned = nextCouncils.includes('all');
@@ -24247,6 +24525,7 @@ const renderPermissionsSection = () => {
             return;
         clearUserCustomPermissions(activeUser);
         activeUser.customPermissionsLocked = Boolean(activeUser.isMeedcoSynced);
+        activeUser.appOverridesLocalUpdatedAt = Date.now();
         syncLoggedInMirror(activeUser);
         saveState();
         if (activeUser.isMeedcoSynced) {
@@ -24276,6 +24555,7 @@ const renderPermissionsSection = () => {
             return;
         clearUserCustomPermissions(activeUser);
         activeUser.customPermissionsLocked = false;
+        activeUser.appOverridesLocalUpdatedAt = Date.now();
         if (Array.isArray(activeUser.meedcoPermissions) && activeUser.meedcoPermissions.length > 0) {
             applyMeedcoPermissionsToLocalUser(activeUser, {
                 meedcoRoles: activeUser.meedcoRoles || [],
@@ -24313,6 +24593,7 @@ const renderPermissionsSection = () => {
             clearUserCustomPermissions(u);
             if (u.isMeedcoSynced)
                 u.customPermissionsLocked = true;
+            u.appOverridesLocalUpdatedAt = Date.now();
             syncLoggedInMirror(u);
         });
         saveState();
@@ -48136,6 +48417,7 @@ const handleUserFormSubmit = (event) => {
         user.allowedCouncils = allowedCouncils;
         if (user.isMeedcoSynced)
             user.customPermissionsLocked = true;
+        user.appOverridesLocalUpdatedAt = Date.now();
         // The main admin's role cannot be changed
         let rolesChanged = false;
         if (user.username !== 'admin') {
@@ -48289,52 +48571,31 @@ const deleteUser = (userId) => {
     };
     showConfirmationDialog('تأكيد حذف المستخدم', `هل أنت متأكد من حذف المستخدم "${user.fullName}"؟ لا يمكن التراجع عن هذا الإجراء.`, onConfirm);
 };
-const PAGE_TO_DASHBOARD_CARD_MAP = {
-    view_subscribers_all: ['show_all_subscribers_card'],
-    view_subscribers_new: ['show_new_meters_card'],
-    view_subscribers_faults: ['show_lifted_meters_card'],
-    view_subscribers_replacement: ['show_replacement_card'],
-    view_subscribers_demolition: ['show_scrapped_meters_card'],
-    manage_lost_meter_memos: ['show_lost_memos_card'],
-    view_repaired_meters: ['show_repairs_card'],
-    view_judicial_control_list: ['show_judicial_control_card'],
-    manage_mukayasat: ['show_mukayasat_card'],
-    view_transformer_list: ['show_transformers_card'],
-    view_collection_judicial: ['show_judicial_collection_card'],
-    view_collection_zinat: ['show_zinat_collection_card'],
-    view_treasury_dashboard: ['show_treasury_card'],
-    register_zinat: ['show_zinat_registration_card'],
-    view_accounting_system: ['show_accounting_card'],
-    manage_users: ['show_users_card'],
-    manage_charging_card: ['show_charging_card_shortcut'],
-    view_account_statement: ['show_account_statement_card'],
-    view_charges_complaints_hub: ['show_charges_complaints_hub_card'],
-    manage_cancel_charge_with_card: ['show_cancel_charge_with_card'],
-    manage_cancel_charge_without_card: ['show_cancel_charge_without_card'],
-    manage_lost_charges: ['show_lost_charges_card'],
-    view_citizen_complaints: ['show_citizen_complaints_card'],
-    view_supply_portfolio: ['show_supply_portfolio_card', 'show_supply_new_card'],
-    view_supply_portfolio_archive: ['show_supply_archive_card'],
-    view_supply_portfolio_detailed_report: ['show_supply_report_card'],
-    view_unified_meedco_reports: ['show_unified_reports_card']
-};
 const syncRolePermissionToUsers = (category, roleKey, permissionKey) => {
+    var _a, _b, _c;
     const fields = USER_PERM_FIELDS[category];
     if (!fields)
         return;
     const compositeKey = `${category}:${permissionKey}`;
+    const roleHasKey = Boolean((_c = (_b = (_a = state.settings[category]) === null || _a === void 0 ? void 0 : _a[permissionKey]) === null || _b === void 0 ? void 0 : _b.roles) === null || _c === void 0 ? void 0 : _c.includes(roleKey));
     (state.users || []).forEach((u) => {
         if (isSystemAdmin(u) || !getUserRoles(u).includes(roleKey))
             return;
+        u.appOverridesLocalUpdatedAt = Date.now();
+        if (u.isMeedcoSynced)
+            u.customPermissionsLocked = true;
         // الحفاظ على الصلاحية المخصصة الفردية للمستخدم دون مسحها عند تعديل صلاحيات الدور العام
         const hasExplicitManualOverride = Array.isArray(u.manualOverrideKeys) && u.manualOverrideKeys.includes(compositeKey);
-        if (hasExplicitManualOverride)
-            return;
-        if (Array.isArray(u[fields.allow])) {
-            u[fields.allow] = u[fields.allow].filter((k) => k !== permissionKey);
+        if (!hasExplicitManualOverride) {
+            if (Array.isArray(u[fields.allow])) {
+                u[fields.allow] = u[fields.allow].filter((k) => k !== permissionKey);
+            }
+            if (Array.isArray(u[fields.deny])) {
+                u[fields.deny] = u[fields.deny].filter((k) => k !== permissionKey);
+            }
         }
-        if (Array.isArray(u[fields.deny])) {
-            u[fields.deny] = u[fields.deny].filter((k) => k !== permissionKey);
+        if (category === 'permissions' && roleHasKey) {
+            unlockDashboardAndSectionForGrantedPage(u, permissionKey, true);
         }
         syncCurrentLoggedInUserMirror(u);
     });
