@@ -3212,20 +3212,29 @@ const populateUserDropdown = () => {
             }
         };
     }
-    // حدث اختيار اسم المستخدم: تحديد القطاع والإدارة والهندسة تلقائياً
+    // حدث اختيار اسم المستخدم: عدم مسح القطاعات أو الإدارات المختارة، وتعبئتها فقط إذا كانت غير محددة مسبقاً
     usernameSelect.onchange = () => {
         const val = usernameSelect.value;
         const u = allUsers.find(usr => usr.username === val) || syncedMeedcoLoginUsers.find(usr => usr.username === val);
         if (u) {
-            if (u.sector && u.sector !== 'all') {
-                sectorSelect.value = u.sector;
-                updateGenAdmins(u.sector);
-                if (u.generalAdmin && u.generalAdmin !== 'all' && genAdminSelect) {
-                    genAdminSelect.value = u.generalAdmin;
-                    updateSubAdmins(u.sector, u.generalAdmin);
-                    const userSub = u.subAdmin || u.branch;
-                    if (userSub && userSub !== 'all' && subAdminSelect) {
-                        subAdminSelect.value = userSub;
+            const hasSelectedSector = Boolean(sectorSelect.value);
+            if (!hasSelectedSector && u.sector && u.sector !== 'all') {
+                const secOpt = Array.from(sectorSelect.options).find(o => normalizeArUserKey(o.value) === normalizeArUserKey(u.sector));
+                if (secOpt) {
+                    sectorSelect.value = secOpt.value;
+                    updateGenAdmins(secOpt.value);
+                    if (u.generalAdmin && u.generalAdmin !== 'all' && genAdminSelect) {
+                        const genOpt = Array.from(genAdminSelect.options).find(o => normalizeArUserKey(o.value) === normalizeArUserKey(u.generalAdmin));
+                        if (genOpt) {
+                            genAdminSelect.value = genOpt.value;
+                            updateSubAdmins(secOpt.value, genOpt.value);
+                            const userSub = u.subAdmin || u.branch;
+                            if (userSub && userSub !== 'all' && subAdminSelect) {
+                                const subOpt = Array.from(subAdminSelect.options).find(o => normalizeArUserKey(o.value) === normalizeArUserKey(userSub));
+                                if (subOpt)
+                                    subAdminSelect.value = subOpt.value;
+                            }
+                        }
                     }
                 }
             }
