@@ -5709,8 +5709,37 @@ const populateSelect = (selectElement: HTMLSelectElement | null, options: string
  */
 
 let loginUsersFetchSeq = 0;
+let loginUsersFetchAbortCtrl: AbortController | null = null;
 let syncedMeedcoLoginUsers: any[] = [];
-let lastMeedcoBranchesBySector: Record<string, any[]> = {};
+const MEEDCO_LOGIN_BRANCHES_CACHE_KEY = 'meedcoLoginBranchesCache_v1';
+const MEEDCO_LOGIN_SCOPE_USERS_CACHE_KEY = 'meedcoLoginScopeUsersCache_v1';
+const MEEDCO_LOGIN_SCOPE_TTL_MS = 10 * 60 * 1000;
+let lastMeedcoBranchesBySector: Record<string, any[]> = (() => {
+    try {
+        const raw = localStorage.getItem(MEEDCO_LOGIN_BRANCHES_CACHE_KEY);
+        return raw ? JSON.parse(raw) : {};
+    } catch (_) { return {}; }
+})();
+const meedcoScopeUsersClientCache = new Map<string, { ts: number; data: any[]; sectorId?: string; publicAdminIds?: any[]; subAdminIds?: any[] }>();
+try {
+    const rawCache = localStorage.getItem(MEEDCO_LOGIN_SCOPE_USERS_CACHE_KEY);
+    if (rawCache) {
+        const parsed = JSON.parse(rawCache);
+        if (parsed && typeof parsed === 'object') {
+            Object.entries(parsed).forEach(([k, v]: [string, any]) => {
+                if (v && Array.isArray(v.data)) meedcoScopeUsersClientCache.set(k, v);
+            });
+        }
+    }
+} catch (_) {}
+const persistMeedcoScopeCache = () => {
+    try {
+        const obj: Record<string, any> = {};
+        const entries = Array.from(meedcoScopeUsersClientCache.entries()).slice(-30);
+        entries.forEach(([k, v]) => { obj[k] = v; });
+        localStorage.setItem(MEEDCO_LOGIN_SCOPE_USERS_CACHE_KEY, JSON.stringify(obj));
+    } catch (_) {}
+};
 
 const normalizeArUserKey = (s: string) => String(s || '')
     .replace(/[أإآ]/g, 'ا')
@@ -5842,15 +5871,29 @@ const populateUserDropdown = () => {
             </button>`;
         }).join('');
         menuEl.style.display = 'block';
+    };
 
-        menuEl.querySelectorAll<HTMLButtonElement>('.login-user-pick-item').forEach(btn => {
-            btn.addEventListener('mousedown', (ev) => {
-                ev.preventDefault();
-                const val = btn.getAttribute('data-user-val') || '';
-                const lbl = btn.getAttribute('data-user-label') || val;
-                selectLoginUserOption(val, lbl, true);
-            });
+    if (menuEl && !(menuEl as any).__loginMenuDelegated) {
+        (menuEl as any).__loginMenuDelegated = true;
+        menuEl.addEventListener('mousedown', (ev) => {
+            const btn = (ev.target as HTMLElement | null)?.closest('.login-user-pick-item') as HTMLButtonElement | null;
+            if (!btn) return;
+            ev.preventDefault();
+            const val = btn.getAttribute('data-user-val') || '';
+            const lbl = btn.getAttribute('data-user-label') || val;
+            selectLoginUserOption(val, lbl, true);
         });
+    }
+
+    const updateLoginMenuHighlightOnly = (items: HTMLButtonElement[]) => {
+        items.forEach((btn, idx) => {
+            const val = btn.getAttribute('data-user-val') || '';
+            const isSelected = usernameSelect.value === val;
+            const isHi = idx === activeHighlightIdx;
+            btn.style.background = isHi ? 'rgba(59,130,246,0.32)' : (isSelected ? 'rgba(16,185,129,0.2)' : 'transparent');
+            btn.style.fontWeight = (isSelected || isHi) ? '800' : '600';
+        });
+        items[activeHighlightIdx]?.scrollIntoView({ block: 'nearest' });
     };
 
     if (searchInput && !(searchInput as any).__loginPickerBound) {
@@ -5895,15 +5938,13 @@ const populateUserDropdown = () => {
                 }
                 if (items.length > 0) {
                     activeHighlightIdx = (activeHighlightIdx + 1) % items.length;
-                    syncLoginUserPickerUI(true, Boolean(searchInput.value.trim()));
-                    document.querySelector<HTMLElement>(`#login-username-menu .login-user-pick-item[data-idx="${activeHighlightIdx}"]`)?.scrollIntoView({ block: 'nearest' });
+                    updateLoginMenuHighlightOnly(items);
                 }
             } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
                 if (items.length > 0) {
                     activeHighlightIdx = (activeHighlightIdx - 1 + items.length) % items.length;
-                    syncLoginUserPickerUI(true, Boolean(searchInput.value.trim()));
-                    document.querySelector<HTMLElement>(`#login-username-menu .login-user-pick-item[data-idx="${activeHighlightIdx}"]`)?.scrollIntoView({ block: 'nearest' });
+                    updateLoginMenuHighlightOnly(items);
                 }
             } else if (e.key === 'Enter') {
                 const targetItem = items[activeHighlightIdx] || items[0];
@@ -6059,23 +6100,67 @@ const populateUserDropdown = () => {
         syncLoginUserPickerUI(false, false);
     };
 
+    const mapScopeUsersToOptions = (list: any[], sec: string, gen?: string, sub?: string, meta?: any) =>
+        (list || []).map((u: any) => ({
+            id: u.id || u.name,
+            username: u.name,
+            fullName: u.name,
+            role: 'user',
+            roles: ['user'],
+            sector: sec,
+            generalAdmin: gen || 'all',
+            subAdmin: sub || 'all',
+            branch: sub || 'all',
+            scopeSec: sec,
+            scopeGen: gen || '',
+            scopeSub: sub || '',
+            isMeedcoSynced: true,
+            meedcoSectorId: meta?.sectorId || '',
+            meedcoPublicAdminId: Array.isArray(meta?.publicAdminIds) ? (meta.publicAdminIds[0] || '') : '',
+            meedcoSubAdminId: Array.isArray(meta?.subAdminIds) ? (meta.subAdminIds[0] || '') : ''
+        }));
+
     const fetchMeedcoUsersForLoginScope = async (sec?: string, gen?: string, sub?: string, branchesOnly: boolean = false) => {
         const mySeq = ++loginUsersFetchSeq;
+        if (loginUsersFetchAbortCtrl) {
+            try { loginUsersFetchAbortCtrl.abort(); } catch (_) {}
+            loginUsersFetchAbortCtrl = null;
+        }
         syncedMeedcoLoginUsers = [];
         if (!sec || sec === 'all' || sec === 'الكل') {
             return;
         }
+
+        const scopeCacheKey = `${normalizeArUserKey(sec)}__${normalizeArUserKey(gen || '')}__${normalizeArUserKey(sub || '')}`;
+        const cachedEntry = (!branchesOnly && sub) ? meedcoScopeUsersClientCache.get(scopeCacheKey) : null;
+        if (cachedEntry && Array.isArray(cachedEntry.data)) {
+            syncedMeedcoLoginUsers = mapScopeUsersToOptions(cachedEntry.data, sec, gen, sub, cachedEntry);
+            updateUsersDropdown(sectorSelect.value, genAdminSelect?.value, subAdminSelect?.value);
+            if ((Date.now() - (cachedEntry.ts || 0)) < MEEDCO_LOGIN_SCOPE_TTL_MS) {
+                return;
+            }
+        } else if (!branchesOnly && sub && searchInput && usernameSelect.options.length <= 1) {
+            searchInput.placeholder = 'جاري جلب مستخدمي الفرع...';
+        }
+
+        const ctrl = new AbortController();
+        loginUsersFetchAbortCtrl = ctrl;
+        const timeoutMs = branchesOnly ? 2200 : 4200;
+        const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, timeoutMs);
         try {
             const qs = new URLSearchParams();
             qs.set('sectorName', sec);
             if (gen && gen !== 'all') qs.set('generalAdmin', gen);
             if (sub && sub !== 'all') qs.set('subAdminName', sub);
             if (branchesOnly || !sub) qs.set('branchesOnly', 'true');
-            const res = await fetch(`http://127.0.0.1:5002/api/meedco/users-by-scope?${qs.toString()}`).then(r => r.json()).catch(() => null);
+            const res = await fetch(`http://127.0.0.1:5002/api/meedco/users-by-scope?${qs.toString()}`, { signal: ctrl.signal })
+                .then(r => r.json())
+                .catch(() => null);
             if (mySeq !== loginUsersFetchSeq) return;
             if (res && res.success) {
                 if (Array.isArray(res.branchesInSector) && res.branchesInSector.length > 0) {
                     lastMeedcoBranchesBySector[sec] = res.branchesInSector;
+                    try { localStorage.setItem(MEEDCO_LOGIN_BRANCHES_CACHE_KEY, JSON.stringify(lastMeedcoBranchesBySector)); } catch (_) {}
                     if (subAdminSelect && gen && gen !== 'all' && (!gen || gen === 'all' || gen.includes('هندسات'))) {
                         const prevSub = subAdminSelect.value;
                         const existingVals = new Set(Array.from(subAdminSelect.options).map(o => normalizeArUserKey(o.value)));
@@ -6097,27 +6182,27 @@ const populateUserDropdown = () => {
                     return;
                 }
                 const list = Array.isArray(res.data) ? res.data : [];
-                syncedMeedcoLoginUsers = list.map((u: any) => ({
-                    id: u.id || u.name,
-                    username: u.name,
-                    fullName: u.name,
-                    role: 'user',
-                    roles: ['user'],
-                    sector: sec,
-                    generalAdmin: gen || 'all',
-                    subAdmin: sub || 'all',
-                    branch: sub || 'all',
-                    scopeSec: sec,
-                    scopeGen: gen || '',
-                    scopeSub: sub || '',
-                    isMeedcoSynced: true,
-                    meedcoSectorId: res.sectorId || '',
-                    meedcoPublicAdminId: Array.isArray(res.publicAdminIds) ? (res.publicAdminIds[0] || '') : '',
-                    meedcoSubAdminId: Array.isArray(res.subAdminIds) ? (res.subAdminIds[0] || '') : ''
-                }));
+                if (list.length > 0 || !cachedEntry) {
+                    meedcoScopeUsersClientCache.set(scopeCacheKey, {
+                        ts: Date.now(),
+                        data: list,
+                        sectorId: res.sectorId || '',
+                        publicAdminIds: res.publicAdminIds || [],
+                        subAdminIds: res.subAdminIds || []
+                    });
+                    persistMeedcoScopeCache();
+                }
+                syncedMeedcoLoginUsers = mapScopeUsersToOptions(list, sec, gen, sub, res);
                 updateUsersDropdown(sectorSelect.value, genAdminSelect?.value, subAdminSelect?.value);
             }
-        } catch (_) {}
+        } catch (_) {
+        } finally {
+            clearTimeout(timer);
+            if (loginUsersFetchAbortCtrl === ctrl) loginUsersFetchAbortCtrl = null;
+            if (mySeq === loginUsersFetchSeq && searchInput && searchInput.placeholder === 'جاري جلب مستخدمي الفرع...') {
+                syncLoginUserPickerUI(false, false);
+            }
+        }
     };
 
     // دالة تحديث الفروع التابعة للإدارة العامة
@@ -8264,8 +8349,11 @@ const syncRecordedMeedcoUsersFromServer = async (opts?: { refreshUI?: boolean; f
     if (!opts?.force && (now - _lastMeedcoLoggedSyncAt) < 3000) return false;
 
     const run = async (): Promise<boolean> => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 2500);
         try {
-            const res = await fetch('http://127.0.0.1:5002/api/meedco/logged-in-users').then(r => r.json()).catch(() => null);
+            const res = await fetch('http://127.0.0.1:5002/api/meedco/logged-in-users', { signal: ctrl.signal }).then(r => r.json()).catch(() => null);
+            clearTimeout(timer);
             _lastMeedcoLoggedSyncAt = Date.now();
             if (!res || !res.success || !Array.isArray(res.data)) return false;
 
@@ -8398,8 +8486,10 @@ const syncRecordedMeedcoUsersFromServer = async (opts?: { refreshUI?: boolean; f
             }
             return changed;
         } catch (_) {
+            clearTimeout(timer);
             return false;
         } finally {
+            clearTimeout(timer);
             _meedcoLoggedSyncInFlight = null;
         }
     };
@@ -34485,6 +34575,19 @@ const handlePrintJudicialControlDetails = () => {
         const nonAdminUsers = users.filter((u: any) => !isSystemAdmin(u));
         const meedcoUsers = getMeedcoLoggedInAppUsers();
         const sections = buildUnifiedPermSections();
+        const sectionById = new Map<string, ResolvedPermSection>();
+        const subgroupById = new Map<string, { sec: ResolvedPermSection; sub: ResolvedPermSubgroup }>();
+        const itemBySig = new Map<string, ResolvedPermRow>();
+        sections.forEach(sec => {
+            sectionById.set(sec.id, sec);
+            sec.subgroups.forEach(sub => {
+                subgroupById.set(`${sec.id}::${sub.id}`, { sec, sub });
+            });
+            sec.items.forEach(it => {
+                itemBySig.set(`${it.cat}:${it.key}`, it);
+            });
+        });
+        const allItems = Array.from(itemBySig.values());
         const newKeySet = new Set(NEW_CARD_AND_BUTTON_KEYS.map(x => `${x.cat}:${x.key}`));
 
         const activePool = permTargetMode === 'meedco_users' ? meedcoUsers : users;
@@ -34883,6 +34986,61 @@ const handlePrintJudicialControlDetails = () => {
                         ${activeUserCustomHtml}
                     `));
 
+        const renderSectionSubgroupsHtml = (sec: ResolvedPermSection): string => {
+            return sec.subgroups.map(sub => {
+                const subOpen = !collapsedRoleSubgroups.has(sub.id) || Boolean(permRoleUnifiedQuery.trim());
+                return `
+                    <details class="perm-subgroup-card" data-sub-id="${sub.id}" data-cat="${sub.cat}" ${subOpen ? 'open' : ''}>
+                        <summary>
+                            <div class="perm-sec-title-wrap">
+                                <span class="perm-sec-chevron">◀</span>
+                                <span>${sub.icon}</span>
+                                <span>${sub.title}</span>
+                                <span class="perm-cnt-pill">${sub.items.length}</span>
+                            </div>
+                            <div class="perm-row-actions" onclick="event.stopPropagation()">
+                                <span class="perm-status-pill perm-sub-status-pill" data-sec-id="${sec.id}" data-sub-id="${sub.id}">-</span>
+                                <input type="checkbox" class="perm-master-cb perm-master-sub-cb"
+                                    data-sec-id="${sec.id}" data-sub-id="${sub.id}"
+                                    title="تحديد/إلغاء «${sub.title}» بالكامل" ${isTargetReadonly ? 'disabled' : ''}>
+                            </div>
+                        </summary>
+                        <div>
+                            ${sub.items.map(it => {
+                                const st = getItemTargetState(it);
+                                const isNew = newKeySet.has(`${it.cat}:${it.key}`);
+                                const newTag = isNew ? '<span style="font-size:0.7rem;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:10px;font-weight:700;">جديد</span>' : '';
+                                return `
+                                    <div class="perm-item-row perm-unified-row" data-cat="${it.cat}" data-key="${it.key}" data-search="${(sec.title + ' ' + sub.title + ' ' + it.name + ' ' + it.key).toLowerCase()}">
+                                        <div class="perm-item-label">
+                                            ${permTypeBadgeHtml(it.cat)}
+                                            <span>${it.name}</span>
+                                            ${newTag}
+                                        </div>
+                                        <div class="perm-row-actions">
+                                            <span class="perm-status-pill perm-item-status-pill ${st.statusClass}" data-cat="${it.cat}" data-key="${it.key}">${st.statusText}</span>
+                                            <label class="switch">
+                                                <input type="checkbox" class="cb-unified-item-perm"
+                                                    data-cat="${it.cat}" data-key="${it.key}"
+                                                    ${st.checked ? 'checked' : ''}
+                                                    ${isTargetReadonly ? 'disabled' : ''}>
+                                                <span class="slider round"></span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </details>
+                `;
+            }).join('');
+        };
+
+        const shouldAutoOpenOnInit = Boolean(
+            permRoleUnifiedQuery.trim()
+            || (permShowCustomOnly && (permTargetMode === 'user' || permTargetMode === 'meedco_users') && activeUser && !isTargetUserAdmin)
+        );
+
         container.innerHTML = `
             <div class="perm-scope-panel">
                 <div class="perm-scope-tabs" id="perm-scope-tabs">
@@ -34921,7 +35079,7 @@ const handlePrintJudicialControlDetails = () => {
 
             <div id="perm-unified-sections-list">
                 ${sections.map(sec => {
-                    const isOpen = openRolePermSections.has(sec.id) || Boolean(permRoleUnifiedQuery.trim());
+                    const isOpen = openRolePermSections.has(sec.id) || shouldAutoOpenOnInit;
                     return `
                         <details class="perm-section-card" data-sec-id="${sec.id}" ${isOpen ? 'open' : ''}>
                             <summary>
@@ -34937,55 +35095,7 @@ const handlePrintJudicialControlDetails = () => {
                                         title="تحديد/إلغاء كل قسم «${sec.title}»" ${isTargetReadonly ? 'disabled' : ''}>
                                 </div>
                             </summary>
-                            <div class="perm-subgroups-wrap">
-                                ${sec.subgroups.map(sub => {
-                                    const subOpen = !collapsedRoleSubgroups.has(sub.id) || Boolean(permRoleUnifiedQuery.trim());
-                                    return `
-                                        <details class="perm-subgroup-card" data-sub-id="${sub.id}" data-cat="${sub.cat}" ${subOpen ? 'open' : ''}>
-                                            <summary>
-                                                <div class="perm-sec-title-wrap">
-                                                    <span class="perm-sec-chevron">◀</span>
-                                                    <span>${sub.icon}</span>
-                                                    <span>${sub.title}</span>
-                                                    <span class="perm-cnt-pill">${sub.items.length}</span>
-                                                </div>
-                                                <div class="perm-row-actions" onclick="event.stopPropagation()">
-                                                    <span class="perm-status-pill perm-sub-status-pill" data-sec-id="${sec.id}" data-sub-id="${sub.id}">-</span>
-                                                    <input type="checkbox" class="perm-master-cb perm-master-sub-cb"
-                                                        data-sec-id="${sec.id}" data-sub-id="${sub.id}"
-                                                        title="تحديد/إلغاء «${sub.title}» بالكامل" ${isTargetReadonly ? 'disabled' : ''}>
-                                                </div>
-                                            </summary>
-                                            <div>
-                                                ${sub.items.map(it => {
-                                                    const st = getItemTargetState(it);
-                                                    const isNew = newKeySet.has(`${it.cat}:${it.key}`);
-                                                    const newTag = isNew ? '<span style="font-size:0.7rem;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:10px;font-weight:700;">جديد</span>' : '';
-                                                    return `
-                                                        <div class="perm-item-row perm-unified-row" data-cat="${it.cat}" data-key="${it.key}" data-search="${(sec.title + ' ' + sub.title + ' ' + it.name + ' ' + it.key).toLowerCase()}">
-                                                            <div class="perm-item-label">
-                                                                ${permTypeBadgeHtml(it.cat)}
-                                                                <span>${it.name}</span>
-                                                                ${newTag}
-                                                            </div>
-                                                            <div class="perm-row-actions">
-                                                                <span class="perm-status-pill perm-item-status-pill ${st.statusClass}" data-cat="${it.cat}" data-key="${it.key}">${st.statusText}</span>
-                                                                <label class="switch">
-                                                                    <input type="checkbox" class="cb-unified-item-perm"
-                                                                        data-cat="${it.cat}" data-key="${it.key}"
-                                                                        ${st.checked ? 'checked' : ''}
-                                                                        ${isTargetReadonly ? 'disabled' : ''}>
-                                                                    <span class="slider round"></span>
-                                                                </label>
-                                                            </div>
-                                                        </div>
-                                                    `;
-                                                }).join('')}
-                                            </div>
-                                        </details>
-                                    `;
-                                }).join('')}
-                            </div>
+                            <div class="perm-subgroups-wrap" data-hydrated="${isOpen ? '1' : '0'}">${isOpen ? renderSectionSubgroupsHtml(sec) : ''}</div>
                         </details>
                     `;
                 }).join('')}
@@ -34994,62 +35104,140 @@ const handlePrintJudicialControlDetails = () => {
 
         const listEl = document.getElementById('perm-unified-sections-list');
 
-        const refreshUnifiedStatesInPlace = () => {
-            const freshSections = buildUnifiedPermSections();
-            const allItems = freshSections.flatMap(s => s.items);
-            const totalAll = allItems.length;
-            const summaryBar = document.getElementById('perm-role-summary-bar');
-            if (summaryBar) {
-                summaryBar.innerHTML = roles.map(role => {
-                    const cnt = role.key === 'admin'
-                        ? totalAll
-                        : allItems.filter(it => it.roles.includes(role.key)).length;
-                    return `<span class="perm-role-pill">${role.key === 'admin' ? '👑 ' : ''}${role.name} <span class="perm-role-count">${cnt}/${totalAll}</span></span>`;
-                }).join('');
+        const syncItemRolesFromSettings = () => {
+            allItems.forEach(it => {
+                const entry = (state.settings[it.cat] as any)?.[it.key];
+                it.roles = Array.isArray(entry?.roles) ? entry.roles : [];
+            });
+        };
+
+        const filterSectionDom = (det: HTMLDetailsElement, q: string, filterCustomOnly: boolean): number => {
+            const secId = det.dataset.secId || '';
+            const sec = sectionById.get(secId);
+            if (!sec) return 0;
+            let secVisible = 0;
+            det.querySelectorAll<HTMLDetailsElement>('.perm-subgroup-card').forEach(subDet => {
+                const subCat = subDet.dataset.cat as PermissionCategory;
+                const typeMatchesSub = permRoleTypeFilter === 'all' || permRoleTypeFilter === subCat;
+                let subVisible = 0;
+                subDet.querySelectorAll<HTMLElement>('.perm-unified-row').forEach(row => {
+                    const cat = row.dataset.cat as PermissionCategory;
+                    const key = row.dataset.key || '';
+                    let customMatches = true;
+                    if (filterCustomOnly && activeUser) {
+                        const fields = USER_PERM_FIELDS[cat];
+                        const isAllow = Array.isArray(activeUser[fields.allow]) && activeUser[fields.allow].includes(key);
+                        const isDeny = Array.isArray(activeUser[fields.deny]) && activeUser[fields.deny].includes(key);
+                        customMatches = isAllow || isDeny;
+                    }
+                    const match = typeMatchesSub && customMatches && (!q || (row.dataset.search || '').includes(q));
+                    row.style.display = match ? '' : 'none';
+                    if (match) subVisible++;
+                });
+                subDet.style.display = subVisible > 0 ? '' : 'none';
+                if ((q || filterCustomOnly) && subVisible > 0) subDet.open = true;
+                secVisible += subVisible;
+            });
+            det.style.display = secVisible > 0 ? '' : 'none';
+            if ((q || filterCustomOnly) && secVisible > 0) det.open = true;
+            else if (!q && !filterCustomOnly) det.open = openRolePermSections.has(secId);
+            return secVisible;
+        };
+
+        const refreshSectionStates = (det: HTMLDetailsElement, opts?: { skipItems?: boolean }) => {
+            const secId = det.dataset.secId || '';
+            const sec = sectionById.get(secId);
+            if (!sec) return;
+            const secCb = det.querySelector<HTMLInputElement>(':scope > summary input.perm-master-sec-cb');
+            const secPill = det.querySelector<HTMLElement>(':scope > summary .perm-sec-status-pill');
+            if (secCb || secPill) {
+                const st = computeGroupState(sec.items);
+                if (secCb) {
+                    secCb.checked = isTargetReadonly && (isTargetUserAdmin || isRoleLockedAdmin) ? true : st.checked;
+                    secCb.indeterminate = isTargetReadonly ? false : st.indeterminate;
+                }
+                if (secPill) {
+                    secPill.textContent = `${st.granted}/${st.total} عنصر`;
+                    secPill.className = `perm-status-pill perm-sec-status-pill ${st.checked ? 'perm-status-all' : (st.indeterminate ? 'perm-status-part' : 'perm-status-none')}`;
+                }
             }
 
-            listEl?.querySelectorAll<HTMLInputElement>('input.cb-unified-item-perm').forEach(cb => {
-                const cat = cb.dataset.cat as PermissionCategory;
-                const key = cb.dataset.key || '';
-                const it = allItems.find(x => x.cat === cat && x.key === key);
-                if (!it) return;
-                const st = getItemTargetState(it);
-                cb.checked = st.checked;
-                cb.indeterminate = st.indeterminate;
-                const row = cb.closest('.perm-item-row');
-                const pill = row?.querySelector<HTMLElement>('.perm-item-status-pill');
-                if (pill) {
-                    pill.textContent = st.statusText;
-                    pill.className = `perm-status-pill perm-item-status-pill ${st.statusClass}`;
-                }
-            });
+            const wrap = det.querySelector<HTMLElement>(':scope > .perm-subgroups-wrap');
+            if (!wrap || wrap.dataset.hydrated !== '1') return;
 
-            listEl?.querySelectorAll<HTMLInputElement>('input.perm-master-sec-cb').forEach(cb => {
-                const sec = freshSections.find(s => s.id === cb.dataset.secId);
-                if (!sec) return;
-                const st = computeGroupState(sec.items);
-                cb.checked = isTargetReadonly && (isTargetUserAdmin || isRoleLockedAdmin) ? true : st.checked;
-                cb.indeterminate = isTargetReadonly ? false : st.indeterminate;
-                const pill = cb.closest('.perm-row-actions')?.querySelector<HTMLElement>('.perm-sec-status-pill');
-                if (pill) {
-                    pill.textContent = `${st.granted}/${st.total} عنصر`;
-                    pill.className = `perm-status-pill ${st.checked ? 'perm-status-all' : (st.indeterminate ? 'perm-status-part' : 'perm-status-none')}`;
-                }
-            });
+            if (!opts?.skipItems) {
+                wrap.querySelectorAll<HTMLInputElement>('input.cb-unified-item-perm').forEach(cb => {
+                    const cat = cb.dataset.cat as PermissionCategory;
+                    const key = cb.dataset.key || '';
+                    const it = itemBySig.get(`${cat}:${key}`);
+                    if (!it) return;
+                    const st = getItemTargetState(it);
+                    cb.checked = st.checked;
+                    cb.indeterminate = st.indeterminate;
+                    const row = cb.closest('.perm-item-row');
+                    const pill = row?.querySelector<HTMLElement>('.perm-item-status-pill');
+                    if (pill) {
+                        pill.textContent = st.statusText;
+                        pill.className = `perm-status-pill perm-item-status-pill ${st.statusClass}`;
+                    }
+                });
+            }
 
-            listEl?.querySelectorAll<HTMLInputElement>('input.perm-master-sub-cb').forEach(cb => {
-                const sec = freshSections.find(s => s.id === cb.dataset.secId);
-                const sub = sec?.subgroups.find(g => g.id === cb.dataset.subId);
-                if (!sub) return;
-                const st = computeGroupState(sub.items);
+            wrap.querySelectorAll<HTMLInputElement>('input.perm-master-sub-cb').forEach(cb => {
+                const pair = subgroupById.get(`${secId}::${cb.dataset.subId || ''}`);
+                if (!pair) return;
+                const st = computeGroupState(pair.sub.items);
                 cb.checked = isTargetReadonly && (isTargetUserAdmin || isRoleLockedAdmin) ? true : st.checked;
                 cb.indeterminate = isTargetReadonly ? false : st.indeterminate;
                 const pill = cb.closest('.perm-row-actions')?.querySelector<HTMLElement>('.perm-sub-status-pill');
                 if (pill) {
                     pill.textContent = `${st.granted}/${st.total}`;
-                    pill.className = `perm-status-pill ${st.checked ? 'perm-status-all' : (st.indeterminate ? 'perm-status-part' : 'perm-status-none')}`;
+                    pill.className = `perm-status-pill perm-sub-status-pill ${st.checked ? 'perm-status-all' : (st.indeterminate ? 'perm-status-part' : 'perm-status-none')}`;
                 }
             });
+        };
+
+        const hydrateSectionElement = (det: HTMLDetailsElement, syncStatesAfter = true) => {
+            const wrap = det.querySelector<HTMLElement>(':scope > .perm-subgroups-wrap');
+            if (!wrap || wrap.dataset.hydrated === '1') return;
+            const sec = sectionById.get(det.dataset.secId || '');
+            if (!sec) return;
+            wrap.dataset.hydrated = '1';
+            wrap.innerHTML = renderSectionSubgroupsHtml(sec);
+            const q = permRoleUnifiedQuery.trim().toLowerCase();
+            const filterCustomOnly = Boolean(permShowCustomOnly && (permTargetMode === 'user' || permTargetMode === 'meedco_users') && activeUser && !isTargetUserAdmin);
+            if (q || filterCustomOnly || permRoleTypeFilter !== 'all') {
+                filterSectionDom(det, q, filterCustomOnly);
+            }
+            if (syncStatesAfter) {
+                refreshSectionStates(det, { skipItems: true });
+            }
+        };
+
+        const refreshUnifiedStatesInPlace = (opts?: { skipItems?: boolean; onlySecId?: string }) => {
+            if (!opts?.skipItems) syncItemRolesFromSettings();
+            const totalAll = allItems.length;
+
+            const summaryBar = document.getElementById('perm-role-summary-bar');
+            if (summaryBar) {
+                const countsByRole = new Map<string, number>();
+                allItems.forEach(it => {
+                    it.roles.forEach(rk => countsByRole.set(rk, (countsByRole.get(rk) || 0) + 1));
+                });
+                summaryBar.innerHTML = roles.map(role => {
+                    const cnt = role.key === 'admin' ? totalAll : (countsByRole.get(role.key) || 0);
+                    return `<span class="perm-role-pill">${role.key === 'admin' ? '👑 ' : ''}${role.name} <span class="perm-role-count">${cnt}/${totalAll}</span></span>`;
+                }).join('');
+            }
+
+            if (opts?.onlySecId) {
+                const det = listEl?.querySelector<HTMLDetailsElement>(`.perm-section-card[data-sec-id="${opts.onlySecId}"]`);
+                if (det) refreshSectionStates(det, { skipItems: opts?.skipItems });
+            } else {
+                listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
+                    refreshSectionStates(det, { skipItems: opts?.skipItems });
+                });
+            }
 
             if (activeUser && (permTargetMode === 'user' || permTargetMode === 'meedco_users')) {
                 const newCnt = countUserCustomOverrides(activeUser);
@@ -35067,41 +35255,55 @@ const handlePrintJudicialControlDetails = () => {
             }
         };
 
-        const applySearchAndTypeFilter = () => {
+        const applySearchAndTypeFilter = (isInitial = false) => {
             const q = permRoleUnifiedQuery.trim().toLowerCase();
             const filterCustomOnly = Boolean(permShowCustomOnly && (permTargetMode === 'user' || permTargetMode === 'meedco_users') && activeUser && !isTargetUserAdmin);
+
             listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
-                let secVisible = 0;
-                det.querySelectorAll<HTMLDetailsElement>('.perm-subgroup-card').forEach(subDet => {
-                    const subCat = subDet.dataset.cat as PermissionCategory;
-                    const typeMatchesSub = permRoleTypeFilter === 'all' || permRoleTypeFilter === subCat;
-                    let subVisible = 0;
-                    subDet.querySelectorAll<HTMLElement>('.perm-unified-row').forEach(row => {
-                        const cat = row.dataset.cat as PermissionCategory;
-                        const key = row.dataset.key || '';
-                        let customMatches = true;
-                        if (filterCustomOnly && activeUser) {
-                            const fields = USER_PERM_FIELDS[cat];
-                            const isAllow = Array.isArray(activeUser[fields.allow]) && activeUser[fields.allow].includes(key);
-                            const isDeny = Array.isArray(activeUser[fields.deny]) && activeUser[fields.deny].includes(key);
-                            customMatches = isAllow || isDeny;
-                        }
-                        const match = typeMatchesSub && customMatches && (!q || (row.dataset.search || '').includes(q));
-                        row.style.display = match ? '' : 'none';
-                        if (match) subVisible++;
-                    });
-                    subDet.style.display = subVisible > 0 ? '' : 'none';
-                    if ((q || filterCustomOnly) && subVisible > 0) subDet.open = true;
-                    secVisible += subVisible;
+                const secId = det.dataset.secId || '';
+                const sec = sectionById.get(secId);
+                if (!sec) return;
+                const wrap = det.querySelector<HTMLElement>(':scope > .perm-subgroups-wrap');
+
+                if (!q && !filterCustomOnly) {
+                    const secVisibleByType = permRoleTypeFilter === 'all' || sec.items.some(it => it.cat === permRoleTypeFilter);
+                    det.style.display = secVisibleByType ? '' : 'none';
+                    det.open = openRolePermSections.has(secId);
+                    if (det.open && wrap && wrap.dataset.hydrated !== '1') {
+                        hydrateSectionElement(det, false);
+                    } else if (wrap && wrap.dataset.hydrated === '1' && secVisibleByType) {
+                        filterSectionDom(det, '', false);
+                    }
+                    return;
+                }
+
+                // فحص سريع بالذاكرة قبل فك طي أو بناء عناصر القسم غير المطابقة للبحث
+                const hasMatchInSection = sec.items.some(it => {
+                    if (permRoleTypeFilter !== 'all' && it.cat !== permRoleTypeFilter) return false;
+                    if (filterCustomOnly && activeUser) {
+                        const fields = USER_PERM_FIELDS[it.cat];
+                        const isAllow = Array.isArray(activeUser[fields.allow]) && activeUser[fields.allow].includes(it.key);
+                        const isDeny = Array.isArray(activeUser[fields.deny]) && activeUser[fields.deny].includes(it.key);
+                        if (!isAllow && !isDeny) return false;
+                    }
+                    if (!q) return true;
+                    const secSubMatch = `${sec.title} ${it.name} ${it.key}`.toLowerCase().includes(q);
+                    if (secSubMatch) return true;
+                    return sec.subgroups.some(sg => sg.items.includes(it) && sg.title.toLowerCase().includes(q));
                 });
-                det.style.display = secVisible > 0 ? '' : 'none';
-                if ((q || filterCustomOnly) && secVisible > 0) det.open = true;
-                else if (!q && !filterCustomOnly) det.open = openRolePermSections.has(det.dataset.secId || '');
+
+                if (!hasMatchInSection) {
+                    det.style.display = 'none';
+                    return;
+                }
+
+                hydrateSectionElement(det, false);
+                filterSectionDom(det, q, filterCustomOnly);
             });
-            refreshUnifiedStatesInPlace();
+            refreshUnifiedStatesInPlace({ skipItems: isInitial });
         };
 
-        applySearchAndTypeFilter();
+        applySearchAndTypeFilter(true);
 
         // Scope Tab Switching
         document.querySelectorAll<HTMLButtonElement>('#perm-scope-tabs .perm-scope-tab').forEach(tab => {
@@ -35375,11 +35577,15 @@ const handlePrintJudicialControlDetails = () => {
         });
 
         const searchEl = document.getElementById('perm-role-unified-search') as HTMLInputElement | null;
+        let searchDebounceTimer: any = null;
         if (searchEl) {
             searchEl.addEventListener('input', (e) => {
                 e.stopPropagation();
                 permRoleUnifiedQuery = searchEl.value || '';
-                applySearchAndTypeFilter();
+                clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = setTimeout(() => {
+                    applySearchAndTypeFilter();
+                }, 45);
             });
         }
 
@@ -35392,41 +35598,46 @@ const handlePrintJudicialControlDetails = () => {
         });
 
         let isBulkToggle = false;
-        listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
-            det.addEventListener('toggle', () => {
-                const sid = det.dataset.secId || '';
+        listEl?.addEventListener('toggle', (ev) => {
+            const target = ev.target as HTMLDetailsElement | null;
+            if (!target) return;
+            if (target.classList.contains('perm-section-card')) {
+                const sid = target.dataset.secId || '';
+                if (target.open) {
+                    hydrateSectionElement(target, true);
+                }
                 if (!sid || permRoleUnifiedQuery.trim() || isBulkToggle) return;
-                if (det.open) {
+                if (target.open) {
                     openRolePermSections.clear();
                     openRolePermSections.add(sid);
                     isBulkToggle = true;
                     listEl.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(other => {
-                        if (other !== det && other.open) other.open = false;
+                        if (other !== target && other.open) other.open = false;
                     });
                     isBulkToggle = false;
                 } else {
                     openRolePermSections.delete(sid);
                 }
-            });
-        });
-
-        listEl?.querySelectorAll<HTMLDetailsElement>('.perm-subgroup-card').forEach(subDet => {
-            subDet.addEventListener('toggle', () => {
-                const subId = subDet.dataset.subId || '';
+                return;
+            }
+            if (target.classList.contains('perm-subgroup-card')) {
+                const subId = target.dataset.subId || '';
                 if (!subId || permRoleUnifiedQuery.trim() || isBulkToggle) return;
-                if (subDet.open) collapsedRoleSubgroups.delete(subId);
+                if (target.open) collapsedRoleSubgroups.delete(subId);
                 else collapsedRoleSubgroups.add(subId);
-            });
-        });
+            }
+        }, true);
 
         document.getElementById('btn-perm-expand-all')?.addEventListener('click', () => {
             isBulkToggle = true;
             collapsedRoleSubgroups.clear();
             listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
+                hydrateSectionElement(det, false);
                 det.open = true;
                 if (det.dataset.secId) openRolePermSections.add(det.dataset.secId);
             });
             listEl?.querySelectorAll<HTMLDetailsElement>('.perm-subgroup-card').forEach(sd => { sd.open = true; });
+            refreshUnifiedStatesInPlace();
             setTimeout(() => { isBulkToggle = false; }, 0);
         });
 
@@ -35437,50 +35648,48 @@ const handlePrintJudicialControlDetails = () => {
             setTimeout(() => { isBulkToggle = false; }, 0);
         });
 
-        // Individual Item Switch
-        listEl?.querySelectorAll<HTMLInputElement>('input.cb-unified-item-perm').forEach(cb => {
-            cb.addEventListener('change', (ev) => {
+        // Single delegated handler for item, section, and subgroup toggles inside Permissions
+        listEl?.addEventListener('change', (ev) => {
+            const cb = ev.target as HTMLInputElement | null;
+            if (!cb || cb.tagName !== 'INPUT') return;
+
+            if (cb.classList.contains('cb-unified-item-perm')) {
                 ev.stopPropagation();
                 if (isTargetReadonly) return;
                 const cat = cb.dataset.cat as PermissionCategory;
                 const key = cb.dataset.key || '';
-                const sec = sections.find(s => s.items.some(it => it.cat === cat && it.key === key));
-                const it = sec?.items.find(x => x.cat === cat && x.key === key);
+                const it = itemBySig.get(`${cat}:${key}`);
                 if (!it) return;
+                const secDet = cb.closest<HTMLDetailsElement>('.perm-section-card');
                 applyItemsForCurrentTarget([it], cb.checked);
-                refreshUnifiedStatesInPlace();
+                refreshUnifiedStatesInPlace({ onlySecId: secDet?.dataset.secId });
                 showToast(`تم تحديث «${it.name}» وتطبيقها بنجاح.`);
-            });
-        });
+                return;
+            }
 
-        // Level 1 Section Master Checkbox
-        listEl?.querySelectorAll<HTMLInputElement>('input.perm-master-sec-cb').forEach(cb => {
-            cb.addEventListener('change', (ev) => {
+            if (cb.classList.contains('perm-master-sec-cb')) {
                 ev.stopPropagation();
                 if (isTargetReadonly) return;
-                const sec = sections.find(s => s.id === cb.dataset.secId);
+                const sec = sectionById.get(cb.dataset.secId || '');
                 if (!sec) return;
                 const targetItems = permRoleTypeFilter === 'all' ? sec.items : sec.items.filter(it => it.cat === permRoleTypeFilter);
                 applyItemsForCurrentTarget(targetItems, cb.checked);
                 openRolePermSections.add(sec.id);
-                refreshUnifiedStatesInPlace();
+                refreshUnifiedStatesInPlace({ onlySecId: sec.id });
                 showToast(`${cb.checked ? 'تم منح' : 'تم إغلاق'} صلاحيات قسم «${sec.title}» بنجاح.`);
-            });
-        });
+                return;
+            }
 
-        // Level 2 Subgroup Master Checkbox
-        listEl?.querySelectorAll<HTMLInputElement>('input.perm-master-sub-cb').forEach(cb => {
-            cb.addEventListener('change', (ev) => {
+            if (cb.classList.contains('perm-master-sub-cb')) {
                 ev.stopPropagation();
                 if (isTargetReadonly) return;
-                const sec = sections.find(s => s.id === cb.dataset.secId);
-                const sub = sec?.subgroups.find(g => g.id === cb.dataset.subId);
-                if (!sec || !sub) return;
-                applyItemsForCurrentTarget(sub.items, cb.checked);
-                openRolePermSections.add(sec.id);
-                refreshUnifiedStatesInPlace();
-                showToast(`${cb.checked ? 'تم منح' : 'تم إغلاق'} «${sub.title}» في قسم «${sec.title}» بنجاح.`);
-            });
+                const pair = subgroupById.get(`${cb.dataset.secId || ''}::${cb.dataset.subId || ''}`);
+                if (!pair) return;
+                applyItemsForCurrentTarget(pair.sub.items, cb.checked);
+                openRolePermSections.add(pair.sec.id);
+                refreshUnifiedStatesInPlace({ onlySecId: pair.sec.id });
+                showToast(`${cb.checked ? 'تم منح' : 'تم إغلاق'} «${pair.sub.title}» في قسم «${pair.sec.title}» بنجاح.`);
+            }
         });
 
         // Global / Role / User Bulk Target Buttons

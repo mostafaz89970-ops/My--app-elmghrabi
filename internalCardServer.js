@@ -194,33 +194,26 @@ async function getCentralSharedUserIdsForSector(sectorId, forceSync = false) {
     return sharedIds;
 }
 
-async function fetchMeedcoUsersForScope({ sectorIds = [], publicAdminIds = [], subAdminIds = [], forceSync = false, cacheToMain = false } = {}) {
+const _meedcoScopeRefreshInFlight = new Map();
+
+function _withSoftTimeout(promise, ms, fallbackVal) {
+    return new Promise((resolve) => {
+        let done = false;
+        const t = setTimeout(() => {
+            if (!done) { done = true; resolve(fallbackVal); }
+        }, ms);
+        Promise.resolve(promise).then((v) => {
+            if (!done) { done = true; clearTimeout(t); resolve(v); }
+        }).catch(() => {
+            if (!done) { done = true; clearTimeout(t); resolve(fallbackVal); }
+        });
+    });
+}
+
+async function _fetchMeedcoUsersForScopeLive({ sectorIds = [], publicAdminIds = [], subAdminIds = [], forceSync = false, cacheToMain = false, scopeKey, scopeCacheFile }) {
     const sIds = (sectorIds || []).filter(Boolean);
     const pIds = (publicAdminIds || []).filter(Boolean);
     const bIds = (subAdminIds || []).filter(Boolean);
-    const scopeKey = `${sIds.join(',') || 'all'}__${pIds.join(',') || 'all'}__${bIds.join(',') || 'all'}`;
-    const reportsCacheDir = path.join(__dirname, 'reports_cache');
-    if (!fs.existsSync(reportsCacheDir)) {
-        try { fs.mkdirSync(reportsCacheDir, { recursive: true }); } catch (_) {}
-    }
-    const scopeCacheFile = path.join(reportsCacheDir, `meedco_users_scope_v3_${Buffer.from(scopeKey).toString('base64url').slice(0, 64)}.json`);
-
-    if (!forceSync) {
-        const mem = _meedcoScopeUsersMem.get(scopeKey);
-        if (mem && (Date.now() - mem.ts) <= MEEDCO_USERS_SCOPE_TTL_MS) {
-            return { scopeKey, users: mem.users, fromCache: true };
-        }
-        if (fs.existsSync(scopeCacheFile)) {
-            try {
-                const disk = JSON.parse(fs.readFileSync(scopeCacheFile, 'utf8'));
-                if (disk && disk.cacheVersion === MEEDCO_USERS_CACHE_VERSION && Array.isArray(disk.users) && (Date.now() - (disk.ts || 0)) <= MEEDCO_USERS_SCOPE_TTL_MS) {
-                    _meedcoScopeUsersMem.set(scopeKey, { ts: disk.ts, users: disk.users });
-                    return { scopeKey, users: disk.users, fromCache: true };
-                }
-            } catch (_) {}
-        }
-    }
-
     const unifiedClient = require('./unifiedCardClient');
     const reportSync = require('./reportSyncService');
     const payload = {
@@ -237,15 +230,17 @@ async function fetchMeedcoUsersForScope({ sectorIds = [], publicAdminIds = [], s
 
     const isSpecificBranch = bIds.length > 0 && sIds.length > 0;
     const [liveUsers, centralIds, activeCashiers] = await Promise.all([
-        unifiedClient.apiMeedcoReportRequest('/Users/GetUsersListWithFilterDropDown', 'POST', payload, { timeoutMs: 12000 })
+        unifiedClient.apiMeedcoReportRequest('/Users/GetUsersListWithFilterDropDown', 'POST', payload, { timeoutMs: 5000 })
             .then(apiResp => {
                 const parsed = apiResp?.data;
                 return Array.isArray(parsed) ? parsed : (parsed?.data || []);
             })
             .catch(() => []),
-        isSpecificBranch ? getCentralSharedUserIdsForSector(sIds[0], forceSync).catch(() => new Set()) : Promise.resolve(new Set()),
+        isSpecificBranch
+            ? _withSoftTimeout(getCentralSharedUserIdsForSector(sIds[0], forceSync), 3500, new Set())
+            : Promise.resolve(new Set()),
         (sIds.length > 0 || pIds.length > 0 || bIds.length > 0)
-            ? reportSync.fetchActiveMeedcoCashiersForScope({ sectorIds: sIds, publicAdminIds: pIds, subAdminIds: bIds, daysBack: 5 }).catch(() => [])
+            ? _withSoftTimeout(reportSync.fetchActiveMeedcoCashiersForScope({ sectorIds: sIds, publicAdminIds: pIds, subAdminIds: bIds, daysBack: 5 }), 3500, [])
             : Promise.resolve([])
     ]);
 
@@ -320,6 +315,52 @@ async function fetchMeedcoUsersForScope({ sectorIds = [], publicAdminIds = [], s
     }
 
     return { scopeKey, users: [], fromCache: true };
+}
+
+async function fetchMeedcoUsersForScope({ sectorIds = [], publicAdminIds = [], subAdminIds = [], forceSync = false, cacheToMain = false } = {}) {
+    const sIds = (sectorIds || []).filter(Boolean);
+    const pIds = (publicAdminIds || []).filter(Boolean);
+    const bIds = (subAdminIds || []).filter(Boolean);
+    const scopeKey = `${sIds.join(',') || 'all'}__${pIds.join(',') || 'all'}__${bIds.join(',') || 'all'}`;
+    const reportsCacheDir = path.join(__dirname, 'reports_cache');
+    if (!fs.existsSync(reportsCacheDir)) {
+        try { fs.mkdirSync(reportsCacheDir, { recursive: true }); } catch (_) {}
+    }
+    const scopeCacheFile = path.join(reportsCacheDir, `meedco_users_scope_v3_${Buffer.from(scopeKey).toString('base64url').slice(0, 64)}.json`);
+
+    if (!forceSync) {
+        const mem = _meedcoScopeUsersMem.get(scopeKey);
+        if (mem && Array.isArray(mem.users) && mem.users.length > 0) {
+            if ((Date.now() - mem.ts) > MEEDCO_USERS_SCOPE_TTL_MS && !_meedcoScopeRefreshInFlight.has(scopeKey)) {
+                const bg = _fetchMeedcoUsersForScopeLive({ sectorIds: sIds, publicAdminIds: pIds, subAdminIds: bIds, forceSync: false, cacheToMain, scopeKey, scopeCacheFile })
+                    .finally(() => _meedcoScopeRefreshInFlight.delete(scopeKey));
+                _meedcoScopeRefreshInFlight.set(scopeKey, bg);
+            }
+            return { scopeKey, users: mem.users, fromCache: true };
+        }
+        if (fs.existsSync(scopeCacheFile)) {
+            try {
+                const disk = JSON.parse(fs.readFileSync(scopeCacheFile, 'utf8'));
+                if (disk && disk.cacheVersion === MEEDCO_USERS_CACHE_VERSION && Array.isArray(disk.users) && disk.users.length > 0) {
+                    _meedcoScopeUsersMem.set(scopeKey, { ts: disk.ts || 0, users: disk.users });
+                    if ((Date.now() - (disk.ts || 0)) > MEEDCO_USERS_SCOPE_TTL_MS && !_meedcoScopeRefreshInFlight.has(scopeKey)) {
+                        const bg = _fetchMeedcoUsersForScopeLive({ sectorIds: sIds, publicAdminIds: pIds, subAdminIds: bIds, forceSync: false, cacheToMain, scopeKey, scopeCacheFile })
+                            .finally(() => _meedcoScopeRefreshInFlight.delete(scopeKey));
+                        _meedcoScopeRefreshInFlight.set(scopeKey, bg);
+                    }
+                    return { scopeKey, users: disk.users, fromCache: true };
+                }
+            } catch (_) {}
+        }
+    }
+
+    if (_meedcoScopeRefreshInFlight.has(scopeKey)) {
+        return _meedcoScopeRefreshInFlight.get(scopeKey);
+    }
+    const reqPromise = _fetchMeedcoUsersForScopeLive({ sectorIds: sIds, publicAdminIds: pIds, subAdminIds: bIds, forceSync, cacheToMain, scopeKey, scopeCacheFile })
+        .finally(() => _meedcoScopeRefreshInFlight.delete(scopeKey));
+    _meedcoScopeRefreshInFlight.set(scopeKey, reqPromise);
+    return reqPromise;
 }
 
 function _zipCrc32(buf) {
