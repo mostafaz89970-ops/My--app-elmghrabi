@@ -8302,10 +8302,6 @@ const renderDashboard = () => {
 
                 { id: 'citizen-complaints', title: 'تقرير شكاوى المواطنين', permission: 'view_citizen_complaints', dashboardPermission: 'show_citizen_complaints_card', icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>', tileColor: 'tile-blue' },
 
-                { id: 'supply-portfolio-new', title: 'تسجيل حافظة توريد', permission: 'view_supply_portfolio', dashboardPermission: 'show_supply_portfolio_card', icon: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>', tileColor: 'tile-emerald' },
-
-                { id: 'supply-portfolio-archive', title: 'سجل وأرشيف الحافظات', permission: 'view_supply_portfolio_archive', dashboardPermission: 'show_supply_portfolio_card', icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tileColor: 'tile-indigo' },
-
                 { id: 'subscribers-all', title: 'جميع المشتركين', permission: 'view_subscribers_all', dashboardPermission: 'show_all_subscribers_card', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>', tileColor: 'tile-cyan', count: scopedMeters.length },
 
                 { id: 'subscribers-new', title: 'مشترك جديد', permission: 'view_subscribers_new', dashboardPermission: 'show_new_meters_card', filter: 'جديد', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>', tileColor: 'tile-emerald', count: scopedMeters.filter(m => m.subscriberType === 'جديد').length },
