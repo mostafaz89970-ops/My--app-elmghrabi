@@ -259,7 +259,7 @@ const buildUrReportPermDefaults = () => {
     });
     return out;
 };
-const RESTRICTED_EDIT_DELETE_KEYS = {
+const RESTRICTED_EDIT_DELETE_PRINT_KEYS = {
     permissions: [
         'manage_meters', 'delete_meters', 'manage_mukayasat', 'manage_judicial_control', 'debt_types'
     ],
@@ -273,7 +273,14 @@ const RESTRICTED_EDIT_DELETE_KEYS = {
         'meter_unlock_fields_btn', 'mah_edit_btn', 'mah_delete_btn',
         'debt_types_del_btn', 'fees_del_btn', 'cleaning_ex_del_btn', 'peak_del_rule_btn',
         'pending_delete_selected_btn', 'treasury_reset_btn',
-        'ctrl_clear_btn', 'ctrl_adv_clear_btn'
+        'ctrl_clear_btn', 'ctrl_adv_clear_btn',
+        'print_button', 'print_list_button', 'export_citizen_complaints_btn', 'view_charge_receipts',
+        'cm_gear_print_contract', 'cm_gear_print_init_charge_receipt', 'cm_gear_print_exchange_order',
+        'cm_gear_print_meter_permission', 'cm_gear_print_last_charge_receipt', 'cm_gear_print_thermal_receipt',
+        'ur_pdf_print_btn', 'rcp_print_btn', 'mm_print_btn', 'astat_print_btn',
+        'ctrl_print_btn', 'tech_collect_print_btn', 'muk_print_btn', 'pending_print_btn',
+        'memo_print_btn', 'judicial_print_btn', 'treasury_print_btn', 'sp_save_print_btn',
+        'tr_loads_print_btn', 'tech_print_audit_btn'
     ]
 };
 const CHARGE_ROLE_GRANTS = {
@@ -297,26 +304,25 @@ const CHARGE_ROLE_GRANTS = {
         'show_panel_admin', 'show_unified_reports_card', 'show_ur_card_charge'
     ]),
     buttonPermissions: new Set([
-        'view_button', 'print_button', 'print_list_button',
+        'view_button',
         'quick_header_charging_btn', 'quick_header_detect_card_btn', 'search_by_card_btn',
         'cm_search_btn', 'cm_reset_btn',
-        'charging_card_access', 'chg_read_card_btn', 'chg_view_debts_btn', 'delay_charge_debts', 'chg_save_btn', 'view_charge_receipts',
-        'astat_search_btn', 'astat_clear_btn', 'astat_print_btn',
-        'mm_search_btn', 'mm_clear_btn', 'mm_print_btn', 'mm_actions_col_access',
-        'read_customer_card', 'rcp_read_card_btn', 'rcp_print_btn', 'rcp_clear_btn',
+        'charging_card_access', 'chg_read_card_btn', 'chg_view_debts_btn', 'delay_charge_debts', 'chg_save_btn',
+        'astat_search_btn', 'astat_clear_btn',
+        'mm_search_btn', 'mm_clear_btn', 'mm_actions_col_access',
+        'read_customer_card', 'rcp_read_card_btn', 'rcp_clear_btn',
         'mri_search_btn', 'mri_read_card_btn', 'mri_export_btn', 'mri_clear_btn',
         'clr_execute_btn', 'ucp_detect_btn', 'ucp_execute_btn', 'ucp_clear_btn', 'ug1_detect_btn', 'ug1_execute_btn', 'ug1_clear_btn',
         'new_replacement_card_btn', 'rep_detect_card_btn', 'rep_read_card_btn', 'rep_search_btn', 'rep_view_debts_btn', 'rep_installments_btn', 'rep_execute_btn',
         'debt_fetch_customer_btn', 'debt_summary_details_btn', 'debt_clear_btn',
-        'sp_auto_fetch_btn', 'sp_save_btn', 'sp_save_print_btn', 'sp_export_excel_btn', 'sp_sync_refresh_btn',
+        'sp_auto_fetch_btn', 'sp_save_btn', 'sp_export_excel_btn', 'sp_sync_refresh_btn',
         'ur_view_pdf_btn', 'ur_download_pdf_btn', 'ur_export_excel_btn', 'ur_export_txt_btn',
         'ur_reset_filters_btn', 'ur_open_dashboard_btn', 'ur_open_category_btn', 'ur_back_page_btn',
-        'ur_pdf_print_btn', 'ur_reload_catalog_btn',
+        'ur_reload_catalog_btn',
         'cm_gear_transfer_charge', 'cm_gear_customer_debts', 'cm_gear_credits', 'cm_gear_cleaning_fee_details',
         'cm_gear_replace_card_charge', 'cm_gear_replace_card_no_charge',
         'cm_gear_account_statement', 'cm_gear_admin_cert', 'cm_gear_consumption_cert',
-        'cm_gear_print_last_charge_receipt', 'cm_gear_print_thermal_receipt', 'cm_gear_meter_read',
-        'cm_gear_meter_movements'
+        'cm_gear_meter_read', 'cm_gear_meter_movements'
     ]),
     reportPermissions: new Set([
         ...getUrCategoryReportKeys('charge')
@@ -338,21 +344,20 @@ const INIT_ROLE_GRANTS = {
         'show_issue_control_card', 'show_advanced_control_card', 'show_tech_collect_card', 'show_tech_collect_card_details_card'
     ]),
     buttonPermissions: new Set([
-        'view_button', 'add_button', 'print_button', 'print_list_button',
+        'view_button', 'add_button',
         'cm_add_customer_btn',
         'quick_header_detect_card_btn', 'search_by_card_btn',
         'cm_search_btn', 'cm_reset_btn',
-        'astat_search_btn', 'astat_clear_btn', 'astat_print_btn',
-        'mm_search_btn', 'mm_clear_btn', 'mm_print_btn', 'mm_actions_col_access',
-        'read_customer_card', 'rcp_read_card_btn', 'rcp_print_btn', 'rcp_clear_btn',
+        'astat_search_btn', 'astat_clear_btn',
+        'mm_search_btn', 'mm_clear_btn', 'mm_actions_col_access',
+        'read_customer_card', 'rcp_read_card_btn', 'rcp_clear_btn',
         'mri_search_btn', 'mri_read_card_btn', 'mri_export_btn', 'mri_clear_btn',
-        'ctrl_read_btn', 'ctrl_renew_btn', 'ctrl_print_btn', 'ctrl_issue_add_meter_btn', 'ctrl_issue_submit_btn',
+        'ctrl_read_btn', 'ctrl_renew_btn', 'ctrl_issue_add_meter_btn', 'ctrl_issue_submit_btn',
         'ctrl_issue_reset_btn', 'ctrl_adv_search_btn', 'ctrl_adv_read_btn', 'ctrl_adv_write_btn',
-        'tech_collect_read_btn', 'tech_collect_renew_btn', 'tech_collect_print_btn',
+        'tech_collect_read_btn', 'tech_collect_renew_btn',
         'cm_gear_init_charge_retrieval', 'cm_gear_init_charge_retrieval_no_card',
         'cm_gear_add_installation_date', 'cm_gear_issue_initial_card',
-        'cm_gear_print_contract', 'cm_gear_print_init_charge_receipt', 'cm_gear_print_exchange_order',
-        'cm_gear_print_meter_permission', 'cm_gear_change_meter', 'cm_gear_cody_template', 'cm_gear_update_meter_sequence',
+        'cm_gear_change_meter', 'cm_gear_cody_template', 'cm_gear_update_meter_sequence',
         'cm_gear_account_statement', 'cm_gear_admin_cert', 'cm_gear_consumption_cert',
         'cm_gear_meter_read', 'cm_gear_meter_movements', 'cm_gear_increase_capacity', 'cm_gear_add_change_permission'
     ]),
@@ -367,9 +372,9 @@ const syncRoleGrantSetToSettings = (settings, roleKey, grants) => {
         Object.entries(dict).forEach(([k, entry]) => {
             if (!entry || !Array.isArray(entry.roles))
                 return;
-            const isRestrictedEditDel = (cat === 'permissions' || cat === 'buttonPermissions')
-                && RESTRICTED_EDIT_DELETE_KEYS[cat].includes(k);
-            const shouldHave = !isRestrictedEditDel && grantSet.has(k);
+            const isRestrictedKey = (cat === 'permissions' || cat === 'buttonPermissions')
+                && RESTRICTED_EDIT_DELETE_PRINT_KEYS[cat].includes(k);
+            const shouldHave = !isRestrictedKey && grantSet.has(k);
             entry.roles = entry.roles.filter((r) => r !== roleKey && r !== 'charge_init');
             if (shouldHave && !entry.roles.includes(roleKey))
                 entry.roles.push(roleKey);
@@ -407,7 +412,7 @@ const applyRolePolicyDefaultsToSettings = (settings, opts) => {
             const dict = settings[cat];
             if (!dict)
                 return;
-            RESTRICTED_EDIT_DELETE_KEYS[cat].forEach(k => {
+            RESTRICTED_EDIT_DELETE_PRINT_KEYS[cat].forEach(k => {
                 if (dict[k])
                     dict[k].roles = ['admin'];
             });
@@ -2614,14 +2619,14 @@ const loadState = async () => {
                     enforceSplitChargeInit: true
                 });
                 const restrictedAll = new Set([
-                    ...RESTRICTED_EDIT_DELETE_KEYS.permissions,
-                    ...RESTRICTED_EDIT_DELETE_KEYS.buttonPermissions
+                    ...RESTRICTED_EDIT_DELETE_PRINT_KEYS.permissions,
+                    ...RESTRICTED_EDIT_DELETE_PRINT_KEYS.buttonPermissions
                 ]);
                 if (Array.isArray(mergedState.users)) {
                     mergedState.users.forEach((u) => {
                         if (!u || u.username === 'admin' || u.role === 'admin' || (Array.isArray(u.roles) && u.roles.includes('admin')))
                             return;
-                        // الحفاظ على أي استثناءات فردية قديمة للمستخدمين المحليين مع قفل الحذف والتعديل الافتراضي للجميع
+                        // الحفاظ على أي استثناءات فردية قديمة للمستخدمين المحليين مع قفل الحذف والتعديل والطباعة الافتراضي للجميع
                         if (!u.isMeedcoSynced) {
                             const existingManual = new Set(Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : []);
                             ['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'].forEach(cat => {
@@ -2644,10 +2649,10 @@ const loadState = async () => {
                         else {
                             const manualSet = new Set(Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : []);
                             u.permissions = Array.isArray(u.permissions)
-                                ? u.permissions.filter((k) => !RESTRICTED_EDIT_DELETE_KEYS.permissions.includes(k) || manualSet.has(`permissions:${k}`))
+                                ? u.permissions.filter((k) => !RESTRICTED_EDIT_DELETE_PRINT_KEYS.permissions.includes(k) || manualSet.has(`permissions:${k}`))
                                 : u.permissions;
                             u.buttonPermissions = Array.isArray(u.buttonPermissions)
-                                ? u.buttonPermissions.filter((k) => !RESTRICTED_EDIT_DELETE_KEYS.buttonPermissions.includes(k) || manualSet.has(`buttonPermissions:${k}`))
+                                ? u.buttonPermissions.filter((k) => !RESTRICTED_EDIT_DELETE_PRINT_KEYS.buttonPermissions.includes(k) || manualSet.has(`buttonPermissions:${k}`))
                                 : u.buttonPermissions;
                             const joinedMeedcoRoles = Array.isArray(u.meedcoRoles) ? u.meedcoRoles.join(' ') : '';
                             if (/(الشحن\s*و?\s*التهيئة)/.test(joinedMeedcoRoles) && manualSet.size === 0) {
@@ -2759,6 +2764,27 @@ const loadState = async () => {
                         }
                         if (u.isMeedcoSynced && Array.isArray(u.permissions) && !u.permissions.includes('view_developer_info')) {
                             u.permissions.push('view_developer_info');
+                        }
+                    });
+                }
+            }
+            if (!mergedState.settings._perm_lock_print_v1) {
+                mergedState.settings._perm_lock_print_v1 = true;
+                applyRolePolicyDefaultsToSettings(mergedState.settings, {
+                    enforceRestrictedEditDelete: true,
+                    enforceSplitChargeInit: false
+                });
+                const restrictedAllSet = new Set([
+                    ...RESTRICTED_EDIT_DELETE_PRINT_KEYS.permissions,
+                    ...RESTRICTED_EDIT_DELETE_PRINT_KEYS.buttonPermissions
+                ]);
+                if (Array.isArray(mergedState.users)) {
+                    mergedState.users.forEach((u) => {
+                        if (!u || u.username === 'admin' || u.role === 'admin' || (Array.isArray(u.roles) && u.roles.includes('admin')))
+                            return;
+                        const manualSet = new Set(Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : []);
+                        if (Array.isArray(u.buttonPermissions)) {
+                            u.buttonPermissions = u.buttonPermissions.filter((k) => !restrictedAllSet.has(k) || manualSet.has(`buttonPermissions:${k}`));
                         }
                     });
                 }
@@ -4548,6 +4574,7 @@ const applyServerAppOverridesToLocalUser = (userObj, srvEntry) => {
         const ovRev = Number(ov.policyRev || 0);
         let permsArr = Array.isArray(ov.permissions) ? [...ov.permissions] : [];
         let deniedPermsArr = Array.isArray(ov.deniedPermissions) ? [...ov.deniedPermissions] : [];
+        let btnPermsArr = Array.isArray(ov.buttonPermissions) ? [...ov.buttonPermissions] : [];
         if (ovRev < 2) {
             if (!manualSet.has('permissions:view_help_error_codes')) {
                 permsArr = permsArr.filter((k) => k !== 'view_help_error_codes');
@@ -4559,13 +4586,17 @@ const applyServerAppOverridesToLocalUser = (userObj, srvEntry) => {
                 }
             }
         }
+        if (ovRev < 3) {
+            const restrictedBtnSet = new Set(RESTRICTED_EDIT_DELETE_PRINT_KEYS.buttonPermissions);
+            btnPermsArr = btnPermsArr.filter((k) => !restrictedBtnSet.has(k) || manualSet.has(`buttonPermissions:${k}`));
+        }
         userObj.role = String(ov.role || rolesArr[0] || 'user');
         userObj.roles = rolesArr;
         userObj.permissions = permsArr;
         userObj.deniedPermissions = deniedPermsArr;
         userObj.dashboardPermissions = Array.isArray(ov.dashboardPermissions) ? [...ov.dashboardPermissions] : [];
         userObj.deniedDashboardPermissions = Array.isArray(ov.deniedDashboardPermissions) ? [...ov.deniedDashboardPermissions] : [];
-        userObj.buttonPermissions = Array.isArray(ov.buttonPermissions) ? [...ov.buttonPermissions] : [];
+        userObj.buttonPermissions = btnPermsArr;
         userObj.deniedButtonPermissions = Array.isArray(ov.deniedButtonPermissions) ? [...ov.deniedButtonPermissions] : [];
         userObj.reportPermissions = Array.isArray(ov.reportPermissions) ? [...ov.reportPermissions] : [];
         userObj.deniedReportPermissions = Array.isArray(ov.deniedReportPermissions) ? [...ov.deniedReportPermissions] : [];
@@ -4604,7 +4635,7 @@ const pushMeedcoAppUserOverridesToServer = async (target, resetToMeedcoDefaults 
             reportPermissions: Array.isArray(u.reportPermissions) ? u.reportPermissions : [],
             deniedReportPermissions: Array.isArray(u.deniedReportPermissions) ? u.deniedReportPermissions : [],
             manualOverrideKeys: Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : [],
-            policyRev: 2,
+            policyRev: 3,
             customPermissionsLocked: resetToMeedcoDefaults ? false : Boolean(u.customPermissionsLocked !== false),
             resetToMeedcoDefaults,
             isSuspended: Boolean(u.isSuspended),
@@ -5038,9 +5069,11 @@ const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData, opts) => {
             grant('reportPermissions', rule.r);
     });
     if (hasExact('Elec.Permissions.Main.Customers.CustomerService')) {
-        allow.buttonPermissions.add('print_list_button');
         allow.buttonPermissions.add('sub_all_export_excel_btn');
     }
+    // منع الحذف والتعديل والطباعة تلقائياً عن أي مستخدم ما لم تُمنح كصلاحية منفردة
+    RESTRICTED_EDIT_DELETE_PRINT_KEYS.permissions.forEach(k => allow.permissions.delete(k));
+    RESTRICTED_EDIT_DELETE_PRINT_KEYS.buttonPermissions.forEach(k => allow.buttonPermissions.delete(k));
     const cats = [
         ['permissions', 'deniedPermissions'],
         ['dashboardPermissions', 'deniedDashboardPermissions'],
@@ -5094,6 +5127,9 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
                     || (u.fullName && normalizeArUserKey(u.fullName) === normFull)
                     || (srv.userId && u.meedcoUserId && String(u.meedcoUserId) === String(srv.userId)));
                 if (existing) {
+                    // عدم استبدال أدوار أو صلاحيات المستخدمين المسجلين محلياً في تطبيقي بمزامنة المنظومة الأساسية
+                    if (!existing.isMeedcoSynced)
+                        continue;
                     const prevPermsCount = Array.isArray(existing.meedcoPermissions) ? existing.meedcoPermissions.length : 0;
                     const srvPermsCount = Array.isArray(srv.meedcoPermissions) ? srv.meedcoPermissions.length : 0;
                     const prevLast = existing.meedcoLastLoginAt || '';
@@ -5244,10 +5280,9 @@ const handleLogin = async (event) => {
     const isMeedcoOptSelected = (selOpt === null || selOpt === void 0 ? void 0 : selOpt.getAttribute('data-meedco-synced')) === 'true';
     const localCandidate = (state.users || []).find(u => { var _a; return (((_a = u.username) === null || _a === void 0 ? void 0 : _a.trim().toLowerCase()) === cleanUsername || (u.fullName && u.fullName.trim() === username)); });
     const isBuiltInMasterAdmin = (cleanUsername === 'admin' || cleanUsername === 'المدير') && (password === '123450' || password === '123') && !isMeedcoOptSelected;
-    const isLocalOnlyGlobalUser = Boolean(!isMeedcoOptSelected
+    const isLocalRegisteredUser = Boolean(!isMeedcoOptSelected
         && localCandidate
         && !localCandidate.isMeedcoSynced
-        && (!localCandidate.sector || localCandidate.sector === 'all' || localCandidate.sector === 'الكل')
         && String((_b = localCandidate.password) !== null && _b !== void 0 ? _b : '').trim() === password);
     let user = null;
     if (isBuiltInMasterAdmin) {
@@ -5265,7 +5300,7 @@ const handleLogin = async (event) => {
             branch: 'all'
         };
     }
-    else if (isLocalOnlyGlobalUser) {
+    else if (isLocalRegisteredUser) {
         user = localCandidate;
     }
     // المصادقة الحية عبر المنظومة الأساسية (MEEDCO) + تسجيل الدخول التلقائي في بوابة الربط الحي ومزامنة الصلاحيات
@@ -47307,6 +47342,7 @@ const handleUserFormSubmit = (event) => {
             generalAdmin,
             subAdmin,
             branch,
+            customPermissionsLocked: true,
             permissions: [],
             deniedPermissions: [],
             dashboardPermissions: [],
@@ -47318,7 +47354,7 @@ const handleUserFormSubmit = (event) => {
             manualOverrideKeys: []
         });
         logActivity('إضافة مستخدم', `إضافة مستخدم جديد: "${fullName}".`, `اسم المستخدم: ${username}, الأدوار الوظيفية: ${roles.join(', ')}`);
-        showToast('تمت إضافة المستخدم بنجاح.');
+        showToast(`تمت إضافة "${fullName}" وتطبيق الصلاحيات المحددة لدور (${roles.map(rk => { var _a; return ((_a = state.settings.roles.find(r => r.key === rk)) === null || _a === void 0 ? void 0 : _a.name) || rk; }).join(' + ')}) بنجاح.`);
     }
     saveState();
     if (userIndex > -1 && ((_e = state.users[userIndex]) === null || _e === void 0 ? void 0 : _e.isMeedcoSynced)) {
