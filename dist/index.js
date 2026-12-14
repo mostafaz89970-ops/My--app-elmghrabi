@@ -286,7 +286,7 @@ const CHARGE_ROLE_GRANTS = {
         'view_supply_portfolio',
         'view_reports_section', 'view_unified_meedco_reports',
         'ur_view_dashboard_page', 'ur_view_workspace_page', 'ur_view_search_bar', 'ur_view_stats_pills',
-        'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin', 'view_user_manual_config'
+        'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin'
     ]),
     dashboardPermissions: new Set([
         'show_panel_subscribers', 'show_customer_management_card', 'show_subscriber_statement_card', 'show_account_statement_card',
@@ -329,7 +329,7 @@ const INIT_ROLE_GRANTS = {
         'read_customer_card_page', 'view_meter_read_query', 'view_meter_movements',
         'view_control_cards_section', 'read_control_card', 'issue_control_card', 'control_card_details',
         'advanced_control_card', 'tech_collect_card', 'tech_collect_card_details',
-        'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin', 'view_user_manual_config'
+        'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin'
     ]),
     dashboardPermissions: new Set([
         'show_panel_subscribers', 'show_customer_management_card', 'show_subscriber_statement_card', 'show_account_statement_card',
@@ -744,12 +744,13 @@ let state = {
             'manage_report_async_settings': { name: 'إعدادات التقارير غير المتزامنة', roles: ['admin'] },
             'view_bulk_import_section': { name: 'عرض قسم الاستيراد الجماعي (Excel)', roles: ['admin', 'supervisor'] },
             'manage_bulk_import': { name: 'تشغيل مركز استيراد Excel الجماعي (18 قالب)', roles: ['admin', 'supervisor'] },
+            'view_admin_super_section': { name: 'عرض قسم الإدارة والسوبر أدمن في القائمة الجانبية', roles: ['admin'] },
             'manage_general_pages': { name: 'الإعدادات العامة ومسميات الصفحات', roles: ['admin'] },
             'manage_admin_settings': { name: 'إعدادات المدير (AdminSetting)', roles: ['admin'] },
             'manage_charge_settings': { name: 'إعدادات الشحن المركزية', roles: ['admin'] },
             'manage_exceptional_privileges': { name: 'الصلاحيات الاستثنائية', roles: ['admin'] },
             'manage_public_admin_stop_charge': { name: 'إيقاف شحن الإدارة العامة والوحدات', roles: ['admin'] },
-            'view_user_manual_config': { name: 'دليل المساعدة ومحتويات المستخدم', roles: ['admin', 'supervisor', 'user'] },
+            'view_user_manual_config': { name: 'دليل المساعدة ومحتويات المستخدم', roles: ['admin'] },
             'manage_visual_content': { name: 'إدارة المحتوى المرئي والشروحات', roles: ['admin', 'supervisor'] },
         },
         dashboardPermissions: Object.assign(Object.assign({ 'show_all_subscribers_card': { name: 'عرض بطاقة جميع المشتركين', roles: ['admin', 'supervisor', 'user'] }, 'show_new_meters_card': { name: 'عرض بطاقة العدادات الجديدة', roles: ['admin', 'supervisor', 'user'] }, 'show_lifted_meters_card': { name: 'عرض بطاقة العدادات المرفوعة', roles: ['admin', 'supervisor', 'user'] }, 'show_replacement_card': { name: 'عرض بطاقة الإحلال والتجديد', roles: ['admin', 'supervisor', 'user'] }, 'show_scrapped_meters_card': { name: 'عرض بطاقة عدادات الهدم', roles: ['admin', 'supervisor', 'user'] }, 'show_lost_memos_card': { name: 'عرض بطاقة مذكرات الفقد', roles: ['admin', 'supervisor'] }, 'show_repairs_card': { name: 'عرض بطاقة الإصلاحات', roles: ['admin', 'supervisor', 'user'] }, 'show_judicial_control_card': { name: 'عرض بطاقة الضبطية القضائية', roles: ['admin', 'supervisor'] }, 'show_mukayasat_card': { name: 'عرض بطاقة المعاينات الفنية', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_transformers_card': { name: 'عرض بطاقة إدارة المحولات', roles: ['admin', 'supervisor', 'user'] }, 'show_judicial_collection_card': { name: 'عرض بطاقة تحصيل الضبطية', roles: ['admin', 'supervisor', 'user'] }, 'show_zinat_collection_card': { name: 'عرض بطاقة تحصيل زينات', roles: ['admin', 'supervisor', 'user'] }, 'show_treasury_card': { name: 'عرض بطاقة الخزينة العامة والتوريدات', roles: ['admin', 'supervisor'] }, 'show_zinat_registration_card': { name: 'عرض بطاقة إضافة زينات', roles: ['admin', 'supervisor', 'user'] }, 'show_accounting_card': { name: 'عرض بطاقة نظام المحاسبة', roles: ['admin', 'supervisor'] }, 'show_users_card': { name: 'عرض بطاقة المستخدمين', roles: ['admin', 'supervisor'] }, 'show_charging_card_shortcut': { name: 'عرض بطاقة شحن كارت طاقة', roles: ['admin', 'supervisor', 'user'] }, 'show_account_statement_card': { name: 'عرض بطاقة كشف حساب مشترك', roles: ['admin', 'supervisor', 'user'] }, 'show_charges_complaints_hub_card': { name: 'عرض بطاقة تصحيح الشحنات والتسلسل والشكاوى', roles: ['admin', 'supervisor'] }, 'show_cancel_charge_with_card': { name: 'عرض بطاقة إلغاء شحنة بكارت', roles: ['admin', 'supervisor'] }, 'show_cancel_charge_without_card': { name: 'عرض بطاقة إلغاء شحنة بدون كارت', roles: ['admin', 'supervisor'] }, 'show_lost_charges_card': { name: 'عرض بطاقة الشحنات المفقودة (خدمة العملاء)', roles: ['admin', 'supervisor'] }, 'show_citizen_complaints_card': { name: 'عرض بطاقة تقرير شكاوى المواطنين', roles: ['admin', 'supervisor', 'reports'] }, 'show_supply_portfolio_card': { name: 'عرض بطاقات حافظات التوريد والتقرير المالي', roles: ['admin', 'supervisor'] }, 'show_unified_reports_card': { name: 'عرض بطاقة تقارير الموحد المركزية', roles: ['admin', 'supervisor', 'reports'] } }, buildUrCategoryCardPermDefaults()), { 'show_panel_subscribers': { name: 'إظهار لوحة «قسم المشتركين» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_meters': { name: 'إظهار لوحة «إدارة العدادات والإصلاحات» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_cards': { name: 'إظهار لوحة «كروت التحكم الذكية» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_treasury': { name: 'إظهار لوحة «الخزينة العامة والرقابة» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_supply_portfolios': { name: 'إظهار لوحة «حافظات التوريد» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_collection': { name: 'إظهار لوحة «التحصيل وزينات» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_judicial': { name: 'إظهار لوحة «الضبطية القضائية» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_mukayasat': { name: 'إظهار لوحة «المقايسات والمعاينات الفنية» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_panel_accounting': { name: 'إظهار لوحة «نظام المحاسبة» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_debts': { name: 'إظهار لوحة «الاستثناءات والرسوم والديون» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_transformers': { name: 'إظهار لوحة «المحولات والشبكات» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_memos': { name: 'إظهار لوحة «المذكرات» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_admin': { name: 'إظهار لوحة «الإدارة والنظام» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'reports'] }, 'show_customer_management_card': { name: 'عرض بطاقة إدارة المشتركين', roles: ['admin', 'supervisor', 'user'] }, 'show_subscriber_statement_card': { name: 'عرض بطاقة استعلام عن مشترك', roles: ['admin', 'supervisor', 'user'] }, 'show_meter_movements_card': { name: 'عرض بطاقة حركات عداد', roles: ['admin', 'supervisor', 'user'] }, 'show_clear_card_shortcut': { name: 'عرض بطاقة مسح كارت', roles: ['admin', 'supervisor'] }, 'show_replace_card_with_charge_card': { name: 'عرض بطاقة كارت بديل بشحن', roles: ['admin', 'supervisor'] }, 'show_replace_card_no_charge_card': { name: 'عرض بطاقة بديل بدون شحن', roles: ['admin', 'supervisor'] }, 'show_substituted_meters_card': { name: 'عرض بطاقة استبدال عداد', roles: ['admin', 'supervisor', 'user'] }, 'show_scrapped_only_card': { name: 'عرض بطاقة استغناء', roles: ['admin', 'supervisor', 'user'] }, 'show_meter_management_card': { name: 'عرض بطاقة إدارة العدادات', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'show_meter_registration_card': { name: 'عرض بطاقة تسجيل عداد جديد', roles: ['admin', 'supervisor'] }, 'show_read_control_card': { name: 'عرض بطاقة قراءة كارت التحكم', roles: ['admin', 'supervisor'] }, 'show_control_card_details_card': { name: 'عرض بطاقة تفاصيل قراءة كارت التحكم', roles: ['admin', 'supervisor'] }, 'show_issue_control_card': { name: 'عرض بطاقة إصدار كروت التحكم', roles: ['admin', 'supervisor'] }, 'show_advanced_control_card': { name: 'عرض بطاقة كارت تحكم متقدم', roles: ['admin', 'supervisor'] }, 'show_tech_collect_card': { name: 'عرض بطاقة قراءة كارت تجميع فني', roles: ['admin', 'supervisor'] }, 'show_tech_collect_card_details_card': { name: 'عرض بطاقة تفاصيل كارت التجميع الفني', roles: ['admin', 'supervisor'] }, 'show_treasury_settlements_card': { name: 'عرض بطاقة تصفيات وعهد المستخدمين', roles: ['admin', 'supervisor'] }, 'show_treasury_transactions_card': { name: 'عرض بطاقة سجل التوريدات والمعاملات', roles: ['admin', 'supervisor'] }, 'show_supply_report_card': { name: 'عرض بطاقة التقرير المالي والتفصيلي للبرامج', roles: ['admin', 'supervisor'] }, 'show_supply_new_card': { name: 'عرض بطاقة تسجيل حافظة توريد جديدة', roles: ['admin', 'supervisor'] }, 'show_supply_archive_card': { name: 'عرض بطاقة سجل وأرشيف الحافظات', roles: ['admin', 'supervisor'] }, 'show_judicial_reg_card': { name: 'عرض بطاقة إضافة محضر ضبطية', roles: ['admin'] }, 'show_mukayasat_list_card': { name: 'عرض بطاقة المقايسات المحفوظة', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_pending_requests_card': { name: 'عرض بطاقة الطلبات قيد الانتظار', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_accounting_reg_card': { name: 'عرض بطاقة تسجيل معاملة محاسبية', roles: ['admin', 'supervisor'] }, 'show_accounting_records_card': { name: 'عرض بطاقة السجلات المحفوظة لنظام المحاسبة', roles: ['admin', 'supervisor'] }, 'show_accounting_query_card': { name: 'عرض بطاقة استعلام سجلات المحاسبة', roles: ['admin', 'supervisor', 'user'] }, 'show_accounting_subs_card': { name: 'عرض بطاقة الاشتراكات المحفوظة بالمحاسبة', roles: ['admin', 'supervisor'] }, 'show_debts_management_card': { name: 'عرض بطاقة حسابات الديون', roles: ['admin', 'supervisor'] }, 'show_debt_types_card': { name: 'عرض بطاقة أنواع الديون', roles: ['admin', 'supervisor'] }, 'show_fees_stamps_card': { name: 'عرض بطاقة الرسوم والدمغات', roles: ['admin', 'supervisor'] }, 'show_cleaning_exceptions_card': { name: 'عرض بطاقة استثناءات النظافة', roles: ['admin', 'supervisor'] }, 'show_peak_debt_card': { name: 'عرض بطاقة دين فرق الذروة', roles: ['admin', 'supervisor'] }, 'show_transformer_reg_card': { name: 'عرض بطاقة إضافة محول جديد', roles: ['admin', 'supervisor'] }, 'show_transformer_query_card': { name: 'عرض بطاقة استعلام عن محول', roles: ['admin', 'supervisor', 'user'] }, 'show_transformer_loads_card': { name: 'عرض بطاقة أحمال وسجلات المحولات', roles: ['admin', 'supervisor'] }, 'show_lost_memos_write_card': { name: 'عرض بطاقة كتابة مذكرة فاقد', roles: ['admin', 'supervisor'] }, 'show_org_hierarchy_card': { name: 'عرض بطاقة الهيكل الإداري', roles: ['admin'] }, 'show_permissions_card': { name: 'عرض بطاقة إدارة الصلاحيات', roles: ['admin'] }, 'show_activity_log_card': { name: 'عرض بطاقة سجل العمليات', roles: ['admin', 'supervisor'] }, 'show_technicians_card': { name: 'عرض بطاقة إدارة الفنيين', roles: ['admin', 'supervisor'] }, 'show_general_reports_card': { name: 'عرض بطاقة التقارير العامة', roles: ['admin', 'supervisor', 'reports'] } }),
@@ -2711,6 +2712,26 @@ const loadState = async () => {
                     });
                 }
             }
+            if (!mergedState.settings._perm_admin_super_section_v1) {
+                mergedState.settings._perm_admin_super_section_v1 = true;
+                mergedState.settings.permissions['view_admin_super_section'] = {
+                    name: 'عرض قسم الإدارة والسوبر أدمن في القائمة الجانبية',
+                    roles: ['admin']
+                };
+                if (mergedState.settings.permissions['view_user_manual_config']) {
+                    mergedState.settings.permissions['view_user_manual_config'].roles = ['admin'];
+                }
+                if (Array.isArray(mergedState.users)) {
+                    mergedState.users.forEach((u) => {
+                        if (!u || u.username === 'admin' || u.role === 'admin' || (Array.isArray(u.roles) && u.roles.includes('admin')))
+                            return;
+                        const manualSet = new Set(Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : []);
+                        if (Array.isArray(u.permissions)) {
+                            u.permissions = u.permissions.filter((k) => (k !== 'view_admin_super_section' && k !== 'view_user_manual_config') || manualSet.has(`permissions:${k}`));
+                        }
+                    });
+                }
+            }
         }
         if (typeof mergedState.settings !== 'object' || mergedState.settings === null) {
             mergedState.settings = defaultState.settings;
@@ -3813,6 +3834,10 @@ const updateUI = () => {
                 if (catPerm === 'view_help_section') {
                     catEl.style.display = hasPermission('view_help_section') ? '' : 'none';
                 }
+                else if (catPerm === 'view_admin_super_section') {
+                    const hasVisible = navLinks.some(l => l.style.display !== 'none');
+                    catEl.style.display = (hasPermission('view_admin_super_section') && hasVisible) ? '' : 'none';
+                }
                 else if (navLinks.length > 0) {
                     const hasVisible = navLinks.some(l => l.style.display !== 'none');
                     if (!hasVisible || explicitlyDeniedCat) {
@@ -4623,7 +4648,7 @@ const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData, opts) => {
     const hasPrefix = (prefix) => permSet.has(prefix) || meedcoPermsList.some(p => p.startsWith(prefix + '.'));
     const hasAny = (list) => list.some(item => hasPrefix(item));
     const allow = {
-        permissions: new Set(['view_dashboard', 'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin', 'view_user_manual_config']),
+        permissions: new Set(['view_dashboard', 'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin']),
         dashboardPermissions: new Set(),
         buttonPermissions: new Set(),
         reportPermissions: new Set()
@@ -21997,7 +22022,7 @@ const UNIFIED_PERMISSION_SECTIONS = [
         title: '16. الإدارة والسوبر أدمن',
         icon: '🛠️',
         permissions: [
-            'manage_users', 'manage_settings', 'view_activity_log', 'manage_general_pages',
+            'view_admin_super_section', 'manage_users', 'manage_settings', 'view_activity_log', 'manage_general_pages',
             'manage_admin_settings', 'manage_charge_settings', 'manage_exceptional_privileges',
             'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content'
         ],

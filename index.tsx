@@ -664,7 +664,7 @@ const CHARGE_ROLE_GRANTS: RoleGrantSetMap = {
         'view_supply_portfolio',
         'view_reports_section', 'view_unified_meedco_reports',
         'ur_view_dashboard_page', 'ur_view_workspace_page', 'ur_view_search_bar', 'ur_view_stats_pills',
-        'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin', 'view_user_manual_config'
+        'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin'
     ]),
     dashboardPermissions: new Set([
         'show_panel_subscribers', 'show_customer_management_card', 'show_subscriber_statement_card', 'show_account_statement_card',
@@ -708,7 +708,7 @@ const INIT_ROLE_GRANTS: RoleGrantSetMap = {
         'read_customer_card_page', 'view_meter_read_query', 'view_meter_movements',
         'view_control_cards_section', 'read_control_card', 'issue_control_card', 'control_card_details',
         'advanced_control_card', 'tech_collect_card', 'tech_collect_card_details',
-        'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin', 'view_user_manual_config'
+        'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin'
     ]),
     dashboardPermissions: new Set([
         'show_panel_subscribers', 'show_customer_management_card', 'show_subscriber_statement_card', 'show_account_statement_card',
@@ -1432,6 +1432,8 @@ let state = {
 
             'manage_bulk_import': { name: 'تشغيل مركز استيراد Excel الجماعي (18 قالب)', roles: ['admin', 'supervisor'] },
 
+            'view_admin_super_section': { name: 'عرض قسم الإدارة والسوبر أدمن في القائمة الجانبية', roles: ['admin'] },
+
             'manage_general_pages': { name: 'الإعدادات العامة ومسميات الصفحات', roles: ['admin'] },
 
             'manage_admin_settings': { name: 'إعدادات المدير (AdminSetting)', roles: ['admin'] },
@@ -1442,7 +1444,7 @@ let state = {
 
             'manage_public_admin_stop_charge': { name: 'إيقاف شحن الإدارة العامة والوحدات', roles: ['admin'] },
 
-            'view_user_manual_config': { name: 'دليل المساعدة ومحتويات المستخدم', roles: ['admin', 'supervisor', 'user'] },
+            'view_user_manual_config': { name: 'دليل المساعدة ومحتويات المستخدم', roles: ['admin'] },
 
             'manage_visual_content': { name: 'إدارة المحتوى المرئي والشروحات', roles: ['admin', 'supervisor'] },
 
@@ -4830,6 +4832,28 @@ const loadState = async () => {
                     });
                 }
             }
+
+            if (!(mergedState.settings as any)._perm_admin_super_section_v1) {
+                (mergedState.settings as any)._perm_admin_super_section_v1 = true;
+                mergedState.settings.permissions['view_admin_super_section'] = {
+                    name: 'عرض قسم الإدارة والسوبر أدمن في القائمة الجانبية',
+                    roles: ['admin']
+                };
+                if (mergedState.settings.permissions['view_user_manual_config']) {
+                    mergedState.settings.permissions['view_user_manual_config'].roles = ['admin'];
+                }
+                if (Array.isArray(mergedState.users)) {
+                    mergedState.users.forEach((u: any) => {
+                        if (!u || u.username === 'admin' || u.role === 'admin' || (Array.isArray(u.roles) && u.roles.includes('admin'))) return;
+                        const manualSet = new Set<string>(Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : []);
+                        if (Array.isArray(u.permissions)) {
+                            u.permissions = u.permissions.filter((k: string) =>
+                                (k !== 'view_admin_super_section' && k !== 'view_user_manual_config') || manualSet.has(`permissions:${k}`)
+                            );
+                        }
+                    });
+                }
+            }
         }
 
 
@@ -6240,6 +6264,9 @@ const updateUI = () => {
 
                 if (catPerm === 'view_help_section') {
                     catEl.style.display = hasPermission('view_help_section') ? '' : 'none';
+                } else if (catPerm === 'view_admin_super_section') {
+                    const hasVisible = navLinks.some(l => l.style.display !== 'none');
+                    catEl.style.display = (hasPermission('view_admin_super_section') && hasVisible) ? '' : 'none';
                 } else if (navLinks.length > 0) {
 
                     const hasVisible = navLinks.some(l => l.style.display !== 'none');
@@ -7313,7 +7340,7 @@ const applyMeedcoPermissionsToLocalUser = (
     const hasAny = (list: string[]) => list.some(item => hasPrefix(item));
 
     const allow = {
-        permissions: new Set<string>(['view_dashboard', 'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin', 'view_user_manual_config']),
+        permissions: new Set<string>(['view_dashboard', 'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin']),
         dashboardPermissions: new Set<string>(),
         buttonPermissions: new Set<string>(),
         reportPermissions: new Set<string>()
@@ -32985,7 +33012,7 @@ const handlePrintJudicialControlDetails = () => {
             title: '16. الإدارة والسوبر أدمن',
             icon: '🛠️',
             permissions: [
-                'manage_users', 'manage_settings', 'view_activity_log', 'manage_general_pages',
+                'view_admin_super_section', 'manage_users', 'manage_settings', 'view_activity_log', 'manage_general_pages',
                 'manage_admin_settings', 'manage_charge_settings', 'manage_exceptional_privileges',
                 'manage_public_admin_stop_charge', 'view_user_manual_config', 'manage_visual_content'
             ],
