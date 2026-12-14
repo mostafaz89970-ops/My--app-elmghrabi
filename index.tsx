@@ -4855,7 +4855,8 @@ const loadState = async () => {
                 }
             }
 
-            if (!(mergedState.settings as any)._perm_help_error_codes_and_dev_v1) {
+            if (!(mergedState.settings as any)._perm_help_error_codes_and_dev_v2) {
+                (mergedState.settings as any)._perm_help_error_codes_and_dev_v2 = true;
                 (mergedState.settings as any)._perm_help_error_codes_and_dev_v1 = true;
                 if (mergedState.settings.permissions['view_help_error_codes']) {
                     mergedState.settings.permissions['view_help_error_codes'].roles = ['admin'];
@@ -4869,17 +4870,19 @@ const loadState = async () => {
                 if (Array.isArray(mergedState.users)) {
                     mergedState.users.forEach((u: any) => {
                         if (!u || u.username === 'admin' || u.role === 'admin' || (Array.isArray(u.roles) && u.roles.includes('admin'))) return;
-                        const manualSet = new Set<string>(Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : []);
-                        if (Array.isArray(u.permissions) && !manualSet.has('permissions:view_help_error_codes')) {
+                        if (Array.isArray(u.manualOverrideKeys)) {
+                            u.manualOverrideKeys = u.manualOverrideKeys.filter((k: string) =>
+                                k !== 'permissions:view_help_error_codes' && k !== 'permissions:view_developer_info'
+                            );
+                        }
+                        if (Array.isArray(u.permissions)) {
                             u.permissions = u.permissions.filter((k: string) => k !== 'view_help_error_codes');
                         }
-                        if (!manualSet.has('permissions:view_developer_info')) {
-                            if (Array.isArray(u.deniedPermissions)) {
-                                u.deniedPermissions = u.deniedPermissions.filter((k: string) => k !== 'view_developer_info');
-                            }
-                            if (u.isMeedcoSynced && Array.isArray(u.permissions) && !u.permissions.includes('view_developer_info')) {
-                                u.permissions.push('view_developer_info');
-                            }
+                        if (Array.isArray(u.deniedPermissions)) {
+                            u.deniedPermissions = u.deniedPermissions.filter((k: string) => k !== 'view_developer_info');
+                        }
+                        if (u.isMeedcoSynced && Array.isArray(u.permissions) && !u.permissions.includes('view_developer_info')) {
+                            u.permissions.push('view_developer_info');
                         }
                     });
                 }
@@ -6121,7 +6124,17 @@ const updateUI = () => {
 
         const showFor = (permissionKey: keyof typeof state.settings.permissions, element: HTMLElement) => {
 
-            element.style.display = hasPermission(permissionKey) ? '' : 'none';
+            const allowed = hasPermission(permissionKey);
+            if (allowed) {
+                element.style.removeProperty('display');
+            } else {
+                element.style.setProperty('display', 'none', 'important');
+            }
+            const navParentLi = (element.tagName === 'A' && element.closest('.nav-sub')) ? element.parentElement : null;
+            if (navParentLi && navParentLi.tagName === 'LI') {
+                if (allowed) navParentLi.style.removeProperty('display');
+                else navParentLi.style.setProperty('display', 'none', 'important');
+            }
 
         };
 
@@ -6318,6 +6331,11 @@ const updateUI = () => {
         }
 
         applyAllButtonPermissions();
+
+        const activeHelpErrSec = document.getElementById('help-error-codes');
+        if (activeHelpErrSec?.classList.contains('active') && (!hasPermission('view_help_section') || !hasPermission('view_help_error_codes'))) {
+            document.querySelector<HTMLElement>('.sidebar-nav .nav-link[data-target="dashboard"]')?.click();
+        }
 
     }
 
@@ -7208,17 +7226,33 @@ const applyServerAppOverridesToLocalUser = (userObj: any, srvEntry: any): boolea
         const rolesArr = Array.isArray(ov.roles) && ov.roles.length > 0
             ? ov.roles
             : [String(ov.role || 'user')];
+        const manualArr = Array.isArray(ov.manualOverrideKeys) ? [...ov.manualOverrideKeys] : [];
+        const manualSet = new Set<string>(manualArr);
+        const ovRev = Number(ov.policyRev || 0);
+        let permsArr = Array.isArray(ov.permissions) ? [...ov.permissions] : [];
+        let deniedPermsArr = Array.isArray(ov.deniedPermissions) ? [...ov.deniedPermissions] : [];
+        if (ovRev < 2) {
+            if (!manualSet.has('permissions:view_help_error_codes')) {
+                permsArr = permsArr.filter((k: string) => k !== 'view_help_error_codes');
+            }
+            if (!manualSet.has('permissions:view_developer_info')) {
+                deniedPermsArr = deniedPermsArr.filter((k: string) => k !== 'view_developer_info');
+                if (permsArr.length > 0 && !permsArr.includes('view_developer_info')) {
+                    permsArr.push('view_developer_info');
+                }
+            }
+        }
         userObj.role = String(ov.role || rolesArr[0] || 'user');
         userObj.roles = rolesArr;
-        userObj.permissions = Array.isArray(ov.permissions) ? [...ov.permissions] : [];
-        userObj.deniedPermissions = Array.isArray(ov.deniedPermissions) ? [...ov.deniedPermissions] : [];
+        userObj.permissions = permsArr;
+        userObj.deniedPermissions = deniedPermsArr;
         userObj.dashboardPermissions = Array.isArray(ov.dashboardPermissions) ? [...ov.dashboardPermissions] : [];
         userObj.deniedDashboardPermissions = Array.isArray(ov.deniedDashboardPermissions) ? [...ov.deniedDashboardPermissions] : [];
         userObj.buttonPermissions = Array.isArray(ov.buttonPermissions) ? [...ov.buttonPermissions] : [];
         userObj.deniedButtonPermissions = Array.isArray(ov.deniedButtonPermissions) ? [...ov.deniedButtonPermissions] : [];
         userObj.reportPermissions = Array.isArray(ov.reportPermissions) ? [...ov.reportPermissions] : [];
         userObj.deniedReportPermissions = Array.isArray(ov.deniedReportPermissions) ? [...ov.deniedReportPermissions] : [];
-        userObj.manualOverrideKeys = Array.isArray(ov.manualOverrideKeys) ? [...ov.manualOverrideKeys] : [];
+        userObj.manualOverrideKeys = manualArr;
         userObj.customPermissionsLocked = true;
         userObj.isSuspended = Boolean(ov.isSuspended);
         userObj.suspendReason = ov.suspendReason ? String(ov.suspendReason) : '';
@@ -7257,6 +7291,7 @@ const pushMeedcoAppUserOverridesToServer = async (target: any | any[], resetToMe
             reportPermissions: Array.isArray(u.reportPermissions) ? u.reportPermissions : [],
             deniedReportPermissions: Array.isArray(u.deniedReportPermissions) ? u.deniedReportPermissions : [],
             manualOverrideKeys: Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : [],
+            policyRev: 2,
             customPermissionsLocked: resetToMeedcoDefaults ? false : Boolean(u.customPermissionsLocked !== false),
             resetToMeedcoDefaults,
             isSuspended: Boolean(u.isSuspended),
@@ -69732,6 +69767,11 @@ const setupOrgHierarchyEvents = () => {
         const container = document.getElementById('help-error-codes-content');
 
         if (!container) return;
+
+        if (!hasPermission('view_help_section') || !hasPermission('view_help_error_codes')) {
+            container.innerHTML = '<div class="card"><p style="padding:24px;text-align:center;color:#dc2626;font-weight:800;">⛔ ليس لديك صلاحية عرض صفحة أكواد الخطأ. تواصل مع مدير النظام.</p></div>';
+            return;
+        }
 
 
 

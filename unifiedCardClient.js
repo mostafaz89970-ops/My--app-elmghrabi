@@ -630,6 +630,8 @@ function saveLoggedInMeedcoUserAppOverrides(payload = {}) {
                     deniedButtonPermissions: toStrArr(item.deniedButtonPermissions),
                     reportPermissions: toStrArr(item.reportPermissions),
                     deniedReportPermissions: toStrArr(item.deniedReportPermissions),
+                    manualOverrideKeys: toStrArr(item.manualOverrideKeys),
+                    policyRev: Number(item.policyRev || 0),
                     customPermissionsLocked: item.customPermissionsLocked !== false,
                     resetToMeedcoDefaults: false,
                     isSuspended: Boolean(item.isSuspended),
