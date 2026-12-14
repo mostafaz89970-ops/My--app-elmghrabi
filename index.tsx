@@ -3691,16 +3691,31 @@ const matchesUserCouncilScope = (councilName: any, userObj?: any): boolean => {
 };
 
 const matchesTransformerScope = (item: any): boolean => {
-    if (!item || !matchesCurrentScope(item)) return false;
-    return matchesUserCouncilScope(item.councilName || item.transformerLoadCouncil || '');
+    if (!item) return false;
+    if (canAccessAllCouncils()) {
+        return matchesCurrentScope(item);
+    }
+    const council = item.councilName || item.transformerLoadCouncil || '';
+    if (!matchesUserCouncilScope(council)) return false;
+    // إذا كان الموظف مخصصاً لمجلس قروي بعينه، لا نحجبه بسبب اختلاف مسمى الفرع/الإدارة العامة بين حسابه وبطاقة المحول، ونكتفي بمطابقة القطاع إن وجد
+    const uSec = (loggedInUser?.sector || '').trim();
+    const iSec = (item.sector || '').trim();
+    if (uSec && uSec !== 'all' && iSec && iSec !== uSec) return false;
+    return true;
 };
 
 const matchesTransformerLoadScope = (item: any): boolean => {
     if (!item) return false;
     const tr = (state.transformers || []).find(t => (t.transformerName || '').trim() === (item.transformerLoadName || '').trim()) || null;
-    if (!matchesCurrentScope(tr || item)) return false;
+    if (canAccessAllCouncils()) {
+        return matchesCurrentScope(tr || item);
+    }
     const council = tr?.councilName || item.transformerLoadCouncil || item.councilName || '';
-    return matchesUserCouncilScope(council);
+    if (!matchesUserCouncilScope(council)) return false;
+    const uSec = (loggedInUser?.sector || '').trim();
+    const iSec = ((tr || item).sector || '').trim();
+    if (uSec && uSec !== 'all' && iSec && iSec !== uSec) return false;
+    return true;
 };
 
 const getScopedCouncilsForBranch = (branchName?: string, userObj?: any): string[] => {
@@ -3709,9 +3724,12 @@ const getScopedCouncilsForBranch = (branchName?: string, userObj?: any): string[
     const allowed = getUserAllowedCouncils(userObj);
     if (allowed.length === 0) return [];
     const allowedKeys = new Set(allowed.map(normalizeCouncilKey));
+    const allKnown = getAllKnownCouncils('all');
+    const canonicalFromAll = allKnown.filter(c => allowedKeys.has(normalizeCouncilKey(c)));
     const filtered = base.filter(c => allowedKeys.has(normalizeCouncilKey(c)));
     if (filtered.length > 0) return filtered;
-    return (!branchName || branchName === 'all') ? allowed : [];
+    if (canonicalFromAll.length > 0) return canonicalFromAll;
+    return allowed;
 };
 
 const formatUserCouncilsBadgeHtml = (userObj: any): string => {
@@ -7462,6 +7480,14 @@ const applyServerAppOverridesToLocalUser = (userObj: any, srvEntry: any): boolea
         return true;
     }
 
+    if (Array.isArray(ov.allowedCouncils)) {
+        userObj.allowedCouncils = [...ov.allowedCouncils];
+        if (!ov.customPermissionsLocked) {
+            userObj.appOverridesSyncedAt = ov.updatedAt;
+            return true;
+        }
+    }
+
     return false;
 };
 
@@ -8056,6 +8082,11 @@ const syncRecordedMeedcoUsersFromServer = async (opts?: { refreshUI?: boolean; f
                     try { updateUI(); } catch (_) {}
                     try {
                         if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+                        if (document.getElementById('transformer-list')?.classList.contains('active')) renderTransformerListSection();
+                        if (document.getElementById('transformer-loads')?.classList.contains('active')) {
+                            populateTransformerLoadNameOptions();
+                            renderTransformerLoadSection();
+                        }
                     } catch (_) {}
                 }
                 if (opts?.refreshUI !== false) {
@@ -8097,6 +8128,11 @@ const refreshPermissionsFromIndexedDB = async () => {
             if (liveU) syncCurrentLoggedInUserMirror(liveU);
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            if (document.getElementById('transformer-list')?.classList.contains('active')) renderTransformerListSection();
+            if (document.getElementById('transformer-loads')?.classList.contains('active')) {
+                populateTransformerLoadNameOptions();
+                renderTransformerLoadSection();
+            }
         }
     } catch (_) {}
 };
@@ -28392,6 +28428,12 @@ const handlePrintJudicialControlDetails = () => {
 
 
     let transformerListFiltersInitialized = false;
+    let transformerListFiltersScopeSig = '';
+
+    const getTransformerFiltersScopeSig = () => {
+        const u: any = getLiveCurrentUserRecord() || loggedInUser || {};
+        return `${u.id ?? ''}|${u.username ?? ''}|${u.sector ?? ''}|${u.generalAdmin ?? ''}|${u.subAdmin || u.branch || ''}|${canAccessAllCouncils() ? 'ALL' : getUserAllowedCouncils().join(',')}`;
+    };
 
     const initTransformerListFilters = () => {
 
@@ -28483,43 +28525,54 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        // If logged-in user is not admin and has a specific branch scope, lock filters to their branch
+        // If logged-in user is not admin and has a specific branch scope:
+        // - If user has all-councils permission, lock branch filters to their branch.
+        // - If user is restricted to specific village councils, do NOT force-lock branch/genAdmin filters so mismatched branch names (e.g. بني مزار غرب vs هندسة كهرباء بني مزار) never hide their assigned council's transformers.
 
-        if (!isSystemAdmin(loggedInUser) && loggedInUser?.branch && loggedInUser.branch !== 'all') {
-
-            if (loggedInUser.sector && loggedInUser.sector !== 'all') {
-
-                sectorFilter.value = loggedInUser.sector;
-
-                sectorFilter.disabled = true;
-
-                populateGenAdminsFilter(sectorFilter.value);
-
-            }
-
-            if (loggedInUser.generalAdmin && loggedInUser.generalAdmin !== 'all') {
-
-                genAdminFilter.value = loggedInUser.generalAdmin;
-
+        if (!isSystemAdmin(loggedInUser)) {
+            if (!canAccessAllCouncils()) {
+                if (loggedInUser?.sector && loggedInUser.sector !== 'all' && sectors.includes(loggedInUser.sector)) {
+                    sectorFilter.value = loggedInUser.sector;
+                    sectorFilter.disabled = true;
+                } else {
+                    sectorFilter.value = '';
+                    sectorFilter.disabled = false;
+                }
+                genAdminFilter.value = '';
                 genAdminFilter.disabled = true;
-
-                populateBranchesFilter(sectorFilter.value, genAdminFilter.value);
-
+                branchFilter.value = '';
+                branchFilter.disabled = true;
+                populateCouncilsFilter('all');
+            } else if (loggedInUser?.branch && loggedInUser.branch !== 'all') {
+                if (loggedInUser.sector && loggedInUser.sector !== 'all') {
+                    sectorFilter.value = loggedInUser.sector;
+                    sectorFilter.disabled = true;
+                    populateGenAdminsFilter(sectorFilter.value);
+                }
+                if (loggedInUser.generalAdmin && loggedInUser.generalAdmin !== 'all') {
+                    genAdminFilter.value = loggedInUser.generalAdmin;
+                    genAdminFilter.disabled = true;
+                    populateBranchesFilter(sectorFilter.value, genAdminFilter.value);
+                }
+                const userBr = loggedInUser.subAdmin || loggedInUser.branch;
+                branchFilter.value = userBr;
+                branchFilter.disabled = true;
+                populateCouncilsFilter(userBr);
+            } else {
+                sectorFilter.disabled = false;
+                genAdminFilter.disabled = false;
+                branchFilter.disabled = false;
             }
-
-            const userBr = loggedInUser.subAdmin || loggedInUser.branch;
-
-            branchFilter.value = userBr;
-
-            branchFilter.disabled = true;
-
-            populateCouncilsFilter(userBr);
-
+        } else {
+            sectorFilter.disabled = false;
+            genAdminFilter.disabled = false;
+            branchFilter.disabled = false;
         }
 
 
 
         transformerListFiltersInitialized = true;
+        transformerListFiltersScopeSig = getTransformerFiltersScopeSig();
 
     };
 
@@ -28535,7 +28588,8 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        if (!transformerListFiltersInitialized) {
+        const currentScopeSig = getTransformerFiltersScopeSig();
+        if (!transformerListFiltersInitialized || transformerListFiltersScopeSig !== currentScopeSig) {
 
             initTransformerListFilters();
 
@@ -28609,7 +28663,7 @@ const handlePrintJudicialControlDetails = () => {
 
             if (branchFilter && branchFilter !== 'all' && (t.subAdmin || t.branch || '') !== branchFilter) return false;
 
-            if (councilFilter && councilFilter !== 'all' && (t.councilName || '') !== councilFilter) return false;
+            if (councilFilter && councilFilter !== 'all' && normalizeCouncilKey(t.councilName) !== normalizeCouncilKey(councilFilter)) return false;
 
             return true;
 
@@ -30462,7 +30516,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 if (branchFilter && branchFilter !== 'all' && (t.subAdmin || t.branch || '') !== branchFilter) return false;
 
-                if (councilFilter && councilFilter !== 'all' && (t.councilName || '') !== councilFilter) return false;
+                if (councilFilter && councilFilter !== 'all' && normalizeCouncilKey(t.councilName) !== normalizeCouncilKey(councilFilter)) return false;
 
                 return true;
 
@@ -34132,6 +34186,11 @@ const handlePrintJudicialControlDetails = () => {
             }
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            if (document.getElementById('transformer-list')?.classList.contains('active')) renderTransformerListSection();
+            if (document.getElementById('transformer-loads')?.classList.contains('active')) {
+                populateTransformerLoadNameOptions();
+                renderTransformerLoadSection();
+            }
             try { (window as any).__refreshCustomerManagementTable?.(); } catch (_) {}
             try { if (document.getElementById('ci-table-tbody')) renderCustomerInquiryTable(); } catch (_) {}
         };
@@ -34665,6 +34724,11 @@ const handlePrintJudicialControlDetails = () => {
             void pushMeedcoAppUserOverridesToServer(getMeedcoLoggedInAppUsers());
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            if (document.getElementById('transformer-list')?.classList.contains('active')) renderTransformerListSection();
+            if (document.getElementById('transformer-loads')?.classList.contains('active')) {
+                populateTransformerLoadNameOptions();
+                renderTransformerLoadSection();
+            }
             renderPermissionsSection();
             try { renderUserManagementSection(); } catch (_) {}
             showToast(`تم حذف الدور "${targetRole.name}" وإخفاء صلاحياته من المستخدمين بنجاح.`);
@@ -34754,6 +34818,11 @@ const handlePrintJudicialControlDetails = () => {
             }
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            if (document.getElementById('transformer-list')?.classList.contains('active')) renderTransformerListSection();
+            if (document.getElementById('transformer-loads')?.classList.contains('active')) {
+                populateTransformerLoadNameOptions();
+                renderTransformerLoadSection();
+            }
             try { renderUserManagementSection(); } catch (_) {}
             showToast(`تم تحديث مجالس المحولات للمستخدم "${activeUser.fullName}": ${desc}`);
         };
@@ -34956,6 +35025,11 @@ const handlePrintJudicialControlDetails = () => {
             }
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            if (document.getElementById('transformer-list')?.classList.contains('active')) renderTransformerListSection();
+            if (document.getElementById('transformer-loads')?.classList.contains('active')) {
+                populateTransformerLoadNameOptions();
+                renderTransformerLoadSection();
+            }
             refreshUnifiedStatesInPlace();
             if (permShowCustomOnly) applySearchAndTypeFilter();
             try { renderUserManagementSection(); } catch (_) {}
@@ -34978,6 +35052,11 @@ const handlePrintJudicialControlDetails = () => {
             void pushMeedcoAppUserOverridesToServer(activeUser, true);
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            if (document.getElementById('transformer-list')?.classList.contains('active')) renderTransformerListSection();
+            if (document.getElementById('transformer-loads')?.classList.contains('active')) {
+                populateTransformerLoadNameOptions();
+                renderTransformerLoadSection();
+            }
             refreshUnifiedStatesInPlace();
             try { renderUserManagementSection(); } catch (_) {}
             showToast(`تمت استعادة صلاحيات المنظومة الأساسية للمستخدم "${activeUser.fullName}".`);
@@ -34994,6 +35073,11 @@ const handlePrintJudicialControlDetails = () => {
             void pushMeedcoAppUserOverridesToServer(getMeedcoLoggedInAppUsers(), false);
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            if (document.getElementById('transformer-list')?.classList.contains('active')) renderTransformerListSection();
+            if (document.getElementById('transformer-loads')?.classList.contains('active')) {
+                populateTransformerLoadNameOptions();
+                renderTransformerLoadSection();
+            }
             refreshUnifiedStatesInPlace();
             showToast('تم توحيد صلاحيات جميع المستخدمين حسب أدوارهم بنجاح.');
         });
@@ -59233,7 +59317,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 matchesTransformerScope(t) &&
 
-                (!councilF || t.councilName === councilF) &&
+                (!councilF || normalizeCouncilKey(t.councilName) === normalizeCouncilKey(councilF)) &&
 
                 (!addressF || t.transformerAddress === addressF) &&
 

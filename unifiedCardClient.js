@@ -630,6 +630,7 @@ function saveLoggedInMeedcoUserAppOverrides(payload = {}) {
                     deniedButtonPermissions: toStrArr(item.deniedButtonPermissions),
                     reportPermissions: toStrArr(item.reportPermissions),
                     deniedReportPermissions: toStrArr(item.deniedReportPermissions),
+                    allowedCouncils: toStrArr(item.allowedCouncils),
                     manualOverrideKeys: toStrArr(item.manualOverrideKeys),
                     policyRev: Number(item.policyRev || 0),
                     customPermissionsLocked: item.customPermissionsLocked !== false,
