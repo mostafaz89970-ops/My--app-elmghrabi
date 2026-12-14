@@ -2620,25 +2620,55 @@ const preloadMaasaraCustomersIntoApp = async (force = false) => {
     return count;
 };
 window.preloadMaasaraCustomersIntoApp = preloadMaasaraCustomersIntoApp;
+let _idbAppStateWriteInFlight = null;
+let _idbPendingAppState = null;
+let _ucsPersistBroadcastChannel = null;
+const getPersistBroadcastChannel = () => {
+    if (_ucsPersistBroadcastChannel)
+        return _ucsPersistBroadcastChannel;
+    if (typeof BroadcastChannel !== 'undefined') {
+        try {
+            _ucsPersistBroadcastChannel = new BroadcastChannel('ucs_state_sync');
+        }
+        catch (_) { }
+    }
+    return _ucsPersistBroadcastChannel;
+};
+const flushAppStateToIndexedDB = async (persistentState) => {
+    _idbPendingAppState = persistentState;
+    if (_idbAppStateWriteInFlight)
+        return _idbAppStateWriteInFlight;
+    _idbAppStateWriteInFlight = (async () => {
+        try {
+            while (_idbPendingAppState !== null) {
+                const nextSnapshot = _idbPendingAppState;
+                _idbPendingAppState = null;
+                await saveToIndexedDB('appState', nextSnapshot);
+            }
+        }
+        finally {
+            _idbAppStateWriteInFlight = null;
+        }
+    })();
+    return _idbAppStateWriteInFlight;
+};
 const saveState = async () => {
+    var _a;
     try {
         // Keep synced Maasara live cache out of persistent storage/cloud snapshot to avoid bloat & overwriting edits
         const persistentState = Object.assign(Object.assign({}, state), { meters: Array.isArray(state.meters) ? state.meters.filter((m) => !m._isMaasaraLiveSync) : [] });
-        // Save to IndexedDB (Primary, large storage capable of handling millions of records)
-        await saveToIndexedDB('appState', persistentState);
-        try {
-            const stamp = String(Date.now());
-            localStorage.setItem('__ucs_state_sync_ping', stamp);
-            if (typeof BroadcastChannel !== 'undefined') {
-                const bc = new BroadcastChannel('ucs_state_sync');
-                bc.postMessage({ type: 'state-saved', ts: stamp });
-                bc.close();
-            }
-        }
-        catch (_) { }
+        // 1. البث الفوري السحابي والمحلي فوراً قبل انتظار الكتابة على القرص
         if (typeof cloudSyncManager !== 'undefined' && cloudSyncManager) {
             cloudSyncManager.pushState(persistentState);
         }
+        try {
+            const stamp = String(Date.now());
+            localStorage.setItem('__ucs_state_sync_ping', stamp);
+            (_a = getPersistBroadcastChannel()) === null || _a === void 0 ? void 0 : _a.postMessage({ type: 'state-saved', ts: stamp });
+        }
+        catch (_) { }
+        // 2. الحفظ المجمّع في IndexedDB دون إعاقة أو تراكم عمليات متزامنة
+        await flushAppStateToIndexedDB(persistentState);
         return true;
     }
     catch (error) {
@@ -5679,7 +5709,7 @@ const syncRecordedMeedcoUsersFromServer = async (opts) => {
     const now = Date.now();
     if (!(opts === null || opts === void 0 ? void 0 : opts.force) && _meedcoLoggedSyncInFlight)
         return _meedcoLoggedSyncInFlight;
-    if (!(opts === null || opts === void 0 ? void 0 : opts.force) && (now - _lastMeedcoLoggedSyncAt) < 3000)
+    if (!(opts === null || opts === void 0 ? void 0 : opts.force) && (now - _lastMeedcoLoggedSyncAt) < 1200)
         return false;
     const run = async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h;
@@ -5907,11 +5937,22 @@ const installMeedcoPermLiveSync = () => {
             void syncRecordedMeedcoUsersFromServer({ refreshUI: true });
         }
     });
+    let _meedcoPollFailStreak = 0;
     setInterval(() => {
         if (loggedInUser && !isSystemAdmin(loggedInUser) && document.visibilityState === 'visible') {
-            void syncRecordedMeedcoUsersFromServer({ refreshUI: true, force: true });
+            if (_meedcoPollFailStreak >= 3) {
+                // عند توقف الخادم المحلي، قلص المحاولات ثم استأنف السرعة الفورية عند عودته
+                if ((Math.floor(Date.now() / 3000) % 5) !== 0)
+                    return;
+            }
+            void syncRecordedMeedcoUsersFromServer({ refreshUI: true }).then(ok => {
+                if (ok !== undefined)
+                    _meedcoPollFailStreak = 0;
+            }).catch(() => {
+                _meedcoPollFailStreak++;
+            });
         }
-    }, 8000);
+    }, 3000);
 };
 const handleLogin = async (event) => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
@@ -57719,6 +57760,7 @@ class CloudSyncManager {
         this.syncStatus = 'connecting';
         this.lastAppliedTimestamp = 0;
         this.pushTimer = null;
+        this.pendingPushArgs = null;
         this.isApplyingRemoteState = false;
         this.sessionId = 's_' + Math.random().toString(36).substring(2, 8) + '_' + Date.now().toString(36);
         if (typeof BroadcastChannel !== 'undefined') {
@@ -57790,18 +57832,7 @@ class CloudSyncManager {
                         this.updateStatus('connecting');
                 }
             });
-            // 2. سحب فوري لأحدث نسخة مسجلة في السحابة عند تشغيل التطبيق على هذا الجهاز
-            this.db.ref('appSync/latest').once('value').then((snap) => {
-                const data = snap.val();
-                if (data && data.state && data.timestamp && data.timestamp > this.lastAppliedTimestamp) {
-                    this.lastAppliedTimestamp = data.timestamp;
-                    console.log("Bootstrap sync on startup from Firebase:", data.author);
-                    this.applyRemoteState(data.state, data.author || 'السحابة');
-                }
-            }).catch((err) => {
-                console.warn("Bootstrap sync error:", err);
-            });
-            // 3. الاستماع المباشر المستمر واللحظي عبر WebSockets لجميع التحديثات الواردة
+            // 2. الاستماع المباشر المستمر واللحظي عبر WebSockets لجميع التحديثات الواردة (يشمل الجلب الابتدائي تلقائياً دون سحب مزدوج)
             this.db.ref('appSync/latest').on('value', (snapshot) => {
                 const data = snapshot.val();
                 if (!data || !data.state)
@@ -57823,6 +57854,11 @@ class CloudSyncManager {
                     this.updateStatus('error');
                 }
             });
+            if (this.pendingPushArgs) {
+                const p = this.pendingPushArgs;
+                this.pendingPushArgs = null;
+                this.sendToFirebase(p.state, p.author, p.timestamp);
+            }
         }
         catch (e) {
             console.error("Firebase init failed:", e);
@@ -57863,18 +57899,39 @@ class CloudSyncManager {
                 console.warn("Local broadcast error:", e);
             }
         }
-        // 2. إرسال فوري إلى السحابة عبر Firebase (مع مؤقت بسيط لتجميع التعديلات السريعة 250ms)
+        // 2. إرسال شبه فوري إلى السحابة عبر Firebase (40ms لتجميع التعديلات المتلاحقة دون تأخير)
+        this.pendingPushArgs = { state: newState, author, timestamp };
         if (this.pushTimer)
             clearTimeout(this.pushTimer);
         this.pushTimer = setTimeout(() => {
-            this.sendToFirebase(newState, author, timestamp);
-        }, 250);
+            this.pushTimer = null;
+            const p = this.pendingPushArgs;
+            if (p && this.db) {
+                this.pendingPushArgs = null;
+                this.sendToFirebase(p.state, p.author, p.timestamp);
+            }
+        }, 40);
+    }
+    flushPendingPushNow() {
+        if (this.pushTimer) {
+            clearTimeout(this.pushTimer);
+            this.pushTimer = null;
+        }
+        if (this.pendingPushArgs && this.db) {
+            const p = this.pendingPushArgs;
+            this.pendingPushArgs = null;
+            this.sendToFirebase(p.state, p.author, p.timestamp);
+        }
     }
     sendToFirebase(stateToPush, author, timestamp) {
-        if (!this.db)
+        if (!this.db) {
+            this.pendingPushArgs = { state: stateToPush, author, timestamp };
             return;
+        }
         try {
-            const cleanState = JSON.parse(JSON.stringify(stateToPush));
+            const strippedState = (stateToPush && Array.isArray(stateToPush.meters))
+                ? Object.assign(Object.assign({}, stateToPush), { meters: stateToPush.meters.filter((m) => !m._isMaasaraLiveSync) }) : stateToPush;
+            const cleanState = JSON.parse(JSON.stringify(strippedState));
             const payload = {
                 senderId: this.sessionId,
                 timestamp: timestamp,
@@ -57974,8 +58031,8 @@ class CloudSyncManager {
                 state.settings = mergeWithDefaults(remoteState.settings, state.settings);
                 ensureDefaultPermissions(state.settings);
             }
-            // 5. الحفظ الفوري في قاعدة البيانات المحلية لهذا الجهاز IndexedDB
-            await saveToIndexedDB('appState', state);
+            // 5. تحديث المستخدم الحالي وإنعاش الواجهة فوراً في الذاكرة بالتوازي مع الحفظ في IndexedDB دون انتظار القرص
+            const persistPromise = flushAppStateToIndexedDB(Object.assign(Object.assign({}, state), { meters: Array.isArray(state.meters) ? state.meters.filter((m) => !m._isMaasaraLiveSync) : [] })).catch(() => { });
             // 6. التحقق من المستخدم الحالي وتحديث صلاحياته أو تسجيل خروجه فقط إذا تم إيقافه أو حذفه صراحةً
             if (typeof loggedInUser !== 'undefined' && loggedInUser) {
                 const found = (state.users || []).find((u) => isSameAppUserRecord(loggedInUser, u));
@@ -58020,6 +58077,7 @@ class CloudSyncManager {
             }
             // 8. إعادة رسم وتحديث الصفحة المفتوحة حالياً تلقائياً
             this.refreshCurrentActiveView();
+            await persistPromise;
             showToast(`⚡ تم استلام ومزامنة التحديثات تلقائياً من (${author})`, 'info');
         }
         catch (err) {
@@ -58030,6 +58088,7 @@ class CloudSyncManager {
         }
     }
     refreshCurrentActiveView() {
+        var _a, _b;
         try {
             const activeSection = document.querySelector('.content-section.active');
             if (!activeSection)
@@ -58060,6 +58119,10 @@ class CloudSyncManager {
                 renderTreasuryDashboard();
                 renderTreasuryUserSettlements();
                 renderTreasuryTransactionsLog();
+                return;
+            }
+            if (targetId === 'permissions') {
+                (_b = (_a = window).__renderPermissionsSectionSafe) === null || _b === void 0 ? void 0 : _b.call(_a);
                 return;
             }
             const targetLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${targetId}"]`);
@@ -58350,6 +58413,11 @@ class CloudSyncManager {
 }
 const cloudSyncManager = new CloudSyncManager();
 window.cloudSyncManager = cloudSyncManager;
+window.addEventListener('pagehide', () => cloudSyncManager.flushPendingPushNow());
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden')
+        cloudSyncManager.flushPendingPushNow();
+});
 // تهيئة التطبيق
 const initApp = async () => {
     var _a, _b, _c, _d;
