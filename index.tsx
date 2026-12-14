@@ -396,6 +396,239 @@ type ColumnDefinition = {
 
 // would infer the type as 'never[]' for empty arrays, causing a type mismatch when adding new items.
 
+type UrReportCatalogPermGroup = {
+    catId: string;
+    secId: string;
+    title: string;
+    cardKey: string;
+    catKey: string;
+    reports: Array<[string, string]>;
+};
+
+const UR_REPORT_PERM_CATALOG: UrReportCatalogPermGroup[] = [
+    {
+        catId: 'charge',
+        secId: 'sec-ur-charge',
+        title: 'تقارير المالية للشحن',
+        cardKey: 'show_ur_card_charge',
+        catKey: 'ur_cat_charge',
+        reports: [
+            ['totalsellcharges', 'اجمالى مبيعات الشحن لكل إدارة'],
+            ['totalsalesactivities', 'مبيعات نشاط'],
+            ['totalsalesactivitieschargingissuer', 'مبيعات نشاط صادر الشحن'],
+            ['subscriptiontypecharges', 'اجمالى شحنات بنوع الاشتراك'],
+            ['totalsalesuser', 'مبيعات مستخدم'],
+            ['totalsalesrechargecenter', 'اجمالي ايراد شحنات الادارة العامة'],
+            ['totalsalessubadmin', 'اجمالي ايراد شحنات الادارة الفرعية'],
+            ['distribtutingpermissions', 'اذونات الدفع/الشيكات'],
+            ['distribtutingpermissionsdetails', 'توزيع اذونات الدفع/الشيكات'],
+            ['intialchargeretrieve', 'إسترجاع الشحنات المبدئية'],
+            ['initializationcharges', 'الشحنات المبدئية'],
+            ['deletedcharges', 'الشحنات المحذوفة'],
+            ['receiptpayment', 'ايصال شحن'],
+            ['customercharges', 'شحنات مشترك'],
+            ['externalpayment', 'شركات الشحن الخارجية'],
+            ['complexrechargecenter', 'مجمع عن كل مركز شحن'],
+            ['totalchargescredits', 'اجمالي الشحنات و الدفعات'],
+            ['phonecharges', 'شحن الهاتف'],
+            ['exceptionalcharges', 'الشحنات الإستثنائية'],
+            ['chargesperiod', 'الشحنات عن فترة معينة'],
+            ['dailycharges', 'الشحنات اليومية (مكرر)'],
+            ['totalsalesusersubadmins', 'اجمالي مبيعات مستخدم مقسم ادارات فرعية'],
+            ['activitytotalsalesbyadmin', 'إجمالى مبيعات نشاط طبقاً للادارة المختارة']
+        ]
+    },
+    {
+        catId: 'calculations',
+        secId: 'sec-ur-calculations',
+        title: 'تقارير الحسابات',
+        cardKey: 'show_ur_card_calculations',
+        catKey: 'ur_cat_calculations',
+        reports: [
+            ['debtsrepayment', 'سداد الديون'],
+            ['deletedDebts', 'الديون المحذوفه'],
+            ['debtBalance', 'رصيد الديون'],
+            ['DeletedDebtTransaction', 'الغاء سداد الديون']
+        ]
+    },
+    {
+        catId: 'minister',
+        secId: 'sec-ur-minister',
+        title: 'تقارير الوزير / المتابعة',
+        cardKey: 'show_ur_card_minister',
+        catKey: 'ur_cat_minister',
+        reports: [
+            ['installedmeterscharges', 'العدادات المركبة وإجمالي قيمة الشحن'],
+            ['monthlyfollowup', 'بيان احصائي للادارة العامة'],
+            ['monthlyChargedCustomers', 'عدد العدادات التى قامت بالشحن شهرياً (رصيد مدة)']
+        ]
+    },
+    {
+        catId: 'technicians',
+        secId: 'sec-ur-technicians',
+        title: 'تقارير الفنيين والكشافين',
+        cardKey: 'show_ur_card_technicians',
+        catKey: 'ur_cat_technicians',
+        reports: [
+            ['launchcard', 'كارت اطلاق التيار'],
+            ['collectreadingcard', 'كارت تجميع القراءات'],
+            ['removeabuse', 'مسح التلاعب'],
+            ['issuancetechscard', 'اصدار كروت الفنيين'],
+            ['behind-in-reading-technicians', 'الفنيين المتأخرين عن القراءة']
+        ]
+    },
+    {
+        catId: 'consumption',
+        secId: 'sec-ur-consumption',
+        title: 'تقارير الاستهلاك',
+        cardKey: 'show_ur_card_consumption',
+        catKey: 'ur_cat_consumption',
+        reports: [
+            ['totalconsumption', 'الاستهلاك الاجمالي'],
+            ['transformerconsumption', 'الاستهلاك بالمحول'],
+            ['averageconsumption', 'متوسط الاستهلاك'],
+            ['followconsumption', 'متابعة الاستهلاك بالعنوان'],
+            ['imprintconsumption', 'دمغة الاستهلاك'],
+            ['averageplacedescriptionconsumption', 'متوسط استهلاك وصف المكان'],
+            ['typeuse', 'متوسط الاستهلاك بنوع النشاط'],
+            ['powerfactor', 'غرامات معامل القدرة']
+        ]
+    },
+    {
+        catId: 'statistics',
+        secId: 'sec-ur-statistics',
+        title: 'تقارير البحوث والإحصاء',
+        cardKey: 'show_ur_card_statistics',
+        catKey: 'ur_cat_statistics',
+        reports: [
+            ['totalcharges', 'اجمالي الشحنات بالنشاط'],
+            ['totalactualsellpower', 'اجمالي الطاقة المباعة فعلي ورسومها'],
+            ['totalcleaningfeescollected', 'رسوم النظافة المحصلة'],
+            ['customercredits', 'الدفعات'],
+            ['customersdebt', 'المديونيات'],
+            ['powerfactor', 'اجمالي غرامات معامل القدرة للقطاعات التجارية'],
+            ['customerconsumption', 'استهلاك المشترك'],
+            ['customersfees', 'الدمغات و الرسوم'],
+            ['imprintconsumption', 'دمغة الاستهلاك'],
+            ['followconsumption', 'متابعة الاستهلاك بالعنوان'],
+            ['averageplacedescriptionconsumption', 'متوسط استهلاك وصف المكان'],
+            ['powerfactordetails', 'معامل القدرة'],
+            ['typeuse', 'متوسط الاستهلاك بنوع النشاط'],
+            ['totalsellenergy', 'اجمالي الطاقة المباعة شرائح (تقديري)'],
+            ['totalsellenergypersector', 'اجمالي الطاقة المباعة شرائح مُقسمة ادارات (تقديري)'],
+            ['totalinitialcharges', 'اجمالي الشحنات المبدئية بالنشاط'],
+            ['totalconsumptionscharges', 'اجمالي الشحنات و الاستهلاكات'],
+            ['totalconsumption', 'الاستهلاك الاجمالي'],
+            ['transformerconsumption', 'الاستهلاك بالمحول'],
+            ['averageconsumption', 'متوسط الاستهلاك']
+        ]
+    },
+    {
+        catId: 'monitor',
+        secId: 'sec-ur-monitor',
+        title: 'تقارير التفتيش والمتابعة',
+        cardKey: 'show_ur_card_monitor',
+        catKey: 'ur_cat_monitor',
+        reports: [
+            ['latecustomerscharge', 'المشتركين المتأخرين عن الشحن'],
+            ['customertrafficresult', 'نتيجة حالات المرور على المشتركين'],
+            ['debtchanges', 'تغيرات الديون و الدفعات'],
+            ['chargeschanges', 'مراقبة تغييرات الشحنات'],
+            ['customerchanges', 'مراقبة تغييرات العملاء'],
+            ['useroperations', 'عمليات المستخدم'],
+            ['meterreadingperiod', 'قراءة عداد من فترة'],
+            ['userlogin', 'المتابعة اليومية للنظام'],
+            ['meterRemainingBalance', 'تقرير فروق الرصيد بالعداد']
+        ]
+    },
+    {
+        catId: 'meter',
+        secId: 'sec-ur-meter',
+        title: 'تقارير العداد',
+        cardKey: 'show_ur_card_meter',
+        catKey: 'ur_cat_meter',
+        reports: [
+            ['meterdamage', 'الاعطال'],
+            ['meterabuses', 'التلاعبات'],
+            ['batterystatus', 'حالة البطارية'],
+            ['readingdebtmeter', 'قراءة العداد - مديونية فقط'],
+            ['exchangeorder', 'امر صرف عداد'],
+            ['meterreading', 'قراءة العداد']
+        ]
+    },
+    {
+        catId: 'customers',
+        secId: 'sec-ur-customers',
+        title: 'تقارير العملاء',
+        cardKey: 'show_ur_card_customers',
+        catKey: 'ur_cat_customers',
+        reports: [
+            ['transformersubmeter', 'العدادات الفرعية للمحول'],
+            ['customerswrongdata', 'البيانات الخاطئة و الغير مكتملة للمشتركين'],
+            ['customersnotinializednotinstallation', 'بيانات المشتركين'],
+            ['customerdeleted', 'بيانات المشتركين المحذوفين'],
+            ['subscriptioncustomers', 'المشتركين المؤقتين'],
+            ['customersstopcharge', 'المشتركين الموقوفين عن الشحن'],
+            ['returnmeteroperation', 'عمليات استرجاع عداد مفقود'],
+            ['strengtheningability', 'عمليات تقوية القدرة التعاقدية'],
+            ['customerspersingletripple', 'عدد المشتركين فى كل عداد'],
+            ['jobcommand', 'امر شغل'],
+            ['customercontract', 'بيانات عقد المشترك'],
+            ['newassignmentcustomer', 'عمليات التنازل'],
+            ['customerservice', 'خدمة العملاء'],
+            ['changemeternumber', 'عمليات تغيير العداد'],
+            ['customerssubscribtion', 'المشتركين طبقا لنوع الاشتراك( مكرر)'],
+            ['customersactivity', 'اجمالي المشتركين طبقا لنوع النشاط'],
+            ['customersmeterpower', 'المشتركين طبقا لقوة العداد'],
+            ['customersmetertypes', 'المشتركين طبقا لنوع العداد'],
+            ['metermovements', 'حركات العداد'],
+            ['customersconfiguredwithoutmeternumber', 'العدادات التى تم تهيئتها بلا رقم عداد'],
+            ['pricereplacementmeter', 'ثمن العداد احلال'],
+            ['metertoreplaced', 'العدادت المراد استبدالها'],
+            ['customerscompletedata', 'العملاء المراد استكمال بياناتهم'],
+            ['customersmovements', 'المشتركين المنقولين'],
+            ['shoaacompanydata', 'بيانات شركة شعاع'],
+            ['customerscomplaints', 'شكاوى المواطنين']
+        ]
+    }
+];
+
+const getUrReportPermKey = (catId: string, repId: string) => `ur_rep_${catId}__${repId}`;
+
+const getUrCategoryReportKeys = (catId: string): string[] => {
+    const grp = UR_REPORT_PERM_CATALOG.find(c => c.catId === catId);
+    if (!grp) return [];
+    return [grp.catKey, ...grp.reports.map(([repId]) => getUrReportPermKey(grp.catId, repId))];
+};
+
+const buildUrCategoryCardPermDefaults = (): Record<string, { name: string; roles: string[] }> => {
+    const out: Record<string, { name: string; roles: string[] }> = {};
+    UR_REPORT_PERM_CATALOG.forEach(c => {
+        out[c.cardKey] = {
+            name: `تقارير الموحد: عرض بطاقة «${c.title}» (${c.reports.length})`,
+            roles: ['admin', 'supervisor', 'reports']
+        };
+    });
+    return out;
+};
+
+const buildUrReportPermDefaults = (): Record<string, { name: string; roles: string[] }> => {
+    const out: Record<string, { name: string; roles: string[] }> = {};
+    UR_REPORT_PERM_CATALOG.forEach(c => {
+        out[c.catKey] = {
+            name: `تقارير الموحد — فتح قسم «${c.title}» بالكامل (${c.reports.length})`,
+            roles: ['admin', 'supervisor', 'reports']
+        };
+        c.reports.forEach(([repId, label]) => {
+            out[getUrReportPermKey(c.catId, repId)] = {
+                name: `${c.title}: تقرير «${label}»`,
+                roles: ['admin', 'supervisor', 'reports']
+            };
+        });
+    });
+    return out;
+};
+
 let state = {
 
     _deletedIds: {
@@ -878,6 +1111,10 @@ let state = {
             'view_reports': { name: 'عرض وتوليد التقارير', roles: ['admin', 'supervisor', 'reports'] },
 
             'view_unified_meedco_reports': { name: 'عرض تقارير الموحد (منظومة التقارير المركزية)', roles: ['admin', 'supervisor', 'reports'] },
+            'ur_view_dashboard_page': { name: 'تقارير الموحد: صفحة لوحة البطاقات الرئيسية', roles: ['admin', 'supervisor', 'reports'] },
+            'ur_view_workspace_page': { name: 'تقارير الموحد: صفحة مساحة عمل الفلاتر والتقارير', roles: ['admin', 'supervisor', 'reports'] },
+            'ur_view_search_bar': { name: 'تقارير الموحد: إظهار شريط البحث السريع عن التقارير', roles: ['admin', 'supervisor', 'reports'] },
+            'ur_view_stats_pills': { name: 'تقارير الموحد: إظهار بطاقات عدادات الأقسام والتقارير', roles: ['admin', 'supervisor', 'reports'] },
 
             'view_lost_meter_memos_section': { name: 'عرض قسم مذكرات الفقد', roles: ['admin', 'supervisor'] },
 
@@ -1100,6 +1337,7 @@ let state = {
             'show_supply_portfolio_card': { name: 'عرض بطاقات حافظات التوريد والتقرير المالي', roles: ['admin', 'supervisor'] },
 
             'show_unified_reports_card': { name: 'عرض بطاقة تقارير الموحد المركزية', roles: ['admin', 'supervisor', 'reports'] },
+            ...buildUrCategoryCardPermDefaults(),
 
             'show_panel_subscribers': { name: 'إظهار لوحة «قسم المشتركين» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] },
             'show_panel_meters': { name: 'إظهار لوحة «إدارة العدادات والإصلاحات» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] },
@@ -1333,6 +1571,16 @@ let state = {
 
             'ur_export_excel_btn': { name: 'زر "تصدير Excel" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
 
+            'ur_export_txt_btn': { name: 'زر "تصدير ملف نصي TXT" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_reset_filters_btn': { name: 'زر "تفريغ الفلاتر" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_open_dashboard_btn': { name: 'زر "الرئيسية Dashboard" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_open_category_btn': { name: 'زر "فتح جميع تقارير القسم" على البطاقات (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
+
+            'ur_back_page_btn': { name: 'زر "رجوع" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
+
             'ur_reload_catalog_btn': { name: 'زر "تحديث القوائم" (تقارير الموحد)', roles: ['admin', 'supervisor', 'reports'] },
 
             'mah_add_btn': { name: 'مركز الإدارة: زر "+ إضافة جديد"', roles: ['admin', 'supervisor'] },
@@ -1552,23 +1800,7 @@ let state = {
 
             'citizen-complaints': { name: 'تقرير شكاوى المواطنين (التطبيق الأساسي)', roles: ['admin', 'supervisor', 'reports'] },
 
-            'ur_cat_charge': { name: 'تقارير الموحد — تقارير المالية للشحن (23)', roles: ['admin', 'supervisor', 'reports'] },
-
-            'ur_cat_calculations': { name: 'تقارير الموحد — تقارير الحسابات (4)', roles: ['admin', 'supervisor', 'reports'] },
-
-            'ur_cat_minister': { name: 'تقارير الموحد — تقارير الوزير / المتابعة (3)', roles: ['admin', 'supervisor', 'reports'] },
-
-            'ur_cat_technicians': { name: 'تقارير الموحد — تقارير الفنيين والكشافين (5)', roles: ['admin', 'supervisor', 'reports'] },
-
-            'ur_cat_consumption': { name: 'تقارير الموحد — تقارير الاستهلاك (8)', roles: ['admin', 'supervisor', 'reports'] },
-
-            'ur_cat_statistics': { name: 'تقارير الموحد — تقارير البحوث والإحصاء (20)', roles: ['admin', 'supervisor', 'reports'] },
-
-            'ur_cat_monitor': { name: 'تقارير الموحد — تقارير التفتيش والمتابعة (9)', roles: ['admin', 'supervisor', 'reports'] },
-
-            'ur_cat_meter': { name: 'تقارير الموحد — تقارير العداد (6)', roles: ['admin', 'supervisor', 'reports'] },
-
-            'ur_cat_customers': { name: 'تقارير الموحد — تقارير العملاء (26)', roles: ['admin', 'supervisor', 'reports'] },
+            ...buildUrReportPermDefaults(),
 
         },
 
@@ -4303,6 +4535,25 @@ const loadState = async () => {
                     }
                 });
             }
+
+            if (!(mergedState.settings as any)._perm_ur_reports_v1_migrated && Array.isArray(mergedState.users)) {
+                (mergedState.settings as any)._perm_ur_reports_v1_migrated = true;
+                mergedState.users.forEach((u: any) => {
+                    if (!u || !Array.isArray(u.reportPermissions)) return;
+                    const denySet = new Set<string>(Array.isArray(u.deniedReportPermissions) ? u.deniedReportPermissions : []);
+                    const allowSet = new Set<string>(u.reportPermissions);
+                    UR_REPORT_PERM_CATALOG.forEach(cat => {
+                        if (!allowSet.has(cat.catKey)) return;
+                        const prefix = `ur_rep_${cat.catId}__`;
+                        const alreadyHasPerRep = u.reportPermissions.some((k: string) => k.startsWith(prefix))
+                            || Array.from(denySet).some((k: string) => k.startsWith(prefix));
+                        if (!alreadyHasPerRep) {
+                            cat.reports.forEach(([repId]) => allowSet.add(getUrReportPermKey(cat.catId, repId)));
+                        }
+                    });
+                    u.reportPermissions = Array.from(allowSet);
+                });
+            }
         }
 
 
@@ -6945,44 +7196,52 @@ const applyMeedcoPermissionsToLocalUser = (
         },
         {
             when: hasPrefix('Elec.Permissions.Reports'),
-            p: ['view_reports_section', 'view_reports', 'view_unified_meedco_reports'],
+            p: ['view_reports_section', 'view_reports', 'view_unified_meedco_reports', 'ur_view_dashboard_page', 'ur_view_workspace_page', 'ur_view_search_bar', 'ur_view_stats_pills'],
             d: ['show_unified_reports_card', 'show_general_reports_card'],
-            b: ['ur_view_pdf_btn', 'ur_download_pdf_btn', 'ur_export_excel_btn', 'ur_pdf_print_btn', 'ur_reload_catalog_btn'],
+            b: ['ur_view_pdf_btn', 'ur_download_pdf_btn', 'ur_export_excel_btn', 'ur_export_txt_btn', 'ur_reset_filters_btn', 'ur_open_dashboard_btn', 'ur_open_category_btn', 'ur_back_page_btn', 'ur_pdf_print_btn', 'ur_reload_catalog_btn'],
             r: ['all-meters', 'meters-by-status', 'charging-report', 'all-card-operations']
         },
         {
             when: hasPrefix('Elec.Permissions.Reports.Charge'),
-            r: ['ur_cat_charge']
+            d: ['show_ur_card_charge'],
+            r: getUrCategoryReportKeys('charge')
         },
         {
             when: hasPrefix('Elec.Permissions.Reports.Calculations'),
-            r: ['ur_cat_calculations']
+            d: ['show_ur_card_calculations'],
+            r: getUrCategoryReportKeys('calculations')
         },
         {
             when: hasPrefix('Elec.Permissions.Reports.Minister'),
-            r: ['ur_cat_minister']
+            d: ['show_ur_card_minister'],
+            r: getUrCategoryReportKeys('minister')
         },
         {
             when: hasPrefix('Elec.Permissions.Reports.Technicians'),
-            r: ['ur_cat_technicians', 'technician-activity']
+            d: ['show_ur_card_technicians'],
+            r: [...getUrCategoryReportKeys('technicians'), 'technician-activity']
         },
         {
             when: hasPrefix('Elec.Permissions.Reports.Statistics'),
-            r: ['ur_cat_statistics', 'ur_cat_consumption']
+            d: ['show_ur_card_statistics', 'show_ur_card_consumption'],
+            r: [...getUrCategoryReportKeys('statistics'), ...getUrCategoryReportKeys('consumption')]
         },
         {
             when: hasPrefix('Elec.Permissions.Reports.Monitor'),
-            r: ['ur_cat_monitor']
+            d: ['show_ur_card_monitor'],
+            r: getUrCategoryReportKeys('monitor')
         },
         {
             when: hasPrefix('Elec.Permissions.Reports.Meter'),
-            r: ['ur_cat_meter', 'repairs']
+            d: ['show_ur_card_meter'],
+            r: [...getUrCategoryReportKeys('meter'), 'repairs']
         },
         {
             when: hasPrefix('Elec.Permissions.Reports.Customers'),
             p: ['view_citizen_complaints'],
+            d: ['show_ur_card_customers'],
             b: ['export_citizen_complaints_btn'],
-            r: ['ur_cat_customers', 'citizen-complaints']
+            r: [...getUrCategoryReportKeys('customers'), 'citizen-complaints']
         },
         {
             when: hasPrefix('Elec.Permissions.TechnicalSettings.Technicians'),
@@ -32320,19 +32579,31 @@ const handlePrintJudicialControlDetails = () => {
         },
         {
             id: 'sec-reports',
-            title: '13. التقارير والتحليلات وتقارير الموحد المركزية',
+            title: '13. تقارير الموحد المركزية والتحليلات (الصفحات والبطاقات والأزرار)',
             icon: '📊',
             permissions: [
-                'view_reports_section', 'view_unified_meedco_reports', 'view_reports',
-                'manage_report_async_settings', 'view_mukayasat_report', 'view_judicial_control_report'
+                'view_reports_section', 'view_unified_meedco_reports', 'ur_view_dashboard_page',
+                'ur_view_workspace_page', 'ur_view_search_bar', 'ur_view_stats_pills',
+                'view_reports', 'manage_report_async_settings', 'view_mukayasat_report', 'view_judicial_control_report'
             ],
-            dashboardPermissions: ['show_unified_reports_card', 'show_general_reports_card'],
-            buttonPermissions: ['ur_view_pdf_btn', 'ur_download_pdf_btn', 'ur_export_excel_btn', 'ur_pdf_print_btn', 'ur_reload_catalog_btn'],
-            reportPermissions: [
-                'ur_cat_charge', 'ur_cat_calculations', 'ur_cat_minister', 'ur_cat_technicians',
-                'ur_cat_consumption', 'ur_cat_statistics', 'ur_cat_monitor', 'ur_cat_meter', 'ur_cat_customers'
-            ]
+            dashboardPermissions: [
+                'show_unified_reports_card', 'show_general_reports_card',
+                ...UR_REPORT_PERM_CATALOG.map(c => c.cardKey)
+            ],
+            buttonPermissions: [
+                'ur_view_pdf_btn', 'ur_download_pdf_btn', 'ur_export_excel_btn', 'ur_export_txt_btn',
+                'ur_reset_filters_btn', 'ur_open_dashboard_btn', 'ur_open_category_btn', 'ur_back_page_btn',
+                'ur_pdf_print_btn', 'ur_reload_catalog_btn'
+            ],
+            reportPermissions: UR_REPORT_PERM_CATALOG.map(c => c.catKey)
         },
+        ...UR_REPORT_PERM_CATALOG.map((c, idx) => ({
+            id: c.secId,
+            title: `13.${idx + 1}. تقارير الموحد — ${c.title} (${c.reports.length} تقرير)`,
+            icon: '📑',
+            dashboardPermissions: [c.cardKey],
+            reportPermissions: [c.catKey, ...c.reports.map(([repId]) => getUrReportPermKey(c.catId, repId))]
+        })),
         {
             id: 'sec-org-structure',
             title: '14. الهيكل الإداري والتعريفات الإدارية',
@@ -32608,6 +32879,16 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'buttonPermissions', key: 'tech_add_role_btn' },
         { cat: 'buttonPermissions', key: 'tech_save_role_perms_btn' },
         { cat: 'buttonPermissions', key: 'tech_print_audit_btn' },
+        { cat: 'permissions', key: 'ur_view_dashboard_page' },
+        { cat: 'permissions', key: 'ur_view_workspace_page' },
+        { cat: 'permissions', key: 'ur_view_search_bar' },
+        { cat: 'permissions', key: 'ur_view_stats_pills' },
+        ...UR_REPORT_PERM_CATALOG.map(c => ({ cat: 'dashboardPermissions' as PermissionCategory, key: c.cardKey })),
+        { cat: 'buttonPermissions', key: 'ur_export_txt_btn' },
+        { cat: 'buttonPermissions', key: 'ur_reset_filters_btn' },
+        { cat: 'buttonPermissions', key: 'ur_open_dashboard_btn' },
+        { cat: 'buttonPermissions', key: 'ur_open_category_btn' },
+        { cat: 'buttonPermissions', key: 'ur_back_page_btn' },
         { cat: 'buttonPermissions', key: 'ur_pdf_print_btn' },
         { cat: 'buttonPermissions', key: 'sys_cloud_sync_btn' },
         { cat: 'buttonPermissions', key: 'sys_export_csv_btn' },
@@ -85744,6 +86025,7 @@ async function renderUnifiedMeedcoReportsSection() {
         }
     }
 
+    urApplyUiChromePermissions();
     const visibleCats = urGetVisibleCategories();
     const totalReports = visibleCats.reduce((s, c) => s + (c.reports?.length || 0), 0);
     const catsEl = document.getElementById('ur-stat-cats');
@@ -85751,38 +86033,113 @@ async function renderUnifiedMeedcoReportsSection() {
     if (catsEl) catsEl.textContent = String(visibleCats.length);
     if (repsEl) repsEl.textContent = String(totalReports);
 
-    // Keep current open report workspace stable instead of resetting on re-entry
-    if (!urActiveCategoryId || !urActiveReportId || !visibleCats.some(c => c.id === urActiveCategoryId)) {
+    // Keep current open report workspace stable instead of resetting on re-entry, while enforcing permissions
+    const canWorkspace = hasPermission('ur_view_workspace_page' as any);
+    const activeValid = !!urActiveCategoryId && !!urActiveReportId &&
+        visibleCats.some(c => c.id === urActiveCategoryId && (c.reports || []).some((r: any) => r.id === urActiveReportId));
+    if (!canWorkspace || !activeValid) {
         urActiveCategoryId = '';
         urActiveReportId = '';
         urShowDashboardView();
     } else {
         urRenderDashboardCards();
+        const workEl = document.getElementById('ur-workspace-view');
+        if (workEl && workEl.style.display !== 'none') {
+            urOpenCategory(urActiveCategoryId, urActiveReportId);
+        }
+    }
+}
+
+function urCanAccessReport(catId: string, repId: string): boolean {
+    if (!catId || !repId) return false;
+    return hasReportPermission(('ur_cat_' + catId) as any) &&
+        hasReportPermission(getUrReportPermKey(catId, repId) as any);
+}
+
+function urApplyUiChromePermissions() {
+    const showStats = hasPermission('ur_view_stats_pills' as any);
+    document.querySelectorAll('#unified-meedco-reports [data-ur-perm="ur_view_stats_pills"]').forEach(el => {
+        (el as HTMLElement).style.display = showStats ? '' : 'none';
+    });
+
+    const showSearch = hasPermission('ur_view_search_bar' as any);
+    const searchWrap = document.getElementById('ur-search-wrap');
+    if (searchWrap) searchWrap.style.display = showSearch ? '' : 'none';
+    if (!showSearch) {
+        const resBox = document.getElementById('ur-search-results-box');
+        if (resBox) resBox.style.display = 'none';
+    }
+
+    const showReload = hasButtonPermission('ur_reload_catalog_btn' as any);
+    const reloadBtn = document.getElementById('ur-reload-catalog-btn');
+    if (reloadBtn) reloadBtn.style.display = showReload ? 'inline-flex' : 'none';
+
+    const showBack = hasButtonPermission('ur_back_page_btn' as any);
+    const backPageBtn = document.getElementById('ur-back-page-btn');
+    if (backPageBtn) backPageBtn.style.display = showBack ? 'inline-flex' : 'none';
+
+    const toolbar = document.getElementById('ur-toolbar');
+    const canDash = hasPermission('ur_view_dashboard_page' as any);
+    const canOpenDashBtn = canDash && hasButtonPermission('ur_open_dashboard_btn' as any);
+    if (toolbar) {
+        toolbar.style.display = (showSearch || showReload || canOpenDashBtn) ? '' : 'none';
+    }
+
+    const resetBtn = document.getElementById('ur-reset-filters-btn');
+    if (resetBtn) {
+        resetBtn.style.display = hasButtonPermission('ur_reset_filters_btn' as any) ? 'inline-flex' : 'none';
+    }
+
+    const pdfPrintBtn = document.querySelector('#ur-pdf-viewer-card [data-button-permission="ur_pdf_print_btn"]') as HTMLElement | null;
+    if (pdfPrintBtn) {
+        pdfPrintBtn.style.display = hasButtonPermission('ur_pdf_print_btn' as any) ? 'inline-flex' : 'none';
     }
 }
 
 function urGetVisibleCategories() {
-    return urCatalogCache.filter(cat => hasReportPermission(('ur_cat_' + cat.id) as any));
+    return urCatalogCache
+        .filter(cat => hasReportPermission(('ur_cat_' + cat.id) as any))
+        .map(cat => ({
+            ...cat,
+            reports: (cat.reports || []).filter((r: any) => urCanAccessReport(cat.id, r.id))
+        }))
+        .filter(cat => (cat.reports || []).length > 0);
 }
 
 function urShowDashboardView() {
+    urApplyUiChromePermissions();
     const dash = document.getElementById('ur-dashboard-view');
     const work = document.getElementById('ur-workspace-view');
     const backDashBtn = document.getElementById('ur-open-dashboard-btn');
-    if (dash) dash.style.display = 'block';
+    const canDash = hasPermission('ur_view_dashboard_page' as any);
+    const canWorkspace = hasPermission('ur_view_workspace_page' as any);
+    const visibleCats = urGetVisibleCategories();
+
+    if (!canDash && canWorkspace && visibleCats.length > 0) {
+        urOpenCategory(visibleCats[0].id);
+        return;
+    }
+
     if (work) work.style.display = 'none';
     if (backDashBtn) backDashBtn.style.display = 'none';
+    if (dash) dash.style.display = 'block';
     urRenderDashboardCards();
 }
 
 function urRenderDashboardCards() {
     const grid = document.getElementById('ur-cat-grid');
     if (!grid) return;
-    const visibleCats = urGetVisibleCategories();
-    if (visibleCats.length === 0) {
-        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#64748b;font-weight:700;background:#fff;border-radius:12px;border:1px solid #e2e8f0;">لا توجد أقسام تقارير موحدة مصرح لك بعرضها حالياً. تواصل مع مدير النظام لتفعيل الصلاحيات.</div>';
+    if (!hasPermission('ur_view_dashboard_page' as any)) {
+        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#64748b;font-weight:700;background:#fff;border-radius:12px;border:1px solid #e2e8f0;">ليس لديك صلاحية عرض صفحة لوحة تقارير الموحد. تواصل مع مدير النظام لتفعيل الصلاحيات.</div>';
         return;
     }
+    const visibleCats = urGetVisibleCategories().filter(cat => hasDashboardPermission(('show_ur_card_' + cat.id) as any));
+    if (visibleCats.length === 0) {
+        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#64748b;font-weight:700;background:#fff;border-radius:12px;border:1px solid #e2e8f0;">لا توجد بطاقات أو أقسام تقارير موحدة مصرح لك بعرضها حالياً. تواصل مع مدير النظام لتفعيل الصلاحيات.</div>';
+        return;
+    }
+    const canOpenWorkspace = hasPermission('ur_view_workspace_page' as any);
+    const canOpenCatBtn = canOpenWorkspace && hasButtonPermission('ur_open_category_btn' as any);
     grid.innerHTML = visibleCats.map((cat, idx) => {
         const pal = UR_CAT_PALETTE[idx % UR_CAT_PALETTE.length];
         const previewReports = (cat.reports || []).slice(0, 4);
@@ -85792,6 +86149,12 @@ function urRenderDashboardCards() {
                 <span style="color:#64748b;font-size:0.78rem;">←</span>
             </button>
         `).join('');
+        const footHtml = canOpenCatBtn ? `
+                <div class="ur-cat-card-foot">
+                    <button type="button" class="btn btn-primary" style="padding:7px 14px;font-size:0.84rem;font-weight:700;" onclick="window.__urOpenCategory('${cat.id}')">
+                        فتح جميع تقارير القسم (${(cat.reports || []).length})
+                    </button>
+                </div>` : '';
         return `
             <div class="ur-cat-card">
                 <div class="ur-cat-card-head" style="background:${pal.grad};">
@@ -85804,21 +86167,22 @@ function urRenderDashboardCards() {
                 <div class="ur-cat-card-body">
                     ${quickHtml}
                 </div>
-                <div class="ur-cat-card-foot">
-                    <button type="button" class="btn btn-primary" style="padding:7px 14px;font-size:0.84rem;font-weight:700;" onclick="window.__urOpenCategory('${cat.id}')">
-                        فتح جميع تقارير القسم (${(cat.reports || []).length})
-                    </button>
-                </div>
+                ${footHtml}
             </div>
         `;
     }).join('');
 }
 
 function urFilterGlobalReports(query: string) {
-    const q = query.trim().toLowerCase();
     const resBox = document.getElementById('ur-search-results-box');
     const resGrid = document.getElementById('ur-search-results-grid');
     if (!resBox || !resGrid) return;
+    if (!hasPermission('ur_view_search_bar' as any)) {
+        resBox.style.display = 'none';
+        resGrid.innerHTML = '';
+        return;
+    }
+    const q = query.trim().toLowerCase();
     if (!q) {
         resBox.style.display = 'none';
         resGrid.innerHTML = '';
@@ -85849,6 +86213,12 @@ function urFilterGlobalReports(query: string) {
 }
 
 function urOpenCategory(catId: string, preferredReportId?: string) {
+    urApplyUiChromePermissions();
+    if (!hasPermission('ur_view_workspace_page' as any)) {
+        showToast('ليس لديك صلاحية فتح صفحة تقارير الموحد التفصيلية.', 'error');
+        urShowDashboardView();
+        return;
+    }
     const visibleCats = urGetVisibleCategories();
     const cat = visibleCats.find(c => c.id === catId) || visibleCats[0];
     if (!cat) { urShowDashboardView(); return; }
@@ -85860,7 +86230,10 @@ function urOpenCategory(catId: string, preferredReportId?: string) {
     const resBox = document.getElementById('ur-search-results-box');
     if (dash) dash.style.display = 'none';
     if (work) work.style.display = 'block';
-    if (backDashBtn) backDashBtn.style.display = 'inline-flex';
+    if (backDashBtn) {
+        const showBackDash = hasPermission('ur_view_dashboard_page' as any) && hasButtonPermission('ur_open_dashboard_btn' as any);
+        backDashBtn.style.display = showBackDash ? 'inline-flex' : 'none';
+    }
     if (resBox) resBox.style.display = 'none';
 
     const tabsEl = document.getElementById('ur-cat-tabs');
@@ -85877,7 +86250,11 @@ function urOpenCategory(catId: string, preferredReportId?: string) {
     if (titleEl) titleEl.textContent = cat.title;
     if (countEl) countEl.textContent = String((cat.reports || []).length);
 
-    const repId = preferredReportId || (cat.reports?.[0]?.id || '');
+    const hasPreferred = !!preferredReportId && (cat.reports || []).some((r: any) => r.id === preferredReportId && urCanAccessReport(cat.id, r.id));
+    if (preferredReportId && !hasPreferred) {
+        showToast('ليس لديك صلاحية الوصول إلى هذا التقرير.', 'error');
+    }
+    const repId = hasPreferred ? preferredReportId! : (cat.reports?.[0]?.id || '');
     urRenderReportsList(cat, repId);
     if (repId) urSelectReport(cat.id, repId);
 }
@@ -85885,7 +86262,8 @@ function urOpenCategory(catId: string, preferredReportId?: string) {
 function urRenderReportsList(cat: any, activeRepId: string) {
     const listEl = document.getElementById('ur-reports-list');
     if (!listEl) return;
-    listEl.innerHTML = (cat.reports || []).map((r: any, i: number) => `
+    const allowedReports = (cat.reports || []).filter((r: any) => urCanAccessReport(cat.id, r.id));
+    listEl.innerHTML = allowedReports.map((r: any, i: number) => `
         <button type="button" class="ur-report-item ${r.id === activeRepId ? 'active' : ''}" onclick="window.__urOpenReport('${cat.id}','${r.id}')">
             <span>${i + 1}- ${r.label}</span>
         </button>
@@ -85893,7 +86271,12 @@ function urRenderReportsList(cat: any, activeRepId: string) {
 }
 
 async function urSelectReport(catId: string, reportId: string) {
-    const cat = urCatalogCache.find(c => c.id === catId);
+    if (!urCanAccessReport(catId, reportId)) {
+        showToast('ليس لديك صلاحية عرض هذا التقرير.', 'error');
+        return;
+    }
+    const rawCat = urCatalogCache.find(c => c.id === catId);
+    const cat = rawCat ? { ...rawCat, reports: (rawCat.reports || []).filter((r: any) => urCanAccessReport(rawCat.id, r.id)) } : null;
     const rep = cat?.reports?.find((r: any) => r.id === reportId);
     if (!cat || !rep) return;
 
@@ -85915,11 +86298,13 @@ async function urSelectReport(catId: string, reportId: string) {
     const excelBtn = document.getElementById('ur-run-excel-btn');
     const pdfPrevBtn = document.getElementById('ur-run-pdf-preview-btn');
     const pdfDlBtn = document.getElementById('ur-run-pdf-download-btn');
+    const resetBtn = document.getElementById('ur-reset-filters-btn');
     const isTxtOnly = rep.id === 'shoaacompanydata';
-    if (txtBtn) txtBtn.style.display = isTxtOnly ? 'inline-flex' : 'none';
+    if (txtBtn) txtBtn.style.display = (isTxtOnly && hasButtonPermission('ur_export_txt_btn' as any)) ? 'inline-flex' : 'none';
     if (excelBtn) excelBtn.style.display = (!isTxtOnly && hasButtonPermission('ur_export_excel_btn')) ? 'inline-flex' : 'none';
     if (pdfPrevBtn) pdfPrevBtn.style.display = (!isTxtOnly && hasButtonPermission('ur_view_pdf_btn')) ? 'inline-flex' : 'none';
     if (pdfDlBtn) pdfDlBtn.style.display = (!isTxtOnly && hasButtonPermission('ur_download_pdf_btn')) ? 'inline-flex' : 'none';
+    if (resetBtn) resetBtn.style.display = hasButtonPermission('ur_reset_filters_btn' as any) ? 'inline-flex' : 'none';
 
     const grid = document.getElementById('ur-filters-grid');
     if (!grid) return;
@@ -86327,6 +86712,19 @@ let urIsRunningReport = false;
 async function urExecuteActiveReport(format: 'pdf' | 'excel' | 'txt', previewInline: boolean) {
     if (urIsRunningReport) return;
     if (!urActiveCategoryId || !urActiveReportId) return;
+    if (!urCanAccessReport(urActiveCategoryId, urActiveReportId)) {
+        showToast('ليس لديك صلاحية تنفيذ هذا التقرير.', 'error');
+        return;
+    }
+    const requiredBtnKey = format === 'txt'
+        ? 'ur_export_txt_btn'
+        : format === 'excel'
+            ? 'ur_export_excel_btn'
+            : (previewInline ? 'ur_view_pdf_btn' : 'ur_download_pdf_btn');
+    if (!hasButtonPermission(requiredBtnKey as any)) {
+        showToast('ليس لديك صلاحية استخدام هذا الإجراء في التقرير.', 'error');
+        return;
+    }
     const cat = urCatalogCache.find(c => c.id === urActiveCategoryId);
     const rep = cat?.reports?.find((r: any) => r.id === urActiveReportId);
     if (!rep) return;
