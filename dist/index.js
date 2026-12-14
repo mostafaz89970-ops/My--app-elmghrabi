@@ -2711,16 +2711,18 @@ const populateUserDropdown = () => {
         const q = filterByInput ? normalizeArUserKey(searchInput.value) : '';
         let matched = realOpts;
         if (q) {
+            const qLower = q.toLowerCase();
             const prefixMatches = [];
             const wordStartMatches = [];
             const containsMatches = [];
             realOpts.forEach(o => {
-                const nl = normalizeArUserKey(o.label);
-                if (nl.startsWith(q))
+                const nl = normalizeArUserKey(o.label).toLowerCase();
+                const nv = normalizeArUserKey(o.value).toLowerCase();
+                if (nl.startsWith(qLower) || nv.startsWith(qLower))
                     prefixMatches.push(o);
-                else if (nl.split(' ').some(w => w.startsWith(q)))
+                else if (nl.split(' ').some(w => w.startsWith(qLower)))
                     wordStartMatches.push(o);
-                else if (nl.includes(q))
+                else if (nl.includes(qLower) || nv.includes(qLower))
                     containsMatches.push(o);
             });
             matched = [...prefixMatches, ...wordStartMatches, ...containsMatches];
@@ -2775,8 +2777,12 @@ const populateUserDropdown = () => {
             }
             else {
                 const realOpts = getSelectableLoginOptions();
-                const nq = normalizeArUserKey(searchInput.value);
-                const exact = realOpts.find(o => normalizeArUserKey(o.label) === nq || normalizeArUserKey(o.value) === nq);
+                const nq = normalizeArUserKey(searchInput.value).toLowerCase();
+                const exact = realOpts.find(o => {
+                    const cleanLbl = normalizeArUserKey(o.label.replace(/^👑\s*/, '')).toLowerCase();
+                    const cleanVal = normalizeArUserKey(o.value).toLowerCase();
+                    return cleanLbl === nq || cleanVal === nq;
+                });
                 usernameSelect.value = exact ? exact.value : '';
             }
             syncLoginUserPickerUI(true, true);
@@ -2841,61 +2847,71 @@ const populateUserDropdown = () => {
             }
         });
     }
-    // التأكد من توفر قائمة المستخدمين كاملة
-    let allUsers = (state.users && state.users.length > 0) ? state.users : [];
-    if (!allUsers || allUsers.length === 0) {
-        allUsers = [
-            { id: 1, fullName: 'مصطفى المغربي (مسؤول النظام)', username: 'admin', password: '123', role: 'admin', sector: 'all', generalAdmin: 'all', subAdmin: 'all' },
-            { id: 2, fullName: 'مصطفى المغربي (المدير)', username: 'المدير', password: '123', role: 'admin', sector: 'all', generalAdmin: 'all', subAdmin: 'all' }
-        ];
+    // التأكد من توفر قائمة المستخدمين كاملة ومن وجود حساب الأدمن الرئيسي دائماً
+    let allUsers = (state.users && state.users.length > 0) ? [...state.users] : [];
+    const hasMainAdmin = allUsers.some(u => String((u === null || u === void 0 ? void 0 : u.username) || '').trim().toLowerCase() === 'admin');
+    if (!hasMainAdmin) {
+        allUsers.unshift({
+            id: 1,
+            fullName: 'مصطفى المغربي (مسؤول النظام)',
+            username: 'admin',
+            password: '123',
+            role: 'admin',
+            roles: ['admin'],
+            sector: 'all',
+            generalAdmin: 'all',
+            subAdmin: 'all'
+        });
     }
-    // دالة تحديث قائمة المستخدمين وحصر كل مستخدم في قطاعه وإدارته وفرعه (المحليين + مستخدمي المنظومة الأساسية)
+    const isGlobalAdminAccount = (u) => {
+        if (!u)
+            return false;
+        const uname = String(u.username || '').trim().toLowerCase();
+        if (uname === 'admin' || uname === 'المدير')
+            return true;
+        const uSec = String(u.sector || '').trim();
+        return !u.isMeedcoSynced && hasUserRole(u, 'admin') && (!uSec || uSec === 'all' || uSec === 'الكل');
+    };
+    // دالة تحديث قائمة المستخدمين وحصر كل مستخدم في قطاعه وإدارته وفرعه مع إبقاء حساب الأدمن ظاهراً دائماً
     const updateUsersDropdown = (sec, gen, sub) => {
         const curUser = usernameSelect.value;
-        // إذا لم يتم اختيار أي قطاع أو لم تكتمل الإدارة العامة والفرعية، يتم تعطيل القائمة تماماً وعدم إظهار أي مستخدم لمنع الخلط
-        if (!sec) {
-            usernameSelect.disabled = true;
-            usernameSelect.innerHTML = '<option value="" disabled selected>-- اختر القطاع والإدارة أولاً --</option>';
-            syncLoginUserPickerUI(false, false);
-            return;
-        }
+        const globalAdmins = allUsers.filter(isGlobalAdminAccount);
         const isAllSectors = (sec === 'all' || sec === 'الكل');
-        if (!isAllSectors && (!gen || !sub || (sub === 'all' && gen !== 'all'))) {
-            usernameSelect.disabled = true;
-            usernameSelect.innerHTML = '<option value="" disabled selected>-- اختر الإدارة العامة والفرعية أولاً --</option>';
-            syncLoginUserPickerUI(false, false);
-            return;
-        }
-        const normSec = normalizeArUserKey(sec);
+        const scopeReady = Boolean(sec) && (isAllSectors || Boolean(gen && sub && !(sub === 'all' && gen !== 'all')));
+        const normSec = normalizeArUserKey(sec || '');
         const normGen = normalizeArUserKey(gen || '');
         const normSub = normalizeArUserKey(sub || '');
-        const localFiltered = allUsers.filter(u => {
-            const uSec = (u.sector || '').trim();
-            const uGen = (u.generalAdmin || '').trim();
-            const uSub = (u.subAdmin || u.branch || '').trim();
-            if (isAllSectors) {
-                if (uSec !== 'all' && uSec !== 'الكل' && uSec !== '')
-                    return false;
-            }
-            else {
-                if (!uSec || uSec === 'all' || uSec === 'الكل' || normalizeArUserKey(uSec) !== normSec)
-                    return false;
-            }
-            if (gen && gen !== 'all' && gen !== '') {
-                if (!uGen || uGen === 'all' || normalizeArUserKey(uGen) !== normGen)
-                    return false;
-            }
-            if (sub && sub !== 'all' && sub !== '') {
-                if (!uSub || uSub === 'all' || normalizeArUserKey(uSub) !== normSub)
-                    return false;
-            }
-            return true;
-        });
+        const localFiltered = scopeReady
+            ? allUsers.filter(u => {
+                if (isGlobalAdminAccount(u))
+                    return true;
+                const uSec = (u.sector || '').trim();
+                const uGen = (u.generalAdmin || '').trim();
+                const uSub = (u.subAdmin || u.branch || '').trim();
+                if (isAllSectors) {
+                    if (uSec !== 'all' && uSec !== 'الكل' && uSec !== '')
+                        return false;
+                }
+                else {
+                    if (!uSec || uSec === 'all' || uSec === 'الكل' || normalizeArUserKey(uSec) !== normSec)
+                        return false;
+                }
+                if (gen && gen !== 'all' && gen !== '') {
+                    if (!uGen || uGen === 'all' || normalizeArUserKey(uGen) !== normGen)
+                        return false;
+                }
+                if (sub && sub !== 'all' && sub !== '') {
+                    if (!uSub || uSub === 'all' || normalizeArUserKey(uSub) !== normSub)
+                        return false;
+                }
+                return true;
+            })
+            : globalAdmins;
         const mergedMap = new Map();
         localFiltered.forEach(u => {
             mergedMap.set(normalizeArUserKey(u.fullName || u.username), u);
         });
-        if (!isAllSectors && gen && sub) {
+        if (scopeReady && !isAllSectors && gen && sub) {
             syncedMeedcoLoginUsers.forEach(mu => {
                 if (mu.scopeSec !== sec || mu.scopeGen !== (gen || '') || mu.scopeSub !== (sub || ''))
                     return;
@@ -2908,15 +2924,20 @@ const populateUserDropdown = () => {
         const filtered = Array.from(mergedMap.values());
         if (filtered.length === 0) {
             usernameSelect.disabled = true;
-            usernameSelect.innerHTML = '<option value="" disabled selected>-- لا يوجد مستخدمين مسجلين في هذا القطاع / الفرع --</option>';
+            usernameSelect.innerHTML = scopeReady
+                ? '<option value="" disabled selected>-- لا يوجد مستخدمين مسجلين في هذا القطاع / الفرع --</option>'
+                : '<option value="" disabled selected>-- اختر القطاع والإدارة أولاً --</option>';
             syncLoginUserPickerUI(false, false);
             return;
         }
         usernameSelect.disabled = false;
-        let html = '<option value="" disabled selected>-- اختر اسم المستخدم (' + filtered.length + ') --</option>';
+        const placeholderText = scopeReady
+            ? `-- اختر اسم المستخدم (${filtered.length}) --`
+            : `-- حساب الأدمن (أو اختر القطاع والإدارة لباقي المستخدمين) --`;
+        let html = `<option value="" disabled selected>${placeholderText}</option>`;
         filtered.sort((a, b) => {
-            const aAdmin = hasUserRole(a, 'admin');
-            const bAdmin = hasUserRole(b, 'admin');
+            const aAdmin = isGlobalAdminAccount(a) || hasUserRole(a, 'admin');
+            const bAdmin = isGlobalAdminAccount(b) || hasUserRole(b, 'admin');
             if (aAdmin && !bAdmin)
                 return -1;
             if (bAdmin && !aAdmin)
@@ -2928,8 +2949,9 @@ const populateUserDropdown = () => {
             return (a.fullName || a.username).localeCompare(b.fullName || b.username, 'ar');
         });
         filtered.forEach(u => {
+            const adminPrefix = isGlobalAdminAccount(u) ? '👑 ' : '';
             const badgeSuffix = u.isMeedcoSynced ? ' (المنظومة)' : '';
-            html += `<option value="${String(u.username || '').replace(/"/g, '&quot;')}" data-meedco-synced="${u.isMeedcoSynced ? 'true' : 'false'}" data-meedco-sector-id="${u.meedcoSectorId || ''}" data-meedco-pub-id="${u.meedcoPublicAdminId || ''}" data-meedco-sub-id="${u.meedcoSubAdminId || ''}">${(u.fullName || u.username)}${badgeSuffix}</option>`;
+            html += `<option value="${String(u.username || '').replace(/"/g, '&quot;')}" data-meedco-synced="${u.isMeedcoSynced ? 'true' : 'false'}" data-meedco-sector-id="${u.meedcoSectorId || ''}" data-meedco-pub-id="${u.meedcoPublicAdminId || ''}" data-meedco-sub-id="${u.meedcoSubAdminId || ''}">${adminPrefix}${(u.fullName || u.username)}${badgeSuffix}</option>`;
         });
         usernameSelect.innerHTML = html;
         if (curUser && filtered.some(u => u.username === curUser)) {
