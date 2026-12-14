@@ -233,7 +233,9 @@ const buildUrCategoryCardPermDefaults = () => {
     UR_REPORT_PERM_CATALOG.forEach(c => {
         out[c.cardKey] = {
             name: `تقارير الموحد: عرض بطاقة «${c.title}» (${c.reports.length})`,
-            roles: ['admin', 'supervisor', 'reports']
+            roles: c.catId === 'charge'
+                ? ['admin', 'supervisor', 'reports', 'charge_init']
+                : ['admin', 'supervisor', 'reports']
         };
     });
     return out;
@@ -241,18 +243,145 @@ const buildUrCategoryCardPermDefaults = () => {
 const buildUrReportPermDefaults = () => {
     const out = {};
     UR_REPORT_PERM_CATALOG.forEach(c => {
+        const defaultRoles = c.catId === 'charge'
+            ? ['admin', 'supervisor', 'reports', 'charge_init']
+            : ['admin', 'supervisor', 'reports'];
         out[c.catKey] = {
             name: `تقارير الموحد — فتح قسم «${c.title}» بالكامل (${c.reports.length})`,
-            roles: ['admin', 'supervisor', 'reports']
+            roles: [...defaultRoles]
         };
         c.reports.forEach(([repId, label]) => {
             out[getUrReportPermKey(c.catId, repId)] = {
                 name: `${c.title}: تقرير «${label}»`,
-                roles: ['admin', 'supervisor', 'reports']
+                roles: [...defaultRoles]
             };
         });
     });
     return out;
+};
+const RESTRICTED_EDIT_DELETE_KEYS = {
+    permissions: [
+        'manage_meters', 'delete_meters', 'manage_mukayasat', 'manage_judicial_control', 'debt_types'
+    ],
+    buttonPermissions: [
+        'edit_button', 'delete_button',
+        'bulk_delete_subscribers', 'bulk_edit_subscribers', 'bulk_delete_transformers_scope',
+        'ci_edit_btn', 'sub_save_details_btn', 'sub_delete_btn', 'sub_delete_by_status_btn',
+        'cm_delete_customer_btn',
+        'cm_gear_edit_main_data', 'cm_gear_update_subscription_duration', 'cm_gear_update_activity',
+        'cm_gear_edit_change_permission', 'cm_gear_change_meter_number', 'cm_gear_change_init_charge',
+        'meter_unlock_fields_btn', 'mah_edit_btn', 'mah_delete_btn',
+        'debt_types_del_btn', 'fees_del_btn', 'cleaning_ex_del_btn', 'peak_del_rule_btn',
+        'pending_delete_selected_btn', 'treasury_reset_btn',
+        'ctrl_clear_btn', 'ctrl_adv_clear_btn'
+    ]
+};
+const CHARGE_INIT_ROLE_GRANTS = {
+    permissions: new Set([
+        'view_dashboard',
+        'view_subscribers_section', 'view_customer_management', 'view_subscriber_statement', 'view_account_statement',
+        'manage_charging_card', 'read_customer_card_page', 'view_meter_read_query', 'view_meter_movements',
+        'manage_clear_card', 'manage_update_card', 'manage_upgrade_card_g1', 'manage_replacement_cards',
+        'view_subscribers_all', 'view_subscribers_new', 'view_subscribers_faults', 'view_subscribers_replacement',
+        'view_subscribers_substituted', 'view_subscribers_scrapped', 'view_subscribers_demolition',
+        'view_control_cards_section', 'read_control_card', 'issue_control_card', 'control_card_details',
+        'advanced_control_card', 'tech_collect_card', 'tech_collect_card_details',
+        'view_debts_and_fees_section', 'debts_management',
+        'view_supply_portfolio',
+        'view_reports_section', 'view_reports', 'view_unified_meedco_reports',
+        'ur_view_dashboard_page', 'ur_view_workspace_page', 'ur_view_search_bar', 'ur_view_stats_pills',
+        'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin', 'view_user_manual_config'
+    ]),
+    dashboardPermissions: new Set([
+        'show_panel_subscribers', 'show_customer_management_card', 'show_subscriber_statement_card', 'show_account_statement_card',
+        'show_charging_card_shortcut', 'show_meter_movements_card', 'show_clear_card_shortcut',
+        'show_replace_card_with_charge_card', 'show_replace_card_no_charge_card',
+        'show_all_subscribers_card', 'show_new_meters_card', 'show_lifted_meters_card', 'show_replacement_card',
+        'show_substituted_meters_card', 'show_scrapped_only_card', 'show_scrapped_meters_card',
+        'show_panel_cards', 'show_read_control_card', 'show_control_card_details_card',
+        'show_issue_control_card', 'show_advanced_control_card', 'show_tech_collect_card', 'show_tech_collect_card_details_card',
+        'show_panel_debts', 'show_debts_management_card',
+        'show_panel_supply_portfolios', 'show_supply_portfolio_card', 'show_supply_new_card',
+        'show_panel_admin', 'show_unified_reports_card', 'show_general_reports_card', 'show_ur_card_charge'
+    ]),
+    buttonPermissions: new Set([
+        'view_button', 'add_button', 'print_button', 'print_list_button',
+        'cm_add_customer_btn',
+        'quick_header_charging_btn', 'quick_header_detect_card_btn', 'search_by_card_btn',
+        'cm_search_btn', 'cm_reset_btn',
+        'charging_card_access', 'chg_read_card_btn', 'chg_view_debts_btn', 'delay_charge_debts', 'chg_save_btn', 'view_charge_receipts',
+        'astat_search_btn', 'astat_clear_btn', 'astat_print_btn',
+        'mm_search_btn', 'mm_clear_btn', 'mm_print_btn', 'mm_actions_col_access',
+        'read_customer_card', 'rcp_read_card_btn', 'rcp_print_btn', 'rcp_clear_btn',
+        'mri_search_btn', 'mri_read_card_btn', 'mri_export_btn', 'mri_clear_btn',
+        'clr_execute_btn', 'ucp_detect_btn', 'ucp_execute_btn', 'ucp_clear_btn', 'ug1_detect_btn', 'ug1_execute_btn', 'ug1_clear_btn',
+        'new_replacement_card_btn', 'rep_detect_card_btn', 'rep_read_card_btn', 'rep_search_btn', 'rep_view_debts_btn', 'rep_installments_btn', 'rep_execute_btn',
+        'sub_all_search_btn', 'sub_all_reset_btn', 'sub_all_export_excel_btn',
+        'ctrl_read_btn', 'ctrl_renew_btn', 'ctrl_print_btn', 'ctrl_issue_add_meter_btn', 'ctrl_issue_submit_btn',
+        'ctrl_issue_reset_btn', 'ctrl_adv_search_btn', 'ctrl_adv_read_btn', 'ctrl_adv_write_btn',
+        'tech_collect_read_btn', 'tech_collect_renew_btn', 'tech_collect_print_btn',
+        'debt_fetch_customer_btn', 'debt_summary_details_btn', 'debt_clear_btn',
+        'sp_auto_fetch_btn', 'sp_save_btn', 'sp_save_print_btn', 'sp_export_excel_btn', 'sp_sync_refresh_btn',
+        'ur_view_pdf_btn', 'ur_download_pdf_btn', 'ur_export_excel_btn', 'ur_export_txt_btn',
+        'ur_reset_filters_btn', 'ur_open_dashboard_btn', 'ur_open_category_btn', 'ur_back_page_btn',
+        'ur_pdf_print_btn', 'ur_reload_catalog_btn',
+        'cm_gear_transfer_charge', 'cm_gear_init_charge_retrieval', 'cm_gear_init_charge_retrieval_no_card',
+        'cm_gear_add_installation_date', 'cm_gear_customer_debts', 'cm_gear_credits', 'cm_gear_cleaning_fee_details',
+        'cm_gear_replace_card_charge', 'cm_gear_replace_card_no_charge', 'cm_gear_issue_initial_card',
+        'cm_gear_print_contract', 'cm_gear_print_init_charge_receipt', 'cm_gear_print_exchange_order',
+        'cm_gear_print_meter_permission', 'cm_gear_change_meter', 'cm_gear_cody_template', 'cm_gear_update_meter_sequence',
+        'cm_gear_account_statement', 'cm_gear_admin_cert', 'cm_gear_consumption_cert',
+        'cm_gear_print_last_charge_receipt', 'cm_gear_print_thermal_receipt', 'cm_gear_meter_read',
+        'cm_gear_meter_movements', 'cm_gear_increase_capacity', 'cm_gear_add_change_permission'
+    ]),
+    reportPermissions: new Set([
+        'charging-report',
+        'all-card-operations',
+        ...getUrCategoryReportKeys('charge')
+    ])
+};
+const applyRolePolicyDefaultsToSettings = (settings, opts) => {
+    if (!settings || typeof settings !== 'object')
+        return;
+    if (!Array.isArray(settings.roles))
+        settings.roles = [];
+    if (!settings.roles.some((r) => (r === null || r === void 0 ? void 0 : r.key) === 'charge_init')) {
+        const userIdx = settings.roles.findIndex((r) => (r === null || r === void 0 ? void 0 : r.key) === 'user');
+        const roleDef = { key: 'charge_init', name: 'الشحن والتهيئة' };
+        if (userIdx >= 0)
+            settings.roles.splice(userIdx, 0, roleDef);
+        else
+            settings.roles.push(roleDef);
+    }
+    if (opts === null || opts === void 0 ? void 0 : opts.enforceRestrictedEditDelete) {
+        ['permissions', 'buttonPermissions'].forEach(cat => {
+            const dict = settings[cat];
+            if (!dict)
+                return;
+            RESTRICTED_EDIT_DELETE_KEYS[cat].forEach(k => {
+                if (dict[k])
+                    dict[k].roles = ['admin'];
+            });
+        });
+    }
+    if (opts === null || opts === void 0 ? void 0 : opts.enforceChargeInit) {
+        ['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'].forEach(cat => {
+            const dict = settings[cat];
+            if (!dict)
+                return;
+            const grantSet = CHARGE_INIT_ROLE_GRANTS[cat];
+            Object.entries(dict).forEach(([k, entry]) => {
+                if (!entry || !Array.isArray(entry.roles))
+                    return;
+                const isRestrictedEditDel = (cat === 'permissions' || cat === 'buttonPermissions')
+                    && RESTRICTED_EDIT_DELETE_KEYS[cat].includes(k);
+                const shouldHave = !isRestrictedEditDel && grantSet.has(k);
+                entry.roles = entry.roles.filter((r) => r !== 'charge_init');
+                if (shouldHave)
+                    entry.roles.push('charge_init');
+            });
+        });
+    }
 };
 let state = {
     _deletedIds: {
@@ -816,10 +945,12 @@ let state = {
             { key: 'supervisor', name: 'مشرف' },
             { key: 'reports', name: 'تقارير' },
             { key: 'معاينات', name: 'فني معاينات' },
+            { key: 'charge_init', name: 'الشحن والتهيئة' },
             { key: 'user', name: 'مستخدم' }
         ]
     },
 };
+applyRolePolicyDefaultsToSettings(state.settings, { enforceRestrictedEditDelete: true, enforceChargeInit: true });
 // =========================================================================
 // منظومة الفروع والقطاعات وعزل البيانات (Multi-Tenant Branch Isolation)
 // =========================================================================
@@ -2287,6 +2418,12 @@ function ensureDefaultPermissions(settings) {
             settings.reportPermissions[key] = JSON.parse(JSON.stringify(val));
         }
     }
+    if (!Array.isArray(settings.roles)) {
+        settings.roles = JSON.parse(JSON.stringify(def.roles || []));
+    }
+    else if (!settings.roles.some((r) => (r === null || r === void 0 ? void 0 : r.key) === 'charge_init')) {
+        applyRolePolicyDefaultsToSettings(settings, { enforceRestrictedEditDelete: false, enforceChargeInit: true });
+    }
 }
 function mergeWithDefaults(loadedObj, defaultObj) {
     if (typeof loadedObj !== 'object' || loadedObj === null)
@@ -2432,6 +2569,65 @@ const loadState = async () => {
                     });
                     u.reportPermissions = Array.from(allowSet);
                 });
+            }
+            if (!mergedState.settings._perm_charge_init_and_lock_edit_delete_v1) {
+                mergedState.settings._perm_charge_init_and_lock_edit_delete_v1 = true;
+                applyRolePolicyDefaultsToSettings(mergedState.settings, {
+                    enforceRestrictedEditDelete: true,
+                    enforceChargeInit: true
+                });
+                const restrictedAll = new Set([
+                    ...RESTRICTED_EDIT_DELETE_KEYS.permissions,
+                    ...RESTRICTED_EDIT_DELETE_KEYS.buttonPermissions
+                ]);
+                if (Array.isArray(mergedState.users)) {
+                    mergedState.users.forEach((u) => {
+                        if (!u || u.username === 'admin' || u.role === 'admin' || (Array.isArray(u.roles) && u.roles.includes('admin')))
+                            return;
+                        // الحفاظ على أي استثناءات فردية قديمة للمستخدمين المحليين مع قفل الحذف والتعديل الافتراضي للجميع
+                        if (!u.isMeedcoSynced) {
+                            const existingManual = new Set(Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : []);
+                            ['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'].forEach(cat => {
+                                const f = {
+                                    permissions: ['permissions', 'deniedPermissions'],
+                                    dashboardPermissions: ['dashboardPermissions', 'deniedDashboardPermissions'],
+                                    buttonPermissions: ['buttonPermissions', 'deniedButtonPermissions'],
+                                    reportPermissions: ['reportPermissions', 'deniedReportPermissions']
+                                }[cat];
+                                if (Array.isArray(u[f[0]])) {
+                                    u[f[0]] = u[f[0]].filter((k) => !restrictedAll.has(k));
+                                    u[f[0]].forEach((k) => existingManual.add(`${cat}:${k}`));
+                                }
+                                if (Array.isArray(u[f[1]])) {
+                                    u[f[1]].forEach((k) => existingManual.add(`${cat}:${k}`));
+                                }
+                            });
+                            u.manualOverrideKeys = Array.from(existingManual);
+                        }
+                        else {
+                            const manualSet = new Set(Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : []);
+                            u.permissions = Array.isArray(u.permissions)
+                                ? u.permissions.filter((k) => !RESTRICTED_EDIT_DELETE_KEYS.permissions.includes(k) || manualSet.has(`permissions:${k}`))
+                                : u.permissions;
+                            u.buttonPermissions = Array.isArray(u.buttonPermissions)
+                                ? u.buttonPermissions.filter((k) => !RESTRICTED_EDIT_DELETE_KEYS.buttonPermissions.includes(k) || manualSet.has(`buttonPermissions:${k}`))
+                                : u.buttonPermissions;
+                            const joinedMeedcoRoles = Array.isArray(u.meedcoRoles) ? u.meedcoRoles.join(' ') : '';
+                            if (/(الشحن\s*و?\s*التهيئة)/.test(joinedMeedcoRoles) && manualSet.size === 0) {
+                                u.role = 'charge_init';
+                                u.roles = ['charge_init'];
+                                u.permissions = [];
+                                u.deniedPermissions = [];
+                                u.dashboardPermissions = [];
+                                u.deniedDashboardPermissions = [];
+                                u.buttonPermissions = [];
+                                u.deniedButtonPermissions = [];
+                                u.reportPermissions = [];
+                                u.deniedReportPermissions = [];
+                            }
+                        }
+                    });
+                }
             }
         }
         if (typeof mergedState.settings !== 'object' || mergedState.settings === null) {
@@ -4296,7 +4492,10 @@ const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData, opts) => {
     const joinedRoles = rawRoles.join(' ');
     const matchedLocalRole = (((_a = state.settings) === null || _a === void 0 ? void 0 : _a.roles) || []).find(r => r.key !== 'admin' && rawRoles.some(rn => rn.trim().toLowerCase() === r.name.trim().toLowerCase()));
     let primaryRole = (matchedLocalRole === null || matchedLocalRole === void 0 ? void 0 : matchedLocalRole.key) || 'user';
-    if (!matchedLocalRole) {
+    if (/(الشحن\s*و?\s*التهيئة)/.test(joinedRoles)) {
+        primaryRole = 'charge_init';
+    }
+    else if (!matchedLocalRole) {
         if (/(مشرف|رئيس الإير|رئيس الاير)/.test(joinedRoles))
             primaryRole = 'supervisor';
         else if (/(مراجع|قراءة فقط|Read Only|المتابعه|المتابعة)/i.test(joinedRoles) && !/(شحن|تهيئة)/.test(joinedRoles))
@@ -4312,6 +4511,11 @@ const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData, opts) => {
     else {
         userObj.role = primaryRole;
         userObj.roles = [primaryRole];
+    }
+    // دور "الشحن والتهيئة" يرث القالب المعتمد محلياً للدور بالكامل (أنظمة الشحن + كروت التحكم + إضافة مشترك فقط، مع إغلاق إيقاف/تفعيل/إلغاء الشحن والمقايسات والمشاريع والحذف والتعديل والتقارير عدا الشحن)
+    if (primaryRole === 'charge_init' && !(opts === null || opts === void 0 ? void 0 : opts.mergeExisting)) {
+        clearUserCustomPermissions(userObj);
+        return;
     }
     // إذا لم تصل قائمة الصلاحيات التفصيلية (Elec.Permissions.*) من الخادم أو الكاش، نكتفي بالدور المحسوب فقط دون إغلاق غير دقيق
     if (meedcoPermsList.length === 0) {
@@ -4339,14 +4543,18 @@ const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData, opts) => {
             b: ['view_button', 'cm_search_btn', 'cm_reset_btn', 'sub_all_search_btn', 'sub_all_reset_btn']
         },
         {
-            when: hasAny(['Elec.Permissions.Main.Customers.Add', 'Elec.Permissions.Main.Customers.AddProject', 'Elec.Permissions.Main.Customers.FixedAssay']),
+            when: hasPrefix('Elec.Permissions.Main.Customers.Add'),
             p: ['view_subscribers_new'],
             d: ['show_new_meters_card'],
-            b: ['add_button', 'cm_add_customer_btn', 'cm_add_project_btn', 'cm_add_assay_btn']
+            b: ['add_button', 'cm_add_customer_btn']
         },
         {
-            when: hasAny(['Elec.Permissions.CustomerActions.BasicInformation', 'Elec.Permissions.Main.CustomersInquiry.Details', 'Elec.Permissions.Main.Customers.CustomerService']),
-            b: ['edit_button', 'ci_edit_btn', 'cm_gear_edit_main_data', 'sub_save_details_btn']
+            when: hasPrefix('Elec.Permissions.Main.Customers.AddProject'),
+            b: ['cm_add_project_btn']
+        },
+        {
+            when: hasPrefix('Elec.Permissions.Main.Customers.FixedAssay'),
+            b: ['cm_add_assay_btn']
         },
         {
             when: hasPrefix('Elec.Permissions.Cards.Charges'),
@@ -4405,15 +4613,11 @@ const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData, opts) => {
         },
         {
             when: hasAny(['Elec.Permissions.CustomerActions.ReturnInitilzationCharge', 'Elec.Permissions.Main.Customers.CustomerService']),
-            b: ['cm_gear_init_charge_retrieval', 'cm_gear_init_charge_retrieval_no_card', 'cm_gear_change_init_charge']
+            b: ['cm_gear_init_charge_retrieval', 'cm_gear_init_charge_retrieval_no_card']
         },
         {
             when: hasPrefix('Elec.Permissions.CustomerActions.TransferCharge'),
             b: ['cm_gear_transfer_charge']
-        },
-        {
-            when: hasPrefix('Elec.Permissions.CustomerActions.ChangeMeterNumber'),
-            b: ['cm_gear_change_meter_number']
         },
         {
             when: hasPrefix('Elec.Permissions.CustomerActions.AddMeterInstallationDate'),
@@ -4483,10 +4687,16 @@ const applyMeedcoPermissionsToLocalUser = (userObj, meedcoData, opts) => {
             b: ['view_charge_receipts', 'print_button', 'cm_gear_print_contract', 'cm_gear_print_init_charge_receipt', 'cm_gear_print_exchange_order', 'cm_gear_print_last_charge_receipt', 'cm_gear_print_thermal_receipt']
         },
         {
+            when: hasPrefix('Elec.Permissions.CustomerActions.CancelCharge') && !/بدون تعديل/.test(joinedRoles),
+            p: ['manage_cancel_charge_with_card', 'manage_cancel_charge_without_card'],
+            d: ['show_cancel_charge_with_card', 'show_cancel_charge_without_card'],
+            b: ['execute_cancel_charge_with_card_btn', 'execute_cancel_charge_without_card_btn', 'mm_actions_col_access', 'mm_cancel_charge_btn', 'cm_gear_cancel_charge_card', 'cm_gear_cancel_charge_nocard']
+        },
+        {
             when: hasAny(['Elec.Permissions.Main.Customers.CustomerService', 'Elec.Permissions.Cards.Reuses']) && !/بدون تعديل/.test(joinedRoles),
-            p: ['manage_cancel_charge_with_card', 'manage_cancel_charge_without_card', 'manage_lost_charges', 'manage_charge_correction', 'view_charges_complaints_hub'],
-            d: ['show_cancel_charge_with_card', 'show_cancel_charge_without_card', 'show_lost_charges_card', 'show_charges_complaints_hub_card'],
-            b: ['execute_cancel_charge_with_card_btn', 'execute_cancel_charge_without_card_btn', 'mm_actions_col_access', 'mm_cancel_charge_btn', 'cm_gear_cancel_charge_card', 'cm_gear_cancel_charge_nocard', 'lc_search_btn', 'approve_lost_charge_btn', 'write_lost_charge_card_btn', 'cc_search_btn', 'ccw_search_btn', 'ccn_search_btn', 'execute_charge_correction_btn']
+            p: ['manage_lost_charges', 'manage_charge_correction', 'view_charges_complaints_hub'],
+            d: ['show_lost_charges_card', 'show_charges_complaints_hub_card'],
+            b: ['mm_actions_col_access', 'lc_search_btn', 'approve_lost_charge_btn', 'write_lost_charge_card_btn', 'cc_search_btn', 'ccw_search_btn', 'ccn_search_btn', 'execute_charge_correction_btn']
         },
         {
             when: hasAny(['Elec.Permissions.Cards.Controls', 'Elec.Permissions.Cards.ReadControlCard', 'Elec.Permissions.Cards.ReadingsCard']),
@@ -22816,14 +23026,14 @@ const renderPermissionsSection = () => {
     });
     (_e = document.getElementById('btn-perm-delete-role')) === null || _e === void 0 ? void 0 : _e.addEventListener('click', () => {
         var _a;
-        if (['admin', 'supervisor', 'user', 'معاينات'].includes(permSelectedRoleKey)) {
+        if (['admin', 'supervisor', 'user', 'معاينات', 'charge_init', 'reports'].includes(permSelectedRoleKey)) {
             showToast('لا يمكن حذف الأدوار الأساسية في المنظومة.', 'error');
             return;
         }
         const targetRole = (state.settings.roles || []).find(r => r.key === permSelectedRoleKey);
         if (!targetRole)
             return;
-        if (!confirm(`هل أنت متأكد من حذف الدور "${targetRole.name}"؟ سيتم إزالته من جميع المستخدمين والصلاحيات.`))
+        if (!confirm(`هل أنت متأكد من حذف الدور "${targetRole.name}"؟ سيتم إزالته وإخفاء صلاحياته من جميع المستخدمين.`))
             return;
         state.settings.roles = (state.settings.roles || []).filter(r => r.key !== permSelectedRoleKey);
         ['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'].forEach(cat => {
@@ -22835,15 +23045,21 @@ const renderPermissionsSection = () => {
             });
         });
         (state.users || []).forEach((u) => {
-            const filtered = getUserRoles(u).filter(k => k !== permSelectedRoleKey);
+            const prevUserRoles = getUserRoles(u);
+            const hadDeletedRole = prevUserRoles.includes(permSelectedRoleKey);
+            const filtered = prevUserRoles.filter(k => k !== permSelectedRoleKey);
             const nextRoles = filtered.length > 0 ? filtered : ['user'];
             u.roles = nextRoles;
             u.role = nextRoles[0];
+            if (hadDeletedRole && !isSystemAdmin(u)) {
+                clearUserCustomPermissions(u);
+            }
             syncLoggedInMirror(u);
         });
         permSelectedRoleKey = 'user';
         logActivity('حذف دور وظيفي', `حذف الدور المخصص "${targetRole.name}".`, '');
         saveState();
+        void pushMeedcoAppUserOverridesToServer(getMeedcoLoggedInAppUsers());
         updateUI();
         if ((_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))
             renderDashboard();
@@ -22852,7 +23068,7 @@ const renderPermissionsSection = () => {
             renderUserManagementSection();
         }
         catch (_) { }
-        showToast(`تم حذف الدور "${targetRole.name}" بنجاح.`);
+        showToast(`تم حذف الدور "${targetRole.name}" وإخفاء صلاحياته من المستخدمين بنجاح.`);
     });
     document.querySelectorAll('#perm-user-roles-list .cb-perm-user-role').forEach(cb => {
         cb.addEventListener('change', () => {
@@ -47036,9 +47252,7 @@ const syncRolePermissionToUsers = (category, roleKey, permissionKey) => {
             return;
         // الحفاظ على الصلاحية المخصصة الفردية للمستخدم دون مسحها عند تعديل صلاحيات الدور العام
         const hasExplicitManualOverride = Array.isArray(u.manualOverrideKeys) && u.manualOverrideKeys.includes(compositeKey);
-        const isLocalCustomOverride = !u.isMeedcoSynced && ((Array.isArray(u[fields.allow]) && u[fields.allow].includes(permissionKey))
-            || (Array.isArray(u[fields.deny]) && u[fields.deny].includes(permissionKey)));
-        if (hasExplicitManualOverride || isLocalCustomOverride)
+        if (hasExplicitManualOverride)
             return;
         if (Array.isArray(u[fields.allow])) {
             u[fields.allow] = u[fields.allow].filter((k) => k !== permissionKey);
@@ -57039,9 +57253,16 @@ const updateMeedcoStaffSyncBadge = (connected, adminAccess, liveUsersCount, live
 const mapRoleDefaultPermissions = (roleName, allPermIds, activeSessionPerms) => {
     const n = String(roleName || '').trim();
     const pick = (prefixes) => allPermIds.filter(id => prefixes.some(p => id === p || id.startsWith(p + '.') || id.includes(p)));
+    const sanitizeChargeInitMeedcoPerms = (list) => list.filter(id => !id.includes('CancelCharge')
+        && !id.includes('StopCharge')
+        && !id.includes('AddProject')
+        && !id.includes('FixedAssay')
+        && !id.includes('Delete')
+        && !id.includes('BasicInformation')
+        && (!id.startsWith('Elec.Permissions.Reports.') || id.startsWith('Elec.Permissions.Reports.Charge')));
     // If the role matches the currently active MEEDCO session user's exact role (when livePermissions returned from MEEDCO)
     if (activeSessionPerms.length > 0 && (n === 'الشحن و التهيئة' || n === 'الشحن والتهيئة')) {
-        return [...activeSessionPerms];
+        return sanitizeChargeInitMeedcoPerms(activeSessionPerms);
     }
     if (n.includes('Admin') || n.includes('صلاحيات مدير مسبق الدفع') || n === 'المستخدمين') {
         return [...allPermIds];
@@ -57056,16 +57277,43 @@ const mapRoleDefaultPermissions = (roleName, allPermIds, activeSessionPerms) => 
         ]);
     }
     if (n.includes('الشحن') && n.includes('التهيئة')) {
-        return activeSessionPerms.length > 0 ? [...activeSessionPerms] : pick([
+        const base = activeSessionPerms.length > 0 ? activeSessionPerms : pick([
             'Elec.Permissions.Dashboard',
-            'Elec.Permissions.Cards',
-            'Elec.Permissions.CustomerActions',
-            'Elec.Permissions.Main.Customers',
-            'Elec.Permissions.Financials.Debts',
-            'Elec.Permissions.Financials.Credits',
-            'Elec.Permissions.Financials.Fees',
-            'Elec.Permissions.Reports'
+            'Elec.Permissions.Cards.Charges',
+            'Elec.Permissions.Cards.ReadCard',
+            'Elec.Permissions.Cards.WriteCard',
+            'Elec.Permissions.Cards.ClearCard',
+            'Elec.Permissions.Cards.Controls',
+            'Elec.Permissions.Cards.ReadControlCard',
+            'Elec.Permissions.Cards.ReadingsCard',
+            'Elec.Permissions.Cards.Update',
+            'Elec.Permissions.Cards.UgradeToG1',
+            'Elec.Permissions.Cards.Reuses',
+            'Elec.Permissions.Cards.MeterMovements',
+            'Elec.Permissions.Cards.MeterRead',
+            'Elec.Permissions.Main.Customers.List',
+            'Elec.Permissions.Main.Customers.Add',
+            'Elec.Permissions.Main.CustomersInquiry',
+            'Elec.Permissions.CustomerActions.IssueCard',
+            'Elec.Permissions.CustomerActions.NewCardWithCharge',
+            'Elec.Permissions.CustomerActions.NewCardWithoutCharge',
+            'Elec.Permissions.CustomerActions.AccountStatement',
+            'Elec.Permissions.CustomerActions.MeterMovements',
+            'Elec.Permissions.CustomerActions.MeterRead',
+            'Elec.Permissions.CustomerActions.ReturnInitilzationCharge',
+            'Elec.Permissions.CustomerActions.AddMeterInstallationDate',
+            'Elec.Permissions.CustomerActions.TransferCharge',
+            'Elec.Permissions.CustomerActions.ChangeMeter',
+            'Elec.Permissions.CustomerActions.UpdateMeterSequence',
+            'Elec.Permissions.CustomerActions.RecieptPayment',
+            'Elec.Permissions.CustomerActions.ThermalRecieptPayment',
+            'Elec.Permissions.CustomerActions.InitChargeReciept',
+            'Elec.Permissions.Financials.Debts.List',
+            'Elec.Permissions.Financials.Debts.DelayChargeDebt',
+            'Elec.Permissions.Financials.Debts.DelaySelectedChargeDebt',
+            'Elec.Permissions.Reports.Charge'
         ]);
+        return sanitizeChargeInitMeedcoPerms(base);
     }
     if (n.includes('شحن بدون تعديل')) {
         return pick([
