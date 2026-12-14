@@ -6556,11 +6556,9 @@ const updateUI = () => {
 
 
 
-        // Apply to specific sidebar elements dynamically
-
+        // رابط "تسجيل عداد" في القائمة الجانبية صفحة مستقلة تخضع لصلاحية add_meter فقط مثل بطاقتها وليس لزر الإضافة العام add_button
         const sidebarAddMeter = document.getElementById('sidebar-add-meter-btn');
-
-        if (sidebarAddMeter) sidebarAddMeter.setAttribute('data-button-permission', 'add_button');
+        if (sidebarAddMeter) sidebarAddMeter.removeAttribute('data-button-permission');
 
 
 

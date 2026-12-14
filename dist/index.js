@@ -4190,10 +4190,10 @@ const updateUI = () => {
         document.querySelectorAll('#charges-complaints-hub .cc-action-btn').forEach(btn => {
             btn.setAttribute('data-button-permission', 'execute_charge_correction_btn');
         });
-        // Apply to specific sidebar elements dynamically
+        // رابط "تسجيل عداد" في القائمة الجانبية صفحة مستقلة تخضع لصلاحية add_meter فقط مثل بطاقتها وليس لزر الإضافة العام add_button
         const sidebarAddMeter = document.getElementById('sidebar-add-meter-btn');
         if (sidebarAddMeter)
-            sidebarAddMeter.setAttribute('data-button-permission', 'add_button');
+            sidebarAddMeter.removeAttribute('data-button-permission');
         // Apply permission to print list buttons
         const printListBtnIds = [
             'print-lost-memos-list-btn',
