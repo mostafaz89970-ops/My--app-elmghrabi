@@ -6716,8 +6716,17 @@ const updateUI = () => {
                 } else if (navLinks.length > 0) {
 
                     const hasVisible = navLinks.some(l => l.style.display !== 'none' && (!l.parentElement || l.parentElement.style.display !== 'none'));
+                    const hasCatPerm = !catPerm || hasPermission(catPerm as any);
+                    const userRoleKeys = getUserRoles(liveCurUser);
+                    const roleAllowsCat = !catPerm || !!(state.settings.permissions as any)?.[catPerm]?.roles?.some((rk: string) => userRoleKeys.includes(rk));
+                    const staleAutoMeedcoCatDeny = Boolean(
+                        explicitlyDeniedCat
+                        && !manuallyDeniedCat
+                        && roleAllowsCat
+                        && hasVisible
+                    );
 
-                    if (!hasVisible || manuallyDeniedCat) {
+                    if (!hasVisible || manuallyDeniedCat || (!hasCatPerm && !staleAutoMeedcoCatDeny)) {
 
                         catEl.style.display = 'none';
 
@@ -6742,7 +6751,8 @@ const updateUI = () => {
         const activeSecEl = document.querySelector<HTMLElement>('.content-section.active');
         const activeSecId = activeSecEl?.id || '';
         if ((activeSecId.startsWith('treasury-') && !hasPermission('view_treasury_section'))
-            || (activeSecId.startsWith('supply-portfolio-') && !hasPermission('view_supply_portfolio'))) {
+            || (activeSecId.startsWith('supply-portfolio-') && !hasPermission('view_supply_portfolio'))
+            || ((activeSecId === 'customer-management' || activeSecId === 'subscriber-statement' || activeSecId === 'account-statement' || activeSecId === 'charging-card' || activeSecId.startsWith('subscribers-')) && !hasPermission('view_subscribers_section'))) {
             document.querySelector<HTMLElement>('.sidebar-nav .nav-link[data-target="dashboard"]')?.click();
         }
 
@@ -9653,6 +9663,7 @@ const renderDashboard = () => {
         if (!isSystemAdmin(loggedInUser)) {
             const liveU = getLiveCurrentUserRecord();
             const manualSet = new Set<string>(Array.isArray(liveU?.manualOverrideKeys) ? liveU.manualOverrideKeys : []);
+            const uRoles = getUserRoles(liveU);
             const isProtectedPanel = panel.id === 'panel-treasury' || panel.id === 'panel-supply-portfolios' || panel.id === 'panel-admin';
             const deniedCat = !!(panel.sectionPermission && Array.isArray(liveU?.deniedPermissions) && liveU.deniedPermissions.includes(String(panel.sectionPermission)));
             const manuallyDeniedCat = !!(deniedCat && panel.sectionPermission && manualSet.has(`permissions:${panel.sectionPermission}`));
@@ -9665,12 +9676,16 @@ const renderDashboard = () => {
                 if (panel.dashboardPermission && !hasDashboardPermission(panel.dashboardPermission)) return;
             } else {
                 if (manuallyDeniedCat) return;
-                if (deniedCat && !hasAnyChildPagePerm) return;
-                if (!hasSectionPerm && !hasAnyChildPagePerm) return;
+                const roleAllowsCat = !panel.sectionPermission || !!(state.settings.permissions as any)?.[panel.sectionPermission]?.roles?.some((rk: string) => uRoles.includes(rk));
+                const staleMeedcoCatDeny = Boolean(deniedCat && !manuallyDeniedCat && roleAllowsCat && hasAnyChildPagePerm);
+                if (!hasSectionPerm && !staleMeedcoCatDeny) return;
                 if (panel.dashboardPermission) {
-                    const manuallyDeniedPanel = manualSet.has(`dashboardPermissions:${panel.dashboardPermission}`);
                     const hasPanelDash = hasDashboardPermission(panel.dashboardPermission);
-                    if (!hasPanelDash && (manuallyDeniedPanel || !hasAnyChildPagePerm)) return;
+                    const deniedPanel = Array.isArray(liveU?.deniedDashboardPermissions) && liveU.deniedDashboardPermissions.includes(panel.dashboardPermission);
+                    const manuallyDeniedPanel = manualSet.has(`dashboardPermissions:${panel.dashboardPermission}`);
+                    const roleAllowsPanel = !!(state.settings.dashboardPermissions as any)?.[panel.dashboardPermission]?.roles?.some((rk: string) => uRoles.includes(rk));
+                    const staleMeedcoPanelDeny = Boolean(deniedPanel && !manuallyDeniedPanel && roleAllowsPanel && hasAnyChildPagePerm);
+                    if (!hasPanelDash && !staleMeedcoPanelDeny) return;
                 }
             }
         }

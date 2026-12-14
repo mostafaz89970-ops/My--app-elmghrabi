@@ -4277,6 +4277,7 @@ const updateUI = () => {
             const liveCurUser = getLiveCurrentUserRecord();
             const manualOverrideSet = new Set(Array.isArray(liveCurUser === null || liveCurUser === void 0 ? void 0 : liveCurUser.manualOverrideKeys) ? liveCurUser.manualOverrideKeys : []);
             document.querySelectorAll('.sidebar-nav .nav-category').forEach(cat => {
+                var _a, _b, _c;
                 const catEl = cat;
                 const catPerm = catEl.dataset.permission || '';
                 const explicitlyDeniedCat = !!(catPerm && !isSystemAdmin(liveCurUser) && Array.isArray(liveCurUser === null || liveCurUser === void 0 ? void 0 : liveCurUser.deniedPermissions) && liveCurUser.deniedPermissions.includes(catPerm));
@@ -4317,7 +4318,14 @@ const updateUI = () => {
                 }
                 else if (navLinks.length > 0) {
                     const hasVisible = navLinks.some(l => l.style.display !== 'none' && (!l.parentElement || l.parentElement.style.display !== 'none'));
-                    if (!hasVisible || manuallyDeniedCat) {
+                    const hasCatPerm = !catPerm || hasPermission(catPerm);
+                    const userRoleKeys = getUserRoles(liveCurUser);
+                    const roleAllowsCat = !catPerm || !!((_c = (_b = (_a = state.settings.permissions) === null || _a === void 0 ? void 0 : _a[catPerm]) === null || _b === void 0 ? void 0 : _b.roles) === null || _c === void 0 ? void 0 : _c.some((rk) => userRoleKeys.includes(rk)));
+                    const staleAutoMeedcoCatDeny = Boolean(explicitlyDeniedCat
+                        && !manuallyDeniedCat
+                        && roleAllowsCat
+                        && hasVisible);
+                    if (!hasVisible || manuallyDeniedCat || (!hasCatPerm && !staleAutoMeedcoCatDeny)) {
                         catEl.style.display = 'none';
                     }
                     else {
@@ -4334,7 +4342,8 @@ const updateUI = () => {
         const activeSecEl = document.querySelector('.content-section.active');
         const activeSecId = (activeSecEl === null || activeSecEl === void 0 ? void 0 : activeSecEl.id) || '';
         if ((activeSecId.startsWith('treasury-') && !hasPermission('view_treasury_section'))
-            || (activeSecId.startsWith('supply-portfolio-') && !hasPermission('view_supply_portfolio'))) {
+            || (activeSecId.startsWith('supply-portfolio-') && !hasPermission('view_supply_portfolio'))
+            || ((activeSecId === 'customer-management' || activeSecId === 'subscriber-statement' || activeSecId === 'account-statement' || activeSecId === 'charging-card' || activeSecId.startsWith('subscribers-')) && !hasPermission('view_subscribers_section'))) {
             (_d = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]')) === null || _d === void 0 ? void 0 : _d.click();
         }
     }
@@ -6789,9 +6798,11 @@ const renderDashboard = () => {
     ];
     const renderedPanels = [];
     panels.forEach(panel => {
+        var _a, _b, _c, _d, _e, _f;
         if (!isSystemAdmin(loggedInUser)) {
             const liveU = getLiveCurrentUserRecord();
             const manualSet = new Set(Array.isArray(liveU === null || liveU === void 0 ? void 0 : liveU.manualOverrideKeys) ? liveU.manualOverrideKeys : []);
+            const uRoles = getUserRoles(liveU);
             const isProtectedPanel = panel.id === 'panel-treasury' || panel.id === 'panel-supply-portfolios' || panel.id === 'panel-admin';
             const deniedCat = !!(panel.sectionPermission && Array.isArray(liveU === null || liveU === void 0 ? void 0 : liveU.deniedPermissions) && liveU.deniedPermissions.includes(String(panel.sectionPermission)));
             const manuallyDeniedCat = !!(deniedCat && panel.sectionPermission && manualSet.has(`permissions:${panel.sectionPermission}`));
@@ -6810,14 +6821,17 @@ const renderDashboard = () => {
             else {
                 if (manuallyDeniedCat)
                     return;
-                if (deniedCat && !hasAnyChildPagePerm)
-                    return;
-                if (!hasSectionPerm && !hasAnyChildPagePerm)
+                const roleAllowsCat = !panel.sectionPermission || !!((_c = (_b = (_a = state.settings.permissions) === null || _a === void 0 ? void 0 : _a[panel.sectionPermission]) === null || _b === void 0 ? void 0 : _b.roles) === null || _c === void 0 ? void 0 : _c.some((rk) => uRoles.includes(rk)));
+                const staleMeedcoCatDeny = Boolean(deniedCat && !manuallyDeniedCat && roleAllowsCat && hasAnyChildPagePerm);
+                if (!hasSectionPerm && !staleMeedcoCatDeny)
                     return;
                 if (panel.dashboardPermission) {
-                    const manuallyDeniedPanel = manualSet.has(`dashboardPermissions:${panel.dashboardPermission}`);
                     const hasPanelDash = hasDashboardPermission(panel.dashboardPermission);
-                    if (!hasPanelDash && (manuallyDeniedPanel || !hasAnyChildPagePerm))
+                    const deniedPanel = Array.isArray(liveU === null || liveU === void 0 ? void 0 : liveU.deniedDashboardPermissions) && liveU.deniedDashboardPermissions.includes(panel.dashboardPermission);
+                    const manuallyDeniedPanel = manualSet.has(`dashboardPermissions:${panel.dashboardPermission}`);
+                    const roleAllowsPanel = !!((_f = (_e = (_d = state.settings.dashboardPermissions) === null || _d === void 0 ? void 0 : _d[panel.dashboardPermission]) === null || _e === void 0 ? void 0 : _e.roles) === null || _f === void 0 ? void 0 : _f.some((rk) => uRoles.includes(rk)));
+                    const staleMeedcoPanelDeny = Boolean(deniedPanel && !manuallyDeniedPanel && roleAllowsPanel && hasAnyChildPagePerm);
+                    if (!hasPanelDash && !staleMeedcoPanelDeny)
                         return;
                 }
             }
