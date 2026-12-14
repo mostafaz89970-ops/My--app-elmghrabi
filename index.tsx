@@ -4412,6 +4412,16 @@ const saveState = async (): Promise<boolean> => {
 
         await saveToIndexedDB('appState', persistentState);
 
+        try {
+            const stamp = String(Date.now());
+            localStorage.setItem('__ucs_state_sync_ping', stamp);
+            if (typeof BroadcastChannel !== 'undefined') {
+                const bc = new BroadcastChannel('ucs_state_sync');
+                bc.postMessage({ type: 'state-saved', ts: stamp });
+                bc.close();
+            }
+        } catch (_) {}
+
         if (typeof cloudSyncManager !== 'undefined' && cloudSyncManager) {
 
             cloudSyncManager.pushState(persistentState);
@@ -6338,6 +6348,27 @@ const updateUI = () => {
                 } else if (catPerm === 'view_admin_super_section') {
                     const hasVisible = navLinks.some(l => l.style.display !== 'none');
                     catEl.style.display = (hasPermission('view_admin_super_section') && hasVisible) ? '' : 'none';
+                } else if (catPerm === 'view_treasury_section') {
+                    const allowTreasury = hasPermission('view_treasury_section');
+                    const allowSupply = hasPermission('view_supply_portfolio');
+                    navLinks.forEach(l => {
+                        const tgt = l.dataset.target || '';
+                        const isTreasuryPage = tgt.startsWith('treasury-');
+                        const isSupplyPage = tgt.startsWith('supply-portfolio-');
+                        const lPerm = l.dataset.permission as keyof typeof state.settings.permissions | undefined;
+                        const linkAllowed = (!isTreasuryPage || allowTreasury)
+                            && (!isSupplyPage || allowSupply)
+                            && (!lPerm || hasPermission(lPerm));
+                        if (linkAllowed) l.style.removeProperty('display');
+                        else l.style.setProperty('display', 'none', 'important');
+                        const pLi = l.parentElement;
+                        if (pLi && pLi.tagName === 'LI') {
+                            if (linkAllowed) pLi.style.removeProperty('display');
+                            else pLi.style.setProperty('display', 'none', 'important');
+                        }
+                    });
+                    const hasVisible = navLinks.some(l => l.style.display !== 'none');
+                    catEl.style.display = hasVisible ? '' : 'none';
                 } else if (navLinks.length > 0) {
 
                     const hasVisible = navLinks.some(l => l.style.display !== 'none');
@@ -6362,6 +6393,12 @@ const updateUI = () => {
 
         const activeHelpErrSec = document.getElementById('help-error-codes');
         if (activeHelpErrSec?.classList.contains('active') && (!hasPermission('view_help_section') || !hasPermission('view_help_error_codes'))) {
+            document.querySelector<HTMLElement>('.sidebar-nav .nav-link[data-target="dashboard"]')?.click();
+        }
+        const activeSecEl = document.querySelector<HTMLElement>('.content-section.active');
+        const activeSecId = activeSecEl?.id || '';
+        if ((activeSecId.startsWith('treasury-') && !hasPermission('view_treasury_section'))
+            || (activeSecId.startsWith('supply-portfolio-') && !hasPermission('view_supply_portfolio'))) {
             document.querySelector<HTMLElement>('.sidebar-nav .nav-link[data-target="dashboard"]')?.click();
         }
 
@@ -7915,11 +7952,47 @@ const syncRecordedMeedcoUsersFromServer = async (opts?: { refreshUI?: boolean; f
     return _meedcoLoggedSyncInFlight;
 };
 
+const refreshPermissionsFromIndexedDB = async () => {
+    try {
+        const fresh: any = await loadFromIndexedDB('appState');
+        if (!fresh || typeof fresh !== 'object') return;
+        if (Array.isArray(fresh.users)) state.users = fresh.users;
+        if (fresh.settings && typeof fresh.settings === 'object') {
+            state.settings = fresh.settings;
+            ensureDefaultPermissions(state.settings);
+        }
+        if (loggedInUser) {
+            const liveU = getLiveCurrentUserRecord();
+            if (liveU) syncCurrentLoggedInUserMirror(liveU);
+            updateUI();
+            if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+        }
+    } catch (_) {}
+};
+
 const installMeedcoPermLiveSync = () => {
     if ((window as any).__meedcoPermLiveSyncInstalled) return;
     (window as any).__meedcoPermLiveSyncInstalled = true;
+    try {
+        if (typeof BroadcastChannel !== 'undefined') {
+            const bc = new BroadcastChannel('ucs_state_sync');
+            bc.addEventListener('message', (ev) => {
+                if (ev?.data?.type === 'state-saved') {
+                    void refreshPermissionsFromIndexedDB();
+                }
+            });
+        }
+    } catch (_) {}
+    window.addEventListener('storage', (ev) => {
+        if (ev.key === '__ucs_state_sync_ping') {
+            void refreshPermissionsFromIndexedDB();
+        }
+    });
     window.addEventListener('focus', () => {
-        if (loggedInUser) void syncRecordedMeedcoUsersFromServer({ refreshUI: true });
+        if (loggedInUser) {
+            if (!isSystemAdmin(loggedInUser)) void refreshPermissionsFromIndexedDB();
+            void syncRecordedMeedcoUsersFromServer({ refreshUI: true });
+        }
     });
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && loggedInUser) {
@@ -8787,6 +8860,8 @@ const renderDashboard = () => {
             const deniedCat = !!(panel.sectionPermission && Array.isArray(liveU?.deniedPermissions) && liveU.deniedPermissions.includes(String(panel.sectionPermission)));
             if (deniedCat) return;
             const hasSectionPerm = !panel.sectionPermission || hasPermission(panel.sectionPermission);
+            if ((panel.id === 'panel-treasury' || panel.id === 'panel-supply-portfolios') && !hasSectionPerm) return;
+            if (panel.id === 'panel-supply-portfolios' && !hasDashboardPermission('show_supply_portfolio_card')) return;
             const hasAnyChildPagePerm = panel.actions.some(a => a.permission && hasPermission(a.permission));
             if (!hasSectionPerm && !hasAnyChildPagePerm) return;
             if (panel.dashboardPermission && !hasDashboardPermission(panel.dashboardPermission)) return;
@@ -8813,6 +8888,7 @@ const renderDashboard = () => {
             // Check page permission & independent dashboard shortcut card permission
             if (action.permission && !hasPermission(action.permission)) return false;
             if (action.dashboardPermission && !hasDashboardPermission(action.dashboardPermission)) return false;
+            if (action.id === 'supply-portfolio-new' && !hasDashboardPermission('show_supply_portfolio_card')) return false;
 
 
 
@@ -73632,6 +73708,14 @@ const setupOrgHierarchyEvents = () => {
 
         if ((targetId === 'help-error-codes' || targetId === 'help-meter-pages' || targetId === 'help-contact-admin') && !hasPermission('view_help_section')) {
             showToast('قسم المساعدة مغلق لهذا المستخدم.', 'error');
+            return;
+        }
+        if (targetId.startsWith('treasury-') && !hasPermission('view_treasury_section')) {
+            showToast('قسم الخزينة مغلق لهذا المستخدم.', 'error');
+            return;
+        }
+        if (targetId.startsWith('supply-portfolio-') && !hasPermission('view_supply_portfolio')) {
+            showToast('قسم حافظات التوريد مغلق لهذا المستخدم.', 'error');
             return;
         }
 
