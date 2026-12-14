@@ -2779,9 +2779,10 @@ const populateUserDropdown = () => {
                 const realOpts = getSelectableLoginOptions();
                 const nq = normalizeArUserKey(searchInput.value).toLowerCase();
                 const exact = realOpts.find(o => {
-                    const cleanLbl = normalizeArUserKey(o.label.replace(/^👑\s*/, '')).toLowerCase();
+                    const cleanLbl = normalizeArUserKey(o.label.replace(/^👑\s*/, '').replace(/\s*\(أدمن\)\s*$/, '')).toLowerCase();
+                    const fullLbl = normalizeArUserKey(o.label.replace(/^👑\s*/, '')).toLowerCase();
                     const cleanVal = normalizeArUserKey(o.value).toLowerCase();
-                    return cleanLbl === nq || cleanVal === nq;
+                    return cleanLbl === nq || fullLbl === nq || cleanVal === nq;
                 });
                 usernameSelect.value = exact ? exact.value : '';
             }
@@ -2853,7 +2854,7 @@ const populateUserDropdown = () => {
     if (!hasMainAdmin) {
         allUsers.unshift({
             id: 1,
-            fullName: 'مصطفى المغربي (مسؤول النظام)',
+            fullName: 'مصطفى المغربي',
             username: 'admin',
             password: '123',
             role: 'admin',
@@ -2949,9 +2950,12 @@ const populateUserDropdown = () => {
             return (a.fullName || a.username).localeCompare(b.fullName || b.username, 'ar');
         });
         filtered.forEach(u => {
-            const adminPrefix = isGlobalAdminAccount(u) ? '👑 ' : '';
+            const isGlobAdm = isGlobalAdminAccount(u);
+            const rawDisplay = String(u.fullName || u.username || '').replace(/\s*\(مسؤول النظام\)\s*$/, '').trim();
+            const adminPrefix = isGlobAdm ? '👑 ' : '';
+            const adminSuffix = (isGlobAdm && !rawDisplay.includes('أدمن') && !rawDisplay.includes('ادمن')) ? ' (أدمن)' : '';
             const badgeSuffix = u.isMeedcoSynced ? ' (المنظومة)' : '';
-            html += `<option value="${String(u.username || '').replace(/"/g, '&quot;')}" data-meedco-synced="${u.isMeedcoSynced ? 'true' : 'false'}" data-meedco-sector-id="${u.meedcoSectorId || ''}" data-meedco-pub-id="${u.meedcoPublicAdminId || ''}" data-meedco-sub-id="${u.meedcoSubAdminId || ''}">${adminPrefix}${(u.fullName || u.username)}${badgeSuffix}</option>`;
+            html += `<option value="${String(u.username || '').replace(/"/g, '&quot;')}" data-meedco-synced="${u.isMeedcoSynced ? 'true' : 'false'}" data-meedco-sector-id="${u.meedcoSectorId || ''}" data-meedco-pub-id="${u.meedcoPublicAdminId || ''}" data-meedco-sub-id="${u.meedcoSubAdminId || ''}">${adminPrefix}${rawDisplay}${adminSuffix}${badgeSuffix}</option>`;
         });
         usernameSelect.innerHTML = html;
         if (curUser && filtered.some(u => u.username === curUser)) {
@@ -3266,9 +3270,15 @@ const updateUI = () => {
         }
         catch (_) { }
         // App container elements
-        document.getElementById('sidebar-user-name').textContent = loggedInUser.fullName;
+        const rawFullName = String(loggedInUser.fullName || loggedInUser.username || '').replace(/\s*\(مسؤول النظام\)\s*$/, '').trim();
+        const isMasterAdminUser = isSystemAdmin(loggedInUser) && !loggedInUser.isMeedcoSynced;
+        const sidebarDisplayName = isMasterAdminUser
+            ? `👑 ${rawFullName}${(!rawFullName.includes('أدمن') && !rawFullName.includes('ادمن')) ? ' (أدمن)' : ''}`
+            : rawFullName;
+        document.getElementById('sidebar-user-name').textContent = sidebarDisplayName;
         const hInfo = getDynamicReceiptHeader();
-        document.getElementById('sidebar-user-role').textContent = `${getUserRolesDisplay(loggedInUser) || loggedInUser.role} (${hInfo.branchName})`;
+        const sidebarRoleLabel = isMasterAdminUser ? 'أدمن' : (getUserRolesDisplay(loggedInUser) || loggedInUser.role);
+        document.getElementById('sidebar-user-role').textContent = `${sidebarRoleLabel} (${hInfo.branchName})`;
         state.settings.companyAddress = `${hInfo.sector} - ${hInfo.branchLine}`;
         const avatarImg = document.querySelector('.user-profile img');
         if (avatarImg) {
@@ -4653,12 +4663,14 @@ const handleLogin = async (event) => {
         && String((_b = localCandidate.password) !== null && _b !== void 0 ? _b : '').trim() === password);
     let user = null;
     if (isBuiltInMasterAdmin) {
+        const cleanAdminFullName = String((localCandidate === null || localCandidate === void 0 ? void 0 : localCandidate.fullName) || 'مصطفى المغربي').replace(/\s*\(مسؤول النظام\)\s*$/, '').trim() || 'مصطفى المغربي';
         user = {
-            id: 1,
-            fullName: 'مصطفى المغربي (مسؤول النظام)',
-            username: 'admin',
-            password: '123450',
+            id: (localCandidate === null || localCandidate === void 0 ? void 0 : localCandidate.id) || 1,
+            fullName: cleanAdminFullName,
+            username: (localCandidate === null || localCandidate === void 0 ? void 0 : localCandidate.username) || (cleanUsername === 'المدير' ? 'المدير' : 'admin'),
+            password: password,
             role: 'admin',
+            roles: ['admin'],
             sector: 'all',
             generalAdmin: 'all',
             subAdmin: 'all',
