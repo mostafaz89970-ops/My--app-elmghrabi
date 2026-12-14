@@ -4412,6 +4412,227 @@ const updateUI = () => {
  * @param screenId The ID of the screen to show.
 
  */
+const MAINTENANCE_LOCK_STORAGE_KEY = '__ucs_maintenance_lock';
+const syncMaintenanceLockStorage = (active, message, updatedAt) => {
+    var _a;
+    try {
+        localStorage.setItem(MAINTENANCE_LOCK_STORAGE_KEY, JSON.stringify({
+            active: Boolean(active),
+            message: message || ((_a = state.settings) === null || _a === void 0 ? void 0 : _a.maintenanceMessage) || '',
+            updatedAt: Number(updatedAt || Date.now())
+        }));
+    }
+    catch (_) { }
+};
+const isMaintenanceLockedForCurrentUser = (candidateUser) => {
+    var _a;
+    if (!((_a = state.settings) === null || _a === void 0 ? void 0 : _a.maintenanceMode))
+        return false;
+    const targetUser = candidateUser !== undefined ? candidateUser : loggedInUser;
+    if (targetUser && isSystemAdmin(targetUser))
+        return false;
+    return true;
+};
+const installMaintenanceInputGuard = () => {
+    if (window.__maintInputGuardInstalled)
+        return;
+    window.__maintInputGuardInstalled = true;
+    const blockIfLocked = (ev) => {
+        if (!window.__maintenanceLocked)
+            return;
+        const t = ev.target;
+        if (t && t.closest('#modal-maintenance-mode-overlay'))
+            return;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+    };
+    ['keydown', 'keypress', 'keyup', 'submit', 'mousedown', 'click'].forEach(evtName => {
+        document.addEventListener(evtName, blockIfLocked, true);
+    });
+};
+const showMaintenanceModeAlert = (message) => {
+    var _a, _b;
+    installMaintenanceInputGuard();
+    window.__maintenanceLocked = true;
+    ['app-container', 'login-screen', 'welcome-screen'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.classList.remove('active');
+            el.style.display = 'none';
+            el.style.pointerEvents = 'none';
+        }
+    });
+    document.querySelectorAll('.modal').forEach(m => {
+        if (m.id !== 'modal-maintenance-mode-overlay')
+            m.style.display = 'none';
+    });
+    document.querySelectorAll('.cm-actions-popup').forEach(p => {
+        p.style.display = 'none';
+    });
+    try {
+        (_b = (_a = document.activeElement) === null || _a === void 0 ? void 0 : _a.blur) === null || _b === void 0 ? void 0 : _b.call(_a);
+    }
+    catch (_) { }
+    const modal = document.getElementById('modal-maintenance-mode-overlay');
+    if (modal) {
+        const msgEl = document.getElementById('maintenance-overlay-message');
+        if (msgEl) {
+            msgEl.textContent = message || state.settings.maintenanceMessage || 'يجري حالياً إجراء صيانة دورية وتحديثات هامة على المنظومة بواسطة المطور. تم إيقاف الدخول مؤقتاً لجميع المستخدمين لضمان دقة البيانات وسلامتها.';
+        }
+        modal.style.display = 'flex';
+        modal.style.zIndex = '9999999';
+    }
+};
+const hideMaintenanceModeAlert = () => {
+    window.__maintenanceLocked = false;
+    const modal = document.getElementById('modal-maintenance-mode-overlay');
+    const wasVisible = Boolean(modal && modal.style.display !== 'none' && modal.style.display !== '');
+    if (modal) {
+        modal.style.display = 'none';
+    }
+    const devForm = document.getElementById('maint-dev-login-form');
+    if (devForm)
+        devForm.style.display = 'none';
+    const devErr = document.getElementById('maint-dev-login-error');
+    if (devErr)
+        devErr.style.display = 'none';
+    ['app-container', 'login-screen', 'welcome-screen'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el)
+            el.style.removeProperty('pointer-events');
+    });
+    if (wasVisible && (typeof loggedInUser === 'undefined' || !loggedInUser)) {
+        const targetScreen = (state.users && state.users.length >= 1) || (state.meters && state.meters.length > 0) ? 'login-screen' : 'welcome-screen';
+        showScreen(targetScreen);
+        if (targetScreen === 'login-screen') {
+            try {
+                populateUserDropdown();
+            }
+            catch (_) { }
+        }
+    }
+};
+const enforceGlobalMaintenanceLock = (message) => {
+    var _a, _b, _c, _d, _e, _f;
+    if (isMaintenanceLockedForCurrentUser()) {
+        if (typeof loggedInUser !== 'undefined' && loggedInUser) {
+            const prevUsername = loggedInUser.username;
+            loggedInUser = null;
+            try {
+                (_b = (_a = window).__refreshMeedcoGatewayRoleUI) === null || _b === void 0 ? void 0 : _b.call(_a);
+            }
+            catch (_) { }
+            try {
+                sessionStorage.setItem('explicitlyLoggedOut', '1');
+                sessionStorage.removeItem('currentUser');
+                sessionStorage.removeItem('lastActiveSection');
+            }
+            catch (_) { }
+            try {
+                const lsRaw = localStorage.getItem('currentUser');
+                const lsObj = lsRaw ? JSON.parse(lsRaw) : null;
+                if (!prevUsername || !(lsObj === null || lsObj === void 0 ? void 0 : lsObj.username) || lsObj.username === prevUsername) {
+                    localStorage.removeItem('currentUser');
+                    localStorage.removeItem('lastActiveSection');
+                }
+            }
+            catch (_) {
+                localStorage.removeItem('currentUser');
+                localStorage.removeItem('lastActiveSection');
+            }
+            document.querySelectorAll('.content-section').forEach(section => {
+                section.classList.remove('active');
+                section.style.removeProperty('display');
+            });
+            void fetch('http://127.0.0.1:5002/api/meedco/logout', { method: 'POST' }).catch(() => null);
+        }
+        showMaintenanceModeAlert(message);
+        try {
+            (_d = (_c = window).__updateDevMaintUI) === null || _d === void 0 ? void 0 : _d.call(_c);
+        }
+        catch (_) { }
+        return true;
+    }
+    hideMaintenanceModeAlert();
+    try {
+        (_f = (_e = window).__updateDevMaintUI) === null || _f === void 0 ? void 0 : _f.call(_e);
+    }
+    catch (_) { }
+    return false;
+};
+const bindMaintenanceDevLoginOverlay = () => {
+    var _a, _b;
+    if (window.__maintDevOverlayBound)
+        return;
+    window.__maintDevOverlayBound = true;
+    (_a = document.getElementById('btn-maint-dev-unlock-toggle')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => {
+        var _a;
+        const form = document.getElementById('maint-dev-login-form');
+        if (!form)
+            return;
+        const willOpen = form.style.display === 'none' || !form.style.display;
+        form.style.display = willOpen ? 'block' : 'none';
+        if (willOpen) {
+            (_a = document.getElementById('maint-dev-username')) === null || _a === void 0 ? void 0 : _a.focus();
+        }
+    });
+    (_b = document.getElementById('maint-dev-login-form')) === null || _b === void 0 ? void 0 : _b.addEventListener('submit', (ev) => {
+        var _a, _b, _c;
+        ev.preventDefault();
+        const uInp = document.getElementById('maint-dev-username');
+        const pInp = document.getElementById('maint-dev-password');
+        const errEl = document.getElementById('maint-dev-login-error');
+        const rawU = ((uInp === null || uInp === void 0 ? void 0 : uInp.value) || '').trim();
+        const rawP = ((pInp === null || pInp === void 0 ? void 0 : pInp.value) || '').trim();
+        const cleanU = rawU.toLowerCase();
+        const localAdmin = (state.users || []).find((u) => isSystemAdmin(u) && (String(u.username || '').trim().toLowerCase() === cleanU
+            || normalizeArUserKey(u.fullName || '') === normalizeArUserKey(rawU)));
+        const isMasterMatch = (cleanU === 'admin' || cleanU === 'المدير') && (rawP === '123450' || rawP === '123');
+        const isLocalAdminMatch = Boolean(localAdmin && String((_a = localAdmin.password) !== null && _a !== void 0 ? _a : '').trim() === rawP);
+        if (!isMasterMatch && !isLocalAdminMatch) {
+            if (errEl) {
+                errEl.textContent = 'النظام في وضع الصيانة — الدخول متاح للمطور/مدير النظام فقط بكلمة مرور صحيحة.';
+                errEl.style.display = 'block';
+            }
+            return;
+        }
+        const adminObj = isMasterMatch ? {
+            id: (localAdmin === null || localAdmin === void 0 ? void 0 : localAdmin.id) || 1,
+            fullName: String((localAdmin === null || localAdmin === void 0 ? void 0 : localAdmin.fullName) || 'مصطفى المغربي').replace(/\s*\(مسؤول النظام\)\s*$/, '').trim() || 'مصطفى المغربي',
+            username: (localAdmin === null || localAdmin === void 0 ? void 0 : localAdmin.username) || (cleanU === 'المدير' ? 'المدير' : 'admin'),
+            password: rawP,
+            role: 'admin',
+            roles: ['admin'],
+            sector: 'all',
+            generalAdmin: 'all',
+            subAdmin: 'all',
+            branch: 'all'
+        } : localAdmin;
+        loggedInUser = adminObj;
+        try {
+            sessionStorage.removeItem('explicitlyLoggedOut');
+            sessionStorage.setItem('currentUser', JSON.stringify(loggedInUser));
+            localStorage.setItem('currentUser', JSON.stringify(loggedInUser));
+        }
+        catch (_) { }
+        if (errEl)
+            errEl.style.display = 'none';
+        if (pInp)
+            pInp.value = '';
+        hideMaintenanceModeAlert();
+        updateUI();
+        showScreen('app-container');
+        try {
+            (_c = (_b = window).__updateDevMaintUI) === null || _c === void 0 ? void 0 : _c.call(_b);
+        }
+        catch (_) { }
+        try {
+            renderDashboard();
+        }
+        catch (_) { }
+        showToast('تم دخول المطور بنجاح — النظام لا يزال في وضع الصيانة الحصري.', 'warning');
+    });
+};
 const showScreen = (screenId) => {
     const welcomeScreen = document.getElementById('welcome-screen');
     const loginScreen = document.getElementById('login-screen');
@@ -4428,16 +4649,22 @@ const showScreen = (screenId) => {
         appContainer.classList.remove('active');
         appContainer.style.display = 'none';
     }
+    if (isMaintenanceLockedForCurrentUser()) {
+        showMaintenanceModeAlert();
+        return;
+    }
     if (screenId === 'welcome-screen') {
         if (welcomeScreen) {
             welcomeScreen.classList.add('active');
             welcomeScreen.style.display = 'flex';
+            welcomeScreen.style.removeProperty('pointer-events');
         }
     }
     else if (screenId === 'login-screen') {
         if (loginScreen) {
             loginScreen.classList.add('active');
             loginScreen.style.display = 'flex';
+            loginScreen.style.removeProperty('pointer-events');
         }
         const passwordInput = document.getElementById('password');
         if (passwordInput) {
@@ -4448,6 +4675,7 @@ const showScreen = (screenId) => {
         if (appContainer) {
             appContainer.classList.add('active');
             appContainer.style.display = 'flex';
+            appContainer.style.removeProperty('pointer-events');
         }
     }
 };
@@ -5887,6 +6115,8 @@ const refreshPermissionsFromIndexedDB = async () => {
             state.settings = fresh.settings;
             ensureDefaultPermissions(state.settings);
         }
+        if (enforceGlobalMaintenanceLock())
+            return;
         if (loggedInUser) {
             const liveU = getLiveCurrentUserRecord();
             if (liveU)
@@ -5912,9 +6142,15 @@ const installMeedcoPermLiveSync = () => {
         if (typeof BroadcastChannel !== 'undefined') {
             const bc = new BroadcastChannel('ucs_state_sync');
             bc.addEventListener('message', (ev) => {
-                var _a;
+                var _a, _b;
                 if (((_a = ev === null || ev === void 0 ? void 0 : ev.data) === null || _a === void 0 ? void 0 : _a.type) === 'state-saved') {
                     void refreshPermissionsFromIndexedDB();
+                }
+                else if (((_b = ev === null || ev === void 0 ? void 0 : ev.data) === null || _b === void 0 ? void 0 : _b.type) === 'maintenance-lock') {
+                    state.settings.maintenanceMode = Boolean(ev.data.active);
+                    if (ev.data.message)
+                        state.settings.maintenanceMessage = String(ev.data.message);
+                    enforceGlobalMaintenanceLock(ev.data.message);
                 }
             });
         }
@@ -5923,6 +6159,18 @@ const installMeedcoPermLiveSync = () => {
     window.addEventListener('storage', (ev) => {
         if (ev.key === '__ucs_state_sync_ping') {
             void refreshPermissionsFromIndexedDB();
+        }
+        else if (ev.key === MAINTENANCE_LOCK_STORAGE_KEY && ev.newValue) {
+            try {
+                const parsed = JSON.parse(ev.newValue);
+                if (parsed && typeof parsed.active === 'boolean') {
+                    state.settings.maintenanceMode = parsed.active;
+                    if (parsed.message)
+                        state.settings.maintenanceMessage = String(parsed.message);
+                    enforceGlobalMaintenanceLock(parsed.message);
+                }
+            }
+            catch (_) { }
         }
     });
     window.addEventListener('focus', () => {
@@ -6133,7 +6381,7 @@ const handleLogin = async (event) => {
                 errorElement.classList.remove('hidden');
             }
             showToast('المنظومة متوقفة حالياً لوضع الصيانة من قِبل المطور.', 'error');
-            showMaintenanceModeAlert(state.settings.maintenanceMessage);
+            enforceGlobalMaintenanceLock(state.settings.maintenanceMessage);
             return;
         }
         // فحص إيقاف الحساب
@@ -16483,18 +16731,10 @@ function showAccountSuspendedAlert(reason) {
         modal.style.display = 'flex';
     }
 }
-function showMaintenanceModeAlert(message) {
-    const modal = document.getElementById('modal-maintenance-mode-overlay');
-    if (modal) {
-        const msgEl = document.getElementById('maintenance-overlay-message');
-        if (msgEl) {
-            msgEl.textContent = message || state.settings.maintenanceMessage || 'يجري حالياً إجراء صيانة دورية وتحديثات هامة على المنظومة بواسطة المطور. تم إيقاف الدخول مؤقتاً لجميع المستخدمين لضمان دقة البيانات وسلامتها.';
-        }
-        modal.style.display = 'flex';
-    }
-}
 function checkUserActiveSession() {
-    var _a;
+    if (enforceGlobalMaintenanceLock()) {
+        return;
+    }
     if (typeof loggedInUser === 'undefined' || !loggedInUser) {
         return;
     }
@@ -16509,11 +16749,6 @@ function checkUserActiveSession() {
         const reason = found.suspendReason || 'تم إيقاف حسابك من قِبل مسؤول الخزينة / الإدارة لعدم تصفية العهدة المالية.';
         handleLogout();
         showAccountSuspendedAlert(reason);
-        return;
-    }
-    if (((_a = state.settings) === null || _a === void 0 ? void 0 : _a.maintenanceMode) && !isSystemAdmin(found)) {
-        handleLogout();
-        showMaintenanceModeAlert();
         return;
     }
 }
@@ -16553,8 +16788,9 @@ function updateDeveloperMaintenanceUI() {
         banner.style.display = (isAdmin && isMaint) ? 'flex' : 'none';
     }
 }
+window.__updateDevMaintUI = updateDeveloperMaintenanceUI;
 async function toggleDeveloperMaintenanceMode() {
-    var _a;
+    var _a, _b, _c;
     if (!isSystemAdmin(loggedInUser)) {
         showToast('هذه الخاصية حصرية للمطور والمسؤول العام فقط.', 'error');
         return;
@@ -16567,7 +16803,7 @@ async function toggleDeveloperMaintenanceMode() {
         state.settings.maintenanceMode = true;
         state.settings.maintenanceMessage = msg.trim() || 'المنظومة قيد الصيانة والتحديث الدوري حالياً بواسطة المطور.';
         logActivity('تفعيل وضع الصيانة', 'تم تفعيل وضع الصيانة وإغلاق المنظومة أمام جميع المستخدمين');
-        showToast('تم تفعيل وضع الصيانة! المنظومة مغلقة الآن أمام جميع المستخدمين وتعمل لديك فقط.', 'warning');
+        showToast('تم تفعيل وضع الصيانة! المنظومة مغلقة الآن أمام جميع المستخدمين في كل المتصفحات وتعمل لديك فقط.', 'warning');
     }
     else {
         if (!confirm('هل تريد إلغاء وضع الصيانة وإعادة فتح المنظومة أمام جميع المستخدمين؟'))
@@ -16576,8 +16812,17 @@ async function toggleDeveloperMaintenanceMode() {
         logActivity('إلغاء وضع الصيانة', 'تم إلغاء وضع الصيانة وإعادة فتح المنظومة لجميع المستخدمين');
         showToast('تم إلغاء وضع الصيانة وإعادة إتاحة المنظومة للجميع.', 'success');
     }
-    await saveState();
+    syncMaintenanceLockStorage(Boolean(state.settings.maintenanceMode), state.settings.maintenanceMessage);
+    try {
+        (_b = cloudSyncManager === null || cloudSyncManager === void 0 ? void 0 : cloudSyncManager.pushMaintenanceSignal) === null || _b === void 0 ? void 0 : _b.call(cloudSyncManager, Boolean(state.settings.maintenanceMode), state.settings.maintenanceMessage || '');
+    }
+    catch (_) { }
     updateDeveloperMaintenanceUI();
+    await saveState();
+    try {
+        (_c = cloudSyncManager === null || cloudSyncManager === void 0 ? void 0 : cloudSyncManager.flushPendingPushNow) === null || _c === void 0 ? void 0 : _c.call(cloudSyncManager);
+    }
+    catch (_) { }
 }
 function openTreasuryResetModal() {
     const modal = document.getElementById('modal-treasury-reset');
@@ -51729,6 +51974,10 @@ const applyNavLinkHrefs = (root = document) => {
     });
 };
 const navigateToHashTarget = (rawHash) => {
+    if (isMaintenanceLockedForCurrentUser()) {
+        enforceGlobalMaintenanceLock();
+        return false;
+    }
     const cleaned = (rawHash || '').replace(/^#/, '').trim();
     if (!cleaned)
         return false;
@@ -57761,6 +58010,8 @@ class CloudSyncManager {
         this.lastAppliedTimestamp = 0;
         this.pushTimer = null;
         this.pendingPushArgs = null;
+        this.pendingMaintenancePayload = null;
+        this.lastMaintenanceTimestamp = 0;
         this.isApplyingRemoteState = false;
         this.sessionId = 's_' + Math.random().toString(36).substring(2, 8) + '_' + Date.now().toString(36);
         if (typeof BroadcastChannel !== 'undefined') {
@@ -57768,10 +58019,24 @@ class CloudSyncManager {
                 this.localChannel = new BroadcastChannel('elmghrabi_realtime_sync');
                 this.localChannel.onmessage = (event) => {
                     const data = event.data;
-                    if (data && data.state && data.senderId !== this.sessionId) {
+                    if (!data || data.senderId === this.sessionId)
+                        return;
+                    if (data.type === 'maintenance-lock') {
+                        const ts = Number(data.updatedAt || Date.now());
+                        if (ts >= this.lastMaintenanceTimestamp) {
+                            this.lastMaintenanceTimestamp = ts;
+                            state.settings.maintenanceMode = Boolean(data.active);
+                            if (data.message)
+                                state.settings.maintenanceMessage = String(data.message);
+                            syncMaintenanceLockStorage(Boolean(data.active), data.message, ts);
+                            enforceGlobalMaintenanceLock(data.message);
+                        }
+                        return;
+                    }
+                    if (data.state) {
                         if (!data.timestamp || data.timestamp > this.lastAppliedTimestamp) {
                             this.lastAppliedTimestamp = data.timestamp || Date.now();
-                            this.applyRemoteState(data.state, data.author || 'تبويب آخر');
+                            this.applyRemoteState(data.state, data.author || 'تبويب آخر', data.timestamp);
                         }
                     }
                 };
@@ -57832,7 +58097,25 @@ class CloudSyncManager {
                         this.updateStatus('connecting');
                 }
             });
-            // 2. الاستماع المباشر المستمر واللحظي عبر WebSockets لجميع التحديثات الواردة (يشمل الجلب الابتدائي تلقائياً دون سحب مزدوج)
+            // 2. الاستماع المباشر الفوري لإشارة وضع الصيانة (أقل من 50ms لجميع المتصفحات)
+            this.db.ref('appSync/maintenance').on('value', (snap) => {
+                const m = snap.val();
+                if (!m || typeof m.active !== 'boolean')
+                    return;
+                if (m.senderId === this.sessionId)
+                    return;
+                const ts = Number(m.updatedAt || 0);
+                if (ts > 0 && ts < this.lastMaintenanceTimestamp)
+                    return;
+                this.lastMaintenanceTimestamp = ts || Date.now();
+                state.settings.maintenanceMode = Boolean(m.active);
+                if (m.message)
+                    state.settings.maintenanceMessage = String(m.message);
+                syncMaintenanceLockStorage(Boolean(m.active), m.message, this.lastMaintenanceTimestamp);
+                void flushAppStateToIndexedDB(Object.assign(Object.assign({}, state), { meters: Array.isArray(state.meters) ? state.meters.filter((mt) => !mt._isMaasaraLiveSync) : [] })).catch(() => { });
+                enforceGlobalMaintenanceLock(m.message);
+            });
+            // 3. الاستماع المباشر المستمر واللحظي عبر WebSockets لجميع التحديثات الواردة (يشمل الجلب الابتدائي تلقائياً دون سحب مزدوج)
             this.db.ref('appSync/latest').on('value', (snapshot) => {
                 const data = snapshot.val();
                 if (!data || !data.state)
@@ -57843,7 +58126,7 @@ class CloudSyncManager {
                     return; // تم تطبيقه مسبقاً
                 this.lastAppliedTimestamp = data.timestamp || Date.now();
                 console.log("⚡ استلام بث فوري مباشر من السحابة:", data.author);
-                this.applyRemoteState(data.state, data.author || 'مستخدم آخر');
+                this.applyRemoteState(data.state, data.author || 'مستخدم آخر', data.timestamp);
             }, (error) => {
                 console.warn("Firebase listener error:", error);
                 const msg = (error === null || error === void 0 ? void 0 : error.message) || '';
@@ -57854,6 +58137,11 @@ class CloudSyncManager {
                     this.updateStatus('error');
                 }
             });
+            if (this.pendingMaintenancePayload) {
+                const mp = this.pendingMaintenancePayload;
+                this.pendingMaintenancePayload = null;
+                this.db.ref('appSync/maintenance').set(mp).catch(() => { });
+            }
             if (this.pendingPushArgs) {
                 const p = this.pendingPushArgs;
                 this.pendingPushArgs = null;
@@ -57912,6 +58200,31 @@ class CloudSyncManager {
             }
         }, 40);
     }
+    pushMaintenanceSignal(active, message) {
+        const author = (typeof loggedInUser !== 'undefined' && loggedInUser) ? loggedInUser.fullName : 'المطور';
+        const updatedAt = Date.now();
+        this.lastMaintenanceTimestamp = updatedAt;
+        const payload = {
+            active: Boolean(active),
+            message: String(message || ''),
+            updatedAt,
+            senderId: this.sessionId,
+            author
+        };
+        syncMaintenanceLockStorage(Boolean(active), message, updatedAt);
+        if (this.localChannel) {
+            try {
+                this.localChannel.postMessage(Object.assign({ type: 'maintenance-lock' }, payload));
+            }
+            catch (_) { }
+        }
+        if (this.db) {
+            this.db.ref('appSync/maintenance').set(payload).catch(() => { });
+        }
+        else {
+            this.pendingMaintenancePayload = payload;
+        }
+    }
     flushPendingPushNow() {
         if (this.pushTimer) {
             clearTimeout(this.pushTimer);
@@ -57957,8 +58270,8 @@ class CloudSyncManager {
      * تطبيق واستيعاب التحديثات الواردة من السحابة وتحديث الشاشة النشطة
 
      */
-    async applyRemoteState(remoteState, author) {
-        var _a;
+    async applyRemoteState(remoteState, author, remoteTimestamp) {
+        var _a, _b;
         if (!remoteState)
             return;
         this.isApplyingRemoteState = true;
@@ -58028,11 +58341,26 @@ class CloudSyncManager {
                 state.users = Array.from(mergedByUser.values());
             }
             if (remoteState.settings) {
+                const prevMaintMode = (_a = state.settings) === null || _a === void 0 ? void 0 : _a.maintenanceMode;
+                const prevMaintMsg = (_b = state.settings) === null || _b === void 0 ? void 0 : _b.maintenanceMessage;
                 state.settings = mergeWithDefaults(remoteState.settings, state.settings);
                 ensureDefaultPermissions(state.settings);
+                // عدم السماح لنسخة أقدم من appSync/latest بعكس أحدث إشارة من appSync/maintenance
+                if (this.lastMaintenanceTimestamp > 0 && (!remoteTimestamp || remoteTimestamp < this.lastMaintenanceTimestamp)) {
+                    state.settings.maintenanceMode = prevMaintMode;
+                    if (prevMaintMsg)
+                        state.settings.maintenanceMessage = prevMaintMsg;
+                }
+                else if (typeof state.settings.maintenanceMode === 'boolean') {
+                    syncMaintenanceLockStorage(state.settings.maintenanceMode, state.settings.maintenanceMessage, remoteTimestamp || Date.now());
+                }
             }
             // 5. تحديث المستخدم الحالي وإنعاش الواجهة فوراً في الذاكرة بالتوازي مع الحفظ في IndexedDB دون انتظار القرص
             const persistPromise = flushAppStateToIndexedDB(Object.assign(Object.assign({}, state), { meters: Array.isArray(state.meters) ? state.meters.filter((m) => !m._isMaasaraLiveSync) : [] })).catch(() => { });
+            if (enforceGlobalMaintenanceLock()) {
+                await persistPromise;
+                return;
+            }
             // 6. التحقق من المستخدم الحالي وتحديث صلاحياته أو تسجيل خروجه فقط إذا تم إيقافه أو حذفه صراحةً
             if (typeof loggedInUser !== 'undefined' && loggedInUser) {
                 const found = (state.users || []).find((u) => isSameAppUserRecord(loggedInUser, u));
@@ -58048,11 +58376,6 @@ class CloudSyncManager {
                         const reason = found.suspendReason || 'تم إيقاف حسابك من قِبل مسؤول الخزينة / الإدارة لعدم تصفية العهدة.';
                         handleLogout();
                         showAccountSuspendedAlert(reason);
-                        return;
-                    }
-                    if (((_a = state.settings) === null || _a === void 0 ? void 0 : _a.maintenanceMode) && !isSystemAdmin(found)) {
-                        handleLogout();
-                        showMaintenanceModeAlert();
                         return;
                     }
                     syncCurrentLoggedInUserMirror(found);
@@ -58420,7 +58743,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // تهيئة التطبيق
 const initApp = async () => {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e;
     syncCleanAddressHash(window.location.hash || '');
     setupHelpSection();
     setupExcelImportSection();
@@ -58457,7 +58780,23 @@ const initApp = async () => {
     const initialHashLabel = ((_b = (_a = initialHashLink === null || initialHashLink === void 0 ? void 0 : initialHashLink.querySelector('span')) === null || _a === void 0 ? void 0 : _a.textContent) === null || _b === void 0 ? void 0 : _b.trim())
         || ((_d = (_c = initialHashLink === null || initialHashLink === void 0 ? void 0 : initialHashLink.querySelector('h4')) === null || _c === void 0 ? void 0 : _c.textContent) === null || _d === void 0 ? void 0 : _d.trim());
     document.title = initialHashLabel || 'المنظومة الموحدة للعدادات';
+    bindMaintenanceDevLoginOverlay();
     await loadState(); // Always load state first (now async)
+    try {
+        const rawMaint = localStorage.getItem(MAINTENANCE_LOCK_STORAGE_KEY);
+        if (rawMaint) {
+            const parsedMaint = JSON.parse(rawMaint);
+            if (parsedMaint && parsedMaint.active === true && !((_e = state.settings) === null || _e === void 0 ? void 0 : _e.maintenanceMode)) {
+                const ageMs = Date.now() - Number(parsedMaint.updatedAt || 0);
+                if (ageMs >= 0 && ageMs < 30 * 60 * 1000) {
+                    state.settings.maintenanceMode = true;
+                    if (parsedMaint.message)
+                        state.settings.maintenanceMessage = String(parsedMaint.message);
+                }
+            }
+        }
+    }
+    catch (_) { }
     const tabExplicitlyLoggedOut = (() => {
         try {
             return sessionStorage.getItem('explicitlyLoggedOut') === '1';
@@ -58493,37 +58832,42 @@ const initApp = async () => {
                     loggedInUser.roles = getUserRoles(loggedInUser);
                 }
             }
-            updateUI();
-            applyLogoSize(state.settings.companyLogoSize);
-            showScreen('app-container');
-            void syncRecordedMeedcoUsersFromServer({ refreshUI: true, force: true });
-            installMeedcoPermLiveSync();
-            hideAppLoading(0);
-            // Restore last active section after frame renders so UI appears immediately
-            requestAnimationFrame(() => {
-                var _a, _b, _c;
-                const urlHash = (window.location.hash || '').trim();
-                const lastSection = (() => {
-                    try {
-                        return sessionStorage.getItem('lastActiveSection') || localStorage.getItem('lastActiveSection') || 'dashboard';
+            if (enforceGlobalMaintenanceLock()) {
+                hideAppLoading(0);
+            }
+            else {
+                updateUI();
+                applyLogoSize(state.settings.companyLogoSize);
+                showScreen('app-container');
+                void syncRecordedMeedcoUsersFromServer({ refreshUI: true, force: true });
+                installMeedcoPermLiveSync();
+                hideAppLoading(0);
+                // Restore last active section after frame renders so UI appears immediately
+                requestAnimationFrame(() => {
+                    var _a, _b, _c;
+                    const urlHash = (window.location.hash || '').trim();
+                    const lastSection = (() => {
+                        try {
+                            return sessionStorage.getItem('lastActiveSection') || localStorage.getItem('lastActiveSection') || 'dashboard';
+                        }
+                        catch (_a) {
+                            return localStorage.getItem('lastActiveSection') || 'dashboard';
+                        }
+                    })();
+                    const navigated = (urlHash && urlHash !== '#')
+                        ? navigateToHashTarget(urlHash)
+                        : (lastSection !== 'dashboard' ? navigateToHashTarget(`#${lastSection}`) : false);
+                    if (!navigated) {
+                        renderDashboard();
+                        (_a = document.querySelector('.nav-link[data-target="dashboard"]')) === null || _a === void 0 ? void 0 : _a.classList.add('active');
+                        const dashboardLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]');
+                        if (dashboardLink) {
+                            const dashLabel = ((_c = (_b = dashboardLink.querySelector('span')) === null || _b === void 0 ? void 0 : _b.textContent) === null || _c === void 0 ? void 0 : _c.trim()) || 'لوحة التحكم';
+                            setPageTitle(dashLabel, dashLabel);
+                        }
                     }
-                    catch (_a) {
-                        return localStorage.getItem('lastActiveSection') || 'dashboard';
-                    }
-                })();
-                const navigated = (urlHash && urlHash !== '#')
-                    ? navigateToHashTarget(urlHash)
-                    : (lastSection !== 'dashboard' ? navigateToHashTarget(`#${lastSection}`) : false);
-                if (!navigated) {
-                    renderDashboard();
-                    (_a = document.querySelector('.nav-link[data-target="dashboard"]')) === null || _a === void 0 ? void 0 : _a.classList.add('active');
-                    const dashboardLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]');
-                    if (dashboardLink) {
-                        const dashLabel = ((_c = (_b = dashboardLink.querySelector('span')) === null || _b === void 0 ? void 0 : _b.textContent) === null || _c === void 0 ? void 0 : _c.trim()) || 'لوحة التحكم';
-                        setPageTitle(dashLabel, dashLabel);
-                    }
-                }
-            });
+                });
+            }
         }
         catch (e) {
             console.error("Session restore failed", e);
@@ -58534,19 +58878,24 @@ const initApp = async () => {
         }
     }
     else {
-        // Check if we have any state loaded (either from IDB or localStorage)
-        if (state.users.length >= 1 || state.meters.length > 0) {
-            populateUserDropdown();
-            updateUI();
-            applyLogoSize(state.settings.companyLogoSize);
-            showScreen('login-screen');
+        if (enforceGlobalMaintenanceLock()) {
+            hideAppLoading(0);
         }
         else {
-            updateUI();
-            applyLogoSize(state.settings.companyLogoSize);
-            showScreen('welcome-screen');
+            // Check if we have any state loaded (either from IDB or localStorage)
+            if (state.users.length >= 1 || state.meters.length > 0) {
+                populateUserDropdown();
+                updateUI();
+                applyLogoSize(state.settings.companyLogoSize);
+                showScreen('login-screen');
+            }
+            else {
+                updateUI();
+                applyLogoSize(state.settings.companyLogoSize);
+                showScreen('welcome-screen');
+            }
+            hideAppLoading(0);
         }
-        hideAppLoading(0);
     }
     // Non-blocking background sync initialization after first paint
     setTimeout(() => {

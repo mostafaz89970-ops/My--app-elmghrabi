@@ -12453,7 +12453,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261214_sync_fast"></script>
+  <script defer src="./dist/index.js?v=20261214_maint_lock"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {
@@ -13060,20 +13060,35 @@
         </div>
     </div>
 
-    <!-- شاشة وضع الصيانة للعامة (كامل الشاشة) -->
-    <div id="modal-maintenance-mode-overlay" style="display: none; position: fixed; inset: 0; background: #0f172a; z-index: 999998; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 20px;">
-        <div style="max-width: 550px; width: 100%; background: #1e293b; border: 2px solid #334155; border-radius: 20px; padding: 40px 30px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);">
-            <div style="font-size: 4rem; margin-bottom: 20px;">🛠️</div>
-            <h1 style="font-size: 1.8rem; margin: 0 0 15px 0; color: #f59e0b;">المنظومة في وضع الصيانة والتحديث</h1>
-            <p style="color: #cbd5e1; font-size: 1.05rem; line-height: 1.7; margin-bottom: 25px;" id="maintenance-overlay-message">
-                يجري حالياً إجراء صيانة دورية وتحديثات هامة على المنظومة بواسطة المطور. تم إيقاف الدخول مؤقتاً لجميع المستخدمين لضمان دقة البيانات وسلامتها.
+    <!-- شاشة وضع الصيانة للعامة (كامل الشاشة - حجب شامل لأي متصفح) -->
+    <div id="modal-maintenance-mode-overlay" style="display: none; position: fixed; inset: 0; background: #0f172a; z-index: 9999999; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 20px; pointer-events: auto;">
+        <div style="max-width: 550px; width: 100%; background: #1e293b; border: 2px solid #f59e0b; border-radius: 20px; padding: 36px 28px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.75);">
+            <div style="font-size: 4rem; margin-bottom: 16px;">🛠️</div>
+            <h1 style="font-size: 1.75rem; margin: 0 0 14px 0; color: #f59e0b;">المنظومة متوقفة حالياً — وضع الصيانة</h1>
+            <p style="color: #cbd5e1; font-size: 1.05rem; line-height: 1.7; margin-bottom: 22px;" id="maintenance-overlay-message">
+                يجري حالياً إجراء صيانة دورية وتحديثات هامة على المنظومة بواسطة المطور. تم إيقاف التطبيق مؤقتاً في جميع المتصفحات والأجهزة لحين انتهاء الصيانة.
             </p>
-            <div style="background: rgba(245, 158, 11, 0.1); border: 1px dashed #f59e0b; border-radius: 8px; padding: 12px; color: #fbbf24; font-size: 0.9rem; margin-bottom: 25px;">
-                يرجى الانتظار والمحاولة مرة أخرى بعد انتهاء أعمال الصيانة.
+            <div style="background: rgba(245, 158, 11, 0.12); border: 1px dashed #f59e0b; border-radius: 8px; padding: 12px; color: #fbbf24; font-size: 0.9rem; margin-bottom: 20px;">
+                لا يمكن تنفيذ أي عمليات أو استخدام النظام خلال فترة الصيانة. يرجى الانتظار لحين إعادة فتح المنظومة.
             </div>
-            <button type="button" onclick="location.reload()" class="btn" style="background: #f59e0b; color: #0f172a; font-weight: 800; padding: 10px 24px; border-radius: 8px; font-size: 1rem; border: none; cursor: pointer;">
-                إعادة المحاولة 🔄
-            </button>
+            <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                <button type="button" id="btn-maint-retry-check" onclick="location.reload()" class="btn" style="background: #f59e0b; color: #0f172a; font-weight: 800; padding: 10px 24px; border-radius: 8px; font-size: 1rem; border: none; cursor: pointer;">
+                    تحديث الحالة 🔄
+                </button>
+            </div>
+            <div style="margin-top: 18px; border-top: 1px solid rgba(148,163,184,0.2); padding-top: 12px;">
+                <button type="button" id="btn-maint-dev-unlock-toggle" style="background: transparent; border: none; color: #94a3b8; font-size: 0.8rem; cursor: pointer; font-weight: 700;">
+                    🔐 دخول المطور فقط
+                </button>
+                <form id="maint-dev-login-form" style="display: none; margin-top: 12px; text-align: right; background: rgba(15,23,42,0.7); border: 1px solid #334155; border-radius: 12px; padding: 14px;">
+                    <div style="display: grid; gap: 8px;">
+                        <input type="text" id="maint-dev-username" autocomplete="username" placeholder="اسم مستخدم المطور (admin)" style="width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.92rem;">
+                        <input type="password" id="maint-dev-password" autocomplete="current-password" placeholder="كلمة مرور المطور" style="width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.92rem;">
+                        <div id="maint-dev-login-error" style="display: none; color: #fca5a5; font-size: 0.82rem; font-weight: 700;"></div>
+                        <button type="submit" style="background: #16a34a; color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 800; cursor: pointer;">دخول المطور وإدارة الصيانة</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
