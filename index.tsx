@@ -6227,11 +6227,45 @@ const syncCurrentLoggedInUserMirror = (u: any): boolean => {
         buttonPermissions: u.buttonPermissions,
         deniedButtonPermissions: u.deniedButtonPermissions,
         reportPermissions: u.reportPermissions,
-        deniedReportPermissions: u.deniedReportPermissions
+        deniedReportPermissions: u.deniedReportPermissions,
+        manualOverrideKeys: Array.isArray(u.manualOverrideKeys) ? [...u.manualOverrideKeys] : []
     });
     try { sessionStorage.setItem('currentUser', JSON.stringify(liu)); } catch (_) {}
     try { localStorage.setItem('currentUser', JSON.stringify(liu)); } catch (_) {}
     return true;
+};
+
+const areUserRolesEqual = (aRoles: string[], bRoles: string[]): boolean => {
+    const a = Array.from(new Set((aRoles || []).filter(Boolean))).sort();
+    const b = Array.from(new Set((bRoles || []).filter(Boolean))).sort();
+    return a.length === b.length && a.every((v, idx) => v === b[idx]);
+};
+
+const clearUserCustomPermissions = (userObj: any) => {
+    if (!userObj) return;
+    Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
+        userObj[allow] = [];
+        userObj[deny] = [];
+    });
+    userObj.manualOverrideKeys = [];
+};
+
+const countUserCustomOverrides = (userObj: any): number => {
+    if (!userObj || isSystemAdmin(userObj)) return 0;
+    const keys = new Set<string>();
+    if (Array.isArray(userObj.manualOverrideKeys) && userObj.manualOverrideKeys.length > 0) {
+        userObj.manualOverrideKeys.forEach((k: string) => {
+            if (k) keys.add(String(k));
+        });
+    }
+    if (!userObj.isMeedcoSynced) {
+        (['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'] as PermissionCategory[]).forEach(cat => {
+            const fields = USER_PERM_FIELDS[cat];
+            if (Array.isArray(userObj[fields.allow])) userObj[fields.allow].forEach((k: string) => keys.add(`${cat}:${k}`));
+            if (Array.isArray(userObj[fields.deny])) userObj[fields.deny].forEach((k: string) => keys.add(`${cat}:${k}`));
+        });
+    }
+    return keys.size;
 };
 
 const clearDeniedForAddedRoles = (userObj: any, addedRoles: string[]) => {
@@ -6851,6 +6885,7 @@ const applyServerAppOverridesToLocalUser = (userObj: any, srvEntry: any): boolea
         userObj.deniedButtonPermissions = Array.isArray(ov.deniedButtonPermissions) ? [...ov.deniedButtonPermissions] : [];
         userObj.reportPermissions = Array.isArray(ov.reportPermissions) ? [...ov.reportPermissions] : [];
         userObj.deniedReportPermissions = Array.isArray(ov.deniedReportPermissions) ? [...ov.deniedReportPermissions] : [];
+        userObj.manualOverrideKeys = Array.isArray(ov.manualOverrideKeys) ? [...ov.manualOverrideKeys] : [];
         userObj.customPermissionsLocked = true;
         userObj.isSuspended = Boolean(ov.isSuspended);
         userObj.suspendReason = ov.suspendReason ? String(ov.suspendReason) : '';
@@ -6888,6 +6923,7 @@ const pushMeedcoAppUserOverridesToServer = async (target: any | any[], resetToMe
             deniedButtonPermissions: Array.isArray(u.deniedButtonPermissions) ? u.deniedButtonPermissions : [],
             reportPermissions: Array.isArray(u.reportPermissions) ? u.reportPermissions : [],
             deniedReportPermissions: Array.isArray(u.deniedReportPermissions) ? u.deniedReportPermissions : [],
+            manualOverrideKeys: Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : [],
             customPermissionsLocked: resetToMeedcoDefaults ? false : Boolean(u.customPermissionsLocked !== false),
             resetToMeedcoDefaults,
             isSuspended: Boolean(u.isSuspended),
@@ -6951,10 +6987,15 @@ const applyMeedcoPermissionsToLocalUser = (
     }
 
     const joinedRoles = rawRoles.join(' ');
-    let primaryRole = 'user';
-    if (/(مشرف|رئيس الإير|رئيس الاير)/.test(joinedRoles)) primaryRole = 'supervisor';
-    else if (/(مراجع|قراءة فقط|Read Only|المتابعه|المتابعة)/i.test(joinedRoles) && !/(شحن|تهيئة)/.test(joinedRoles)) primaryRole = 'reports';
-    else if (/فني/.test(joinedRoles)) primaryRole = 'فني_تحصيل';
+    const matchedLocalRole = (state.settings?.roles || []).find(r =>
+        r.key !== 'admin' && rawRoles.some(rn => rn.trim().toLowerCase() === r.name.trim().toLowerCase())
+    );
+    let primaryRole = matchedLocalRole?.key || 'user';
+    if (!matchedLocalRole) {
+        if (/(مشرف|رئيس الإير|رئيس الاير)/.test(joinedRoles)) primaryRole = 'supervisor';
+        else if (/(مراجع|قراءة فقط|Read Only|المتابعه|المتابعة)/i.test(joinedRoles) && !/(شحن|تهيئة)/.test(joinedRoles)) primaryRole = 'reports';
+        else if (/فني/.test(joinedRoles)) primaryRole = 'فني_تحصيل';
+    }
 
     if (opts?.mergeExisting && Array.isArray(userObj.roles) && userObj.roles.length > 0) {
         const mergedRoles = Array.from(new Set([...userObj.roles.filter((r: string) => r !== 'admin'), primaryRole]));
@@ -6966,7 +7007,10 @@ const applyMeedcoPermissionsToLocalUser = (
     }
 
     // إذا لم تصل قائمة الصلاحيات التفصيلية (Elec.Permissions.*) من الخادم أو الكاش، نكتفي بالدور المحسوب فقط دون إغلاق غير دقيق
-    if (meedcoPermsList.length === 0) return;
+    if (meedcoPermsList.length === 0) {
+        if (!opts?.mergeExisting) clearUserCustomPermissions(userObj);
+        return;
+    }
 
     const permSet = new Set<string>(meedcoPermsList);
     const hasExact = (p: string) => permSet.has(p);
@@ -7301,6 +7345,9 @@ const applyMeedcoPermissionsToLocalUser = (
         ['buttonPermissions', 'deniedButtonPermissions'],
         ['reportPermissions', 'deniedReportPermissions']
     ];
+    if (!opts?.mergeExisting) {
+        userObj.manualOverrideKeys = [];
+    }
     cats.forEach(([catKey, denyKey]) => {
         const dict: any = (state.settings && state.settings[catKey]) || {};
         const allKeys = Object.keys(dict);
@@ -32741,6 +32788,8 @@ const handlePrintJudicialControlDetails = () => {
     let permSelectedRoleKey = 'user';
     let selectedPermUserId: number | null = null;
     let permMeedcoUserQuery = '';
+    let permUserQuery = '';
+    let permShowCustomOnly = false;
 
     const permTypeBadgeHtml = (cat: PermissionCategory) => {
         if (cat === 'permissions') return '<span class="perm-type-badge perm-type-page">🗂️ صفحة</span>';
@@ -33202,13 +33251,22 @@ const handlePrintJudicialControlDetails = () => {
             const fields = USER_PERM_FIELDS[cat];
             if (!Array.isArray(userObj[fields.allow])) userObj[fields.allow] = [];
             if (!Array.isArray(userObj[fields.deny])) userObj[fields.deny] = [];
+            if (!Array.isArray(userObj.manualOverrideKeys)) userObj.manualOverrideKeys = [];
             userObj[fields.allow] = userObj[fields.allow].filter((k: string) => k !== key);
             userObj[fields.deny] = userObj[fields.deny].filter((k: string) => k !== key);
+            const compositeKey = `${cat}:${key}`;
+            userObj.manualOverrideKeys = userObj.manualOverrideKeys.filter((k: string) => k !== compositeKey);
             const userRoles = getUserRoles(userObj);
             const roleList = (state.settings[cat] as any)?.[key]?.roles;
             const roleHasIt = !!(Array.isArray(roleList) && userRoles.some(rk => roleList.includes(rk)));
-            if (allow && !roleHasIt) userObj[fields.allow].push(key);
-            if (!allow && roleHasIt) userObj[fields.deny].push(key);
+            if (allow && !roleHasIt) {
+                userObj[fields.allow].push(key);
+                userObj.manualOverrideKeys.push(compositeKey);
+            }
+            if (!allow && roleHasIt) {
+                userObj[fields.deny].push(key);
+                userObj.manualOverrideKeys.push(compositeKey);
+            }
         };
 
         const syncLoggedInMirror = (u: any) => {
@@ -33237,6 +33295,7 @@ const handlePrintJudicialControlDetails = () => {
                         if (fields) {
                             if (Array.isArray(u[fields.allow])) u[fields.allow] = u[fields.allow].filter((k: string) => k !== it.key);
                             if (Array.isArray(u[fields.deny])) u[fields.deny] = u[fields.deny].filter((k: string) => k !== it.key);
+                            if (Array.isArray(u.manualOverrideKeys)) u.manualOverrideKeys = u.manualOverrideKeys.filter((k: string) => k !== `${it.cat}:${it.key}`);
                             const uRoles = getUserRoles(u);
                             const roleHasIt = uRoles.some(rk => entry.roles.includes(rk));
                             if (allow && !roleHasIt) {
@@ -33295,24 +33354,26 @@ const handlePrintJudicialControlDetails = () => {
             ? 'حالة الإجمالي لكل المستخدمين / تبديل'
             : (permTargetMode === 'role' ? 'حالة الدور / تبديل' : 'حالة المستخدم / تبديل');
 
+        const activeUserCustomCount = activeUser ? countUserCustomOverrides(activeUser) : 0;
         const activeUserCustomHtml = activeUser ? `
             ${!isTargetUserAdmin ? `
                 <div class="perm-bulk-actions">
                     <button type="button" id="btn-perm-target-grant-all" class="btn btn-sm" style="background:#16a34a;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">✅ منح الكل</button>
                     <button type="button" id="btn-perm-target-grant-new" class="btn btn-sm" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🆕 منح الجديد</button>
                     <button type="button" id="btn-perm-target-revoke-all" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🚫 إغلاق الكل</button>
-                    <button type="button" id="btn-perm-user-reset" class="btn btn-sm secondary" style="padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">${activeUser.isMeedcoSynced && Array.isArray(activeUser.meedcoPermissions) && activeUser.meedcoPermissions.length > 0 ? '🔄 استعادة صلاحيات المنظومة الأساسية' : '🔄 استعادة صلاحيات الأدوار'}</button>
+                    <button type="button" id="btn-perm-user-reset" class="btn btn-sm secondary" style="padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🔄 استعادة صلاحيات الدور الأساسية</button>
+                    ${activeUser.isMeedcoSynced && Array.isArray(activeUser.meedcoPermissions) && activeUser.meedcoPermissions.length > 0
+                        ? `<button type="button" id="btn-perm-user-reset-meedco" class="btn btn-sm" style="background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🌐 استعادة صلاحيات المنظومة الأساسية</button>`
+                        : ''}
                 </div>
             ` : ''}
             <div class="perm-user-roles-box">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                     <strong style="font-size:0.84rem; color:#1e293b;">🛡️ الأدوار المسندة للمستخدم (يمكن اختيار أكثر من دور):</strong>
-                    <span style="font-size:0.78rem; color:#64748b;">يرث المستخدم جميع صلاحيات الأدوار المحددة معاً فوراً</span>
-                    ${activeUser.isMeedcoSynced ? `
-                        <span style="margin-right:auto;font-size:0.78rem;font-weight:800;padding:3px 10px;border-radius:12px;${activeUser.customPermissionsLocked ? 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;' : 'background:#dcfce7;color:#166534;border:1px solid #86efac;'}">
-                            ${activeUser.customPermissionsLocked ? '🔒 صلاحيات مخصصة في تطبيقي (تُحفظ تلقائياً عند دخوله القادم)' : '⚡ يتزامن تلقائياً مع صلاحياته في المنظومة الأساسية'}
-                        </span>
-                    ` : ''}
+                    <span style="font-size:0.78rem; color:#64748b;">عند تغيير الدور يأخذ المستخدم الصلاحيات الأساسية المحددة للدور تلقائياً، ويمكنك تخصيص أي صلاحية له أدناه دون التأثير على باقي أصحاب نفس الدور</span>
+                    <span id="perm-user-override-summary-badge" style="margin-right:auto;font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;${activeUserCustomCount > 0 ? 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;' : 'background:#dcfce7;color:#166534;border:1px solid #86efac;'}">
+                        ${isTargetUserAdmin ? '👑 مدير نظام (كامل)' : (activeUserCustomCount > 0 ? `✨ لديه ${activeUserCustomCount} صلاحية مخصصة فردياً (لا تؤثر على باقي نفس الدور)` : '🛡️ يرث الصلاحيات الأساسية للدور بالكامل')}
+                    </span>
                 </div>
                 <div class="perm-user-roles-list" id="perm-user-roles-list">
                     ${roles.filter(r => r.key !== 'admin' || activeUser.username === 'admin' || hasUserRole(activeUser, 'admin')).map(r => {
@@ -33414,10 +33475,17 @@ const handlePrintJudicialControlDetails = () => {
                     : `
                         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; flex:1; min-width:260px;">
                             <label for="perm-user-select" style="font-weight:800; font-size:0.86rem; color:#1e293b; white-space:nowrap;">اختر المستخدم:</label>
-                            <select id="perm-user-select" class="form-control" style="max-width:380px; height:38px;">
-                                ${users.map(u => {
+                            <input type="text" id="perm-user-search" class="form-control" value="${permUserQuery.replace(/"/g, '&quot;')}" placeholder="🔍 اكتب أول حروف الاسم للاختيار السريع..." style="width:230px; height:38px; font-size:0.84rem;">
+                            <select id="perm-user-select" class="form-control" style="max-width:400px; height:38px;">
+                                ${users.filter(u => {
+                                    const q = permUserQuery.trim().toLowerCase();
+                                    if (!q || u.id === selectedPermUserId) return true;
+                                    return `${u.fullName || ''} ${u.username || ''} ${getUserRolesDisplay(u)}`.toLowerCase().includes(q);
+                                }).map(u => {
                                     const mTag = u.isMeedcoSynced ? ' 🌐' : '';
-                                    return `<option value="${u.id}" ${u.id === selectedPermUserId ? 'selected' : ''}>${u.fullName}${mTag} (@${u.username}) — ${getUserRolesDisplay(u)}</option>`;
+                                    const ovCnt = countUserCustomOverrides(u);
+                                    const cTag = ovCnt > 0 ? ` [✨ مخصص: ${ovCnt}]` : '';
+                                    return `<option value="${u.id}" ${u.id === selectedPermUserId ? 'selected' : ''}>${u.fullName}${mTag} (@${u.username}) — ${getUserRolesDisplay(u)}${cTag}</option>`;
                                 }).join('')}
                             </select>
                             ${isTargetUserAdmin ? '<span class="meedco-perm-badge-lock">👑 مدير النظام — صلاحيات كاملة دائماً</span>' : ''}
@@ -33451,6 +33519,9 @@ const handlePrintJudicialControlDetails = () => {
                 <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'dashboardPermissions' ? 'active' : ''}" data-filter="dashboardPermissions">📊 بطاقات الرئيسية فقط</button>
                 <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'buttonPermissions' ? 'active' : ''}" data-filter="buttonPermissions">🔘 الأزرار والأدوات فقط</button>
                 <button type="button" class="perm-filter-pill ${permRoleTypeFilter === 'reportPermissions' ? 'active' : ''}" data-filter="reportPermissions">📈 التقارير فقط</button>
+                ${(permTargetMode === 'user' || permTargetMode === 'meedco_users') && activeUser && !isTargetUserAdmin ? `
+                    <button type="button" id="btn-perm-custom-only-pill" class="perm-filter-pill ${permShowCustomOnly ? 'active' : ''}" style="border-color:#f59e0b;">✨ المخصص لهذا المستخدم فقط (${activeUserCustomCount})</button>
+                ` : ''}
             </div>
 
             <div class="perm-unified-header-row">
@@ -33589,10 +33660,26 @@ const handlePrintJudicialControlDetails = () => {
                     pill.className = `perm-status-pill ${st.checked ? 'perm-status-all' : (st.indeterminate ? 'perm-status-part' : 'perm-status-none')}`;
                 }
             });
+
+            if (activeUser && (permTargetMode === 'user' || permTargetMode === 'meedco_users')) {
+                const newCnt = countUserCustomOverrides(activeUser);
+                const ovBadge = document.getElementById('perm-user-override-summary-badge');
+                if (ovBadge && !isTargetUserAdmin) {
+                    ovBadge.style.cssText = `margin-right:auto;font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;${newCnt > 0 ? 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;' : 'background:#dcfce7;color:#166534;border:1px solid #86efac;'}`;
+                    ovBadge.textContent = newCnt > 0
+                        ? `✨ لديه ${newCnt} صلاحية مخصصة فردياً (لا تؤثر على باقي نفس الدور)`
+                        : '🛡️ يرث الصلاحيات الأساسية للدور بالكامل';
+                }
+                const customOnlyBtn = document.getElementById('btn-perm-custom-only-pill');
+                if (customOnlyBtn) {
+                    customOnlyBtn.textContent = `✨ المخصص لهذا المستخدم فقط (${newCnt})`;
+                }
+            }
         };
 
         const applySearchAndTypeFilter = () => {
             const q = permRoleUnifiedQuery.trim().toLowerCase();
+            const filterCustomOnly = Boolean(permShowCustomOnly && (permTargetMode === 'user' || permTargetMode === 'meedco_users') && activeUser && !isTargetUserAdmin);
             listEl?.querySelectorAll<HTMLDetailsElement>('.perm-section-card').forEach(det => {
                 let secVisible = 0;
                 det.querySelectorAll<HTMLDetailsElement>('.perm-subgroup-card').forEach(subDet => {
@@ -33600,17 +33687,26 @@ const handlePrintJudicialControlDetails = () => {
                     const typeMatchesSub = permRoleTypeFilter === 'all' || permRoleTypeFilter === subCat;
                     let subVisible = 0;
                     subDet.querySelectorAll<HTMLElement>('.perm-unified-row').forEach(row => {
-                        const match = typeMatchesSub && (!q || (row.dataset.search || '').includes(q));
+                        const cat = row.dataset.cat as PermissionCategory;
+                        const key = row.dataset.key || '';
+                        let customMatches = true;
+                        if (filterCustomOnly && activeUser) {
+                            const fields = USER_PERM_FIELDS[cat];
+                            const isAllow = Array.isArray(activeUser[fields.allow]) && activeUser[fields.allow].includes(key);
+                            const isDeny = Array.isArray(activeUser[fields.deny]) && activeUser[fields.deny].includes(key);
+                            customMatches = isAllow || isDeny;
+                        }
+                        const match = typeMatchesSub && customMatches && (!q || (row.dataset.search || '').includes(q));
                         row.style.display = match ? '' : 'none';
                         if (match) subVisible++;
                     });
                     subDet.style.display = subVisible > 0 ? '' : 'none';
-                    if (q && subVisible > 0) subDet.open = true;
+                    if ((q || filterCustomOnly) && subVisible > 0) subDet.open = true;
                     secVisible += subVisible;
                 });
                 det.style.display = secVisible > 0 ? '' : 'none';
-                if (q && secVisible > 0) det.open = true;
-                else if (!q) det.open = openRolePermSections.has(det.dataset.secId || '');
+                if ((q || filterCustomOnly) && secVisible > 0) det.open = true;
+                else if (!q && !filterCustomOnly) det.open = openRolePermSections.has(det.dataset.secId || '');
             });
             refreshUnifiedStatesInPlace();
         };
@@ -33623,6 +33719,7 @@ const handlePrintJudicialControlDetails = () => {
                 const mode = tab.dataset.mode as 'all_users' | 'role' | 'user' | 'meedco_users';
                 if (!mode || mode === permTargetMode) return;
                 permTargetMode = mode;
+                if (mode !== 'user' && mode !== 'meedco_users') permShowCustomOnly = false;
                 renderPermissionsSection();
             });
         });
@@ -33739,17 +33836,20 @@ const handlePrintJudicialControlDetails = () => {
                     return;
                 }
                 const prevRoles = getUserRoles(activeUser);
-                const addedRoles = checkedRoles.filter(rk => !prevRoles.includes(rk));
+                const rolesChanged = !areUserRolesEqual(prevRoles, checkedRoles);
                 activeUser.roles = checkedRoles;
                 activeUser.role = checkedRoles[0];
-                if (addedRoles.length > 0) clearDeniedForAddedRoles(activeUser, addedRoles);
+                if (rolesChanged) {
+                    // عند تغيير دور المستخدم يأخذ الصلاحيات الأساسية المحددة للدور الجديد بالكامل دون تراكم استثناءات سابقة
+                    clearUserCustomPermissions(activeUser);
+                }
                 if (activeUser.isMeedcoSynced) activeUser.customPermissionsLocked = true;
                 allChecks.forEach(el => el.closest('.perm-user-role-pill')?.classList.toggle('is-checked', el.checked));
                 syncLoggedInMirror(activeUser);
                 const targetLbl = document.getElementById('perm-active-target-label');
                 if (targetLbl) targetLbl.textContent = activeTargetSummary();
                 const selOpt = document.querySelector(`#perm-user-select option[value="${activeUser.id}"]`);
-                if (selOpt) selOpt.textContent = `${activeUser.fullName} (@${activeUser.username}) — ${getUserRolesDisplay(activeUser)}`;
+                if (selOpt) selOpt.textContent = `${activeUser.fullName}${activeUser.isMeedcoSynced ? ' 🌐' : ''} (@${activeUser.username}) — ${getUserRolesDisplay(activeUser)}`;
                 logActivity('تحديث أدوار مستخدم', `تحديث أدوار "${activeUser.fullName}" إلى (${getUserRolesDisplay(activeUser)}).`, '');
                 saveState();
                 if (activeUser.isMeedcoSynced) {
@@ -33758,18 +33858,51 @@ const handlePrintJudicialControlDetails = () => {
                 updateUI();
                 if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
                 refreshUnifiedStatesInPlace();
+                if (permShowCustomOnly) applySearchAndTypeFilter();
                 try { renderUserManagementSection(); } catch (_) {}
-                showToast(`تم تحديث أدوار "${activeUser.fullName}": ${getUserRolesDisplay(activeUser)}`);
+                showToast(rolesChanged
+                    ? `تم تغيير دور "${activeUser.fullName}" وتطبيق الصلاحيات الأساسية لدور (${getUserRolesDisplay(activeUser)}) بنجاح.`
+                    : `تم تحديث أدوار "${activeUser.fullName}": ${getUserRolesDisplay(activeUser)}`);
             });
         });
 
+        const permUserSearchEl = document.getElementById('perm-user-search') as HTMLInputElement | null;
         const userSel = document.getElementById('perm-user-select') as HTMLSelectElement | null;
+        permUserSearchEl?.addEventListener('input', () => {
+            permUserQuery = permUserSearchEl.value || '';
+            if (!userSel) return;
+            const q = permUserQuery.trim().toLowerCase();
+            const matchingUsers = users.filter(u => !q || `${u.fullName || ''} ${u.username || ''} ${getUserRolesDisplay(u)}`.toLowerCase().includes(q));
+            const listToShow = matchingUsers.length > 0 ? matchingUsers : users.filter(u => u.id === selectedPermUserId);
+            userSel.innerHTML = listToShow.map(u => {
+                const mTag = u.isMeedcoSynced ? ' 🌐' : '';
+                const ovCnt = countUserCustomOverrides(u);
+                const cTag = ovCnt > 0 ? ` [✨ مخصص: ${ovCnt}]` : '';
+                return `<option value="${u.id}" ${u.id === selectedPermUserId ? 'selected' : ''}>${u.fullName}${mTag} (@${u.username}) — ${getUserRolesDisplay(u)}${cTag}</option>`;
+            }).join('');
+            if (matchingUsers.length > 0 && !matchingUsers.some(u => u.id === selectedPermUserId)) {
+                selectedPermUserId = matchingUsers[0].id;
+                userSel.value = String(selectedPermUserId);
+                renderPermissionsSection();
+                const restoredSearch = document.getElementById('perm-user-search') as HTMLInputElement | null;
+                if (restoredSearch) {
+                    restoredSearch.focus();
+                    restoredSearch.setSelectionRange(restoredSearch.value.length, restoredSearch.value.length);
+                }
+            }
+        });
         if (userSel) {
             userSel.addEventListener('change', () => {
                 selectedPermUserId = Number(userSel.value);
                 renderPermissionsSection();
             });
         }
+
+        document.getElementById('btn-perm-custom-only-pill')?.addEventListener('click', (e) => {
+            permShowCustomOnly = !permShowCustomOnly;
+            (e.currentTarget as HTMLElement).classList.toggle('active', permShowCustomOnly);
+            applySearchAndTypeFilter();
+        });
 
         const searchEl = document.getElementById('perm-role-unified-search') as HTMLInputElement | null;
         if (searchEl) {
@@ -33905,12 +34038,25 @@ const handlePrintJudicialControlDetails = () => {
         });
         document.getElementById('btn-perm-user-reset')?.addEventListener('click', () => {
             if (!activeUser || isTargetUserAdmin) return;
-            Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
-                activeUser[allow] = [];
-                activeUser[deny] = [];
-            });
+            clearUserCustomPermissions(activeUser);
+            activeUser.customPermissionsLocked = Boolean(activeUser.isMeedcoSynced);
+            syncLoggedInMirror(activeUser);
+            saveState();
+            if (activeUser.isMeedcoSynced) {
+                void pushMeedcoAppUserOverridesToServer(activeUser, false);
+            }
+            updateUI();
+            if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            refreshUnifiedStatesInPlace();
+            if (permShowCustomOnly) applySearchAndTypeFilter();
+            try { renderUserManagementSection(); } catch (_) {}
+            showToast(`تمت استعادة الصلاحيات الأساسية للأدوار للمستخدم "${activeUser.fullName}" بنجاح.`);
+        });
+        document.getElementById('btn-perm-user-reset-meedco')?.addEventListener('click', () => {
+            if (!activeUser || isTargetUserAdmin || !activeUser.isMeedcoSynced) return;
+            clearUserCustomPermissions(activeUser);
             activeUser.customPermissionsLocked = false;
-            if (activeUser.isMeedcoSynced && Array.isArray(activeUser.meedcoPermissions) && activeUser.meedcoPermissions.length > 0) {
+            if (Array.isArray(activeUser.meedcoPermissions) && activeUser.meedcoPermissions.length > 0) {
                 applyMeedcoPermissionsToLocalUser(activeUser, {
                     meedcoRoles: activeUser.meedcoRoles || [],
                     meedcoPermissions: activeUser.meedcoPermissions || [],
@@ -33920,24 +34066,18 @@ const handlePrintJudicialControlDetails = () => {
             }
             syncLoggedInMirror(activeUser);
             saveState();
-            if (activeUser.isMeedcoSynced) {
-                void pushMeedcoAppUserOverridesToServer(activeUser, true);
-            }
+            void pushMeedcoAppUserOverridesToServer(activeUser, true);
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
             refreshUnifiedStatesInPlace();
-            showToast(activeUser.isMeedcoSynced && activeUser.meedcoPermissions?.length
-                ? `تمت استعادة صلاحيات المنظومة الأساسية للمستخدم "${activeUser.fullName}".`
-                : `تمت استعادة صلاحيات الدور الافتراضية للمستخدم "${activeUser.fullName}".`);
+            try { renderUserManagementSection(); } catch (_) {}
+            showToast(`تمت استعادة صلاحيات المنظومة الأساسية للمستخدم "${activeUser.fullName}".`);
         });
         document.getElementById('btn-perm-all-users-sync-roles')?.addEventListener('click', () => {
             if (!confirm('هل تريد مسح جميع الاستثناءات الفردية وتوحيد كل مستخدم حسب صلاحيات دوره؟')) return;
             users.forEach((u: any) => {
                 if (isSystemAdmin(u)) return;
-                Object.values(USER_PERM_FIELDS).forEach(({ allow, deny }) => {
-                    u[allow] = [];
-                    u[deny] = [];
-                });
+                clearUserCustomPermissions(u);
                 if (u.isMeedcoSynced) u.customPermissionsLocked = true;
                 syncLoggedInMirror(u);
             });
@@ -68036,13 +68176,18 @@ const setupOrgHierarchyEvents = () => {
 
 
 
+            const customOvCount = countUserCustomOverrides(user);
+            const customOvBadge = customOvCount > 0
+                ? `<div style="margin-top:4px;"><span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-size:0.72rem;padding:2px 7px;border-radius:10px;font-weight:700;">✨ ${customOvCount} صلاحية مخصصة</span></div>`
+                : '';
+
             row.innerHTML = ` 
 
             <td><b>${user.fullName}</b>${user.isMeedcoSynced ? ' <span class="badge" style="background:#dbeafe;color:#1d4ed8;font-size:0.72rem;padding:2px 7px;border-radius:10px;">🌐 المنظومة الأساسية</span>' : ''}</td>
 
             <td><code>@${user.username}</code></td>
 
-            <td>${getUserRoleBadgesHtml(user)}</td>
+            <td>${getUserRoleBadgesHtml(user)}${customOvBadge}</td>
 
             <td>${secBadge}</td>
 
@@ -68335,16 +68480,20 @@ const setupOrgHierarchyEvents = () => {
 
             // The main admin's role cannot be changed
 
+            let rolesChanged = false;
             if (user.username !== 'admin') {
 
                 const prevRolesList = getUserRoles(user);
-                const addedRoles = roles.filter(rk => !prevRolesList.includes(rk));
+                rolesChanged = !areUserRolesEqual(prevRolesList, roles);
                 user.role = role;
 
                 user.roles = roles;
 
-                if (addedRoles.length > 0) clearDeniedForAddedRoles(user, addedRoles);
-                (user as any).customPermissionsLocked = true;
+                if (rolesChanged) {
+                    // عند تغيير الدور يأخذ المستخدم الصلاحيات الأساسية المحددة لنفس الدور المحددة من قبل
+                    clearUserCustomPermissions(user);
+                    if (user.isMeedcoSynced) (user as any).customPermissionsLocked = true;
+                }
 
             } else {
 
@@ -68356,16 +68505,7 @@ const setupOrgHierarchyEvents = () => {
 
             }
 
-            if (loggedInUser && (loggedInUser.username === user.username || (loggedInUser as any).id === user.id)) {
-
-                loggedInUser.role = user.role;
-
-                loggedInUser.roles = getUserRoles(user);
-
-                try { sessionStorage.setItem('currentUser', JSON.stringify(loggedInUser)); } catch (_) {}
-                try { localStorage.setItem('currentUser', JSON.stringify(loggedInUser)); } catch (_) {}
-
-            }
+            syncCurrentLoggedInUserMirror(user);
 
             if (password) {
 
@@ -68402,7 +68542,9 @@ const setupOrgHierarchyEvents = () => {
 
             logActivity('تعديل مستخدم', `تعديل بيانات المستخدم "${originalUser.fullName}"`, changeSummary);
 
-            showToast('تم تحديث المستخدم بنجاح.');
+            showToast(rolesChanged
+                ? `تم تحديث المستخدم وتطبيق الصلاحيات الأساسية لدور (${getUserRolesDisplay(user)}) بنجاح.`
+                : 'تم تحديث المستخدم بنجاح.');
 
         } else { // Adding
 
@@ -68416,7 +68558,27 @@ const setupOrgHierarchyEvents = () => {
 
             }
 
-            state.users.push({ id, fullName, username, password, role, roles, sector, generalAdmin, subAdmin, branch });
+            state.users.push({
+                id,
+                fullName,
+                username,
+                password,
+                role,
+                roles,
+                sector,
+                generalAdmin,
+                subAdmin,
+                branch,
+                permissions: [],
+                deniedPermissions: [],
+                dashboardPermissions: [],
+                deniedDashboardPermissions: [],
+                buttonPermissions: [],
+                deniedButtonPermissions: [],
+                reportPermissions: [],
+                deniedReportPermissions: [],
+                manualOverrideKeys: []
+            });
 
             logActivity('إضافة مستخدم', `إضافة مستخدم جديد: "${fullName}".`, `اسم المستخدم: ${username}, الأدوار الوظيفية: ${roles.join(', ')}`);
 
@@ -68431,6 +68593,9 @@ const setupOrgHierarchyEvents = () => {
             void pushMeedcoAppUserOverridesToServer(state.users[userIndex]);
         }
 
+        updateUI();
+        if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+        try { (window as any).__renderPermissionsSectionSafe?.(); } catch (_) {}
         renderUserManagementSection();
 
         populateUserDropdown(); // Update login screen dropdown
@@ -68620,19 +68785,24 @@ const setupOrgHierarchyEvents = () => {
     const syncRolePermissionToUsers = (category: PermissionCategory, roleKey: string, permissionKey: string) => {
         const fields = USER_PERM_FIELDS[category];
         if (!fields) return;
+        const compositeKey = `${category}:${permissionKey}`;
         (state.users || []).forEach((u: any) => {
             if (isSystemAdmin(u) || !getUserRoles(u).includes(roleKey)) return;
+            // الحفاظ على الصلاحية المخصصة الفردية للمستخدم دون مسحها عند تعديل صلاحيات الدور العام
+            const hasExplicitManualOverride = Array.isArray(u.manualOverrideKeys) && u.manualOverrideKeys.includes(compositeKey);
+            const isLocalCustomOverride = !u.isMeedcoSynced && (
+                (Array.isArray(u[fields.allow]) && u[fields.allow].includes(permissionKey))
+                || (Array.isArray(u[fields.deny]) && u[fields.deny].includes(permissionKey))
+            );
+            if (hasExplicitManualOverride || isLocalCustomOverride) return;
+
             if (Array.isArray(u[fields.allow])) {
                 u[fields.allow] = u[fields.allow].filter((k: string) => k !== permissionKey);
             }
             if (Array.isArray(u[fields.deny])) {
                 u[fields.deny] = u[fields.deny].filter((k: string) => k !== permissionKey);
             }
-            const liu: any = loggedInUser;
-            if (liu && ((liu.id !== undefined && liu.id === u.id) || (liu.username && liu.username === u.username))) {
-                if (Array.isArray(liu[fields.allow])) liu[fields.allow] = liu[fields.allow].filter((k: string) => k !== permissionKey);
-                if (Array.isArray(liu[fields.deny])) liu[fields.deny] = liu[fields.deny].filter((k: string) => k !== permissionKey);
-            }
+            syncCurrentLoggedInUserMirror(u);
         });
     };
 
@@ -82037,7 +82207,8 @@ if (document.readyState === 'loading') {
             s.roleId === roleId || (Array.isArray(s.rolesIds) && s.rolesIds.includes(roleId))
         );
         for (const s of affected) {
-            await syncStaffMemberToAppUser(s, { mergeWithLocalPerms: true, lockCustomPerms: true });
+            if (Array.isArray(s.customPermissions)) continue;
+            await syncStaffMemberToAppUser(s, { mergeWithLocalPerms: false, lockCustomPerms: true });
         }
     };
 
@@ -84045,7 +84216,11 @@ if (document.readyState === 'loading') {
                 techMeedcoLivePerms.length > 0 && roleObjs.some(r => r.nameAr.includes('الشحن و التهيئة') || r.nameAr.includes('الشحن والتهيئة'))
             );
             noteBox.style.display = 'block';
-            if (isExactLiveRole) {
+            if (Array.isArray(staff.customPermissions)) {
+                noteBox.style.background = '#fef3c7';
+                noteBox.style.color = '#92400e';
+                noteBox.textContent = `✨ هذا الموظف يمتلك صلاحيات مخصصة فردياً (${staff.customPermissions.length} صلاحية) ولا تؤثر على باقي أصحاب نفس الدور.`;
+            } else if (isExactLiveRole) {
                 noteBox.style.background = '#dcfce7';
                 noteBox.style.color = '#166534';
                 noteBox.textContent = '✅ هذه الصلاحيات مستخرجة ومطابقة لبيانات الدور الحية من خادم المنظومة.';
@@ -84572,9 +84747,16 @@ if (document.readyState === 'loading') {
                     s.username = username;
                     s.nationalId = nationalId;
                     s.email = email;
+                    const prevStaffRoleId = s.roleId;
+                    const staffRoleChanged = prevStaffRoleId !== roleId;
                     s.phone = phone;
                     s.roleId = roleId;
-                    s.rolesIds = Array.from(new Set([...(s.rolesIds || []).filter(id => id !== s.roleId), roleId]));
+                    if (staffRoleChanged) {
+                        s.rolesIds = [roleId];
+                        s.customPermissions = undefined;
+                    } else if (!Array.isArray(s.rolesIds) || s.rolesIds.length === 0) {
+                        s.rolesIds = [roleId];
+                    }
                     s.rolesNames = s.rolesIds.map(id => meedcoRolesList.find(r => r.id === id)?.nameAr || '').filter(Boolean);
                     s.roleName = s.rolesNames.join('، ') || roleName;
                     s.sectorId = isCompany ? '' : sectorId;
@@ -84612,7 +84794,8 @@ if (document.readyState === 'loading') {
                     await syncStaffMemberToAppUser(s, {
                         newPassword: password || undefined,
                         remoteSyncedPassword: out.synced,
-                        mergeWithLocalPerms: true
+                        mergeWithLocalPerms: !staffRoleChanged,
+                        lockCustomPerms: true
                     });
                     if (out.unauthorized) showToast(out.errorMsg, 'warning');
                     else showToast(`تم تحديث بيانات الموظف بنجاح${remoteMsg}!`, 'success');
@@ -84897,8 +85080,8 @@ if (document.readyState === 'loading') {
             }
 
             staff.customPermissions = selected;
-            recordStaffAudit('تخصيص صلاحيات موظف', staff.nameAr, `تم حفظ ${selected.length} صلاحية للموظف ${staff.nameAr}${out.remoteMsg}`);
-            await syncStaffMemberToAppUser(staff, { mergeWithLocalPerms: true, lockCustomPerms: true });
+            recordStaffAudit('تخصيص صلاحيات موظف', staff.nameAr, `تم حفظ ${selected.length} صلاحية مخصصة للموظف ${staff.nameAr}${out.remoteMsg}`);
+            await syncStaffMemberToAppUser(staff, { mergeWithLocalPerms: false, lockCustomPerms: true });
 
             const m = document.getElementById('modal-tech-user-perms');
             if (m) m.style.display = 'none';
@@ -84954,7 +85137,7 @@ if (document.readyState === 'loading') {
             staff.hydrated = true;
 
             recordStaffAudit('تعيين أدوار وظيفية للموظف', staff.nameAr, `تم إسناد الأدوار [${staff.roleName}] للموظف ${staff.nameAr}${out.remoteMsg}`);
-            await syncStaffMemberToAppUser(staff, { mergeWithLocalPerms: true, lockCustomPerms: true });
+            await syncStaffMemberToAppUser(staff, { mergeWithLocalPerms: false, lockCustomPerms: true });
 
             const m = document.getElementById('modal-tech-assign-roles');
             if (m) m.style.display = 'none';
