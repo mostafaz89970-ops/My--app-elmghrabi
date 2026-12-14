@@ -2016,14 +2016,7 @@ const matchesTransformerScope = (item) => {
         return matchesCurrentScope(item);
     }
     const council = item.councilName || item.transformerLoadCouncil || '';
-    if (!matchesUserCouncilScope(council))
-        return false;
-    // إذا كان الموظف مخصصاً لمجلس قروي بعينه، لا نحجبه بسبب اختلاف مسمى الفرع/الإدارة العامة بين حسابه وبطاقة المحول، ونكتفي بمطابقة القطاع إن وجد
-    const uSec = ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.sector) || '').trim();
-    const iSec = (item.sector || '').trim();
-    if (uSec && uSec !== 'all' && iSec && iSec !== uSec)
-        return false;
-    return true;
+    return matchesUserCouncilScope(council);
 };
 const matchesTransformerLoadScope = (item) => {
     if (!item)
@@ -2033,13 +2026,7 @@ const matchesTransformerLoadScope = (item) => {
         return matchesCurrentScope(tr || item);
     }
     const council = (tr === null || tr === void 0 ? void 0 : tr.councilName) || item.transformerLoadCouncil || item.councilName || '';
-    if (!matchesUserCouncilScope(council))
-        return false;
-    const uSec = ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.sector) || '').trim();
-    const iSec = ((tr || item).sector || '').trim();
-    if (uSec && uSec !== 'all' && iSec && iSec !== uSec)
-        return false;
-    return true;
+    return matchesUserCouncilScope(council);
 };
 const getScopedCouncilsForBranch = (branchName, userObj) => {
     const base = (branchName && branchName !== 'all') ? getCouncilsForBranch(branchName) : getAllKnownCouncils('all');
@@ -19806,14 +19793,8 @@ const initTransformerListFilters = () => {
     // - If user is restricted to specific village councils, do NOT force-lock branch/genAdmin filters so mismatched branch names (e.g. بني مزار غرب vs هندسة كهرباء بني مزار) never hide their assigned council's transformers.
     if (!isSystemAdmin(loggedInUser)) {
         if (!canAccessAllCouncils()) {
-            if ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.sector) && loggedInUser.sector !== 'all' && sectors.includes(loggedInUser.sector)) {
-                sectorFilter.value = loggedInUser.sector;
-                sectorFilter.disabled = true;
-            }
-            else {
-                sectorFilter.value = '';
-                sectorFilter.disabled = false;
-            }
+            sectorFilter.value = '';
+            sectorFilter.disabled = true;
             genAdminFilter.value = '';
             genAdminFilter.disabled = true;
             branchFilter.value = '';
@@ -57206,9 +57187,24 @@ class CloudSyncManager {
                 (state.users || []).forEach((localU) => {
                     if (!(localU === null || localU === void 0 ? void 0 : localU.username) || state._deletedIds.users.includes(localU.username))
                         return;
-                    const isCurLoggedIn = typeof loggedInUser !== 'undefined' && loggedInUser && loggedInUser.username === localU.username;
-                    if (isCurLoggedIn || (localU.isMeedcoSynced && !mergedByUser.has(String(localU.username)))) {
-                        mergedByUser.set(String(localU.username), localU);
+                    const uKey = String(localU.username);
+                    const existingRemote = mergedByUser.get(uKey);
+                    if (!existingRemote) {
+                        if (localU.isMeedcoSynced)
+                            mergedByUser.set(uKey, localU);
+                    }
+                    else {
+                        // نحافظ دائماً على التعديلات القادمة من الأدمن (مثل allowedCouncils والصلاحيات) ونكمل فقط حقول الجلسة إن نقصت
+                        if (!Array.isArray(existingRemote.allowedCouncils) && Array.isArray(localU.allowedCouncils) && localU.allowedCouncils.length > 0) {
+                            existingRemote.allowedCouncils = [...localU.allowedCouncils];
+                        }
+                        if (localU.isMeedcoSynced && !existingRemote.isMeedcoSynced) {
+                            existingRemote.isMeedcoSynced = true;
+                            if (!Array.isArray(existingRemote.meedcoRoles) && Array.isArray(localU.meedcoRoles))
+                                existingRemote.meedcoRoles = localU.meedcoRoles;
+                            if (!Array.isArray(existingRemote.meedcoPermissions) && Array.isArray(localU.meedcoPermissions))
+                                existingRemote.meedcoPermissions = localU.meedcoPermissions;
+                        }
                     }
                 });
                 state.users = Array.from(mergedByUser.values());
@@ -57221,7 +57217,7 @@ class CloudSyncManager {
             await saveToIndexedDB('appState', state);
             // 6. التحقق من المستخدم الحالي وتحديث صلاحياته أو تسجيل خروجه فقط إذا تم إيقافه أو حذفه صراحةً
             if (typeof loggedInUser !== 'undefined' && loggedInUser) {
-                const found = (state.users || []).find((u) => u.username === loggedInUser.username);
+                const found = (state.users || []).find((u) => isSameAppUserRecord(loggedInUser, u));
                 if (!found) {
                     if (!loggedInUser.isMeedcoSynced) {
                         showToast('تم إلغاء/حذف هذا الحساب بواسطة المسؤول عن بُعد. جارٍ تسجيل الخروج...', 'warning');
@@ -57241,11 +57237,7 @@ class CloudSyncManager {
                         showMaintenanceModeAlert();
                         return;
                     }
-                    loggedInUser = found;
-                    try {
-                        sessionStorage.setItem('currentUser', JSON.stringify(loggedInUser));
-                    }
-                    catch (_) { }
+                    syncCurrentLoggedInUserMirror(found);
                 }
             }
             const loginScreen = document.getElementById('login-screen');
@@ -57282,6 +57274,19 @@ class CloudSyncManager {
             if (!activeSection)
                 return;
             const targetId = activeSection.id;
+            if (targetId === 'transformer-list') {
+                renderTransformerListSection();
+                return;
+            }
+            if (targetId === 'transformer-loads') {
+                populateTransformerLoadNameOptions();
+                renderTransformerLoadSection();
+                return;
+            }
+            if (targetId === 'transformer-load-records') {
+                renderTransformerLoadRecordsSection();
+                return;
+            }
             if (targetId === 'collection-zinat') {
                 renderZinatCollectionSection();
                 return;

@@ -3696,12 +3696,7 @@ const matchesTransformerScope = (item: any): boolean => {
         return matchesCurrentScope(item);
     }
     const council = item.councilName || item.transformerLoadCouncil || '';
-    if (!matchesUserCouncilScope(council)) return false;
-    // إذا كان الموظف مخصصاً لمجلس قروي بعينه، لا نحجبه بسبب اختلاف مسمى الفرع/الإدارة العامة بين حسابه وبطاقة المحول، ونكتفي بمطابقة القطاع إن وجد
-    const uSec = (loggedInUser?.sector || '').trim();
-    const iSec = (item.sector || '').trim();
-    if (uSec && uSec !== 'all' && iSec && iSec !== uSec) return false;
-    return true;
+    return matchesUserCouncilScope(council);
 };
 
 const matchesTransformerLoadScope = (item: any): boolean => {
@@ -3711,11 +3706,7 @@ const matchesTransformerLoadScope = (item: any): boolean => {
         return matchesCurrentScope(tr || item);
     }
     const council = tr?.councilName || item.transformerLoadCouncil || item.councilName || '';
-    if (!matchesUserCouncilScope(council)) return false;
-    const uSec = (loggedInUser?.sector || '').trim();
-    const iSec = ((tr || item).sector || '').trim();
-    if (uSec && uSec !== 'all' && iSec && iSec !== uSec) return false;
-    return true;
+    return matchesUserCouncilScope(council);
 };
 
 const getScopedCouncilsForBranch = (branchName?: string, userObj?: any): string[] => {
@@ -28531,13 +28522,8 @@ const handlePrintJudicialControlDetails = () => {
 
         if (!isSystemAdmin(loggedInUser)) {
             if (!canAccessAllCouncils()) {
-                if (loggedInUser?.sector && loggedInUser.sector !== 'all' && sectors.includes(loggedInUser.sector)) {
-                    sectorFilter.value = loggedInUser.sector;
-                    sectorFilter.disabled = true;
-                } else {
-                    sectorFilter.value = '';
-                    sectorFilter.disabled = false;
-                }
+                sectorFilter.value = '';
+                sectorFilter.disabled = true;
                 genAdminFilter.value = '';
                 genAdminFilter.disabled = true;
                 branchFilter.value = '';
@@ -81849,9 +81835,20 @@ const initMobileAdaptation = () => {
                     });
                     (state.users || []).forEach((localU: any) => {
                         if (!localU?.username || state._deletedIds.users.includes(localU.username)) return;
-                        const isCurLoggedIn = typeof loggedInUser !== 'undefined' && loggedInUser && loggedInUser.username === localU.username;
-                        if (isCurLoggedIn || (localU.isMeedcoSynced && !mergedByUser.has(String(localU.username)))) {
-                            mergedByUser.set(String(localU.username), localU);
+                        const uKey = String(localU.username);
+                        const existingRemote = mergedByUser.get(uKey);
+                        if (!existingRemote) {
+                            if (localU.isMeedcoSynced) mergedByUser.set(uKey, localU);
+                        } else {
+                            // نحافظ دائماً على التعديلات القادمة من الأدمن (مثل allowedCouncils والصلاحيات) ونكمل فقط حقول الجلسة إن نقصت
+                            if (!Array.isArray(existingRemote.allowedCouncils) && Array.isArray(localU.allowedCouncils) && localU.allowedCouncils.length > 0) {
+                                existingRemote.allowedCouncils = [...localU.allowedCouncils];
+                            }
+                            if (localU.isMeedcoSynced && !existingRemote.isMeedcoSynced) {
+                                existingRemote.isMeedcoSynced = true;
+                                if (!Array.isArray(existingRemote.meedcoRoles) && Array.isArray(localU.meedcoRoles)) existingRemote.meedcoRoles = localU.meedcoRoles;
+                                if (!Array.isArray(existingRemote.meedcoPermissions) && Array.isArray(localU.meedcoPermissions)) existingRemote.meedcoPermissions = localU.meedcoPermissions;
+                            }
                         }
                     });
                     state.users = Array.from(mergedByUser.values());
@@ -81878,7 +81875,7 @@ const initMobileAdaptation = () => {
 
                 if (typeof loggedInUser !== 'undefined' && loggedInUser) {
 
-                    const found = (state.users || []).find((u: any) => u.username === loggedInUser.username);
+                    const found = (state.users || []).find((u: any) => isSameAppUserRecord(loggedInUser, u));
 
                     if (!found) {
 
@@ -81912,9 +81909,7 @@ const initMobileAdaptation = () => {
 
                         }
 
-                        loggedInUser = found;
-
-                        try { sessionStorage.setItem('currentUser', JSON.stringify(loggedInUser)); } catch (_) {}
+                        syncCurrentLoggedInUserMirror(found);
                     }
 
                 }
@@ -81981,7 +81976,21 @@ const initMobileAdaptation = () => {
 
                 const targetId = activeSection.id;
 
+                if (targetId === 'transformer-list') {
+                    renderTransformerListSection();
+                    return;
+                }
 
+                if (targetId === 'transformer-loads') {
+                    populateTransformerLoadNameOptions();
+                    renderTransformerLoadSection();
+                    return;
+                }
+
+                if (targetId === 'transformer-load-records') {
+                    renderTransformerLoadRecordsSection();
+                    return;
+                }
 
                 if (targetId === 'collection-zinat') {
 
