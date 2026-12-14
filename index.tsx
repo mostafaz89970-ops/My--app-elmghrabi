@@ -664,7 +664,7 @@ const CHARGE_ROLE_GRANTS: RoleGrantSetMap = {
         'view_supply_portfolio',
         'view_reports_section', 'view_unified_meedco_reports',
         'ur_view_dashboard_page', 'ur_view_workspace_page', 'ur_view_search_bar', 'ur_view_stats_pills',
-        'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin'
+        'view_help_section', 'view_help_meter_pages', 'view_help_contact_admin', 'view_developer_info'
     ]),
     dashboardPermissions: new Set([
         'show_panel_subscribers', 'show_customer_management_card', 'show_subscriber_statement_card', 'show_account_statement_card',
@@ -708,7 +708,7 @@ const INIT_ROLE_GRANTS: RoleGrantSetMap = {
         'read_customer_card_page', 'view_meter_read_query', 'view_meter_movements',
         'view_control_cards_section', 'read_control_card', 'issue_control_card', 'control_card_details',
         'advanced_control_card', 'tech_collect_card', 'tech_collect_card_details',
-        'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin'
+        'view_help_section', 'view_help_meter_pages', 'view_help_contact_admin', 'view_developer_info'
     ]),
     dashboardPermissions: new Set([
         'show_panel_subscribers', 'show_customer_management_card', 'show_subscriber_statement_card', 'show_account_statement_card',
@@ -1334,11 +1334,11 @@ let state = {
             'view_technicians': { name: 'عرض وإدارة الفنيين والموظفين', roles: ['admin', 'supervisor'] },
 
             'view_help_section': { name: 'المساعدة: إظهار قسم "المساعدة" في القائمة الجانبية', roles: ['admin', 'supervisor', 'user'] },
-            'view_help_error_codes': { name: 'المساعدة: صفحة "اكواد الخطأ"', roles: ['admin', 'supervisor', 'user'] },
+            'view_help_error_codes': { name: 'المساعدة: صفحة "اكواد الخطأ"', roles: ['admin'] },
             'view_help_meter_pages': { name: 'المساعدة: صفحة "صفحات العدادات"', roles: ['admin', 'supervisor', 'user'] },
             'view_help_contact_admin': { name: 'المساعدة: صفحة "اتصل بمدير النظام"', roles: ['admin', 'supervisor', 'user'] },
 
-            'view_developer_info': { name: 'عرض صفحة المطور في القائمة الجانبية', roles: ['admin'] },
+            'view_developer_info': { name: 'عرض صفحة المطور في القائمة الجانبية', roles: ['admin', 'supervisor', 'reports', 'معاينات', 'charge', 'init', 'user'] },
 
             'view_excel_import': { name: 'استيراد ملفات اكسل', roles: ['admin', 'supervisor'] },
 
@@ -4854,6 +4854,36 @@ const loadState = async () => {
                     });
                 }
             }
+
+            if (!(mergedState.settings as any)._perm_help_error_codes_and_dev_v1) {
+                (mergedState.settings as any)._perm_help_error_codes_and_dev_v1 = true;
+                if (mergedState.settings.permissions['view_help_error_codes']) {
+                    mergedState.settings.permissions['view_help_error_codes'].roles = ['admin'];
+                }
+                if (mergedState.settings.permissions['view_developer_info']) {
+                    const allRoleKeys = Array.isArray(mergedState.settings.roles)
+                        ? mergedState.settings.roles.map((r: any) => r?.key).filter(Boolean)
+                        : ['admin', 'supervisor', 'reports', 'معاينات', 'charge', 'init', 'user'];
+                    mergedState.settings.permissions['view_developer_info'].roles = Array.from(new Set(['admin', ...allRoleKeys]));
+                }
+                if (Array.isArray(mergedState.users)) {
+                    mergedState.users.forEach((u: any) => {
+                        if (!u || u.username === 'admin' || u.role === 'admin' || (Array.isArray(u.roles) && u.roles.includes('admin'))) return;
+                        const manualSet = new Set<string>(Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : []);
+                        if (Array.isArray(u.permissions) && !manualSet.has('permissions:view_help_error_codes')) {
+                            u.permissions = u.permissions.filter((k: string) => k !== 'view_help_error_codes');
+                        }
+                        if (!manualSet.has('permissions:view_developer_info')) {
+                            if (Array.isArray(u.deniedPermissions)) {
+                                u.deniedPermissions = u.deniedPermissions.filter((k: string) => k !== 'view_developer_info');
+                            }
+                            if (u.isMeedcoSynced && Array.isArray(u.permissions) && !u.permissions.includes('view_developer_info')) {
+                                u.permissions.push('view_developer_info');
+                            }
+                        }
+                    });
+                }
+            }
         }
 
 
@@ -7340,7 +7370,7 @@ const applyMeedcoPermissionsToLocalUser = (
     const hasAny = (list: string[]) => list.some(item => hasPrefix(item));
 
     const allow = {
-        permissions: new Set<string>(['view_dashboard', 'view_help_section', 'view_help_error_codes', 'view_help_meter_pages', 'view_help_contact_admin']),
+        permissions: new Set<string>(['view_dashboard', 'view_help_section', 'view_help_meter_pages', 'view_help_contact_admin', 'view_developer_info']),
         dashboardPermissions: new Set<string>(),
         buttonPermissions: new Set<string>(),
         reportPermissions: new Set<string>()
