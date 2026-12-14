@@ -1265,6 +1265,8 @@ let state = {
 
             'view_all_councils_transformers': { name: 'الاطلاع على محولات جميع المجالس القروية (بدون قيد مجلس)', roles: ['admin'] },
 
+            'view_all_councils_meters': { name: 'الاطلاع على بيانات جميع المجالس القروية (المشتركين والعدادات والإصلاحات - بدون قيد مجلس)', roles: ['admin'] },
+
             'view_accounting_system': { name: 'عرض نظام المحاسبة', roles: ['admin', 'supervisor'] },
 
             'accounting_save_registration': { name: 'تسجيل معاملة بنظام المحاسبة', roles: ['admin', 'supervisor'] },
@@ -3723,9 +3725,92 @@ const getScopedCouncilsForBranch = (branchName?: string, userObj?: any): string[
     return allowed;
 };
 
+const getScopedMeterCouncilsForBranch = (branchName?: string, userObj?: any): string[] => {
+    const base = (branchName && branchName !== 'all') ? getCouncilsForBranch(branchName) : getAllKnownCouncils('all');
+    if (canAccessAllMeterCouncils(userObj)) return base;
+    const allowed = getUserAllowedCouncils(userObj);
+    if (allowed.length === 0) return [];
+    const allowedKeys = new Set(allowed.map(normalizeCouncilKey));
+    const allKnown = getAllKnownCouncils('all');
+    const canonicalFromAll = allKnown.filter(c => allowedKeys.has(normalizeCouncilKey(c)));
+    const filtered = base.filter(c => allowedKeys.has(normalizeCouncilKey(c)));
+    if (filtered.length > 0) return filtered;
+    if (canonicalFromAll.length > 0) return canonicalFromAll;
+    return allowed;
+};
+
+const canAccessAllMeterCouncils = (userObj?: any): boolean => {
+    const target = userObj || (typeof getLiveCurrentUserRecord === 'function' ? getLiveCurrentUserRecord() : null) || loggedInUser;
+    if (!target) return false;
+    if (isSystemAdmin(target)) return true;
+    if (typeof resolveUserPermissionFor === 'function' && resolveUserPermissionFor(target, 'permissions', 'view_all_councils_meters', false)) {
+        return true;
+    }
+    const allowed = getUserAllowedCouncils(target);
+    return allowed.some(c => c === 'all' || normalizeCouncilKey(c) === 'all');
+};
+
+const matchesUserMeterCouncilScope = (councilName: any, userObj?: any): boolean => {
+    if (canAccessAllMeterCouncils(userObj)) return true;
+    const allowed = getUserAllowedCouncils(userObj);
+    if (allowed.length === 0) return false;
+    const targetKey = normalizeCouncilKey(councilName);
+    if (!targetKey) return false;
+    return allowed.some(c => normalizeCouncilKey(c) === targetKey);
+};
+
+const resolveMeterCouncil = (meter: any): string => {
+    if (!meter) return '';
+    const explicit = String(meter.councilName || meter['meter-councilName'] || '').trim();
+    if (explicit) return explicit;
+
+    const addrRaw = String(meter.address || meter.assignedArea || '').trim();
+    if (!addrRaw) return '';
+    const addrKey = normalizeCouncilKey(addrRaw);
+    if (!addrKey) return '';
+
+    const knownCouncils = getAllKnownCouncils('all');
+    for (const c of knownCouncils) {
+        const ck = normalizeCouncilKey(c);
+        const shortCk = ck.replace(/^مجلس قروي\s+/, '').trim();
+        if (addrKey === ck || (shortCk && (addrKey === shortCk || addrKey.includes(shortCk)))) {
+            return c;
+        }
+    }
+
+    // استنتاج المجلس القروي من عناوين المحولات المسجلة في المنظومة
+    const transformers = Array.isArray(state.transformers) ? state.transformers : [];
+    for (const tr of transformers) {
+        const trCouncil = String(tr?.councilName || '').trim();
+        const trAddrKey = normalizeCouncilKey(tr?.transformerAddress || '');
+        if (!trCouncil || !trAddrKey) continue;
+        if (addrKey === trAddrKey || addrKey.includes(trAddrKey) || trAddrKey.includes(addrKey)) {
+            return trCouncil;
+        }
+    }
+
+    // دعم القرى والعزب التابعة لمجلس قروي بني صامت في البيانات التاريخية
+    const baniSametVillages = ['الشيخ فضل', 'م الشيخ فضل', 'بني صامت', 'بن صامت', 'اولاد حمدان', 'السلام', 'قريه السلام', 'ع الخور', 'الخور'];
+    if (baniSametVillages.some(v => addrKey === v || addrKey.includes(v))) {
+        return 'مجلس قروي بني صامت';
+    }
+
+    return '';
+};
+
+const matchesMeterScope = (meter: any): boolean => {
+    if (!meter) return false;
+    if (canAccessAllMeterCouncils()) {
+        return matchesCurrentScope(meter);
+    }
+    return matchesUserMeterCouncilScope(resolveMeterCouncil(meter));
+};
+
 const formatUserCouncilsBadgeHtml = (userObj: any): string => {
     if (!userObj) return '';
-    if (isSystemAdmin(userObj) || resolveUserPermissionFor(userObj, 'permissions', 'view_all_councils_transformers', false)) {
+    const hasAllTrans = isSystemAdmin(userObj) || resolveUserPermissionFor(userObj, 'permissions', 'view_all_councils_transformers', false);
+    const hasAllMeters = isSystemAdmin(userObj) || resolveUserPermissionFor(userObj, 'permissions', 'view_all_councils_meters', false);
+    if (isSystemAdmin(userObj) || (hasAllTrans && hasAllMeters)) {
         return '<span class="badge" style="background:#dcfce7; color:#166534; border:1px solid #86efac; font-weight:700;">🌐 جميع المجالس (بصلاحية)</span>';
     }
     const allowed = getUserAllowedCouncils(userObj);
@@ -3733,7 +3818,11 @@ const formatUserCouncilsBadgeHtml = (userObj: any): string => {
         return '<span class="badge" style="background:#e0e7ff; color:#3730a3; border:1px solid #a5b4fc; font-weight:700;">🌐 جميع المجالس القروية</span>';
     }
     if (allowed.length === 0) {
-        return '<span class="badge" style="background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5; font-weight:700;">🔒 غير معين (بدون محولات)</span>';
+        if (hasAllTrans || hasAllMeters) {
+            const scopeLbl = hasAllTrans ? 'محولات فقط' : 'مشتركين/عدادات فقط';
+            return `<span class="badge" style="background:#fef9c3; color:#854d0e; border:1px solid #fde047; font-weight:700;">🌐 كل المجالس (${scopeLbl})</span>`;
+        }
+        return '<span class="badge" style="background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5; font-weight:700;">🔒 غير معين (بدون مجالس)</span>';
     }
     return `<div style="display:flex;flex-wrap:wrap;gap:4px;">${allowed.map(c =>
         `<span class="badge" style="background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd; font-weight:700; font-size:0.78rem;">🏘️ ${c}</span>`
@@ -4337,7 +4426,15 @@ const excelHeaderMap: { [key: string]: keyof DataItem } = {
 
     'اسم المشترك الجديد': 'newSubscriberName',
 
-    'تاريخ التعاقد': 'contractDate'
+    'تاريخ التعاقد': 'contractDate',
+
+    'المجلس القروي': 'councilName',
+
+    'مجلس قروي': 'councilName',
+
+    'اسم المجلس': 'councilName',
+
+    'المجلس': 'councilName'
 
 };
 
@@ -8579,7 +8676,7 @@ const renderDashboard = () => {
 
 
 
-    const scopedMeters = (state.meters || []).filter(matchesCurrentScope);
+    const scopedMeters = (state.meters || []).filter(matchesMeterScope);
 
     const scopedLostMemos = (state.lostMeterMemos || []).filter(matchesCurrentScope);
 
@@ -9500,6 +9597,16 @@ const columnConfigs: { [key: string]: ColumnDefinition[] } = {
 
         },
 
+        {
+
+            key: 'councilName',
+
+            header: 'المجلس القروي',
+
+            render: (item: DataItem) => resolveMeterCouncil(item) || '—'
+
+        },
+
         { key: 'meterChassisNumber', header: 'شاسية العداد' },
 
         { key: 'meterType', header: 'نوع العداد' },
@@ -9548,6 +9655,8 @@ const columnConfigs: { [key: string]: ColumnDefinition[] } = {
 
         ...installationColumns,
 
+        { key: 'councilName', header: 'المجلس القروي', render: (item: DataItem) => resolveMeterCouncil(item) || '—' },
+
         actionsColumn
 
     ],
@@ -9579,6 +9688,8 @@ const columnConfigs: { [key: string]: ColumnDefinition[] } = {
         conditionalCardStatusColumn,
 
         ...removalColumns,
+
+        { key: 'councilName', header: 'المجلس القروي', render: (item: DataItem) => resolveMeterCouncil(item) || '—' },
 
         faultyMetersActionsColumn
 
@@ -9618,6 +9729,8 @@ const columnConfigs: { [key: string]: ColumnDefinition[] } = {
 
         { key: 'installationDate', header: 'تاريخ التركيب' },
 
+        { key: 'councilName', header: 'المجلس القروي', render: (item: DataItem) => resolveMeterCouncil(item) || '—' },
+
         actionsColumn
 
     ],
@@ -9656,6 +9769,8 @@ const columnConfigs: { [key: string]: ColumnDefinition[] } = {
 
         ...installationColumns,
 
+        { key: 'councilName', header: 'المجلس القروي', render: (item: DataItem) => resolveMeterCouncil(item) || '—' },
+
         actionsColumn
 
     ],
@@ -9687,6 +9802,8 @@ const columnConfigs: { [key: string]: ColumnDefinition[] } = {
         conditionalCardStatusColumn,
 
         ...demolitionColumns,
+
+        { key: 'councilName', header: 'المجلس القروي', render: (item: DataItem) => resolveMeterCouncil(item) || '—' },
 
         actionsColumn
 
@@ -9778,14 +9895,21 @@ const renderMeterManagementSection = (filter?: string) => {
 
     tableBody.innerHTML = '';
 
-    let metersToRender = state.meters;
+    let metersToRender = (state.meters || []).filter(matchesMeterScope);
 
     if (filter) {
 
         const filters = filter.split(',');
 
-        metersToRender = state.meters.filter(m => filters.includes(m.subscriberType));
+        metersToRender = metersToRender.filter(m => filters.includes(m.subscriberType));
 
+    }
+
+    if (metersToRender.length === 0) {
+        const noCouncilMsg = !canAccessAllMeterCouncils() && getUserAllowedCouncils().length === 0
+            ? 'لم يتم تعيين أي مجلس قروي لهذا الحساب. يرجى مراجعة مدير النظام لتعيين المجلس القروي أو منح صلاحية الاطلاع على جميع المجالس.'
+            : 'لا توجد بيانات عدادات مطابقة لصلاحيتك الحالية.';
+        tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 20px; color: #64748b;">${noCouncilMsg}</td></tr>`;
     }
 
     metersToRender.forEach(meter => {
@@ -9805,6 +9929,8 @@ const renderMeterManagementSection = (filter?: string) => {
             <td>${meter.meterType || ''}</td>
 
             <td>${meter.address || ''}</td>
+
+            <td>${resolveMeterCouncil(meter) || '—'}</td>
 
             <td>${meter.locationDescription || ''}</td>
 
@@ -9840,6 +9966,8 @@ const renderMeterManagementSection = (filter?: string) => {
 
             <th>العنوان</th>
 
+            <th>المجلس القروي</th>
+
             <th>وصف المكان</th>
 
             <th>إجراءات</th>
@@ -9874,13 +10002,11 @@ const renderFilteredMeterTable = (tableElementId: string, filters: string[], col
 
 
 
-    // Filter data with Branch & Sector Scope Isolation
+    // Filter data with Branch, Sector & Village Council Scope Isolation
 
-    const filteredMeters = dataOverride || state.meters.filter(meter =>
-
-        filters.includes(meter.subscriberType) && matchesCurrentScope(meter)
-
-    );
+    const filteredMeters = dataOverride
+        ? dataOverride.filter(matchesMeterScope)
+        : (state.meters || []).filter(meter => filters.includes(meter.subscriberType) && matchesMeterScope(meter));
 
 
 
@@ -9890,7 +10016,11 @@ const renderFilteredMeterTable = (tableElementId: string, filters: string[], col
 
     if (filteredMeters.length === 0) {
 
-        tbody.innerHTML = `<tr><td colspan="${columns.length}" style="text-align: center;">لا توجد بيانات لعرضها.</td></tr>`;
+        const noCouncilMsg = !canAccessAllMeterCouncils() && getUserAllowedCouncils().length === 0
+            ? 'لم يتم تعيين أي مجلس قروي لهذا الحساب. يرجى مراجعة مدير النظام لتعيين المجلس القروي أو منح صلاحية الاطلاع على جميع المجالس.'
+            : 'لا توجد بيانات لعرضها.';
+
+        tbody.innerHTML = `<tr><td colspan="${columns.length}" style="text-align: center; padding: 20px; color: #64748b;">${noCouncilMsg}</td></tr>`;
 
         return;
 
@@ -10083,7 +10213,7 @@ const getMeterSearchMatches = (rawQuery: string): DataItem[] => {
 
     const allMeters = Array.isArray(state.meters) ? state.meters : [];
     return [...allMeters].reverse().filter(m => {
-        if (!m) return false;
+        if (!m || !matchesMeterScope(m)) return false;
 
         // 1. مطابقة الاسم والاسم الكودي
         const nameMatch = searchAllTerms(m.subscriberName, q) ||
@@ -10123,6 +10253,7 @@ const BASIC_METER_FORM_FIELD_IDS = [
     'sector',
     'generalAdmin',
     'subAdmin',
+    'meter-councilName',
     'meterChassisNumber',
     'panelNumber',
     'accountRefF',
@@ -10244,11 +10375,12 @@ const populateMeterFormForSearch = (data: DataItem) => {
     const idInput = document.getElementById('meter-id') as HTMLInputElement;
     if (idInput) idInput.value = String(data.id);
 
-    // ضبط حقول الإدارات لبيانات المشترك
+    // ضبط حقول الإدارات والمجلس القروي لبيانات المشترك
     setupDepartmentFormFields('', {
         sector: data.sector,
         generalAdmin: data.generalAdmin,
-        subAdmin: data.subAdmin || data.branch || data.branchName
+        subAdmin: data.subAdmin || data.branch || data.branchName,
+        councilName: resolveMeterCouncil(data)
     });
 
     // تجميد الحقول الأساسية لمنع العبث بالبيانات مع إبقاء نوع المشترك متاحاً
@@ -10529,6 +10661,8 @@ const handleAllSubscribersSearch = () => {
 
     const filterStatus = (document.getElementById('search-all-status') as HTMLSelectElement)?.value;
 
+    const filterCouncil = (document.getElementById('search-all-council') as HTMLSelectElement)?.value;
+
 
 
     // Read multiselects for Address and Activity
@@ -10561,9 +10695,13 @@ const handleAllSubscribersSearch = () => {
 
     const filteredResults = state.meters.filter(m => {
 
-        // First check if it belongs in this view
+        // First check if it belongs in this view and user's Village Council scope
+
+        if (!matchesMeterScope(m)) return false;
 
         if (!allowedStatuses.includes(m.subscriberType)) return false;
+
+        if (filterCouncil && normalizeCouncilKey(resolveMeterCouncil(m)) !== normalizeCouncilKey(filterCouncil)) return false;
 
 
 
@@ -10637,7 +10775,7 @@ const handleAllSubscribersSearch = () => {
 
 const handleResetAllSubscribersSearch = () => {
 
-    const ids = ['search-all-name', 'search-all-code', 'search-all-chassis', 'search-all-panel', 'search-all-status', 'search-all-refF', 'search-all-refH', 'search-all-refY', 'search-all-refM'];
+    const ids = ['search-all-name', 'search-all-code', 'search-all-chassis', 'search-all-panel', 'search-all-council', 'search-all-status', 'search-all-refF', 'search-all-refH', 'search-all-refY', 'search-all-refM'];
 
     ids.forEach(id => {
 
@@ -10761,13 +10899,15 @@ const ensureMeterSupplyCompanyField = (prefix: string) => {
 
 
 
-const setupDepartmentFormFields = (prefix: string = '', initialValues?: { sector?: string; generalAdmin?: string; subAdmin?: string }) => {
+const setupDepartmentFormFields = (prefix: string = '', initialValues?: { sector?: string; generalAdmin?: string; subAdmin?: string; councilName?: string }) => {
 
     const sectorSel = document.getElementById(`${prefix}sector`) as HTMLSelectElement | null;
 
     const genSel = document.getElementById(`${prefix}generalAdmin`) as HTMLSelectElement | null;
 
     const subSel = document.getElementById(`${prefix}subAdmin`) as HTMLSelectElement | null;
+
+    const councilSel = document.getElementById(prefix ? `${prefix}councilName` : 'meter-councilName') as HTMLSelectElement | null;
 
 
 
@@ -10783,9 +10923,27 @@ const setupDepartmentFormFields = (prefix: string = '', initialValues?: { sector
 
     const initSub = initialValues?.subAdmin || userScope.subAdmin;
 
+    const initCouncil = initialValues?.councilName || '';
+
+    const updateCouncilsList = (branchVal?: string, preferredCouncil?: string) => {
+        if (!councilSel) return;
+        const councils = getScopedMeterCouncilsForBranch(branchVal || subSel.value || 'all');
+        populateSelect(councilSel, councils, 'اختر المجلس القروي...');
+        if (preferredCouncil) {
+            const match = councils.find(c => normalizeCouncilKey(c) === normalizeCouncilKey(preferredCouncil));
+            if (match) {
+                councilSel.value = match;
+            } else {
+                councilSel.value = '';
+            }
+        } else if (!canAccessAllMeterCouncils() && councils.length === 1) {
+            councilSel.value = councils[0];
+        }
+    };
 
 
-    const updateSubAdmins = (selectedSub?: string) => {
+
+    const updateSubAdmins = (selectedSub?: string, preferredCouncil?: string) => {
 
         const sec = sectorSel.value;
 
@@ -10805,11 +10963,13 @@ const setupDepartmentFormFields = (prefix: string = '', initialValues?: { sector
 
         }
 
+        updateCouncilsList(subSel.value, preferredCouncil);
+
     };
 
 
 
-    const updateGenAdmins = (selectedGA?: string, selectedSub?: string) => {
+    const updateGenAdmins = (selectedGA?: string, selectedSub?: string, preferredCouncil?: string) => {
 
         const sec = sectorSel.value;
 
@@ -10827,7 +10987,7 @@ const setupDepartmentFormFields = (prefix: string = '', initialValues?: { sector
 
         }
 
-        updateSubAdmins(selectedSub);
+        updateSubAdmins(selectedSub, preferredCouncil);
 
     };
 
@@ -10873,6 +11033,8 @@ const setupDepartmentFormFields = (prefix: string = '', initialValues?: { sector
 
             if (subs.length > 0) subSel.value = subs[0];
 
+            updateCouncilsList(subSel.value);
+
         });
 
     }
@@ -10895,13 +11057,25 @@ const setupDepartmentFormFields = (prefix: string = '', initialValues?: { sector
 
             if (subs.length > 0) subSel.value = subs[0];
 
+            updateCouncilsList(subSel.value);
+
+        });
+
+    }
+
+    if (councilSel && !subSel.dataset.hasCouncilListener) {
+
+        subSel.dataset.hasCouncilListener = 'true';
+
+        subSel.addEventListener('change', () => {
+            updateCouncilsList(subSel.value);
         });
 
     }
 
 
 
-    updateGenAdmins(initGA, initSub);
+    updateGenAdmins(initGA, initSub, initCouncil);
 
 };
 
@@ -11384,6 +11558,30 @@ const handleMeterFormSubmit = async (event: Event) => {
 
     }
 
+    const chosenMeterCouncil = String((form.querySelector('#meter-councilName') as HTMLSelectElement | null)?.value || formData['meter-councilName'] || formData.councilName || '').trim();
+    if (chosenMeterCouncil) {
+        formData.councilName = chosenMeterCouncil;
+    } else {
+        const inferredCouncil = resolveMeterCouncil(formData);
+        if (inferredCouncil) formData.councilName = inferredCouncil;
+    }
+    delete formData['meter-councilName'];
+
+    if (!canAccessAllMeterCouncils()) {
+        const effectiveCouncil = resolveMeterCouncil(formData);
+        if (!effectiveCouncil || !matchesUserMeterCouncilScope(effectiveCouncil)) {
+            showToast('يرجى اختيار المجلس القروي المصرح به لك لتسجيل أو تعديل العداد.', 'error');
+            return;
+        }
+        if (existingId) {
+            const existingTarget = state.meters.find(m => m.id === existingId);
+            if (existingTarget && !matchesMeterScope(existingTarget)) {
+                showToast('ليس لديك صلاحية تعديل سجلات عدادات هذا المجلس القروي.', 'error');
+                return;
+            }
+        }
+    }
+
 
 
     stampItemWithScope(formData);
@@ -11445,6 +11643,8 @@ const handleMeterFormSubmit = async (event: Event) => {
             branch: formData.branch || formData.subAdmin,
 
             branchName: formData.branchName || formData.subAdmin,
+
+            councilName: formData.councilName || '',
 
             // Also copy individual ref parts for consistency
 
@@ -32570,6 +32770,14 @@ const handlePrintJudicialControlDetails = () => {
 
         if (!meter) return;
 
+        if (!matchesMeterScope(meter)) {
+
+            showToast('ليس لديك صلاحية تسجيل إصلاح لعداد خارج نطاق مجالسِك القروية.', 'error');
+
+            return;
+
+        }
+
 
 
         showConfirmationDialog('تأكيد إلغاء التسليم', `هل تريد بالتأكيد إلغاء تسليم العداد (شاسية: ${meter.meterChassisNumber || '-'}) لوحدة الرفع وإعادته للحالة السابقة؟`, async () => {
@@ -32619,6 +32827,14 @@ const handlePrintJudicialControlDetails = () => {
         if (!meter) {
 
             console.error("Meter not found");
+
+            return;
+
+        }
+
+        if (!matchesMeterScope(meter)) {
+
+            showToast('ليس لديك صلاحية الاطلاع أو تعديل سجلات هذا المجلس القروي.', 'error');
 
             return;
 
@@ -32744,7 +32960,9 @@ const handlePrintJudicialControlDetails = () => {
 
             generalAdmin: meter.generalAdmin,
 
-            subAdmin: meter.subAdmin || meter.branch || meter.branchName
+            subAdmin: meter.subAdmin || meter.branch || meter.branchName,
+
+            councilName: resolveMeterCouncil(meter)
 
         });
 
@@ -33010,6 +33228,14 @@ const handlePrintJudicialControlDetails = () => {
 
         if (meterIndex === -1) return;
 
+        if (!matchesMeterScope(state.meters[meterIndex])) {
+
+            showToast('ليس لديك صلاحية تعديل سجلات هذا المجلس القروي.', 'error');
+
+            return;
+
+        }
+
 
 
         const updatedData: { [key: string]: any } = {};
@@ -33150,6 +33376,14 @@ const handlePrintJudicialControlDetails = () => {
 
             updatedData.branchName = updatedData.subAdmin;
 
+        }
+
+        if (!canAccessAllMeterCouncils()) {
+            const nextCouncil = resolveMeterCouncil({ ...state.meters[meterIndex], ...updatedData });
+            if (!nextCouncil || !matchesUserMeterCouncilScope(nextCouncil)) {
+                showToast('ليس لديك صلاحية حفظ بيانات مشترك خارج نطاق المجالس القروية المصرح بها لك.', 'error');
+                return;
+            }
         }
 
 
@@ -33332,7 +33566,7 @@ const handlePrintJudicialControlDetails = () => {
                 'view_meter_management_section', 'view_meters', 'add_meter', 'manage_meters',
                 'delete_meters', 'view_repaired_meters', 'manage_meter_companies',
                 'manage_meter_types_admin', 'manage_meter_prices', 'manage_meter_check_status',
-                'view_meter_logs', 'manage_meter_error_codes'
+                'view_meter_logs', 'manage_meter_error_codes', 'view_all_councils_meters'
             ],
             dashboardPermissions: ['show_panel_meters', 'show_meter_management_card', 'show_meter_registration_card', 'show_repairs_card'],
             buttonPermissions: ['meter_add_record_btn', 'meter_search_btn', 'meter_unlock_fields_btn', 'meter_clear_btn'],
@@ -33998,7 +34232,8 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'buttonPermissions', key: 'rec_download_tpl_btn' },
         { cat: 'buttonPermissions', key: 'rec_submit_btn' },
         { cat: 'buttonPermissions', key: 'rec_clear_btn' },
-        { cat: 'permissions', key: 'view_all_councils_transformers' }
+        { cat: 'permissions', key: 'view_all_councils_transformers' },
+        { cat: 'permissions', key: 'view_all_councils_meters' }
     ];
 
     const renderPermissionsSection = () => {
@@ -34240,19 +34475,21 @@ const handlePrintJudicialControlDetails = () => {
                 const activeBranch = (activeUser.subAdmin && activeUser.subAdmin !== 'all') ? activeUser.subAdmin : ((activeUser.branch && activeUser.branch !== 'all') ? activeUser.branch : 'all');
                 const activeAllowed = getUserAllowedCouncils(activeUser);
                 const knownCouncils = Array.from(new Set([...getAllKnownCouncils(activeBranch), ...activeAllowed.filter(c => c && c !== 'all')]));
-                const hasAllPerm = isTargetUserAdmin || resolveUserPermissionFor(activeUser, 'permissions', 'view_all_councils_transformers', false);
+                const hasAllTransPerm = isTargetUserAdmin || resolveUserPermissionFor(activeUser, 'permissions', 'view_all_councils_transformers', false);
+                const hasAllMetersPerm = isTargetUserAdmin || resolveUserPermissionFor(activeUser, 'permissions', 'view_all_councils_meters', false);
+                const hasAllPerm = hasAllTransPerm && hasAllMetersPerm;
                 const isAllAssigned = activeAllowed.includes('all');
                 const statusBadgeHtml = hasAllPerm
-                    ? '<span id="perm-user-councils-status-badge" style="font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#dcfce7;color:#166534;border:1px solid #86efac;">🌐 يرى جميع المجالس (يمتلك صلاحية الاطلاع على كل المجالس)</span>'
+                    ? '<span id="perm-user-councils-status-badge" style="font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#dcfce7;color:#166534;border:1px solid #86efac;">🌐 يرى جميع المجالس (محولات ومشتركين وعدادات)</span>'
                     : (isAllAssigned
                         ? '<span id="perm-user-councils-status-badge" style="font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#e0e7ff;color:#3730a3;border:1px solid #a5b4fc;">🌐 مخصص له جميع المجالس القروية</span>'
                         : (activeAllowed.length > 0
                             ? `<span id="perm-user-councils-status-badge" style="font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;">🏘️ مخصص له (${activeAllowed.length}) مجلس قروي</span>`
-                            : '<span id="perm-user-councils-status-badge" style="font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;">🔒 لا يرى أي محولات (لم يُعيّن له مجلس قروي)</span>'));
+                            : '<span id="perm-user-councils-status-badge" style="font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;">🔒 غير معين (لا يرى محولات أو مشتركين أو عدادات إلا بصلاحية)</span>'));
                 return `
                     <div class="perm-user-roles-box" id="perm-user-councils-box" style="margin-top:8px; border-color:#bae6fd; background:#f0f9ff;">
                         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                            <strong style="font-size:0.84rem; color:#0c4a6e;">🏘️ المجالس القروية للمحولات (تعيين مجلس أو أكثر للموظف):</strong>
+                            <strong style="font-size:0.84rem; color:#0c4a6e;">🏘️ المجالس القروية (المحولات والمشتركين والعدادات والإصلاحات):</strong>
                             ${statusBadgeHtml}
                             ${!isTargetUserAdmin ? `
                                 <span style="margin-right:auto;display:inline-flex;gap:6px;flex-wrap:wrap;">
@@ -34781,10 +35018,11 @@ const handlePrintJudicialControlDetails = () => {
             });
             const badgeEl = document.getElementById('perm-user-councils-status-badge');
             if (badgeEl) {
-                const hasAllPerm = resolveUserPermissionFor(activeUser, 'permissions', 'view_all_councils_transformers', false);
-                if (hasAllPerm) {
+                const hasAllTrans = resolveUserPermissionFor(activeUser, 'permissions', 'view_all_councils_transformers', false);
+                const hasAllMeters = resolveUserPermissionFor(activeUser, 'permissions', 'view_all_councils_meters', false);
+                if (hasAllTrans && hasAllMeters) {
                     badgeEl.style.cssText = 'font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#dcfce7;color:#166534;border:1px solid #86efac;';
-                    badgeEl.textContent = '🌐 يرى جميع المجالس (يمتلك صلاحية الاطلاع على كل المجالس)';
+                    badgeEl.textContent = '🌐 يرى جميع المجالس (محولات ومشتركين وعدادات)';
                 } else if (isAllAssigned) {
                     badgeEl.style.cssText = 'font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#e0e7ff;color:#3730a3;border:1px solid #a5b4fc;';
                     badgeEl.textContent = '🌐 مخصص له جميع المجالس القروية';
@@ -34793,11 +35031,11 @@ const handlePrintJudicialControlDetails = () => {
                     badgeEl.textContent = `🏘️ مخصص له (${nextCouncils.length}) مجلس قروي`;
                 } else {
                     badgeEl.style.cssText = 'font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;';
-                    badgeEl.textContent = '🔒 لا يرى أي محولات (لم يُعيّن له مجلس قروي)';
+                    badgeEl.textContent = '🔒 غير معين (لا يرى محولات أو مشتركين أو عدادات إلا بصلاحية)';
                 }
             }
             const desc = isAllAssigned ? 'جميع المجالس القروية' : (nextCouncils.length > 0 ? nextCouncils.join('، ') : 'بدون مجالس (محظور إلا بصلاحية)');
-            logActivity('تحديث مجالس محولات مستخدم', `تعيين المجالس القروية للمستخدم "${activeUser.fullName}": ${desc}`, '');
+            logActivity('تحديث مجالس مستخدم', `تعيين المجالس القروية للمستخدم "${activeUser.fullName}": ${desc}`, '');
             saveState();
             if (activeUser.isMeedcoSynced) {
                 void pushMeedcoAppUserOverridesToServer(activeUser);
@@ -34809,8 +35047,10 @@ const handlePrintJudicialControlDetails = () => {
                 populateTransformerLoadNameOptions();
                 renderTransformerLoadSection();
             }
+            if (document.getElementById('meter-management')?.classList.contains('active')) renderMeterManagementSection();
+            if (document.getElementById('repaired-meters')?.classList.contains('active')) renderRepairedMetersSection();
             try { renderUserManagementSection(); } catch (_) {}
-            showToast(`تم تحديث مجالس المحولات للمستخدم "${activeUser.fullName}": ${desc}`);
+            showToast(`تم تحديث المجالس القروية للمستخدم "${activeUser.fullName}": ${desc}`);
         };
 
         document.querySelectorAll<HTMLInputElement>('#perm-user-councils-list .cb-perm-user-council').forEach(cb => {
@@ -35086,6 +35326,14 @@ const handlePrintJudicialControlDetails = () => {
         const meterToDelete = state.meters.find(m => m.id === currentMeterIdForDetails);
 
         if (!meterToDelete) return;
+
+        if (!matchesMeterScope(meterToDelete)) {
+
+            showToast('ليس لديك صلاحية حذف سجلات هذا المجلس القروي.', 'error');
+
+            return;
+
+        }
 
 
 
@@ -54489,7 +54737,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
         tableBody.innerHTML = '';
 
-        const repairedMeters = state.meters.filter(m => m.repairStatus);
+        const repairedMeters = (state.meters || []).filter(m => m.repairStatus && matchesMeterScope(m));
 
 
 
@@ -54508,6 +54756,8 @@ const openDebtPayoffModal = (debtId: string) => {
             <th>اسم المشترك</th>
 
             <th>العنوان</th>
+
+            <th>المجلس القروي</th>
 
             <th>كود الاشتراك</th>
 
@@ -54539,7 +54789,11 @@ const openDebtPayoffModal = (debtId: string) => {
 
         if (repairedMeters.length === 0) {
 
-            tableBody.innerHTML = `<tr><td colspan="16" style="text-align: center;">لا توجد بيانات لعرضها.</td></tr>`;
+            const noCouncilMsg = !canAccessAllMeterCouncils() && getUserAllowedCouncils().length === 0
+                ? 'لم يتم تعيين أي مجلس قروي لهذا الحساب. يرجى مراجعة مدير النظام لتعيين المجلس القروي أو منح صلاحية الاطلاع على جميع المجالس.'
+                : 'لا توجد بيانات لعرضها.';
+
+            tableBody.innerHTML = `<tr><td colspan="18" style="text-align: center; padding: 20px; color: #64748b;">${noCouncilMsg}</td></tr>`;
 
             return;
 
@@ -54584,6 +54838,8 @@ const openDebtPayoffModal = (debtId: string) => {
             <td style="white-space: nowrap;">${meter.subscriberName || ''}</td>
 
             <td style="white-space: nowrap;">${meter.address || ''}</td>
+
+            <td style="white-space: nowrap;">${resolveMeterCouncil(meter) || '—'}</td>
 
             <td style="white-space: nowrap;">${meter.subscriptionCode || ''}</td>
 
@@ -54642,6 +54898,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
         const results = state.meters.filter(m =>
+
+            matchesMeterScope(m) &&
 
             m.subscriberType === 'مرفوع أعطال' &&
 
@@ -54724,6 +54982,14 @@ const openDebtPayoffModal = (debtId: string) => {
         const meter = state.meters.find(m => m.id === meterId);
 
         if (!meter) return;
+
+        if (!matchesMeterScope(meter)) {
+
+            showToast('ليس لديك صلاحية تسجيل إصلاح لعداد خارج نطاق مجالسِك القروية.', 'error');
+
+            return;
+
+        }
 
 
 
@@ -54902,6 +55168,14 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
         const originalMeter = state.meters[meterIndex];
+
+        if (!matchesMeterScope(originalMeter)) {
+
+            showToast('ليس لديك صلاحية تعديل حالة إصلاح عداد خارج نطاق مجالسِك القروية.', 'error');
+
+            return;
+
+        }
 
         originalMeter.repairStatus = repairStatus;
 
@@ -59047,7 +59321,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
         data = state.meters.filter(m => {
 
-            if (!matchesCurrentScope(m)) return false;
+            if (!matchesMeterScope(m)) return false;
 
             // Common Filters
 
@@ -71544,7 +71818,7 @@ const setupOrgHierarchyEvents = () => {
 
                             'demolitionDate', 'meterReceivedBy', 'repairStatus', 'repairDate', 'reinstallationDate',
 
-                            'newSubscriberName', 'contractDate', 'installationStatus'
+                            'newSubscriberName', 'contractDate', 'installationStatus', 'councilName'
 
                         ];
 
@@ -71807,6 +72081,8 @@ const setupOrgHierarchyEvents = () => {
             'meterReceivedBy': 'القائم بالاستلام',
 
             'repairStatus': 'حالة الإصلاح',
+
+            'councilName': 'المجلس القروي',
 
             'repairDate': 'تاريخ الإصلاح',
 
@@ -72122,6 +72398,8 @@ const setupOrgHierarchyEvents = () => {
 
         let skippedCount = 0;
 
+        let skippedCouncilCount = 0;
+
         const newMetersToAdd: DataItem[] = [];
 
         const timestamp = Date.now();
@@ -72129,6 +72407,14 @@ const setupOrgHierarchyEvents = () => {
 
 
         importedExcelData.forEach((item, index) => {
+
+            if (!canAccessAllMeterCouncils()) {
+                const impCouncil = resolveMeterCouncil(item);
+                if (!impCouncil || !matchesUserMeterCouncilScope(impCouncil)) {
+                    skippedCouncilCount++;
+                    return;
+                }
+            }
 
             const existingRecord = findMatchingRecord(item);
 
@@ -72260,7 +72546,7 @@ const setupOrgHierarchyEvents = () => {
 
             }
 
-            logActivity('استيراد اكسل', `تم فحص ${importedExcelData.length} سجل: إضافة ${addedCount} جديد، إكمال بيانات ${updatedCount} موجود، وتخطي ${skippedCount} مكرر.`);
+            logActivity('استيراد اكسل', `تم فحص ${importedExcelData.length} سجل: إضافة ${addedCount} جديد، إكمال بيانات ${updatedCount} موجود، وتخطي ${skippedCount} مكرر${skippedCouncilCount > 0 ? `، واستبعاد ${skippedCouncilCount} خارج صلاحية المجلس` : ''}.`);
 
             await saveState();
 
@@ -72328,9 +72614,14 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        const ids = Array.from(checkboxes).map(cb => parseInt((cb as HTMLInputElement).value, 10));
-
-
+        const ids = Array.from(checkboxes).map(cb => parseInt((cb as HTMLInputElement).value, 10)).filter(id => {
+            const tr = state.meters.find(m => m.id === id);
+            return tr && matchesMeterScope(tr);
+        });
+        if (ids.length === 0) {
+            showToast('ليس لديك صلاحية حذف السجلات المحددة.', 'error');
+            return;
+        }
 
         const onConfirm = async () => {
 
@@ -72386,9 +72677,14 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        const ids = Array.from(checkboxes).map(cb => parseInt((cb as HTMLInputElement).value, 10));
-
-
+        const ids = Array.from(checkboxes).map(cb => parseInt((cb as HTMLInputElement).value, 10)).filter(id => {
+            const tr = state.meters.find(m => m.id === id);
+            return tr && matchesMeterScope(tr);
+        });
+        if (ids.length === 0) {
+            showToast('ليس لديك صلاحية حذف المشتركين المحددين.', 'error');
+            return;
+        }
 
         const onConfirm = async () => {
 
@@ -72728,9 +73024,14 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        const ids = Array.from(checkboxes).map(cb => parseInt((cb as HTMLInputElement).value, 10));
-
-
+        const ids = Array.from(checkboxes).map(cb => parseInt((cb as HTMLInputElement).value, 10)).filter(id => {
+            const tr = state.meters.find(m => m.id === id);
+            return tr && matchesMeterScope(tr);
+        });
+        if (ids.length === 0) {
+            showToast('ليس لديك صلاحية تعديل المشتركين المحددين.', 'error');
+            return;
+        }
 
         const descParts: string[] = [];
 
@@ -73324,9 +73625,14 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        const ids = Array.from(checkboxes).map(cb => parseInt((cb as HTMLInputElement).value, 10));
-
-
+        const ids = Array.from(checkboxes).map(cb => parseInt((cb as HTMLInputElement).value, 10)).filter(id => {
+            const tr = state.meters.find(m => m.id === id);
+            return tr && matchesMeterScope(tr);
+        });
+        if (ids.length === 0) {
+            showToast('ليس لديك صلاحية حذف السجلات المحددة.', 'error');
+            return;
+        }
 
         const onConfirm = async () => {
 
@@ -74737,7 +75043,9 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-            // ملء قائمة الحالة للبحث
+            // ملء قائمة المجلس القروي والحالة للبحث
+
+            populateSelect(document.getElementById('search-all-council') as HTMLSelectElement, getScopedMeterCouncilsForBranch('all'), 'كل المجالس القروية');
 
             populateSelect(document.getElementById('search-all-status') as HTMLSelectElement, ['جديد', 'مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'تغير عقد اشتراك', 'استبدال', 'هدم', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله', 'تم تغير العداد', 'بيانات مستوردة من إكسل'], 'كل الحالات');
 
@@ -74747,9 +75055,13 @@ const setupOrgHierarchyEvents = () => {
 
             const addressContainer = document.getElementById('options-search-all-address');
 
-            // Get addresses from settings + unique existing addresses in data
+            // Get addresses from settings (for global users) + unique existing addresses in scoped data
 
-            const allAddresses = new Set([...state.settings.addresses, ...state.meters.map(m => m.address).filter(a => a)]);
+            const scopedForAddr = (state.meters || []).filter(matchesMeterScope);
+            const allAddresses = new Set([
+                ...(canAccessAllMeterCouncils() ? (state.settings.addresses || []) : []),
+                ...scopedForAddr.map(m => m.address).filter(a => a)
+            ]);
 
             const sortedAddresses = Array.from(allAddresses).sort();
 
@@ -80099,7 +80411,7 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-            const count = state.meters.filter(m => m.subscriberType === status).length;
+            const count = state.meters.filter(m => m.subscriberType === status && matchesMeterScope(m)).length;
 
             if (count === 0) {
 
@@ -80123,7 +80435,7 @@ const setupOrgHierarchyEvents = () => {
 
             const onConfirm = async () => {
 
-                state.meters = state.meters.filter(m => m.subscriberType !== status);
+                state.meters = state.meters.filter(m => !(m.subscriberType === status && matchesMeterScope(m)));
 
                 await saveState();
 
