@@ -1263,6 +1263,8 @@ let state = {
 
             'view_transformer_load_records': { name: 'عرض سجلات أحمال المحولات', roles: ['admin', 'supervisor', 'user'] },
 
+            'view_all_councils_transformers': { name: 'الاطلاع على محولات جميع المجالس القروية (بدون قيد مجلس)', roles: ['admin'] },
+
             'view_accounting_system': { name: 'عرض نظام المحاسبة', roles: ['admin', 'supervisor'] },
 
             'accounting_save_registration': { name: 'تسجيل معاملة بنظام المحاسبة', roles: ['admin', 'supervisor'] },
@@ -3606,6 +3608,129 @@ const matchesCurrentScope = (item: any): boolean => {
 
 };
 
+const normalizeCouncilKey = (name: any): string =>
+    String(name || '')
+        .replace(/[\u064B-\u065F\u0670]/g, '')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+
+const getAllKnownCouncils = (branchName?: string): string[] => {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    const addCouncil = (c: any) => {
+        const clean = String(c || '').trim();
+        if (!clean || clean === 'all') return;
+        const key = normalizeCouncilKey(clean);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        out.push(clean);
+    };
+    const b = (branchName || '').trim();
+    if (b && b !== 'all') {
+        const bc = state.settings?.branchCouncils?.[b];
+        if (Array.isArray(bc)) bc.forEach(addCouncil);
+        if (out.length === 0 && Array.isArray(state.settings?.councilNames)) {
+            state.settings.councilNames.forEach(addCouncil);
+        }
+        (state.transformers || []).forEach(t => {
+            const tb = (t.subAdmin || t.branch || t.branchName || '').trim();
+            if (!tb || tb === b) addCouncil(t.councilName);
+        });
+        return out;
+    }
+    if (Array.isArray(state.settings?.councilNames)) {
+        state.settings.councilNames.forEach(addCouncil);
+    }
+    if (state.settings?.branchCouncils && typeof state.settings.branchCouncils === 'object') {
+        Object.values(state.settings.branchCouncils).forEach((arr: any) => {
+            if (Array.isArray(arr)) arr.forEach(addCouncil);
+        });
+    }
+    (state.transformers || []).forEach(t => addCouncil(t.councilName));
+    return out;
+};
+
+const getUserAllowedCouncils = (userObj?: any): string[] => {
+    const target = userObj || (typeof getLiveCurrentUserRecord === 'function' ? getLiveCurrentUserRecord() : null) || loggedInUser;
+    if (!target || !Array.isArray(target.allowedCouncils)) return [];
+    const seen = new Set<string>();
+    const res: string[] = [];
+    target.allowedCouncils.forEach((c: any) => {
+        const clean = String(c || '').trim();
+        if (!clean) return;
+        const key = clean === 'all' ? 'all' : normalizeCouncilKey(clean);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        res.push(clean);
+    });
+    return res;
+};
+
+const canAccessAllCouncils = (userObj?: any): boolean => {
+    const target = userObj || (typeof getLiveCurrentUserRecord === 'function' ? getLiveCurrentUserRecord() : null) || loggedInUser;
+    if (!target) return false;
+    if (isSystemAdmin(target)) return true;
+    if (typeof resolveUserPermissionFor === 'function' && resolveUserPermissionFor(target, 'permissions', 'view_all_councils_transformers', false)) {
+        return true;
+    }
+    const allowed = getUserAllowedCouncils(target);
+    return allowed.some(c => c === 'all' || normalizeCouncilKey(c) === 'all');
+};
+
+const matchesUserCouncilScope = (councilName: any, userObj?: any): boolean => {
+    if (canAccessAllCouncils(userObj)) return true;
+    const allowed = getUserAllowedCouncils(userObj);
+    if (allowed.length === 0) return false;
+    const targetKey = normalizeCouncilKey(councilName);
+    if (!targetKey) return false;
+    return allowed.some(c => normalizeCouncilKey(c) === targetKey);
+};
+
+const matchesTransformerScope = (item: any): boolean => {
+    if (!item || !matchesCurrentScope(item)) return false;
+    return matchesUserCouncilScope(item.councilName || item.transformerLoadCouncil || '');
+};
+
+const matchesTransformerLoadScope = (item: any): boolean => {
+    if (!item) return false;
+    const tr = (state.transformers || []).find(t => (t.transformerName || '').trim() === (item.transformerLoadName || '').trim()) || null;
+    if (!matchesCurrentScope(tr || item)) return false;
+    const council = tr?.councilName || item.transformerLoadCouncil || item.councilName || '';
+    return matchesUserCouncilScope(council);
+};
+
+const getScopedCouncilsForBranch = (branchName?: string, userObj?: any): string[] => {
+    const base = (branchName && branchName !== 'all') ? getCouncilsForBranch(branchName) : getAllKnownCouncils('all');
+    if (canAccessAllCouncils(userObj)) return base;
+    const allowed = getUserAllowedCouncils(userObj);
+    if (allowed.length === 0) return [];
+    const allowedKeys = new Set(allowed.map(normalizeCouncilKey));
+    const filtered = base.filter(c => allowedKeys.has(normalizeCouncilKey(c)));
+    if (filtered.length > 0) return filtered;
+    return (!branchName || branchName === 'all') ? allowed : [];
+};
+
+const formatUserCouncilsBadgeHtml = (userObj: any): string => {
+    if (!userObj) return '';
+    if (isSystemAdmin(userObj) || resolveUserPermissionFor(userObj, 'permissions', 'view_all_councils_transformers', false)) {
+        return '<span class="badge" style="background:#dcfce7; color:#166534; border:1px solid #86efac; font-weight:700;">🌐 جميع المجالس (بصلاحية)</span>';
+    }
+    const allowed = getUserAllowedCouncils(userObj);
+    if (allowed.includes('all')) {
+        return '<span class="badge" style="background:#e0e7ff; color:#3730a3; border:1px solid #a5b4fc; font-weight:700;">🌐 جميع المجالس القروية</span>';
+    }
+    if (allowed.length === 0) {
+        return '<span class="badge" style="background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5; font-weight:700;">🔒 غير معين (بدون محولات)</span>';
+    }
+    return `<div style="display:flex;flex-wrap:wrap;gap:4px;">${allowed.map(c =>
+        `<span class="badge" style="background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd; font-weight:700; font-size:0.78rem;">🏘️ ${c}</span>`
+    ).join('')}</div>`;
+};
+
 
 
 // دالة التوليد التلقائي لأرقام إيصالات الخزينة بتسلسل تصاعدي ذكي
@@ -3944,6 +4069,7 @@ let loggedInUser: {
     generalAdmin?: string;
     subAdmin?: string;
     branch?: string;
+    allowedCouncils?: string[];
     isMeedcoSynced?: boolean;
     meedcoRoles?: string[];
     permissions?: string[];
@@ -6644,6 +6770,7 @@ const syncCurrentLoggedInUserMirror = (u: any): boolean => {
         deniedButtonPermissions: u.deniedButtonPermissions,
         reportPermissions: u.reportPermissions,
         deniedReportPermissions: u.deniedReportPermissions,
+        allowedCouncils: Array.isArray(u.allowedCouncils) ? [...u.allowedCouncils] : [],
         manualOverrideKeys: Array.isArray(u.manualOverrideKeys) ? [...u.manualOverrideKeys] : []
     });
     try { sessionStorage.setItem('currentUser', JSON.stringify(liu)); } catch (_) {}
@@ -7324,6 +7451,9 @@ const applyServerAppOverridesToLocalUser = (userObj: any, srvEntry: any): boolea
         userObj.deniedButtonPermissions = Array.isArray(ov.deniedButtonPermissions) ? [...ov.deniedButtonPermissions] : [];
         userObj.reportPermissions = Array.isArray(ov.reportPermissions) ? [...ov.reportPermissions] : [];
         userObj.deniedReportPermissions = Array.isArray(ov.deniedReportPermissions) ? [...ov.deniedReportPermissions] : [];
+        if (Array.isArray(ov.allowedCouncils)) {
+            userObj.allowedCouncils = [...ov.allowedCouncils];
+        }
         userObj.manualOverrideKeys = manualArr;
         userObj.customPermissionsLocked = true;
         userObj.isSuspended = Boolean(ov.isSuspended);
@@ -7362,6 +7492,7 @@ const pushMeedcoAppUserOverridesToServer = async (target: any | any[], resetToMe
             deniedButtonPermissions: Array.isArray(u.deniedButtonPermissions) ? u.deniedButtonPermissions : [],
             reportPermissions: Array.isArray(u.reportPermissions) ? u.reportPermissions : [],
             deniedReportPermissions: Array.isArray(u.deniedReportPermissions) ? u.deniedReportPermissions : [],
+            allowedCouncils: Array.isArray(u.allowedCouncils) ? u.allowedCouncils : [],
             manualOverrideKeys: Array.isArray(u.manualOverrideKeys) ? u.manualOverrideKeys : [],
             policyRev: 3,
             customPermissionsLocked: resetToMeedcoDefaults ? false : Boolean(u.customPermissionsLocked !== false),
@@ -8221,7 +8352,8 @@ const handleLogin = async (event: Event) => {
             buttonPermissions: user.buttonPermissions,
             deniedButtonPermissions: user.deniedButtonPermissions,
             reportPermissions: user.reportPermissions,
-            deniedReportPermissions: user.deniedReportPermissions
+            deniedReportPermissions: user.deniedReportPermissions,
+            allowedCouncils: Array.isArray(user.allowedCouncils) ? [...user.allowedCouncils] : []
         };
 
         try { sessionStorage.removeItem('explicitlyLoggedOut'); } catch (_) {}
@@ -8428,7 +8560,7 @@ const renderDashboard = () => {
 
     const scopedMukayasat = (state.mukayasat || []).filter(matchesCurrentScope);
 
-    const scopedTransformers = (state.transformers || []).filter(matchesCurrentScope);
+    const scopedTransformers = (state.transformers || []).filter(matchesTransformerScope);
 
     const scopedZinat = (state.zinatCollection || []).filter(matchesCurrentScope);
 
@@ -10988,6 +11120,8 @@ const handleTransformerQuerySearch = (e: Event) => {
 
 
     const filtered = state.transformers.filter(t =>
+
+        matchesTransformerScope(t) &&
 
         (!name || normalizeString(t.transformerName).includes(name)) &&
 
@@ -27993,7 +28127,7 @@ const handlePrintJudicialControlDetails = () => {
 
             if (!councilSelect) return;
 
-            const councils = getCouncilsForBranch(selectedBranch);
+            const councils = getScopedCouncilsForBranch(selectedBranch);
 
             populateSelect(councilSelect, councils, 'اختر المجلس...');
 
@@ -28034,6 +28168,14 @@ const handlePrintJudicialControlDetails = () => {
         if (transformerId) {
 
             const transformer = state.transformers.find(t => t.id === transformerId);
+
+            if (transformer && !matchesTransformerScope(transformer)) {
+
+                showToast('ليس لديك صلاحية الاطلاع أو تعديل محولات هذا المجلس القروي.', 'error');
+
+                return;
+
+            }
 
             if (transformer) {
 
@@ -28153,6 +28295,30 @@ const handlePrintJudicialControlDetails = () => {
 
         const chosenBranch = (document.getElementById('transformer-branch') as HTMLSelectElement)?.value || loggedInUser?.subAdmin || loggedInUser?.branch || 'هندسة كهرباء بني مزار';
 
+        const chosenCouncil = (document.getElementById('councilName') as HTMLSelectElement).value;
+
+        if (!matchesUserCouncilScope(chosenCouncil)) {
+
+            showToast('ليس لديك صلاحية تسجيل أو تعديل محول في هذا المجلس القروي.', 'error');
+
+            return;
+
+        }
+
+        if (idInput.value) {
+
+            const existingTarget = state.transformers.find(t => t.id === id);
+
+            if (existingTarget && !matchesTransformerScope(existingTarget)) {
+
+                showToast('ليس لديك صلاحية تعديل محولات هذا المجلس القروي.', 'error');
+
+                return;
+
+            }
+
+        }
+
 
 
         const newTransformer: DataItem = {
@@ -28269,7 +28435,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const populateCouncilsFilter = (br: string) => {
 
-            const councils = br && br !== 'all' ? getCouncilsForBranch(br) : (state.settings.councilNames || []);
+            const councils = getScopedCouncilsForBranch(br && br !== 'all' ? br : 'all');
 
             populateSelect(councilFilter, councils, 'جميع المجالس');
 
@@ -28431,7 +28597,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const filtered = (state.transformers || []).filter(t => {
 
-            if (!matchesCurrentScope(t)) return false;
+            if (!matchesTransformerScope(t)) return false;
 
             if (nameFilter && !(t.transformerName || '').toLowerCase().includes(nameFilter)) return false;
 
@@ -28455,7 +28621,11 @@ const handlePrintJudicialControlDetails = () => {
 
         if (filtered.length === 0) {
 
-            tbody.innerHTML = '<tr><td colspan="13" style="text-align:center; padding: 20px; color: #64748b;">لا توجد بيانات محولات مطابقة للبحث أو الصلاحية الحالية.</td></tr>';
+            const noCouncilMsg = !canAccessAllCouncils() && getUserAllowedCouncils().length === 0
+                ? 'لم يتم تعيين أي مجلس قروي لهذا الحساب. يرجى مراجعة مدير النظام لتعيين المجلس القروي أو منح صلاحية الاطلاع على جميع المجالس.'
+                : 'لا توجد بيانات محولات مطابقة للبحث أو الصلاحية الحالية.';
+
+            tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding: 20px; color: #64748b;">${noCouncilMsg}</td></tr>`;
 
             return;
 
@@ -28621,7 +28791,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const currentValue = select.value;
 
-        const registeredTransformers = state.transformers.filter(transformer => transformer.transformerName && transformer.transformerName.trim());
+        const registeredTransformers = state.transformers.filter(transformer => matchesTransformerScope(transformer) && transformer.transformerName && transformer.transformerName.trim());
 
 
 
@@ -28653,7 +28823,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const councilField = document.getElementById('transformer-load-council') as HTMLInputElement | null;
 
-        const selectedTransformer = state.transformers.find(transformer => (transformer.transformerName || '') === select.value);
+        const selectedTransformer = state.transformers.filter(matchesTransformerScope).find(transformer => (transformer.transformerName || '') === select.value);
 
 
 
@@ -28703,7 +28873,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        const selectedTransformer = state.transformers.find(transformer => (transformer.transformerName || '') === select.value);
+        const selectedTransformer = state.transformers.filter(matchesTransformerScope).find(transformer => (transformer.transformerName || '') === select.value);
 
         if (capacityField) {
 
@@ -28771,7 +28941,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        const scopedTransForLoads = (state.transformers || []).filter(matchesCurrentScope);
+        const scopedTransForLoads = (state.transformers || []).filter(matchesTransformerScope);
 
         if (nameFilter) {
 
@@ -28795,7 +28965,7 @@ const handlePrintJudicialControlDetails = () => {
 
         if (councilFilter) {
 
-            const councils = Array.from(new Set(state.transformers.map(t => t.councilName).filter(Boolean))) as string[];
+            const councils = Array.from(new Set(scopedTransForLoads.map(t => t.councilName).filter(Boolean))) as string[];
 
             councilFilter.innerHTML = '<option value="">كل المجالس</option>' + councils.map(name => `<option value="${name}">${name}</option>`).join('');
 
@@ -28815,7 +28985,7 @@ const handlePrintJudicialControlDetails = () => {
 
         if (capacityFilter) {
 
-            const capacities = Array.from(new Set(state.transformers.map(t => t.transformerCapacityKVA !== undefined && t.transformerCapacityKVA !== null ? String(t.transformerCapacityKVA) : '').filter(Boolean))) as string[];
+            const capacities = Array.from(new Set(scopedTransForLoads.map(t => t.transformerCapacityKVA !== undefined && t.transformerCapacityKVA !== null ? String(t.transformerCapacityKVA) : '').filter(Boolean))) as string[];
 
             capacityFilter.innerHTML = '<option value="">كل القدرات</option>' + capacities.map(capacity => `<option value="${capacity}">${capacity}</option>`).join('');
 
@@ -28825,7 +28995,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const filtered = (state.transformerLoads || []).filter(item => {
 
-            if (!matchesCurrentScope(item)) return false;
+            if (!matchesTransformerLoadScope(item)) return false;
 
             const transformer = state.transformers.find(t => t.transformerName === item.transformerLoadName) || null;
 
@@ -29089,7 +29259,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        const records = [...state.transformerLoads].reverse();
+        const records = [...(state.transformerLoads || [])].filter(matchesTransformerLoadScope).reverse();
 
         tbody.innerHTML = '';
 
@@ -29251,13 +29421,32 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
+        const loadNameVal = (document.getElementById('transformer-load-name') as HTMLInputElement).value;
+        const loadCouncilVal = (document.getElementById('transformer-load-council') as HTMLInputElement).value;
+        const matchedLoadTr = state.transformers.find(t => (t.transformerName || '').trim() === loadNameVal.trim()) || null;
+        const effectiveLoadCouncil = matchedLoadTr?.councilName || loadCouncilVal;
+        if (!matchesUserCouncilScope(effectiveLoadCouncil) || (matchedLoadTr && !matchesTransformerScope(matchedLoadTr))) {
+            showToast('ليس لديك صلاحية تسجيل أحمال لمحول خارج نطاق المجالس القروية المخصصة لك.', 'error');
+            return;
+        }
+
         const record: DataItem = {
 
             id,
 
-            transformerLoadName: (document.getElementById('transformer-load-name') as HTMLInputElement).value,
+            sector: matchedLoadTr?.sector || loggedInUser?.sector || 'قطاع شمال المنيا',
 
-            transformerLoadCouncil: (document.getElementById('transformer-load-council') as HTMLInputElement).value,
+            generalAdmin: matchedLoadTr?.generalAdmin || loggedInUser?.generalAdmin || 'الإدارة العامة لهندسات شمال المنيا',
+
+            subAdmin: matchedLoadTr?.subAdmin || matchedLoadTr?.branch || loggedInUser?.subAdmin || loggedInUser?.branch || 'هندسة كهرباء بني مزار',
+
+            branch: matchedLoadTr?.branch || matchedLoadTr?.subAdmin || loggedInUser?.branch || loggedInUser?.subAdmin || 'هندسة كهرباء بني مزار',
+
+            councilName: effectiveLoadCouncil,
+
+            transformerLoadName: loadNameVal,
+
+            transformerLoadCouncil: loadCouncilVal,
 
             transformerLoadCapacity: (document.getElementById('transformer-load-capacity') as HTMLInputElement).value,
 
@@ -29443,6 +29632,14 @@ const handlePrintJudicialControlDetails = () => {
 
         const item = state.transformerLoads.find(load => load.id === id);
 
+        if (!item || !matchesTransformerLoadScope(item)) {
+
+            showToast('ليس لديك صلاحية الاطلاع على سجلات أحمال هذا المجلس القروي.', 'error');
+
+            return;
+
+        }
+
         fillTransformerLoadFormFromRecord(item, true);
 
         showToast('تم عرض بيانات سجل أحمال المحول.');
@@ -29462,6 +29659,14 @@ const handlePrintJudicialControlDetails = () => {
         }
 
         const item = state.transformerLoads.find(load => load.id === id);
+
+        if (!item || !matchesTransformerLoadScope(item)) {
+
+            showToast('ليس لديك صلاحية تعديل سجلات أحمال هذا المجلس القروي.', 'error');
+
+            return;
+
+        }
 
         fillTransformerLoadFormFromRecord(item, false);
 
@@ -29485,6 +29690,14 @@ const handlePrintJudicialControlDetails = () => {
 
         if (!item) return;
 
+        if (!matchesTransformerLoadScope(item)) {
+
+            showToast('ليس لديك صلاحية حذف سجلات أحمال هذا المجلس القروي.', 'error');
+
+            return;
+
+        }
+
 
 
         showConfirmationDialog('تأكيد الحذف', `هل أنت متأكد من حذف سجل أحمال المحول "${item.transformerLoadName || 'غير محدد'}"؟`, async () => {
@@ -29506,6 +29719,16 @@ const handlePrintJudicialControlDetails = () => {
     // Expose Transformer actions to window for inline handlers
 
     (window as any).viewTransformer = (id: number) => {
+
+        const item = state.transformers.find(t => t.id === id);
+
+        if (item && !matchesTransformerScope(item)) {
+
+            showToast('ليس لديك صلاحية الاطلاع على محولات هذا المجلس القروي.', 'error');
+
+            return;
+
+        }
 
         renderTransformerRegistrationForm(id);
 
@@ -29533,6 +29756,16 @@ const handlePrintJudicialControlDetails = () => {
 
         }
 
+        const item = state.transformers.find(t => t.id === id);
+
+        if (item && !matchesTransformerScope(item)) {
+
+            showToast('ليس لديك صلاحية تعديل محولات هذا المجلس القروي.', 'error');
+
+            return;
+
+        }
+
         renderTransformerRegistrationForm(id);
 
     };
@@ -29552,6 +29785,14 @@ const handlePrintJudicialControlDetails = () => {
         const item = state.transformers.find(t => t.id === id);
 
         if (!item) return;
+
+        if (!matchesTransformerScope(item)) {
+
+            showToast('ليس لديك صلاحية حذف محولات هذا المجلس القروي.', 'error');
+
+            return;
+
+        }
 
         showConfirmationDialog('تأكيد الحذف', `هل أنت متأكد من حذف بيانات المحول "${item.transformerName}"؟`, async () => {
 
@@ -29595,7 +29836,14 @@ const handlePrintJudicialControlDetails = () => {
 
         }
 
-        const ids = selected.map(cb => parseInt(cb.value, 10));
+        const ids = selected.map(cb => parseInt(cb.value, 10)).filter(id => {
+            const tr = state.transformers.find(t => t.id === id);
+            return tr && matchesTransformerScope(tr);
+        });
+        if (ids.length === 0) {
+            showToast('ليس لديك صلاحية حذف المحولات المحددة.', 'error');
+            return;
+        }
 
         showConfirmationDialog('تأكيد الحذف المتعدد', `هل أنت متأكد من حذف عدد (${ids.length}) محول؟ لا يمكن التراجع عن هذا الإجراء.`, async () => {
 
@@ -29781,6 +30029,14 @@ const handlePrintJudicialControlDetails = () => {
 
         const item = state.transformers.find(t => t.id === id);
 
+        if (item && !matchesTransformerScope(item)) {
+
+            showToast('ليس لديك صلاحية تحويل محولات هذا المجلس القروي.', 'error');
+
+            return;
+
+        }
+
         const name = item?.transformerName || `محول #${id}`;
 
         openTransferModalForIds([id], name);
@@ -29801,7 +30057,14 @@ const handlePrintJudicialControlDetails = () => {
 
         }
 
-        const ids = selected.map(cb => parseInt(cb.value, 10));
+        const ids = selected.map(cb => parseInt(cb.value, 10)).filter(id => {
+            const tr = state.transformers.find(t => t.id === id);
+            return tr && matchesTransformerScope(tr);
+        });
+        if (ids.length === 0) {
+            showToast('ليس لديك صلاحية تحويل المحولات المحددة.', 'error');
+            return;
+        }
 
         openTransferModalForIds(ids, `عدد ${ids.length} محول`);
 
@@ -29831,13 +30094,21 @@ const handlePrintJudicialControlDetails = () => {
 
         }
 
+        if (targetCouncil && targetCouncil !== '' && !matchesUserCouncilScope(targetCouncil)) {
+
+            showToast('ليس لديك صلاحية تحويل المحولات إلى هذا المجلس القروي.', 'error');
+
+            return;
+
+        }
+
 
 
         let transferredCount = 0;
 
         state.transformers.forEach(t => {
 
-            if (pendingTransferTransformerIds.includes(t.id)) {
+            if (pendingTransferTransformerIds.includes(t.id) && matchesTransformerScope(t)) {
 
                 t.sector = targetSec;
 
@@ -29923,6 +30194,8 @@ const handlePrintJudicialControlDetails = () => {
 
             matchCount = (state.transformers || []).filter(t =>
 
+                matchesTransformerScope(t) &&
+
                 (t.subAdmin === chosenBranch || t.branch === chosenBranch) &&
 
                 t.councilName === chosenCouncil
@@ -29938,6 +30211,8 @@ const handlePrintJudicialControlDetails = () => {
         } else {
 
             matchCount = (state.transformers || []).filter(t =>
+
+                matchesTransformerScope(t) &&
 
                 (t.subAdmin === chosenBranch || t.branch === chosenBranch)
 
@@ -29983,7 +30258,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const updateCouncils = () => {
 
-            const councils = getCouncilsForBranch(branchSelect.value);
+            const councils = getScopedCouncilsForBranch(branchSelect.value);
 
             populateSelect(councilSelect, councils);
 
@@ -30073,6 +30348,8 @@ const handlePrintJudicialControlDetails = () => {
 
             targetIds = (state.transformers || []).filter(t =>
 
+                matchesTransformerScope(t) &&
+
                 (t.subAdmin === chosenBranch || t.branch === chosenBranch) &&
 
                 t.councilName === chosenCouncil
@@ -30084,6 +30361,8 @@ const handlePrintJudicialControlDetails = () => {
         } else {
 
             targetIds = (state.transformers || []).filter(t =>
+
+                matchesTransformerScope(t) &&
 
                 (t.subAdmin === chosenBranch || t.branch === chosenBranch)
 
@@ -30171,7 +30450,7 @@ const handlePrintJudicialControlDetails = () => {
 
             const dataToExport = (state.transformers || []).filter(t => {
 
-                if (!matchesCurrentScope(t)) return false;
+                if (!matchesTransformerScope(t)) return false;
 
                 if (nameFilter && !(t.transformerName || '').toLowerCase().includes(nameFilter)) return false;
 
@@ -30425,9 +30704,19 @@ const handlePrintJudicialControlDetails = () => {
 
                 let updatedCount = 0;
 
+                let skippedCouncilCount = 0;
+
 
 
                 mappedData.forEach(newItem => {
+
+                    if (!canAccessAllCouncils() && !matchesUserCouncilScope(newItem.councilName)) {
+
+                        skippedCouncilCount++;
+
+                        return;
+
+                    }
 
                     const existingIndex = state.transformers.findIndex(t =>
 
@@ -30436,6 +30725,14 @@ const handlePrintJudicialControlDetails = () => {
                     );
 
                     if (existingIndex !== -1) {
+
+                        if (!matchesTransformerScope(state.transformers[existingIndex])) {
+
+                            skippedCouncilCount++;
+
+                            return;
+
+                        }
 
                         state.transformers[existingIndex] = { ...state.transformers[existingIndex], ...newItem };
 
@@ -30453,11 +30750,11 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-                logActivity('استيراد محولات', `تم استيراد ${mappedData.length} محول (إضافة: ${addedCount}، تحديث: ${updatedCount})`);
+                logActivity('استيراد محولات', `تم استيراد ${mappedData.length} محول (إضافة: ${addedCount}، تحديث: ${updatedCount}${skippedCouncilCount > 0 ? `، تخطي لعدم صلاحية المجلس: ${skippedCouncilCount}` : ''})`);
 
                 await saveState();
 
-                showToast(`تم الاستيراد بنجاح: ${addedCount} جديد، ${updatedCount} تم تحديثه.`);
+                showToast(`تم الاستيراد: ${addedCount} جديد، ${updatedCount} محدث${skippedCouncilCount > 0 ? ` (تم استبعاد ${skippedCouncilCount} محول لعدم صلاحية المجلس القروي)` : ''}.`);
 
                 fileInput.value = '';
 
@@ -33107,7 +33404,8 @@ const handlePrintJudicialControlDetails = () => {
             icon: '🔌',
             permissions: [
                 'view_transformer_management_section', 'view_transformer_list', 'register_transformer',
-                'query_transformer', 'manage_transformer_loads', 'view_transformer_load_records'
+                'query_transformer', 'manage_transformer_loads', 'view_transformer_load_records',
+                'view_all_councils_transformers'
             ],
             dashboardPermissions: [
                 'show_panel_transformers', 'show_transformers_card', 'show_transformer_reg_card',
@@ -33659,7 +33957,8 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'buttonPermissions', key: 'ug1_clear_btn' },
         { cat: 'buttonPermissions', key: 'rec_download_tpl_btn' },
         { cat: 'buttonPermissions', key: 'rec_submit_btn' },
-        { cat: 'buttonPermissions', key: 'rec_clear_btn' }
+        { cat: 'buttonPermissions', key: 'rec_clear_btn' },
+        { cat: 'permissions', key: 'view_all_councils_transformers' }
     ];
 
     const renderPermissionsSection = () => {
@@ -33892,6 +34191,47 @@ const handlePrintJudicialControlDetails = () => {
                     }).join('')}
                 </div>
             </div>
+            ${(() => {
+                const activeBranch = (activeUser.subAdmin && activeUser.subAdmin !== 'all') ? activeUser.subAdmin : ((activeUser.branch && activeUser.branch !== 'all') ? activeUser.branch : 'all');
+                const activeAllowed = getUserAllowedCouncils(activeUser);
+                const knownCouncils = Array.from(new Set([...getAllKnownCouncils(activeBranch), ...activeAllowed.filter(c => c && c !== 'all')]));
+                const hasAllPerm = isTargetUserAdmin || resolveUserPermissionFor(activeUser, 'permissions', 'view_all_councils_transformers', false);
+                const isAllAssigned = activeAllowed.includes('all');
+                const statusBadgeHtml = hasAllPerm
+                    ? '<span id="perm-user-councils-status-badge" style="font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#dcfce7;color:#166534;border:1px solid #86efac;">🌐 يرى جميع المجالس (يمتلك صلاحية الاطلاع على كل المجالس)</span>'
+                    : (isAllAssigned
+                        ? '<span id="perm-user-councils-status-badge" style="font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#e0e7ff;color:#3730a3;border:1px solid #a5b4fc;">🌐 مخصص له جميع المجالس القروية</span>'
+                        : (activeAllowed.length > 0
+                            ? `<span id="perm-user-councils-status-badge" style="font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;">🏘️ مخصص له (${activeAllowed.length}) مجلس قروي</span>`
+                            : '<span id="perm-user-councils-status-badge" style="font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;">🔒 لا يرى أي محولات (لم يُعيّن له مجلس قروي)</span>'));
+                return `
+                    <div class="perm-user-roles-box" id="perm-user-councils-box" style="margin-top:8px; border-color:#bae6fd; background:#f0f9ff;">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <strong style="font-size:0.84rem; color:#0c4a6e;">🏘️ المجالس القروية للمحولات (تعيين مجلس أو أكثر للموظف):</strong>
+                            ${statusBadgeHtml}
+                            ${!isTargetUserAdmin ? `
+                                <span style="margin-right:auto;display:inline-flex;gap:6px;flex-wrap:wrap;">
+                                    <button type="button" id="btn-perm-user-councils-all" class="btn btn-sm" style="background:#0284c7;color:#fff;border:none;padding:3px 10px;border-radius:6px;font-weight:700;cursor:pointer;font-size:0.76rem;">🌐 جميع المجالس</button>
+                                    <button type="button" id="btn-perm-user-councils-clear" class="btn btn-sm secondary" style="padding:3px 10px;border-radius:6px;font-weight:700;cursor:pointer;font-size:0.76rem;">🚫 إلغاء الكل</button>
+                                </span>
+                            ` : ''}
+                        </div>
+                        <div class="perm-user-roles-list" id="perm-user-councils-list" data-all-mode="${isAllAssigned ? '1' : '0'}">
+                            ${knownCouncils.length === 0
+                                ? '<span style="color:#64748b;font-size:0.82rem;">لا توجد مجالس قروية مسجلة بعد.</span>'
+                                : knownCouncils.map(c => {
+                                    const checked = isAllAssigned || activeAllowed.some(ac => normalizeCouncilKey(ac) === normalizeCouncilKey(c));
+                                    return `
+                                        <label class="perm-user-role-pill perm-user-council-pill ${checked ? 'is-checked' : ''}">
+                                            <input type="checkbox" class="cb-perm-user-council" value="${c.replace(/"/g, '&quot;')}" ${checked ? 'checked' : ''} ${isTargetUserAdmin ? 'disabled' : ''}>
+                                            <span>🏘️ ${c}</span>
+                                        </label>
+                                    `;
+                                }).join('')}
+                        </div>
+                    </div>
+                `;
+            })()}
         ` : '';
 
         const scopeSubbarHtml = permTargetMode === 'all_users'
@@ -34374,6 +34714,65 @@ const handlePrintJudicialControlDetails = () => {
                     ? `تم تغيير دور "${activeUser.fullName}" وتطبيق الصلاحيات الأساسية لدور (${getUserRolesDisplay(activeUser)}) بنجاح.`
                     : `تم تحديث أدوار "${activeUser.fullName}": ${getUserRolesDisplay(activeUser)}`);
             });
+        });
+
+        const applyActiveUserCouncilsUpdate = (nextCouncils: string[]) => {
+            if (!activeUser || isTargetUserAdmin) return;
+            activeUser.allowedCouncils = nextCouncils;
+            if (activeUser.isMeedcoSynced) activeUser.customPermissionsLocked = true;
+            syncLoggedInMirror(activeUser);
+            const listContainer = document.getElementById('perm-user-councils-list') as HTMLElement | null;
+            const isAllAssigned = nextCouncils.includes('all');
+            if (listContainer) listContainer.dataset.allMode = isAllAssigned ? '1' : '0';
+            document.querySelectorAll<HTMLInputElement>('#perm-user-councils-list .cb-perm-user-council').forEach(el => {
+                const shouldCheck = isAllAssigned || nextCouncils.some(c => normalizeCouncilKey(c) === normalizeCouncilKey(el.value));
+                el.checked = shouldCheck;
+                el.closest('.perm-user-council-pill')?.classList.toggle('is-checked', shouldCheck);
+            });
+            const badgeEl = document.getElementById('perm-user-councils-status-badge');
+            if (badgeEl) {
+                const hasAllPerm = resolveUserPermissionFor(activeUser, 'permissions', 'view_all_councils_transformers', false);
+                if (hasAllPerm) {
+                    badgeEl.style.cssText = 'font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#dcfce7;color:#166534;border:1px solid #86efac;';
+                    badgeEl.textContent = '🌐 يرى جميع المجالس (يمتلك صلاحية الاطلاع على كل المجالس)';
+                } else if (isAllAssigned) {
+                    badgeEl.style.cssText = 'font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#e0e7ff;color:#3730a3;border:1px solid #a5b4fc;';
+                    badgeEl.textContent = '🌐 مخصص له جميع المجالس القروية';
+                } else if (nextCouncils.length > 0) {
+                    badgeEl.style.cssText = 'font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;';
+                    badgeEl.textContent = `🏘️ مخصص له (${nextCouncils.length}) مجلس قروي`;
+                } else {
+                    badgeEl.style.cssText = 'font-size:0.76rem;font-weight:800;padding:3px 10px;border-radius:12px;background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;';
+                    badgeEl.textContent = '🔒 لا يرى أي محولات (لم يُعيّن له مجلس قروي)';
+                }
+            }
+            const desc = isAllAssigned ? 'جميع المجالس القروية' : (nextCouncils.length > 0 ? nextCouncils.join('، ') : 'بدون مجالس (محظور إلا بصلاحية)');
+            logActivity('تحديث مجالس محولات مستخدم', `تعيين المجالس القروية للمستخدم "${activeUser.fullName}": ${desc}`, '');
+            saveState();
+            if (activeUser.isMeedcoSynced) {
+                void pushMeedcoAppUserOverridesToServer(activeUser);
+            }
+            updateUI();
+            if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+            try { renderUserManagementSection(); } catch (_) {}
+            showToast(`تم تحديث مجالس المحولات للمستخدم "${activeUser.fullName}": ${desc}`);
+        };
+
+        document.querySelectorAll<HTMLInputElement>('#perm-user-councils-list .cb-perm-user-council').forEach(cb => {
+            cb.addEventListener('change', () => {
+                const checked = Array.from(document.querySelectorAll<HTMLInputElement>('#perm-user-councils-list .cb-perm-user-council:checked'))
+                    .map(el => el.value.trim())
+                    .filter(Boolean);
+                applyActiveUserCouncilsUpdate(Array.from(new Set(checked)));
+            });
+        });
+
+        document.getElementById('btn-perm-user-councils-all')?.addEventListener('click', () => {
+            applyActiveUserCouncilsUpdate(['all']);
+        });
+
+        document.getElementById('btn-perm-user-councils-clear')?.addEventListener('click', () => {
+            applyActiveUserCouncilsUpdate([]);
         });
 
         const permUserSearchEl = document.getElementById('perm-user-search') as HTMLInputElement | null;
@@ -55838,7 +56237,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 filtersContainer.innerHTML = filtersHTML;
 
-                populateSelect(document.getElementById('filter-transformer-council') as HTMLSelectElement, state.settings.councilNames, true);
+                populateSelect(document.getElementById('filter-transformer-council') as HTMLSelectElement, getScopedCouncilsForBranch('all'), true);
 
                 populateSelect(document.getElementById('filter-transformer-address') as HTMLSelectElement, state.settings.addresses, true);
 
@@ -58832,7 +59231,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
             data = (state.transformers || []).filter(t =>
 
-                matchesCurrentScope(t) &&
+                matchesTransformerScope(t) &&
 
                 (!councilF || t.councilName === councilF) &&
 
@@ -68618,6 +69017,8 @@ const setupOrgHierarchyEvents = () => {
 
             <th>الإدارة الفرعية / الهندسة</th>
 
+            <th>المجالس القروية (المحولات)</th>
+
             <th>حالة الحساب / الإيقاف</th>
 
             <th>إجراءات</th>
@@ -68705,6 +69106,8 @@ const setupOrgHierarchyEvents = () => {
 
             <td>${brBadge}</td>
 
+            <td>${formatUserCouncilsBadgeHtml(user)}</td>
+
             <td>
 
                 ${statusHtml}
@@ -68751,6 +69154,11 @@ const setupOrgHierarchyEvents = () => {
         clearFormErrors(form);
 
         (form.querySelector('#user-id') as HTMLInputElement).value = '';
+        const resetCouncilList = form.querySelector('#user-councils-checklist') as HTMLElement | null;
+        if (resetCouncilList) {
+            resetCouncilList.dataset.allMode = '0';
+            resetCouncilList.innerHTML = '';
+        }
 
         const roleSelect = form.querySelector('#user-role') as HTMLSelectElement;
 
@@ -68811,6 +69219,64 @@ const setupOrgHierarchyEvents = () => {
 
         const branchSelect = form.querySelector('#user-branch') as HTMLSelectElement | null;
 
+        const renderUserCouncilsChecklist = (selectedCouncils: string[]) => {
+            const checklist = form.querySelector('#user-councils-checklist') as HTMLElement | null;
+            if (!checklist) return;
+            const curBranch = branchSelect?.value || 'all';
+            const availableCouncils = getAllKnownCouncils(curBranch);
+            const allOptions = Array.from(new Set([...availableCouncils, ...selectedCouncils.filter(c => c && c !== 'all')]));
+            const isAllSelected = selectedCouncils.includes('all');
+            if (allOptions.length === 0) {
+                checklist.innerHTML = `<span style="color:#64748b;font-size:0.84rem;">لا توجد مجالس قروية مسجلة لهذه الإدارة.</span>`;
+                checklist.dataset.allMode = isAllSelected ? '1' : '0';
+                return;
+            }
+            checklist.innerHTML = allOptions.map(c => {
+                const isChecked = isAllSelected || selectedCouncils.some(sc => normalizeCouncilKey(sc) === normalizeCouncilKey(c));
+                return `
+                    <label class="user-role-chip ${isChecked ? 'is-checked' : ''}">
+                        <input type="checkbox" class="cb-user-form-council" value="${c.replace(/"/g, '&quot;')}" ${isChecked ? 'checked' : ''}>
+                        <span>🏘️ ${c}</span>
+                    </label>
+                `;
+            }).join('');
+            checklist.dataset.allMode = isAllSelected ? '1' : '0';
+            checklist.querySelectorAll<HTMLInputElement>('.cb-user-form-council').forEach(c => {
+                c.addEventListener('change', () => {
+                    checklist.dataset.allMode = '0';
+                    checklist.querySelectorAll<HTMLInputElement>('.cb-user-form-council').forEach(el => {
+                        el.closest('.user-role-chip')?.classList.toggle('is-checked', el.checked);
+                    });
+                });
+            });
+        };
+        (form as any).__renderUserCouncilsChecklist = renderUserCouncilsChecklist;
+
+        const btnCouncilsAll = form.querySelector('#btn-user-councils-all') as HTMLButtonElement | null;
+        if (btnCouncilsAll) {
+            btnCouncilsAll.onclick = () => {
+                const checklist = form.querySelector('#user-councils-checklist') as HTMLElement | null;
+                if (!checklist) return;
+                checklist.dataset.allMode = '1';
+                checklist.querySelectorAll<HTMLInputElement>('.cb-user-form-council').forEach(el => {
+                    el.checked = true;
+                    el.closest('.user-role-chip')?.classList.toggle('is-checked', true);
+                });
+            };
+        }
+        const btnCouncilsClear = form.querySelector('#btn-user-councils-clear') as HTMLButtonElement | null;
+        if (btnCouncilsClear) {
+            btnCouncilsClear.onclick = () => {
+                const checklist = form.querySelector('#user-councils-checklist') as HTMLElement | null;
+                if (!checklist) return;
+                checklist.dataset.allMode = '0';
+                checklist.querySelectorAll<HTMLInputElement>('.cb-user-form-council').forEach(el => {
+                    el.checked = false;
+                    el.closest('.user-role-chip')?.classList.toggle('is-checked', false);
+                });
+            };
+        }
+
 
 
         const updateUserFormDynamicSelects = () => {
@@ -68865,9 +69331,25 @@ const setupOrgHierarchyEvents = () => {
 
                 }
 
+                const curChecklist = form.querySelector('#user-councils-checklist') as HTMLElement | null;
+                const preservedCouncils = curChecklist?.dataset.allMode === '1'
+                    ? ['all']
+                    : Array.from(form.querySelectorAll<HTMLInputElement>('#user-councils-checklist .cb-user-form-council:checked')).map(c => c.value);
+                renderUserCouncilsChecklist(preservedCouncils);
+
             }
 
         };
+
+        if (branchSelect) {
+            branchSelect.onchange = () => {
+                const curChecklist = form.querySelector('#user-councils-checklist') as HTMLElement | null;
+                const preservedCouncils = curChecklist?.dataset.allMode === '1'
+                    ? ['all']
+                    : Array.from(form.querySelectorAll<HTMLInputElement>('#user-councils-checklist .cb-user-form-council:checked')).map(c => c.value);
+                renderUserCouncilsChecklist(preservedCouncils);
+            };
+        }
 
 
 
@@ -68952,6 +69434,13 @@ const setupOrgHierarchyEvents = () => {
 
         const subAdmin = branch;
 
+        const councilChecklistEl = form.querySelector('#user-councils-checklist') as HTMLElement | null;
+        const isAllCouncilsMode = councilChecklistEl?.dataset.allMode === '1';
+        const checkedCouncils = Array.from(form.querySelectorAll<HTMLInputElement>('#user-councils-checklist .cb-user-form-council:checked'))
+            .map(c => c.value.trim())
+            .filter(Boolean);
+        const allowedCouncils: string[] = isAllCouncilsMode ? ['all'] : Array.from(new Set(checkedCouncils));
+
 
 
         const existingUser = state.users.find(u => u.username === username && u.id !== id);
@@ -68987,6 +69476,9 @@ const setupOrgHierarchyEvents = () => {
             user.subAdmin = subAdmin;
 
             user.branch = branch;
+
+            (user as any).allowedCouncils = allowedCouncils;
+            if ((user as any).isMeedcoSynced) (user as any).customPermissionsLocked = true;
 
             // The main admin's role cannot be changed
 
@@ -69079,6 +69571,7 @@ const setupOrgHierarchyEvents = () => {
                 generalAdmin,
                 subAdmin,
                 branch,
+                allowedCouncils,
                 customPermissionsLocked: true,
                 permissions: [],
                 deniedPermissions: [],
@@ -69190,6 +69683,8 @@ const setupOrgHierarchyEvents = () => {
             editBrSelect.value = userSub;
 
         }
+
+        (form as any).__renderUserCouncilsChecklist?.(getUserAllowedCouncils(user));
 
         (form.querySelector('#user-confirmPassword') as HTMLInputElement).value = '';
 

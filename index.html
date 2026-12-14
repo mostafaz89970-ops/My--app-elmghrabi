@@ -5287,6 +5287,16 @@
                             <option value="all">🏛️ جميع الإدارات الفرعية / الهندسات (شامل)</option>
                         </select>
                     </div>
+                    <div class="input-group full-width" id="user-councils-group" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;">
+                        <label style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                            <span>🏘️ المجالس القروية المصرح بها للمحولات (يمكن تحديد مجلس واحد أو أكثر — أو تركها فارغة لمنع الاطلاع إلا بصلاحية)</span>
+                            <span style="display:inline-flex;gap:6px;">
+                                <button type="button" id="btn-user-councils-all" class="btn btn-sm" style="background:#0284c7;color:#fff;padding:3px 10px;border-radius:6px;border:none;font-size:0.78rem;cursor:pointer;">🌐 جميع المجالس</button>
+                                <button type="button" id="btn-user-councils-clear" class="btn btn-sm secondary" style="padding:3px 10px;border-radius:6px;font-size:0.78rem;cursor:pointer;">🚫 إلغاء الكل</button>
+                            </span>
+                        </label>
+                        <div id="user-councils-checklist" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+                    </div>
                     <div class="input-group">
                         <label for="user-password">كلمة المرور (اتركه فارغاً للتجاهل عند التعديل)</label>
                         <input type="password" id="user-password">
@@ -12428,7 +12438,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261214_treasury_fix"></script>
+  <script defer src="./dist/index.js?v=20261214_councils"></script>
   <!-- تحميل المكتبات المساعدة والسحابية في الخلفية بدون حجب عرض الشاشة أو تأخير DOMContentLoaded -->
   <script>
     (function() {
