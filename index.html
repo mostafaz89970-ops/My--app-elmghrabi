@@ -3784,6 +3784,9 @@
                     <p style="color: #64748b; margin: 4px 0 0 0; font-size: 0.9rem;">متابعة الإيرادات اليومية وتوريدات الزينات والضبطية القضائية وتصفية عهد المحصلين</p>
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button id="treasury-sync-charging-btn" class="btn btn-primary" style="background: #0284c7; border-color: #0284c7; color: #fff;" title="مزامنة مبيعات الشحن الحية من المنظومة الأساسية والبرامج">
+                        <span>🔄 مزامنة مبيعات الشحن</span>
+                    </button>
                     <button id="treasury-open-deposit-btn" class="btn btn-primary" style="background: #10b981; border-color: #10b981;" data-button-permission="treasury_deposit_btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span>إيداع نقدي مباشر</span>
@@ -3822,7 +3825,17 @@
                         <span>💵</span>
                     </div>
                     <div id="kpi-treasury-total-today" style="font-size: 1.7rem; font-weight: 800; font-family: monospace;">0.00 ج.م</div>
-                    <div style="font-size: 0.78rem; opacity: 0.85; margin-top: 6px;">إجمالي المبالغ المحصلة والموردة</div>
+                    <div style="font-size: 0.78rem; opacity: 0.85; margin-top: 6px;">إجمالي المبالغ المحصلة والموردة (شامل الشحن)</div>
+                </div>
+
+                <!-- إيرادات ومبيعات الشحن والكروت -->
+                <div style="background: #ffffff; border: 1px solid #bae6fd; border-top: 4px solid #0284c7; padding: 18px; border-radius: 12px; box-shadow: 0 2px 4px rgba(2,132,199,0.06);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; color: #0369a1; margin-bottom: 6px;">
+                        <span style="font-size: 0.9rem; font-weight: 700;">مبيعات وإيرادات الشحن</span>
+                        <span>⚡</span>
+                    </div>
+                    <div id="kpi-treasury-charging-today" style="font-size: 1.5rem; font-weight: 800; color: #0284c7; font-family: monospace;">0.00 ج.م</div>
+                    <div id="kpi-treasury-charging-count" style="font-size: 0.8rem; color: #64748b; margin-top: 6px;">0 عملية شحن وكارت</div>
                 </div>
 
                 <!-- تحصيلات الزينات -->
@@ -3884,6 +3897,7 @@
                                 <th>المحصل / المستخدم</th>
                                 <th>تحصيلات الزينات</th>
                                 <th>تحصيلات الضبطية</th>
+                                <th>مبيعات الشحن</th>
                                 <th>إجمالي التحصيل</th>
                                 <th>المورد للخزينة</th>
                                 <th>المتبقي بالعهدة</th>
@@ -3949,6 +3963,7 @@
                             <th>الدور الوظيفي</th>
                             <th>تحصيلات الزينات</th>
                             <th>تحصيلات الضبطية</th>
+                            <th>مبيعات الشحن</th>
                             <th>إجمالي المحصل</th>
                             <th>المورد للخزينة</th>
                             <th>المتبقي بالعهدة</th>
@@ -3987,9 +4002,11 @@
                     <input type="text" id="treasury-log-search" class="form-control" placeholder="بحث باسم المشترك، المحصل، أو رقم الإيصال..." style="padding: 6px 14px; border-radius: 6px; border: 1px solid #cbd5e1; width: 280px;">
                     <select id="treasury-log-type-filter" class="form-control" style="padding: 6px 12px; border-radius: 6px; border: 1px solid #cbd5e1;">
                         <option value="all">جميع أنواع العمليات</option>
+                        <option value="charging">عمليات ومبيعات الشحن</option>
                         <option value="zinat">تحصيلات الزينات</option>
                         <option value="judicial">تحصيلات الضبطية القضائية</option>
                         <option value="settlement">تصفيات وتوريدات العهد</option>
+                        <option value="central_supply">توريدات الخزينة المركزية</option>
                         <option value="manual_deposit">إيداعات نقدية مباشرة</option>
                     </select>
                     <input type="date" id="treasury-log-date-from" class="form-control" title="من تاريخ" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #cbd5e1;">
@@ -12453,7 +12470,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261215_central_treasury"></script>
+  <script defer src="./dist/index.js?v=20261215_treasury_charging"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {
@@ -12849,6 +12866,8 @@
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.85rem; color: #475569;">
                         <div>تحصيلات الزينات: <b id="settle-zinat-amount" style="color: #1e40af;">0.00 ج.م</b></div>
                         <div>تحصيلات الضبطية: <b id="settle-judicial-amount" style="color: #6d28d9;">0.00 ج.م</b></div>
+                        <div>مبيعات الشحن والكروت: <b id="settle-charge-amount" style="color: #0284c7;">0.00 ج.م</b></div>
+                        <div>مورّد بحافظات التوريد: <b id="settle-portfolio-amount" style="color: #0f766e;">0.00 ج.م</b></div>
                         <div>إجمالي التحصيل: <b id="settle-total-collected" style="color: #0f172a;">0.00 ج.م</b></div>
                         <div>المتبقي المطلوب توريده: <b id="settle-remaining-amount" style="color: #dc2626; font-size: 0.95rem;">0.00 ج.م</b></div>
                     </div>

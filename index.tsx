@@ -823,6 +823,7 @@ let state = {
     cardOperations: [] as any[],
     supplyPortfolios: [] as any[],
     centralTreasurySupplies: [] as any[],
+    liveChargingSalesByDate: {} as Record<string, any[]>,
 
     transformers: [] as DataItem[], // New: Transformer Management
 
@@ -4136,6 +4137,8 @@ const refreshCurrentActiveSection = () => {
 
         renderTreasuryTransactionsLog();
 
+        void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
+
     } else if (sectionId === 'collection-zinat') {
 
         renderZinatCollectionSection();
@@ -5259,7 +5262,7 @@ const loadState = async () => {
 
             'meters', 'subscribers', 'users', 'activityLog', 'judicialControl', 'lostMeterMemos', 'zinatCollection', 'mukayasat', 'transformers', 'debts',
 
-            'treasuryTransactions', 'treasurySettlements', 'transformerLoads', 'pendingRequests', 'mukayasatAccountSystemSaved', 'cleaningFeeExceptions'
+            'treasuryTransactions', 'treasurySettlements', 'cardOperations', 'supplyPortfolios', 'centralTreasurySupplies', 'transformerLoads', 'pendingRequests', 'mukayasatAccountSystemSaved', 'cleaningFeeExceptions'
 
         ];
 
@@ -15064,6 +15067,12 @@ const handlePrintJudicialControlDetails = () => {
                     });
                     const data = await res.json();
                     if (data && data.success) {
+                        await markCardOperationCancelledInTreasury({
+                            chargeId: moveId,
+                            meterNumber: cust.meterNumber || meterNum,
+                            amount: val,
+                            reason: reason.trim()
+                        });
                         const seqTxt = data.newChargeSequence != null ? ` (المسلسل الحالي: #${data.newChargeSequence})` : '';
                         showToast((data.message || 'تم إلغاء الشحنة بنجاح!') + seqTxt, 'success');
                         searchMeterMovements(cust.code || cust.meterNumber);
@@ -23323,6 +23332,22 @@ const handlePrintJudicialControlDetails = () => {
 
             });
 
+            ((state as any).cardOperations || []).forEach((op: any) => {
+
+                if (normalizeDateStr(op.date) === targetDate || normalizeDateStr(op.settlementDate) === targetDate) {
+
+                    op.treasuryStatus = 'معلقة';
+
+                    op.isSettled = false;
+
+                    delete op.settlementReceiptNumber;
+
+                    delete op.settlementDate;
+
+                }
+
+            });
+
             logActivity('تصفير الخزينة', `تم تصفير حركات وتصفيات الخزينة لتاريخ (${activeTreasuryDateFilter}) بواسطة ${loggedInUser?.fullName}`);
 
             showToast(`تم تصفير حركات وتوريدات الخزينة لتاريخ ${activeTreasuryDateFilter} بنجاح.`, 'success');
@@ -23362,6 +23387,18 @@ const handlePrintJudicialControlDetails = () => {
                     delete p.settlementDate;
 
                 });
+
+            });
+
+            ((state as any).cardOperations || []).forEach((op: any) => {
+
+                op.treasuryStatus = 'معلقة';
+
+                op.isSettled = false;
+
+                delete op.settlementReceiptNumber;
+
+                delete op.settlementDate;
 
             });
 
@@ -23405,7 +23442,7 @@ const handlePrintJudicialControlDetails = () => {
 
         role: string;
 
-    roles?: string[];
+        roles?: string[];
 
         zinatAmount: number;
 
@@ -23415,7 +23452,13 @@ const handlePrintJudicialControlDetails = () => {
 
         judicialCount: number;
 
+        chargeAmount: number;
+
+        chargeCount: number;
+
         manualAmount: number;
+
+        supplyPortfolioAmount: number;
 
         totalCollected: number;
 
@@ -23431,13 +23474,257 @@ const handlePrintJudicialControlDetails = () => {
 
     }
 
+    const isDemoSeedCardOp = (op: any): boolean => {
+        const id = String(op?.id || '').trim();
+        return /^(REC-5000\d+|CHG-NC-6000\d+|CHG-7000\d+)$/.test(id);
+    };
 
+    const getEffectiveCardOpCashAmount = (op: any): number => {
+        if (!op || op.isCancelled || op.operationType === 'charge_cancel' || op.operationType === 'refund') return 0;
+        const net = Number(op.netCollected ?? op.rechargeAmount ?? 0) || 0;
+        if (op.operationType === 'replacement_no_charge') {
+            return Number((net || Number(op.cardPrice || 0)).toFixed(2));
+        }
+        return Number(net.toFixed(2));
+    };
 
-    const calculateUserCustodySummary = (targetUser: any, dateFilter?: string): UserCustodySummary => {
+    const getLiveChargingMapSafe = (): Record<string, any[]> => {
+        if (!(state as any).liveChargingSalesByDate || typeof (state as any).liveChargingSalesByDate !== 'object') {
+            (state as any).liveChargingSalesByDate = {};
+        }
+        return (state as any).liveChargingSalesByDate;
+    };
+
+    const collectCombinedChargingForTreasury = (dateFilter?: string) => {
+        const targetDate = (dateFilter && dateFilter !== 'all') ? normalizeDateStr(dateFilter) : null;
+        const items: any[] = [];
+        const byUser = new Map<string, { displayName: string; amount: number; count: number; localReceipts: Set<string> }>();
+
+        const ensureBucket = (nameOrUser: string) => {
+            const key = normalizeArUserKey(nameOrUser) || 'غير محدد';
+            if (!byUser.has(key)) {
+                byUser.set(key, { displayName: String(nameOrUser || 'مسؤول الشحن').trim() || 'مسؤول الشحن', amount: 0, count: 0, localReceipts: new Set() });
+            }
+            return byUser.get(key)!;
+        };
+
+        // 1. Local card & charging operations (actual operations, excluding initial demo seed)
+        const localSumByUser = new Map<string, number>();
+        ((state as any).cardOperations || []).filter(matchesCurrentScope).forEach((op: any) => {
+            if (isDemoSeedCardOp(op)) return;
+            const opDate = normalizeDateStr(op.date || op.createdAt);
+            if (targetDate && opDate !== targetDate) return;
+            const opCash = getEffectiveCardOpCashAmount(op);
+            const isCancel = Boolean(op.isCancelled || op.operationType === 'charge_cancel' || op.operationType === 'refund');
+            if (opCash <= 0 && !isCancel) return;
+
+            const opOperator = String(op.operatorName || op.cashierName || op.changerName || op.operatorUsername || 'مسؤول الشحن').trim();
+            const bucket = ensureBucket(opOperator);
+            if (!isCancel) {
+                bucket.amount = Number((bucket.amount + opCash).toFixed(2));
+                bucket.count += 1;
+                const uKey = normalizeArUserKey(opOperator);
+                localSumByUser.set(uKey, Number(((localSumByUser.get(uKey) || 0) + opCash).toFixed(2)));
+            }
+            const rcpt = String(op.receiptNumber || op.chargeId || op.id || '').trim();
+            if (rcpt) bucket.localReceipts.add(rcpt);
+            if (op.operatorUsername) ensureBucket(op.operatorUsername).localReceipts.add(rcpt);
+
+            items.push({
+                id: `chg-${op.id || items.length}`,
+                type: 'charging',
+                typeName: isCancel ? 'شحنة ملغاة (مسترجعة)' : (op.operationTypeName || 'شحن طاقة'),
+                date: opDate,
+                time: op.time || '',
+                collector: opOperator,
+                collectorUsername: op.operatorUsername || '',
+                party: `${op.customerName || 'مشترك'}${op.meterNumber ? ` (عداد: ${op.meterNumber})` : ''}`,
+                amount: isCancel ? 0 : opCash,
+                receiptNumber: rcpt || '-',
+                isSettled: Boolean(op.isSettled === true || op.treasuryStatus === 'تم التوريد والتصفية بالخزينة'),
+                treasuryStatus: isCancel
+                    ? 'شحنة ملغاة ❌'
+                    : ((op.isSettled === true || op.treasuryStatus === 'تم التوريد والتصفية بالخزينة') ? 'تم التوريد والتصفية بالخزينة ✔️' : 'معلقة طرف الكاشير (قيد التوريد) ⏳'),
+                notes: op.notes || `${op.paymentMethod || 'نقدي'}${op.cardPrice ? ` | كارت: ${op.cardPrice} ج.م` : ''}`,
+                isLiveSynced: false
+            });
+        });
+
+        // 2. Live integrated MEEDCO / Maasara / Iskra sales (smart deduplication against local ops)
+        const liveMap = getLiveChargingMapSafe();
+        const dateKeys = targetDate ? (Array.isArray(liveMap[targetDate]) ? [targetDate] : []) : Object.keys(liveMap);
+
+        dateKeys.forEach((dk) => {
+            const usersArr = Array.isArray(liveMap[dk]) ? liveMap[dk] : [];
+            usersArr.forEach((lu: any) => {
+                const liveName = String(lu.userName || '').trim();
+                if (!liveName) return;
+                const liveTotal = Number(lu.totalSystemsAmount ?? lu.totalAmount ?? 0) || 0;
+                const liveCount = Number(lu.totalRechargesCount ?? lu.count ?? 0) || 0;
+                if (liveTotal <= 0 && liveCount <= 0) return;
+
+                const bucket = ensureBucket(liveName);
+                const uKey = normalizeArUserKey(liveName);
+                const localAmtForUser = localSumByUser.get(uKey) || 0;
+                const deltaAmt = Number(Math.max(0, liveTotal - localAmtForUser).toFixed(2));
+                const localCountForUser = bucket.count;
+                const deltaCnt = Math.max(0, liveCount - localCountForUser);
+
+                if (deltaAmt > 0.01) {
+                    bucket.amount = Number((bucket.amount + deltaAmt).toFixed(2));
+                    bucket.count += Math.max(1, deltaCnt);
+
+                    const breakdownParts: string[] = [];
+                    if (Number(lu.meedco?.amount || 0) > 0) breakdownParts.push(`الموحد: ${Number(lu.meedco.amount).toLocaleString()} ج.م`);
+                    if (Number(lu.maasara?.amount || 0) > 0) breakdownParts.push(`المعصرة: ${Number(lu.maasara.amount).toLocaleString()} ج.م`);
+                    if (Number(lu.iskra?.amount || 0) > 0) breakdownParts.push(`إسكرا: ${Number(lu.iskra.amount).toLocaleString()} ج.م`);
+
+                    items.push({
+                        id: `live-chg-${dk}-${uKey}`,
+                        type: 'charging',
+                        typeName: 'مبيعات الشحن (المنظومة الأساسية ⇄)',
+                        date: dk,
+                        time: '',
+                        collector: liveName,
+                        collectorUsername: '',
+                        party: `${Math.max(1, deltaCnt)} حركة شحن (${breakdownParts.join(' + ') || 'المنظومة المدمجة'})`,
+                        amount: deltaAmt,
+                        receiptNumber: `MEEDCO-${dk}`,
+                        isSettled: Number(lu.cashSupplied || 0) >= liveTotal && liveTotal > 0,
+                        treasuryStatus: Number(lu.cashSupplied || 0) >= liveTotal && liveTotal > 0
+                            ? 'تم التوريد بحافظة المنظومة ✔️'
+                            : 'مبيعات شحن حية من المنظومة ⏳',
+                        notes: breakdownParts.join(' | ') || 'مزامنة شحن تلقائية من التطبيق الأساسي',
+                        isLiveSynced: true
+                    });
+                }
+            });
+        });
+
+        let totalAmount = 0;
+        let totalCount = 0;
+        byUser.forEach((v) => {
+            totalAmount += v.amount;
+            totalCount += v.count;
+        });
+
+        return {
+            items,
+            byUser,
+            totalAmount: Number(totalAmount.toFixed(2)),
+            totalCount
+        };
+    };
+
+    let treasuryLiveSyncInFlight = false;
+    const syncLiveChargingSalesToTreasury = async (dateFilter?: string, forceLive = false) => {
+        if (treasuryLiveSyncInFlight) return;
+        const targetYmd = (dateFilter && dateFilter !== 'all') ? normalizeDateStr(dateFilter) : normalizeDateStr(new Date().toISOString().slice(0, 10));
+        if (!targetYmd) return;
+
+        treasuryLiveSyncInFlight = true;
+        const syncBtn = document.getElementById('treasury-sync-charging-btn') as HTMLButtonElement | null;
+        const origText = syncBtn ? syncBtn.innerHTML : '';
+        if (syncBtn && forceLive) {
+            syncBtn.disabled = true;
+            syncBtn.innerHTML = '<span>⏳ جاري مزامنة الشحن...</span>';
+        }
+        try {
+            const endpoint = forceLive
+                ? `http://127.0.0.1:5002/api/reports/comprehensive-daily?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`
+                : `http://127.0.0.1:5002/api/reports/comprehensive-cache?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`;
+            let res = await fetch(endpoint).then(r => r.json()).catch(() => null);
+            if (!forceLive && (!res || !res.success || !res.data?.users)) {
+                res = await fetch(`http://127.0.0.1:5002/api/reports/comprehensive-daily?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`).then(r => r.json()).catch(() => null);
+            }
+            if (res && res.success && Array.isArray(res.data?.users)) {
+                const liveMap = getLiveChargingMapSafe();
+                liveMap[targetYmd] = res.data.users.map((u: any) => ({
+                    userName: u.userName,
+                    branch: u.branch,
+                    subAdmin: u.subAdmin,
+                    meedco: { amount: Number(u.meedco?.amount || 0), count: Number(u.meedco?.count || 0) },
+                    maasara: { amount: Number(u.maasara?.amount || 0), count: Number(u.maasara?.count || 0) },
+                    iskra: { amount: Number(u.iskra?.amount || 0), count: Number(u.iskra?.count || 0) },
+                    totalSystemsAmount: Number(u.totalSystemsAmount || 0),
+                    totalRechargesCount: Number(u.totalRechargesCount || 0),
+                    cashSupplied: Number(u.cashSupplied || 0)
+                }));
+                await saveState();
+                renderTreasuryDashboard();
+                renderTreasuryUserSettlements();
+                renderTreasuryTransactionsLog();
+                if (forceLive) {
+                    const tot = liveMap[targetYmd].reduce((s: number, u: any) => s + Number(u.totalSystemsAmount || 0), 0);
+                    showToast(`تمت مزامنة مبيعات الشحن لتاريخ ${targetYmd}: إجمالي ${tot.toLocaleString()} ج.م عبر ${liveMap[targetYmd].length} محصل.`, 'success');
+                }
+            } else if (forceLive) {
+                showToast('يتم احتساب عمليات الشحن المحلية والسحابية حالياً (خادم المنظومة المحلي غير متصل).', 'info');
+            }
+        } catch (e: any) {
+            if (forceLive) showToast('تعذر جلب تقرير الشحن الحي: ' + (e?.message || 'خطأ غير معروف'), 'warning');
+        } finally {
+            treasuryLiveSyncInFlight = false;
+            if (syncBtn && forceLive) {
+                syncBtn.disabled = false;
+                syncBtn.innerHTML = origText;
+            }
+        }
+    };
+
+    const canUserPerformChargingOperation = (actionLabel = 'الشحن'): boolean => {
+        const curUser = loggedInUser;
+        if (!curUser) return true;
+        const matchedStateUser = (state.users || []).find((u: any) =>
+            String(u.username || '').toLowerCase() === String(curUser.username || '').toLowerCase()
+            || normalizeArUserKey(u.fullName) === normalizeArUserKey(curUser.fullName)
+        );
+        const suspended = Boolean((curUser as any).isSuspended || matchedStateUser?.isSuspended);
+        if (suspended) {
+            const reason = (curUser as any).suspendReason || matchedStateUser?.suspendReason || 'عدم تصفية العهدة المالية بالخزينة';
+            showToast(`⛔ تم إيقاف ${actionLabel} لحسابك من الخزينة العامة! السبب: (${reason}). يرجى تصفية العهدة أولاً لإعادة التفعيل.`, 'error');
+            return false;
+        }
+        return true;
+    };
+
+    const markCardOperationCancelledInTreasury = async (opts: { chargeId?: string; meterNumber?: string; amount?: number; reason?: string }) => {
+        if (!Array.isArray((state as any).cardOperations)) return;
+        const ops: any[] = (state as any).cardOperations;
+        const cid = String(opts.chargeId || '').trim();
+        const mtr = String(opts.meterNumber || '').trim();
+        let found = false;
+        for (let i = 0; i < ops.length; i++) {
+            const op = ops[i];
+            if (op.isCancelled) continue;
+            const matchId = cid && (String(op.id || '') === cid || String(op.receiptNumber || '') === cid);
+            const matchFallback = !cid && mtr && String(op.meterNumber || '') === mtr && Math.abs(Number(op.rechargeAmount || 0) - Number(opts.amount || 0)) < 0.01;
+            if (matchId || matchFallback) {
+                op.isCancelled = true;
+                op.cancelledAt = new Date().toISOString();
+                op.cancelReason = opts.reason || 'إلغاء شحنة';
+                op.treasuryStatus = 'شحنة ملغاة ❌';
+                found = true;
+                break;
+            }
+        }
+        if (found) {
+            await saveState();
+            renderTreasuryDashboard();
+            renderTreasuryUserSettlements();
+            renderTreasuryTransactionsLog();
+        }
+    };
+
+    const calculateUserCustodySummary = (targetUser: any, dateFilter?: string, precomputedCharging?: ReturnType<typeof collectCombinedChargingForTreasury>): UserCustodySummary => {
 
         const username = targetUser.username;
 
         const fullName = targetUser.fullName || username;
+
+        const normFull = normalizeArUserKey(fullName);
+
+        const normUser = normalizeArUserKey(username);
 
         const targetDate = (dateFilter && dateFilter !== 'all') ? normalizeDateStr(dateFilter) : null;
 
@@ -23511,17 +23798,25 @@ const handlePrintJudicialControlDetails = () => {
 
         });
 
+        const chgData = precomputedCharging || collectCombinedChargingForTreasury(dateFilter);
+        const bucketFull = normFull ? chgData.byUser.get(normFull) : undefined;
+        const bucketUser = (normUser && normUser !== normFull) ? chgData.byUser.get(normUser) : undefined;
+        const chargeAmount = Number(((bucketFull?.amount || 0) + (bucketUser?.amount || 0)).toFixed(2));
+        const chargeCount = (bucketFull?.count || 0) + (bucketUser?.count || 0);
 
 
-        const totalCollected = Number((zinatAmount + judicialAmount + manualAmount).toFixed(2));
+
+        const totalCollected = Number((zinatAmount + judicialAmount + manualAmount + chargeAmount).toFixed(2));
 
 
 
         let totalSettled = 0;
 
+        const settlementReceipts = new Set<string>();
+
         (state.treasurySettlements || []).filter(matchesCurrentScope).forEach((s: any) => {
 
-            const matchesUser = s.collectorUsername === username || s.collectorName === fullName;
+            const matchesUser = s.collectorUsername === username || s.collectorName === fullName || (normFull && normalizeArUserKey(s.collectorName) === normFull);
 
             const matchesDate = !targetDate || normalizeDateStr(s.settlementDate) === targetDate;
 
@@ -23529,11 +23824,37 @@ const handlePrintJudicialControlDetails = () => {
 
                 totalSettled += Number(s.totalAmount) || 0;
 
+                if (s.receiptNumber) settlementReceipts.add(String(s.receiptNumber).trim());
+
             }
 
         });
 
-        totalSettled = Number(totalSettled.toFixed(2));
+        let supplyPortfolioAmount = 0;
+
+        ((state as any).supplyPortfolios || []).forEach((p: any) => {
+
+            const pUserNorm = normalizeArUserKey(p.userName || '');
+
+            const matchesUser = (normFull && pUserNorm === normFull) || (normUser && pUserNorm === normUser);
+
+            const matchesDate = !targetDate || normalizeDateStr(p.date || p.createdAt) === targetDate;
+
+            const rcptKey = String(p.portfolioNumber || '').trim();
+
+            if (matchesUser && matchesDate && (!rcptKey || !settlementReceipts.has(rcptKey))) {
+
+                const amt = Number(p.totalCash || p.totalSystems || 0) || 0;
+
+                supplyPortfolioAmount += amt;
+
+            }
+
+        });
+
+        supplyPortfolioAmount = Number(supplyPortfolioAmount.toFixed(2));
+
+        totalSettled = Number((totalSettled + supplyPortfolioAmount).toFixed(2));
 
 
 
@@ -23573,7 +23894,13 @@ const handlePrintJudicialControlDetails = () => {
 
             judicialCount,
 
+            chargeAmount,
+
+            chargeCount,
+
             manualAmount: Number(manualAmount.toFixed(2)),
+
+            supplyPortfolioAmount,
 
             totalCollected,
 
@@ -23657,11 +23984,29 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        const totalRevenues = Number((totalZinat + totalJudicial + totalManual).toFixed(2));
+        const chgTotals = collectCombinedChargingForTreasury(dateFilter || 'today');
+
+        const totalCharging = chgTotals.totalAmount;
+
+        const chargingCount = chgTotals.totalCount;
+
+        const totalRevenues = Number((totalZinat + totalJudicial + totalManual + totalCharging).toFixed(2));
 
 
 
-        const userSummaries = state.users.filter(matchesCurrentScope).map(u => calculateUserCustodySummary(u, dateFilter || 'today'));
+        const userSummaries = state.users.filter(matchesCurrentScope).map(u => calculateUserCustodySummary(u, dateFilter || 'today', chgTotals));
+
+        const matchedKeys = new Set<string>();
+        userSummaries.forEach((us) => {
+            if (normalizeArUserKey(us.fullName)) matchedKeys.add(normalizeArUserKey(us.fullName));
+            if (normalizeArUserKey(us.username)) matchedKeys.add(normalizeArUserKey(us.username));
+        });
+        chgTotals.byUser.forEach((bucket, uKey) => {
+            if (!matchedKeys.has(uKey) && bucket.amount > 0) {
+                const syntheticUser = { username: bucket.displayName, fullName: bucket.displayName, role: 'كاشير شحن', isSuspended: false };
+                userSummaries.push(calculateUserCustodySummary(syntheticUser, dateFilter || 'today', chgTotals));
+            }
+        });
 
         const pendingUnsettledTotal = userSummaries.reduce((sum, u) => sum + u.remaining, 0);
 
@@ -23682,6 +24027,10 @@ const handlePrintJudicialControlDetails = () => {
             totalJudicial: Number(totalJudicial.toFixed(2)),
 
             judicialCount,
+
+            totalCharging,
+
+            chargingCount,
 
             totalManual: Number(totalManual.toFixed(2)),
 
@@ -23739,6 +24088,16 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
+        const kpiCharging = document.getElementById('kpi-treasury-charging-today');
+
+        if (kpiCharging) kpiCharging.textContent = totals.totalCharging.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ج.م';
+
+        const kpiChargingCount = document.getElementById('kpi-treasury-charging-count');
+
+        if (kpiChargingCount) kpiChargingCount.textContent = totals.chargingCount + ' عملية شحن وكارت';
+
+
+
         const kpiZinat = document.getElementById('kpi-treasury-zinat-today');
 
         if (kpiZinat) kpiZinat.textContent = totals.totalZinat.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ج.م';
@@ -23783,7 +24142,7 @@ const handlePrintJudicialControlDetails = () => {
 
             if (relevantUsers.length === 0) {
 
-                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#94a3b8; padding:20px;">لا توجد حركات تحصيل أو عهد معلقة لهذا اليوم.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#94a3b8; padding:20px;">لا توجد حركات تحصيل أو شحن أو عهد معلقة لهذا اليوم.</td></tr>';
 
             } else {
 
@@ -23820,6 +24179,8 @@ const handlePrintJudicialControlDetails = () => {
                         <td>${u.zinatAmount.toLocaleString()} ج.م</td>
 
                         <td>${u.judicialAmount.toLocaleString()} ج.م</td>
+
+                        <td style="color:#0284c7; font-weight:700;">${u.chargeAmount.toLocaleString()} ج.م <small style="color:#64748b;">(${u.chargeCount})</small></td>
 
                         <td><b>${u.totalCollected.toLocaleString()} ج.م</b></td>
 
@@ -23883,7 +24244,9 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        const allSummaries = state.users.filter(matchesCurrentScope).map(u => calculateUserCustodySummary(u, dateFilter));
+        const totals = calculateTreasuryDailyTotals(dateFilter);
+
+        const allSummaries = totals.userSummaries;
 
 
 
@@ -23927,7 +24290,7 @@ const handlePrintJudicialControlDetails = () => {
 
         if (filtered.length === 0) {
 
-            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#94a3b8; padding:20px;">لا توجد سجلات مطابقة لمعايير البحث والتصفية.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; color:#94a3b8; padding:20px;">لا توجد سجلات مطابقة لمعايير البحث والتصفية.</td></tr>';
 
             return;
 
@@ -23978,6 +24341,8 @@ const handlePrintJudicialControlDetails = () => {
                 <td>${u.zinatAmount.toLocaleString()} ج.م <br><small style="color:#64748b;">(${u.zinatCount} إيصال)</small></td>
 
                 <td>${u.judicialAmount.toLocaleString()} ج.م <br><small style="color:#64748b;">(${u.judicialCount} محضر)</small></td>
+
+                <td style="color:#0284c7; font-weight:700;">${u.chargeAmount.toLocaleString()} ج.م <br><small style="color:#64748b;">(${u.chargeCount} عملية)</small></td>
 
                 <td><b style="font-size:1.05rem;">${u.totalCollected.toLocaleString()} ج.م</b></td>
 
@@ -24177,7 +24542,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        // 4. Manual deposits
+        // 4. Manual deposits & central supplies
 
         (state.treasuryTransactions || []).filter(matchesCurrentScope).forEach((t: any) => {
 
@@ -24206,6 +24571,11 @@ const handlePrintJudicialControlDetails = () => {
             });
 
         });
+
+        // 5. Charging & Card operations (local + live synced MEEDCO/Maasara/Iskra)
+
+        const chgForLog = collectCombinedChargingForTreasury('all');
+        chgForLog.items.forEach((ci: any) => list.push(ci));
 
 
 
@@ -24274,6 +24644,10 @@ const handlePrintJudicialControlDetails = () => {
             const tr = document.createElement('tr');
 
             let typeColor = '#3b82f6';
+
+            if (item.type === 'charging') typeColor = '#0284c7';
+
+            if (item.type === 'central_supply') typeColor = '#0f766e';
 
             if (item.type === 'judicial') typeColor = '#8b5cf6';
 
@@ -24345,9 +24719,12 @@ const handlePrintJudicialControlDetails = () => {
 
     (window as any).openTreasurySettlementModal = (username: string) => {
 
-        const user = state.users.find(u => u.username === username);
+        const user = state.users.find(u => u.username === username || normalizeArUserKey(u.fullName) === normalizeArUserKey(username));
 
-        if (!user) return;
+        if (!user) {
+            showToast('يرجى إضافة أو مزامنة حساب المستخدم في القائمة أولاً لإتمام التصفية.', 'warning');
+            return;
+        }
 
 
 
@@ -24361,13 +24738,19 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        (document.getElementById('settle-target-username') as HTMLInputElement).value = username;
+        (document.getElementById('settle-target-username') as HTMLInputElement).value = user.username;
 
-        document.getElementById('settle-collector-name')!.textContent = `المحصل: ${summary.fullName} (@${username})`;
+        document.getElementById('settle-collector-name')!.textContent = `المحصل: ${summary.fullName} (@${user.username})`;
 
         document.getElementById('settle-zinat-amount')!.textContent = summary.zinatAmount.toLocaleString() + ' ج.م';
 
         document.getElementById('settle-judicial-amount')!.textContent = summary.judicialAmount.toLocaleString() + ' ج.م';
+
+        const chgEl = document.getElementById('settle-charge-amount');
+        if (chgEl) chgEl.textContent = summary.chargeAmount.toLocaleString() + ' ج.م';
+
+        const portEl = document.getElementById('settle-portfolio-amount');
+        if (portEl) portEl.textContent = summary.supplyPortfolioAmount.toLocaleString() + ' ج.م';
 
         document.getElementById('settle-total-collected')!.textContent = summary.totalCollected.toLocaleString() + ' ج.م';
 
@@ -24902,6 +25285,8 @@ const handlePrintJudicialControlDetails = () => {
 
             judicialAmount: summary.judicialAmount,
 
+            chargeAmount: summary.chargeAmount,
+
             receiptNumber,
 
             settledBy: loggedInUser?.fullName || 'مسؤول الخزينة',
@@ -24977,6 +25362,20 @@ const handlePrintJudicialControlDetails = () => {
         });
 
 
+
+        // وتحديث مباشر لحالة السداد والتوريد في عمليات الشحن والكروت
+        const normUserFull = normalizeArUserKey(user.fullName || user.username);
+        ((state as any).cardOperations || []).forEach((op: any) => {
+            const opUserNorm = normalizeArUserKey(op.operatorName || op.cashierName || '');
+            const matchesUser = (op.operatorUsername && op.operatorUsername === user.username) || (normUserFull && opUserNorm === normUserFull);
+            const matchesDate = !targetDateNorm || normalizeDateStr(op.date || op.createdAt) === targetDateNorm;
+            if (matchesUser && matchesDate && !op.isCancelled) {
+                op.treasuryStatus = 'تم التوريد والتصفية بالخزينة';
+                op.isSettled = true;
+                op.settlementDate = activeTreasuryDateFilter;
+                op.settlementReceiptNumber = receiptNumber;
+            }
+        });
 
         if (autoUnsuspend && user.isSuspended) {
 
@@ -25240,6 +25639,8 @@ const handlePrintJudicialControlDetails = () => {
 
                     <td style="font-family:monospace;">${u.judicialAmount.toLocaleString()} ج.م</td>
 
+                    <td style="font-family:monospace; color:#0284c7; font-weight:bold;">${u.chargeAmount.toLocaleString()} ج.م</td>
+
                     <td style="font-family:monospace; font-weight:bold;">${u.totalCollected.toLocaleString()} ج.م</td>
 
                     <td style="font-family:monospace; color:#15803d; font-weight:bold;">${u.totalSettled.toLocaleString()} ج.م</td>
@@ -25373,6 +25774,8 @@ const handlePrintJudicialControlDetails = () => {
                             <th>الزينات</th>
 
                             <th>الضبطية</th>
+
+                            <th>الشحن</th>
 
                             <th>إجمالي المحصل</th>
 
@@ -25563,6 +25966,17 @@ const handlePrintJudicialControlDetails = () => {
             });
 
         });
+
+        const chgPrint = collectCombinedChargingForTreasury(activeTreasuryDateFilter);
+        chgPrint.items.forEach((ci: any) => list.push({
+            type: 'charging',
+            typeName: ci.typeName,
+            amount: Number(ci.amount || 0),
+            date: ci.date,
+            collector: ci.collector || '-',
+            receiptNumber: ci.receiptNumber || '-',
+            notes: ci.party || ci.notes || '-'
+        }));
 
 
 
@@ -31668,6 +32082,10 @@ const handlePrintJudicialControlDetails = () => {
 
         if (!state.cardOperations) (state as any).cardOperations = [];
 
+        if (!op.operatorUsername && loggedInUser?.username) op.operatorUsername = loggedInUser.username;
+
+        stampItemWithScope(op);
+
         // Prevent duplicate IDs
 
         const existingIdx = (state as any).cardOperations.findIndex((item: any) => item.id === op.id);
@@ -31683,6 +32101,12 @@ const handlePrintJudicialControlDetails = () => {
         }
 
         saveState();
+
+        try {
+            renderTreasuryDashboard();
+            renderTreasuryUserSettlements();
+            renderTreasuryTransactionsLog();
+        } catch (_) {}
 
     }
 
@@ -41491,6 +41915,12 @@ const handlePrintJudicialControlDetails = () => {
                 }).then(r => r.json());
 
                 if (res && res.success) {
+                    await markCardOperationCancelledInTreasury({
+                        chargeId: tx.Id || tx.OrderId || tx.chargeId || tx.id || '',
+                        meterNumber: c.meterNumber,
+                        amount: amt,
+                        reason
+                    });
                     const seqTxt = res.newChargeSequence != null ? ` (المسلسل الجديد: #${res.newChargeSequence})` : '';
                     showToast((res.message || 'تم إلغاء الشحنة بنجاح.') + seqTxt, 'success');
                     await loadCustomer(c.meterNumber || c.code || d.accountId);
@@ -47301,17 +47731,17 @@ const handlePrintJudicialControlDetails = () => {
 
         if (!hasButtonPermission('charging_card_access')) {
 
-        if (!currentChargingCustomer) {
-
-            showToast('يرجى قراءة كارت المشترك أولاً لتعبئة البيانات وتنفيذ الشحن.', 'warning');
+            showToast('عفواً، ليس لديك صلاحية تنفيذ شحن الكروت (Elec.Permissions.Cards.Charges)', 'error');
 
             return;
 
         }
 
+        if (!canUserPerformChargingOperation('شحن الكروت')) return;
 
+        if (!currentChargingCustomer) {
 
-            showToast('عفواً، ليس لديك صلاحية تنفيذ شحن الكروت (Elec.Permissions.Cards.Charges)', 'error');
+            showToast('يرجى قراءة كارت المشترك أولاً لتعبئة البيانات وتنفيذ الشحن.', 'warning');
 
             return;
 
@@ -47543,7 +47973,8 @@ const handlePrintJudicialControlDetails = () => {
                 paymentMethod: payMethod,
                 onSameCard: false,
                 receiptNumber: writeRes?.chargeId || ('REC-' + Date.now().toString().slice(-6)),
-                operatorName: loggedInUser?.fullName || 'مسؤول الشحن'
+                operatorName: loggedInUser?.fullName || 'مسؤول الشحن',
+                operatorUsername: loggedInUser?.username || ''
             };
             saveCardOperationRecord(chgOpRecord);
 
@@ -49639,6 +50070,7 @@ const handlePrintJudicialControlDetails = () => {
     const readNewCardSmartCard = () => handleReplacementCardRead('nc');
 
     const executeNewCardNoChargeProcess = async () => {
+        if (!canUserPerformChargingOperation('إصدار كارت بديل')) return;
         if (!currentNewCardCustomer || !currentNewCardCustomer.id) {
             showToast('يرجى البحث عن المشترك وتحديده أولاً قبل محاولة إصدار الكارت.', 'error');
             document.getElementById('nc-search-input')?.focus();
@@ -49727,7 +50159,8 @@ const handlePrintJudicialControlDetails = () => {
                     paymentMethod: 'نقدي',
                     onSameCard: onSameCard,
                     receiptNumber: receiptNumber,
-                    operatorName: loggedInUser?.fullName || 'مسؤول الكروت'
+                    operatorName: loggedInUser?.fullName || 'مسؤول الكروت',
+                    operatorUsername: loggedInUser?.username || ''
                 });
 
                 showChargingReceiptModal(buildReplacementReceiptData(currentNewCardCustomer, {
@@ -49977,6 +50410,7 @@ const handlePrintJudicialControlDetails = () => {
     const readNewChargeCardSmartCard = () => handleReplacementCardRead('ncc');
 
     const executeNewCardWithChargeProcess = async () => {
+        if (!canUserPerformChargingOperation('إصدار كارت بديل بشحن')) return;
         if (!currentNewChargeCustomer || !currentNewChargeCustomer.id) {
             showToast('يرجى البحث عن المشترك وتحديده أولاً قبل تنفيذ الشحن والكتابة.', 'error');
             document.getElementById('ncc-search-input')?.focus();
@@ -50108,7 +50542,8 @@ const handlePrintJudicialControlDetails = () => {
                     paymentMethod: paymentLabel,
                     onSameCard: onSameCard,
                     receiptNumber: nccReceiptId,
-                    operatorName: loggedInUser?.fullName || 'مسؤول الكروت والشحن'
+                    operatorName: loggedInUser?.fullName || 'مسؤول الكروت والشحن',
+                    operatorUsername: loggedInUser?.username || ''
                 });
 
                 showChargingReceiptModal(buildReplacementReceiptData(currentNewChargeCustomer, {
@@ -76350,13 +76785,19 @@ const setupOrgHierarchyEvents = () => {
 
             renderTreasuryDashboard();
 
+            void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
+
         } else if (targetId === 'treasury-user-settlements') {
 
             renderTreasuryUserSettlements();
 
+            void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
+
         } else if (targetId === 'treasury-transactions-log') {
 
             renderTreasuryTransactionsLog();
+
+            void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
 
         } else if (targetId === 'zinat-registration') {
 
@@ -76496,6 +76937,10 @@ const setupOrgHierarchyEvents = () => {
         });
 
 
+
+        document.getElementById('treasury-sync-charging-btn')?.addEventListener('click', () => {
+            void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, true);
+        });
 
         document.getElementById('treasury-open-deposit-btn')?.addEventListener('click', () => {
 
@@ -80284,6 +80729,7 @@ const setupOrgHierarchyEvents = () => {
 
         const executeInitialChargeCardWrite = async () => {
             if (issueCardWritingBusy) return;
+            if (!canUserPerformChargingOperation('كتابة الشحنة المبدئية')) return;
             const customerId = (document.getElementById('issue-card-cust-id') as HTMLInputElement)?.value.trim();
             const techcianId = (document.getElementById('issue-card-tech-id') as HTMLSelectElement)?.value;
             const meterId = (document.getElementById('issue-card-meter-id') as HTMLSelectElement)?.value;
@@ -80313,6 +80759,25 @@ const setupOrgHierarchyEvents = () => {
                 }).then(r => r.json());
                 if (res && res.success) {
                     stopIssueCardReaderWatch();
+                    const initAmt = Number(res?.initialChargeAmount ?? res?.data?.initialRechargeAmount ?? res?.rechargeAmount ?? 0) || 0;
+                    if (initAmt > 0) {
+                        saveCardOperationRecord({
+                            id: res?.chargeId || ('INIT-' + Date.now()),
+                            operationType: 'initial_charge',
+                            operationTypeName: 'شحنة مبدئية',
+                            date: new Date().toISOString().slice(0, 10),
+                            time: new Date().toLocaleTimeString('ar-EG'),
+                            customerName: res?.customerName || 'مشترك جديد',
+                            customerCode: customerId,
+                            meterNumber: meterNumber || res?.meterNumber || '-',
+                            rechargeAmount: initAmt,
+                            netCollected: initAmt,
+                            paymentMethod: 'نقدي',
+                            receiptNumber: res?.receiptNumber || res?.chargeId || ('INIT-' + Date.now().toString().slice(-6)),
+                            operatorName: loggedInUser?.fullName || 'مسؤول الشحن',
+                            operatorUsername: loggedInUser?.username || ''
+                        });
+                    }
                     showToast(res.message || 'تمت إنشاء كارت الشحنة المبدئية وكتابة بيانات العداد والشحنة على الكارت بنجاح ✓', 'success');
                     const modal = document.getElementById('modal-issue-initial-card');
                     if (modal) modal.style.display = 'none';
@@ -83289,7 +83754,7 @@ const initMobileAdaptation = () => {
 
                     'judicialControl', 'zinatCollection', 'activityLog', 'debts', 'debtTypes', 'fees',
 
-                    'cleaningFeeExceptions', 'supplyPortfolios', 'centralTreasurySupplies',
+                    'cleaningFeeExceptions', 'cardOperations', 'supplyPortfolios', 'centralTreasurySupplies',
 
                     'treasuryTransactions', 'treasurySettlements'
 
@@ -83305,6 +83770,13 @@ const initMobileAdaptation = () => {
 
                     }
 
+                }
+
+                if (remoteState.liveChargingSalesByDate && typeof remoteState.liveChargingSalesByDate === 'object') {
+                    (state as any).liveChargingSalesByDate = {
+                        ...getLiveChargingMapSafe(),
+                        ...remoteState.liveChargingSalesByDate
+                    };
                 }
 
 
@@ -83530,6 +84002,8 @@ const initMobileAdaptation = () => {
                     renderTreasuryUserSettlements();
 
                     renderTreasuryTransactionsLog();
+
+                    void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
 
                     return;
 

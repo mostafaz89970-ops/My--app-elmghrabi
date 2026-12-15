@@ -438,6 +438,7 @@ let state = {
     cardOperations: [],
     supplyPortfolios: [],
     centralTreasurySupplies: [],
+    liveChargingSalesByDate: {},
     transformers: [], // New: Transformer Management
     transformerLoads: [], // New: Transformer Load Management
     pendingRequests: [], // الحالة الجديدة للطلبات المستوردة
@@ -2324,6 +2325,7 @@ const refreshCurrentActiveSection = () => {
         renderTreasuryDashboard();
         renderTreasuryUserSettlements();
         renderTreasuryTransactionsLog();
+        void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
     }
     else if (sectionId === 'collection-zinat') {
         renderZinatCollectionSection();
@@ -3102,7 +3104,7 @@ const loadState = async () => {
         }
         const keysThatShouldBeArrays = [
             'meters', 'subscribers', 'users', 'activityLog', 'judicialControl', 'lostMeterMemos', 'zinatCollection', 'mukayasat', 'transformers', 'debts',
-            'treasuryTransactions', 'treasurySettlements', 'transformerLoads', 'pendingRequests', 'mukayasatAccountSystemSaved', 'cleaningFeeExceptions'
+            'treasuryTransactions', 'treasurySettlements', 'cardOperations', 'supplyPortfolios', 'centralTreasurySupplies', 'transformerLoads', 'pendingRequests', 'mukayasatAccountSystemSaved', 'cleaningFeeExceptions'
         ];
         for (const key of keysThatShouldBeArrays) {
             if (!Array.isArray(mergedState[key])) {
@@ -10252,6 +10254,12 @@ const updateMeterMovementsUI = (cust) => {
                 });
                 const data = await res.json();
                 if (data && data.success) {
+                    await markCardOperationCancelledInTreasury({
+                        chargeId: moveId,
+                        meterNumber: cust.meterNumber || meterNum,
+                        amount: val,
+                        reason: reason.trim()
+                    });
                     const seqTxt = data.newChargeSequence != null ? ` (المسلسل الحالي: #${data.newChargeSequence})` : '';
                     showToast((data.message || 'تم إلغاء الشحنة بنجاح!') + seqTxt, 'success');
                     searchMeterMovements(cust.code || cust.meterNumber);
@@ -16899,6 +16907,14 @@ async function handleTreasuryResetSubmit(event) {
                 }
             });
         });
+        (state.cardOperations || []).forEach((op) => {
+            if (normalizeDateStr(op.date) === targetDate || normalizeDateStr(op.settlementDate) === targetDate) {
+                op.treasuryStatus = 'معلقة';
+                op.isSettled = false;
+                delete op.settlementReceiptNumber;
+                delete op.settlementDate;
+            }
+        });
         logActivity('تصفير الخزينة', `تم تصفير حركات وتصفيات الخزينة لتاريخ (${activeTreasuryDateFilter}) بواسطة ${loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName}`);
         showToast(`تم تصفير حركات وتوريدات الخزينة لتاريخ ${activeTreasuryDateFilter} بنجاح.`, 'success');
     }
@@ -16921,6 +16937,12 @@ async function handleTreasuryResetSubmit(event) {
                 delete p.settlementDate;
             });
         });
+        (state.cardOperations || []).forEach((op) => {
+            op.treasuryStatus = 'معلقة';
+            op.isSettled = false;
+            delete op.settlementReceiptNumber;
+            delete op.settlementDate;
+        });
         logActivity('تصفير شامل للخزينة', `تم تصفير شامل وكامل لجميع حركات وتصفيات الخزينة بواسطة ${loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName}`);
         showToast('تم التصفير الشامل لجميع حركات وتصفيات الخزينة بنجاح.', 'success');
     }
@@ -16933,9 +16955,257 @@ async function handleTreasuryResetSubmit(event) {
     renderTreasuryTransactionsLog();
     renderZinatCollectionSection();
 }
-const calculateUserCustodySummary = (targetUser, dateFilter) => {
+const isDemoSeedCardOp = (op) => {
+    const id = String((op === null || op === void 0 ? void 0 : op.id) || '').trim();
+    return /^(REC-5000\d+|CHG-NC-6000\d+|CHG-7000\d+)$/.test(id);
+};
+const getEffectiveCardOpCashAmount = (op) => {
+    var _a, _b;
+    if (!op || op.isCancelled || op.operationType === 'charge_cancel' || op.operationType === 'refund')
+        return 0;
+    const net = Number((_b = (_a = op.netCollected) !== null && _a !== void 0 ? _a : op.rechargeAmount) !== null && _b !== void 0 ? _b : 0) || 0;
+    if (op.operationType === 'replacement_no_charge') {
+        return Number((net || Number(op.cardPrice || 0)).toFixed(2));
+    }
+    return Number(net.toFixed(2));
+};
+const getLiveChargingMapSafe = () => {
+    if (!state.liveChargingSalesByDate || typeof state.liveChargingSalesByDate !== 'object') {
+        state.liveChargingSalesByDate = {};
+    }
+    return state.liveChargingSalesByDate;
+};
+const collectCombinedChargingForTreasury = (dateFilter) => {
+    const targetDate = (dateFilter && dateFilter !== 'all') ? normalizeDateStr(dateFilter) : null;
+    const items = [];
+    const byUser = new Map();
+    const ensureBucket = (nameOrUser) => {
+        const key = normalizeArUserKey(nameOrUser) || 'غير محدد';
+        if (!byUser.has(key)) {
+            byUser.set(key, { displayName: String(nameOrUser || 'مسؤول الشحن').trim() || 'مسؤول الشحن', amount: 0, count: 0, localReceipts: new Set() });
+        }
+        return byUser.get(key);
+    };
+    // 1. Local card & charging operations (actual operations, excluding initial demo seed)
+    const localSumByUser = new Map();
+    (state.cardOperations || []).filter(matchesCurrentScope).forEach((op) => {
+        if (isDemoSeedCardOp(op))
+            return;
+        const opDate = normalizeDateStr(op.date || op.createdAt);
+        if (targetDate && opDate !== targetDate)
+            return;
+        const opCash = getEffectiveCardOpCashAmount(op);
+        const isCancel = Boolean(op.isCancelled || op.operationType === 'charge_cancel' || op.operationType === 'refund');
+        if (opCash <= 0 && !isCancel)
+            return;
+        const opOperator = String(op.operatorName || op.cashierName || op.changerName || op.operatorUsername || 'مسؤول الشحن').trim();
+        const bucket = ensureBucket(opOperator);
+        if (!isCancel) {
+            bucket.amount = Number((bucket.amount + opCash).toFixed(2));
+            bucket.count += 1;
+            const uKey = normalizeArUserKey(opOperator);
+            localSumByUser.set(uKey, Number(((localSumByUser.get(uKey) || 0) + opCash).toFixed(2)));
+        }
+        const rcpt = String(op.receiptNumber || op.chargeId || op.id || '').trim();
+        if (rcpt)
+            bucket.localReceipts.add(rcpt);
+        if (op.operatorUsername)
+            ensureBucket(op.operatorUsername).localReceipts.add(rcpt);
+        items.push({
+            id: `chg-${op.id || items.length}`,
+            type: 'charging',
+            typeName: isCancel ? 'شحنة ملغاة (مسترجعة)' : (op.operationTypeName || 'شحن طاقة'),
+            date: opDate,
+            time: op.time || '',
+            collector: opOperator,
+            collectorUsername: op.operatorUsername || '',
+            party: `${op.customerName || 'مشترك'}${op.meterNumber ? ` (عداد: ${op.meterNumber})` : ''}`,
+            amount: isCancel ? 0 : opCash,
+            receiptNumber: rcpt || '-',
+            isSettled: Boolean(op.isSettled === true || op.treasuryStatus === 'تم التوريد والتصفية بالخزينة'),
+            treasuryStatus: isCancel
+                ? 'شحنة ملغاة ❌'
+                : ((op.isSettled === true || op.treasuryStatus === 'تم التوريد والتصفية بالخزينة') ? 'تم التوريد والتصفية بالخزينة ✔️' : 'معلقة طرف الكاشير (قيد التوريد) ⏳'),
+            notes: op.notes || `${op.paymentMethod || 'نقدي'}${op.cardPrice ? ` | كارت: ${op.cardPrice} ج.م` : ''}`,
+            isLiveSynced: false
+        });
+    });
+    // 2. Live integrated MEEDCO / Maasara / Iskra sales (smart deduplication against local ops)
+    const liveMap = getLiveChargingMapSafe();
+    const dateKeys = targetDate ? (Array.isArray(liveMap[targetDate]) ? [targetDate] : []) : Object.keys(liveMap);
+    dateKeys.forEach((dk) => {
+        const usersArr = Array.isArray(liveMap[dk]) ? liveMap[dk] : [];
+        usersArr.forEach((lu) => {
+            var _a, _b, _c, _d, _e, _f, _g;
+            const liveName = String(lu.userName || '').trim();
+            if (!liveName)
+                return;
+            const liveTotal = Number((_b = (_a = lu.totalSystemsAmount) !== null && _a !== void 0 ? _a : lu.totalAmount) !== null && _b !== void 0 ? _b : 0) || 0;
+            const liveCount = Number((_d = (_c = lu.totalRechargesCount) !== null && _c !== void 0 ? _c : lu.count) !== null && _d !== void 0 ? _d : 0) || 0;
+            if (liveTotal <= 0 && liveCount <= 0)
+                return;
+            const bucket = ensureBucket(liveName);
+            const uKey = normalizeArUserKey(liveName);
+            const localAmtForUser = localSumByUser.get(uKey) || 0;
+            const deltaAmt = Number(Math.max(0, liveTotal - localAmtForUser).toFixed(2));
+            const localCountForUser = bucket.count;
+            const deltaCnt = Math.max(0, liveCount - localCountForUser);
+            if (deltaAmt > 0.01) {
+                bucket.amount = Number((bucket.amount + deltaAmt).toFixed(2));
+                bucket.count += Math.max(1, deltaCnt);
+                const breakdownParts = [];
+                if (Number(((_e = lu.meedco) === null || _e === void 0 ? void 0 : _e.amount) || 0) > 0)
+                    breakdownParts.push(`الموحد: ${Number(lu.meedco.amount).toLocaleString()} ج.م`);
+                if (Number(((_f = lu.maasara) === null || _f === void 0 ? void 0 : _f.amount) || 0) > 0)
+                    breakdownParts.push(`المعصرة: ${Number(lu.maasara.amount).toLocaleString()} ج.م`);
+                if (Number(((_g = lu.iskra) === null || _g === void 0 ? void 0 : _g.amount) || 0) > 0)
+                    breakdownParts.push(`إسكرا: ${Number(lu.iskra.amount).toLocaleString()} ج.م`);
+                items.push({
+                    id: `live-chg-${dk}-${uKey}`,
+                    type: 'charging',
+                    typeName: 'مبيعات الشحن (المنظومة الأساسية ⇄)',
+                    date: dk,
+                    time: '',
+                    collector: liveName,
+                    collectorUsername: '',
+                    party: `${Math.max(1, deltaCnt)} حركة شحن (${breakdownParts.join(' + ') || 'المنظومة المدمجة'})`,
+                    amount: deltaAmt,
+                    receiptNumber: `MEEDCO-${dk}`,
+                    isSettled: Number(lu.cashSupplied || 0) >= liveTotal && liveTotal > 0,
+                    treasuryStatus: Number(lu.cashSupplied || 0) >= liveTotal && liveTotal > 0
+                        ? 'تم التوريد بحافظة المنظومة ✔️'
+                        : 'مبيعات شحن حية من المنظومة ⏳',
+                    notes: breakdownParts.join(' | ') || 'مزامنة شحن تلقائية من التطبيق الأساسي',
+                    isLiveSynced: true
+                });
+            }
+        });
+    });
+    let totalAmount = 0;
+    let totalCount = 0;
+    byUser.forEach((v) => {
+        totalAmount += v.amount;
+        totalCount += v.count;
+    });
+    return {
+        items,
+        byUser,
+        totalAmount: Number(totalAmount.toFixed(2)),
+        totalCount
+    };
+};
+let treasuryLiveSyncInFlight = false;
+const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) => {
+    var _a, _b;
+    if (treasuryLiveSyncInFlight)
+        return;
+    const targetYmd = (dateFilter && dateFilter !== 'all') ? normalizeDateStr(dateFilter) : normalizeDateStr(new Date().toISOString().slice(0, 10));
+    if (!targetYmd)
+        return;
+    treasuryLiveSyncInFlight = true;
+    const syncBtn = document.getElementById('treasury-sync-charging-btn');
+    const origText = syncBtn ? syncBtn.innerHTML : '';
+    if (syncBtn && forceLive) {
+        syncBtn.disabled = true;
+        syncBtn.innerHTML = '<span>⏳ جاري مزامنة الشحن...</span>';
+    }
+    try {
+        const endpoint = forceLive
+            ? `http://127.0.0.1:5002/api/reports/comprehensive-daily?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`
+            : `http://127.0.0.1:5002/api/reports/comprehensive-cache?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`;
+        let res = await fetch(endpoint).then(r => r.json()).catch(() => null);
+        if (!forceLive && (!res || !res.success || !((_a = res.data) === null || _a === void 0 ? void 0 : _a.users))) {
+            res = await fetch(`http://127.0.0.1:5002/api/reports/comprehensive-daily?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`).then(r => r.json()).catch(() => null);
+        }
+        if (res && res.success && Array.isArray((_b = res.data) === null || _b === void 0 ? void 0 : _b.users)) {
+            const liveMap = getLiveChargingMapSafe();
+            liveMap[targetYmd] = res.data.users.map((u) => {
+                var _a, _b, _c, _d, _e, _f;
+                return ({
+                    userName: u.userName,
+                    branch: u.branch,
+                    subAdmin: u.subAdmin,
+                    meedco: { amount: Number(((_a = u.meedco) === null || _a === void 0 ? void 0 : _a.amount) || 0), count: Number(((_b = u.meedco) === null || _b === void 0 ? void 0 : _b.count) || 0) },
+                    maasara: { amount: Number(((_c = u.maasara) === null || _c === void 0 ? void 0 : _c.amount) || 0), count: Number(((_d = u.maasara) === null || _d === void 0 ? void 0 : _d.count) || 0) },
+                    iskra: { amount: Number(((_e = u.iskra) === null || _e === void 0 ? void 0 : _e.amount) || 0), count: Number(((_f = u.iskra) === null || _f === void 0 ? void 0 : _f.count) || 0) },
+                    totalSystemsAmount: Number(u.totalSystemsAmount || 0),
+                    totalRechargesCount: Number(u.totalRechargesCount || 0),
+                    cashSupplied: Number(u.cashSupplied || 0)
+                });
+            });
+            await saveState();
+            renderTreasuryDashboard();
+            renderTreasuryUserSettlements();
+            renderTreasuryTransactionsLog();
+            if (forceLive) {
+                const tot = liveMap[targetYmd].reduce((s, u) => s + Number(u.totalSystemsAmount || 0), 0);
+                showToast(`تمت مزامنة مبيعات الشحن لتاريخ ${targetYmd}: إجمالي ${tot.toLocaleString()} ج.م عبر ${liveMap[targetYmd].length} محصل.`, 'success');
+            }
+        }
+        else if (forceLive) {
+            showToast('يتم احتساب عمليات الشحن المحلية والسحابية حالياً (خادم المنظومة المحلي غير متصل).', 'info');
+        }
+    }
+    catch (e) {
+        if (forceLive)
+            showToast('تعذر جلب تقرير الشحن الحي: ' + ((e === null || e === void 0 ? void 0 : e.message) || 'خطأ غير معروف'), 'warning');
+    }
+    finally {
+        treasuryLiveSyncInFlight = false;
+        if (syncBtn && forceLive) {
+            syncBtn.disabled = false;
+            syncBtn.innerHTML = origText;
+        }
+    }
+};
+const canUserPerformChargingOperation = (actionLabel = 'الشحن') => {
+    const curUser = loggedInUser;
+    if (!curUser)
+        return true;
+    const matchedStateUser = (state.users || []).find((u) => String(u.username || '').toLowerCase() === String(curUser.username || '').toLowerCase()
+        || normalizeArUserKey(u.fullName) === normalizeArUserKey(curUser.fullName));
+    const suspended = Boolean(curUser.isSuspended || (matchedStateUser === null || matchedStateUser === void 0 ? void 0 : matchedStateUser.isSuspended));
+    if (suspended) {
+        const reason = curUser.suspendReason || (matchedStateUser === null || matchedStateUser === void 0 ? void 0 : matchedStateUser.suspendReason) || 'عدم تصفية العهدة المالية بالخزينة';
+        showToast(`⛔ تم إيقاف ${actionLabel} لحسابك من الخزينة العامة! السبب: (${reason}). يرجى تصفية العهدة أولاً لإعادة التفعيل.`, 'error');
+        return false;
+    }
+    return true;
+};
+const markCardOperationCancelledInTreasury = async (opts) => {
+    if (!Array.isArray(state.cardOperations))
+        return;
+    const ops = state.cardOperations;
+    const cid = String(opts.chargeId || '').trim();
+    const mtr = String(opts.meterNumber || '').trim();
+    let found = false;
+    for (let i = 0; i < ops.length; i++) {
+        const op = ops[i];
+        if (op.isCancelled)
+            continue;
+        const matchId = cid && (String(op.id || '') === cid || String(op.receiptNumber || '') === cid);
+        const matchFallback = !cid && mtr && String(op.meterNumber || '') === mtr && Math.abs(Number(op.rechargeAmount || 0) - Number(opts.amount || 0)) < 0.01;
+        if (matchId || matchFallback) {
+            op.isCancelled = true;
+            op.cancelledAt = new Date().toISOString();
+            op.cancelReason = opts.reason || 'إلغاء شحنة';
+            op.treasuryStatus = 'شحنة ملغاة ❌';
+            found = true;
+            break;
+        }
+    }
+    if (found) {
+        await saveState();
+        renderTreasuryDashboard();
+        renderTreasuryUserSettlements();
+        renderTreasuryTransactionsLog();
+    }
+};
+const calculateUserCustodySummary = (targetUser, dateFilter, precomputedCharging) => {
     const username = targetUser.username;
     const fullName = targetUser.fullName || username;
+    const normFull = normalizeArUserKey(fullName);
+    const normUser = normalizeArUserKey(username);
     const targetDate = (dateFilter && dateFilter !== 'all') ? normalizeDateStr(dateFilter) : null;
     let zinatAmount = 0;
     let zinatCount = 0;
@@ -16969,16 +17239,36 @@ const calculateUserCustodySummary = (targetUser, dateFilter) => {
             manualAmount += Number(t.amount) || 0;
         }
     });
-    const totalCollected = Number((zinatAmount + judicialAmount + manualAmount).toFixed(2));
+    const chgData = precomputedCharging || collectCombinedChargingForTreasury(dateFilter);
+    const bucketFull = normFull ? chgData.byUser.get(normFull) : undefined;
+    const bucketUser = (normUser && normUser !== normFull) ? chgData.byUser.get(normUser) : undefined;
+    const chargeAmount = Number((((bucketFull === null || bucketFull === void 0 ? void 0 : bucketFull.amount) || 0) + ((bucketUser === null || bucketUser === void 0 ? void 0 : bucketUser.amount) || 0)).toFixed(2));
+    const chargeCount = ((bucketFull === null || bucketFull === void 0 ? void 0 : bucketFull.count) || 0) + ((bucketUser === null || bucketUser === void 0 ? void 0 : bucketUser.count) || 0);
+    const totalCollected = Number((zinatAmount + judicialAmount + manualAmount + chargeAmount).toFixed(2));
     let totalSettled = 0;
+    const settlementReceipts = new Set();
     (state.treasurySettlements || []).filter(matchesCurrentScope).forEach((s) => {
-        const matchesUser = s.collectorUsername === username || s.collectorName === fullName;
+        const matchesUser = s.collectorUsername === username || s.collectorName === fullName || (normFull && normalizeArUserKey(s.collectorName) === normFull);
         const matchesDate = !targetDate || normalizeDateStr(s.settlementDate) === targetDate;
         if (matchesUser && matchesDate) {
             totalSettled += Number(s.totalAmount) || 0;
+            if (s.receiptNumber)
+                settlementReceipts.add(String(s.receiptNumber).trim());
         }
     });
-    totalSettled = Number(totalSettled.toFixed(2));
+    let supplyPortfolioAmount = 0;
+    (state.supplyPortfolios || []).forEach((p) => {
+        const pUserNorm = normalizeArUserKey(p.userName || '');
+        const matchesUser = (normFull && pUserNorm === normFull) || (normUser && pUserNorm === normUser);
+        const matchesDate = !targetDate || normalizeDateStr(p.date || p.createdAt) === targetDate;
+        const rcptKey = String(p.portfolioNumber || '').trim();
+        if (matchesUser && matchesDate && (!rcptKey || !settlementReceipts.has(rcptKey))) {
+            const amt = Number(p.totalCash || p.totalSystems || 0) || 0;
+            supplyPortfolioAmount += amt;
+        }
+    });
+    supplyPortfolioAmount = Number(supplyPortfolioAmount.toFixed(2));
+    totalSettled = Number((totalSettled + supplyPortfolioAmount).toFixed(2));
     const remaining = Number(Math.max(0, totalCollected - totalSettled).toFixed(2));
     let status = 'none';
     if (totalCollected > 0 && remaining > 0.009) {
@@ -16996,7 +17286,10 @@ const calculateUserCustodySummary = (targetUser, dateFilter) => {
         zinatCount,
         judicialAmount: Number(judicialAmount.toFixed(2)),
         judicialCount,
+        chargeAmount,
+        chargeCount,
         manualAmount: Number(manualAmount.toFixed(2)),
+        supplyPortfolioAmount,
         totalCollected,
         totalSettled,
         remaining,
@@ -17034,8 +17327,24 @@ const calculateTreasuryDailyTotals = (dateFilter) => {
                 totalManual += Number(t.amount) || 0;
         }
     });
-    const totalRevenues = Number((totalZinat + totalJudicial + totalManual).toFixed(2));
-    const userSummaries = state.users.filter(matchesCurrentScope).map(u => calculateUserCustodySummary(u, dateFilter || 'today'));
+    const chgTotals = collectCombinedChargingForTreasury(dateFilter || 'today');
+    const totalCharging = chgTotals.totalAmount;
+    const chargingCount = chgTotals.totalCount;
+    const totalRevenues = Number((totalZinat + totalJudicial + totalManual + totalCharging).toFixed(2));
+    const userSummaries = state.users.filter(matchesCurrentScope).map(u => calculateUserCustodySummary(u, dateFilter || 'today', chgTotals));
+    const matchedKeys = new Set();
+    userSummaries.forEach((us) => {
+        if (normalizeArUserKey(us.fullName))
+            matchedKeys.add(normalizeArUserKey(us.fullName));
+        if (normalizeArUserKey(us.username))
+            matchedKeys.add(normalizeArUserKey(us.username));
+    });
+    chgTotals.byUser.forEach((bucket, uKey) => {
+        if (!matchedKeys.has(uKey) && bucket.amount > 0) {
+            const syntheticUser = { username: bucket.displayName, fullName: bucket.displayName, role: 'كاشير شحن', isSuspended: false };
+            userSummaries.push(calculateUserCustodySummary(syntheticUser, dateFilter || 'today', chgTotals));
+        }
+    });
     const pendingUnsettledTotal = userSummaries.reduce((sum, u) => sum + u.remaining, 0);
     const unsettledUsersCount = userSummaries.filter(u => u.status === 'unsettled').length;
     return {
@@ -17045,6 +17354,8 @@ const calculateTreasuryDailyTotals = (dateFilter) => {
         zinatCount,
         totalJudicial: Number(totalJudicial.toFixed(2)),
         judicialCount,
+        totalCharging,
+        chargingCount,
         totalManual: Number(totalManual.toFixed(2)),
         pendingUnsettledTotal: Number(pendingUnsettledTotal.toFixed(2)),
         unsettledUsersCount,
@@ -17070,6 +17381,12 @@ const renderTreasuryDashboard = () => {
     const kpiTotal = document.getElementById('kpi-treasury-total-today');
     if (kpiTotal)
         kpiTotal.textContent = totals.totalRevenues.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ج.م';
+    const kpiCharging = document.getElementById('kpi-treasury-charging-today');
+    if (kpiCharging)
+        kpiCharging.textContent = totals.totalCharging.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ج.م';
+    const kpiChargingCount = document.getElementById('kpi-treasury-charging-count');
+    if (kpiChargingCount)
+        kpiChargingCount.textContent = totals.chargingCount + ' عملية شحن وكارت';
     const kpiZinat = document.getElementById('kpi-treasury-zinat-today');
     if (kpiZinat)
         kpiZinat.textContent = totals.totalZinat.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' ج.م';
@@ -17094,7 +17411,7 @@ const renderTreasuryDashboard = () => {
         tbody.innerHTML = '';
         const relevantUsers = totals.userSummaries.filter(u => u.totalCollected > 0 || u.totalSettled > 0 || u.remaining > 0 || u.isSuspended);
         if (relevantUsers.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#94a3b8; padding:20px;">لا توجد حركات تحصيل أو عهد معلقة لهذا اليوم.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#94a3b8; padding:20px;">لا توجد حركات تحصيل أو شحن أو عهد معلقة لهذا اليوم.</td></tr>';
         }
         else {
             relevantUsers.forEach(u => {
@@ -17116,6 +17433,8 @@ const renderTreasuryDashboard = () => {
                         <td>${u.zinatAmount.toLocaleString()} ج.م</td>
 
                         <td>${u.judicialAmount.toLocaleString()} ج.م</td>
+
+                        <td style="color:#0284c7; font-weight:700;">${u.chargeAmount.toLocaleString()} ج.م <small style="color:#64748b;">(${u.chargeCount})</small></td>
 
                         <td><b>${u.totalCollected.toLocaleString()} ج.م</b></td>
 
@@ -17155,7 +17474,8 @@ const renderTreasuryUserSettlements = () => {
     const dateFilter = dateInput ? dateInput.value : activeTreasuryDateFilter;
     const statusFilter = statusSelect ? statusSelect.value : 'all';
     const searchVal = searchInput ? searchInput.value.trim().toLowerCase() : '';
-    const allSummaries = state.users.filter(matchesCurrentScope).map(u => calculateUserCustodySummary(u, dateFilter));
+    const totals = calculateTreasuryDailyTotals(dateFilter);
+    const allSummaries = totals.userSummaries;
     let filtered = allSummaries.filter(u => {
         if (statusFilter === 'unsettled' && u.status !== 'unsettled')
             return false;
@@ -17179,7 +17499,7 @@ const renderTreasuryUserSettlements = () => {
         return;
     tbody.innerHTML = '';
     if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#94a3b8; padding:20px;">لا توجد سجلات مطابقة لمعايير البحث والتصفية.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; color:#94a3b8; padding:20px;">لا توجد سجلات مطابقة لمعايير البحث والتصفية.</td></tr>';
         return;
     }
     filtered.forEach(u => {
@@ -17205,6 +17525,8 @@ const renderTreasuryUserSettlements = () => {
                 <td>${u.zinatAmount.toLocaleString()} ج.م <br><small style="color:#64748b;">(${u.zinatCount} إيصال)</small></td>
 
                 <td>${u.judicialAmount.toLocaleString()} ج.م <br><small style="color:#64748b;">(${u.judicialCount} محضر)</small></td>
+
+                <td style="color:#0284c7; font-weight:700;">${u.chargeAmount.toLocaleString()} ج.م <br><small style="color:#64748b;">(${u.chargeCount} عملية)</small></td>
 
                 <td><b style="font-size:1.05rem;">${u.totalCollected.toLocaleString()} ج.م</b></td>
 
@@ -17308,7 +17630,7 @@ const renderTreasuryTransactionsLog = () => {
             notes: s.notes || ''
         });
     });
-    // 4. Manual deposits
+    // 4. Manual deposits & central supplies
     (state.treasuryTransactions || []).filter(matchesCurrentScope).forEach((t) => {
         list.push({
             id: `trans-${t.id}`,
@@ -17323,6 +17645,9 @@ const renderTreasuryTransactionsLog = () => {
             notes: t.notes || ''
         });
     });
+    // 5. Charging & Card operations (local + live synced MEEDCO/Maasara/Iskra)
+    const chgForLog = collectCombinedChargingForTreasury('all');
+    chgForLog.items.forEach((ci) => list.push(ci));
     // Sort descending by date
     list.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
     // Apply filters
@@ -17357,6 +17682,10 @@ const renderTreasuryTransactionsLog = () => {
     filtered.forEach(item => {
         const tr = document.createElement('tr');
         let typeColor = '#3b82f6';
+        if (item.type === 'charging')
+            typeColor = '#0284c7';
+        if (item.type === 'central_supply')
+            typeColor = '#0f766e';
         if (item.type === 'judicial')
             typeColor = '#8b5cf6';
         if (item.type === 'settlement')
@@ -17405,17 +17734,25 @@ const renderTreasuryTransactionsLog = () => {
 };
 // --- Modal and Action Handlers ---
 window.openTreasurySettlementModal = (username) => {
-    const user = state.users.find(u => u.username === username);
-    if (!user)
+    const user = state.users.find(u => u.username === username || normalizeArUserKey(u.fullName) === normalizeArUserKey(username));
+    if (!user) {
+        showToast('يرجى إضافة أو مزامنة حساب المستخدم في القائمة أولاً لإتمام التصفية.', 'warning');
         return;
+    }
     const summary = calculateUserCustodySummary(user, activeTreasuryDateFilter);
     const modal = document.getElementById('modal-treasury-settlement');
     if (!modal)
         return;
-    document.getElementById('settle-target-username').value = username;
-    document.getElementById('settle-collector-name').textContent = `المحصل: ${summary.fullName} (@${username})`;
+    document.getElementById('settle-target-username').value = user.username;
+    document.getElementById('settle-collector-name').textContent = `المحصل: ${summary.fullName} (@${user.username})`;
     document.getElementById('settle-zinat-amount').textContent = summary.zinatAmount.toLocaleString() + ' ج.م';
     document.getElementById('settle-judicial-amount').textContent = summary.judicialAmount.toLocaleString() + ' ج.م';
+    const chgEl = document.getElementById('settle-charge-amount');
+    if (chgEl)
+        chgEl.textContent = summary.chargeAmount.toLocaleString() + ' ج.م';
+    const portEl = document.getElementById('settle-portfolio-amount');
+    if (portEl)
+        portEl.textContent = summary.supplyPortfolioAmount.toLocaleString() + ' ج.م';
     document.getElementById('settle-total-collected').textContent = summary.totalCollected.toLocaleString() + ' ج.م';
     document.getElementById('settle-remaining-amount').textContent = summary.remaining.toLocaleString() + ' ج.م';
     const paidInput = document.getElementById('settle-paid-amount');
@@ -17802,6 +18139,7 @@ const handleTreasurySettlementSubmit = async (event) => {
         totalAmount: paidAmount,
         zinatAmount: summary.zinatAmount,
         judicialAmount: summary.judicialAmount,
+        chargeAmount: summary.chargeAmount,
         receiptNumber,
         settledBy: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الخزينة',
         notes
@@ -17836,6 +18174,19 @@ const handleTreasurySettlementSubmit = async (event) => {
                 p.settlementReceiptNumber = receiptNumber;
             }
         });
+    });
+    // وتحديث مباشر لحالة السداد والتوريد في عمليات الشحن والكروت
+    const normUserFull = normalizeArUserKey(user.fullName || user.username);
+    (state.cardOperations || []).forEach((op) => {
+        const opUserNorm = normalizeArUserKey(op.operatorName || op.cashierName || '');
+        const matchesUser = (op.operatorUsername && op.operatorUsername === user.username) || (normUserFull && opUserNorm === normUserFull);
+        const matchesDate = !targetDateNorm || normalizeDateStr(op.date || op.createdAt) === targetDateNorm;
+        if (matchesUser && matchesDate && !op.isCancelled) {
+            op.treasuryStatus = 'تم التوريد والتصفية بالخزينة';
+            op.isSettled = true;
+            op.settlementDate = activeTreasuryDateFilter;
+            op.settlementReceiptNumber = receiptNumber;
+        }
     });
     if (autoUnsuspend && user.isSuspended) {
         user.isSuspended = false;
@@ -17975,6 +18326,8 @@ const handlePrintDailyTreasuryReport = (options) => {
 
                     <td style="font-family:monospace;">${u.judicialAmount.toLocaleString()} ج.م</td>
 
+                    <td style="font-family:monospace; color:#0284c7; font-weight:bold;">${u.chargeAmount.toLocaleString()} ج.م</td>
+
                     <td style="font-family:monospace; font-weight:bold;">${u.totalCollected.toLocaleString()} ج.م</td>
 
                     <td style="font-family:monospace; color:#15803d; font-weight:bold;">${u.totalSettled.toLocaleString()} ج.م</td>
@@ -18106,6 +18459,8 @@ const handlePrintDailyTreasuryReport = (options) => {
 
                             <th>الضبطية</th>
 
+                            <th>الشحن</th>
+
                             <th>إجمالي المحصل</th>
 
                             <th>المورد للخزينة</th>
@@ -18219,6 +18574,16 @@ const handlePrintTreasuryLog = () => {
             notes: s.notes || '-'
         });
     });
+    const chgPrint = collectCombinedChargingForTreasury(activeTreasuryDateFilter);
+    chgPrint.items.forEach((ci) => list.push({
+        type: 'charging',
+        typeName: ci.typeName,
+        amount: Number(ci.amount || 0),
+        date: ci.date,
+        collector: ci.collector || '-',
+        receiptNumber: ci.receiptNumber || '-',
+        notes: ci.party || ci.notes || '-'
+    }));
     let filtered = list.filter(item => {
         if (typeFilter !== 'all' && item.type !== typeFilter)
             return false;
@@ -21868,6 +22233,9 @@ const handleGoBack = () => {
 function saveCardOperationRecord(op) {
     if (!state.cardOperations)
         state.cardOperations = [];
+    if (!op.operatorUsername && (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.username))
+        op.operatorUsername = loggedInUser.username;
+    stampItemWithScope(op);
     // Prevent duplicate IDs
     const existingIdx = state.cardOperations.findIndex((item) => item.id === op.id);
     if (existingIdx !== -1) {
@@ -21877,6 +22245,12 @@ function saveCardOperationRecord(op) {
         state.cardOperations.unshift(op);
     }
     saveState();
+    try {
+        renderTreasuryDashboard();
+        renderTreasuryUserSettlements();
+        renderTreasuryTransactionsLog();
+    }
+    catch (_) { }
 }
 function ensureInitialCardOperationsSeed() {
     if (!state.cardOperations)
@@ -29338,6 +29712,12 @@ const bindDedicatedCancelPage = (prefix, withCard, initialQ) => {
                 })
             }).then(r => r.json());
             if (res && res.success) {
+                await markCardOperationCancelledInTreasury({
+                    chargeId: tx.Id || tx.OrderId || tx.chargeId || tx.id || '',
+                    meterNumber: c.meterNumber,
+                    amount: amt,
+                    reason
+                });
                 const seqTxt = res.newChargeSequence != null ? ` (المسلسل الجديد: #${res.newChargeSequence})` : '';
                 showToast((res.message || 'تم إلغاء الشحنة بنجاح.') + seqTxt, 'success');
                 await loadCustomer(c.meterNumber || c.code || d.accountId);
@@ -34041,11 +34421,13 @@ const readChargingSmartCard = async () => {
 const executeChargingProcess = async () => {
     var _a, _b, _c, _d, _e, _f, _g;
     if (!hasButtonPermission('charging_card_access')) {
-        if (!currentChargingCustomer) {
-            showToast('يرجى قراءة كارت المشترك أولاً لتعبئة البيانات وتنفيذ الشحن.', 'warning');
-            return;
-        }
         showToast('عفواً، ليس لديك صلاحية تنفيذ شحن الكروت (Elec.Permissions.Cards.Charges)', 'error');
+        return;
+    }
+    if (!canUserPerformChargingOperation('شحن الكروت'))
+        return;
+    if (!currentChargingCustomer) {
+        showToast('يرجى قراءة كارت المشترك أولاً لتعبئة البيانات وتنفيذ الشحن.', 'warning');
         return;
     }
     if (!currentChargingCustomer || !currentChargingCustomer.id) {
@@ -34217,7 +34599,8 @@ const executeChargingProcess = async () => {
             paymentMethod: payMethod,
             onSameCard: false,
             receiptNumber: (writeRes === null || writeRes === void 0 ? void 0 : writeRes.chargeId) || ('REC-' + Date.now().toString().slice(-6)),
-            operatorName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الشحن'
+            operatorName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الشحن',
+            operatorUsername: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.username) || ''
         };
         saveCardOperationRecord(chgOpRecord);
         showChargingReceiptModal({
@@ -36011,6 +36394,8 @@ const handleReplacementCardRead = async (mode) => {
 const readNewCardSmartCard = () => handleReplacementCardRead('nc');
 const executeNewCardNoChargeProcess = async () => {
     var _a, _b;
+    if (!canUserPerformChargingOperation('إصدار كارت بديل'))
+        return;
     if (!currentNewCardCustomer || !currentNewCardCustomer.id) {
         showToast('يرجى البحث عن المشترك وتحديده أولاً قبل محاولة إصدار الكارت.', 'error');
         (_a = document.getElementById('nc-search-input')) === null || _a === void 0 ? void 0 : _a.focus();
@@ -36095,7 +36480,8 @@ const executeNewCardNoChargeProcess = async () => {
                 paymentMethod: 'نقدي',
                 onSameCard: onSameCard,
                 receiptNumber: receiptNumber,
-                operatorName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الكروت'
+                operatorName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الكروت',
+                operatorUsername: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.username) || ''
             });
             showChargingReceiptModal(buildReplacementReceiptData(currentNewCardCustomer, {
                 receiptId: receiptNumber,
@@ -36342,6 +36728,8 @@ const calculateNewChargeCardNet = () => {
 const readNewChargeCardSmartCard = () => handleReplacementCardRead('ncc');
 const executeNewCardWithChargeProcess = async () => {
     var _a, _b, _c;
+    if (!canUserPerformChargingOperation('إصدار كارت بديل بشحن'))
+        return;
     if (!currentNewChargeCustomer || !currentNewChargeCustomer.id) {
         showToast('يرجى البحث عن المشترك وتحديده أولاً قبل تنفيذ الشحن والكتابة.', 'error');
         (_a = document.getElementById('ncc-search-input')) === null || _a === void 0 ? void 0 : _a.focus();
@@ -36466,7 +36854,8 @@ const executeNewCardWithChargeProcess = async () => {
                 paymentMethod: paymentLabel,
                 onSameCard: onSameCard,
                 receiptNumber: nccReceiptId,
-                operatorName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الكروت والشحن'
+                operatorName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الكروت والشحن',
+                operatorUsername: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.username) || ''
             });
             showChargingReceiptModal(buildReplacementReceiptData(currentNewChargeCustomer, {
                 receiptId: nccReceiptId,
@@ -52970,12 +53359,15 @@ function handleNavigation(event) {
         }
         else if (targetId === 'treasury-dashboard') {
             renderTreasuryDashboard();
+            void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
         }
         else if (targetId === 'treasury-user-settlements') {
             renderTreasuryUserSettlements();
+            void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
         }
         else if (targetId === 'treasury-transactions-log') {
             renderTreasuryTransactionsLog();
+            void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
         }
         else if (targetId === 'zinat-registration') {
             openZinatForm();
@@ -53014,7 +53406,7 @@ function handleNavigation(event) {
  */
 const setupEventListeners = () => {
     // Welcome Screen Listeners
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150, _151, _152, _153, _154, _155, _156, _157, _158, _159, _160, _161, _162, _163, _164, _165, _166, _167, _168, _169, _170, _171;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150, _151, _152, _153, _154, _155, _156, _157, _158, _159, _160, _161, _162, _163, _164, _165, _166, _167, _168, _169, _170, _171, _172;
     (_a = document.getElementById('start-new-btn')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', handleStartNew);
     (_b = document.getElementById('import-from-welcome-btn')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', handleImportFromWelcome);
     // ================= Treasury Event Listeners =================
@@ -53053,7 +53445,10 @@ const setupEventListeners = () => {
             updateDeveloperMaintenanceUI();
         }
     });
-    (_h = document.getElementById('treasury-open-deposit-btn')) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => {
+    (_h = document.getElementById('treasury-sync-charging-btn')) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => {
+        void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, true);
+    });
+    (_j = document.getElementById('treasury-open-deposit-btn')) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
         const modal = document.getElementById('modal-treasury-deposit');
         if (modal) {
             const rcpt = document.getElementById('deposit-receipt-no');
@@ -53062,14 +53457,14 @@ const setupEventListeners = () => {
             modal.style.display = 'flex';
         }
     });
-    (_j = document.getElementById('treasury-print-daily-btn')) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
+    (_k = document.getElementById('treasury-print-daily-btn')) === null || _k === void 0 ? void 0 : _k.addEventListener('click', () => {
         handlePrintDailyTreasuryReport({
             dateStr: activeTreasuryDateFilter,
             filterStatus: 'all',
             sourceTitle: 'تقرير حركة الخزينة وتصفيات اليومية'
         });
     });
-    (_k = document.getElementById('treasury-print-settlements-btn')) === null || _k === void 0 ? void 0 : _k.addEventListener('click', () => {
+    (_l = document.getElementById('treasury-print-settlements-btn')) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
         var _a, _b, _c;
         const stFilter = ((_a = document.getElementById('settlement-filter-status')) === null || _a === void 0 ? void 0 : _a.value) || 'unsettled';
         const dFilter = ((_b = document.getElementById('settlement-filter-date')) === null || _b === void 0 ? void 0 : _b.value) || activeTreasuryDateFilter;
@@ -53081,53 +53476,53 @@ const setupEventListeners = () => {
             sourceTitle: 'تقرير تصفيات وعهد المحصلين'
         });
     });
-    (_l = document.getElementById('treasury-print-log-btn')) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
+    (_m = document.getElementById('treasury-print-log-btn')) === null || _m === void 0 ? void 0 : _m.addEventListener('click', () => {
         handlePrintTreasuryLog();
     });
-    (_m = document.getElementById('btn-treasury-today')) === null || _m === void 0 ? void 0 : _m.addEventListener('click', () => {
+    (_o = document.getElementById('btn-treasury-today')) === null || _o === void 0 ? void 0 : _o.addEventListener('click', () => {
         activeTreasuryDateFilter = new Date().toISOString().slice(0, 10);
         renderTreasuryDashboard();
     });
-    (_o = document.getElementById('btn-treasury-yesterday')) === null || _o === void 0 ? void 0 : _o.addEventListener('click', () => {
+    (_p = document.getElementById('btn-treasury-yesterday')) === null || _p === void 0 ? void 0 : _p.addEventListener('click', () => {
         const y = new Date();
         y.setDate(y.getDate() - 1);
         activeTreasuryDateFilter = y.toISOString().slice(0, 10);
         renderTreasuryDashboard();
     });
-    (_p = document.getElementById('btn-treasury-all-dates')) === null || _p === void 0 ? void 0 : _p.addEventListener('click', () => {
+    (_q = document.getElementById('btn-treasury-all-dates')) === null || _q === void 0 ? void 0 : _q.addEventListener('click', () => {
         activeTreasuryDateFilter = 'all';
         renderTreasuryDashboard();
     });
-    (_q = document.getElementById('treasury-date-filter')) === null || _q === void 0 ? void 0 : _q.addEventListener('change', (e) => {
+    (_r = document.getElementById('treasury-date-filter')) === null || _r === void 0 ? void 0 : _r.addEventListener('change', (e) => {
         const val = e.target.value;
         if (val) {
             activeTreasuryDateFilter = val;
             renderTreasuryDashboard();
         }
     });
-    (_r = document.getElementById('settlement-filter-date')) === null || _r === void 0 ? void 0 : _r.addEventListener('change', () => {
+    (_s = document.getElementById('settlement-filter-date')) === null || _s === void 0 ? void 0 : _s.addEventListener('change', () => {
         renderTreasuryUserSettlements();
     });
-    (_s = document.getElementById('settlement-filter-status')) === null || _s === void 0 ? void 0 : _s.addEventListener('change', () => {
+    (_t = document.getElementById('settlement-filter-status')) === null || _t === void 0 ? void 0 : _t.addEventListener('change', () => {
         renderTreasuryUserSettlements();
     });
-    (_t = document.getElementById('settlement-search-user')) === null || _t === void 0 ? void 0 : _t.addEventListener('input', () => {
+    (_u = document.getElementById('settlement-search-user')) === null || _u === void 0 ? void 0 : _u.addEventListener('input', () => {
         renderTreasuryUserSettlements();
     });
-    (_u = document.getElementById('treasury-log-search')) === null || _u === void 0 ? void 0 : _u.addEventListener('input', () => {
+    (_v = document.getElementById('treasury-log-search')) === null || _v === void 0 ? void 0 : _v.addEventListener('input', () => {
         renderTreasuryTransactionsLog();
     });
-    (_v = document.getElementById('treasury-log-type-filter')) === null || _v === void 0 ? void 0 : _v.addEventListener('change', () => {
+    (_w = document.getElementById('treasury-log-type-filter')) === null || _w === void 0 ? void 0 : _w.addEventListener('change', () => {
         renderTreasuryTransactionsLog();
     });
-    (_w = document.getElementById('treasury-log-date-from')) === null || _w === void 0 ? void 0 : _w.addEventListener('change', () => {
+    (_x = document.getElementById('treasury-log-date-from')) === null || _x === void 0 ? void 0 : _x.addEventListener('change', () => {
         renderTreasuryTransactionsLog();
     });
-    (_x = document.getElementById('treasury-log-date-to')) === null || _x === void 0 ? void 0 : _x.addEventListener('change', () => {
+    (_y = document.getElementById('treasury-log-date-to')) === null || _y === void 0 ? void 0 : _y.addEventListener('change', () => {
         renderTreasuryTransactionsLog();
     });
-    (_y = document.getElementById('form-treasury-settlement')) === null || _y === void 0 ? void 0 : _y.addEventListener('submit', handleTreasurySettlementSubmit);
-    (_z = document.getElementById('form-treasury-manual-deposit')) === null || _z === void 0 ? void 0 : _z.addEventListener('submit', handleTreasuryManualDepositSubmit);
+    (_z = document.getElementById('form-treasury-settlement')) === null || _z === void 0 ? void 0 : _z.addEventListener('submit', handleTreasurySettlementSubmit);
+    (_0 = document.getElementById('form-treasury-manual-deposit')) === null || _0 === void 0 ? void 0 : _0.addEventListener('submit', handleTreasuryManualDepositSubmit);
     // Dialog Listeners
     setupDialogListeners();
     // Dark Mode Toggle
@@ -53163,7 +53558,7 @@ const setupEventListeners = () => {
     passwordConfirmBtn === null || passwordConfirmBtn === void 0 ? void 0 : passwordConfirmBtn.addEventListener('click', handlePasswordChange);
     // Login Screen Listeners
     // Toggle password visibility button
-    (_0 = document.getElementById('toggle-password-visibility')) === null || _0 === void 0 ? void 0 : _0.addEventListener('click', () => {
+    (_1 = document.getElementById('toggle-password-visibility')) === null || _1 === void 0 ? void 0 : _1.addEventListener('click', () => {
         const passwordInput = document.getElementById('password');
         const eyeOpen = document.getElementById('eye-icon-open');
         const eyeClosed = document.getElementById('eye-icon-closed');
@@ -53184,7 +53579,7 @@ const setupEventListeners = () => {
                 eyeClosed.style.display = 'none';
         }
     });
-    (_1 = document.getElementById('username')) === null || _1 === void 0 ? void 0 : _1.addEventListener('change', () => {
+    (_2 = document.getElementById('username')) === null || _2 === void 0 ? void 0 : _2.addEventListener('change', () => {
         var _a;
         (_a = document.getElementById('login-error')) === null || _a === void 0 ? void 0 : _a.classList.add('hidden');
         const pass = document.getElementById('password');
@@ -53193,11 +53588,11 @@ const setupEventListeners = () => {
             pass.focus();
         }
     });
-    (_2 = document.getElementById('login-form')) === null || _2 === void 0 ? void 0 : _2.addEventListener('submit', handleLogin);
-    (_3 = document.getElementById('header-logout-btn')) === null || _3 === void 0 ? void 0 : _3.addEventListener('click', handleLogout);
-    (_4 = document.getElementById('sidebar-logout-btn')) === null || _4 === void 0 ? void 0 : _4.addEventListener('click', handleLogout);
+    (_3 = document.getElementById('login-form')) === null || _3 === void 0 ? void 0 : _3.addEventListener('submit', handleLogin);
+    (_4 = document.getElementById('header-logout-btn')) === null || _4 === void 0 ? void 0 : _4.addEventListener('click', handleLogout);
+    (_5 = document.getElementById('sidebar-logout-btn')) === null || _5 === void 0 ? void 0 : _5.addEventListener('click', handleLogout);
     // مستمعات شريط تبديل النطاق (القطاع، الإدارة العامة، والفرع) للأدمن
-    (_5 = document.getElementById('scope-sector-select')) === null || _5 === void 0 ? void 0 : _5.addEventListener('change', (e) => {
+    (_6 = document.getElementById('scope-sector-select')) === null || _6 === void 0 ? void 0 : _6.addEventListener('change', (e) => {
         currentAdminScopeSector = e.target.value;
         currentAdminScopeGeneralAdmin = 'all';
         currentAdminScopeBranch = 'all';
@@ -53205,14 +53600,14 @@ const setupEventListeners = () => {
         refreshCurrentActiveSection();
         showToast(`تم تبديل عرض القطاع: ${currentAdminScopeSector === 'all' ? 'جميع القطاعات' : currentAdminScopeSector}`, 'info');
     });
-    (_6 = document.getElementById('scope-general-admin-select')) === null || _6 === void 0 ? void 0 : _6.addEventListener('change', (e) => {
+    (_7 = document.getElementById('scope-general-admin-select')) === null || _7 === void 0 ? void 0 : _7.addEventListener('change', (e) => {
         currentAdminScopeGeneralAdmin = e.target.value;
         currentAdminScopeBranch = 'all';
         updateAdminScopeUI();
         refreshCurrentActiveSection();
         showToast(`تم تبديل عرض الإدارة العامة: ${currentAdminScopeGeneralAdmin === 'all' ? 'جميع الإدارات العامة' : currentAdminScopeGeneralAdmin}`, 'info');
     });
-    (_7 = document.getElementById('scope-branch-select')) === null || _7 === void 0 ? void 0 : _7.addEventListener('change', (e) => {
+    (_8 = document.getElementById('scope-branch-select')) === null || _8 === void 0 ? void 0 : _8.addEventListener('change', (e) => {
         currentAdminScopeSector = 'all';
         currentAdminScopeGeneralAdmin = 'all';
         currentAdminScopeBranch = e.target.value;
@@ -53224,17 +53619,17 @@ const setupEventListeners = () => {
         link.addEventListener('click', handleNavigation);
     });
     // Meter Management Listeners
-    (_8 = document.getElementById('add-meter-record-btn')) === null || _8 === void 0 ? void 0 : _8.addEventListener('click', () => {
+    (_9 = document.getElementById('add-meter-record-btn')) === null || _9 === void 0 ? void 0 : _9.addEventListener('click', () => {
         const currentActive = document.querySelector('.content-section.active');
         if (currentActive && navigationHistory[navigationHistory.length - 1] !== currentActive.id) {
             navigationHistory.push(currentActive.id);
         }
         openMeterForm();
     });
-    (_9 = document.getElementById('meter-form')) === null || _9 === void 0 ? void 0 : _9.addEventListener('submit', handleMeterFormSubmit);
-    (_10 = document.getElementById('meterType')) === null || _10 === void 0 ? void 0 : _10.addEventListener('change', () => updateMeterFormVisibility());
+    (_10 = document.getElementById('meter-form')) === null || _10 === void 0 ? void 0 : _10.addEventListener('submit', handleMeterFormSubmit);
+    (_11 = document.getElementById('meterType')) === null || _11 === void 0 ? void 0 : _11.addEventListener('change', () => updateMeterFormVisibility());
     // Meter Registration Search Listeners
-    (_11 = document.getElementById('meter-search-btn')) === null || _11 === void 0 ? void 0 : _11.addEventListener('click', handleMeterRegistrationSearch);
+    (_12 = document.getElementById('meter-search-btn')) === null || _12 === void 0 ? void 0 : _12.addEventListener('click', handleMeterRegistrationSearch);
     const meterSearchQueryInput = document.getElementById('meter-search-query');
     meterSearchQueryInput === null || meterSearchQueryInput === void 0 ? void 0 : meterSearchQueryInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -53249,8 +53644,8 @@ const setupEventListeners = () => {
             handleMeterRegistrationLiveSuggestions();
         }, 250);
     });
-    (_12 = document.getElementById('meter-search-clear-btn')) === null || _12 === void 0 ? void 0 : _12.addEventListener('click', clearMeterRegistrationSearch);
-    (_13 = document.getElementById('btn-meter-search-unlock')) === null || _13 === void 0 ? void 0 : _13.addEventListener('click', unlockMeterFormFields);
+    (_13 = document.getElementById('meter-search-clear-btn')) === null || _13 === void 0 ? void 0 : _13.addEventListener('click', clearMeterRegistrationSearch);
+    (_14 = document.getElementById('btn-meter-search-unlock')) === null || _14 === void 0 ? void 0 : _14.addEventListener('click', unlockMeterFormFields);
     // Close suggestions dropdown when clicking outside
     document.addEventListener('click', (e) => {
         const searchContainer = document.getElementById('meter-search-container');
@@ -53259,28 +53654,28 @@ const setupEventListeners = () => {
             suggestionsEl.classList.add('hidden');
         }
     });
-    (_14 = document.getElementById('sidebar-add-mukaysa-btn')) === null || _14 === void 0 ? void 0 : _14.addEventListener('click', (e) => { e.preventDefault(); openMukayasatForm(); });
-    (_15 = document.getElementById('mukayasat-form')) === null || _15 === void 0 ? void 0 : _15.addEventListener('submit', handleMukayasatFormSubmit);
-    (_16 = document.getElementById('print-mukayasa-btn')) === null || _16 === void 0 ? void 0 : _16.addEventListener('click', handlePrintMukayasaDetails);
+    (_15 = document.getElementById('sidebar-add-mukaysa-btn')) === null || _15 === void 0 ? void 0 : _15.addEventListener('click', (e) => { e.preventDefault(); openMukayasatForm(); });
+    (_16 = document.getElementById('mukayasat-form')) === null || _16 === void 0 ? void 0 : _16.addEventListener('submit', handleMukayasatFormSubmit);
+    (_17 = document.getElementById('print-mukayasa-btn')) === null || _17 === void 0 ? void 0 : _17.addEventListener('click', handlePrintMukayasaDetails);
     // Transformer Management Listeners
-    (_17 = document.getElementById('transformer-form')) === null || _17 === void 0 ? void 0 : _17.addEventListener('submit', handleTransformerRegistrationSubmit);
-    (_18 = document.getElementById('transformer-query-form')) === null || _18 === void 0 ? void 0 : _18.addEventListener('submit', handleTransformerQuerySearch);
-    (_19 = document.getElementById('transformer-load-form')) === null || _19 === void 0 ? void 0 : _19.addEventListener('submit', handleTransformerLoadSubmit);
-    (_20 = document.getElementById('transformer-load-name')) === null || _20 === void 0 ? void 0 : _20.addEventListener('change', handleTransformerLoadNameChange);
+    (_18 = document.getElementById('transformer-form')) === null || _18 === void 0 ? void 0 : _18.addEventListener('submit', handleTransformerRegistrationSubmit);
+    (_19 = document.getElementById('transformer-query-form')) === null || _19 === void 0 ? void 0 : _19.addEventListener('submit', handleTransformerQuerySearch);
+    (_20 = document.getElementById('transformer-load-form')) === null || _20 === void 0 ? void 0 : _20.addEventListener('submit', handleTransformerLoadSubmit);
+    (_21 = document.getElementById('transformer-load-name')) === null || _21 === void 0 ? void 0 : _21.addEventListener('change', handleTransformerLoadNameChange);
     initializeTransformerLoadRecordFilters();
     ['transformer-load-capacity', 'transformer-load-s1-r', 'transformer-load-s1-s', 'transformer-load-s1-t', 'transformer-load-s2-r', 'transformer-load-s2-s', 'transformer-load-s2-t', 'transformer-load-s3-r', 'transformer-load-s3-s', 'transformer-load-s3-t', 'transformer-load-s4-r', 'transformer-load-s4-s', 'transformer-load-s4-t', 'transformer-load-streets-r', 'transformer-load-streets-s', 'transformer-load-streets-t'].forEach((id) => {
         const element = document.getElementById(id);
         element === null || element === void 0 ? void 0 : element.addEventListener('input', calculateTransformerLoadAutoValues);
     });
-    (_21 = document.getElementById('print-transformers-list-btn')) === null || _21 === void 0 ? void 0 : _21.addEventListener('click', () => handlePrintTable('transformers-table', 'قائمة المحولات'));
-    (_22 = document.getElementById('export-transformers-excel-btn')) === null || _22 === void 0 ? void 0 : _22.addEventListener('click', handleExportTransformersExcel);
-    (_23 = document.getElementById('import-transformers-excel-trigger')) === null || _23 === void 0 ? void 0 : _23.addEventListener('click', () => { var _a; return (_a = document.getElementById('transformers-excel-upload')) === null || _a === void 0 ? void 0 : _a.click(); });
-    (_24 = document.getElementById('transformers-excel-upload')) === null || _24 === void 0 ? void 0 : _24.addEventListener('change', handleImportTransformersExcel);
-    (_25 = document.getElementById('transfer-selected-transformers-btn')) === null || _25 === void 0 ? void 0 : _25.addEventListener('click', handleOpenTransferSelectedTransformersModal);
-    (_26 = document.getElementById('btn-confirm-transfer-transformers')) === null || _26 === void 0 ? void 0 : _26.addEventListener('click', handleConfirmTransferTransformers);
-    (_27 = document.getElementById('delete-scope-transformers-btn')) === null || _27 === void 0 ? void 0 : _27.addEventListener('click', handleOpenBulkDeleteScopeModal);
-    (_28 = document.getElementById('btn-confirm-delete-scope-transformers')) === null || _28 === void 0 ? void 0 : _28.addEventListener('click', handleConfirmBulkDeleteScopeTransformers);
-    (_29 = document.getElementById('delete-selected-transformers-btn')) === null || _29 === void 0 ? void 0 : _29.addEventListener('click', handleDeleteSelectedTransformers);
+    (_22 = document.getElementById('print-transformers-list-btn')) === null || _22 === void 0 ? void 0 : _22.addEventListener('click', () => handlePrintTable('transformers-table', 'قائمة المحولات'));
+    (_23 = document.getElementById('export-transformers-excel-btn')) === null || _23 === void 0 ? void 0 : _23.addEventListener('click', handleExportTransformersExcel);
+    (_24 = document.getElementById('import-transformers-excel-trigger')) === null || _24 === void 0 ? void 0 : _24.addEventListener('click', () => { var _a; return (_a = document.getElementById('transformers-excel-upload')) === null || _a === void 0 ? void 0 : _a.click(); });
+    (_25 = document.getElementById('transformers-excel-upload')) === null || _25 === void 0 ? void 0 : _25.addEventListener('change', handleImportTransformersExcel);
+    (_26 = document.getElementById('transfer-selected-transformers-btn')) === null || _26 === void 0 ? void 0 : _26.addEventListener('click', handleOpenTransferSelectedTransformersModal);
+    (_27 = document.getElementById('btn-confirm-transfer-transformers')) === null || _27 === void 0 ? void 0 : _27.addEventListener('click', handleConfirmTransferTransformers);
+    (_28 = document.getElementById('delete-scope-transformers-btn')) === null || _28 === void 0 ? void 0 : _28.addEventListener('click', handleOpenBulkDeleteScopeModal);
+    (_29 = document.getElementById('btn-confirm-delete-scope-transformers')) === null || _29 === void 0 ? void 0 : _29.addEventListener('click', handleConfirmBulkDeleteScopeTransformers);
+    (_30 = document.getElementById('delete-selected-transformers-btn')) === null || _30 === void 0 ? void 0 : _30.addEventListener('click', handleDeleteSelectedTransformers);
     // Close modal buttons for transformer transfer and bulk delete modals
     document.querySelectorAll('#modal-transfer-transformers .close-modal, #modal-bulk-delete-transformers .close-modal').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -53294,18 +53689,18 @@ const setupEventListeners = () => {
         var _a;
         (_a = document.getElementById(id)) === null || _a === void 0 ? void 0 : _a.addEventListener('input', () => renderTransformerListSection());
     });
-    (_30 = document.getElementById('select-all-transformers')) === null || _30 === void 0 ? void 0 : _30.addEventListener('change', (e) => {
+    (_31 = document.getElementById('select-all-transformers')) === null || _31 === void 0 ? void 0 : _31.addEventListener('change', (e) => {
         const isChecked = e.target.checked;
         document.querySelectorAll('.transformer-row-checkbox').forEach(cb => cb.checked = isChecked);
     });
-    (_31 = document.getElementById('print-installation-details-btn')) === null || _31 === void 0 ? void 0 : _31.addEventListener('click', handlePrintInstallationDetails);
-    (_32 = document.getElementById('clear-mukayasa-form-btn')) === null || _32 === void 0 ? void 0 : _32.addEventListener('click', handleClearMukayasaForm);
+    (_32 = document.getElementById('print-installation-details-btn')) === null || _32 === void 0 ? void 0 : _32.addEventListener('click', handlePrintInstallationDetails);
+    (_33 = document.getElementById('clear-mukayasa-form-btn')) === null || _33 === void 0 ? void 0 : _33.addEventListener('click', handleClearMukayasaForm);
     // Judicial Control Listeners
-    (_33 = document.getElementById('print-judicial-control-btn')) === null || _33 === void 0 ? void 0 : _33.addEventListener('click', handlePrintJudicialControlDetails);
-    (_34 = document.getElementById('judicial-control-form')) === null || _34 === void 0 ? void 0 : _34.addEventListener('submit', handleJudicialControlFormSubmit);
+    (_34 = document.getElementById('print-judicial-control-btn')) === null || _34 === void 0 ? void 0 : _34.addEventListener('click', handlePrintJudicialControlDetails);
+    (_35 = document.getElementById('judicial-control-form')) === null || _35 === void 0 ? void 0 : _35.addEventListener('submit', handleJudicialControlFormSubmit);
     // Judicial Control Filter Listeners
-    (_35 = document.getElementById('add-zinat-btn')) === null || _35 === void 0 ? void 0 : _35.addEventListener('click', openZinatForm);
-    (_36 = document.getElementById('zinat-form')) === null || _36 === void 0 ? void 0 : _36.addEventListener('submit', handleZinatFormSubmit);
+    (_36 = document.getElementById('add-zinat-btn')) === null || _36 === void 0 ? void 0 : _36.addEventListener('click', openZinatForm);
+    (_37 = document.getElementById('zinat-form')) === null || _37 === void 0 ? void 0 : _37.addEventListener('submit', handleZinatFormSubmit);
     const zinatFilterForm = document.getElementById('zinat-collection-filter-form');
     zinatFilterForm === null || zinatFilterForm === void 0 ? void 0 : zinatFilterForm.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -53315,12 +53710,12 @@ const setupEventListeners = () => {
         setTimeout(() => renderZinatCollectionSection(), 0);
     });
     // Print List Buttons
-    (_37 = document.getElementById('print-lost-memos-list-btn')) === null || _37 === void 0 ? void 0 : _37.addEventListener('click', () => handlePrintTable('lost-memos-table', 'قائمة المذكــــرات'));
-    (_38 = document.getElementById('print-judicial-control-list-btn')) === null || _38 === void 0 ? void 0 : _38.addEventListener('click', () => handlePrintTable('judicial-control-table', 'قائمة الضبطية القضائية'));
-    (_39 = document.getElementById('print-collection-judicial-btn')) === null || _39 === void 0 ? void 0 : _39.addEventListener('click', () => handlePrintTable('collection-judicial-table', 'قائمة تحصيل الضبطية القضائية'));
-    (_40 = document.getElementById('print-collection-zinat-btn')) === null || _40 === void 0 ? void 0 : _40.addEventListener('click', () => handlePrintTable('collection-zinat-table', 'قائمة تحصيل زينات'));
+    (_38 = document.getElementById('print-lost-memos-list-btn')) === null || _38 === void 0 ? void 0 : _38.addEventListener('click', () => handlePrintTable('lost-memos-table', 'قائمة المذكــــرات'));
+    (_39 = document.getElementById('print-judicial-control-list-btn')) === null || _39 === void 0 ? void 0 : _39.addEventListener('click', () => handlePrintTable('judicial-control-table', 'قائمة الضبطية القضائية'));
+    (_40 = document.getElementById('print-collection-judicial-btn')) === null || _40 === void 0 ? void 0 : _40.addEventListener('click', () => handlePrintTable('collection-judicial-table', 'قائمة تحصيل الضبطية القضائية'));
+    (_41 = document.getElementById('print-collection-zinat-btn')) === null || _41 === void 0 ? void 0 : _41.addEventListener('click', () => handlePrintTable('collection-zinat-table', 'قائمة تحصيل زينات'));
     // Judicial Collection Filter Listener
-    (_41 = document.getElementById('judicial-collection-filter-form')) === null || _41 === void 0 ? void 0 : _41.addEventListener('input', () => {
+    (_42 = document.getElementById('judicial-collection-filter-form')) === null || _42 === void 0 ? void 0 : _42.addEventListener('input', () => {
         renderJudicialCollectionSection();
     });
     // Judicial Control Filter Listeners
@@ -53337,9 +53732,9 @@ const setupEventListeners = () => {
         setTimeout(() => applyAndRenderJudicialControlList(), 0); // Use timeout to allow form to reset first
     });
     // Lost Memo Listeners
-    (_42 = document.getElementById('add-lost-memo-btn')) === null || _42 === void 0 ? void 0 : _42.addEventListener('click', () => openLostMemoForm());
-    (_43 = document.getElementById('lost-memo-form')) === null || _43 === void 0 ? void 0 : _43.addEventListener('submit', handleLostMemoFormSubmit);
-    (_44 = document.getElementById('print-lost-memo-btn')) === null || _44 === void 0 ? void 0 : _44.addEventListener('click', handlePrintLostMemo);
+    (_43 = document.getElementById('add-lost-memo-btn')) === null || _43 === void 0 ? void 0 : _43.addEventListener('click', () => openLostMemoForm());
+    (_44 = document.getElementById('lost-memo-form')) === null || _44 === void 0 ? void 0 : _44.addEventListener('submit', handleLostMemoFormSubmit);
+    (_45 = document.getElementById('print-lost-memo-btn')) === null || _45 === void 0 ? void 0 : _45.addEventListener('click', handlePrintLostMemo);
     const mukSearchForm = document.getElementById('mukayasat-search-form');
     mukSearchForm === null || mukSearchForm === void 0 ? void 0 : mukSearchForm.addEventListener('submit', handleMukayasatSearch);
     if (mukSearchForm) {
@@ -53351,7 +53746,7 @@ const setupEventListeners = () => {
             handleGoBack();
         }
     });
-    (_45 = document.getElementById('meters-table-filter')) === null || _45 === void 0 ? void 0 : _45.addEventListener('input', debounceUiInput((e) => {
+    (_46 = document.getElementById('meters-table-filter')) === null || _46 === void 0 ? void 0 : _46.addEventListener('input', debounceUiInput((e) => {
         const filterValue = e.target.value.toLowerCase();
         const table = document.getElementById('meters-table');
         filterTable(table, filterValue);
@@ -53380,10 +53775,10 @@ const setupEventListeners = () => {
             });
         }
     });
-    (_46 = document.getElementById('btn-search-subscribers-all')) === null || _46 === void 0 ? void 0 : _46.addEventListener('click', handleAllSubscribersSearch);
-    (_47 = document.getElementById('btn-reset-subscribers-all')) === null || _47 === void 0 ? void 0 : _47.addEventListener('click', handleResetAllSubscribersSearch);
-    (_48 = document.getElementById('btn-delete-selected-subscribers-all')) === null || _48 === void 0 ? void 0 : _48.addEventListener('click', handleDeleteSelectedSubscribersAll);
-    (_49 = document.getElementById('subscriberType')) === null || _49 === void 0 ? void 0 : _49.addEventListener('change', (e) => {
+    (_47 = document.getElementById('btn-search-subscribers-all')) === null || _47 === void 0 ? void 0 : _47.addEventListener('click', handleAllSubscribersSearch);
+    (_48 = document.getElementById('btn-reset-subscribers-all')) === null || _48 === void 0 ? void 0 : _48.addEventListener('click', handleResetAllSubscribersSearch);
+    (_49 = document.getElementById('btn-delete-selected-subscribers-all')) === null || _49 === void 0 ? void 0 : _49.addEventListener('click', handleDeleteSelectedSubscribersAll);
+    (_50 = document.getElementById('subscriberType')) === null || _50 === void 0 ? void 0 : _50.addEventListener('change', (e) => {
         var _a, _b;
         const select = e.target;
         const meterIdInput = document.getElementById('meter-id');
@@ -53408,30 +53803,30 @@ const setupEventListeners = () => {
         ensureOperationalFieldsEnabled();
     });
     // Subscriber Statement Listener (الاستعلام عن مشترك)
-    (_50 = document.getElementById('subscriber-statement-form')) === null || _50 === void 0 ? void 0 : _50.addEventListener('submit', (e) => {
+    (_51 = document.getElementById('subscriber-statement-form')) === null || _51 === void 0 ? void 0 : _51.addEventListener('submit', (e) => {
         e.preventDefault();
         handleSubscriberStatementSearch(e);
     });
-    (_51 = document.getElementById('statement-search-btn')) === null || _51 === void 0 ? void 0 : _51.addEventListener('click', (e) => {
+    (_52 = document.getElementById('statement-search-btn')) === null || _52 === void 0 ? void 0 : _52.addEventListener('click', (e) => {
         e.preventDefault();
         handleSubscriberStatementSearch(e);
     });
     // قراءة الكارت الذكي
-    (_52 = document.getElementById('statement-read-card-btn')) === null || _52 === void 0 ? void 0 : _52.addEventListener('click', (e) => {
+    (_53 = document.getElementById('statement-read-card-btn')) === null || _53 === void 0 ? void 0 : _53.addEventListener('click', (e) => {
         e.preventDefault();
         handleReadSmartCard();
     });
-    (_53 = document.getElementById('smart-card-close-btn')) === null || _53 === void 0 ? void 0 : _53.addEventListener('click', () => {
+    (_54 = document.getElementById('smart-card-close-btn')) === null || _54 === void 0 ? void 0 : _54.addEventListener('click', () => {
         const dlg = document.getElementById('smart-card-details-dialog');
         if (dlg)
             dlg.hidden = true;
     });
-    (_54 = document.getElementById('smart-card-close-x-btn')) === null || _54 === void 0 ? void 0 : _54.addEventListener('click', () => {
+    (_55 = document.getElementById('smart-card-close-x-btn')) === null || _55 === void 0 ? void 0 : _55.addEventListener('click', () => {
         const dlg = document.getElementById('smart-card-details-dialog');
         if (dlg)
             dlg.hidden = true;
     });
-    (_55 = document.getElementById('smart-card-search-now-btn')) === null || _55 === void 0 ? void 0 : _55.addEventListener('click', () => {
+    (_56 = document.getElementById('smart-card-search-now-btn')) === null || _56 === void 0 ? void 0 : _56.addEventListener('click', () => {
         const dlg = document.getElementById('smart-card-details-dialog');
         if (dlg)
             dlg.hidden = true;
@@ -53440,7 +53835,7 @@ const setupEventListeners = () => {
     // كروت التحكم (Control Cards Event Listeners)
     // مسح كارت التحكم
     // إغلاق نافذة نجاح تحديث كارت التحكم
-    (_56 = document.getElementById('btn-close-renewed-dialog')) === null || _56 === void 0 ? void 0 : _56.addEventListener('click', () => {
+    (_57 = document.getElementById('btn-close-renewed-dialog')) === null || _57 === void 0 ? void 0 : _57.addEventListener('click', () => {
         const dlg = document.getElementById('dialog-renew-control-card-success');
         if (dlg) {
             if (typeof dlg.close === 'function')
@@ -53452,7 +53847,7 @@ const setupEventListeners = () => {
             clearControlCardUI();
     });
     // قراءة الكارت يدوياً من داخل نافذة التحديث في حال رغب المستخدم
-    (_57 = document.getElementById('btn-manual-read-after-renew')) === null || _57 === void 0 ? void 0 : _57.addEventListener('click', () => {
+    (_58 = document.getElementById('btn-manual-read-after-renew')) === null || _58 === void 0 ? void 0 : _58.addEventListener('click', () => {
         const dlg = document.getElementById('dialog-renew-control-card-success');
         if (dlg) {
             if (typeof dlg.close === 'function')
@@ -53462,12 +53857,12 @@ const setupEventListeners = () => {
         }
         handleReadControlCard();
     });
-    (_58 = document.getElementById('btn-clear-control-card')) === null || _58 === void 0 ? void 0 : _58.addEventListener('click', (e) => {
+    (_59 = document.getElementById('btn-clear-control-card')) === null || _59 === void 0 ? void 0 : _59.addEventListener('click', (e) => {
         e.preventDefault();
         handleClearControlCard();
     });
     // زر الرجوع من تفاصيل كارت التحكم
-    (_59 = document.getElementById('btn-back-to-read-control')) === null || _59 === void 0 ? void 0 : _59.addEventListener('click', (e) => {
+    (_60 = document.getElementById('btn-back-to-read-control')) === null || _60 === void 0 ? void 0 : _60.addEventListener('click', (e) => {
         e.preventDefault();
         navigateToSection('read-control-card');
     });
@@ -53492,7 +53887,7 @@ const setupEventListeners = () => {
         });
     });
     // كارت تحكم متقدم
-    (_60 = document.getElementById('btn-adv-ctrl-search')) === null || _60 === void 0 ? void 0 : _60.addEventListener('click', async () => {
+    (_61 = document.getElementById('btn-adv-ctrl-search')) === null || _61 === void 0 ? void 0 : _61.addEventListener('click', async () => {
         var _a;
         const query = (_a = document.getElementById('adv-ctrl-search-input')) === null || _a === void 0 ? void 0 : _a.value.trim();
         if (!query) {
@@ -53522,7 +53917,7 @@ const setupEventListeners = () => {
             showToast('لم يتم العثور على مشترك بهذا الكود أو الرقم.', 'error');
         }
     });
-    (_61 = document.getElementById('btn-adv-ctrl-read-card')) === null || _61 === void 0 ? void 0 : _61.addEventListener('click', async () => {
+    (_62 = document.getElementById('btn-adv-ctrl-read-card')) === null || _62 === void 0 ? void 0 : _62.addEventListener('click', async () => {
         showToast('جاري قراءة كارت التحكم المتقدم...');
         await handleReadControlCard();
         if (currentControlCardData) {
@@ -53531,27 +53926,27 @@ const setupEventListeners = () => {
             showToast('تم استيراد بيانات الكارت بنجاح!', 'success');
         }
     });
-    (_62 = document.getElementById('advanced-control-card-form')) === null || _62 === void 0 ? void 0 : _62.addEventListener('submit', (e) => {
+    (_63 = document.getElementById('advanced-control-card-form')) === null || _63 === void 0 ? void 0 : _63.addEventListener('submit', (e) => {
         e.preventDefault();
         showToast('تمت كتابة وتجهيز كارت التحكم المتقدم بنجاح!', 'success');
     });
-    (_63 = document.getElementById('btn-adv-ctrl-clear')) === null || _63 === void 0 ? void 0 : _63.addEventListener('click', () => {
+    (_64 = document.getElementById('btn-adv-ctrl-clear')) === null || _64 === void 0 ? void 0 : _64.addEventListener('click', () => {
         handleClearControlCard('ctrl_adv_clear_btn');
     });
     // كارت تجميع فني
-    (_64 = document.getElementById('btn-read-tech-collect-card')) === null || _64 === void 0 ? void 0 : _64.addEventListener('click', (e) => {
+    (_65 = document.getElementById('btn-read-tech-collect-card')) === null || _65 === void 0 ? void 0 : _65.addEventListener('click', (e) => {
         e.preventDefault();
         handleReadTechCollectCard();
     });
-    (_65 = document.getElementById('btn-renew-tech-collect-card')) === null || _65 === void 0 ? void 0 : _65.addEventListener('click', (e) => {
+    (_66 = document.getElementById('btn-renew-tech-collect-card')) === null || _66 === void 0 ? void 0 : _66.addEventListener('click', (e) => {
         e.preventDefault();
         handleRenewTechCollectCard();
     });
-    (_66 = document.getElementById('btn-back-to-tech-collect')) === null || _66 === void 0 ? void 0 : _66.addEventListener('click', (e) => {
+    (_67 = document.getElementById('btn-back-to-tech-collect')) === null || _67 === void 0 ? void 0 : _67.addEventListener('click', (e) => {
         e.preventDefault();
         navigateToSection('tech-collect-card');
     });
-    (_67 = document.getElementById('tc-meters-filter')) === null || _67 === void 0 ? void 0 : _67.addEventListener('input', (e) => {
+    (_68 = document.getElementById('tc-meters-filter')) === null || _68 === void 0 ? void 0 : _68.addEventListener('input', (e) => {
         const term = e.target.value.trim().toLowerCase();
         const rows = document.querySelectorAll('#tech-collect-meters-tbody tr');
         rows.forEach(r => {
@@ -53582,7 +53977,7 @@ const setupEventListeners = () => {
     });
     // تهيئة قسم تصحيح الشحنات وتسلسل الشحنات وشكاوى المواطنين الموحد
     initChargesComplaintsHubListeners();
-    (_68 = document.getElementById('select-detail-meter')) === null || _68 === void 0 ? void 0 : _68.addEventListener('change', (e) => {
+    (_69 = document.getElementById('select-detail-meter')) === null || _69 === void 0 ? void 0 : _69.addEventListener('change', (e) => {
         const mNum = e.target.value;
         if (!mNum)
             return;
@@ -53591,7 +53986,7 @@ const setupEventListeners = () => {
             renderControlCardDetailsSection(match);
         }
     });
-    (_69 = document.getElementById('btn-show-meter-statement')) === null || _69 === void 0 ? void 0 : _69.addEventListener('click', () => {
+    (_70 = document.getElementById('btn-show-meter-statement')) === null || _70 === void 0 ? void 0 : _70.addEventListener('click', () => {
         if (selectedControlMeterDetail) {
             const mNum = selectedControlMeterDetail.meterNumber || selectedControlMeterDetail.meterId;
             if (mNum) {
@@ -53607,24 +54002,24 @@ const setupEventListeners = () => {
             showToast('يرجى اختيار عداد أولاً لعرض كشف حسابه.', 'warning');
         }
     });
-    (_70 = document.getElementById('btn-read-control-card')) === null || _70 === void 0 ? void 0 : _70.addEventListener('click', (e) => {
+    (_71 = document.getElementById('btn-read-control-card')) === null || _71 === void 0 ? void 0 : _71.addEventListener('click', (e) => {
         e.preventDefault();
         handleReadControlCard();
     });
-    (_71 = document.getElementById('btn-renew-control-card')) === null || _71 === void 0 ? void 0 : _71.addEventListener('click', (e) => {
+    (_72 = document.getElementById('btn-renew-control-card')) === null || _72 === void 0 ? void 0 : _72.addEventListener('click', (e) => {
         e.preventDefault();
         handleRenewControlCard();
     });
-    (_72 = document.getElementById('btn-print-control-card')) === null || _72 === void 0 ? void 0 : _72.addEventListener('click', (e) => {
+    (_73 = document.getElementById('btn-print-control-card')) === null || _73 === void 0 ? void 0 : _73.addEventListener('click', (e) => {
         e.preventDefault();
         handlePrintControlCardReport();
     });
-    (_73 = document.getElementById('control-card-meter-details-close')) === null || _73 === void 0 ? void 0 : _73.addEventListener('click', () => {
+    (_74 = document.getElementById('control-card-meter-details-close')) === null || _74 === void 0 ? void 0 : _74.addEventListener('click', () => {
         const dlg = document.getElementById('control-card-meter-details-dialog');
         if (dlg)
             dlg.hidden = true;
     });
-    (_74 = document.getElementById('btn-cc-dlg-open-full-page')) === null || _74 === void 0 ? void 0 : _74.addEventListener('click', () => {
+    (_75 = document.getElementById('btn-cc-dlg-open-full-page')) === null || _75 === void 0 ? void 0 : _75.addEventListener('click', () => {
         const dlg = document.getElementById('control-card-meter-details-dialog');
         if (dlg)
             dlg.hidden = true;
@@ -53633,12 +54028,12 @@ const setupEventListeners = () => {
         }
         navigateToSection('control-card-details');
     });
-    (_75 = document.getElementById('control-card-meter-details-close-x')) === null || _75 === void 0 ? void 0 : _75.addEventListener('click', () => {
+    (_76 = document.getElementById('control-card-meter-details-close-x')) === null || _76 === void 0 ? void 0 : _76.addEventListener('click', () => {
         const dlg = document.getElementById('control-card-meter-details-dialog');
         if (dlg)
             dlg.hidden = true;
     });
-    (_76 = document.getElementById('ctrl-meters-filter')) === null || _76 === void 0 ? void 0 : _76.addEventListener('input', (e) => {
+    (_77 = document.getElementById('ctrl-meters-filter')) === null || _77 === void 0 ? void 0 : _77.addEventListener('input', (e) => {
         const term = e.target.value.trim().toLowerCase();
         const rows = document.querySelectorAll('#control-card-meters-tbody tr');
         rows.forEach(r => {
@@ -53647,15 +54042,15 @@ const setupEventListeners = () => {
             r.style.display = text.includes(term) ? '' : 'none';
         });
     });
-    (_77 = document.getElementById('issue-control-card-form')) === null || _77 === void 0 ? void 0 : _77.addEventListener('submit', (e) => {
+    (_78 = document.getElementById('issue-control-card-form')) === null || _78 === void 0 ? void 0 : _78.addEventListener('submit', (e) => {
         e.preventDefault();
         handleIssueControlCard(e);
     });
-    (_78 = document.getElementById('issue-meter-company')) === null || _78 === void 0 ? void 0 : _78.addEventListener('change', (e) => {
+    (_79 = document.getElementById('issue-meter-company')) === null || _79 === void 0 ? void 0 : _79.addEventListener('change', (e) => {
         const val = e.target.value;
         handleCompanyChange(val);
     });
-    (_79 = document.getElementById('issue-technician')) === null || _79 === void 0 ? void 0 : _79.addEventListener('change', (e) => {
+    (_80 = document.getElementById('issue-technician')) === null || _80 === void 0 ? void 0 : _80.addEventListener('change', (e) => {
         const sel = e.target;
         const opt = sel.options[sel.selectedIndex];
         const codeInput = document.getElementById('issue-tech-code');
@@ -53663,7 +54058,7 @@ const setupEventListeners = () => {
             codeInput.value = (opt === null || opt === void 0 ? void 0 : opt.getAttribute('data-code')) || '';
         }
     });
-    (_80 = document.getElementById('issue-control-op-type')) === null || _80 === void 0 ? void 0 : _80.addEventListener('change', (e) => {
+    (_81 = document.getElementById('issue-control-op-type')) === null || _81 === void 0 ? void 0 : _81.addEventListener('change', (e) => {
         const val = e.target.value;
         const tampersWrap = document.getElementById('container-tampers');
         const manualDateWrap = document.getElementById('container-manual-date');
@@ -53672,7 +54067,7 @@ const setupEventListeners = () => {
         if (manualDateWrap)
             manualDateWrap.style.display = val === '0' ? 'block' : 'none';
     });
-    (_81 = document.getElementById('issue-control-type-meter')) === null || _81 === void 0 ? void 0 : _81.addEventListener('change', (e) => {
+    (_82 = document.getElementById('issue-control-type-meter')) === null || _82 === void 0 ? void 0 : _82.addEventListener('change', (e) => {
         const val = e.target.value;
         const singleWrap = document.getElementById('container-single-meter');
         const multiWrap = document.getElementById('container-multi-meters');
@@ -53684,7 +54079,7 @@ const setupEventListeners = () => {
         if (countWrap)
             countWrap.style.display = val === '2' ? 'block' : 'none';
     });
-    (_82 = document.getElementById('btn-add-meter-to-list')) === null || _82 === void 0 ? void 0 : _82.addEventListener('click', () => {
+    (_83 = document.getElementById('btn-add-meter-to-list')) === null || _83 === void 0 ? void 0 : _83.addEventListener('click', () => {
         const inp = document.getElementById('issue-multi-meter-input');
         const val = (inp === null || inp === void 0 ? void 0 : inp.value.trim()) || '';
         if (!val)
@@ -53698,16 +54093,16 @@ const setupEventListeners = () => {
             inp.value = '';
         renderIssuedMetersTags();
     });
-    (_83 = document.getElementById('issue-is-manual-date')) === null || _83 === void 0 ? void 0 : _83.addEventListener('change', (e) => {
+    (_84 = document.getElementById('issue-is-manual-date')) === null || _84 === void 0 ? void 0 : _84.addEventListener('change', (e) => {
         const wrap = document.getElementById('manual-date-picker-wrap');
         if (wrap)
             wrap.style.display = e.target.checked ? 'block' : 'none';
     });
-    (_84 = document.getElementById('btn-issue-card-reset')) === null || _84 === void 0 ? void 0 : _84.addEventListener('click', () => {
+    (_85 = document.getElementById('btn-issue-card-reset')) === null || _85 === void 0 ? void 0 : _85.addEventListener('click', () => {
         issuedMetersList = [];
         renderIssuedMetersTags();
     });
-    (_85 = document.getElementById('btn-close-issued-dialog')) === null || _85 === void 0 ? void 0 : _85.addEventListener('click', () => {
+    (_86 = document.getElementById('btn-close-issued-dialog')) === null || _86 === void 0 ? void 0 : _86.addEventListener('click', () => {
         const dlg = document.getElementById('dialog-issue-control-card-success');
         if (dlg) {
             if (typeof dlg.close === 'function')
@@ -53716,7 +54111,7 @@ const setupEventListeners = () => {
                 dlg.style.display = 'none';
         }
     });
-    (_86 = document.getElementById('btn-read-issued-card-now')) === null || _86 === void 0 ? void 0 : _86.addEventListener('click', () => {
+    (_87 = document.getElementById('btn-read-issued-card-now')) === null || _87 === void 0 ? void 0 : _87.addEventListener('click', () => {
         const dlg = document.getElementById('dialog-issue-control-card-success');
         if (dlg) {
             if (typeof dlg.close === 'function')
@@ -53751,11 +54146,11 @@ const setupEventListeners = () => {
         });
     });
     // Customer Management Listeners
-    (_87 = document.getElementById('cm-filters-form')) === null || _87 === void 0 ? void 0 : _87.addEventListener('submit', (e) => {
+    (_88 = document.getElementById('cm-filters-form')) === null || _88 === void 0 ? void 0 : _88.addEventListener('submit', (e) => {
         e.preventDefault();
         loadCustomers(1);
     });
-    (_88 = document.getElementById('btn-cm-reset')) === null || _88 === void 0 ? void 0 : _88.addEventListener('click', () => {
+    (_89 = document.getElementById('btn-cm-reset')) === null || _89 === void 0 ? void 0 : _89.addEventListener('click', () => {
         const form = document.getElementById('cm-filters-form');
         if (form)
             form.reset();
@@ -53764,7 +54159,7 @@ const setupEventListeners = () => {
             stSel.value = '0';
         loadCustomers(1);
     });
-    (_89 = document.getElementById('btn-cm-refresh')) === null || _89 === void 0 ? void 0 : _89.addEventListener('click', () => {
+    (_90 = document.getElementById('btn-cm-refresh')) === null || _90 === void 0 ? void 0 : _90.addEventListener('click', () => {
         loadCustomers(customerState.page);
     });
     // =========================================================================
@@ -55107,7 +55502,7 @@ const setupEventListeners = () => {
         clearAddCustomerValidationUI();
     };
     // Open Add Customer Modal (customer/add)
-    (_90 = document.getElementById('btn-cm-add-customer')) === null || _90 === void 0 ? void 0 : _90.addEventListener('click', async () => {
+    (_91 = document.getElementById('btn-cm-add-customer')) === null || _91 === void 0 ? void 0 : _91.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f;
         if (!hasButtonPermission('cm_add_customer_btn')) {
             showToast('ليس لديك صلاحية إضافة مشترك جديد.', 'error');
@@ -55812,7 +56207,7 @@ const setupEventListeners = () => {
         syncProjDistributionState(card, false);
     };
     // Open Add Project Modal (customer/addbulk)
-    (_91 = document.getElementById('btn-cm-add-project')) === null || _91 === void 0 ? void 0 : _91.addEventListener('click', async () => {
+    (_92 = document.getElementById('btn-cm-add-project')) === null || _92 === void 0 ? void 0 : _92.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h;
         if (!hasButtonPermission('cm_add_project_btn')) {
             showToast('ليس لديك صلاحية إضافة مشروع.', 'error');
@@ -56463,7 +56858,7 @@ const setupEventListeners = () => {
         (_k = card.querySelector('.assay-r-flats')) === null || _k === void 0 ? void 0 : _k.addEventListener('input', () => validateAssayResourceField(card, 'assay-r-flats'));
     };
     // Open Add Fixed Assay Modal (customer/fixedAssay)
-    (_92 = document.getElementById('btn-cm-add-assay')) === null || _92 === void 0 ? void 0 : _92.addEventListener('click', async () => {
+    (_93 = document.getElementById('btn-cm-add-assay')) === null || _93 === void 0 ? void 0 : _93.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q;
         if (!hasButtonPermission('cm_add_assay_btn')) {
             showToast('ليس لديك صلاحية إضافة مقايسة.', 'error');
@@ -56619,8 +57014,10 @@ const setupEventListeners = () => {
         }
     };
     const executeInitialChargeCardWrite = async () => {
-        var _a, _b, _c, _d, _e, _f;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
         if (issueCardWritingBusy)
+            return;
+        if (!canUserPerformChargingOperation('كتابة الشحنة المبدئية'))
             return;
         const customerId = (_a = document.getElementById('issue-card-cust-id')) === null || _a === void 0 ? void 0 : _a.value.trim();
         const techcianId = (_b = document.getElementById('issue-card-tech-id')) === null || _b === void 0 ? void 0 : _b.value;
@@ -56651,6 +57048,25 @@ const setupEventListeners = () => {
             }).then(r => r.json());
             if (res && res.success) {
                 stopIssueCardReaderWatch();
+                const initAmt = Number((_k = (_j = (_g = res === null || res === void 0 ? void 0 : res.initialChargeAmount) !== null && _g !== void 0 ? _g : (_h = res === null || res === void 0 ? void 0 : res.data) === null || _h === void 0 ? void 0 : _h.initialRechargeAmount) !== null && _j !== void 0 ? _j : res === null || res === void 0 ? void 0 : res.rechargeAmount) !== null && _k !== void 0 ? _k : 0) || 0;
+                if (initAmt > 0) {
+                    saveCardOperationRecord({
+                        id: (res === null || res === void 0 ? void 0 : res.chargeId) || ('INIT-' + Date.now()),
+                        operationType: 'initial_charge',
+                        operationTypeName: 'شحنة مبدئية',
+                        date: new Date().toISOString().slice(0, 10),
+                        time: new Date().toLocaleTimeString('ar-EG'),
+                        customerName: (res === null || res === void 0 ? void 0 : res.customerName) || 'مشترك جديد',
+                        customerCode: customerId,
+                        meterNumber: meterNumber || (res === null || res === void 0 ? void 0 : res.meterNumber) || '-',
+                        rechargeAmount: initAmt,
+                        netCollected: initAmt,
+                        paymentMethod: 'نقدي',
+                        receiptNumber: (res === null || res === void 0 ? void 0 : res.receiptNumber) || (res === null || res === void 0 ? void 0 : res.chargeId) || ('INIT-' + Date.now().toString().slice(-6)),
+                        operatorName: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مسؤول الشحن',
+                        operatorUsername: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.username) || ''
+                    });
+                }
                 showToast(res.message || 'تمت إنشاء كارت الشحنة المبدئية وكتابة بيانات العداد والشحنة على الكارت بنجاح ✓', 'success');
                 const modal = document.getElementById('modal-issue-initial-card');
                 if (modal)
@@ -56824,7 +57240,7 @@ const setupEventListeners = () => {
     };
     window.__openIssueInitialCardModal = openIssueInitialCardModal;
     // Clear Card on Issue Initial Card Modal
-    (_93 = document.getElementById('btn-init-card-clear')) === null || _93 === void 0 ? void 0 : _93.addEventListener('click', async () => {
+    (_94 = document.getElementById('btn-init-card-clear')) === null || _94 === void 0 ? void 0 : _94.addEventListener('click', async () => {
         showToast('جاري مسح الكارت على القارئ...');
         try {
             const res = await fetch('http://127.0.0.1:5002/api/customer-card/clear', {
@@ -56839,9 +57255,9 @@ const setupEventListeners = () => {
         }
     });
     // Submit Issue Initial Charge Card (WriteNewCustomerAccount + Perso/Write)
-    (_94 = document.getElementById('btn-init-card-write-submit')) === null || _94 === void 0 ? void 0 : _94.addEventListener('click', executeInitialChargeCardWrite);
+    (_95 = document.getElementById('btn-init-card-write-submit')) === null || _95 === void 0 ? void 0 : _95.addEventListener('click', executeInitialChargeCardWrite);
     // After-Save Modal Button Bindings
-    (_95 = document.getElementById('btn-after-save-copy-code')) === null || _95 === void 0 ? void 0 : _95.addEventListener('click', () => {
+    (_96 = document.getElementById('btn-after-save-copy-code')) === null || _96 === void 0 ? void 0 : _96.addEventListener('click', () => {
         var _a, _b;
         const codeTxt = ((_a = document.getElementById('after-save-cust-code')) === null || _a === void 0 ? void 0 : _a.textContent) || '';
         if (codeTxt && codeTxt !== '-') {
@@ -56849,7 +57265,7 @@ const setupEventListeners = () => {
             showToast('تم نسخ كود المشترك ✓', 'success');
         }
     });
-    (_96 = document.getElementById('btn-after-save-issue-card')) === null || _96 === void 0 ? void 0 : _96.addEventListener('click', () => {
+    (_97 = document.getElementById('btn-after-save-issue-card')) === null || _97 === void 0 ? void 0 : _97.addEventListener('click', () => {
         if (!(lastSavedPrimaryCustomer === null || lastSavedPrimaryCustomer === void 0 ? void 0 : lastSavedPrimaryCustomer.id))
             return;
         const afterModal = document.getElementById('modal-customer-after-save');
@@ -56857,20 +57273,20 @@ const setupEventListeners = () => {
             afterModal.style.display = 'none';
         openIssueInitialCardModal(lastSavedPrimaryCustomer.id, lastSavedPrimaryCustomer);
     });
-    (_97 = document.getElementById('btn-after-save-exchange-pdf')) === null || _97 === void 0 ? void 0 : _97.addEventListener('click', () => {
+    (_98 = document.getElementById('btn-after-save-exchange-pdf')) === null || _98 === void 0 ? void 0 : _98.addEventListener('click', () => {
         if (lastSavedPrimaryCustomer === null || lastSavedPrimaryCustomer === void 0 ? void 0 : lastSavedPrimaryCustomer.id)
             openPdfFromPost('http://127.0.0.1:5002/api/customer/exchange-order-pdf', { customerId: lastSavedPrimaryCustomer.id });
     });
-    (_98 = document.getElementById('btn-after-save-init-pdf')) === null || _98 === void 0 ? void 0 : _98.addEventListener('click', () => {
+    (_99 = document.getElementById('btn-after-save-init-pdf')) === null || _99 === void 0 ? void 0 : _99.addEventListener('click', () => {
         if (lastSavedPrimaryCustomer === null || lastSavedPrimaryCustomer === void 0 ? void 0 : lastSavedPrimaryCustomer.id)
             window.open(`http://127.0.0.1:5002/api/customer/initial-charge-pdf?id=${encodeURIComponent(lastSavedPrimaryCustomer.id)}`, '_blank');
     });
-    (_99 = document.getElementById('btn-after-save-contract-pdf')) === null || _99 === void 0 ? void 0 : _99.addEventListener('click', () => {
+    (_100 = document.getElementById('btn-after-save-contract-pdf')) === null || _100 === void 0 ? void 0 : _100.addEventListener('click', () => {
         if (lastSavedPrimaryCustomer === null || lastSavedPrimaryCustomer === void 0 ? void 0 : lastSavedPrimaryCustomer.id)
             window.open(`http://127.0.0.1:5002/api/customer/contract-pdf?id=${encodeURIComponent(lastSavedPrimaryCustomer.id)}`, '_blank');
     });
     // Check National ID & Contract / Meter Duplicates Button
-    (_100 = document.getElementById('btn-cust-check-id')) === null || _100 === void 0 ? void 0 : _100.addEventListener('click', async () => {
+    (_101 = document.getElementById('btn-cust-check-id')) === null || _101 === void 0 ? void 0 : _101.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g;
         const nid = (_a = document.getElementById('add-cust-national-id')) === null || _a === void 0 ? void 0 : _a.value.trim();
         const subAdminId = (_b = document.getElementById('add-cust-sub-admin')) === null || _b === void 0 ? void 0 : _b.value;
@@ -56898,7 +57314,7 @@ const setupEventListeners = () => {
         }
     });
     // Save New Customer -> Primary /Customer/Add + Local Mirror + After-Save Modal
-    (_101 = document.getElementById('btn-save-new-customer')) === null || _101 === void 0 ? void 0 : _101.addEventListener('click', async () => {
+    (_102 = document.getElementById('btn-save-new-customer')) === null || _102 === void 0 ? void 0 : _102.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31;
         const name = (_a = document.getElementById('add-cust-name')) === null || _a === void 0 ? void 0 : _a.value.trim();
         const subTypeId = Number(((_b = document.getElementById('add-cust-sub-type')) === null || _b === void 0 ? void 0 : _b.value) || 49);
@@ -57059,7 +57475,7 @@ const setupEventListeners = () => {
         }
     });
     // Save New Project -> Primary /Customer/AddBulk (1:1 MEEDCO Parity)
-    (_102 = document.getElementById('btn-save-new-project')) === null || _102 === void 0 ? void 0 : _102.addEventListener('click', async () => {
+    (_103 = document.getElementById('btn-save-new-project')) === null || _103 === void 0 ? void 0 : _103.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q;
         const mainFields = [
             'add-proj-name', 'add-proj-type', 'add-proj-phone', 'add-proj-address', 'add-proj-assay',
@@ -57211,7 +57627,7 @@ const setupEventListeners = () => {
         }
     });
     // Save New Fixed Assay -> Primary /Customer/AddFixedAssay (1:1 MEEDCO Parity)
-    (_103 = document.getElementById('btn-save-fixed-assay')) === null || _103 === void 0 ? void 0 : _103.addEventListener('click', async () => {
+    (_104 = document.getElementById('btn-save-fixed-assay')) === null || _104 === void 0 ? void 0 : _104.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u;
         syncAssayCodyName();
         const mainFields = [
@@ -57477,37 +57893,37 @@ const setupEventListeners = () => {
         });
         obs.observe(modalEl, { attributes: true, attributeFilter: ['style', 'class'] });
     });
-    (_104 = document.getElementById('btn-cm-card-search')) === null || _104 === void 0 ? void 0 : _104.addEventListener('click', () => {
+    (_105 = document.getElementById('btn-cm-card-search')) === null || _105 === void 0 ? void 0 : _105.addEventListener('click', () => {
         handleCustomerCardSearch();
     });
-    (_105 = document.getElementById('cm-page-size')) === null || _105 === void 0 ? void 0 : _105.addEventListener('change', (e) => {
+    (_106 = document.getElementById('cm-page-size')) === null || _106 === void 0 ? void 0 : _106.addEventListener('change', (e) => {
         customerState.pageSize = Number(e.target.value) || 10;
         loadCustomers(1);
     });
-    (_106 = document.getElementById('cm-btn-first')) === null || _106 === void 0 ? void 0 : _106.addEventListener('click', () => {
+    (_107 = document.getElementById('cm-btn-first')) === null || _107 === void 0 ? void 0 : _107.addEventListener('click', () => {
         if (customerState.page > 1)
             loadCustomers(1);
     });
-    (_107 = document.getElementById('cm-btn-prev')) === null || _107 === void 0 ? void 0 : _107.addEventListener('click', () => {
+    (_108 = document.getElementById('cm-btn-prev')) === null || _108 === void 0 ? void 0 : _108.addEventListener('click', () => {
         if (customerState.page > 1)
             loadCustomers(customerState.page - 1);
     });
-    (_108 = document.getElementById('cm-btn-next')) === null || _108 === void 0 ? void 0 : _108.addEventListener('click', () => {
+    (_109 = document.getElementById('cm-btn-next')) === null || _109 === void 0 ? void 0 : _109.addEventListener('click', () => {
         const totalPages = Math.ceil(customerState.total / customerState.pageSize);
         if (customerState.page < totalPages)
             loadCustomers(customerState.page + 1);
     });
-    (_109 = document.getElementById('cm-btn-last')) === null || _109 === void 0 ? void 0 : _109.addEventListener('click', () => {
+    (_110 = document.getElementById('cm-btn-last')) === null || _110 === void 0 ? void 0 : _110.addEventListener('click', () => {
         const totalPages = Math.ceil(customerState.total / customerState.pageSize);
         if (customerState.page < totalPages)
             loadCustomers(totalPages);
     });
     // Customer Inquiry (/customerinquiry & /viewcustomerdata/:id 1:1) Listeners
-    (_110 = document.getElementById('ci-filters-form')) === null || _110 === void 0 ? void 0 : _110.addEventListener('submit', (e) => {
+    (_111 = document.getElementById('ci-filters-form')) === null || _111 === void 0 ? void 0 : _111.addEventListener('submit', (e) => {
         e.preventDefault();
         loadCustomerInquiry(1);
     });
-    (_111 = document.getElementById('btn-ci-reset')) === null || _111 === void 0 ? void 0 : _111.addEventListener('click', () => {
+    (_112 = document.getElementById('btn-ci-reset')) === null || _112 === void 0 ? void 0 : _112.addEventListener('click', () => {
         const form = document.getElementById('ci-filters-form');
         if (form)
             form.reset();
@@ -57522,31 +57938,31 @@ const setupEventListeners = () => {
         customerInquiryState.sorting = { column: 'id', direction: 'desc' };
         loadCustomerInquiry(1);
     });
-    (_112 = document.getElementById('ci-filter-search-term')) === null || _112 === void 0 ? void 0 : _112.addEventListener('input', () => {
+    (_113 = document.getElementById('ci-filter-search-term')) === null || _113 === void 0 ? void 0 : _113.addEventListener('input', () => {
         clearTimeout(ciSearchDebounceTimer);
         ciSearchDebounceTimer = setTimeout(() => loadCustomerInquiry(1), 220);
     });
-    (_113 = document.getElementById('btn-ci-card-search')) === null || _113 === void 0 ? void 0 : _113.addEventListener('click', () => {
+    (_114 = document.getElementById('btn-ci-card-search')) === null || _114 === void 0 ? void 0 : _114.addEventListener('click', () => {
         handleCustomerInquiryCardSearch();
     });
-    (_114 = document.getElementById('ci-page-size')) === null || _114 === void 0 ? void 0 : _114.addEventListener('change', (e) => {
+    (_115 = document.getElementById('ci-page-size')) === null || _115 === void 0 ? void 0 : _115.addEventListener('change', (e) => {
         customerInquiryState.pageSize = Number(e.target.value) || 10;
         loadCustomerInquiry(1);
     });
-    (_115 = document.getElementById('ci-btn-first')) === null || _115 === void 0 ? void 0 : _115.addEventListener('click', () => {
+    (_116 = document.getElementById('ci-btn-first')) === null || _116 === void 0 ? void 0 : _116.addEventListener('click', () => {
         if (customerInquiryState.page > 1)
             loadCustomerInquiry(1);
     });
-    (_116 = document.getElementById('ci-btn-prev')) === null || _116 === void 0 ? void 0 : _116.addEventListener('click', () => {
+    (_117 = document.getElementById('ci-btn-prev')) === null || _117 === void 0 ? void 0 : _117.addEventListener('click', () => {
         if (customerInquiryState.page > 1)
             loadCustomerInquiry(customerInquiryState.page - 1);
     });
-    (_117 = document.getElementById('ci-btn-next')) === null || _117 === void 0 ? void 0 : _117.addEventListener('click', () => {
+    (_118 = document.getElementById('ci-btn-next')) === null || _118 === void 0 ? void 0 : _118.addEventListener('click', () => {
         const totalPages = Math.ceil(customerInquiryState.total / customerInquiryState.pageSize);
         if (customerInquiryState.page < totalPages)
             loadCustomerInquiry(customerInquiryState.page + 1);
     });
-    (_118 = document.getElementById('ci-btn-last')) === null || _118 === void 0 ? void 0 : _118.addEventListener('click', () => {
+    (_119 = document.getElementById('ci-btn-last')) === null || _119 === void 0 ? void 0 : _119.addEventListener('click', () => {
         const totalPages = Math.ceil(customerInquiryState.total / customerInquiryState.pageSize);
         if (customerInquiryState.page < totalPages)
             loadCustomerInquiry(totalPages);
@@ -57563,7 +57979,7 @@ const setupEventListeners = () => {
             loadCustomerInquiry(1);
         });
     });
-    (_119 = document.getElementById('btn-vcd-back')) === null || _119 === void 0 ? void 0 : _119.addEventListener('click', () => {
+    (_120 = document.getElementById('btn-vcd-back')) === null || _120 === void 0 ? void 0 : _120.addEventListener('click', () => {
         document.querySelectorAll('.content-section').forEach(s => {
             s.classList.remove('active');
             s.style.removeProperty('display');
@@ -57575,7 +57991,7 @@ const setupEventListeners = () => {
         }
         setPageTitle('الاستعلام عن مشترك');
     });
-    (_120 = document.getElementById('btn-vcd-pdf')) === null || _120 === void 0 ? void 0 : _120.addEventListener('click', async () => {
+    (_121 = document.getElementById('btn-vcd-pdf')) === null || _121 === void 0 ? void 0 : _121.addEventListener('click', async () => {
         if (!(activeViewCustomerData === null || activeViewCustomerData === void 0 ? void 0 : activeViewCustomerData.id))
             return;
         showToast('جاري طباعة بيانات المشترك...');
@@ -57594,12 +58010,12 @@ const setupEventListeners = () => {
             showToast((e === null || e === void 0 ? void 0 : e.message) || 'تعذر فتح ملف PDF', 'error');
         }
     });
-    (_121 = document.getElementById('btn-vcd-statement')) === null || _121 === void 0 ? void 0 : _121.addEventListener('click', () => {
+    (_122 = document.getElementById('btn-vcd-statement')) === null || _122 === void 0 ? void 0 : _122.addEventListener('click', () => {
         const cObj = (activeViewCustomerData === null || activeViewCustomerData === void 0 ? void 0 : activeViewCustomerData.row) || ((activeViewCustomerData === null || activeViewCustomerData === void 0 ? void 0 : activeViewCustomerData.id) ? { id: activeViewCustomerData.id } : null);
         if (cObj)
             cmNavigateSectionWithCustomer('account-statement', () => renderAccountStatementSection(cObj));
     });
-    (_122 = document.getElementById('btn-vcd-charge')) === null || _122 === void 0 ? void 0 : _122.addEventListener('click', () => {
+    (_123 = document.getElementById('btn-vcd-charge')) === null || _123 === void 0 ? void 0 : _123.addEventListener('click', () => {
         if ((activeViewCustomerData === null || activeViewCustomerData === void 0 ? void 0 : activeViewCustomerData.id) && window.openChargingForCustomer) {
             window.openChargingForCustomer(activeViewCustomerData.id);
         }
@@ -57720,10 +58136,10 @@ const setupEventListeners = () => {
             }
         }
     });
-    (_123 = document.getElementById('save-details-btn')) === null || _123 === void 0 ? void 0 : _123.addEventListener('click', handleSaveDetails);
-    (_124 = document.getElementById('delete-subscriber-btn')) === null || _124 === void 0 ? void 0 : _124.addEventListener('click', handleDeleteSubscriber);
-    (_125 = document.getElementById('details-meterType')) === null || _125 === void 0 ? void 0 : _125.addEventListener('change', () => updateMeterFormVisibility('details-'));
-    (_126 = document.getElementById('details-subscriberType')) === null || _126 === void 0 ? void 0 : _126.addEventListener('change', () => updateMeterFormVisibility('details-'));
+    (_124 = document.getElementById('save-details-btn')) === null || _124 === void 0 ? void 0 : _124.addEventListener('click', handleSaveDetails);
+    (_125 = document.getElementById('delete-subscriber-btn')) === null || _125 === void 0 ? void 0 : _125.addEventListener('click', handleDeleteSubscriber);
+    (_126 = document.getElementById('details-meterType')) === null || _126 === void 0 ? void 0 : _126.addEventListener('change', () => updateMeterFormVisibility('details-'));
+    (_127 = document.getElementById('details-subscriberType')) === null || _127 === void 0 ? void 0 : _127.addEventListener('change', () => updateMeterFormVisibility('details-'));
     document.body.addEventListener('click', (event) => {
         const target = event.target;
         if (target.id === 'delete-selected-meters') {
@@ -57736,13 +58152,13 @@ const setupEventListeners = () => {
             checkboxes.forEach(checkbox => checkbox.checked = selectAllCheckbox.checked);
         }
     });
-    (_127 = document.getElementById('select-all-meters')) === null || _127 === void 0 ? void 0 : _127.addEventListener('click', (event) => {
+    (_128 = document.getElementById('select-all-meters')) === null || _128 === void 0 ? void 0 : _128.addEventListener('click', (event) => {
         const isChecked = event.target.checked;
         document.querySelectorAll('#meters-table tbody input[type="checkbox"].select-row').forEach((checkbox) => {
             checkbox.checked = isChecked;
         });
     });
-    (_128 = document.getElementById('btn-delete-by-status')) === null || _128 === void 0 ? void 0 : _128.addEventListener('click', () => {
+    (_129 = document.getElementById('btn-delete-by-status')) === null || _129 === void 0 ? void 0 : _129.addEventListener('click', () => {
         const dialog = document.getElementById('delete-by-status-dialog');
         const select = document.getElementById('delete-status-select');
         if (dialog && select) {
@@ -57751,12 +58167,12 @@ const setupEventListeners = () => {
             dialog.hidden = false;
         }
     });
-    (_129 = document.getElementById('delete-by-status-cancel')) === null || _129 === void 0 ? void 0 : _129.addEventListener('click', () => {
+    (_130 = document.getElementById('delete-by-status-cancel')) === null || _130 === void 0 ? void 0 : _130.addEventListener('click', () => {
         const dialog = document.getElementById('delete-by-status-dialog');
         if (dialog)
             dialog.hidden = true;
     });
-    (_130 = document.getElementById('delete-by-status-confirm')) === null || _130 === void 0 ? void 0 : _130.addEventListener('click', () => {
+    (_131 = document.getElementById('delete-by-status-confirm')) === null || _131 === void 0 ? void 0 : _131.addEventListener('click', () => {
         const select = document.getElementById('delete-status-select');
         const status = select.value;
         if (!status) {
@@ -57789,13 +58205,13 @@ const setupEventListeners = () => {
         showConfirmationDialog('تأكيد الحذف الجماعي', `هل أنت متأكد من حذف جميع المشتركين (${count}) الذين حالتهم "${status}"؟ لا يمكن التراجع عن هذا الإجراء.`, onConfirm);
     });
     // Repaired Meters Listeners
-    (_131 = document.getElementById('repair-search-form')) === null || _131 === void 0 ? void 0 : _131.addEventListener('submit', handleFaultyMeterSearch);
-    (_132 = document.getElementById('repair-form')) === null || _132 === void 0 ? void 0 : _132.addEventListener('submit', handleRepairFormSubmit);
-    (_133 = document.getElementById('repairStatus')) === null || _133 === void 0 ? void 0 : _133.addEventListener('change', updateRepairFormVisibility);
+    (_132 = document.getElementById('repair-search-form')) === null || _132 === void 0 ? void 0 : _132.addEventListener('submit', handleFaultyMeterSearch);
+    (_133 = document.getElementById('repair-form')) === null || _133 === void 0 ? void 0 : _133.addEventListener('submit', handleRepairFormSubmit);
+    (_134 = document.getElementById('repairStatus')) === null || _134 === void 0 ? void 0 : _134.addEventListener('change', updateRepairFormVisibility);
     // Reports Listeners
-    (_134 = document.getElementById('report-type')) === null || _134 === void 0 ? void 0 : _134.addEventListener('change', updateReportFilters);
-    (_135 = document.getElementById('report-generation-form')) === null || _135 === void 0 ? void 0 : _135.addEventListener('submit', handleGenerateReport);
-    (_136 = document.getElementById('print-report-btn')) === null || _136 === void 0 ? void 0 : _136.addEventListener('click', handlePrintReport);
+    (_135 = document.getElementById('report-type')) === null || _135 === void 0 ? void 0 : _135.addEventListener('change', updateReportFilters);
+    (_136 = document.getElementById('report-generation-form')) === null || _136 === void 0 ? void 0 : _136.addEventListener('submit', handleGenerateReport);
+    (_137 = document.getElementById('print-report-btn')) === null || _137 === void 0 ? void 0 : _137.addEventListener('click', handlePrintReport);
     // Custom multiselect listener
     document.body.addEventListener('click', (e) => {
         const btn = e.target.closest('.multiselect-btn');
@@ -57846,11 +58262,11 @@ const setupEventListeners = () => {
         }
     });
     // Activity Log Listener
-    (_137 = document.getElementById('print-activity-log-btn')) === null || _137 === void 0 ? void 0 : _137.addEventListener('click', handlePrintActivityLog);
+    (_138 = document.getElementById('print-activity-log-btn')) === null || _138 === void 0 ? void 0 : _138.addEventListener('click', handlePrintActivityLog);
     // User Management Listeners
-    (_138 = document.getElementById('user-form')) === null || _138 === void 0 ? void 0 : _138.addEventListener('submit', handleUserFormSubmit);
+    (_139 = document.getElementById('user-form')) === null || _139 === void 0 ? void 0 : _139.addEventListener('submit', handleUserFormSubmit);
     // Permissions Listeners (delegated inside render function)
-    (_139 = document.getElementById('permissions')) === null || _139 === void 0 ? void 0 : _139.addEventListener('change', (event) => {
+    (_140 = document.getElementById('permissions')) === null || _140 === void 0 ? void 0 : _140.addEventListener('change', (event) => {
         const target = event.target;
         if (!target.matches('input[type="checkbox"]'))
             return;
@@ -57866,32 +58282,32 @@ const setupEventListeners = () => {
             handlePermissionChange(event);
     });
     // Settings Listeners
-    (_140 = document.getElementById('export-backup-btn')) === null || _140 === void 0 ? void 0 : _140.addEventListener('click', handleExportBackup);
-    (_141 = document.getElementById('import-backup-btn')) === null || _141 === void 0 ? void 0 : _141.addEventListener('click', () => handleImportBackup());
-    (_142 = document.getElementById('export-csv-btn')) === null || _142 === void 0 ? void 0 : _142.addEventListener('click', handleExportCSV);
-    (_143 = document.getElementById('save-report-settings-btn')) === null || _143 === void 0 ? void 0 : _143.addEventListener('click', handleSaveReportSettings);
-    (_144 = document.getElementById('form-lifting-unit-delivery')) === null || _144 === void 0 ? void 0 : _144.addEventListener('submit', handleLiftingDeliverySubmit);
-    (_145 = document.getElementById('btn-cancel-lifting-delivery')) === null || _145 === void 0 ? void 0 : _145.addEventListener('click', handleCancelLiftingDelivery);
-    (_146 = document.getElementById('save-company-report-settings-btn')) === null || _146 === void 0 ? void 0 : _146.addEventListener('click', handleSaveCompanyReportSettings);
+    (_141 = document.getElementById('export-backup-btn')) === null || _141 === void 0 ? void 0 : _141.addEventListener('click', handleExportBackup);
+    (_142 = document.getElementById('import-backup-btn')) === null || _142 === void 0 ? void 0 : _142.addEventListener('click', () => handleImportBackup());
+    (_143 = document.getElementById('export-csv-btn')) === null || _143 === void 0 ? void 0 : _143.addEventListener('click', handleExportCSV);
+    (_144 = document.getElementById('save-report-settings-btn')) === null || _144 === void 0 ? void 0 : _144.addEventListener('click', handleSaveReportSettings);
+    (_145 = document.getElementById('form-lifting-unit-delivery')) === null || _145 === void 0 ? void 0 : _145.addEventListener('submit', handleLiftingDeliverySubmit);
+    (_146 = document.getElementById('btn-cancel-lifting-delivery')) === null || _146 === void 0 ? void 0 : _146.addEventListener('click', handleCancelLiftingDelivery);
+    (_147 = document.getElementById('save-company-report-settings-btn')) === null || _147 === void 0 ? void 0 : _147.addEventListener('click', handleSaveCompanyReportSettings);
     // مستمعات أحداث الطلبات قيد الانتظار
-    (_147 = document.getElementById('add-area-dialog-confirm-btn')) === null || _147 === void 0 ? void 0 : _147.addEventListener('click', confirmAddPendingArea);
-    (_148 = document.getElementById('add-area-dialog-cancel-btn')) === null || _148 === void 0 ? void 0 : _148.addEventListener('click', hideAddPendingAreaDialog);
-    (_149 = document.getElementById('add-pending-area-dialog')) === null || _149 === void 0 ? void 0 : _149.addEventListener('click', (event) => {
+    (_148 = document.getElementById('add-area-dialog-confirm-btn')) === null || _148 === void 0 ? void 0 : _148.addEventListener('click', confirmAddPendingArea);
+    (_149 = document.getElementById('add-area-dialog-cancel-btn')) === null || _149 === void 0 ? void 0 : _149.addEventListener('click', hideAddPendingAreaDialog);
+    (_150 = document.getElementById('add-pending-area-dialog')) === null || _150 === void 0 ? void 0 : _150.addEventListener('click', (event) => {
         if (event.target === document.getElementById('add-pending-area-dialog')) {
             hideAddPendingAreaDialog();
         }
     });
-    (_150 = document.getElementById('import-pending-excel-trigger-btn')) === null || _150 === void 0 ? void 0 : _150.addEventListener('click', () => { var _a; return (_a = document.getElementById('pending-excel-upload')) === null || _a === void 0 ? void 0 : _a.click(); });
-    (_151 = document.getElementById('pending-excel-upload')) === null || _151 === void 0 ? void 0 : _151.addEventListener('change', handleImportPendingExcel);
-    (_152 = document.getElementById('print-pending-requests-btn')) === null || _152 === void 0 ? void 0 : _152.addEventListener('click', handlePrintPendingRequests);
-    (_153 = document.getElementById('export-pending-excel-btn')) === null || _153 === void 0 ? void 0 : _153.addEventListener('click', handleExportPendingRequestsToExcel);
+    (_151 = document.getElementById('import-pending-excel-trigger-btn')) === null || _151 === void 0 ? void 0 : _151.addEventListener('click', () => { var _a; return (_a = document.getElementById('pending-excel-upload')) === null || _a === void 0 ? void 0 : _a.click(); });
+    (_152 = document.getElementById('pending-excel-upload')) === null || _152 === void 0 ? void 0 : _152.addEventListener('change', handleImportPendingExcel);
+    (_153 = document.getElementById('print-pending-requests-btn')) === null || _153 === void 0 ? void 0 : _153.addEventListener('click', handlePrintPendingRequests);
+    (_154 = document.getElementById('export-pending-excel-btn')) === null || _154 === void 0 ? void 0 : _154.addEventListener('click', handleExportPendingRequestsToExcel);
     // ربط أزرار العمليات الجماعية في صفحة الانتظار
-    (_154 = document.getElementById('assign-pending-requests-btn')) === null || _154 === void 0 ? void 0 : _154.addEventListener('click', handleAssignSelectedPendingRequests);
-    (_155 = document.getElementById('move-to-mukayasat-btn')) === null || _155 === void 0 ? void 0 : _155.addEventListener('click', handleMovePendingToMukayasat);
-    (_156 = document.getElementById('mark-pending-inspected-btn')) === null || _156 === void 0 ? void 0 : _156.addEventListener('click', handleMarkSelectedPendingInspected);
-    (_157 = document.getElementById('print-pending-inspection-btn')) === null || _157 === void 0 ? void 0 : _157.addEventListener('click', handlePrintSelectedPendingInspections);
-    (_158 = document.getElementById('delete-selected-pending-btn')) === null || _158 === void 0 ? void 0 : _158.addEventListener('click', handleDeleteSelectedPendingRequests);
-    (_159 = document.getElementById('add-pending-address-tab-btn')) === null || _159 === void 0 ? void 0 : _159.addEventListener('click', handleAddNewPendingAddressTab);
+    (_155 = document.getElementById('assign-pending-requests-btn')) === null || _155 === void 0 ? void 0 : _155.addEventListener('click', handleAssignSelectedPendingRequests);
+    (_156 = document.getElementById('move-to-mukayasat-btn')) === null || _156 === void 0 ? void 0 : _156.addEventListener('click', handleMovePendingToMukayasat);
+    (_157 = document.getElementById('mark-pending-inspected-btn')) === null || _157 === void 0 ? void 0 : _157.addEventListener('click', handleMarkSelectedPendingInspected);
+    (_158 = document.getElementById('print-pending-inspection-btn')) === null || _158 === void 0 ? void 0 : _158.addEventListener('click', handlePrintSelectedPendingInspections);
+    (_159 = document.getElementById('delete-selected-pending-btn')) === null || _159 === void 0 ? void 0 : _159.addEventListener('click', handleDeleteSelectedPendingRequests);
+    (_160 = document.getElementById('add-pending-address-tab-btn')) === null || _160 === void 0 ? void 0 : _160.addEventListener('click', handleAddNewPendingAddressTab);
     const pendingFilters = document.getElementById('pending-filters');
     if (pendingFilters) {
         const resetPending = () => { currentPendingPage = 1; pendingSelectedRequests = []; renderPendingRequestsSection(); };
@@ -58131,7 +58547,7 @@ const setupEventListeners = () => {
         });
     }
     // Company Logo Settings Listeners
-    (_160 = document.getElementById('developer-image-password-cancel')) === null || _160 === void 0 ? void 0 : _160.addEventListener('click', () => {
+    (_161 = document.getElementById('developer-image-password-cancel')) === null || _161 === void 0 ? void 0 : _161.addEventListener('click', () => {
         const dialog = document.getElementById('developer-image-password-dialog');
         const input = document.getElementById('developer-image-password');
         dialog === null || dialog === void 0 ? void 0 : dialog.setAttribute('hidden', '');
@@ -58139,7 +58555,7 @@ const setupEventListeners = () => {
             input.value = '';
         developerImagePasswordCallback = null;
     });
-    (_161 = document.getElementById('developer-image-password-confirm')) === null || _161 === void 0 ? void 0 : _161.addEventListener('click', () => {
+    (_162 = document.getElementById('developer-image-password-confirm')) === null || _162 === void 0 ? void 0 : _162.addEventListener('click', () => {
         const input = document.getElementById('developer-image-password');
         const error = document.getElementById('developer-image-password-error');
         const dialog = document.getElementById('developer-image-password-dialog');
@@ -58155,18 +58571,18 @@ const setupEventListeners = () => {
         input.value = '';
         callback === null || callback === void 0 ? void 0 : callback();
     });
-    (_162 = document.getElementById('upload-logo-btn')) === null || _162 === void 0 ? void 0 : _162.addEventListener('click', () => {
+    (_163 = document.getElementById('upload-logo-btn')) === null || _163 === void 0 ? void 0 : _163.addEventListener('click', () => {
         var _a;
         (_a = document.getElementById('logo-upload-input')) === null || _a === void 0 ? void 0 : _a.click();
     });
-    (_163 = document.getElementById('remove-logo-btn')) === null || _163 === void 0 ? void 0 : _163.addEventListener('click', () => {
+    (_164 = document.getElementById('remove-logo-btn')) === null || _164 === void 0 ? void 0 : _164.addEventListener('click', () => {
         state.settings.companyLogo = null;
         saveState();
         updateUI();
         renderSettingsSection(); // To update the preview
         showToast('تمت إزالة الشعار بنجاح.');
     });
-    (_164 = document.getElementById('logo-upload-input')) === null || _164 === void 0 ? void 0 : _164.addEventListener('change', (event) => {
+    (_165 = document.getElementById('logo-upload-input')) === null || _165 === void 0 ? void 0 : _165.addEventListener('change', (event) => {
         var _a;
         const file = (_a = event.target.files) === null || _a === void 0 ? void 0 : _a[0];
         if (!file)
@@ -58190,10 +58606,10 @@ const setupEventListeners = () => {
         };
         reader.readAsDataURL(file);
     });
-    (_165 = document.getElementById('upload-developer-image-btn')) === null || _165 === void 0 ? void 0 : _165.addEventListener('click', () => {
+    (_166 = document.getElementById('upload-developer-image-btn')) === null || _166 === void 0 ? void 0 : _166.addEventListener('click', () => {
         requestDeveloperImagePassword(() => { var _a; return (_a = document.getElementById('developer-image-upload-input')) === null || _a === void 0 ? void 0 : _a.click(); });
     });
-    (_166 = document.getElementById('remove-developer-image-btn')) === null || _166 === void 0 ? void 0 : _166.addEventListener('click', () => {
+    (_167 = document.getElementById('remove-developer-image-btn')) === null || _167 === void 0 ? void 0 : _167.addEventListener('click', () => {
         requestDeveloperImagePassword(() => {
             state.settings.developerImage = null;
             saveState();
@@ -58202,7 +58618,7 @@ const setupEventListeners = () => {
             showToast('تمت إزالة صورة المطور بنجاح.');
         });
     });
-    (_167 = document.getElementById('developer-image-upload-input')) === null || _167 === void 0 ? void 0 : _167.addEventListener('change', (event) => {
+    (_168 = document.getElementById('developer-image-upload-input')) === null || _168 === void 0 ? void 0 : _168.addEventListener('change', (event) => {
         var _a;
         const file = (_a = event.target.files) === null || _a === void 0 ? void 0 : _a[0];
         if (!file)
@@ -58223,7 +58639,7 @@ const setupEventListeners = () => {
         reader.onerror = () => showToast('حدث خطأ أثناء قراءة صورة المطور.', 'error');
         reader.readAsDataURL(file);
     });
-    (_168 = document.getElementById('logo-size-slider')) === null || _168 === void 0 ? void 0 : _168.addEventListener('input', (event) => {
+    (_169 = document.getElementById('logo-size-slider')) === null || _169 === void 0 ? void 0 : _169.addEventListener('input', (event) => {
         const slider = event.target;
         const newSize = parseInt(slider.value, 10);
         const valueDisplay = document.getElementById('logo-size-value');
@@ -58248,12 +58664,12 @@ const setupEventListeners = () => {
 
         `;
         addressContainer.insertBefore(bulkActions, addressContainer.querySelector('ul'));
-        (_169 = document.getElementById('btn-select-all-addresses')) === null || _169 === void 0 ? void 0 : _169.addEventListener('click', () => {
+        (_170 = document.getElementById('btn-select-all-addresses')) === null || _170 === void 0 ? void 0 : _170.addEventListener('click', () => {
             const cbs = document.querySelectorAll('.address-bulk-checkbox');
             const allSelected = Array.from(cbs).every(cb => cb.checked);
             cbs.forEach(cb => cb.checked = !allSelected);
         });
-        (_170 = document.getElementById('btn-delete-selected-addresses')) === null || _170 === void 0 ? void 0 : _170.addEventListener('click', () => {
+        (_171 = document.getElementById('btn-delete-selected-addresses')) === null || _171 === void 0 ? void 0 : _171.addEventListener('click', () => {
             const selected = Array.from(document.querySelectorAll('.address-bulk-checkbox:checked'));
             if (selected.length === 0)
                 return showToast('يرجى تحديد عناوين أولاً', 'error');
@@ -58408,7 +58824,7 @@ const setupEventListeners = () => {
         }, { passive: true });
     };
     initMobileAdaptation();
-    (_171 = document.getElementById('sidebar-toggle')) === null || _171 === void 0 ? void 0 : _171.addEventListener('click', () => {
+    (_172 = document.getElementById('sidebar-toggle')) === null || _172 === void 0 ? void 0 : _172.addEventListener('click', () => {
         document.body.classList.toggle('sidebar-collapsed');
     });
     // Accordion behavior for sidebar categories: when one <details> opens, close the others
@@ -58718,13 +59134,16 @@ class CloudSyncManager {
                 'meters', 'subscribers', 'mukayasat', 'mukayasatAccountSystemSaved',
                 'lostMeterMemos', 'transformers', 'transformerLoads', 'pendingRequests',
                 'judicialControl', 'zinatCollection', 'activityLog', 'debts', 'debtTypes', 'fees',
-                'cleaningFeeExceptions', 'supplyPortfolios', 'centralTreasurySupplies',
+                'cleaningFeeExceptions', 'cardOperations', 'supplyPortfolios', 'centralTreasurySupplies',
                 'treasuryTransactions', 'treasurySettlements'
             ];
             for (const key of entityKeys) {
                 if (Array.isArray(remoteState[key])) {
                     state[key] = remoteState[key];
                 }
+            }
+            if (remoteState.liveChargingSalesByDate && typeof remoteState.liveChargingSalesByDate === 'object') {
+                state.liveChargingSalesByDate = Object.assign(Object.assign({}, getLiveChargingMapSafe()), remoteState.liveChargingSalesByDate);
             }
             // 3. تطبيق فلترة المحذوفات لضمان عدم عودة أي سجل محذوف
             if (state._deletedIds.meters.length > 0) {
@@ -58871,6 +59290,7 @@ class CloudSyncManager {
                 renderTreasuryDashboard();
                 renderTreasuryUserSettlements();
                 renderTreasuryTransactionsLog();
+                void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
                 return;
             }
             if (targetId === 'permissions') {
