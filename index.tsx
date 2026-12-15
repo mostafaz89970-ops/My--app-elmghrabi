@@ -75556,17 +75556,6 @@ const setupOrgHierarchyEvents = () => {
         ]
     };
 
-    const DEFAULT_TRAFFIC_STATUSES = [
-        { id: 93, name: 'سليم', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
-        { id: 94, name: 'معطل', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
-        { id: 182, name: 'تلاعب بمديونية', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
-        { id: 183, name: 'مغلق', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
-        { id: 184, name: 'تحت التشطيب', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
-        { id: 185, name: 'توصيل مباشر (مباحث)', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
-        { id: 186, name: 'مستخدم المكان وبه رصيد', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
-        { id: 189, name: 'عداد مرفوع', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' }
-    ];
-
     const METER_LOGS_FALLBACK_SCHEMA = {
         key: 'meter-logs',
         title: 'سجلات وحركات العدادات (Meter Logs)',
@@ -75580,6 +75569,7 @@ const setupOrgHierarchyEvents = () => {
             { key: 'customerName', label: 'اسم المشترك / البيان' },
             { key: 'actionName', label: 'الإجراء / الحركة' },
             { key: 'amount', label: 'المبلغ / الرصيد' },
+            { key: 'receiptNumber', label: 'رقم الإيصال / الحركة' },
             { key: 'userName', label: 'المستخدم' },
             { key: 'sourceLabel', label: 'المصدر' },
             { key: 'createdDate', label: 'التاريخ', type: 'date' }
@@ -75589,29 +75579,10 @@ const setupOrgHierarchyEvents = () => {
 
     const populateMeterModuleFallbackLookups = () => {
         if (!currentMahLookups || typeof currentMahLookups !== 'object') currentMahLookups = {};
-        if (!Array.isArray(currentMahLookups.activities) || !currentMahLookups.activities.length) {
-            currentMahLookups.activities = (state.settings?.activityTypes || ['منزلي', 'تجاري', 'صناعي', 'كودي منزلي', 'محال تجارية كودي'])
-                .map((name: string) => ({ id: name, name }));
-        }
-        if (!Array.isArray(currentMahLookups.subscriptionTypes) || !currentMahLookups.subscriptionTypes.length) {
-            currentMahLookups.subscriptionTypes = [
-                { id: 49, name: 'مشترك جديد (49)' },
-                { id: 50, name: 'كودي عميل منصة (50)' },
-                { id: 56, name: 'احلال كودي تقسيط (56)' },
-                { id: 72, name: 'انشائي (72)' },
-                { id: 73, name: 'احلال (73)' },
-                { id: 74, name: 'احلال تقسيط (74)' },
-                { id: 163, name: 'احلال كودي (163)' }
-            ];
-        }
-        if (!Array.isArray(currentMahLookups.meterCompanies) || !currentMahLookups.meterCompanies.length) {
-            currentMahLookups.meterCompanies = (state.settings?.meterSupplyCompanies || ['جيزة باور', 'اسكرا', 'جلوبال', 'السويدي', 'المصرية', 'المعصرة'])
-                .map((name: string, i: number) => ({ id: String(i + 1), name }));
-        }
-        if (!Array.isArray(currentMahLookups.meterTypes) || !currentMahLookups.meterTypes.length) {
-            currentMahLookups.meterTypes = (state.settings?.meterTypes || ['عداد احادي 2022', 'عداد ثلاثي 2022', 'عداد احادي 2020', 'عداد احادي 2016', 'عداد ثلاثي 2016'])
-                .map((name: string) => ({ id: name, name }));
-        }
+        if (!Array.isArray(currentMahLookups.activities)) currentMahLookups.activities = [];
+        if (!Array.isArray(currentMahLookups.subscriptionTypes)) currentMahLookups.subscriptionTypes = [];
+        if (!Array.isArray(currentMahLookups.meterCompanies)) currentMahLookups.meterCompanies = [];
+        if (!Array.isArray(currentMahLookups.meterTypes)) currentMahLookups.meterTypes = [];
     };
 
     const getCombinedMeterPrices = (serverRows: any[] = []) => {
@@ -75619,6 +75590,7 @@ const setupOrgHierarchyEvents = () => {
         const pushRow = (r: any) => {
             if (!r) return;
             const id = String(r.id || `MP-${byId.size + 1}`);
+            if (!serverRows.length && id.startsWith('MP-LOC-') && Number(r.initialChargeValue || 0) === 0 && Number(r.price || 0) === 0) return;
             const prev = byId.get(id);
             byId.set(id, { ...(prev || {}), ...r, id });
         };
@@ -75629,8 +75601,9 @@ const setupOrgHierarchyEvents = () => {
 
     const getCombinedMeterCheckStatuses = (serverRows: any[] = []) => {
         const byId = new Map<string, any>();
-        const base = (Array.isArray(serverRows) && serverRows.length) ? serverRows : DEFAULT_TRAFFIC_STATUSES;
-        base.forEach(r => { if (r) byId.set(String(r.id || r.name), r); });
+        (Array.isArray(serverRows) ? serverRows : []).forEach(r => {
+            if (r) byId.set(String(r.id || r.name), r);
+        });
         ((state as any).meterCheckStatuses || []).forEach((r: any) => {
             if (!r) return;
             if (r._deleted) { byId.delete(String(r.id)); return; }
@@ -75644,49 +75617,12 @@ const setupOrgHierarchyEvents = () => {
         const byId = new Map<string, any>();
         const pushLog = (r: any) => {
             if (!r) return;
-            const id = String(r.id || `ML-${byId.size + 1}`);
+            const id = String(r.id || '');
+            if (!id || id.startsWith('CU-') || id.startsWith('MT-') || id.startsWith('ACT-')) return;
             if (!byId.has(id)) byId.set(id, { ...r, id });
         };
         (serverRows || []).forEach(pushLog);
-        ((state as any).meterLogs || []).forEach(pushLog);
-        ((state as any).cardOperations || []).filter((op: any) => !isDemoSeedCardOp(op)).forEach((op: any) => {
-            pushLog({
-                id: `OP-${op.id}`,
-                meterNumber: op.meterNumber || '-',
-                customerName: op.customerName || '-',
-                actionName: op.operationTypeName || op.operationType || 'حركة كارت / شحن',
-                amount: Number(op.rechargeAmount ?? op.netCollected ?? 0) || 0,
-                userName: op.operatorName || op.operatorUsername || '-',
-                sourceLabel: op.isCancelled ? 'عملية ملغاة ❌' : 'سجل الشحن والكروت',
-                createdDate: op.date || op.createdAt || ''
-            });
-        });
-        (state.meters || []).filter(matchesMeterScope).slice(0, 200).forEach((m: any) => {
-            pushLog({
-                id: `MT-${m.id}`,
-                meterNumber: m.meterChassisNumber || m.subscriptionCode || '-',
-                customerName: m.subscriberName || m.address || '-',
-                actionName: `حالة العداد: ${m.status || 'نشط'}${m.meterType ? ` (${m.meterType})` : ''}`,
-                amount: Number(m.balance || 0) || 0,
-                userName: m.addedBy || m.branch || '-',
-                sourceLabel: 'سجل العدادات المحلي',
-                createdDate: m.installationDate || m.date || ''
-            });
-        });
-        (state.activityLog || []).slice(0, 150).forEach((a: any, i: number) => {
-            const actTxt = String(a?.action || a?.details || '');
-            if (!/(عداد|شحن|كارت|مرور|تهيئة|استبدال|اصلاح|إصلاح)/.test(actTxt)) return;
-            pushLog({
-                id: `ACT-${a.id || i}`,
-                meterNumber: '-',
-                customerName: a.details || '-',
-                actionName: a.action || 'نشاط عداد',
-                amount: 0,
-                userName: a.user || '-',
-                sourceLabel: 'سجل النشاط',
-                createdDate: a.timestamp || a.date || ''
-            });
-        });
+        ((state as any).meterLogs || []).filter((x: any) => x && (x._liveMeedco === true || String(x.id || '').startsWith('LM-') || String(x.id || '').startsWith('LR-'))).forEach(pushLog);
         const out = Array.from(byId.values());
         out.sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')));
         return out.slice(0, 500);
@@ -76338,6 +76274,8 @@ const setupOrgHierarchyEvents = () => {
             await ensureMahLookups();
             if (!serverOnline) {
                 res = { success: true, mode: 'cloud_sync_local', ...METER_PRICES_FALLBACK_SCHEMA, data: [] };
+            } else if (Array.isArray(res.data) && res.data.length > 0) {
+                (state as any).meterPrices = res.data;
             }
             const combined = getCombinedMeterPrices(res.data || []);
             res = { ...res, data: combined };
@@ -76346,10 +76284,10 @@ const setupOrgHierarchyEvents = () => {
             if (addBtn) addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
             if (badgeEl) {
                 badgeEl.textContent = serverOnline
-                    ? '🟢 متصل حياً بأسعار وشحنات المنظومة المبدئية (تجاوز 401 ✓)'
-                    : '🟢 وضع التسعير السحابي المحلي (جاهز للاستخدام والمزامنة)';
-                badgeEl.style.background = '#dcfce7';
-                badgeEl.style.color = '#166534';
+                    ? '🟢 متصل حياً بأسعار وشحنات المنظومة المبدئية (بيانات حية ✓)'
+                    : '🟡 وضع القراءة السحابي للبيانات الحية المحفوظة (شغّل الخادم المحلي للتحديث المباشر)';
+                badgeEl.style.background = serverOnline ? '#dcfce7' : '#fef3c7';
+                badgeEl.style.color = serverOnline ? '#166534' : '#92400e';
             }
             if (customPanel) renderMeterPricesCustomPanel(customPanel, serverOnline);
             renderMahTable();
@@ -76359,6 +76297,8 @@ const setupOrgHierarchyEvents = () => {
         if (currentMahModule === 'meter-check-status') {
             if (!serverOnline) {
                 res = { success: true, mode: 'cloud_sync_local', ...METER_CHECK_STATUS_FALLBACK_SCHEMA, data: [] };
+            } else if (Array.isArray(res.data) && res.data.length > 0) {
+                (state as any).meterCheckStatuses = res.data;
             }
             const combined = getCombinedMeterCheckStatuses(res.data || []);
             res = { ...res, data: combined, hasToggle: true };
@@ -76367,10 +76307,10 @@ const setupOrgHierarchyEvents = () => {
             if (addBtn) addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
             if (badgeEl) {
                 badgeEl.textContent = serverOnline
-                    ? '🟢 حالات المرور الحية من المنظومة المركزية (تجاوز 401 ✓)'
-                    : '🟢 قائمة حالات المرور الرسمية + التخصيص السحابي';
-                badgeEl.style.background = '#dcfce7';
-                badgeEl.style.color = '#166534';
+                    ? '🟢 حالات المرور الحية من المنظومة المركزية (مباشر ✓)'
+                    : '🟡 بيانات حالات المرور الحية المحفوظة (شغّل الخادم المحلي للتحديث المباشر)';
+                badgeEl.style.background = serverOnline ? '#dcfce7' : '#fef3c7';
+                badgeEl.style.color = serverOnline ? '#166534' : '#92400e';
             }
             renderMahTable();
             return;
@@ -76379,6 +76319,8 @@ const setupOrgHierarchyEvents = () => {
         if (currentMahModule === 'meter-logs') {
             if (!serverOnline) {
                 res = { success: true, mode: 'cloud_sync_local', ...METER_LOGS_FALLBACK_SCHEMA, data: [] };
+            } else if (Array.isArray(res.data) && res.data.length > 0) {
+                (state as any).meterLogs = res.data;
             }
             const combined = getCombinedMeterLogs(res.data || []);
             res = { ...res, readOnly: true, data: combined };
@@ -76387,10 +76329,10 @@ const setupOrgHierarchyEvents = () => {
             if (addBtn) addBtn.style.display = 'none';
             if (badgeEl) {
                 badgeEl.textContent = serverOnline
-                    ? '🟢 سجلات وحركات العدادات المتزامنة (محلي + المنظومة الأساسية ✓)'
-                    : '🟢 سجلات وحركات العدادات السحابية والمحلية';
-                badgeEl.style.background = '#dcfce7';
-                badgeEl.style.color = '#166534';
+                    ? '🟢 سجلات وحركات العدادات الحية من المنظومة الأساسية (مباشر ✓)'
+                    : '🟡 سجلات العدادات الحية المحفوظة (شغّل الخادم المحلي لجلب الجديد)';
+                badgeEl.style.background = serverOnline ? '#dcfce7' : '#fef3c7';
+                badgeEl.style.color = serverOnline ? '#166534' : '#92400e';
             }
             if (customPanel) renderMeterLogsCustomPanel(customPanel, serverOnline);
             renderMahTable();
