@@ -23864,75 +23864,8 @@ const handlePrintJudicialControlDetails = () => {
     };
 
     const renderChargingTreasuryLinkBar = () => {
-        const policy = getTreasuryChargingPolicy();
-        const snap = getUserChargingTreasurySnapshot(loggedInUser);
-        const isBlockedByPrior = policy.enabled && policy.blockOnPreviousDayUnsettled && snap.priorRemaining > 0.01;
-        const isOverLimit = policy.enabled && snap.effectiveLimit > 0 && snap.totalOpenRemaining >= snap.effectiveLimit;
-        const isNearLimit = policy.enabled && !isOverLimit && snap.effectiveLimit > 0 && snap.totalOpenRemaining >= snap.effectiveLimit * 0.8;
-        const isStopped = snap.isSuspended || isBlockedByPrior || isOverLimit;
-
-        let bg = 'linear-gradient(135deg, #f0f9ff 0%, #ecfdf5 100%)';
-        let border = '#bae6fd';
-        let statusPill = '<span style="background:#dcfce7;color:#166534;padding:3px 10px;border-radius:12px;font-weight:800;font-size:0.82rem;">🟢 الخزينة مربوطة ونشطة</span>';
-        if (isStopped) {
-            bg = '#fef2f2';
-            border = '#fecaca';
-            const stopTxt = snap.isSuspended
-                ? '⛔ موقوف من الخزينة'
-                : (isBlockedByPrior ? '⛔ عهدة أيام سابقة لم تُورّد' : '⛔ تم بلوغ سقف العهدة');
-            statusPill = `<span style="background:#dc2626;color:#fff;padding:3px 10px;border-radius:12px;font-weight:800;font-size:0.82rem;">${stopTxt}</span>`;
-        } else if (isNearLimit) {
-            bg = '#fffbeb';
-            border = '#fde68a';
-            statusPill = '<span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:12px;font-weight:800;font-size:0.82rem;">⚠️ العهدة تقترب من الحد الأقصى</span>';
-        } else if (!policy.enabled) {
-            statusPill = '<span style="background:#f1f5f9;color:#475569;padding:3px 10px;border-radius:12px;font-weight:700;font-size:0.82rem;">ℹ️ وضع المتابعة المحاسبية</span>';
-        }
-
-        const targets = [
-            { barId: 'charging-treasury-link-bar', anchorId: 'chg-status-banner' },
-            { barId: 'ncc-treasury-link-bar', anchorId: 'ncc-status-banner' }
-        ];
-
-        const canSeeTreasury = hasPermission('view_treasury_dashboard' as any) || hasPermission('view_treasury_section' as any);
-        const canSeePortfolio = hasPermission('view_supply_portfolio' as any);
-
-        targets.forEach(({ barId, anchorId }) => {
-            const anchor = document.getElementById(anchorId);
-            if (!anchor || !anchor.parentElement) return;
-            let bar = document.getElementById(barId);
-            if (!bar) {
-                bar = document.createElement('div');
-                bar.id = barId;
-                anchor.parentElement.insertBefore(bar, anchor);
-            }
-            bar.style.cssText = `background:${bg}; border:1px solid ${border}; border-radius:10px; padding:10px 14px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;`;
-            bar.innerHTML = `
-                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:0.86rem;">
-                    ${statusPill}
-                    <span style="color:#0f172a;"><b>شحن اليوم:</b> <span style="color:#0284c7;font-family:monospace;font-weight:800;">${snap.todayChargeAmount.toLocaleString()} ج.م</span> <small style="color:#64748b;">(${snap.todayChargeCount} عملية)</small></span>
-                    <span style="color:#0f172a;"><b>المورّد:</b> <span style="color:#059669;font-family:monospace;font-weight:800;">${snap.todaySettled.toLocaleString()} ج.م</span></span>
-                    <span style="color:#0f172a;"><b>المتبقي بالعهدة:</b> <span style="color:${snap.totalOpenRemaining > 0 ? '#dc2626' : '#15803d'};font-family:monospace;font-weight:800;">${snap.totalOpenRemaining.toLocaleString()} ج.م</span>${snap.priorRemaining > 0.01 ? ` <small style="color:#b91c1c;font-weight:700;">(منها ${snap.priorRemaining.toLocaleString()} متأخرات سابقة)</small>` : ''}</span>
-                    ${snap.effectiveLimit > 0 ? `<span style="color:#334155;"><b>سقف العهدة:</b> <span style="font-family:monospace;font-weight:800;">${snap.effectiveLimit.toLocaleString()} ج.م</span></span>` : ''}
-                </div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-sm mah-chg-treasury-sync" style="background:#0284c7;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:0.8rem;font-weight:700;cursor:pointer;">🔄 مزامنة الخزينة</button>
-                    ${canSeePortfolio ? `<button type="button" class="btn btn-sm mah-chg-goto-portfolio" style="background:#0f766e;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:0.8rem;font-weight:700;cursor:pointer;">🧾 حافظة توريد</button>` : ''}
-                    ${canSeeTreasury ? `<button type="button" class="btn btn-sm mah-chg-goto-treasury" style="background:#1e40af;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:0.8rem;font-weight:700;cursor:pointer;">💰 الخزينة العامة</button>` : ''}
-                </div>
-            `;
-
-            bar.querySelector('.mah-chg-treasury-sync')?.addEventListener('click', async () => {
-                await syncLiveChargingSalesToTreasury(new Date().toISOString().slice(0, 10), true);
-                renderChargingTreasuryLinkBar();
-            });
-            bar.querySelector('.mah-chg-goto-portfolio')?.addEventListener('click', () => {
-                (document.querySelector('.sidebar-nav .nav-link[data-target="supply-portfolio-new"]') as HTMLElement | null)?.click();
-            });
-            bar.querySelector('.mah-chg-goto-treasury')?.addEventListener('click', () => {
-                (document.querySelector('.sidebar-nav .nav-link[data-target="treasury-dashboard"]') as HTMLElement | null)?.click();
-            });
-        });
+        document.getElementById('charging-treasury-link-bar')?.remove();
+        document.getElementById('ncc-treasury-link-bar')?.remove();
     };
 
     const markCardOperationCancelledInTreasury = async (opts: { chargeId?: string; meterNumber?: string; amount?: number; reason?: string }) => {
