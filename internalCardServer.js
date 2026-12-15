@@ -2903,6 +2903,7 @@ function startInternalServer(port = 5002) {
 
                     savePortfolios(list);
                     try { global.__spUsersScopeMemCache?.clear?.(); } catch (_) {}
+                    try { void require('./meedcoAdminEngine').syncPortfolioIntoSupplyStorage(newPortfolio, 'upsert').catch(() => {}); } catch (_) {}
 
                     res.writeHead(200);
                     res.end(JSON.stringify({
@@ -2935,6 +2936,7 @@ function startInternalServer(port = 5002) {
 
                     savePortfolios(list);
                     try { global.__spUsersScopeMemCache?.clear?.(); } catch (_) {}
+                    try { void require('./meedcoAdminEngine').syncPortfolioIntoSupplyStorage({ id: targetId, portfolioNumber: targetId }, 'delete').catch(() => {}); } catch (_) {}
                     res.writeHead(200);
                     res.end(JSON.stringify({ success: true, message: 'تم حذف حافظة التوريد بنجاح من الأرشيف' }));
                     return;
@@ -3506,6 +3508,14 @@ function startInternalServer(port = 5002) {
             if (pathname === '/api/meedco-admin/sync-pending' && req.method === 'POST') {
                 const adminEngine = require('./meedcoAdminEngine');
                 const result = await adminEngine.syncPendingToMeedco();
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+            if (pathname === '/api/meedco-admin/supply-storage/sync-all' && req.method === 'POST') {
+                const body = await getBody();
+                const adminEngine = require('./meedcoAdminEngine');
+                const result = await adminEngine.syncAllCentralTreasurySupplies(body || {});
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
                 return;

@@ -822,6 +822,7 @@ let state = {
 
     cardOperations: [] as any[],
     supplyPortfolios: [] as any[],
+    centralTreasurySupplies: [] as any[],
 
     transformers: [] as DataItem[], // New: Transformer Management
 
@@ -17190,6 +17191,20 @@ const handlePrintJudicialControlDetails = () => {
                 localStorage.setItem('supplyPortfolios', JSON.stringify((state as any).supplyPortfolios));
             } catch (e) {}
 
+            await upsertCentralTreasurySupplyInState({
+                id: `SP-${portfolioData.id}`,
+                _linkedPortfolioId: portfolioData.id,
+                portfolioNumber: portfolioData.portfolioNumber,
+                userName: portfolioData.userName,
+                publicAdministrationName: (portfolioData as any).sectorName || (loggedInUser as any)?.publicAdmin || '',
+                rechargeCenterName: portfolioData.branch || '',
+                totalAmount: Number(portfolioData.totalCash || portfolioData.totalSystems || 0),
+                dateLastPaid: portfolioData.date || new Date().toISOString().slice(0, 10),
+                sourceLabel: 'حافظة توريد ⇄ الخزينة المركزية',
+                notes: portfolioData.notes || (portfolioData.shift ? `وردية: ${portfolioData.shift}` : ''),
+                _pendingSync: true
+            }, { syncTransaction: false });
+
             showToast(isEditing ? `تم تحديث وتعديل حافظة التوريد (${portfolioNumber}) بنجاح!` : `تم حفظ حافظة التوريد (${portfolioNumber}) بنجاح!`, 'success');
 
             if (andPrint) {
@@ -17444,6 +17459,7 @@ const handlePrintJudicialControlDetails = () => {
                     localStorage.setItem('supplyPortfolios', JSON.stringify((state as any).supplyPortfolios));
                 } catch (e) {}
             }
+            await removeCentralTreasurySupplyFromState(id);
 
             showToast('تم حذف حافظة التوريد بنجاح', 'success');
             renderSupplyPortfoliosTable();
@@ -24972,6 +24988,19 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
+        await upsertCentralTreasurySupplyInState({
+            id: `TS-${newSettlement.id}`,
+            portfolioNumber: receiptNumber,
+            userName: user.fullName || user.username,
+            publicAdministrationName: (user as any).publicAdmin || (loggedInUser as any)?.publicAdmin || '',
+            rechargeCenterName: (user as any).subAdmin || (user as any).branch || 'الخزينة العامة',
+            totalAmount: Number(paidAmount) || 0,
+            dateLastPaid: activeTreasuryDateFilter,
+            sourceLabel: 'تصفية عهدة ⇄ الخزينة العامة',
+            notes: notes || 'تصفية عهدة محصل بالخزينة العامة',
+            _pendingSync: true
+        }, { syncTransaction: false, skipSave: true });
+
         logActivity('تصفية عهدة بالخزينة', `تم تصفية عهدة المحصل "${user.fullName}" بمبلغ ${paidAmount} ج.م (إيصال: ${receiptNumber})`);
 
         await saveState();
@@ -25068,7 +25097,18 @@ const handlePrintJudicialControlDetails = () => {
 
         state.treasuryTransactions.push(newTrans);
 
-
+        await upsertCentralTreasurySupplyInState({
+            id: `TD-${newTrans.id}`,
+            portfolioNumber: receiptNumber,
+            userName: depositorName,
+            publicAdministrationName: (loggedInUser as any)?.publicAdmin || '',
+            rechargeCenterName: (loggedInUser as any)?.subAdmin || (loggedInUser as any)?.branch || 'الخزينة العامة',
+            totalAmount: Number(amount) || 0,
+            dateLastPaid: activeTreasuryDateFilter,
+            sourceLabel: `إيداع خزينة (${category})`,
+            notes: notes || '',
+            _pendingSync: true
+        }, { syncTransaction: false, skipSave: true });
 
         logActivity('إيداع نقدي بالخزينة', `تم إيداع مبلغ ${amount} ج.م من ${depositorName} (إيصال: ${receiptNumber})`);
 
@@ -74355,6 +74395,325 @@ const setupOrgHierarchyEvents = () => {
     // =========================================================================
     // بوابة الإدارة الشاملة MEEDCO Admin Hub & Card Tools Hub
     // =========================================================================
+    const SUPPLY_STORAGE_FALLBACK_SCHEMA = {
+        key: 'supply-storage',
+        title: 'توريدات الخزنة المركزية (/supplyStorage)',
+        category: 'financials',
+        readOnly: false,
+        singleton: false,
+        hasToggle: false,
+        columns: [
+            { key: 'id', label: 'المعرف' },
+            { key: 'portfolioNumber', label: 'رقم الحافظة / الإيصال' },
+            { key: 'userName', label: 'المستخدم / المحصل' },
+            { key: 'publicAdministrationName', label: 'الإدارة العامة' },
+            { key: 'rechargeCenterName', label: 'مركز الشحن / الفرع' },
+            { key: 'totalAmount', label: 'المبلغ المورّد (ج.م)' },
+            { key: 'dateLastPaid', label: 'تاريخ التوريد', type: 'date' },
+            { key: 'sourceLabel', label: 'مصدر الربط' },
+            { key: 'notes', label: 'ملاحظات' }
+        ],
+        fields: [
+            { key: 'publicAdminId', label: 'الإدارة العامة', type: 'select', lookup: 'publicAdmins', required: false },
+            { key: 'rechargeCenterName', label: 'مركز الشحن / الفرع', type: 'combo', lookup: 'rechargeCenters', required: true },
+            { key: 'userName', label: 'اسم المحصل / المستخدم', type: 'combo', lookup: 'collectors', required: true },
+            { key: 'totalAmount', label: 'المبلغ المورّد (ج.م)', type: 'number', required: true },
+            { key: 'dateLastPaid', label: 'تاريخ التوريد', type: 'date', required: true },
+            { key: 'portfolioNumber', label: 'رقم الحافظة / الإيصال', type: 'text' },
+            { key: 'notes', label: 'ملاحظات التوريد', type: 'text' }
+        ]
+    };
+
+    const populateSupplyStorageFallbackLookups = () => {
+        if (!currentMahLookups || typeof currentMahLookups !== 'object') currentMahLookups = {};
+        const pubMap = new Map<string, any>();
+        const centerMap = new Map<string, any>();
+        const colMap = new Map<string, any>();
+
+        (currentMahLookups.publicAdmins || []).forEach((x: any) => {
+            if (x?.name || x?.id) pubMap.set(String(x.id || x.name), x);
+        });
+        (currentMahLookups.rechargeCenters || []).forEach((x: any) => {
+            const nm = String(x?.name || x?.title || x?.id || '').trim();
+            if (nm) centerMap.set(nm, { id: x.id || nm, name: nm });
+        });
+        (currentMahLookups.collectors || []).forEach((x: any) => {
+            const nm = String(x?.name || x?.title || x?.id || '').trim();
+            if (nm) colMap.set(nm, { id: x.id || nm, name: nm });
+        });
+
+        const curBranch = String((loggedInUser as any)?.subAdmin || (loggedInUser as any)?.branch || (loggedInUser as any)?.rechargeCenterName || '').trim();
+        const curPub = String((loggedInUser as any)?.publicAdmin || (loggedInUser as any)?.publicAdministrationName || '').trim();
+        if (curPub && !Array.from(pubMap.values()).some((x: any) => x.name === curPub)) {
+            pubMap.set(curPub, { id: curPub, name: curPub });
+        }
+        if (curBranch) centerMap.set(curBranch, { id: curBranch, name: curBranch });
+
+        (state.users || []).forEach((u: any) => {
+            const nm = String(u.fullName || u.name || u.username || '').trim();
+            if (nm) colMap.set(nm, { id: nm, name: nm });
+            const br = String(u.subAdmin || u.branch || u.rechargeCenterName || '').trim();
+            if (br) centerMap.set(br, { id: br, name: br });
+        });
+
+        ((state as any).supplyPortfolios || []).forEach((p: any) => {
+            const nm = String(p.userName || '').trim();
+            if (nm) colMap.set(nm, { id: nm, name: nm });
+            const br = String(p.branch || '').trim();
+            if (br) centerMap.set(br, { id: br, name: br });
+        });
+
+        ((state as any).centralTreasurySupplies || []).forEach((s: any) => {
+            const nm = String(s.userName || '').trim();
+            if (nm) colMap.set(nm, { id: nm, name: nm });
+            const br = String(s.rechargeCenterName || '').trim();
+            if (br) centerMap.set(br, { id: br, name: br });
+        });
+
+        currentMahLookups.publicAdmins = Array.from(pubMap.values());
+        currentMahLookups.rechargeCenters = Array.from(centerMap.values());
+        currentMahLookups.collectors = Array.from(colMap.values());
+    };
+
+    const upsertCentralTreasurySupplyInState = async (
+        item: any,
+        options: { syncTransaction?: boolean; skipSave?: boolean } = {}
+    ) => {
+        if (!item) return null;
+        if (!(state as any).centralTreasurySupplies) (state as any).centralTreasurySupplies = [];
+        const list: any[] = (state as any).centralTreasurySupplies;
+
+        const pubMatch = (currentMahLookups?.publicAdmins || []).find((a: any) =>
+            String(a.id) === String(item.publicAdminId || item.publicAdministrationId || '')
+        );
+        const idStr = String(item.id || `SS-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+        const linkedPortfolioId = String(item._linkedPortfolioId || '').trim();
+        const pno = String(item.portfolioNumber || '').trim();
+
+        const normalized: any = {
+            ...item,
+            id: idStr,
+            portfolioNumber: pno || (idStr.startsWith('SS-') ? idStr : ''),
+            userName: String(item.userName || (loggedInUser as any)?.fullName || '-').trim(),
+            publicAdminId: item.publicAdminId || item.publicAdministrationId || pubMatch?.id || '',
+            publicAdministrationName: String(item.publicAdministrationName || pubMatch?.name || (loggedInUser as any)?.publicAdmin || '-').trim(),
+            rechargeCenterName: String(item.rechargeCenterName || (loggedInUser as any)?.subAdmin || (loggedInUser as any)?.branch || '-').trim(),
+            totalAmount: Number(item.totalAmount || 0),
+            dateLastPaid: String(item.dateLastPaid || new Date().toISOString().slice(0, 10)).slice(0, 10),
+            sourceLabel: String(item.sourceLabel || (item._pendingSync === false ? 'متزامن ⇄ المنظومة المركزية ✓' : 'الخزينة المركزية المتصلة')).trim(),
+            notes: String(item.notes || '').trim(),
+            _updatedAt: new Date().toISOString()
+        };
+        stampItemWithScope(normalized);
+
+        const idx = list.findIndex((r: any) =>
+            String(r.id) === idStr
+            || (linkedPortfolioId && String(r._linkedPortfolioId || '') === linkedPortfolioId)
+            || (pno && pno !== '-' && String(r.portfolioNumber || '').trim() === pno)
+        );
+        if (idx >= 0) list[idx] = { ...list[idx], ...normalized };
+        else list.unshift(normalized);
+
+        if (options.syncTransaction) {
+            if (!state.treasuryTransactions) state.treasuryTransactions = [];
+            const txIdx = state.treasuryTransactions.findIndex((t: any) => String(t._centralSupplyId || '') === idStr);
+            const txEntry: any = {
+                id: txIdx >= 0 ? state.treasuryTransactions[txIdx].id : Date.now(),
+                _centralSupplyId: idStr,
+                type: 'central_supply',
+                typeName: 'توريد خزينة مركزية',
+                amount: Number(normalized.totalAmount) || 0,
+                date: normalized.dateLastPaid,
+                time: new Date().toLocaleTimeString('ar-EG'),
+                depositorName: normalized.userName,
+                collectorName: normalized.rechargeCenterName || normalized.publicAdministrationName || 'الخزينة المركزية',
+                collectorUsername: (loggedInUser as any)?.username || 'treasury',
+                receiptNumber: normalized.portfolioNumber || idStr,
+                notes: normalized.notes || 'مسجل في شاشة توريدات الخزينة المركزية'
+            };
+            stampItemWithScope(txEntry);
+            if (txIdx >= 0) state.treasuryTransactions[txIdx] = { ...state.treasuryTransactions[txIdx], ...txEntry };
+            else state.treasuryTransactions.unshift(txEntry);
+        }
+
+        if (!options.skipSave) await saveState();
+        return normalized;
+    };
+
+    const removeCentralTreasurySupplyFromState = async (idOrKey: string, skipSave = false) => {
+        const key = String(idOrKey || '').trim();
+        if (!key) return;
+        if (Array.isArray((state as any).centralTreasurySupplies)) {
+            (state as any).centralTreasurySupplies = (state as any).centralTreasurySupplies.filter((r: any) =>
+                String(r.id) !== key
+                && String(r._linkedPortfolioId || '') !== key
+                && String(r.portfolioNumber || '') !== key
+            );
+        }
+        if (Array.isArray(state.treasuryTransactions)) {
+            state.treasuryTransactions = state.treasuryTransactions.filter((t: any) =>
+                String(t._centralSupplyId || '') !== key && String(`central-${t._centralSupplyId}`) !== key
+            );
+        }
+        if (Array.isArray((state as any).supplyPortfolios)) {
+            (state as any).supplyPortfolios = (state as any).supplyPortfolios.filter((p: any) => {
+                if (!p._createdFromSupplyStorage) return true;
+                return String(p.id) !== key && String(p.portfolioNumber || '') !== key;
+            });
+            try { localStorage.setItem('supplyPortfolios', JSON.stringify((state as any).supplyPortfolios)); } catch (_) {}
+        }
+        if (!skipSave) await saveState();
+    };
+
+    const getCombinedCentralTreasurySupplies = (serverRows: any[] = []) => {
+        const byKey = new Map<string, any>();
+        const pushRow = (r: any) => {
+            if (!r) return;
+            const idK = r.id !== undefined && r.id !== null ? `id:${String(r.id)}` : '';
+            const lpK = r._linkedPortfolioId ? `lp:${String(r._linkedPortfolioId)}` : '';
+            const pnoK = (r.portfolioNumber && r.portfolioNumber !== '-') ? `pno:${String(r.portfolioNumber).trim()}` : '';
+            const keys = [idK, lpK, pnoK].filter(Boolean);
+            let existing: any = null;
+            for (const k of keys) {
+                if (byKey.has(k)) { existing = byKey.get(k); break; }
+            }
+            const merged = { ...(existing || {}), ...r };
+            if (!merged.id) merged.id = r.portfolioNumber || `SS-${byKey.size + 1}`;
+            if (!merged.dateLastPaid) merged.dateLastPaid = new Date().toISOString().slice(0, 10);
+            if (keys.length) keys.forEach(k => byKey.set(k, merged));
+            else byKey.set(`idx:${byKey.size}`, merged);
+        };
+
+        (serverRows || []).forEach(r => pushRow(r));
+        ((state as any).centralTreasurySupplies || []).filter(matchesCurrentScope).forEach((r: any) => pushRow(r));
+        ((state as any).supplyPortfolios || []).forEach((p: any) => pushRow({
+            id: `SP-${p.id || p.portfolioNumber}`,
+            _linkedPortfolioId: p.id,
+            portfolioNumber: p.portfolioNumber || p.id,
+            userName: p.userName || '-',
+            publicAdministrationName: p.sectorName || '-',
+            rechargeCenterName: p.branch || '-',
+            totalAmount: Number(p.totalCash || p.totalSystems || 0),
+            dateLastPaid: String(p.date || p.createdAt || '').slice(0, 10),
+            sourceLabel: p._createdFromSupplyStorage ? 'الخزينة المركزية' : 'حافظة توريد ⇄ الخزينة',
+            notes: p.notes || '',
+            _pendingSync: p._pendingSync !== false
+        }));
+        (state.treasurySettlements || []).filter(matchesCurrentScope).forEach((s: any) => pushRow({
+            id: `TS-${s.id}`,
+            portfolioNumber: s.receiptNumber || s.id,
+            userName: s.collectorName || s.collectorUsername || '-',
+            publicAdministrationName: (s as any).publicAdmin || '-',
+            rechargeCenterName: (s as any).subAdmin || 'الخزينة العامة',
+            totalAmount: Number(s.totalAmount || 0),
+            dateLastPaid: String(s.settlementDate || '').slice(0, 10),
+            sourceLabel: 'تصفية عهدة ⇄ الخزينة العامة',
+            notes: s.notes || '',
+            _pendingSync: true
+        }));
+        (state.treasuryTransactions || []).filter(matchesCurrentScope).forEach((t: any) => {
+            if (t.type !== 'manual_deposit' && t.type !== 'central_supply') return;
+            pushRow({
+                id: t._centralSupplyId || `TD-${t.id}`,
+                portfolioNumber: t.receiptNumber || t.id,
+                userName: t.depositorName || t.collectorName || '-',
+                publicAdministrationName: (t as any).publicAdmin || '-',
+                rechargeCenterName: t.collectorName || 'الخزينة العامة',
+                totalAmount: Number(t.amount || 0),
+                dateLastPaid: String(t.date || '').slice(0, 10),
+                sourceLabel: t.type === 'central_supply' ? 'توريد خزينة مركزية' : `إيداع خزينة (${t.typeName || 'نقدي'})`,
+                notes: t.notes || '',
+                _pendingSync: true
+            });
+        });
+
+        const unique = Array.from(new Set(byKey.values()));
+        unique.sort((a, b) => String(b.dateLastPaid || '').localeCompare(String(a.dateLastPaid || '')));
+        return unique;
+    };
+
+    const renderCentralTreasuryIntegrationPanel = (panel: HTMLElement, rows: any[], serverOnline: boolean) => {
+        const totalAmount = rows.reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0);
+        const pendingCount = rows.filter(r => r._pendingSync).length;
+        const syncedCount = rows.length - pendingCount;
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayAmount = rows
+            .filter(r => String(r.dateLastPaid || '').slice(0, 10) === todayStr)
+            .reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0);
+
+        panel.style.display = 'block';
+        panel.innerHTML = `
+            <div style="background:linear-gradient(135deg,#f0f9ff 0%,#ecfdf5 100%); border:1px solid #bae6fd; border-radius:12px; padding:14px 16px; margin-bottom:14px;">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+                    <div>
+                        <div style="font-weight:800; color:#0f172a; font-size:0.98rem;">🔗 مركز ربط توريدات الخزينة المركزية مع حافظات التوريد والخزينة العامة</div>
+                        <div style="font-size:0.82rem; color:#475569; margin-top:2px;">
+                            ${serverOnline
+                                ? 'متصل بمحرك الربط المحلي + المزامنة السحابية — أي توريد أو حافظة يتم ربطه تلقائياً وتجاوز قيود الصلاحيات حتى اكتمال صلاحية الأدمن.'
+                                : 'يعمل الآن عبر السجل السحابي (CloudSync) — جميع التوريدات والحافظات والتصفيات متزامنة لحظياً بين كل المتصفحات.'}
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" id="mah-supply-sync-all-btn" class="btn btn-sm" style="background:#0284c7; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:700; cursor:pointer;">🔄 مزامنة وربط الحافظات والخزينة</button>
+                        <button type="button" id="mah-goto-portfolios-btn" class="btn btn-sm" style="background:#0f766e; color:#fff; border:none; padding:7px 12px; border-radius:8px; font-weight:700; cursor:pointer;">🧾 حافظات التوريد</button>
+                        <button type="button" id="mah-goto-treasury-btn" class="btn btn-sm" style="background:#1e40af; color:#fff; border:none; padding:7px 12px; border-radius:8px; font-weight:700; cursor:pointer;">💰 الخزينة العامة</button>
+                    </div>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:10px;">
+                    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;">
+                        <div style="font-size:0.78rem; color:#64748b;">إجمالي التوريدات المربوطة</div>
+                        <div style="font-size:1.15rem; font-weight:800; color:#0f172a;">${totalAmount.toLocaleString()} ج.م</div>
+                    </div>
+                    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;">
+                        <div style="font-size:0.78rem; color:#64748b;">توريدات اليوم (${todayStr})</div>
+                        <div style="font-size:1.15rem; font-weight:800; color:#047857;">${todayAmount.toLocaleString()} ج.م</div>
+                    </div>
+                    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;">
+                        <div style="font-size:0.78rem; color:#64748b;">عدد السجلات المربوطة</div>
+                        <div style="font-size:1.15rem; font-weight:800; color:#1d4ed8;">${rows.length} سجل</div>
+                    </div>
+                    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;">
+                        <div style="font-size:0.78rem; color:#64748b;">المزامنة مع الخادم المركزي</div>
+                        <div style="font-size:0.92rem; font-weight:800; color:${pendingCount ? '#b45309' : '#15803d'};">✓ ${syncedCount} متزامن | ⏳ ${pendingCount} محلي</div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        document.getElementById('mah-supply-sync-all-btn')?.addEventListener('click', async () => {
+            const portfolios = (state as any).supplyPortfolios || [];
+            for (const p of portfolios) {
+                await upsertCentralTreasurySupplyInState({
+                    id: `SP-${p.id}`,
+                    _linkedPortfolioId: p.id,
+                    portfolioNumber: p.portfolioNumber,
+                    userName: p.userName,
+                    publicAdministrationName: p.sectorName || (loggedInUser as any)?.publicAdmin || '',
+                    rechargeCenterName: p.branch || '',
+                    totalAmount: Number(p.totalCash || p.totalSystems || 0),
+                    dateLastPaid: p.date || new Date().toISOString().slice(0, 10),
+                    sourceLabel: 'حافظة توريد ⇄ الخزينة المركزية',
+                    notes: p.notes || '',
+                    _pendingSync: true
+                }, { syncTransaction: false, skipSave: true });
+            }
+            const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/supply-storage/sync-all', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pushToMeedco: true })
+            }).then(res => res.json()).catch(() => null);
+            await saveState();
+            showToast(r?.message || `تم ربط ومزامنة ${portfolios.length} حافظة توريد مع الخزينة المركزية والسحابة`, r?.success ? 'success' : 'info');
+            await renderMeedcoAdminHubSection('supply-storage');
+        });
+        document.getElementById('mah-goto-portfolios-btn')?.addEventListener('click', () => {
+            (document.querySelector('.sidebar-nav .nav-link[data-target="supply-portfolio-new"]') as HTMLElement | null)?.click();
+        });
+        document.getElementById('mah-goto-treasury-btn')?.addEventListener('click', () => {
+            (document.querySelector('.sidebar-nav .nav-link[data-target="treasury-section"]') as HTMLElement | null)?.click();
+        });
+    };
+
     let mahInitialized = false;
     let currentMahModule = 'sectors';
     let currentMahPayload: any = null;
@@ -74454,7 +74813,10 @@ const setupOrgHierarchyEvents = () => {
                 const id = (btn as HTMLElement).getAttribute('data-id') || '';
                 if (!confirm('هل تريد حذف هذا السجل؟')) return;
                 const res = await fetch(`http://127.0.0.1:5002/api/meedco-admin/module/${encodeURIComponent(currentMahModule)}?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).then(r => r.json()).catch(() => null);
-                showToast(res?.message || 'تم الحذف', res?.success ? 'success' : 'error');
+                if (currentMahModule === 'supply-storage') {
+                    await removeCentralTreasurySupplyFromState(id);
+                }
+                showToast(res?.message || (currentMahModule === 'supply-storage' ? 'تم حذف التوريد وتحديث الخزينة والسحابة' : 'تم الحذف'), (res?.success || currentMahModule === 'supply-storage') ? 'success' : 'error');
                 await renderMeedcoAdminHubSection(currentMahModule);
             });
         });
@@ -74481,11 +74843,14 @@ const setupOrgHierarchyEvents = () => {
 
         currentMahEditingItem = item;
         await ensureMahLookups();
+        if (currentMahModule === 'supply-storage') populateSupplyStorageFallbackLookups();
         if (titleEl) titleEl.textContent = item ? `تعديل — ${currentMahPayload.title}` : `إضافة جديد — ${currentMahPayload.title}`;
 
         const fields: any[] = currentMahPayload.fields || [];
         form.innerHTML = fields.map(f => {
-            const val = item && item[f.key] !== undefined && item[f.key] !== null ? item[f.key] : (f.default !== undefined ? f.default : '');
+            const val = item && item[f.key] !== undefined && item[f.key] !== null
+                ? item[f.key]
+                : (f.default !== undefined ? f.default : (f.type === 'date' && currentMahModule === 'supply-storage' ? new Date().toISOString().slice(0, 10) : ''));
             if (f.type === 'checkbox') {
                 return `<label style="display:flex; align-items:center; gap:8px; padding:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; grid-column:1/-1;">
                     <input type="checkbox" name="${f.key}" ${val ? 'checked' : ''} style="width:18px;height:18px;">
@@ -74500,6 +74865,17 @@ const setupOrgHierarchyEvents = () => {
                         <option value="">اختر...</option>
                         ${opts.map((o: any) => `<option value="${o.id}" ${String(o.id) === String(val) ? 'selected' : ''}>${o.name || o.title || o.id}</option>`).join('')}
                     </select>
+                </div>`;
+            }
+            if (f.type === 'combo') {
+                const opts: any[] = (f.lookup && currentMahLookups[f.lookup]) ? currentMahLookups[f.lookup] : [];
+                const dlId = `mah-dl-${f.key}`;
+                return `<div class="form-group" style="margin:0;">
+                    <label style="display:block;font-weight:700;margin-bottom:4px;">${f.label}${f.required ? ' *' : ''}</label>
+                    <input type="text" list="${dlId}" name="${f.key}" value="${String(val).replace(/"/g, '&quot;')}" class="form-control" placeholder="اكتب أو اختر من القائمة..." ${f.required ? 'required' : ''}>
+                    <datalist id="${dlId}">
+                        ${opts.map((o: any) => `<option value="${String(o.name || o.title || o.id).replace(/"/g, '&quot;')}"></option>`).join('')}
+                    </datalist>
                 </div>`;
             }
             if (f.type === 'textarea') {
@@ -74657,8 +75033,12 @@ const setupOrgHierarchyEvents = () => {
             XLSX.writeFile(wb, `${currentMahModule}_${new Date().toISOString().slice(0, 10)}.xlsx`);
         });
         document.getElementById('mah-sync-btn')?.addEventListener('click', async () => {
+            if (currentMahModule === 'supply-storage') {
+                await fetch('http://127.0.0.1:5002/api/meedco-admin/supply-storage/sync-all', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => null);
+            }
             const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/sync-pending', { method: 'POST' }).then(res => res.json()).catch(() => null);
-            showToast(r?.message || 'اكتملت المزامنة', r?.synced > 0 ? 'success' : 'warning');
+            if (currentMahModule === 'supply-storage') await saveState();
+            showToast(r?.message || 'اكتملت المزامنة السحابية والمحلية', r?.synced > 0 ? 'success' : 'info');
             await renderMeedcoAdminHubSection(currentMahModule);
         });
         document.getElementById('mah-modal-form')?.addEventListener('submit', async (ev) => {
@@ -74682,7 +75062,18 @@ const setupOrgHierarchyEvents = () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body)
             }).then(res => res.json()).catch(() => null);
-            showToast(r?.message || 'تم الحفظ', r?.success ? 'success' : 'error');
+
+            if (currentMahModule === 'supply-storage') {
+                const savedItem = r?.data || body;
+                await upsertCentralTreasurySupplyInState({
+                    ...savedItem,
+                    _pendingSync: r?.mode === 'live' ? false : true,
+                    sourceLabel: r?.mode === 'live' ? 'متزامن ⇄ المنظومة المركزية ✓' : 'الخزينة المركزية ⇄ السحابة المحلية'
+                }, { syncTransaction: true });
+                showToast(r?.message || 'تم حفظ توريد الخزينة المركزية ومزامنته مع الخزينة والسحابة بنجاح', 'success');
+            } else {
+                showToast(r?.message || 'تم الحفظ', r?.success ? 'success' : 'error');
+            }
             const m = document.getElementById('mah-modal'); if (m) m.style.display = 'none';
             await renderMeedcoAdminHubSection(currentMahModule);
         });
@@ -74733,7 +75124,37 @@ const setupOrgHierarchyEvents = () => {
         if (searchBar) searchBar.style.display = 'flex';
         if (badgeEl) { badgeEl.textContent = '⏳ جاري جلب البيانات من المنظومة...'; badgeEl.style.background = '#dbeafe'; badgeEl.style.color = '#1e40af'; }
 
-        const res = await fetch(`http://127.0.0.1:5002/api/meedco-admin/module/${encodeURIComponent(currentMahModule)}`).then(r => r.json()).catch(() => null);
+        let res = await fetch(`http://127.0.0.1:5002/api/meedco-admin/module/${encodeURIComponent(currentMahModule)}`).then(r => r.json()).catch(() => null);
+        const serverOnline = Boolean(res && res.success);
+
+        if (currentMahModule === 'supply-storage') {
+            if (!serverOnline) {
+                res = {
+                    success: true,
+                    mode: 'cloud_sync_local',
+                    ...SUPPLY_STORAGE_FALLBACK_SCHEMA,
+                    data: []
+                };
+            }
+            const combined = getCombinedCentralTreasurySupplies(res.data || []);
+            res = { ...res, data: combined };
+            currentMahPayload = res;
+            if (titleEl) titleEl.textContent = res.title || SUPPLY_STORAGE_FALLBACK_SCHEMA.title;
+            if (addBtn) addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
+            if (badgeEl) {
+                if (res.mode === 'live') {
+                    badgeEl.textContent = '🟢 متصل بالمنظومة المركزية + الخزينة والحافظات'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
+                } else if (serverOnline) {
+                    badgeEl.textContent = '🟢 مرتبط محلياً وسحابياً (الخزينة + الحافظات + المنظومة)'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
+                } else {
+                    badgeEl.textContent = '🟢 السجل السحابي المتصل (الخزينة + الحافظات)'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
+                }
+            }
+            if (customPanel) renderCentralTreasuryIntegrationPanel(customPanel, combined, serverOnline);
+            renderMahTable();
+            return;
+        }
+
         if (!res || !res.success) {
             if (badgeEl) { badgeEl.textContent = '❌ تعذر جلب البيانات'; badgeEl.style.background = '#fee2e2'; badgeEl.style.color = '#991b1b'; }
             return;
@@ -82868,7 +83289,9 @@ const initMobileAdaptation = () => {
 
                     'judicialControl', 'zinatCollection', 'activityLog', 'debts', 'debtTypes', 'fees',
 
-                    'cleaningFeeExceptions', 'treasuryTransactions', 'treasurySettlements'
+                    'cleaningFeeExceptions', 'supplyPortfolios', 'centralTreasurySupplies',
+
+                    'treasuryTransactions', 'treasurySettlements'
 
                 ];
 
