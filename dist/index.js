@@ -439,6 +439,9 @@ let state = {
     supplyPortfolios: [],
     centralTreasurySupplies: [],
     liveChargingSalesByDate: {},
+    meterPrices: [],
+    meterCheckStatuses: [],
+    meterLogs: [],
     transformers: [], // New: Transformer Management
     transformerLoads: [], // New: Transformer Load Management
     pendingRequests: [], // الحالة الجديدة للطلبات المستوردة
@@ -52152,6 +52155,358 @@ const renderCentralTreasuryIntegrationPanel = (panel, rows, serverOnline) => {
         (_a = document.querySelector('.sidebar-nav .nav-link[data-target="treasury-section"]')) === null || _a === void 0 ? void 0 : _a.click();
     });
 };
+const METER_PRICES_FALLBACK_SCHEMA = {
+    key: 'meter-prices',
+    title: 'أسعار العدادات والشحنات المبدئية',
+    category: 'meters',
+    readOnly: false,
+    singleton: false,
+    hasToggle: false,
+    columns: [
+        { key: 'id', label: 'المعرف' },
+        { key: 'activityName', label: 'النشاط' },
+        { key: 'subscribtionTypeName', label: 'نوع الاشتراك' },
+        { key: 'meterCompanyName', label: 'الشركة' },
+        { key: 'meterTypeName', label: 'النوع' },
+        { key: 'price', label: 'سعر العداد' },
+        { key: 'initialChargeValue', label: 'الشحنة المبدئية' },
+        { key: 'numberOfInstallments', label: 'الأقساط' },
+        { key: 'sourceLabel', label: 'المصدر' }
+    ],
+    fields: [
+        { key: 'activityId', label: 'النشاط', type: 'select', lookup: 'activities', required: true },
+        { key: 'subscribtionTypeId', label: 'نوع الاشتراك', type: 'select', lookup: 'subscriptionTypes', default: 49, required: true },
+        { key: 'meterCompanyId', label: 'الشركة الموردة', type: 'select', lookup: 'meterCompanies', required: true },
+        { key: 'meterTypeId', label: 'نوع العداد', type: 'select', lookup: 'meterTypes', required: true },
+        { key: 'price', label: 'سعر العداد (ج.م)', type: 'number', default: 0, required: true },
+        { key: 'initialChargeValue', label: 'قيمة الشحنة المبدئية (ج.م)', type: 'number', required: true },
+        { key: 'numberOfInstallments', label: 'عدد الأقساط', type: 'number', default: 1, required: true },
+        { key: 'isAddCardPrice', label: 'إضافة ثمن الكارت', type: 'checkbox', default: true },
+        { key: 'isAddInitialCharge', label: 'إضافة الشحنة المبدئية', type: 'checkbox', default: true }
+    ]
+};
+const METER_CHECK_STATUS_FALLBACK_SCHEMA = {
+    key: 'meter-check-status',
+    title: 'حالات المرور على العداد',
+    category: 'meters',
+    readOnly: false,
+    singleton: false,
+    hasToggle: true,
+    columns: [
+        { key: 'id', label: 'المعرف' },
+        { key: 'name', label: 'حالة المرور / الفحص' },
+        { key: 'isActive', label: 'مفعلة', type: 'bool' },
+        { key: 'sourceLabel', label: 'المصدر' }
+    ],
+    fields: [
+        { key: 'name', label: 'اسم حالة المرور على العداد', type: 'text', required: true },
+        { key: 'isActive', label: 'مفعلة', type: 'checkbox', default: true }
+    ]
+};
+const DEFAULT_TRAFFIC_STATUSES = [
+    { id: 93, name: 'سليم', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
+    { id: 94, name: 'معطل', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
+    { id: 182, name: 'تلاعب بمديونية', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
+    { id: 183, name: 'مغلق', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
+    { id: 184, name: 'تحت التشطيب', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
+    { id: 185, name: 'توصيل مباشر (مباحث)', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
+    { id: 186, name: 'مستخدم المكان وبه رصيد', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' },
+    { id: 189, name: 'عداد مرفوع', isActive: true, sourceLabel: 'المنظومة المركزية الرسمية' }
+];
+const METER_LOGS_FALLBACK_SCHEMA = {
+    key: 'meter-logs',
+    title: 'سجلات وحركات العدادات (Meter Logs)',
+    category: 'meters',
+    readOnly: true,
+    singleton: false,
+    hasToggle: false,
+    columns: [
+        { key: 'id', label: 'المعرف' },
+        { key: 'meterNumber', label: 'رقم العداد' },
+        { key: 'customerName', label: 'اسم المشترك / البيان' },
+        { key: 'actionName', label: 'الإجراء / الحركة' },
+        { key: 'amount', label: 'المبلغ / الرصيد' },
+        { key: 'userName', label: 'المستخدم' },
+        { key: 'sourceLabel', label: 'المصدر' },
+        { key: 'createdDate', label: 'التاريخ', type: 'date' }
+    ],
+    fields: []
+};
+const populateMeterModuleFallbackLookups = () => {
+    var _a, _b, _c;
+    if (!currentMahLookups || typeof currentMahLookups !== 'object')
+        currentMahLookups = {};
+    if (!Array.isArray(currentMahLookups.activities) || !currentMahLookups.activities.length) {
+        currentMahLookups.activities = (((_a = state.settings) === null || _a === void 0 ? void 0 : _a.activityTypes) || ['منزلي', 'تجاري', 'صناعي', 'كودي منزلي', 'محال تجارية كودي'])
+            .map((name) => ({ id: name, name }));
+    }
+    if (!Array.isArray(currentMahLookups.subscriptionTypes) || !currentMahLookups.subscriptionTypes.length) {
+        currentMahLookups.subscriptionTypes = [
+            { id: 49, name: 'مشترك جديد (49)' },
+            { id: 50, name: 'كودي عميل منصة (50)' },
+            { id: 56, name: 'احلال كودي تقسيط (56)' },
+            { id: 72, name: 'انشائي (72)' },
+            { id: 73, name: 'احلال (73)' },
+            { id: 74, name: 'احلال تقسيط (74)' },
+            { id: 163, name: 'احلال كودي (163)' }
+        ];
+    }
+    if (!Array.isArray(currentMahLookups.meterCompanies) || !currentMahLookups.meterCompanies.length) {
+        currentMahLookups.meterCompanies = (((_b = state.settings) === null || _b === void 0 ? void 0 : _b.meterSupplyCompanies) || ['جيزة باور', 'اسكرا', 'جلوبال', 'السويدي', 'المصرية', 'المعصرة'])
+            .map((name, i) => ({ id: String(i + 1), name }));
+    }
+    if (!Array.isArray(currentMahLookups.meterTypes) || !currentMahLookups.meterTypes.length) {
+        currentMahLookups.meterTypes = (((_c = state.settings) === null || _c === void 0 ? void 0 : _c.meterTypes) || ['عداد احادي 2022', 'عداد ثلاثي 2022', 'عداد احادي 2020', 'عداد احادي 2016', 'عداد ثلاثي 2016'])
+            .map((name) => ({ id: name, name }));
+    }
+};
+const getCombinedMeterPrices = (serverRows = []) => {
+    const byId = new Map();
+    const pushRow = (r) => {
+        if (!r)
+            return;
+        const id = String(r.id || `MP-${byId.size + 1}`);
+        const prev = byId.get(id);
+        byId.set(id, Object.assign(Object.assign(Object.assign({}, (prev || {})), r), { id }));
+    };
+    (serverRows || []).forEach(pushRow);
+    (state.meterPrices || []).forEach(pushRow);
+    return Array.from(byId.values());
+};
+const getCombinedMeterCheckStatuses = (serverRows = []) => {
+    const byId = new Map();
+    const base = (Array.isArray(serverRows) && serverRows.length) ? serverRows : DEFAULT_TRAFFIC_STATUSES;
+    base.forEach(r => { if (r)
+        byId.set(String(r.id || r.name), r); });
+    (state.meterCheckStatuses || []).forEach((r) => {
+        if (!r)
+            return;
+        if (r._deleted) {
+            byId.delete(String(r.id));
+            return;
+        }
+        const k = String(r.id || r.name);
+        byId.set(k, Object.assign(Object.assign({}, (byId.get(k) || {})), r));
+    });
+    return Array.from(byId.values());
+};
+const getCombinedMeterLogs = (serverRows = []) => {
+    const byId = new Map();
+    const pushLog = (r) => {
+        if (!r)
+            return;
+        const id = String(r.id || `ML-${byId.size + 1}`);
+        if (!byId.has(id))
+            byId.set(id, Object.assign(Object.assign({}, r), { id }));
+    };
+    (serverRows || []).forEach(pushLog);
+    (state.meterLogs || []).forEach(pushLog);
+    (state.cardOperations || []).filter((op) => !isDemoSeedCardOp(op)).forEach((op) => {
+        var _a, _b;
+        pushLog({
+            id: `OP-${op.id}`,
+            meterNumber: op.meterNumber || '-',
+            customerName: op.customerName || '-',
+            actionName: op.operationTypeName || op.operationType || 'حركة كارت / شحن',
+            amount: Number((_b = (_a = op.rechargeAmount) !== null && _a !== void 0 ? _a : op.netCollected) !== null && _b !== void 0 ? _b : 0) || 0,
+            userName: op.operatorName || op.operatorUsername || '-',
+            sourceLabel: op.isCancelled ? 'عملية ملغاة ❌' : 'سجل الشحن والكروت',
+            createdDate: op.date || op.createdAt || ''
+        });
+    });
+    (state.meters || []).filter(matchesMeterScope).slice(0, 200).forEach((m) => {
+        pushLog({
+            id: `MT-${m.id}`,
+            meterNumber: m.meterChassisNumber || m.subscriptionCode || '-',
+            customerName: m.subscriberName || m.address || '-',
+            actionName: `حالة العداد: ${m.status || 'نشط'}${m.meterType ? ` (${m.meterType})` : ''}`,
+            amount: Number(m.balance || 0) || 0,
+            userName: m.addedBy || m.branch || '-',
+            sourceLabel: 'سجل العدادات المحلي',
+            createdDate: m.installationDate || m.date || ''
+        });
+    });
+    (state.activityLog || []).slice(0, 150).forEach((a, i) => {
+        const actTxt = String((a === null || a === void 0 ? void 0 : a.action) || (a === null || a === void 0 ? void 0 : a.details) || '');
+        if (!/(عداد|شحن|كارت|مرور|تهيئة|استبدال|اصلاح|إصلاح)/.test(actTxt))
+            return;
+        pushLog({
+            id: `ACT-${a.id || i}`,
+            meterNumber: '-',
+            customerName: a.details || '-',
+            actionName: a.action || 'نشاط عداد',
+            amount: 0,
+            userName: a.user || '-',
+            sourceLabel: 'سجل النشاط',
+            createdDate: a.timestamp || a.date || ''
+        });
+    });
+    const out = Array.from(byId.values());
+    out.sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')));
+    return out.slice(0, 500);
+};
+const renderMeterPricesCustomPanel = (panel, serverOnline) => {
+    var _a, _b;
+    populateMeterModuleFallbackLookups();
+    const acts = currentMahLookups.activities || [];
+    const subs = currentMahLookups.subscriptionTypes || [];
+    const comps = currentMahLookups.meterCompanies || [];
+    const types = currentMahLookups.meterTypes || [];
+    panel.style.display = 'block';
+    panel.innerHTML = `
+            <div style="background:linear-gradient(135deg,#f0f9ff 0%,#fefce8 100%); border:1px solid #bae6fd; border-radius:12px; padding:14px 16px; margin-bottom:14px;">
+                <div style="font-weight:800; color:#0f172a; margin-bottom:10px; font-size:0.95rem;">
+                    ⚡ استعلام وتطبيق أسعار العدادات والشحن المبدئي الحية (${serverOnline ? 'متصل مباشرة بالمنظومة الأساسية 200 OK' : 'وضع السجل السحابي'})
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; align-items:end;">
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:3px;">النشاط</label>
+                        <select id="mp-live-activity" class="form-control">${acts.map(a => `<option value="${a.id}">${a.name}</option>`).join('')}</select>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:3px;">نوع الاشتراك</label>
+                        <select id="mp-live-sub" class="form-control">${subs.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:3px;">الشركة</label>
+                        <select id="mp-live-company" class="form-control">${comps.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:3px;">نوع العداد</label>
+                        <select id="mp-live-type" class="form-control">${types.map(t => `<option value="${t.id}">${t.name}</option>`).join('')}</select>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:3px;">سعر العداد (ج.م)</label>
+                        <input type="number" id="mp-live-price" class="form-control" value="0" min="0" step="1">
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" id="mp-btn-query-live" class="btn btn-sm" style="background:#0284c7;color:#fff;border:none;padding:8px 12px;border-radius:8px;font-weight:700;cursor:pointer;">🔍 جلب الشحنة الحية</button>
+                        <button type="button" id="mp-btn-save-live" class="btn btn-sm" style="background:#16a34a;color:#fff;border:none;padding:8px 12px;border-radius:8px;font-weight:700;cursor:pointer;">💾 حفظ بالجدول</button>
+                    </div>
+                </div>
+                <div id="mp-live-result-box" style="margin-top:8px; font-size:0.86rem; font-weight:700; color:#0369a1;"></div>
+            </div>
+        `;
+    const runQuery = async (saveToList) => {
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j;
+        const activityId = (_a = document.getElementById('mp-live-activity')) === null || _a === void 0 ? void 0 : _a.value;
+        const subscribtionTypeId = Number(((_b = document.getElementById('mp-live-sub')) === null || _b === void 0 ? void 0 : _b.value) || 49);
+        const meterCompanyId = (_c = document.getElementById('mp-live-company')) === null || _c === void 0 ? void 0 : _c.value;
+        const meterTypeId = (_d = document.getElementById('mp-live-type')) === null || _d === void 0 ? void 0 : _d.value;
+        const price = Number(((_e = document.getElementById('mp-live-price')) === null || _e === void 0 ? void 0 : _e.value) || 0);
+        const box = document.getElementById('mp-live-result-box');
+        if (box)
+            box.textContent = '⏳ جاري الاستعلام المباشر من المنظومة...';
+        const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/meter-prices/live-query', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ activityId, subscribtionTypeId, meterCompanyId, meterTypeId, price, saveToList })
+        }).then(res => res.json()).catch(() => null);
+        if (r && r.data) {
+            if (box) {
+                box.style.color = r.live ? '#15803d' : '#b45309';
+                box.textContent = `${r.message} | سعر العداد: ${Number(r.data.price || 0).toLocaleString()} ج.م | تفعيل الشحنة المبدئية: ${r.data.isAddInitialCharge ? 'نعم ✓' : 'لا'}`;
+            }
+            if (saveToList) {
+                if (!state.meterPrices)
+                    state.meterPrices = [];
+                const idx = state.meterPrices.findIndex((x) => String(x.id) === String(r.data.id));
+                if (idx >= 0)
+                    state.meterPrices[idx] = r.data;
+                else
+                    state.meterPrices.unshift(r.data);
+                await saveState();
+                showToast('تم حفظ تسعير العداد والشحنة المبدئية بنجاح', 'success');
+                await renderMeedcoAdminHubSection('meter-prices');
+            }
+        }
+        else if (saveToList) {
+            const actName = ((_f = acts.find(a => String(a.id) === String(activityId))) === null || _f === void 0 ? void 0 : _f.name) || activityId;
+            const subName = ((_g = subs.find(s => String(s.id) === String(subscribtionTypeId))) === null || _g === void 0 ? void 0 : _g.name) || String(subscribtionTypeId);
+            const compName = ((_h = comps.find(c => String(c.id) === String(meterCompanyId))) === null || _h === void 0 ? void 0 : _h.name) || meterCompanyId;
+            const typeName = ((_j = types.find(t => String(t.id) === String(meterTypeId))) === null || _j === void 0 ? void 0 : _j.name) || meterTypeId;
+            const localRow = {
+                id: `MP-LOC-${Date.now()}`,
+                activityId, activityName: actName,
+                subscribtionTypeId, subscribtionTypeName: subName,
+                meterCompanyId, meterCompanyName: compName,
+                meterTypeId, meterTypeName: typeName,
+                price, initialChargeValue: 0, numberOfInstallments: 1,
+                isAddCardPrice: true, isAddInitialCharge: false,
+                sourceLabel: 'السجل السحابي المحلي'
+            };
+            if (!state.meterPrices)
+                state.meterPrices = [];
+            state.meterPrices.unshift(localRow);
+            await saveState();
+            showToast('تم الحفظ في السجل السحابي المحلي بنجاح', 'success');
+            await renderMeedcoAdminHubSection('meter-prices');
+        }
+        else if (box) {
+            box.style.color = '#b45309';
+            box.textContent = 'خادم المنظومة المحلي (127.0.0.1:5002) غير متصل حالياً — يمكنك الحفظ مباشرة في السجل السحابي أو الإضافة من الزر أعلاه.';
+        }
+    };
+    (_a = document.getElementById('mp-btn-query-live')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => void runQuery(false));
+    (_b = document.getElementById('mp-btn-save-live')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => void runQuery(true));
+};
+const renderMeterLogsCustomPanel = (panel, serverOnline) => {
+    var _a, _b;
+    panel.style.display = 'block';
+    panel.innerHTML = `
+            <div style="background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 100%); border:1px solid #bfdbfe; border-radius:12px; padding:12px 16px; margin-bottom:14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+                <div style="font-size:0.86rem; font-weight:700; color:#1e293b;">
+                    📜 جلب سجل وحركات أي عداد مباشر من المنظومة الأساسية (${serverOnline ? 'الربط الحي جاهز ✓' : 'وضع السجلات المحلية والسحابية'})
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <input type="text" id="ml-live-meter-query" class="form-control" placeholder="أدخل رقم العداد أو كود المشترك..." style="width:240px; padding:6px 12px;">
+                    <button type="button" id="ml-btn-fetch-live" class="btn btn-sm" style="background:#1d4ed8;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:700;cursor:pointer;">🔍 جلب السجل من المنظومة</button>
+                </div>
+            </div>
+        `;
+    const doFetch = async () => {
+        var _a;
+        const q = ((_a = document.getElementById('ml-live-meter-query')) === null || _a === void 0 ? void 0 : _a.value.trim()) || '';
+        if (!q) {
+            showToast('يرجى كتابة رقم العداد أو كود المشترك', 'warning');
+            return;
+        }
+        showToast(`جاري جلب سجل العداد (${q}) من المنظومة الأساسية...`, 'info');
+        const r = await fetch(`http://127.0.0.1:5002/api/meedco-admin/meter-logs/by-meter?query=${encodeURIComponent(q)}`).then(res => res.json()).catch(() => null);
+        if (r && Array.isArray(r.data) && r.data.length > 0) {
+            if (!state.meterLogs)
+                state.meterLogs = [];
+            const byId = new Map();
+            r.data.forEach((x) => byId.set(String(x.id), x));
+            (state.meterLogs || []).forEach((x) => { if (x && !byId.has(String(x.id)))
+                byId.set(String(x.id), x); });
+            state.meterLogs = Array.from(byId.values()).slice(0, 500);
+            await saveState();
+            showToast(r.message || `تم جلب ${r.data.length} حركة للعداد`, 'success');
+            await renderMeedcoAdminHubSection('meter-logs');
+            const searchInp = document.getElementById('mah-search-input');
+            if (searchInp) {
+                searchInp.value = q;
+                renderMahTable();
+            }
+        }
+        else {
+            const searchInp = document.getElementById('mah-search-input');
+            if (searchInp) {
+                searchInp.value = q;
+                renderMahTable();
+            }
+            showToast((r === null || r === void 0 ? void 0 : r.message) || 'تمت التصفية في السجلات المحلية المتوفرة', 'info');
+        }
+    };
+    (_a = document.getElementById('ml-btn-fetch-live')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => void doFetch());
+    (_b = document.getElementById('ml-live-meter-query')) === null || _b === void 0 ? void 0 : _b.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            void doFetch();
+        }
+    });
+};
 let mahInitialized = false;
 let currentMahModule = 'sectors';
 let currentMahPayload = null;
@@ -52249,7 +52604,23 @@ const renderMahTable = () => {
             if (currentMahModule === 'supply-storage') {
                 await removeCentralTreasurySupplyFromState(id);
             }
-            showToast((res === null || res === void 0 ? void 0 : res.message) || (currentMahModule === 'supply-storage' ? 'تم حذف التوريد وتحديث الخزينة والسحابة' : 'تم الحذف'), ((res === null || res === void 0 ? void 0 : res.success) || currentMahModule === 'supply-storage') ? 'success' : 'error');
+            else if (currentMahModule === 'meter-prices') {
+                state.meterPrices = (state.meterPrices || []).filter((r) => String(r.id) !== String(id));
+                await saveState();
+            }
+            else if (currentMahModule === 'meter-check-status') {
+                if (!state.meterCheckStatuses)
+                    state.meterCheckStatuses = [];
+                const list = state.meterCheckStatuses;
+                const idx = list.findIndex((r) => String(r.id) === String(id));
+                if (idx >= 0)
+                    list[idx] = Object.assign(Object.assign({}, list[idx]), { _deleted: true });
+                else
+                    list.push({ id, _deleted: true });
+                await saveState();
+            }
+            const localHandled = currentMahModule === 'supply-storage' || currentMahModule === 'meter-prices' || currentMahModule === 'meter-check-status';
+            showToast((res === null || res === void 0 ? void 0 : res.message) || (localHandled ? 'تم الحذف وتحديث السجل بنجاح' : 'تم الحذف'), ((res === null || res === void 0 ? void 0 : res.success) || localHandled) ? 'success' : 'error');
             await renderMeedcoAdminHubSection(currentMahModule);
         });
     });
@@ -52261,7 +52632,22 @@ const renderMahTable = () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id })
             }).then(r => r.json()).catch(() => null);
-            showToast((res === null || res === void 0 ? void 0 : res.message) || 'تم تحديث الحالة', 'success');
+            if (currentMahModule === 'meter-check-status') {
+                if (!state.meterCheckStatuses)
+                    state.meterCheckStatuses = [];
+                const curRows = getCombinedMeterCheckStatuses((currentMahPayload === null || currentMahPayload === void 0 ? void 0 : currentMahPayload.data) || []);
+                const row = curRows.find((r) => String(r.id) === String(id));
+                if (row) {
+                    const updated = Object.assign(Object.assign({}, row), { isActive: !row.isActive });
+                    const idx = state.meterCheckStatuses.findIndex((r) => String(r.id) === String(id));
+                    if (idx >= 0)
+                        state.meterCheckStatuses[idx] = updated;
+                    else
+                        state.meterCheckStatuses.unshift(updated);
+                    await saveState();
+                }
+            }
+            showToast((res === null || res === void 0 ? void 0 : res.message) || 'تم تحديث الحالة بنجاح', 'success');
             await renderMeedcoAdminHubSection(currentMahModule);
         });
     });
@@ -52276,6 +52662,8 @@ const openMahModal = async (item = null) => {
     await ensureMahLookups();
     if (currentMahModule === 'supply-storage')
         populateSupplyStorageFallbackLookups();
+    if (currentMahModule === 'meter-prices')
+        populateMeterModuleFallbackLookups();
     if (titleEl)
         titleEl.textContent = item ? `تعديل — ${currentMahPayload.title}` : `إضافة جديد — ${currentMahPayload.title}`;
     const fields = currentMahPayload.fields || [];
@@ -52493,6 +52881,7 @@ const initMahListeners = () => {
         await renderMeedcoAdminHubSection(currentMahModule);
     });
     (_h = document.getElementById('mah-modal-form')) === null || _h === void 0 ? void 0 : _h.addEventListener('submit', async (ev) => {
+        var _a, _b, _c, _d, _e, _f;
         ev.preventDefault();
         const form = ev.currentTarget;
         const fd = new FormData(form);
@@ -52520,6 +52909,34 @@ const initMahListeners = () => {
             const savedItem = (r === null || r === void 0 ? void 0 : r.data) || body;
             await upsertCentralTreasurySupplyInState(Object.assign(Object.assign({}, savedItem), { _pendingSync: (r === null || r === void 0 ? void 0 : r.mode) === 'live' ? false : true, sourceLabel: (r === null || r === void 0 ? void 0 : r.mode) === 'live' ? 'متزامن ⇄ المنظومة المركزية ✓' : 'الخزينة المركزية ⇄ السحابة المحلية' }), { syncTransaction: true });
             showToast((r === null || r === void 0 ? void 0 : r.message) || 'تم حفظ توريد الخزينة المركزية ومزامنته مع الخزينة والسحابة بنجاح', 'success');
+        }
+        else if (currentMahModule === 'meter-prices') {
+            const actObj = (currentMahLookups.activities || []).find((a) => String(a.id) === String(body.activityId));
+            const subObj = (currentMahLookups.subscriptionTypes || []).find((s) => String(s.id) === String(body.subscribtionTypeId));
+            const compObj = (currentMahLookups.meterCompanies || []).find((c) => String(c.id) === String(body.meterCompanyId));
+            const typeObj = (currentMahLookups.meterTypes || []).find((t) => String(t.id) === String(body.meterTypeId));
+            const savedItem = Object.assign(Object.assign(Object.assign({}, ((r === null || r === void 0 ? void 0 : r.data) || body)), body), { id: ((_a = r === null || r === void 0 ? void 0 : r.data) === null || _a === void 0 ? void 0 : _a.id) || body.id || `MP-LOC-${Date.now()}`, activityName: ((_b = r === null || r === void 0 ? void 0 : r.data) === null || _b === void 0 ? void 0 : _b.activityName) || (actObj === null || actObj === void 0 ? void 0 : actObj.name) || body.activityId || '-', subscribtionTypeName: ((_c = r === null || r === void 0 ? void 0 : r.data) === null || _c === void 0 ? void 0 : _c.subscribtionTypeName) || (subObj === null || subObj === void 0 ? void 0 : subObj.name) || String(body.subscribtionTypeId || ''), meterCompanyName: ((_d = r === null || r === void 0 ? void 0 : r.data) === null || _d === void 0 ? void 0 : _d.meterCompanyName) || (compObj === null || compObj === void 0 ? void 0 : compObj.name) || body.meterCompanyId || '-', meterTypeName: ((_e = r === null || r === void 0 ? void 0 : r.data) === null || _e === void 0 ? void 0 : _e.meterTypeName) || (typeObj === null || typeObj === void 0 ? void 0 : typeObj.name) || body.meterTypeId || '-', sourceLabel: (r === null || r === void 0 ? void 0 : r.mode) === 'live' ? 'المنظومة الأساسية ✓' : 'سجل تطبيقك (متزامن سحابياً)' });
+            if (!state.meterPrices)
+                state.meterPrices = [];
+            const idx = state.meterPrices.findIndex((x) => String(x.id) === String(savedItem.id));
+            if (idx >= 0)
+                state.meterPrices[idx] = savedItem;
+            else
+                state.meterPrices.unshift(savedItem);
+            await saveState();
+            showToast((r === null || r === void 0 ? void 0 : r.message) || 'تم حفظ تسعير العداد والشحنة المبدئية بنجاح', 'success');
+        }
+        else if (currentMahModule === 'meter-check-status') {
+            const savedItem = Object.assign(Object.assign(Object.assign({}, ((r === null || r === void 0 ? void 0 : r.data) || body)), body), { id: ((_f = r === null || r === void 0 ? void 0 : r.data) === null || _f === void 0 ? void 0 : _f.id) || body.id || `MCS-LOC-${Date.now()}`, sourceLabel: (r === null || r === void 0 ? void 0 : r.mode) === 'live' ? 'المنظومة الأساسية ✓' : 'حالة مرور مخصصة (متزامنة سحابياً)' });
+            if (!state.meterCheckStatuses)
+                state.meterCheckStatuses = [];
+            const idx = state.meterCheckStatuses.findIndex((x) => String(x.id) === String(savedItem.id));
+            if (idx >= 0)
+                state.meterCheckStatuses[idx] = savedItem;
+            else
+                state.meterCheckStatuses.unshift(savedItem);
+            await saveState();
+            showToast((r === null || r === void 0 ? void 0 : r.message) || 'تم حفظ حالة المرور على العداد بنجاح', 'success');
         }
         else {
             showToast((r === null || r === void 0 ? void 0 : r.message) || 'تم الحفظ', (r === null || r === void 0 ? void 0 : r.success) ? 'success' : 'error');
@@ -52631,6 +53048,74 @@ async function renderMeedcoAdminHubSection(moduleKey) {
         }
         if (customPanel)
             renderCentralTreasuryIntegrationPanel(customPanel, combined, serverOnline);
+        renderMahTable();
+        return;
+    }
+    if (currentMahModule === 'meter-prices') {
+        await ensureMahLookups();
+        if (!serverOnline) {
+            res = Object.assign(Object.assign({ success: true, mode: 'cloud_sync_local' }, METER_PRICES_FALLBACK_SCHEMA), { data: [] });
+        }
+        const combined = getCombinedMeterPrices(res.data || []);
+        res = Object.assign(Object.assign({}, res), { data: combined });
+        currentMahPayload = res;
+        if (titleEl)
+            titleEl.textContent = res.title || METER_PRICES_FALLBACK_SCHEMA.title;
+        if (addBtn)
+            addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
+        if (badgeEl) {
+            badgeEl.textContent = serverOnline
+                ? '🟢 متصل حياً بأسعار وشحنات المنظومة المبدئية (تجاوز 401 ✓)'
+                : '🟢 وضع التسعير السحابي المحلي (جاهز للاستخدام والمزامنة)';
+            badgeEl.style.background = '#dcfce7';
+            badgeEl.style.color = '#166534';
+        }
+        if (customPanel)
+            renderMeterPricesCustomPanel(customPanel, serverOnline);
+        renderMahTable();
+        return;
+    }
+    if (currentMahModule === 'meter-check-status') {
+        if (!serverOnline) {
+            res = Object.assign(Object.assign({ success: true, mode: 'cloud_sync_local' }, METER_CHECK_STATUS_FALLBACK_SCHEMA), { data: [] });
+        }
+        const combined = getCombinedMeterCheckStatuses(res.data || []);
+        res = Object.assign(Object.assign({}, res), { data: combined, hasToggle: true });
+        currentMahPayload = res;
+        if (titleEl)
+            titleEl.textContent = res.title || METER_CHECK_STATUS_FALLBACK_SCHEMA.title;
+        if (addBtn)
+            addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
+        if (badgeEl) {
+            badgeEl.textContent = serverOnline
+                ? '🟢 حالات المرور الحية من المنظومة المركزية (تجاوز 401 ✓)'
+                : '🟢 قائمة حالات المرور الرسمية + التخصيص السحابي';
+            badgeEl.style.background = '#dcfce7';
+            badgeEl.style.color = '#166534';
+        }
+        renderMahTable();
+        return;
+    }
+    if (currentMahModule === 'meter-logs') {
+        if (!serverOnline) {
+            res = Object.assign(Object.assign({ success: true, mode: 'cloud_sync_local' }, METER_LOGS_FALLBACK_SCHEMA), { data: [] });
+        }
+        const combined = getCombinedMeterLogs(res.data || []);
+        res = Object.assign(Object.assign({}, res), { readOnly: true, data: combined });
+        currentMahPayload = res;
+        if (titleEl)
+            titleEl.textContent = res.title || METER_LOGS_FALLBACK_SCHEMA.title;
+        if (addBtn)
+            addBtn.style.display = 'none';
+        if (badgeEl) {
+            badgeEl.textContent = serverOnline
+                ? '🟢 سجلات وحركات العدادات المتزامنة (محلي + المنظومة الأساسية ✓)'
+                : '🟢 سجلات وحركات العدادات السحابية والمحلية';
+            badgeEl.style.background = '#dcfce7';
+            badgeEl.style.color = '#166534';
+        }
+        if (customPanel)
+            renderMeterLogsCustomPanel(customPanel, serverOnline);
         renderMahTable();
         return;
     }
@@ -59524,6 +60009,7 @@ class CloudSyncManager {
                 'lostMeterMemos', 'transformers', 'transformerLoads', 'pendingRequests',
                 'judicialControl', 'zinatCollection', 'activityLog', 'debts', 'debtTypes', 'fees',
                 'cleaningFeeExceptions', 'cardOperations', 'supplyPortfolios', 'centralTreasurySupplies',
+                'meterPrices', 'meterCheckStatuses', 'meterLogs',
                 'treasuryTransactions', 'treasurySettlements'
             ];
             for (const key of entityKeys) {

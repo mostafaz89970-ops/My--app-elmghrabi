@@ -58,6 +58,8 @@ function isAuthBlocked(res) {
 function extractList(res) {
     if (!res) return [];
     if (Array.isArray(res.data)) return res.data;
+    if (res.result && Array.isArray(res.result.data)) return res.result.data;
+    if (res.data && res.data.result && Array.isArray(res.data.result.data)) return res.data.result.data;
     if (res.data && Array.isArray(res.data.result)) return res.data.result;
     if (res.data && Array.isArray(res.data.items)) return res.data.items;
     if (res.data && Array.isArray(res.data.data)) return res.data.data;
@@ -449,18 +451,20 @@ const MODULES = {
         columns: [
             { key: 'id', label: 'المعرف' },
             { key: 'activityName', label: 'النشاط' },
+            { key: 'subscribtionTypeName', label: 'نوع الاشتراك' },
             { key: 'meterCompanyName', label: 'الشركة' },
             { key: 'meterTypeName', label: 'النوع' },
             { key: 'price', label: 'سعر العداد' },
             { key: 'initialChargeValue', label: 'الشحنة المبدئية' },
-            { key: 'numberOfInstallments', label: 'الأقساط' }
+            { key: 'numberOfInstallments', label: 'الأقساط' },
+            { key: 'sourceLabel', label: 'المصدر' }
         ],
         fields: [
             { key: 'activityId', label: 'النشاط', type: 'select', lookup: 'activities', required: true },
-            { key: 'subscribtionTypeId', label: 'نوع الاشتراك (49=عادي / 50=كودي)', type: 'number', default: 49, required: true },
+            { key: 'subscribtionTypeId', label: 'نوع الاشتراك', type: 'select', lookup: 'subscriptionTypes', default: 49, required: true },
             { key: 'meterCompanyId', label: 'الشركة الموردة', type: 'select', lookup: 'meterCompanies', required: true },
             { key: 'meterTypeId', label: 'نوع العداد', type: 'select', lookup: 'meterTypes', required: true },
-            { key: 'price', label: 'سعر العداد (ج.م)', type: 'number', required: true },
+            { key: 'price', label: 'سعر العداد (ج.م)', type: 'number', default: 0, required: true },
             { key: 'initialChargeValue', label: 'قيمة الشحنة المبدئية (ج.م)', type: 'number', required: true },
             { key: 'numberOfInstallments', label: 'عدد الأقساط', type: 'number', default: 1, required: true },
             { key: 'isAddCardPrice', label: 'إضافة ثمن الكارت', type: 'checkbox', default: true },
@@ -541,10 +545,12 @@ const MODULES = {
         add: { method: 'POST', path: '/MeterCheckStatus/Add' },
         update: { method: 'PUT', path: '/MeterCheckStatus/Update' },
         del: { method: 'DELETE', path: '/MeterCheckStatus/Delete/{id}' },
+        toggle: { method: 'PUT', path: '/MeterCheckStatus/ToggleActivation/{id}' },
         columns: [
             { key: 'id', label: 'المعرف' },
             { key: 'name', label: 'حالة المرور / الفحص' },
-            { key: 'isActive', label: 'مفعلة', type: 'bool' }
+            { key: 'isActive', label: 'مفعلة', type: 'bool' },
+            { key: 'sourceLabel', label: 'المصدر' }
         ],
         fields: [
             { key: 'name', label: 'اسم حالة المرور على العداد', type: 'text', required: true },
@@ -555,12 +561,15 @@ const MODULES = {
         title: 'سجلات وحركات العدادات (Meter Logs)',
         category: 'meters',
         readOnly: true,
-        list: { method: 'POST', path: '/Meter/GetMeterLogs', body: PAGED_BODY },
+        list: { method: 'GET', path: '/Meter/GetMeterLogs' },
         columns: [
             { key: 'id', label: 'المعرف' },
             { key: 'meterNumber', label: 'رقم العداد' },
-            { key: 'actionName', label: 'الإجراء' },
+            { key: 'customerName', label: 'اسم المشترك / البيان' },
+            { key: 'actionName', label: 'الإجراء / الحركة' },
+            { key: 'amount', label: 'المبلغ / الرصيد' },
             { key: 'userName', label: 'المستخدم' },
+            { key: 'sourceLabel', label: 'المصدر' },
             { key: 'createdDate', label: 'التاريخ', type: 'date' }
         ],
         fields: []
@@ -1175,9 +1184,33 @@ async function hydrateFromPermittedMeedco(key) {
                 const r = await uc.apiMeedcoRequest('/CustomizeAbuses/GetAbuseTypesDropDown', 'GET');
                 return extractList(r).map(x => ({ ...x, abuseTypeName: x.name || x.abuseTypeName }));
             }
+            case 'meter-prices': {
+                return await hydrateMeterPricesFromMeedco();
+            }
             case 'meter-check-status': {
-                const r = await uc.apiMeedcoRequest('/MeterCheckResult/GetControlOperationTypeDropDown', 'GET');
-                return extractList(r).map(x => ({ ...x, isActive: true }));
+                const r = await uc.apiMeedcoRequest('/BigList/GetTrafficStatusDropDown', 'GET').catch(() => null);
+                const list = extractList(r);
+                if (list.length > 0) {
+                    return list.map(x => ({
+                        id: x.id,
+                        name: x.name || x.title || '-',
+                        isActive: x.isActive !== false,
+                        sourceLabel: 'المنظومة المركزية (مباشر) ✓'
+                    }));
+                }
+                return [
+                    { id: 93, name: 'سليم', isActive: true, sourceLabel: 'قائمة المنظومة الرسمية' },
+                    { id: 94, name: 'معطل', isActive: true, sourceLabel: 'قائمة المنظومة الرسمية' },
+                    { id: 182, name: 'تلاعب بمديونية', isActive: true, sourceLabel: 'قائمة المنظومة الرسمية' },
+                    { id: 183, name: 'مغلق', isActive: true, sourceLabel: 'قائمة المنظومة الرسمية' },
+                    { id: 184, name: 'تحت التشطيب', isActive: true, sourceLabel: 'قائمة المنظومة الرسمية' },
+                    { id: 185, name: 'توصيل مباشر (مباحث)', isActive: true, sourceLabel: 'قائمة المنظومة الرسمية' },
+                    { id: 186, name: 'مستخدم المكان وبه رصيد', isActive: true, sourceLabel: 'قائمة المنظومة الرسمية' },
+                    { id: 189, name: 'عداد مرفوع', isActive: true, sourceLabel: 'قائمة المنظومة الرسمية' }
+                ];
+            }
+            case 'meter-logs': {
+                return hydrateMeterLogsFromStores();
             }
             case 'fees': {
                 const ds = readDebtsStoreSafe();
@@ -1201,6 +1234,320 @@ async function hydrateFromPermittedMeedco(key) {
     } catch (_) {
         return null;
     }
+}
+
+async function hydrateMeterPricesFromMeedco() {
+    const store = readStore();
+    const existingRows = Array.isArray(store.modules?.['meter-prices']) ? store.modules['meter-prices'] : [];
+    const lastHydratedAt = Date.parse(store.meta?.['meter-prices']?.lastHydratedAt || '');
+    if (existingRows.length >= 6 && Number.isFinite(lastHydratedAt) && (Date.now() - lastHydratedAt < 600000)) {
+        return existingRows;
+    }
+
+    await uc.ensureValidSession().catch(() => {});
+    const [fiR, mcR] = await Promise.all([
+        uc.getCustomerFormInitLive().catch(() => null),
+        uc.getMeterCompaniesWithCodeLive().catch(() => null)
+    ]);
+    const activities = Array.isArray(fiR?.data?.activities) ? fiR.data.activities : [];
+    const subTypes = Array.isArray(fiR?.data?.subscribtionTypes) && fiR.data.subscribtionTypes.length
+        ? fiR.data.subscribtionTypes
+        : [{ id: 49, name: 'مشترك جديد' }, { id: 50, name: 'كودي عميل منصة' }, { id: 73, name: 'احلال' }, { id: 163, name: 'احلال كودي' }];
+    const companies = Array.isArray(mcR?.companies) ? mcR.companies : [];
+    const firstMc = companies[0];
+    const mtRes = firstMc ? await uc.getMeterTypesForCompany(firstMc.id).catch(() => null) : null;
+    const meterTypes = (mtRes?.data || []).map(t => ({
+        ...t,
+        meterCompanyId: firstMc.id,
+        meterCompanyName: firstMc.name
+    }));
+
+    const byKey = new Map();
+    const makeKey = (a, s, m) => `${String(a || '')}::${String(s || '')}::${String(m || '')}`;
+    existingRows.forEach(r => {
+        if (!r) return;
+        byKey.set(makeKey(r.activityId, r.subscribtionTypeId, r.meterTypeId), r);
+    });
+
+    // Query live initial charges from MEEDCO (/MeterPrice/GetMeterInitialCharge/ returns 200 without 401!)
+    const targetSubIds = [49, 50, 73, 163].filter(id => subTypes.some(st => Number(st.id) === id));
+    const effSubTypes = targetSubIds.length ? subTypes.filter(st => targetSubIds.includes(Number(st.id))) : subTypes.slice(0, 3);
+    const effTypes = meterTypes.slice(0, 3);
+    const effActs = activities.slice(0, 10);
+    const defaultCompany = companies[0] || { id: '', name: 'جميع الشركات' };
+
+    const tasks = [];
+    for (const act of effActs) {
+        for (const st of effSubTypes) {
+            for (const mt of effTypes) {
+                const k = makeKey(act.id, st.id, mt.id);
+                if (byKey.has(k) && !byKey.get(k)._refreshLive) continue;
+                tasks.push({ act, st, mt, k });
+            }
+        }
+    }
+
+    // Limit parallel probes cleanly to avoid slowing down page open
+    const batch = tasks.slice(0, 8);
+    await Promise.all(batch.map(async ({ act, st, mt, k }) => {
+        try {
+            const res = await uc.apiMeedcoRequest('/MeterPrice/GetMeterInitialCharge/', 'POST', {
+                activityId: act.id,
+                meterId: mt.id,
+                subscribtionTypeId: Number(st.id) || 49
+            }, false, 7000).catch(() => null);
+            if (isOkStatus(res) && res.data && typeof res.data === 'object') {
+                const initVal = Number(res.data.value ?? res.data.initialChargeValue ?? 0) || 0;
+                const priceVal = Number(res.data.price ?? res.data.meterPrice ?? 0) || 0;
+                const compObj = companies.find(c => String(c.id) === String(mt.meterCompanyId || '')) || defaultCompany;
+                byKey.set(k, {
+                    id: `MP-${String(act.id).slice(0, 6)}-${st.id}-${String(mt.id).slice(0, 6)}`,
+                    activityId: act.id,
+                    activityName: act.name,
+                    subscribtionTypeId: Number(st.id),
+                    subscribtionTypeName: st.name,
+                    meterCompanyId: compObj.id,
+                    meterCompanyName: mt.meterCompanyName || compObj.name || 'جميع الشركات',
+                    meterTypeId: mt.id,
+                    meterTypeName: mt.name,
+                    price: priceVal,
+                    initialChargeValue: initVal,
+                    numberOfInstallments: Number(res.data.numberOfInstallments || 1),
+                    isAddCardPrice: true,
+                    isAddInitialCharge: Boolean(res.data.isAddInitialCharge !== undefined ? res.data.isAddInitialCharge : initVal > 0),
+                    sourceLabel: 'المنظومة الأساسية (مباشر) ✓',
+                    _pendingSync: false
+                });
+            }
+        } catch (_) {}
+    }));
+
+    return Array.from(byKey.values());
+}
+
+async function queryLiveMeterInitialCharge(params = {}) {
+    const activityId = params.activityId;
+    const meterId = params.meterTypeId || params.meterId;
+    const subscribtionTypeId = Number(params.subscribtionTypeId || 49);
+    if (!activityId || !meterId) {
+        return { success: false, message: 'يرجى تحديد النشاط ونوع العداد أولاً' };
+    }
+    const res = await uc.apiMeedcoRequest('/MeterPrice/GetMeterInitialCharge/', 'POST', {
+        activityId,
+        meterId,
+        subscribtionTypeId
+    }, false, 10000).catch(e => ({ status: 500, message: e.message }));
+
+    const lookups = await getAllLookups().catch(() => ({}));
+    const act = (lookups.activities || []).find(a => String(a.id) === String(activityId));
+    const st = (lookups.subscriptionTypes || []).find(s => Number(s.id) === subscribtionTypeId);
+    const mt = (lookups.meterTypes || []).find(m => String(m.id) === String(meterId));
+    const mc = (lookups.meterCompanies || []).find(c => String(c.id) === String(params.meterCompanyId || mt?.meterCompanyId || ''));
+
+    const ok = isOkStatus(res) && res.data;
+    const initialChargeValue = ok ? (Number(res.data.value ?? res.data.initialChargeValue ?? 0) || 0) : 0;
+    const meterPrice = ok ? (Number(res.data.price ?? res.data.meterPrice ?? params.price ?? 0) || 0) : (Number(params.price || 0) || 0);
+    const row = {
+        id: `MP-${String(activityId).slice(0, 6)}-${subscribtionTypeId}-${String(meterId).slice(0, 6)}`,
+        activityId,
+        activityName: act?.name || params.activityName || '-',
+        subscribtionTypeId,
+        subscribtionTypeName: st?.name || params.subscribtionTypeName || String(subscribtionTypeId),
+        meterCompanyId: mc?.id || params.meterCompanyId || '',
+        meterCompanyName: mc?.name || mt?.meterCompanyName || params.meterCompanyName || '-',
+        meterTypeId: meterId,
+        meterTypeName: mt?.name || params.meterTypeName || '-',
+        price: meterPrice,
+        initialChargeValue,
+        numberOfInstallments: Number(params.numberOfInstallments || 1),
+        isAddCardPrice: params.isAddCardPrice !== false,
+        isAddInitialCharge: ok ? Boolean(res.data.isAddInitialCharge || initialChargeValue > 0) : Boolean(params.isAddInitialCharge),
+        sourceLabel: ok ? 'استعلام حي من المنظومة ✓' : 'حفظ محلي',
+        _pendingSync: !ok
+    };
+
+    if (params.saveToList) {
+        const store = readStore();
+        if (!store.modules) store.modules = {};
+        const list = Array.isArray(store.modules['meter-prices']) ? store.modules['meter-prices'] : [];
+        const idx = list.findIndex(r =>
+            String(r.id) === String(row.id)
+            || (String(r.activityId) === String(activityId) && Number(r.subscribtionTypeId) === subscribtionTypeId && String(r.meterTypeId) === String(meterId))
+        );
+        if (idx >= 0) list[idx] = { ...list[idx], ...row, price: Number(params.price ?? list[idx].price ?? row.price) };
+        else list.unshift(row);
+        store.modules['meter-prices'] = list;
+        writeStore(store);
+    }
+
+    return {
+        success: ok || Boolean(params.saveToList),
+        live: ok,
+        message: ok
+            ? `تم جلب الشحنة المبدئية الحية من المنظومة: ${initialChargeValue.toLocaleString()} ج.م`
+            : (res?.message || 'تعذر الاتصال بخادم المنظومة'),
+        data: row,
+        raw: res?.data || null
+    };
+}
+
+function hydrateMeterLogsFromStores() {
+    const store = readStore();
+    const savedLogs = Array.isArray(store.modules?.['meter-logs']) ? store.modules['meter-logs'] : [];
+    const byId = new Map();
+    const pushLog = (entry) => {
+        if (!entry) return;
+        const id = String(entry.id || `ML-${byId.size + 1}`);
+        if (!byId.has(id)) byId.set(id, { ...entry, id });
+    };
+
+    savedLogs.forEach(pushLog);
+
+    try {
+        const cardStorePath = path.join(__dirname, 'card_store.json');
+        if (fs.existsSync(cardStorePath)) {
+            const cs = JSON.parse(fs.readFileSync(cardStorePath, 'utf8')) || {};
+            const allCards = [...(Array.isArray(cs.cards) ? cs.cards : []), ...(Array.isArray(cs.controlCards) ? cs.controlCards : [])];
+            allCards.forEach((c, idx) => {
+                pushLog({
+                    id: c.id || `CS-${idx + 1}`,
+                    meterNumber: c.meterNumber || c.meterChassisNumber || c.cardNumber || '-',
+                    customerName: c.customerName || c.name || c.cardTypeName || '-',
+                    actionName: c.actionName || c.operationTypeName || c.typeName || 'حركة كارت / برمجة عداد',
+                    amount: Number(c.rechargeAmount ?? c.amount ?? c.netPrice ?? 0) || 0,
+                    userName: c.operatorName || c.userName || '-',
+                    sourceLabel: 'سجل الكروت والعدادات',
+                    createdDate: c.createdAt || c.date || new Date().toISOString()
+                });
+            });
+        }
+    } catch (_) {}
+
+    try {
+        const custStorePath = path.join(__dirname, 'customers_store.json');
+        if (fs.existsSync(custStorePath)) {
+            const custs = JSON.parse(fs.readFileSync(custStorePath, 'utf8'));
+            if (Array.isArray(custs)) {
+                custs.slice(0, 250).forEach((c, idx) => {
+                    if (!c?.meterNumber) return;
+                    pushLog({
+                        id: `CU-${c.id || c.code || idx}`,
+                        meterNumber: c.meterNumber || c.meterChassisNumber || '-',
+                        customerName: c.name || c.code || '-',
+                        actionName: `${c.status || 'تعاقد / عداد نشط'} (تتابع: ${c.chargeSequenceOnMeter ?? c.chargeSequence ?? 0})`,
+                        amount: Number(c.totalRechargeAmount ?? c.totalMeterRechargeAmount ?? 0) || 0,
+                        userName: c.subAdministrationName || c.publicAdministrationName || '-',
+                        sourceLabel: 'قاعدة العدادات المتزامنة ✓',
+                        createdDate: c.updatedAt || c.installationDate || ''
+                    });
+                });
+            }
+        }
+    } catch (_) {}
+
+    const rows = Array.from(byId.values());
+    rows.sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')));
+    return rows.slice(0, 500);
+}
+
+async function queryLiveMeterLogs(queryStr) {
+    const q = String(queryStr || '').trim();
+    if (!q) return { success: false, message: 'يرجى إدخال رقم العداد أو كود المشترك' };
+
+    const logs = [];
+    let customer = null;
+    try {
+        const sr = await uc.searchCustomerLive(q).catch(() => null);
+        const list = extractList(sr);
+        customer = list[0] || (sr?.data && !Array.isArray(sr.data) ? sr.data : null);
+    } catch (_) {}
+
+    const custId = customer?.id || customer?.customerId || '';
+    const meterNo = customer?.meterNumber || q;
+    const custName = customer?.name || '-';
+
+    if (custId) {
+        const [movRes, stmtRes, readRes] = await Promise.all([
+            uc.apiMeedcoRequest('/Customer/GetCustomerMeterMovements/' + encodeURIComponent(custId), 'GET').catch(() => null),
+            (typeof uc.getCustomerAccountStatementLive === 'function' ? uc.getCustomerAccountStatementLive(custId).catch(() => null) : Promise.resolve(null)),
+            uc.apiMeedcoRequest('/CustomerMeterTransaction/GetCustomerMeterRead/' + encodeURIComponent(custId), 'GET').catch(() => null)
+        ]);
+
+        const moves = extractList(movRes);
+        const stmtMoves = Array.isArray(stmtRes?.data?.meterMoves) ? stmtRes.data.meterMoves : [];
+        const allMoves = moves.length ? moves : stmtMoves;
+        allMoves.forEach((m, i) => {
+            logs.push({
+                id: `LM-${m.id || i}-${meterNo}`,
+                meterNumber: m.meterNumber || meterNo,
+                customerName: custName,
+                actionName: m.operationName || m.actionName || m.moveTypeName || (m.isCharging !== false ? 'شحنة عداد' : 'عملية كارت/عداد'),
+                amount: Number(m.chargeAmount ?? m.amount ?? m.rechargeAmount ?? m.netPrice ?? 0) || 0,
+                userName: m.userName || m.createdByName || m.operatorName || '-',
+                sourceLabel: 'المنظومة المركزية (مباشر) ✓',
+                createdDate: m.creationDate || m.chargeDate || m.date || ''
+            });
+        });
+
+        const reads = extractList(readRes);
+        reads.forEach((rd, i) => {
+            logs.push({
+                id: `LR-${rd.id || i}-${meterNo}`,
+                meterNumber: rd.meterNumber || meterNo,
+                customerName: custName,
+                actionName: `قراءة عداد (رصيد: ${rd.balance ?? rd.currentBalance ?? '-'} | تتابع: ${rd.chargeSequence ?? rd.sequence ?? '-'})`,
+                amount: Number(rd.balance ?? rd.totalConsumption ?? 0) || 0,
+                userName: rd.userName || '-',
+                sourceLabel: 'قراءة عداد من المنظومة ✓',
+                createdDate: rd.readDate || rd.creationDate || ''
+            });
+        });
+    }
+
+    if (logs.length > 0) {
+        const store = readStore();
+        if (!store.modules) store.modules = {};
+        const prev = Array.isArray(store.modules['meter-logs']) ? store.modules['meter-logs'] : [];
+        const byId = new Map();
+        logs.forEach(l => byId.set(String(l.id), l));
+        prev.forEach(l => { if (l && !byId.has(String(l.id))) byId.set(String(l.id), l); });
+        store.modules['meter-logs'] = Array.from(byId.values()).slice(0, 500);
+        writeStore(store);
+    }
+
+    return {
+        success: logs.length > 0 || Boolean(customer),
+        customer,
+        count: logs.length,
+        message: logs.length
+            ? `تم جلب ${logs.length} حركة وسجل مباشر للعداد (${meterNo}) من المنظومة`
+            : (customer ? `تم العثور على المشترك (${custName}) ولكن لا توجد حركات مسجلة لهذا العداد` : `لم يتم العثور على سجلات للرقم (${q})`),
+        data: logs
+    };
+}
+
+function enrichAdminPayloadLabels(moduleKey, cleanPayload) {
+    if (moduleKey !== 'meter-prices') return cleanPayload;
+    const p = { ...(cleanPayload || {}) };
+    const lk = _lookupsCache || {};
+    if (p.activityId && !p.activityName) {
+        const a = (lk.activities || []).find(x => String(x.id) === String(p.activityId));
+        if (a) p.activityName = a.name;
+    }
+    if (p.subscribtionTypeId !== undefined && !p.subscribtionTypeName) {
+        const s = (lk.subscriptionTypes || []).find(x => String(x.id) === String(p.subscribtionTypeId));
+        if (s) p.subscribtionTypeName = s.name;
+    }
+    if (p.meterCompanyId && !p.meterCompanyName) {
+        const c = (lk.meterCompanies || []).find(x => String(x.id) === String(p.meterCompanyId));
+        if (c) p.meterCompanyName = c.name;
+    }
+    if (p.meterTypeId && !p.meterTypeName) {
+        const t = (lk.meterTypes || []).find(x => String(x.id) === String(p.meterTypeId));
+        if (t) p.meterTypeName = t.name;
+    }
+    p.sourceLabel = p.sourceLabel || 'سجل تطبيقك المحلي';
+    return p;
 }
 
 const PORTFOLIOS_STORE_PATH = path.join(__dirname, 'supply_portfolios_store.json');
@@ -1497,17 +1844,28 @@ async function getModuleData(moduleKey) {
     const def = MODULES[moduleKey];
     if (!def) return { success: false, message: 'القسم غير معرف: ' + moduleKey };
 
+    await uc.ensureValidSession().catch(() => {});
     const store = readStore();
     const localRows = Array.isArray(store.modules[moduleKey]) ? store.modules[moduleKey] : [];
 
-    // 1. Try direct MEEDCO endpoint
+    // 1. Try direct MEEDCO endpoint (with short auth cooldown for known branch-restricted modules)
     let meedcoRes = null;
-    if (def.list) {
+    const last401At = Number(store.meta?.[moduleKey]?.last401At || 0);
+    const skip401Retry = (moduleKey === 'meter-prices' || moduleKey === 'meter-check-status' || moduleKey === 'meter-logs' || moduleKey === 'supply-storage')
+        && last401At > 0 && (Date.now() - last401At < 300000);
+    if (def.list && !skip401Retry) {
         try {
-            meedcoRes = await uc.apiMeedcoRequest(def.list.path, def.list.method, def.list.body);
+            meedcoRes = await uc.apiMeedcoRequest(def.list.path, def.list.method, def.list.body, false, 6000);
+            if (isAuthBlocked(meedcoRes)) {
+                if (!store.meta) store.meta = {};
+                store.meta[moduleKey] = { ...(store.meta[moduleKey] || {}), last401At: Date.now() };
+                writeStore(store);
+            }
         } catch (e) {
             meedcoRes = { status: 500, message: e.message };
         }
+    } else if (skip401Retry) {
+        meedcoRes = { status: 401, roleUnauthorized: true };
     }
 
     if (isOkStatus(meedcoRes)) {
@@ -1553,14 +1911,15 @@ async function getModuleData(moduleKey) {
 
     // 2. Try permitted MEEDCO live lookup hydration (e.g. when branch account hits 401 on strict Admin GetAll)
     const hydrated = await hydrateFromPermittedMeedco(moduleKey);
-    if (Array.isArray(hydrated) && (hydrated.length > 0 || moduleKey === 'supply-storage')) {
+    if (Array.isArray(hydrated) && (hydrated.length > 0 || moduleKey === 'supply-storage' || moduleKey === 'meter-logs' || moduleKey === 'meter-prices')) {
         const pendingOnly = localRows.filter(r => r && r._pendingSync);
+        const deletedIds = new Set((store.meta?.[moduleKey]?.deletedIds || []).map(String));
         const seenIds = new Set(pendingOnly.map(x => String(x.id)));
         const merged = moduleKey === 'supply-storage'
             ? hydrated
-            : [...pendingOnly, ...hydrated.filter(h => !seenIds.has(String(h.id)))];
+            : [...pendingOnly, ...hydrated.filter(h => !seenIds.has(String(h.id)) && !deletedIds.has(String(h.id)))];
         store.modules[moduleKey] = merged;
-        store.meta[moduleKey] = { lastHydratedAt: new Date().toISOString(), mode: 'hydrated_ref' };
+        store.meta[moduleKey] = { ...(store.meta[moduleKey] || {}), lastHydratedAt: new Date().toISOString(), mode: 'hydrated_ref' };
         writeStore(store);
         return {
             success: true,
@@ -1604,6 +1963,9 @@ async function createModuleItem(moduleKey, payload) {
     delete cleanPayload._localId;
     if (moduleKey === 'supply-storage') {
         cleanPayload = normalizeSupplyStoragePayload(cleanPayload);
+    } else if (moduleKey === 'meter-prices') {
+        await getAllLookups().catch(() => null);
+        cleanPayload = enrichAdminPayloadLabels(moduleKey, cleanPayload);
     }
 
     let res = null;
@@ -1676,6 +2038,9 @@ async function updateModuleItem(moduleKey, payload) {
     delete cleanPayload._pendingAction;
     if (moduleKey === 'supply-storage') {
         cleanPayload = normalizeSupplyStoragePayload(cleanPayload);
+    } else if (moduleKey === 'meter-prices') {
+        await getAllLookups().catch(() => null);
+        cleanPayload = enrichAdminPayloadLabels(moduleKey, cleanPayload);
     }
 
     const endpoint = def.update.path.replace('{id}', encodeURIComponent(id || ''));
@@ -1744,6 +2109,11 @@ async function deleteModuleItem(moduleKey, id) {
 
     const removedLocal = list.find(r => String(r.id) === String(id));
     store.modules[moduleKey] = list.filter(r => String(r.id) !== String(id));
+    if (!store.meta) store.meta = {};
+    if (!store.meta[moduleKey]) store.meta[moduleKey] = {};
+    const prevDel = Array.isArray(store.meta[moduleKey].deletedIds) ? store.meta[moduleKey].deletedIds : [];
+    if (!prevDel.includes(String(id))) prevDel.push(String(id));
+    store.meta[moduleKey].deletedIds = prevDel.slice(-200);
     writeStore(store);
     if (moduleKey === 'supply-storage' && removedLocal) syncSupplyItemToPortfolioStore(removedLocal, 'delete');
     return { success: true, mode: 'local_pending_sync', message: 'تم الحذف من السجل المحلي في تطبيقك' };
@@ -1824,21 +2194,51 @@ async function syncPendingToMeedco(opts = {}) {
 
 let _lookupsCache = null;
 let _lookupsAt = 0;
+let _lookupsInFlight = null;
 async function getAllLookups(force = false) {
-    if (!force && _lookupsCache && (Date.now() - _lookupsAt < 180000)) {
+    if (!force && _lookupsCache && (Date.now() - _lookupsAt < 900000)) {
         return _lookupsCache;
     }
-    const [sectorsR, mcR, fiR, techRolesR, abuseR, pdR, pubList, subList, rcR] = await Promise.all([
+    if (_lookupsInFlight) return _lookupsInFlight;
+    _lookupsInFlight = (async () => {
+    await uc.ensureValidSession().catch(() => {});
+    const stNow = readStore();
+    let cachedPubList = Array.isArray(stNow.modules?.['public-admins']) && stNow.modules['public-admins'].length ? stNow.modules['public-admins'] : [];
+    let cachedSubList = Array.isArray(stNow.modules?.['sub-admins']) && stNow.modules['sub-admins'].length ? stNow.modules['sub-admins'] : [];
+    try {
+        const hPath = path.join(__dirname, 'meedco_hierarchy_cache.json');
+        if (fs.existsSync(hPath)) {
+            const hc = JSON.parse(fs.readFileSync(hPath, 'utf8')) || {};
+            if (!cachedPubList.length && hc.pubAdminById) cachedPubList = Object.values(hc.pubAdminById);
+            if (!cachedSubList.length && hc.subAdminById) cachedSubList = Object.values(hc.subAdminById);
+        }
+    } catch (_) {}
+
+    const [sectorsR, mcR, fiR, techRolesR, abuseR, pdR, pubList, subList, rcR, meterTypesList] = await Promise.all([
         uc.getSectorsDropdownLive().catch(() => null),
         uc.getMeterCompaniesWithCodeLive().catch(() => null),
         uc.getCustomerFormInitLive().catch(() => null),
         uc.apiMeedcoRequest('/TechniciansRolesTypes/GetAllJobSelectDropDown', 'GET').catch(() => null),
         uc.apiMeedcoRequest('/CustomizeAbuses/GetAbuseTypesDropDown', 'GET').catch(() => null),
         uc.apiMeedcoRequest('/placeDescription/GetByCustomerTypeIds', 'POST', [46, 47]).catch(() => null),
-        hydrateFromPermittedMeedco('public-admins').catch(() => []),
-        hydrateFromPermittedMeedco('sub-admins').catch(() => []),
-        (typeof uc.getUnifiedReportDropdownLive === 'function' ? uc.getUnifiedReportDropdownLive('rechargeCentersByAdmin', {}).catch(() => null) : Promise.resolve(null))
+        cachedPubList.length ? Promise.resolve(cachedPubList) : hydrateFromPermittedMeedco('public-admins').catch(() => []),
+        cachedSubList.length ? Promise.resolve(cachedSubList) : hydrateFromPermittedMeedco('sub-admins').catch(() => []),
+        (typeof uc.getUnifiedReportDropdownLive === 'function' ? Promise.race([uc.getUnifiedReportDropdownLive('rechargeCentersByAdmin', {}).catch(() => null), new Promise(r => setTimeout(() => r(null), 4000))]) : Promise.resolve(null)),
+        hydrateFromPermittedMeedco('meter-types').catch(() => [])
     ]);
+
+    const mtMap = new Map();
+    (Array.isArray(meterTypesList) ? meterTypesList : []).forEach(mt => {
+        if (mt?.id && !mtMap.has(String(mt.id))) {
+            mtMap.set(String(mt.id), { id: mt.id, name: mt.name, meterCompanyId: mt.meterCompanyId, meterCompanyName: mt.meterCompanyName });
+        }
+    });
+    const subTypeOpts = (fiR?.data?.subscribtionTypes || [
+        { id: 49, name: 'مشترك جديد' },
+        { id: 50, name: 'كودي عميل منصة' },
+        { id: 73, name: 'احلال' },
+        { id: 163, name: 'احلال كودي' }
+    ]).map(s => ({ id: s.id, name: `${String(s.name || '').trim()} (${s.id})` }));
 
     const collectorSet = new Map();
     const addColName = (raw) => {
@@ -1877,7 +2277,8 @@ async function getAllLookups(force = false) {
         regions: [],
         commercialSectors: fiR?.data?.commercialSectors || [],
         meterCompanies: mcR?.companies || [],
-        meterTypes: [],
+        meterTypes: Array.from(mtMap.values()),
+        subscriptionTypes: subTypeOpts,
         activities: fiR?.data?.activities || [],
         placeDescriptions: extractList(pdR),
         placeDescriptionTypes: [],
@@ -1887,6 +2288,12 @@ async function getAllLookups(force = false) {
     _lookupsCache = out;
     _lookupsAt = Date.now();
     return out;
+    })();
+    try {
+        return await _lookupsInFlight;
+    } finally {
+        _lookupsInFlight = null;
+    }
 }
 
 /**
@@ -2110,6 +2517,8 @@ module.exports = {
     syncPendingToMeedco,
     syncPortfolioIntoSupplyStorage,
     syncAllCentralTreasurySupplies,
+    queryLiveMeterInitialCharge,
+    queryLiveMeterLogs,
     getAllLookups,
     handleBulkImport,
     handleCardDetectAndInfo,

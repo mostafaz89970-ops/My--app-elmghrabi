@@ -3520,6 +3520,22 @@ function startInternalServer(port = 5002) {
                 res.end(JSON.stringify(result));
                 return;
             }
+            if (pathname === '/api/meedco-admin/meter-prices/live-query' && req.method === 'POST') {
+                const body = await getBody();
+                const adminEngine = require('./meedcoAdminEngine');
+                const result = await adminEngine.queryLiveMeterInitialCharge(body || {});
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
+            if (pathname === '/api/meedco-admin/meter-logs/by-meter' && req.method === 'GET') {
+                const adminEngine = require('./meedcoAdminEngine');
+                const q = url.searchParams.get('query') || url.searchParams.get('meterNumber') || '';
+                const result = await adminEngine.queryLiveMeterLogs(q);
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
 
             if (pathname === '/api/meedco-admin/bulk-import' && req.method === 'POST') {
                 const adminEngine = require('./meedcoAdminEngine');
