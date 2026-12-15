@@ -17106,6 +17106,7 @@ const collectCombinedChargingForTreasury = (dateFilter) => {
     };
 };
 let treasuryLiveSyncInFlight = false;
+let lastAutoTreasurySyncAt = 0;
 const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) => {
     var _a, _b;
     if (treasuryLiveSyncInFlight)
@@ -17113,6 +17114,12 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
     const targetYmd = (dateFilter && dateFilter !== 'all') ? normalizeDateStr(dateFilter) : normalizeDateStr(new Date().toISOString().slice(0, 10));
     if (!targetYmd)
         return;
+    const nowMs = Date.now();
+    if (!forceLive && (nowMs - lastAutoTreasurySyncAt) < 45000) {
+        return;
+    }
+    if (!forceLive)
+        lastAutoTreasurySyncAt = nowMs;
     treasuryLiveSyncInFlight = true;
     const syncBtn = document.getElementById('treasury-sync-charging-btn');
     const origText = syncBtn ? syncBtn.innerHTML : '';
@@ -17124,13 +17131,13 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
         const endpoint = forceLive
             ? `http://127.0.0.1:5002/api/reports/comprehensive-daily?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`
             : `http://127.0.0.1:5002/api/reports/comprehensive-cache?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`;
-        let res = await fetch(endpoint).then(r => r.json()).catch(() => null);
-        if (!forceLive && (!res || !res.success || !((_a = res.data) === null || _a === void 0 ? void 0 : _a.users))) {
-            res = await fetch(`http://127.0.0.1:5002/api/reports/comprehensive-daily?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`).then(r => r.json()).catch(() => null);
-        }
-        if (res && res.success && Array.isArray((_b = res.data) === null || _b === void 0 ? void 0 : _b.users)) {
+        const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+            ? AbortSignal.timeout(forceLive ? 45000 : 3500)
+            : undefined;
+        const res = await fetch(endpoint, signal ? { signal } : undefined).then(r => r.json()).catch(() => null);
+        if (res && res.success && Array.isArray((_a = res.data) === null || _a === void 0 ? void 0 : _a.users)) {
             const liveMap = getLiveChargingMapSafe();
-            liveMap[targetYmd] = res.data.users.map((u) => {
+            const nextUsers = res.data.users.map((u) => {
                 var _a, _b, _c, _d, _e, _f;
                 return ({
                     userName: u.userName,
@@ -17144,14 +17151,27 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
                     cashSupplied: Number(u.cashSupplied || 0)
                 });
             });
-            await saveState();
-            renderTreasuryDashboard();
-            renderTreasuryUserSettlements();
-            renderTreasuryTransactionsLog();
-            renderChargingTreasuryLinkBar();
+            const prevJson = JSON.stringify(liveMap[targetYmd] || []);
+            const nextJson = JSON.stringify(nextUsers);
+            const changed = prevJson !== nextJson;
+            if (changed) {
+                liveMap[targetYmd] = nextUsers;
+                await saveState();
+            }
+            if (changed || forceLive) {
+                const activeId = ((_b = document.querySelector('.content-section.active')) === null || _b === void 0 ? void 0 : _b.id) || '';
+                if (!activeId || activeId === 'treasury-dashboard')
+                    renderTreasuryDashboard();
+                if (!activeId || activeId === 'treasury-user-settlements')
+                    renderTreasuryUserSettlements();
+                if (!activeId || activeId === 'treasury-transactions-log')
+                    renderTreasuryTransactionsLog();
+                if (activeId === 'charging-card' || activeId === 'new-card-with-charge')
+                    renderChargingTreasuryLinkBar();
+            }
             if (forceLive) {
-                const tot = liveMap[targetYmd].reduce((s, u) => s + Number(u.totalSystemsAmount || 0), 0);
-                showToast(`تمت مزامنة مبيعات الشحن لتاريخ ${targetYmd}: إجمالي ${tot.toLocaleString()} ج.م عبر ${liveMap[targetYmd].length} محصل.`, 'success');
+                const tot = nextUsers.reduce((s, u) => s + Number(u.totalSystemsAmount || 0), 0);
+                showToast(`تمت مزامنة مبيعات الشحن لتاريخ ${targetYmd}: إجمالي ${tot.toLocaleString()} ج.م عبر ${nextUsers.length} محصل.`, 'success');
             }
         }
         else if (forceLive) {
@@ -18041,8 +18061,13 @@ const renderTreasuryTransactionsLog = () => {
     // 5. Charging & Card operations (local + live synced MEEDCO/Maasara/Iskra)
     const chgForLog = collectCombinedChargingForTreasury('all');
     chgForLog.items.forEach((ci) => list.push(ci));
-    // Sort descending by date
-    list.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+    // Sort descending by date safely without NaN timestamps
+    list.sort((a, b) => {
+        const dCmp = String(b.date || '').localeCompare(String(a.date || ''));
+        if (dCmp !== 0)
+            return dCmp;
+        return String(b.time || '').localeCompare(String(a.time || ''));
+    });
     // Apply filters
     const filtered = list.filter(item => {
         if (typeVal !== 'all' && item.type !== typeVal)
@@ -18052,9 +18077,9 @@ const renderTreasuryTransactionsLog = () => {
         if (toDate && item.date && item.date > toDate)
             return false;
         if (searchVal) {
-            const matchParty = (item.party || '').toLowerCase().includes(searchVal);
-            const matchCollector = (item.collector || '').toLowerCase().includes(searchVal);
-            const matchReceipt = (item.receiptNumber || '').toLowerCase().includes(searchVal);
+            const matchParty = String(item.party || '').toLowerCase().includes(searchVal);
+            const matchCollector = String(item.collector || '').toLowerCase().includes(searchVal);
+            const matchReceipt = String(item.receiptNumber || '').toLowerCase().includes(searchVal);
             if (!matchParty && !matchCollector && !matchReceipt)
                 return false;
         }
@@ -18067,27 +18092,32 @@ const renderTreasuryTransactionsLog = () => {
     const tbody = document.querySelector('#treasury-transactions-table tbody');
     if (!tbody)
         return;
-    tbody.innerHTML = '';
     if (filtered.length === 0) {
         tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#94a3b8; padding:20px;">لا توجد حركات مطابقة لمعايير البحث.</td></tr>';
         return;
     }
-    filtered.forEach(item => {
-        const tr = document.createElement('tr');
+    const escHtml = (v) => String(v !== null && v !== void 0 ? v : '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const MAX_LOG_ROWS = 300;
+    const visibleRows = filtered.slice(0, MAX_LOG_ROWS);
+    tbody.innerHTML = visibleRows.map((item, idx) => {
         let typeColor = '#3b82f6';
         if (item.type === 'charging')
             typeColor = '#0284c7';
-        if (item.type === 'charge_cancel')
+        else if (item.type === 'charge_cancel')
             typeColor = '#dc2626';
-        if (item.type === 'debt_payment')
+        else if (item.type === 'debt_payment')
             typeColor = '#0891b2';
-        if (item.type === 'central_supply')
+        else if (item.type === 'central_supply')
             typeColor = '#0f766e';
-        if (item.type === 'judicial')
+        else if (item.type === 'judicial')
             typeColor = '#8b5cf6';
-        if (item.type === 'settlement')
+        else if (item.type === 'settlement')
             typeColor = '#10b981';
-        if (item.type === 'manual_deposit')
+        else if (item.type === 'manual_deposit')
             typeColor = '#059669';
         let statusBadgeHtml = '';
         if (item.type === 'settlement') {
@@ -18107,33 +18137,38 @@ const renderTreasuryTransactionsLog = () => {
                 ? '<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-weight:700; padding:4px 8px; border-radius:6px;">تم التوريد والتصفية بالخزينة ✔️</span>'
                 : '<span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; font-weight:700; padding:4px 8px; border-radius:6px;">معلقة طرف المحصل (قيد التوريد) ⏳</span>';
         }
-        tr.innerHTML = `
-
-                <td><b>${item.receiptNumber}</b></td>
-
-                <td>${item.date} ${item.time ? `<small style="color:#64748b;">(${item.time})</small>` : ''}</td>
-
-                <td><span class="badge" style="background:${typeColor}15; color:${typeColor}; border:1px solid ${typeColor}40; font-weight:700; padding:4px 8px; border-radius:6px;">${item.typeName}</span></td>
-
-                <td>${item.collector}</td>
-
-                <td>${item.party}</td>
-
-                <td style="font-weight:bold; color:#0f172a; font-family:monospace;">${Number(item.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} ج.م</td>
-
+        const amtNum = Number(item.amount);
+        const amtTxt = Number.isFinite(amtNum) ? amtNum.toLocaleString('en-US', { minimumFractionDigits: 2 }) : '0.00';
+        return `<tr>
+                <td><b>${escHtml(item.receiptNumber || '-')}</b></td>
+                <td>${escHtml(item.date || '')} ${item.time ? `<small style="color:#64748b;">(${escHtml(item.time)})</small>` : ''}</td>
+                <td><span class="badge" style="background:${typeColor}15; color:${typeColor}; border:1px solid ${typeColor}40; font-weight:700; padding:4px 8px; border-radius:6px;">${escHtml(item.typeName || '')}</span></td>
+                <td>${escHtml(item.collector || '-')}</td>
+                <td>${escHtml(item.party || '-')}</td>
+                <td style="font-weight:bold; color:#0f172a; font-family:monospace;">${amtTxt} ج.م</td>
                 <td>${statusBadgeHtml}</td>
-
-                <td style="font-size:0.85rem; color:#64748b;">${item.notes || '-'}</td>
-
+                <td style="font-size:0.85rem; color:#64748b;">${escHtml(item.notes || '-')}</td>
                 <td>
-
-                    <button class="btn btn-sm secondary" onclick="window.printSingleTreasuryReceipt('${item.receiptNumber}', '${item.typeName}', ${item.amount}, '${item.collector}', '${item.party}', '${item.date}', '${item.notes || ''}', ${Boolean(item.isSettled || item.type === 'settlement' || item.type === 'manual_deposit')})" title="طباعة إيصال">إيصال 🖨️</button>
-
+                    <button type="button" class="btn btn-sm secondary btn-print-treasury-log-row" data-log-idx="${idx}" title="طباعة إيصال">إيصال 🖨️</button>
                 </td>
-
-            `;
-        tbody.appendChild(tr);
-    });
+            </tr>`;
+    }).join('') + (filtered.length > MAX_LOG_ROWS ? `<tr><td colspan="9" style="text-align:center;color:#475569;background:#f8fafc;padding:10px;font-weight:700;">يتم عرض أحدث ${MAX_LOG_ROWS} حركة من أصل ${filtered.length} حركة — استخدم فلاتر التاريخ أو البحث لتصفية سجلات أقدم.</td></tr>` : '');
+    tbody.__visibleTreasuryRows = visibleRows;
+    if (!tbody.__treasuryPrintBound) {
+        tbody.__treasuryPrintBound = true;
+        tbody.addEventListener('click', (ev) => {
+            var _a;
+            const btn = (_a = ev.target) === null || _a === void 0 ? void 0 : _a.closest('.btn-print-treasury-log-row');
+            if (!btn)
+                return;
+            const idx = Number(btn.getAttribute('data-log-idx') || -1);
+            const rows = tbody.__visibleTreasuryRows || [];
+            const item = rows[idx];
+            if (!item)
+                return;
+            window.printSingleTreasuryReceipt(item.receiptNumber, item.typeName, Number(item.amount) || 0, item.collector, item.party, item.date, item.notes || '', Boolean(item.isSettled || item.type === 'settlement' || item.type === 'manual_deposit'));
+        });
+    }
 };
 // --- Modal and Action Handlers ---
 let activeSettlementDateOverride = null;
@@ -53927,8 +53962,11 @@ const setupEventListeners = () => {
     (_u = document.getElementById('settlement-search-user')) === null || _u === void 0 ? void 0 : _u.addEventListener('input', () => {
         renderTreasuryUserSettlements();
     });
+    let treasuryLogSearchTimer = null;
     (_v = document.getElementById('treasury-log-search')) === null || _v === void 0 ? void 0 : _v.addEventListener('input', () => {
-        renderTreasuryTransactionsLog();
+        if (treasuryLogSearchTimer)
+            clearTimeout(treasuryLogSearchTimer);
+        treasuryLogSearchTimer = setTimeout(() => renderTreasuryTransactionsLog(), 120);
     });
     (_w = document.getElementById('treasury-log-type-filter')) === null || _w === void 0 ? void 0 : _w.addEventListener('change', () => {
         renderTreasuryTransactionsLog();
@@ -59706,9 +59744,18 @@ class CloudSyncManager {
             }
             if (targetId === 'treasury-dashboard' || targetId === 'treasury-management') {
                 renderTreasuryDashboard();
+                return;
+            }
+            if (targetId === 'treasury-user-settlements') {
                 renderTreasuryUserSettlements();
+                return;
+            }
+            if (targetId === 'treasury-transactions-log') {
                 renderTreasuryTransactionsLog();
-                void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
+                return;
+            }
+            if (targetId === 'charging-card' || targetId === 'new-card-with-charge') {
+                renderChargingTreasuryLinkBar();
                 return;
             }
             if (targetId === 'permissions') {

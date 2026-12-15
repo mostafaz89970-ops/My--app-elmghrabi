@@ -4003,6 +4003,8 @@
                     <select id="treasury-log-type-filter" class="form-control" style="padding: 6px 12px; border-radius: 6px; border: 1px solid #cbd5e1;">
                         <option value="all">جميع أنواع العمليات</option>
                         <option value="charging">عمليات ومبيعات الشحن</option>
+                        <option value="charge_cancel">شحنات ملغاة / مستردة</option>
+                        <option value="debt_payment">سداد مديونيات نقدي</option>
                         <option value="zinat">تحصيلات الزينات</option>
                         <option value="judicial">تحصيلات الضبطية القضائية</option>
                         <option value="settlement">تصفيات وتوريدات العهد</option>
@@ -12470,7 +12472,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261215_treasury_charge_link"></script>
+  <script defer src="./dist/index.js?v=20261215_treasury_log_fix"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {
