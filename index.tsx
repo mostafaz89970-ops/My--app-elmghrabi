@@ -10512,43 +10512,26 @@ const renderMeterManagementSection = (filter?: string) => {
             ? 'لم يتم تعيين أي مجلس قروي لهذا الحساب. يرجى مراجعة مدير النظام لتعيين المجلس القروي أو منح صلاحية الاطلاع على جميع المجالس.'
             : 'لا توجد بيانات عدادات مطابقة لصلاحيتك الحالية.';
         tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 20px; color: #64748b;">${noCouncilMsg}</td></tr>`;
+    } else {
+        const canView = hasButtonPermission('view_button');
+        const canEdit = hasButtonPermission('edit_button');
+        tableBody.innerHTML = metersToRender.map(meter => `
+            <tr>
+                <td>${meter.subscriberName || ''}</td>
+                <td>${meter.subscriptionCode || ''}</td>
+                <td>${meter.meterChassisNumber || ''}</td>
+                <td><span class="status-badge">${meter.subscriberType || 'غير محدد'}</span></td>
+                <td>${meter.meterType || ''}</td>
+                <td>${meter.address || ''}</td>
+                <td>${resolveMeterCouncil(meter) || '—'}</td>
+                <td>${meter.locationDescription || ''}</td>
+                <td class="actions-cell">
+                    ${canView ? `<button class="btn btn-view-details" data-id="${meter.id}">عرض</button>` : ''}
+                    ${canEdit ? `<button class="btn btn-edit-details" data-id="${meter.id}">تعديل</button>` : ''}
+                </td>
+            </tr>
+        `).join('');
     }
-
-    metersToRender.forEach(meter => {
-
-        const row = document.createElement('tr');
-
-        row.innerHTML = `
-
-            <td>${meter.subscriberName || ''}</td>
-
-            <td>${meter.subscriptionCode || ''}</td>
-
-            <td>${meter.meterChassisNumber || ''}</td>
-
-            <td><span class="status-badge">${meter.subscriberType || 'غير محدد'}</span></td>
-
-            <td>${meter.meterType || ''}</td>
-
-            <td>${meter.address || ''}</td>
-
-            <td>${resolveMeterCouncil(meter) || '—'}</td>
-
-            <td>${meter.locationDescription || ''}</td>
-
-            <td class="actions-cell">
-
-                ${hasButtonPermission('view_button') ? `<button class="btn btn-view-details" data-id="${meter.id}">عرض</button>` : ''}
-
-                ${hasButtonPermission('edit_button') ? `<button class="btn btn-edit-details" data-id="${meter.id}">تعديل</button>` : ''}
-
-            </td>
-
-        `;
-
-        tableBody.appendChild(row);
-
-    });
 
 
 
@@ -55083,7 +55066,9 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-    const renderFeesStampsSection = async () => {
+    let feesStampsLastSyncAt = 0;
+
+    const renderFeesStampsSection = async (forceSync = false) => {
 
         initDebtsDefaultsIfNeeded();
 
@@ -55097,11 +55082,21 @@ const openDebtPayoffModal = (debtId: string) => {
 
         renderFeesStampsTable();
 
+        if (!forceSync && Date.now() - feesStampsLastSyncAt < 90000) return;
+
         try {
-            const resp = await fetch('http://127.0.0.1:5002/api/fees').then(r => r.json()).catch(() => null);
-            if (resp && resp.success && Array.isArray(resp.data) && resp.data.length > 0) {
-                state.fees = resp.data;
-                renderFeesStampsTable();
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+            const resp = await fetch('http://127.0.0.1:5002/api/fees', ctrl ? { signal: ctrl.signal } : undefined)
+                .then(r => r.json())
+                .catch(() => null)
+                .finally(() => { if (timer) clearTimeout(timer); });
+            if (resp && resp.success && Array.isArray(resp.data)) {
+                feesStampsLastSyncAt = Date.now();
+                if (resp.data.length > 0) {
+                    state.fees = resp.data;
+                    renderFeesStampsTable();
+                }
             }
         } catch (_) {}
 
@@ -55691,7 +55686,9 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-    const renderCleaningFeeExceptionsSection = async () => {
+    let cleaningExceptionsLastSyncAt = 0;
+
+    const renderCleaningFeeExceptionsSection = async (forceSync = false) => {
 
         initDebtsDefaultsIfNeeded();
 
@@ -55705,11 +55702,21 @@ const openDebtPayoffModal = (debtId: string) => {
 
         renderCleaningExceptionsTable();
 
+        if (!forceSync && Date.now() - cleaningExceptionsLastSyncAt < 90000) return;
+
         try {
-            const resp = await fetch('http://127.0.0.1:5002/api/cleaning-exceptions').then(r => r.json()).catch(() => null);
-            if (resp && resp.success && Array.isArray(resp.data) && resp.data.length > 0) {
-                state.cleaningFeeExceptions = resp.data;
-                renderCleaningExceptionsTable();
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+            const resp = await fetch('http://127.0.0.1:5002/api/cleaning-exceptions', ctrl ? { signal: ctrl.signal } : undefined)
+                .then(r => r.json())
+                .catch(() => null)
+                .finally(() => { if (timer) clearTimeout(timer); });
+            if (resp && resp.success && Array.isArray(resp.data)) {
+                cleaningExceptionsLastSyncAt = Date.now();
+                if (resp.data.length > 0) {
+                    state.cleaningFeeExceptions = resp.data;
+                    renderCleaningExceptionsTable();
+                }
             }
         } catch (_) {}
 
@@ -56074,7 +56081,9 @@ const openDebtPayoffModal = (debtId: string) => {
         });
     };
 
-    const renderPeakDebtSettingsSection = async () => {
+    let peakDebtLastSyncAt = 0;
+
+    const renderPeakDebtSettingsSection = async (forceSync = false) => {
 
         initDebtsDefaultsIfNeeded();
 
@@ -56116,13 +56125,22 @@ const openDebtPayoffModal = (debtId: string) => {
 
         if (autoCb) autoCb.checked = settings.autoDeductDuringCharge !== false;
 
+        if (!forceSync && Date.now() - peakDebtLastSyncAt < 90000) return;
+
         try {
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+            const reqOpts = ctrl ? { signal: ctrl.signal } : undefined;
             const [res, lkp] = await Promise.all([
-                fetch('http://127.0.0.1:5002/api/peak-debt-settings').then(r => r.json()).catch(() => null),
-                fetch('http://127.0.0.1:5002/api/meedco-admin/lookups').then(r => r.json()).catch(() => null)
-            ]);
+                fetch('http://127.0.0.1:5002/api/peak-debt-settings', reqOpts).then(r => r.json()).catch(() => null),
+                currentMahLookups && Object.keys(currentMahLookups).length > 0
+                    ? Promise.resolve({ success: true, data: currentMahLookups })
+                    : fetch('http://127.0.0.1:5002/api/meedco-admin/lookups', reqOpts).then(r => r.json()).catch(() => null)
+            ]).finally(() => { if (timer) clearTimeout(timer); });
+            if (res || lkp) peakDebtLastSyncAt = Date.now();
             const actSel = document.getElementById('peak-rule-activity') as HTMLSelectElement | null;
             if (actSel && lkp?.data?.activities?.length) {
+                if (!currentMahLookups || !Object.keys(currentMahLookups).length) currentMahLookups = lkp.data;
                 actSel.innerHTML = '<option value="">اختر النشاط...</option>' + lkp.data.activities.map((a: any) => `<option value="${a.id}">${a.name}</option>`).join('');
             }
             const badge = document.getElementById('peak-debt-mode-badge');
@@ -75496,7 +75514,7 @@ const setupOrgHierarchyEvents = () => {
             }).then(res => res.json()).catch(() => null);
             await saveState();
             showToast(r?.message || `تم ربط ومزامنة ${portfolios.length} حافظة توريد مع الخزينة المركزية والسحابة`, r?.success ? 'success' : 'info');
-            await renderMeedcoAdminHubSection('supply-storage');
+            await renderMeedcoAdminHubSection('supply-storage', true);
         });
         document.getElementById('mah-goto-portfolios-btn')?.addEventListener('click', () => {
             (document.querySelector('.sidebar-nav .nav-link[data-target="supply-portfolio-new"]') as HTMLElement | null)?.click();
@@ -75698,7 +75716,7 @@ const setupOrgHierarchyEvents = () => {
                     else (state as any).meterPrices.unshift(r.data);
                     await saveState();
                     showToast('تم حفظ تسعير العداد والشحنة المبدئية بنجاح', 'success');
-                    await renderMeedcoAdminHubSection('meter-prices');
+                    await renderMeedcoAdminHubSection('meter-prices', true);
                 }
             } else if (saveToList) {
                 const actName = (acts.find(a => String(a.id) === String(activityId))?.name) || activityId;
@@ -75719,7 +75737,7 @@ const setupOrgHierarchyEvents = () => {
                 (state as any).meterPrices.unshift(localRow);
                 await saveState();
                 showToast('تم الحفظ في السجل السحابي المحلي بنجاح', 'success');
-                await renderMeedcoAdminHubSection('meter-prices');
+                await renderMeedcoAdminHubSection('meter-prices', true);
             } else if (box) {
                 box.style.color = '#b45309';
                 box.textContent = 'خادم المنظومة المحلي (127.0.0.1:5002) غير متصل حالياً — يمكنك الحفظ مباشرة في السجل السحابي أو الإضافة من الزر أعلاه.';
@@ -75756,7 +75774,7 @@ const setupOrgHierarchyEvents = () => {
                 (state as any).meterLogs = Array.from(byId.values()).slice(0, 500);
                 await saveState();
                 showToast(r.message || `تم جلب ${r.data.length} حركة للعداد`, 'success');
-                await renderMeedcoAdminHubSection('meter-logs');
+                await renderMeedcoAdminHubSection('meter-logs', true);
                 const searchInp = document.getElementById('mah-search-input') as HTMLInputElement | null;
                 if (searchInp) { searchInp.value = q; renderMahTable(); }
             } else {
@@ -75777,19 +75795,51 @@ const setupOrgHierarchyEvents = () => {
     let currentMahLookups: any = {};
     let currentMahEditingItem: any = null;
     let mahCatalogCache: { modules: any[]; bulkTargets: any[] } | null = null;
+    let mahLookupsAt = 0;
+    const mahModuleDataCache = new Map<string, { payload: any; cachedAt: number }>();
+    const MAH_UI_FRESH_TTL_MS = 90 * 1000;
+    const MAH_UI_STALE_TTL_MS = 10 * 60 * 1000;
+    let mahFetchSeq = 0;
+    let mahActiveAbort: AbortController | null = null;
+    let mahSearchDebounceTimer: any = null;
+
+    const mahFetchJson = async (url: string, opts: RequestInit = {}, timeoutMs = 4500, externalSignal?: AbortSignal) => {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const onExtAbort = () => ctrl?.abort();
+        if (externalSignal && ctrl) {
+            if (externalSignal.aborted) ctrl.abort();
+            else externalSignal.addEventListener('abort', onExtAbort, { once: true });
+        }
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        try {
+            const r = await fetch(url, ctrl ? { ...opts, signal: ctrl.signal } : opts);
+            return await r.json();
+        } catch (_) {
+            return null;
+        } finally {
+            if (timer) clearTimeout(timer);
+            if (externalSignal) externalSignal.removeEventListener('abort', onExtAbort);
+        }
+    };
 
     const ensureMahCatalog = async () => {
         if (mahCatalogCache) return mahCatalogCache;
-        const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/catalog').then(res => res.json()).catch(() => null);
+        const r = await mahFetchJson('http://127.0.0.1:5002/api/meedco-admin/catalog', {}, 4000);
         if (r && r.success) {
             mahCatalogCache = { modules: r.modules || [], bulkTargets: r.bulkTargets || [] };
         }
         return mahCatalogCache || { modules: [], bulkTargets: [] };
     };
 
-    const ensureMahLookups = async () => {
-        const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/lookups').then(res => res.json()).catch(() => null);
-        if (r && r.success && r.data) currentMahLookups = r.data;
+    const ensureMahLookups = async (force = false) => {
+        if (!force && currentMahLookups && Object.keys(currentMahLookups).length > 0 && (Date.now() - mahLookupsAt < MAH_UI_STALE_TTL_MS)) {
+            return currentMahLookups;
+        }
+        const r = await mahFetchJson('http://127.0.0.1:5002/api/meedco-admin/lookups', {}, 4500);
+        if (r && r.success && r.data) {
+            currentMahLookups = r.data;
+            mahLookupsAt = Date.now();
+        }
         return currentMahLookups;
     };
 
@@ -75885,7 +75935,7 @@ const setupOrgHierarchyEvents = () => {
                 }
                 const localHandled = currentMahModule === 'supply-storage' || currentMahModule === 'meter-prices' || currentMahModule === 'meter-check-status';
                 showToast(res?.message || (localHandled ? 'تم الحذف وتحديث السجل بنجاح' : 'تم الحذف'), (res?.success || localHandled) ? 'success' : 'error');
-                await renderMeedcoAdminHubSection(currentMahModule);
+                await renderMeedcoAdminHubSection(currentMahModule, true);
             });
         });
 
@@ -75910,7 +75960,7 @@ const setupOrgHierarchyEvents = () => {
                     }
                 }
                 showToast(res?.message || 'تم تحديث الحالة بنجاح', 'success');
-                await renderMeedcoAdminHubSection(currentMahModule);
+                await renderMeedcoAdminHubSection(currentMahModule, true);
             });
         });
     };
@@ -76094,8 +76144,14 @@ const setupOrgHierarchyEvents = () => {
     };
 
     const initMahListeners = () => {
-        document.getElementById('mah-search-input')?.addEventListener('input', () => renderMahTable());
-        document.getElementById('mah-refresh-btn')?.addEventListener('click', () => renderMeedcoAdminHubSection(currentMahModule));
+        document.getElementById('mah-search-input')?.addEventListener('input', () => {
+            if (mahSearchDebounceTimer) clearTimeout(mahSearchDebounceTimer);
+            mahSearchDebounceTimer = setTimeout(() => renderMahTable(), 75);
+        });
+        document.getElementById('mah-refresh-btn')?.addEventListener('click', () => {
+            mahModuleDataCache.delete(currentMahModule);
+            renderMeedcoAdminHubSection(currentMahModule, true);
+        });
         document.getElementById('mah-add-btn')?.addEventListener('click', () => {
             if (!hasButtonPermission('mah_add_btn')) { showToast('ليس لديك صلاحية الإضافة', 'error'); return; }
             openMahModal(null);
@@ -76120,7 +76176,7 @@ const setupOrgHierarchyEvents = () => {
             const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/sync-pending', { method: 'POST' }).then(res => res.json()).catch(() => null);
             if (currentMahModule === 'supply-storage') await saveState();
             showToast(r?.message || 'اكتملت المزامنة السحابية والمحلية', r?.synced > 0 ? 'success' : 'info');
-            await renderMeedcoAdminHubSection(currentMahModule);
+            await renderMeedcoAdminHubSection(currentMahModule, true);
         });
         document.getElementById('mah-modal-form')?.addEventListener('submit', async (ev) => {
             ev.preventDefault();
@@ -76190,16 +76246,163 @@ const setupOrgHierarchyEvents = () => {
                 showToast(r?.message || 'تم الحفظ', r?.success ? 'success' : 'error');
             }
             const m = document.getElementById('mah-modal'); if (m) m.style.display = 'none';
-            await renderMeedcoAdminHubSection(currentMahModule);
+            await renderMeedcoAdminHubSection(currentMahModule, true);
         });
     };
 
-    async function renderMeedcoAdminHubSection(moduleKey?: string) {
+    const renderMahModuleView = async (
+        modKey: string,
+        rawRes: any,
+        serverOnline: boolean,
+        opts: { isRefreshingBg?: boolean; seq?: number } = {}
+    ) => {
+        if (opts.seq && opts.seq !== mahFetchSeq) return;
+        const titleEl = document.getElementById('mah-title');
+        const badgeEl = document.getElementById('mah-status-badge');
+        const customPanel = document.getElementById('mah-custom-panel');
+        const tableWrap = document.getElementById('mah-table-wrap');
+        const searchBar = document.getElementById('mah-search-bar');
+        const addBtn = document.getElementById('mah-add-btn');
+
+        let res = rawRes;
+        const bgSuffix = opts.isRefreshingBg ? ' (جاري التحديث بالخلفية...)' : '';
+
+        if (modKey === 'supply-storage') {
+            if (!serverOnline) {
+                res = {
+                    success: true,
+                    mode: 'cloud_sync_local',
+                    ...SUPPLY_STORAGE_FALLBACK_SCHEMA,
+                    data: []
+                };
+            }
+            const combined = getCombinedCentralTreasurySupplies(res.data || []);
+            res = { ...res, data: combined };
+            currentMahPayload = res;
+            if (titleEl) titleEl.textContent = res.title || SUPPLY_STORAGE_FALLBACK_SCHEMA.title;
+            if (addBtn) addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
+            if (badgeEl) {
+                if (res.mode === 'live') {
+                    badgeEl.textContent = '🟢 متصل بالمنظومة المركزية + الخزينة والحافظات' + bgSuffix; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
+                } else if (serverOnline) {
+                    badgeEl.textContent = '🟢 مرتبط محلياً وسحابياً (الخزينة + الحافظات + المنظومة)' + bgSuffix; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
+                } else {
+                    badgeEl.textContent = '🟢 السجل السحابي المتصل (الخزينة + الحافظات)' + bgSuffix; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
+                }
+            }
+            if (customPanel) renderCentralTreasuryIntegrationPanel(customPanel, combined, serverOnline);
+            renderMahTable();
+            return;
+        }
+
+        if (modKey === 'meter-prices') {
+            void ensureMahLookups();
+            if (!serverOnline) {
+                res = { success: true, mode: 'cloud_sync_local', ...METER_PRICES_FALLBACK_SCHEMA, data: [] };
+            } else if (Array.isArray(res.data) && res.data.length > 0) {
+                (state as any).meterPrices = res.data;
+            }
+            const combined = getCombinedMeterPrices(res.data || []);
+            res = { ...res, data: combined };
+            currentMahPayload = res;
+            if (titleEl) titleEl.textContent = res.title || METER_PRICES_FALLBACK_SCHEMA.title;
+            if (addBtn) addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
+            if (badgeEl) {
+                badgeEl.textContent = (serverOnline
+                    ? '🟢 متصل حياً بأسعار وشحنات المنظومة المبدئية (بيانات حية ✓)'
+                    : '🟡 وضع القراءة السحابي للبيانات الحية المحفوظة (شغّل الخادم المحلي للتحديث المباشر)') + bgSuffix;
+                badgeEl.style.background = serverOnline ? '#dcfce7' : '#fef3c7';
+                badgeEl.style.color = serverOnline ? '#166534' : '#92400e';
+            }
+            if (customPanel) renderMeterPricesCustomPanel(customPanel, serverOnline);
+            renderMahTable();
+            return;
+        }
+
+        if (modKey === 'meter-check-status') {
+            if (!serverOnline) {
+                res = { success: true, mode: 'cloud_sync_local', ...METER_CHECK_STATUS_FALLBACK_SCHEMA, data: [] };
+            } else if (Array.isArray(res.data) && res.data.length > 0) {
+                (state as any).meterCheckStatuses = res.data;
+            }
+            const combined = getCombinedMeterCheckStatuses(res.data || []);
+            res = { ...res, data: combined, hasToggle: true };
+            currentMahPayload = res;
+            if (titleEl) titleEl.textContent = res.title || METER_CHECK_STATUS_FALLBACK_SCHEMA.title;
+            if (addBtn) addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
+            if (badgeEl) {
+                badgeEl.textContent = (serverOnline
+                    ? '🟢 حالات المرور الحية من المنظومة المركزية (مباشر ✓)'
+                    : '🟡 بيانات حالات المرور الحية المحفوظة (شغّل الخادم المحلي للتحديث المباشر)') + bgSuffix;
+                badgeEl.style.background = serverOnline ? '#dcfce7' : '#fef3c7';
+                badgeEl.style.color = serverOnline ? '#166534' : '#92400e';
+            }
+            renderMahTable();
+            return;
+        }
+
+        if (modKey === 'meter-logs') {
+            if (!serverOnline) {
+                res = { success: true, mode: 'cloud_sync_local', ...METER_LOGS_FALLBACK_SCHEMA, data: [] };
+            } else if (Array.isArray(res.data) && res.data.length > 0) {
+                (state as any).meterLogs = res.data;
+            }
+            const combined = getCombinedMeterLogs(res.data || []);
+            res = { ...res, readOnly: true, data: combined };
+            currentMahPayload = res;
+            if (titleEl) titleEl.textContent = res.title || METER_LOGS_FALLBACK_SCHEMA.title;
+            if (addBtn) addBtn.style.display = 'none';
+            if (badgeEl) {
+                badgeEl.textContent = (serverOnline
+                    ? '🟢 سجلات وحركات العدادات الحية من المنظومة الأساسية (مباشر ✓)'
+                    : '🟡 سجلات العدادات الحية المحفوظة (شغّل الخادم المحلي لجلب الجديد)') + bgSuffix;
+                badgeEl.style.background = serverOnline ? '#dcfce7' : '#fef3c7';
+                badgeEl.style.color = serverOnline ? '#166534' : '#92400e';
+            }
+            if (customPanel) renderMeterLogsCustomPanel(customPanel, serverOnline);
+            renderMahTable();
+            return;
+        }
+
+        if (!res || !res.success) {
+            if (badgeEl) { badgeEl.textContent = '❌ تعذر جلب البيانات'; badgeEl.style.background = '#fee2e2'; badgeEl.style.color = '#991b1b'; }
+            return;
+        }
+        currentMahPayload = res;
+        if (titleEl) titleEl.textContent = res.title || modKey;
+        if (addBtn) addBtn.style.display = (!res.readOnly && !res.singleton && hasButtonPermission('mah_add_btn')) ? '' : 'none';
+
+        if (badgeEl) {
+            if (res.mode === 'live') {
+                badgeEl.textContent = '🟢 متصل حياً بالخادم المركزي' + bgSuffix; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
+            } else if (res.mode === 'hydrated_ref' || res.mode === 'live_with_pending') {
+                badgeEl.textContent = `🟡 بيانات حية من المنظومة (${res.pendingCount || 0} بانتظار المزامنة)${bgSuffix}`; badgeEl.style.background = '#fef3c7'; badgeEl.style.color = '#92400e';
+            } else {
+                badgeEl.textContent = '🟠 وضع تطبيقك المحلي (جاهز للإضافة والمزامنة مع الأدمن)' + bgSuffix; badgeEl.style.background = '#ffedd5'; badgeEl.style.color = '#9a3412';
+            }
+        }
+
+        if (res.singleton && modKey === 'charge-settings' && customPanel) {
+            if (tableWrap) tableWrap.style.display = 'none';
+            if (searchBar) searchBar.style.display = 'none';
+            renderChargeSettingsPanel(customPanel, res.rawObject || res.data?.[0] || {});
+            return;
+        }
+
+        renderMahTable();
+    };
+
+    async function renderMeedcoAdminHubSection(moduleKey?: string, forceRefresh = false) {
         if (!mahInitialized) {
             initMahListeners();
             mahInitialized = true;
         }
         currentMahModule = moduleKey || currentMahModule || 'sectors';
+        const mySeq = ++mahFetchSeq;
+        if (mahActiveAbort) {
+            try { mahActiveAbort.abort(); } catch (_) {}
+            mahActiveAbort = null;
+        }
 
         const titleEl = document.getElementById('mah-title');
         const badgeEl = document.getElementById('mah-status-badge');
@@ -76222,7 +76425,7 @@ const setupOrgHierarchyEvents = () => {
             return;
         }
 
-        await ensureMahCatalog();
+        void ensureMahCatalog();
 
         if (currentMahModule === 'bulk-import') {
             if (titleEl) titleEl.textContent = 'استيراد البيانات الجماعي (Excel Bulk Actions)';
@@ -76237,134 +76440,33 @@ const setupOrgHierarchyEvents = () => {
         if (customPanel) { customPanel.style.display = 'none'; customPanel.innerHTML = ''; }
         if (tableWrap) tableWrap.style.display = 'block';
         if (searchBar) searchBar.style.display = 'flex';
-        if (badgeEl) { badgeEl.textContent = '⏳ جاري جلب البيانات من المنظومة...'; badgeEl.style.background = '#dbeafe'; badgeEl.style.color = '#1e40af'; }
 
-        let res = await fetch(`http://127.0.0.1:5002/api/meedco-admin/module/${encodeURIComponent(currentMahModule)}`).then(r => r.json()).catch(() => null);
+        const cached = !forceRefresh ? mahModuleDataCache.get(currentMahModule) : undefined;
+        const cacheAge = cached ? (Date.now() - cached.cachedAt) : Infinity;
+        if (cached && cacheAge < MAH_UI_STALE_TTL_MS) {
+            await renderMahModuleView(currentMahModule, cached.payload, true, {
+                isRefreshingBg: cacheAge >= MAH_UI_FRESH_TTL_MS,
+                seq: mySeq
+            });
+            if (cacheAge < MAH_UI_FRESH_TTL_MS) return;
+        } else if (badgeEl) {
+            badgeEl.textContent = '⏳ جاري جلب البيانات من المنظومة...';
+            badgeEl.style.background = '#dbeafe';
+            badgeEl.style.color = '#1e40af';
+        }
+
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        mahActiveAbort = ctrl;
+        const url = `http://127.0.0.1:5002/api/meedco-admin/module/${encodeURIComponent(currentMahModule)}${forceRefresh ? '?refresh=1' : ''}`;
+        const res = await mahFetchJson(url, {}, forceRefresh ? 8000 : 5000, ctrl?.signal);
+        if (mahActiveAbort === ctrl) mahActiveAbort = null;
+        if (mySeq !== mahFetchSeq) return;
+
         const serverOnline = Boolean(res && res.success);
-
-        if (currentMahModule === 'supply-storage') {
-            if (!serverOnline) {
-                res = {
-                    success: true,
-                    mode: 'cloud_sync_local',
-                    ...SUPPLY_STORAGE_FALLBACK_SCHEMA,
-                    data: []
-                };
-            }
-            const combined = getCombinedCentralTreasurySupplies(res.data || []);
-            res = { ...res, data: combined };
-            currentMahPayload = res;
-            if (titleEl) titleEl.textContent = res.title || SUPPLY_STORAGE_FALLBACK_SCHEMA.title;
-            if (addBtn) addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
-            if (badgeEl) {
-                if (res.mode === 'live') {
-                    badgeEl.textContent = '🟢 متصل بالمنظومة المركزية + الخزينة والحافظات'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
-                } else if (serverOnline) {
-                    badgeEl.textContent = '🟢 مرتبط محلياً وسحابياً (الخزينة + الحافظات + المنظومة)'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
-                } else {
-                    badgeEl.textContent = '🟢 السجل السحابي المتصل (الخزينة + الحافظات)'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
-                }
-            }
-            if (customPanel) renderCentralTreasuryIntegrationPanel(customPanel, combined, serverOnline);
-            renderMahTable();
-            return;
+        if (serverOnline) {
+            mahModuleDataCache.set(currentMahModule, { payload: res, cachedAt: Date.now() });
         }
-
-        if (currentMahModule === 'meter-prices') {
-            await ensureMahLookups();
-            if (!serverOnline) {
-                res = { success: true, mode: 'cloud_sync_local', ...METER_PRICES_FALLBACK_SCHEMA, data: [] };
-            } else if (Array.isArray(res.data) && res.data.length > 0) {
-                (state as any).meterPrices = res.data;
-            }
-            const combined = getCombinedMeterPrices(res.data || []);
-            res = { ...res, data: combined };
-            currentMahPayload = res;
-            if (titleEl) titleEl.textContent = res.title || METER_PRICES_FALLBACK_SCHEMA.title;
-            if (addBtn) addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
-            if (badgeEl) {
-                badgeEl.textContent = serverOnline
-                    ? '🟢 متصل حياً بأسعار وشحنات المنظومة المبدئية (بيانات حية ✓)'
-                    : '🟡 وضع القراءة السحابي للبيانات الحية المحفوظة (شغّل الخادم المحلي للتحديث المباشر)';
-                badgeEl.style.background = serverOnline ? '#dcfce7' : '#fef3c7';
-                badgeEl.style.color = serverOnline ? '#166534' : '#92400e';
-            }
-            if (customPanel) renderMeterPricesCustomPanel(customPanel, serverOnline);
-            renderMahTable();
-            return;
-        }
-
-        if (currentMahModule === 'meter-check-status') {
-            if (!serverOnline) {
-                res = { success: true, mode: 'cloud_sync_local', ...METER_CHECK_STATUS_FALLBACK_SCHEMA, data: [] };
-            } else if (Array.isArray(res.data) && res.data.length > 0) {
-                (state as any).meterCheckStatuses = res.data;
-            }
-            const combined = getCombinedMeterCheckStatuses(res.data || []);
-            res = { ...res, data: combined, hasToggle: true };
-            currentMahPayload = res;
-            if (titleEl) titleEl.textContent = res.title || METER_CHECK_STATUS_FALLBACK_SCHEMA.title;
-            if (addBtn) addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
-            if (badgeEl) {
-                badgeEl.textContent = serverOnline
-                    ? '🟢 حالات المرور الحية من المنظومة المركزية (مباشر ✓)'
-                    : '🟡 بيانات حالات المرور الحية المحفوظة (شغّل الخادم المحلي للتحديث المباشر)';
-                badgeEl.style.background = serverOnline ? '#dcfce7' : '#fef3c7';
-                badgeEl.style.color = serverOnline ? '#166534' : '#92400e';
-            }
-            renderMahTable();
-            return;
-        }
-
-        if (currentMahModule === 'meter-logs') {
-            if (!serverOnline) {
-                res = { success: true, mode: 'cloud_sync_local', ...METER_LOGS_FALLBACK_SCHEMA, data: [] };
-            } else if (Array.isArray(res.data) && res.data.length > 0) {
-                (state as any).meterLogs = res.data;
-            }
-            const combined = getCombinedMeterLogs(res.data || []);
-            res = { ...res, readOnly: true, data: combined };
-            currentMahPayload = res;
-            if (titleEl) titleEl.textContent = res.title || METER_LOGS_FALLBACK_SCHEMA.title;
-            if (addBtn) addBtn.style.display = 'none';
-            if (badgeEl) {
-                badgeEl.textContent = serverOnline
-                    ? '🟢 سجلات وحركات العدادات الحية من المنظومة الأساسية (مباشر ✓)'
-                    : '🟡 سجلات العدادات الحية المحفوظة (شغّل الخادم المحلي لجلب الجديد)';
-                badgeEl.style.background = serverOnline ? '#dcfce7' : '#fef3c7';
-                badgeEl.style.color = serverOnline ? '#166534' : '#92400e';
-            }
-            if (customPanel) renderMeterLogsCustomPanel(customPanel, serverOnline);
-            renderMahTable();
-            return;
-        }
-
-        if (!res || !res.success) {
-            if (badgeEl) { badgeEl.textContent = '❌ تعذر جلب البيانات'; badgeEl.style.background = '#fee2e2'; badgeEl.style.color = '#991b1b'; }
-            return;
-        }
-        currentMahPayload = res;
-        if (titleEl) titleEl.textContent = res.title || currentMahModule;
-        if (addBtn) addBtn.style.display = (!res.readOnly && !res.singleton && hasButtonPermission('mah_add_btn')) ? '' : 'none';
-
-        if (badgeEl) {
-            if (res.mode === 'live') {
-                badgeEl.textContent = '🟢 متصل حياً بالخادم المركزي'; badgeEl.style.background = '#dcfce7'; badgeEl.style.color = '#166534';
-            } else if (res.mode === 'hydrated_ref' || res.mode === 'live_with_pending') {
-                badgeEl.textContent = `🟡 بيانات حية من المنظومة (${res.pendingCount || 0} بانتظار المزامنة)`; badgeEl.style.background = '#fef3c7'; badgeEl.style.color = '#92400e';
-            } else {
-                badgeEl.textContent = '🟠 وضع تطبيقك المحلي (جاهز للإضافة والمزامنة مع الأدمن)'; badgeEl.style.background = '#ffedd5'; badgeEl.style.color = '#9a3412';
-            }
-        }
-
-        if (res.singleton && currentMahModule === 'charge-settings' && customPanel) {
-            if (tableWrap) tableWrap.style.display = 'none';
-            if (searchBar) searchBar.style.display = 'none';
-            renderChargeSettingsPanel(customPanel, res.rawObject || res.data?.[0] || {});
-            return;
-        }
-
-        renderMahTable();
+        await renderMahModuleView(currentMahModule, res, serverOnline, { seq: mySeq });
     }
 
     let rcpInitialized = false;
@@ -76909,7 +77011,8 @@ const setupOrgHierarchyEvents = () => {
 
         const pageIcon = getSectionIcon(targetId);
 
-        showAppLoading('جاري التحميل..');
+        void pageLabel;
+        void pageIcon;
 
 
 
@@ -76987,16 +77090,26 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        // Show active section
-        document.querySelectorAll('.content-section').forEach(section => {
-            section.classList.remove('active');
-            (section as HTMLElement).style.display = 'none';
-            (section as HTMLElement).style.removeProperty('display');
+        // Show active section immediately without blocking overlay lag
+        document.querySelectorAll('.content-section.active').forEach(section => {
+            if ((section as HTMLElement).id !== targetId) {
+                section.classList.remove('active');
+                (section as HTMLElement).style.display = 'none';
+                (section as HTMLElement).style.removeProperty('display');
+            }
         });
 
         const resetGenericContainerInputs = (container: HTMLElement | null) => {
             if (!container) return;
-            const skipIds = new Set(['settings', 'about-app', 'developer-info', 'help-error-codes', 'help-meter-pages', 'dashboard']);
+            const skipIds = new Set([
+                'settings', 'about-app', 'developer-info', 'help-error-codes', 'help-meter-pages', 'dashboard',
+                'meedco-admin-hub', 'unified-meedco-reports', 'reports', 'permissions', 'user-management',
+                'org-hierarchy-management', 'activity-log', 'meter-management', 'repaired-meters',
+                'debts-management', 'debt-types', 'fees-stamps', 'cleaning-fee-exceptions', 'peak-debt-settings',
+                'transformer-list', 'transformer-loads', 'transformer-load-records',
+                'treasury-dashboard', 'treasury-user-settlements', 'treasury-transactions-log',
+                'supply-portfolio-archive', 'supply-portfolio-detailed-report'
+            ]);
             if (skipIds.has(container.id)) return;
 
             container.querySelectorAll('input, textarea').forEach(el => {
@@ -77579,11 +77692,7 @@ const setupOrgHierarchyEvents = () => {
 
         } finally {
 
-            setTimeout(() => {
-
-                hideAppLoading(180);
-
-            }, 150);
+            void hideAppLoading(0);
 
         }
 

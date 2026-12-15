@@ -1045,6 +1045,36 @@ const MODULES = {
     }
 };
 
+function readHierarchyCacheSafe() {
+    try {
+        const hPath = path.join(__dirname, 'meedco_hierarchy_cache.json');
+        if (fs.existsSync(hPath)) {
+            return JSON.parse(fs.readFileSync(hPath, 'utf8')) || {};
+        }
+    } catch (_) {}
+    return {};
+}
+
+function raceTimeout(promise, ms = 2500, fallback = null) {
+    return Promise.race([
+        Promise.resolve(promise).catch(() => fallback),
+        new Promise(resolve => setTimeout(() => resolve(fallback), ms))
+    ]);
+}
+
+async function runPool(items, concurrency, worker) {
+    const results = new Array(items.length);
+    let idx = 0;
+    const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+        while (idx < items.length) {
+            const cur = idx++;
+            results[cur] = await worker(items[cur], cur);
+        }
+    });
+    await Promise.all(runners);
+    return results;
+}
+
 /**
  * Permitted live hydrators when MEEDCO returns 401/403 on strict Admin-only GetAll/GetPaged
  */
@@ -1052,70 +1082,106 @@ async function hydrateFromPermittedMeedco(key) {
     try {
         switch (key) {
             case 'sectors': {
-                const r = await uc.getSectorsDropdownLive();
+                const hc = readHierarchyCacheSafe();
+                if (Array.isArray(hc.sectors) && hc.sectors.length) {
+                    return hc.sectors.map(x => ({ ...x, isActive: x.isActive !== false }));
+                }
+                const r = await raceTimeout(uc.getSectorsDropdownLive(), 3000, null);
                 return (r?.data || []).map(x => ({ ...x, isActive: x.isActive !== false }));
             }
             case 'public-admins': {
-                const secRes = await uc.getSectorsDropdownLive();
+                const hc = readHierarchyCacheSafe();
+                const cachedPubs = hc.pubAdminById ? Object.values(hc.pubAdminById) : [];
+                if (cachedPubs.length > 0) {
+                    return cachedPubs.map(p => {
+                        const sec = hc.sectorById?.[String(p.sectorId)];
+                        return {
+                            ...p,
+                            sectorName: p.sectorName || sec?.name || '',
+                            isActive: p.isActive !== false
+                        };
+                    });
+                }
+                const secRes = await raceTimeout(uc.getSectorsDropdownLive(), 3000, null);
                 const secs = secRes?.data || [];
                 const rows = [];
-                const batches = await Promise.all(secs.map(async s => {
-                    const pr = await uc.getPublicAdminsDropdownLive(s.id);
+                const batches = await runPool(secs, 6, async s => {
+                    const pr = await raceTimeout(uc.getPublicAdminsDropdownLive(s.id), 2500, null);
                     return (pr?.data || []).map(p => ({ ...p, sectorId: s.id, sectorName: s.name, isActive: p.isActive !== false }));
-                }));
-                for (const b of batches) rows.push(...b);
+                });
+                for (const b of batches) if (b) rows.push(...b);
                 return rows;
             }
             case 'sub-admins': {
-                const secRes = await uc.getSectorsDropdownLive();
-                const secs = secRes?.data || [];
-                const rows = [];
-                for (const s of secs) {
-                    const pr = await uc.getPublicAdminsDropdownLive(s.id);
-                    const pubs = pr?.data || [];
-                    const subBatches = await Promise.all(pubs.map(async p => {
-                        const sr = await uc.getSubAdminsDropdownLive(p.id);
-                        return (sr?.data || []).map(sb => ({
+                const hc = readHierarchyCacheSafe();
+                const cachedSubs = hc.subAdminById ? Object.values(hc.subAdminById) : [];
+                if (cachedSubs.length > 0) {
+                    return cachedSubs.map(sb => {
+                        const pub = hc.pubAdminById?.[String(sb.publicAdministrationId || sb.publicAdminId)];
+                        const secId = sb.sectorId || pub?.sectorId;
+                        const sec = hc.sectorById?.[String(secId)];
+                        return {
                             ...sb,
-                            sectorId: s.id,
-                            sectorName: s.name,
-                            publicAdministrationId: p.id,
-                            publicAdministrationName: p.name,
+                            sectorId: secId,
+                            sectorName: sb.sectorName || pub?.sectorName || sec?.name || '',
+                            publicAdministrationId: sb.publicAdministrationId || sb.publicAdminId || pub?.id,
+                            publicAdministrationName: sb.publicAdministrationName || sb.publicAdminName || pub?.name || '',
                             isActive: sb.isActive !== false
-                        }));
-                    }));
-                    for (const b of subBatches) rows.push(...b);
+                        };
+                    });
                 }
+                const pubs = await hydrateFromPermittedMeedco('public-admins') || [];
+                const rows = [];
+                const subBatches = await runPool(pubs, 8, async p => {
+                    const sr = await raceTimeout(uc.getSubAdminsDropdownLive(p.id), 2500, null);
+                    return (sr?.data || []).map(sb => ({
+                        ...sb,
+                        sectorId: p.sectorId,
+                        sectorName: p.sectorName,
+                        publicAdministrationId: p.id,
+                        publicAdministrationName: p.name,
+                        isActive: sb.isActive !== false
+                    }));
+                });
+                for (const b of subBatches) if (b) rows.push(...b);
                 return rows;
             }
             case 'regions': {
-                const subs = await hydrateFromPermittedMeedco('sub-admins') || [];
+                const store = readStore();
+                const storedSubs = Array.isArray(store.modules?.['sub-admins']) && store.modules['sub-admins'].length
+                    ? store.modules['sub-admins']
+                    : null;
+                const subs = storedSubs || (await hydrateFromPermittedMeedco('sub-admins')) || [];
                 const rows = [];
-                const batches = await Promise.all(subs.slice(0, 25).map(async sb => {
-                    const rr = await uc.getRegionsDropdownLive(sb.id);
+                const batches = await runPool(subs.slice(0, 25), 8, async sb => {
+                    const rr = await raceTimeout(uc.getRegionsDropdownLive(sb.id), 2200, null);
                     return (rr?.data || []).map(rg => ({
                         ...rg,
                         subAdministrationId: sb.id,
                         subAdministrationName: sb.name,
                         isActive: rg.isActive !== false
                     }));
-                }));
-                for (const b of batches) rows.push(...b);
+                });
+                for (const b of batches) if (b) rows.push(...b);
                 return rows;
             }
             case 'dailies': {
-                const regs = await hydrateFromPermittedMeedco('regions') || [];
+                const store = readStore();
+                const storedRegs = Array.isArray(store.modules?.['regions']) && store.modules['regions'].length
+                    ? store.modules['regions']
+                    : null;
+                const regs = storedRegs || (await hydrateFromPermittedMeedco('regions')) || [];
                 const rows = [];
-                const batches = await Promise.all(regs.slice(0, 25).map(async rg => {
-                    const dr = await uc.getDailysDropdownLive(rg.id);
+                const batches = await runPool(regs.slice(0, 25), 8, async rg => {
+                    const dr = await raceTimeout(uc.getDailysDropdownLive(rg.id), 2200, null);
                     return (dr?.data || []).map(d => ({
                         ...d,
                         regionId: rg.id,
                         regionName: rg.name,
                         isActive: d.isActive !== false
                     }));
-                }));
-                for (const b of batches) rows.push(...b);
+                });
+                for (const b of batches) if (b) rows.push(...b);
                 return rows;
             }
             case 'commercial-sectors': {
@@ -1831,22 +1897,60 @@ async function syncAllCentralTreasurySupplies(opts = {}) {
     }
 }
 
-async function getModuleData(moduleKey) {
+const MODULE_CACHE_TTL_MS = 15 * 60 * 1000;
+const AUTH_401_COOLDOWN_MS = 5 * 60 * 1000;
+
+async function getModuleData(moduleKey, opts = {}) {
     const def = MODULES[moduleKey];
     if (!def) return { success: false, message: 'القسم غير معرف: ' + moduleKey };
 
-    await uc.ensureValidSession().catch(() => {});
+    const force = Boolean(opts && opts.force);
     const store = readStore();
     const localRows = Array.isArray(store.modules[moduleKey]) ? store.modules[moduleKey] : [];
+    const meta = store.meta?.[moduleKey] || {};
 
-    // 1. Try direct MEEDCO endpoint (with short auth cooldown for known branch-restricted modules)
+    // 0. Fast TTL cache hit for normal navigation (avoids session-check & slow network waterfall on every click)
+    const freshStamp = Math.max(
+        meta.lastLiveAt ? Date.parse(meta.lastLiveAt) || 0 : 0,
+        meta.lastHydratedAt ? Date.parse(meta.lastHydratedAt) || 0 : 0
+    );
+    const cacheHasRows = localRows.length > 0 || (def.singleton && meta.mode === 'live');
+    if (!force && cacheHasRows && freshStamp > 0 && (Date.now() - freshStamp < MODULE_CACHE_TTL_MS)) {
+        let cachedRows = localRows;
+        if (moduleKey === 'supply-storage') {
+            const portfolios = readPortfoliosStoreSafe().map((p, i) => buildSupplyRowFromPortfolio(p, i)).filter(Boolean);
+            cachedRows = mergeSupplyStorageRows([], localRows, portfolios);
+        }
+        const pendingCount = cachedRows.filter(r => r && r._pendingSync).length;
+        const baseMode = meta.mode === 'live' ? (pendingCount > 0 ? 'live_with_pending' : 'live') : 'hydrated_ref';
+        return {
+            success: true,
+            cached: true,
+            mode: baseMode,
+            moduleKey,
+            title: def.title,
+            singleton: Boolean(def.singleton),
+            readOnly: Boolean(def.readOnly),
+            columns: def.columns,
+            fields: def.fields,
+            data: cachedRows,
+            rawObject: def.singleton ? (cachedRows[0] || {}) : null,
+            pendingCount
+        };
+    }
+
+    // 1. Try direct MEEDCO endpoint (with 5-min 401 cooldown across all modules to prevent repeated Chrome session delays)
     let meedcoRes = null;
-    const last401At = Number(store.meta?.[moduleKey]?.last401At || 0);
-    const skip401Retry = (moduleKey === 'meter-prices' || moduleKey === 'meter-check-status' || moduleKey === 'meter-logs' || moduleKey === 'supply-storage')
-        && last401At > 0 && (Date.now() - last401At < 300000);
+    const last401At = Number(meta.last401At || 0);
+    const skip401Retry = !force && last401At > 0 && (Date.now() - last401At < AUTH_401_COOLDOWN_MS);
     if (def.list && !skip401Retry) {
         try {
-            meedcoRes = await uc.apiMeedcoRequest(def.list.path, def.list.method, def.list.body, false, 6000);
+            await raceTimeout(uc.ensureValidSession(), 2000, null);
+            meedcoRes = await raceTimeout(
+                uc.apiMeedcoRequest(def.list.path, def.list.method, def.list.body, false, force ? 6000 : 2600),
+                force ? 7000 : 2800,
+                { status: 408, timedOut: true, message: 'MEEDCO timeout' }
+            );
             if (isAuthBlocked(meedcoRes)) {
                 if (!store.meta) store.meta = {};
                 store.meta[moduleKey] = { ...(store.meta[moduleKey] || {}), last401At: Date.now() };

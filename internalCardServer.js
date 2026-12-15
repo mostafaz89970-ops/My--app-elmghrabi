@@ -3559,7 +3559,8 @@ function startInternalServer(port = 5002) {
                     return;
                 }
                 if (req.method === 'GET') {
-                    const result = await adminEngine.getModuleData(modKey);
+                    const force = url.searchParams.get('refresh') === '1';
+                    const result = await adminEngine.getModuleData(modKey, { force });
                     res.writeHead(200);
                     res.end(JSON.stringify(result));
                     return;
