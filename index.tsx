@@ -1137,6 +1137,16 @@ let state = {
 
         generalSignatures: [],
 
+        treasuryChargingPolicy: {
+            enabled: true,
+            maxCustodyLimit: 0,
+            blockOnPreviousDayUnsettled: false,
+            autoSuspendOnLimit: true,
+            autoUnsuspendOnSettlement: true,
+            deductCancelledFromTreasury: true,
+            includeDebtCashInCustody: true
+        },
+
         companyLogo: null as string | null,
 
         companyLogoSize: 100, // Default size percentage
@@ -17214,6 +17224,9 @@ const handlePrintJudicialControlDetails = () => {
                 _pendingSync: true
             }, { syncTransaction: false });
 
+            await reconcileUserAutoUnsuspendFromTreasury(portfolioData.userName);
+            renderChargingTreasuryLinkBar();
+
             showToast(isEditing ? `تم تحديث وتعديل حافظة التوريد (${portfolioNumber}) بنجاح!` : `تم حفظ حافظة التوريد (${portfolioNumber}) بنجاح!`, 'success');
 
             if (andPrint) {
@@ -23466,6 +23479,12 @@ const handlePrintJudicialControlDetails = () => {
 
         remaining: number;
 
+        priorRemaining?: number;
+
+        totalOpenRemaining?: number;
+
+        maxCustodyLimit?: number;
+
         status: 'unsettled' | 'settled' | 'none';
 
         isSuspended: boolean;
@@ -23654,6 +23673,7 @@ const handlePrintJudicialControlDetails = () => {
                 renderTreasuryDashboard();
                 renderTreasuryUserSettlements();
                 renderTreasuryTransactionsLog();
+                renderChargingTreasuryLinkBar();
                 if (forceLive) {
                     const tot = liveMap[targetYmd].reduce((s: number, u: any) => s + Number(u.totalSystemsAmount || 0), 0);
                     showToast(`تمت مزامنة مبيعات الشحن لتاريخ ${targetYmd}: إجمالي ${tot.toLocaleString()} ج.م عبر ${liveMap[targetYmd].length} محصل.`, 'success');
@@ -23672,33 +23692,247 @@ const handlePrintJudicialControlDetails = () => {
         }
     };
 
-    const canUserPerformChargingOperation = (actionLabel = 'الشحن'): boolean => {
+    const getTreasuryChargingPolicy = () => {
+        const s: any = (state as any).settings || {};
+        const p: any = s.treasuryChargingPolicy || {};
+        return {
+            enabled: p.enabled !== false,
+            maxCustodyLimit: Math.max(0, Number(p.maxCustodyLimit || 0) || 0),
+            blockOnPreviousDayUnsettled: Boolean(p.blockOnPreviousDayUnsettled),
+            autoSuspendOnLimit: p.autoSuspendOnLimit !== false,
+            autoUnsuspendOnSettlement: p.autoUnsuspendOnSettlement !== false,
+            deductCancelledFromTreasury: p.deductCancelledFromTreasury !== false,
+            includeDebtCashInCustody: p.includeDebtCashInCustody !== false
+        };
+    };
+
+    const getUserEffectiveCustodyLimit = (userObj: any): number => {
+        const policy = getTreasuryChargingPolicy();
+        const personal = Number(userObj?.maxCustodyLimit || 0) || 0;
+        return personal > 0 ? personal : policy.maxCustodyLimit;
+    };
+
+    const getUserChargingTreasurySnapshot = (targetUser?: any) => {
+        const refUser = targetUser || loggedInUser;
+        const todayYmd = normalizeDateStr(new Date().toISOString().slice(0, 10)) || new Date().toISOString().slice(0, 10);
+        if (!refUser) {
+            return {
+                matchedUser: null,
+                todayCollected: 0,
+                todayChargeAmount: 0,
+                todayChargeCount: 0,
+                todaySettled: 0,
+                todayRemaining: 0,
+                priorRemaining: 0,
+                totalOpenRemaining: 0,
+                effectiveLimit: getTreasuryChargingPolicy().maxCustodyLimit,
+                isSuspended: false,
+                suspendReason: ''
+            };
+        }
+        const matchedStateUser = (state.users || []).find((u: any) =>
+            String(u.username || '').toLowerCase() === String(refUser.username || '').toLowerCase()
+            || normalizeArUserKey(u.fullName) === normalizeArUserKey(refUser.fullName || refUser.username)
+        ) || refUser;
+
+        const todaySummary = calculateUserCustodySummary(matchedStateUser, todayYmd);
+        const allSummary = calculateUserCustodySummary(matchedStateUser, 'all');
+        const priorRemaining = Number(Math.max(0, allSummary.remaining - todaySummary.remaining).toFixed(2));
+
+        return {
+            matchedUser: matchedStateUser,
+            todayCollected: todaySummary.totalCollected,
+            todayChargeAmount: todaySummary.chargeAmount,
+            todayChargeCount: todaySummary.chargeCount,
+            todaySettled: todaySummary.totalSettled,
+            todayRemaining: todaySummary.remaining,
+            priorRemaining,
+            totalOpenRemaining: allSummary.remaining,
+            effectiveLimit: getUserEffectiveCustodyLimit(matchedStateUser),
+            isSuspended: Boolean((refUser as any).isSuspended || matchedStateUser?.isSuspended),
+            suspendReason: String((refUser as any).suspendReason || matchedStateUser?.suspendReason || '').trim()
+        };
+    };
+
+    const reconcileUserAutoUnsuspendFromTreasury = async (userOrName: any) => {
+        const policy = getTreasuryChargingPolicy();
+        if (!policy.autoUnsuspendOnSettlement) return false;
+        const keyStr = typeof userOrName === 'string' ? userOrName : (userOrName?.username || userOrName?.fullName || '');
+        const normKey = normalizeArUserKey(keyStr);
+        const target = (state.users || []).find((u: any) =>
+            String(u.username || '').toLowerCase() === String(keyStr).toLowerCase()
+            || (normKey && normalizeArUserKey(u.fullName) === normKey)
+        );
+        if (!target || !target.isSuspended) return false;
+
+        const isTreasuryLock = Boolean((target as any)._autoSuspendedByTreasuryLimit)
+            || String(target.suspendReason || '').includes('العهدة')
+            || String(target.suspendReason || '').includes('الخزينة');
+        if (!isTreasuryLock) return false;
+
+        const snap = getUserChargingTreasurySnapshot(target);
+        const priorOk = !policy.blockOnPreviousDayUnsettled || snap.priorRemaining <= 0.01;
+        const limitOk = snap.effectiveLimit <= 0 || snap.totalOpenRemaining <= snap.effectiveLimit + 0.01;
+
+        if (priorOk && (limitOk || snap.totalOpenRemaining <= 0.01)) {
+            target.isSuspended = false;
+            delete (target as any)._autoSuspendedByTreasuryLimit;
+            target.suspendReason = '';
+            if (loggedInUser && isSameAppUserRecord(loggedInUser, target)) {
+                (loggedInUser as any).isSuspended = false;
+                (loggedInUser as any).suspendReason = '';
+            }
+            await saveState();
+            if ((target as any).isMeedcoSynced) {
+                void pushMeedcoAppUserOverridesToServer(target);
+            }
+            logActivity('فتح الشحن تلقائياً من الخزينة', `تمت إعادة تفعيل الشحن للمحصل "${target.fullName}" تلقائياً بعد توريد وتصفية العهدة.`);
+            showToast(`🔓 تم فتح الشحن للمحصل "${target.fullName}" تلقائياً بعد تصفية العهدة بالخزينة.`, 'success');
+            return true;
+        }
+        return false;
+    };
+
+    const canUserPerformChargingOperation = (actionLabel = 'الشحن', pendingAmount = 0): boolean => {
         const curUser = loggedInUser;
         if (!curUser) return true;
-        const matchedStateUser = (state.users || []).find((u: any) =>
-            String(u.username || '').toLowerCase() === String(curUser.username || '').toLowerCase()
-            || normalizeArUserKey(u.fullName) === normalizeArUserKey(curUser.fullName)
-        );
-        const suspended = Boolean((curUser as any).isSuspended || matchedStateUser?.isSuspended);
-        if (suspended) {
-            const reason = (curUser as any).suspendReason || matchedStateUser?.suspendReason || 'عدم تصفية العهدة المالية بالخزينة';
-            showToast(`⛔ تم إيقاف ${actionLabel} لحسابك من الخزينة العامة! السبب: (${reason}). يرجى تصفية العهدة أولاً لإعادة التفعيل.`, 'error');
+
+        const policy = getTreasuryChargingPolicy();
+        const snap = getUserChargingTreasurySnapshot(curUser);
+        const matchedStateUser = snap.matchedUser;
+
+        if (snap.isSuspended) {
+            const canAutoUnlock = policy.autoUnsuspendOnSettlement
+                && Boolean((matchedStateUser as any)?._autoSuspendedByTreasuryLimit)
+                && (!policy.blockOnPreviousDayUnsettled || snap.priorRemaining <= 0.01)
+                && (snap.effectiveLimit <= 0 || (snap.totalOpenRemaining + pendingAmount) <= snap.effectiveLimit + 0.01);
+            if (canAutoUnlock && matchedStateUser) {
+                matchedStateUser.isSuspended = false;
+                delete (matchedStateUser as any)._autoSuspendedByTreasuryLimit;
+                matchedStateUser.suspendReason = '';
+                (curUser as any).isSuspended = false;
+                (curUser as any).suspendReason = '';
+                void saveState();
+            } else {
+                const reason = snap.suspendReason || 'عدم تصفية العهدة المالية بالخزينة';
+                showToast(`⛔ تم إيقاف ${actionLabel} لحسابك من الخزينة العامة! السبب: (${reason}). يرجى تصفية العهدة أولاً لإعادة التفعيل.`, 'error');
+                return false;
+            }
+        }
+
+        if (!policy.enabled) return true;
+
+        if (policy.blockOnPreviousDayUnsettled && snap.priorRemaining > 0.01) {
+            showToast(`⛔ تم ربط الخزينة بالشحن: توجد عهدة معلقة من أيام سابقة بقيمة ${snap.priorRemaining.toLocaleString()} ج.م لم يتم توريدها! يرجى التوريد بالخزينة أو بحافظة التوريد قبل ${actionLabel}.`, 'error');
+            renderChargingTreasuryLinkBar();
             return false;
         }
+
+        const projectedCustody = Number((snap.totalOpenRemaining + Math.max(0, Number(pendingAmount) || 0)).toFixed(2));
+        if (snap.effectiveLimit > 0 && projectedCustody > snap.effectiveLimit + 0.01) {
+            if (policy.autoSuspendOnLimit && pendingAmount === 0 && matchedStateUser && !isSystemAdmin(matchedStateUser)) {
+                matchedStateUser.isSuspended = true;
+                (matchedStateUser as any)._autoSuspendedByTreasuryLimit = true;
+                matchedStateUser.suspendReason = `تجاوز حد عهدة الشحن المربوط بالخزينة (${snap.effectiveLimit.toLocaleString()} ج.م)`;
+                (curUser as any).isSuspended = true;
+                (curUser as any).suspendReason = matchedStateUser.suspendReason;
+                void saveState();
+            }
+            const extraMsg = pendingAmount > 0 ? ` + العملية الحالية (${Number(pendingAmount).toLocaleString()} ج.م)` : '';
+            showToast(`⛔ تم تجاوز حد عهدة الشحن بالخزينة (${snap.effectiveLimit.toLocaleString()} ج.م)! المتبقي بعهدتك: ${snap.totalOpenRemaining.toLocaleString()} ج.م${extraMsg}. يرجى التوريد أولاً.`, 'error');
+            renderChargingTreasuryLinkBar();
+            return false;
+        }
+
         return true;
     };
 
+    const renderChargingTreasuryLinkBar = () => {
+        const policy = getTreasuryChargingPolicy();
+        const snap = getUserChargingTreasurySnapshot(loggedInUser);
+        const isBlockedByPrior = policy.enabled && policy.blockOnPreviousDayUnsettled && snap.priorRemaining > 0.01;
+        const isOverLimit = policy.enabled && snap.effectiveLimit > 0 && snap.totalOpenRemaining >= snap.effectiveLimit;
+        const isNearLimit = policy.enabled && !isOverLimit && snap.effectiveLimit > 0 && snap.totalOpenRemaining >= snap.effectiveLimit * 0.8;
+        const isStopped = snap.isSuspended || isBlockedByPrior || isOverLimit;
+
+        let bg = 'linear-gradient(135deg, #f0f9ff 0%, #ecfdf5 100%)';
+        let border = '#bae6fd';
+        let statusPill = '<span style="background:#dcfce7;color:#166534;padding:3px 10px;border-radius:12px;font-weight:800;font-size:0.82rem;">🟢 الخزينة مربوطة ونشطة</span>';
+        if (isStopped) {
+            bg = '#fef2f2';
+            border = '#fecaca';
+            const stopTxt = snap.isSuspended
+                ? '⛔ موقوف من الخزينة'
+                : (isBlockedByPrior ? '⛔ عهدة أيام سابقة لم تُورّد' : '⛔ تم بلوغ سقف العهدة');
+            statusPill = `<span style="background:#dc2626;color:#fff;padding:3px 10px;border-radius:12px;font-weight:800;font-size:0.82rem;">${stopTxt}</span>`;
+        } else if (isNearLimit) {
+            bg = '#fffbeb';
+            border = '#fde68a';
+            statusPill = '<span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:12px;font-weight:800;font-size:0.82rem;">⚠️ العهدة تقترب من الحد الأقصى</span>';
+        } else if (!policy.enabled) {
+            statusPill = '<span style="background:#f1f5f9;color:#475569;padding:3px 10px;border-radius:12px;font-weight:700;font-size:0.82rem;">ℹ️ وضع المتابعة المحاسبية</span>';
+        }
+
+        const targets = [
+            { barId: 'charging-treasury-link-bar', anchorId: 'chg-status-banner' },
+            { barId: 'ncc-treasury-link-bar', anchorId: 'ncc-status-banner' }
+        ];
+
+        const canSeeTreasury = hasPermission('view_treasury_dashboard' as any) || hasPermission('view_treasury_section' as any);
+        const canSeePortfolio = hasPermission('view_supply_portfolio' as any);
+
+        targets.forEach(({ barId, anchorId }) => {
+            const anchor = document.getElementById(anchorId);
+            if (!anchor || !anchor.parentElement) return;
+            let bar = document.getElementById(barId);
+            if (!bar) {
+                bar = document.createElement('div');
+                bar.id = barId;
+                anchor.parentElement.insertBefore(bar, anchor);
+            }
+            bar.style.cssText = `background:${bg}; border:1px solid ${border}; border-radius:10px; padding:10px 14px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;`;
+            bar.innerHTML = `
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:0.86rem;">
+                    ${statusPill}
+                    <span style="color:#0f172a;"><b>شحن اليوم:</b> <span style="color:#0284c7;font-family:monospace;font-weight:800;">${snap.todayChargeAmount.toLocaleString()} ج.م</span> <small style="color:#64748b;">(${snap.todayChargeCount} عملية)</small></span>
+                    <span style="color:#0f172a;"><b>المورّد:</b> <span style="color:#059669;font-family:monospace;font-weight:800;">${snap.todaySettled.toLocaleString()} ج.م</span></span>
+                    <span style="color:#0f172a;"><b>المتبقي بالعهدة:</b> <span style="color:${snap.totalOpenRemaining > 0 ? '#dc2626' : '#15803d'};font-family:monospace;font-weight:800;">${snap.totalOpenRemaining.toLocaleString()} ج.م</span>${snap.priorRemaining > 0.01 ? ` <small style="color:#b91c1c;font-weight:700;">(منها ${snap.priorRemaining.toLocaleString()} متأخرات سابقة)</small>` : ''}</span>
+                    ${snap.effectiveLimit > 0 ? `<span style="color:#334155;"><b>سقف العهدة:</b> <span style="font-family:monospace;font-weight:800;">${snap.effectiveLimit.toLocaleString()} ج.م</span></span>` : ''}
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-sm mah-chg-treasury-sync" style="background:#0284c7;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:0.8rem;font-weight:700;cursor:pointer;">🔄 مزامنة الخزينة</button>
+                    ${canSeePortfolio ? `<button type="button" class="btn btn-sm mah-chg-goto-portfolio" style="background:#0f766e;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:0.8rem;font-weight:700;cursor:pointer;">🧾 حافظة توريد</button>` : ''}
+                    ${canSeeTreasury ? `<button type="button" class="btn btn-sm mah-chg-goto-treasury" style="background:#1e40af;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:0.8rem;font-weight:700;cursor:pointer;">💰 الخزينة العامة</button>` : ''}
+                </div>
+            `;
+
+            bar.querySelector('.mah-chg-treasury-sync')?.addEventListener('click', async () => {
+                await syncLiveChargingSalesToTreasury(new Date().toISOString().slice(0, 10), true);
+                renderChargingTreasuryLinkBar();
+            });
+            bar.querySelector('.mah-chg-goto-portfolio')?.addEventListener('click', () => {
+                (document.querySelector('.sidebar-nav .nav-link[data-target="supply-portfolio-new"]') as HTMLElement | null)?.click();
+            });
+            bar.querySelector('.mah-chg-goto-treasury')?.addEventListener('click', () => {
+                (document.querySelector('.sidebar-nav .nav-link[data-target="treasury-dashboard"]') as HTMLElement | null)?.click();
+            });
+        });
+    };
+
     const markCardOperationCancelledInTreasury = async (opts: { chargeId?: string; meterNumber?: string; amount?: number; reason?: string }) => {
-        if (!Array.isArray((state as any).cardOperations)) return;
+        const policy = getTreasuryChargingPolicy();
+        if (!policy.deductCancelledFromTreasury) return;
+        if (!Array.isArray((state as any).cardOperations)) (state as any).cardOperations = [];
         const ops: any[] = (state as any).cardOperations;
         const cid = String(opts.chargeId || '').trim();
         const mtr = String(opts.meterNumber || '').trim();
+        const amt = Math.max(0, Number(opts.amount || 0) || 0);
         let found = false;
         for (let i = 0; i < ops.length; i++) {
             const op = ops[i];
             if (op.isCancelled) continue;
             const matchId = cid && (String(op.id || '') === cid || String(op.receiptNumber || '') === cid);
-            const matchFallback = !cid && mtr && String(op.meterNumber || '') === mtr && Math.abs(Number(op.rechargeAmount || 0) - Number(opts.amount || 0)) < 0.01;
+            const matchFallback = !cid && mtr && String(op.meterNumber || '') === mtr && Math.abs(Number(op.rechargeAmount || 0) - amt) < 0.01;
             if (matchId || matchFallback) {
                 op.isCancelled = true;
                 op.cancelledAt = new Date().toISOString();
@@ -23708,11 +23942,43 @@ const handlePrintJudicialControlDetails = () => {
                 break;
             }
         }
+        if (!found && amt > 0) {
+            const todayYmd = normalizeDateStr(new Date().toISOString().slice(0, 10)) || new Date().toISOString().slice(0, 10);
+            const liveMap = getLiveChargingMapSafe();
+            const curName = String(loggedInUser?.fullName || loggedInUser?.username || '').trim();
+            const curNorm = normalizeArUserKey(curName);
+            const dayArr = Array.isArray(liveMap[todayYmd]) ? liveMap[todayYmd] : [];
+            const liveEntry = dayArr.find((lu: any) => curNorm && normalizeArUserKey(lu.userName) === curNorm);
+            if (liveEntry) {
+                liveEntry.totalSystemsAmount = Number(Math.max(0, (Number(liveEntry.totalSystemsAmount || 0) - amt)).toFixed(2));
+                liveEntry.totalRechargesCount = Math.max(0, (Number(liveEntry.totalRechargesCount || 0) - 1));
+            }
+            if (!state.treasuryTransactions) state.treasuryTransactions = [];
+            const cancelTx: any = {
+                id: Date.now(),
+                type: 'charge_cancel',
+                typeName: 'استرداد / إلغاء شحنة من المنظومة',
+                amount: -amt,
+                date: todayYmd,
+                time: new Date().toLocaleTimeString('ar-EG'),
+                depositorName: mtr ? `عداد: ${mtr}` : 'مشترك',
+                collectorName: curName || 'مسؤول الشحن',
+                collectorUsername: loggedInUser?.username || '',
+                receiptNumber: cid || ('CXL-' + Date.now().toString().slice(-6)),
+                notes: opts.reason || 'إلغاء شحنة وخصمها من العهدة بالخزينة',
+                isCancelled: true
+            };
+            stampItemWithScope(cancelTx);
+            state.treasuryTransactions.unshift(cancelTx);
+            found = true;
+        }
         if (found) {
             await saveState();
+            await reconcileUserAutoUnsuspendFromTreasury(loggedInUser);
             renderTreasuryDashboard();
             renderTreasuryUserSettlements();
             renderTreasuryTransactionsLog();
+            renderChargingTreasuryLinkBar();
         }
     };
 
@@ -23784,13 +24050,15 @@ const handlePrintJudicialControlDetails = () => {
 
         let manualAmount = 0;
 
+        const includeDebtCash = getTreasuryChargingPolicy().includeDebtCashInCustody;
+
         (state.treasuryTransactions || []).filter(matchesCurrentScope).forEach((t: any) => {
 
-            const matchesUser = t.collectorUsername === username || t.collectorName === fullName;
+            const matchesUser = t.collectorUsername === username || t.collectorName === fullName || (normFull && normalizeArUserKey(t.collectorName) === normFull);
 
             const matchesDate = !targetDate || normalizeDateStr(t.date) === targetDate;
 
-            if (matchesUser && matchesDate && t.type === 'manual_deposit') {
+            if (matchesUser && matchesDate && (t.type === 'manual_deposit' || (includeDebtCash && t.type === 'debt_payment'))) {
 
                 manualAmount += Number(t.amount) || 0;
 
@@ -23910,6 +24178,8 @@ const handlePrintJudicialControlDetails = () => {
 
             status,
 
+            maxCustodyLimit: getUserEffectiveCustodyLimit(targetUser),
+
             isSuspended: Boolean(targetUser.isSuspended),
 
             suspendReason: targetUser.suspendReason
@@ -23972,11 +24242,13 @@ const handlePrintJudicialControlDetails = () => {
 
         let totalManual = 0;
 
+        const includeDebtCashTotal = getTreasuryChargingPolicy().includeDebtCashInCustody;
+
         (state.treasuryTransactions || []).filter(matchesCurrentScope).forEach((t: any) => {
 
             if (!targetDate || normalizeDateStr(t.date) === targetDate) {
 
-                if (t.type === 'manual_deposit') totalManual += Number(t.amount) || 0;
+                if (t.type === 'manual_deposit' || (includeDebtCashTotal && t.type === 'debt_payment')) totalManual += Number(t.amount) || 0;
 
             }
 
@@ -24007,6 +24279,20 @@ const handlePrintJudicialControlDetails = () => {
                 userSummaries.push(calculateUserCustodySummary(syntheticUser, dateFilter || 'today', chgTotals));
             }
         });
+
+        if (targetDate) {
+            const allChgTotals = collectCombinedChargingForTreasury('all');
+            userSummaries.forEach((us) => {
+                const allU = calculateUserCustodySummary(us.user, 'all', allChgTotals);
+                us.priorRemaining = Number(Math.max(0, allU.remaining - us.remaining).toFixed(2));
+                us.totalOpenRemaining = allU.remaining;
+            });
+        } else {
+            userSummaries.forEach((us) => {
+                us.priorRemaining = 0;
+                us.totalOpenRemaining = us.remaining;
+            });
+        }
 
         const pendingUnsettledTotal = userSummaries.reduce((sum, u) => sum + u.remaining, 0);
 
@@ -24050,9 +24336,129 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
+    (window as any).setUserTreasuryCustodyLimit = async (username: string) => {
+        const user = state.users.find(u => u.username === username || normalizeArUserKey(u.fullName) === normalizeArUserKey(username));
+        if (!user) return;
+        const curLimit = Number((user as any).maxCustodyLimit || 0) || 0;
+        const raw = prompt(`تحديد الحد الأقصى لعهدة الشحن للمحصل "${user.fullName}" (بالجنيه المصري - اتركه 0 لاستخدام الحد العام للخزينة):`, String(curLimit));
+        if (raw === null) return;
+        const val = Math.max(0, Number(raw) || 0);
+        (user as any).maxCustodyLimit = val;
+        await saveState();
+        if ((user as any).isMeedcoSynced) void pushMeedcoAppUserOverridesToServer(user);
+        showToast(val > 0 ? `تم تعيين سقف عهدة الشحن للمحصل "${user.fullName}": ${val.toLocaleString()} ج.م` : `تم إعادة المحصل "${user.fullName}" للحد العام للخزينة.`, 'success');
+        renderTreasuryDashboard();
+        renderTreasuryUserSettlements();
+        renderChargingTreasuryLinkBar();
+    };
+
+    let treasuryPolicyEditorOpen = false;
+    const renderTreasuryChargePolicyPanel = (totals: ReturnType<typeof calculateTreasuryDailyTotals>) => {
+        const dashSection = document.getElementById('treasury-dashboard');
+        if (!dashSection) return;
+        const dateFilterBox = document.getElementById('treasury-date-filter')?.closest('div[style*="margin-bottom: 20px"]');
+        const canConfig = hasPermission('view_treasury_dashboard' as any) || isSystemAdmin(loggedInUser);
+        const policy = getTreasuryChargingPolicy();
+        const totalPriorRemaining = Number(totals.userSummaries.reduce((s, u) => s + (Number(u.priorRemaining) || 0), 0).toFixed(2));
+        const unsettledPriorUsers = totals.userSummaries.filter(u => (Number(u.priorRemaining) || 0) > 0.01).length;
+
+        let panel = document.getElementById('treasury-charge-link-policy-panel');
+        if (!panel) {
+            panel = document.createElement('div');
+            panel.id = 'treasury-charge-link-policy-panel';
+            if (dateFilterBox && dateFilterBox.parentElement === dashSection) {
+                dashSection.insertBefore(panel, dateFilterBox);
+            } else {
+                dashSection.appendChild(panel);
+            }
+        }
+
+        panel.style.cssText = 'background:linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%); border:1px solid #bfdbfe; border-radius:12px; padding:14px 18px; margin-bottom:16px;';
+        panel.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span style="background:${policy.enabled ? '#dcfce7' : '#f1f5f9'}; color:${policy.enabled ? '#166534' : '#475569'}; padding:4px 12px; border-radius:12px; font-weight:800; font-size:0.86rem;">
+                        ${policy.enabled ? '🔗 ربط الخزينة بالشحن مُفعل (وضع المنظومة الأساسية)' : '⚪ ربط الخزينة بالشحن: متابعة فقط'}
+                    </span>
+                    <span style="font-size:0.86rem; color:#1e293b;">
+                        <b>السقف العام للعهدة:</b> ${policy.maxCustodyLimit > 0 ? `<span style="color:#0284c7;font-family:monospace;font-weight:800;">${policy.maxCustodyLimit.toLocaleString()} ج.م</span>` : 'مفتوح'}
+                        | <b>منع عهدة الأيام السابقة:</b> <span style="font-weight:800;color:${policy.blockOnPreviousDayUnsettled ? '#dc2626' : '#64748b'};">${policy.blockOnPreviousDayUnsettled ? 'مُفعل ⛔' : 'غير مفعل'}</span>
+                        ${totalPriorRemaining > 0.01 ? ` | <span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:8px;font-weight:800;">متأخرات أيام سابقة: ${totalPriorRemaining.toLocaleString()} ج.م (${unsettledPriorUsers} محصل)</span>` : ''}
+                    </span>
+                </div>
+                ${canConfig ? `
+                    <button type="button" id="btn-toggle-treasury-charge-policy" class="btn btn-sm" style="background:#1d4ed8;color:#fff;border:none;padding:6px 14px;border-radius:8px;font-weight:700;cursor:pointer;">
+                        ${treasuryPolicyEditorOpen ? '▲ إخفاء إعدادات الربط' : '⚙️ إعدادات ربط الخزينة بالشحن'}
+                    </button>
+                ` : ''}
+            </div>
+            ${(canConfig && treasuryPolicyEditorOpen) ? `
+                <form id="form-treasury-charge-policy" style="margin-top:14px; padding-top:14px; border-top:1px dashed #93c5fd; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; align-items:end;">
+                    <label style="display:flex;align-items:center;gap:8px;background:#fff;padding:10px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;">
+                        <input type="checkbox" id="pol-tc-enabled" ${policy.enabled ? 'checked' : ''} style="width:18px;height:18px;">
+                        <span style="font-weight:700;color:#0f172a;">تفعيل ربط الخزينة بالشحن</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;background:#fff;padding:10px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;">
+                        <input type="checkbox" id="pol-tc-block-prior" ${policy.blockOnPreviousDayUnsettled ? 'checked' : ''} style="width:18px;height:18px;">
+                        <span style="font-weight:700;color:#991b1b;">منع الشحن مع وجود عهدة أيام سابقة</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;background:#fff;padding:10px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;">
+                        <input type="checkbox" id="pol-tc-auto-suspend" ${policy.autoSuspendOnLimit ? 'checked' : ''} style="width:18px;height:18px;">
+                        <span style="font-weight:700;color:#0f172a;">إيقاف الشحن تلقائياً عند بلوغ السقف</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;background:#fff;padding:10px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;">
+                        <input type="checkbox" id="pol-tc-auto-unsuspend" ${policy.autoUnsuspendOnSettlement ? 'checked' : ''} style="width:18px;height:18px;">
+                        <span style="font-weight:700;color:#166534;">إعادة فتح الشحن تلقائياً بعد التوريد</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;background:#fff;padding:10px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;">
+                        <input type="checkbox" id="pol-tc-deduct-cancel" ${policy.deductCancelledFromTreasury ? 'checked' : ''} style="width:18px;height:18px;">
+                        <span style="font-weight:700;color:#0f172a;">خصم الشحنات الملغاة تلقائياً من العهدة</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;background:#fff;padding:10px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;">
+                        <input type="checkbox" id="pol-tc-debt-cash" ${policy.includeDebtCashInCustody ? 'checked' : ''} style="width:18px;height:18px;">
+                        <span style="font-weight:700;color:#0f172a;">ضم سداد المديونيات النقدي للعهدة</span>
+                    </label>
+                    <div style="background:#fff;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;">
+                        <label style="display:block;font-size:0.8rem;font-weight:700;color:#334155;margin-bottom:4px;">الحد الأقصى العام لعهدة الشحن (ج.م | 0 = مفتوح)</label>
+                        <input type="number" id="pol-tc-max-limit" min="0" step="100" value="${policy.maxCustodyLimit}" class="form-control" style="padding:6px 10px;">
+                    </div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;">
+                        <button type="submit" class="btn primary" style="background:#16a34a;border:none;padding:10px 20px;font-weight:700;">💾 حفظ وتطبيق الربط</button>
+                    </div>
+                </form>
+            ` : ''}
+        `;
+
+        document.getElementById('btn-toggle-treasury-charge-policy')?.addEventListener('click', () => {
+            treasuryPolicyEditorOpen = !treasuryPolicyEditorOpen;
+            renderTreasuryChargePolicyPanel(calculateTreasuryDailyTotals(activeTreasuryDateFilter));
+        });
+
+        document.getElementById('form-treasury-charge-policy')?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            if (!(state as any).settings) (state as any).settings = {};
+            (state as any).settings.treasuryChargingPolicy = {
+                enabled: Boolean((document.getElementById('pol-tc-enabled') as HTMLInputElement)?.checked),
+                blockOnPreviousDayUnsettled: Boolean((document.getElementById('pol-tc-block-prior') as HTMLInputElement)?.checked),
+                autoSuspendOnLimit: Boolean((document.getElementById('pol-tc-auto-suspend') as HTMLInputElement)?.checked),
+                autoUnsuspendOnSettlement: Boolean((document.getElementById('pol-tc-auto-unsuspend') as HTMLInputElement)?.checked),
+                deductCancelledFromTreasury: Boolean((document.getElementById('pol-tc-deduct-cancel') as HTMLInputElement)?.checked),
+                includeDebtCashInCustody: Boolean((document.getElementById('pol-tc-debt-cash') as HTMLInputElement)?.checked),
+                maxCustodyLimit: Math.max(0, Number((document.getElementById('pol-tc-max-limit') as HTMLInputElement)?.value) || 0)
+            };
+            await saveState();
+            treasuryPolicyEditorOpen = false;
+            showToast('تم حفظ وتطبيق إعدادات ربط الخزينة بالشحن بنجاح ✓', 'success');
+            renderTreasuryDashboard();
+            renderTreasuryUserSettlements();
+            renderChargingTreasuryLinkBar();
+        });
+    };
+
     const renderTreasuryDashboard = () => {
 
         const totals = calculateTreasuryDailyTotals(activeTreasuryDateFilter);
+        renderTreasuryChargePolicyPanel(totals);
 
 
 
@@ -24138,7 +24544,7 @@ const handlePrintJudicialControlDetails = () => {
 
             tbody.innerHTML = '';
 
-            const relevantUsers = totals.userSummaries.filter(u => u.totalCollected > 0 || u.totalSettled > 0 || u.remaining > 0 || u.isSuspended);
+            const relevantUsers = totals.userSummaries.filter(u => u.totalCollected > 0 || u.totalSettled > 0 || u.remaining > 0 || (Number(u.priorRemaining) || 0) > 0.01 || u.isSuspended);
 
             if (relevantUsers.length === 0) {
 
@@ -24174,7 +24580,7 @@ const handlePrintJudicialControlDetails = () => {
 
                     tr.innerHTML = `
 
-                        <td><b>${u.fullName}</b> <small style="color:#64748b;">(@${u.username})</small></td>
+                        <td><b>${u.fullName}</b> <small style="color:#64748b;">(@${u.username})</small>${(Number(u.priorRemaining) || 0) > 0.01 ? `<br><span class="badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:0.74rem;padding:2px 6px;border-radius:6px;">متأخرات سابقة: ${Number(u.priorRemaining).toLocaleString()} ج.م</span>` : ''}${(Number(u.maxCustodyLimit) || 0) > 0 ? ` <span class="badge" style="background:#eff6ff;color:#1d4ed8;font-size:0.74rem;padding:2px 6px;border-radius:6px;">سقف: ${Number(u.maxCustodyLimit).toLocaleString()}</span>` : ''}</td>
 
                         <td>${u.zinatAmount.toLocaleString()} ج.م</td>
 
@@ -24194,9 +24600,11 @@ const handlePrintJudicialControlDetails = () => {
 
                         <td>
 
-                            <div style="display:flex; gap:6px;">
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
 
                                 ${u.remaining > 0 ? `<button class="btn btn-sm" onclick="window.openTreasurySettlementModal('${u.username}')" style="background:#10b981; color:#fff; padding:3px 8px; font-size:0.8rem; border-radius:4px;">تصفية 💵</button>` : ''}
+
+                                ${(Number(u.priorRemaining) || 0) > 0.01 ? `<button class="btn btn-sm" onclick="window.openTreasurySettlementModal('${u.username}', 'all')" style="background:#d97706; color:#fff; padding:3px 8px; font-size:0.8rem; border-radius:4px;">تصفية المتأخرات ⚡</button>` : ''}
 
                                 ${u.username !== 'admin' ? `<button class="btn btn-sm" onclick="window.toggleUserSuspension('${u.username}')" style="background:${u.isSuspended ? '#3b82f6' : '#ef4444'}; color:#fff; padding:3px 8px; font-size:0.8rem; border-radius:4px;">${u.isSuspended ? 'تفعيل 🔓' : 'إيقاف ⛔'}</button>` : ''}
 
@@ -24252,11 +24660,11 @@ const handlePrintJudicialControlDetails = () => {
 
         let filtered = allSummaries.filter(u => {
 
-            if (statusFilter === 'unsettled' && u.status !== 'unsettled') return false;
+            if (statusFilter === 'unsettled' && u.status !== 'unsettled' && (Number(u.priorRemaining) || 0) <= 0.01) return false;
 
             if (statusFilter === 'settled' && u.status !== 'settled') return false;
 
-            if (statusFilter === 'all' && u.totalCollected === 0 && u.totalSettled === 0 && !u.isSuspended) return false;
+            if (statusFilter === 'all' && u.totalCollected === 0 && u.totalSettled === 0 && (Number(u.priorRemaining) || 0) <= 0.01 && !u.isSuspended) return false;
 
             if (searchVal) {
 
@@ -24334,7 +24742,7 @@ const handlePrintJudicialControlDetails = () => {
 
             tr.innerHTML = `
 
-                <td><b>${u.fullName}</b> <br><small style="color:#64748b;">اسم الدخول: @${u.username}</small></td>
+                <td><b>${u.fullName}</b> <br><small style="color:#64748b;">اسم الدخول: @${u.username}</small>${(Number(u.priorRemaining) || 0) > 0.01 ? `<br><span class="badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:0.75rem;padding:2px 6px;border-radius:6px;">متأخرات سابقة: ${Number(u.priorRemaining).toLocaleString()} ج.م</span>` : ''}${(Number(u.maxCustodyLimit) || 0) > 0 ? `<br><span class="badge" style="background:#eff6ff;color:#1d4ed8;font-size:0.75rem;padding:2px 6px;border-radius:6px;">سقف الشحن: ${Number(u.maxCustodyLimit).toLocaleString()} ج.م</span>` : ''}</td>
 
                 <td>${getUserRoleBadgesHtml(u.user || u)}</td>
 
@@ -24359,6 +24767,10 @@ const handlePrintJudicialControlDetails = () => {
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
 
                         ${u.remaining > 0 ? `<button class="btn btn-sm btn-primary" onclick="window.openTreasurySettlementModal('${u.username}')" style="background:#10b981; border-color:#10b981; padding:4px 10px; font-weight:bold;">تصفية العهدة 💵</button>` : ''}
+
+                        ${(Number(u.priorRemaining) || 0) > 0.01 ? `<button class="btn btn-sm" onclick="window.openTreasurySettlementModal('${u.username}', 'all')" style="background:#d97706; color:#fff; padding:4px 10px; font-weight:bold;">تصفية المتأخرات ⚡</button>` : ''}
+
+                        ${u.username !== 'admin' ? `<button class="btn btn-sm" onclick="window.setUserTreasuryCustodyLimit('${u.username}')" style="background:#0284c7; color:#fff; padding:4px 10px; font-weight:bold;">⚙️ السقف</button>` : ''}
 
                         ${u.username !== 'admin' ? `<button class="btn btn-sm" onclick="window.toggleUserSuspension('${u.username}')" style="background:${u.isSuspended ? '#2563eb' : '#dc2626'}; color:#fff; padding:4px 10px; font-weight:bold;">${u.isSuspended ? 'إعادة التفعيل 🔓' : 'إيقاف الحساب ⛔'}</button>` : ''}
 
@@ -24647,6 +25059,10 @@ const handlePrintJudicialControlDetails = () => {
 
             if (item.type === 'charging') typeColor = '#0284c7';
 
+            if (item.type === 'charge_cancel') typeColor = '#dc2626';
+
+            if (item.type === 'debt_payment') typeColor = '#0891b2';
+
             if (item.type === 'central_supply') typeColor = '#0f766e';
 
             if (item.type === 'judicial') typeColor = '#8b5cf6';
@@ -24662,6 +25078,14 @@ const handlePrintJudicialControlDetails = () => {
             if (item.type === 'settlement') {
 
                 statusBadgeHtml = '<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-weight:700; padding:4px 8px; border-radius:6px;">تم التوريد والتصفية بالخزينة ✔️</span>';
+
+            } else if (item.type === 'charge_cancel') {
+
+                statusBadgeHtml = '<span class="badge" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; font-weight:700; padding:4px 8px; border-radius:6px;">تم خصم الاسترداد من العهدة ↩️</span>';
+
+            } else if (item.type === 'central_supply') {
+
+                statusBadgeHtml = '<span class="badge" style="background:#ccfbf1; color:#0f766e; border:1px solid #99f6e4; font-weight:700; padding:4px 8px; border-radius:6px;">توريد الخزينة المركزية 🏛️</span>';
 
             } else if (item.type === 'manual_deposit') {
 
@@ -24717,7 +25141,9 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-    (window as any).openTreasurySettlementModal = (username: string) => {
+    let activeSettlementDateOverride: string | null = null;
+
+    (window as any).openTreasurySettlementModal = (username: string, scopeDate?: string) => {
 
         const user = state.users.find(u => u.username === username || normalizeArUserKey(u.fullName) === normalizeArUserKey(username));
 
@@ -24726,9 +25152,10 @@ const handlePrintJudicialControlDetails = () => {
             return;
         }
 
+        activeSettlementDateOverride = scopeDate === 'all' ? 'all' : null;
+        const effectiveDateFilter = activeSettlementDateOverride || activeTreasuryDateFilter;
 
-
-        const summary = calculateUserCustodySummary(user, activeTreasuryDateFilter);
+        const summary = calculateUserCustodySummary(user, effectiveDateFilter);
 
 
 
@@ -25261,9 +25688,10 @@ const handlePrintJudicialControlDetails = () => {
 
         if (!user) return;
 
+        const effectiveSettlementScope = activeSettlementDateOverride || activeTreasuryDateFilter;
+        activeSettlementDateOverride = null;
 
-
-        const summary = calculateUserCustodySummary(user, activeTreasuryDateFilter);
+        const summary = calculateUserCustodySummary(user, effectiveSettlementScope);
 
 
 
@@ -25307,7 +25735,7 @@ const handlePrintJudicialControlDetails = () => {
 
         // تحديث مباشر لحالة السداد والتوريد في دفعات الزينات لتسميع فوري لا يقبل اللبس
 
-        const targetDateNorm = (activeTreasuryDateFilter && activeTreasuryDateFilter !== 'all') ? normalizeDateStr(activeTreasuryDateFilter) : null;
+        const targetDateNorm = (effectiveSettlementScope && effectiveSettlementScope !== 'all') ? normalizeDateStr(effectiveSettlementScope) : null;
 
         (state.zinatCollection || []).forEach((item: any) => {
 
@@ -25403,6 +25831,8 @@ const handlePrintJudicialControlDetails = () => {
         logActivity('تصفية عهدة بالخزينة', `تم تصفية عهدة المحصل "${user.fullName}" بمبلغ ${paidAmount} ج.م (إيصال: ${receiptNumber})`);
 
         await saveState();
+        await reconcileUserAutoUnsuspendFromTreasury(user.username);
+        renderChargingTreasuryLinkBar();
 
 
 
@@ -32106,6 +32536,7 @@ const handlePrintJudicialControlDetails = () => {
             renderTreasuryDashboard();
             renderTreasuryUserSettlements();
             renderTreasuryTransactionsLog();
+            renderChargingTreasuryLinkBar();
         } catch (_) {}
 
     }
@@ -46155,6 +46586,8 @@ const handlePrintJudicialControlDetails = () => {
 
         }
 
+        renderChargingTreasuryLinkBar();
+
     };
 
     (window as any).openChargingForCustomer = (customerId?: string) => {
@@ -47790,6 +48223,8 @@ const handlePrintJudicialControlDetails = () => {
             return;
 
         }
+
+        if (!canUserPerformChargingOperation('شحن الكروت', rechargeAmount)) return;
 
 
 
@@ -50217,6 +50652,7 @@ const handlePrintJudicialControlDetails = () => {
         } else {
             resetNewCardWithChargeUI();
         }
+        renderChargingTreasuryLinkBar();
     };
 
     const resetNewCardWithChargeUI = () => {
@@ -50437,6 +50873,7 @@ const handlePrintJudicialControlDetails = () => {
             rechargeAmtInp?.focus();
             return;
         }
+        if (!canUserPerformChargingOperation('إصدار كارت بديل بشحن', rechargeAmount)) return;
 
         const { totalDeductions, netCredited } = calculateNewChargeCardNet();
         const onSameCard = getReplacementOnSameCard('ncc');
@@ -54503,6 +54940,8 @@ const openDebtPayoffModal = (debtId: string) => {
             };
 
             if (!state.treasuryTransactions) state.treasuryTransactions = [];
+
+            stampItemWithScope(debtTrans);
 
             state.treasuryTransactions.push(debtTrans);
 
