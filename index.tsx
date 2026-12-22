@@ -58534,22 +58534,6 @@ const openDebtPayoffModal = (debtId: string) => {
 
         <div class="input-group">
 
-            <label for="filter-lifting-unit-status">وحدة الرفع</label>
-
-            <select id="filter-lifting-unit-status">
-
-                <option value="">الكل</option>
-
-                <option value="delivered">تم التسليم لوحدة الرفع</option>
-
-                <option value="not_delivered">لم يُسلّم لوحدة الرفع</option>
-
-            </select>
-
-        </div>
-
-        <div class="input-group">
-
             <label for="filter-meterType">نوع العداد</label>
 
             <div class="custom-multiselect" id="filter-meterType-multiselect">
