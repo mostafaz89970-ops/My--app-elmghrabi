@@ -41801,9 +41801,13 @@ const handleRepairFormSubmit = (event) => {
 };
 const SENT_METERS_PAGE_CONFIG = {
     'sent-faults': { status: 'مرفوع أعطال', title: 'مرسل أعطال (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الأعطال المرسلة من المجالس القروية', icon: '⚠️', accent: '#d97706' },
-    'sent-replacement': { status: 'مرفوع إحلال', title: 'مرسل إحلال (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الإحلال المرسلة من المجالس القروية', icon: '🔄', accent: '#2563eb' },
+    'sent-replacement': { status: 'مرفوع إحلال', title: 'مرسل إحلال (وحدة الرفع)', subtitle: 'استقبال عدادات الإحلال وتحديد حالة العداد وإعادة تهيئة العدادات مسبقة الدفع السليمة', icon: '🔄', accent: '#2563eb', isReplacementConditionMode: true },
     'sent-scrapped': { status: 'استغناء', title: 'مرسل استغناء (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الاستغناء المرسلة من المجالس القروية', icon: '📦', accent: '#475569' },
     'sent-demolition': { status: 'هدم', title: 'مرسل هدم (وحدة الرفع - منتهية الاشتراك)', subtitle: 'استقبال عدادات الهدم (منتهية الاشتراك) المرسلة من المجالس القروية وتأكيد استلامها وتصفيتها نهائياً', icon: '🏚️', accent: '#dc2626', isEndedSubscription: true }
+};
+const isPrepaidMeterType = (meterType) => {
+    const val = String(meterType || '').trim();
+    return /مسبق\s*الدفع|مسبق|prepaid/i.test(val);
 };
 const sentMetersFilterState = {
     'sent-faults': { flowStatus: 'pending_receive', council: '', dateFrom: '', dateTo: '', search: '' },
@@ -41847,7 +41851,7 @@ const openSentMetersActionModal = (mode, meterIds, onDone) => {
             state.meters = state.meters.map(m => {
                 if (!idSet.has(m.id))
                     return m;
-                const copy = Object.assign(Object.assign({}, m), { sentToMetersAdmin: false, receivedByMetersAdmin: false, sentBackToCouncil: false, receivedBackByCouncil: false, endedSubscriptionConfirmed: false });
+                const copy = Object.assign(Object.assign({}, m), { sentToMetersAdmin: false, receivedByMetersAdmin: false, sentBackToCouncil: false, receivedBackByCouncil: false, endedSubscriptionConfirmed: false, meterReinitialized: false });
                 if (m.sentSourceStatus) {
                     copy.subscriberType = m.sentSourceStatus;
                     delete copy.sentSourceStatus;
@@ -41870,6 +41874,13 @@ const openSentMetersActionModal = (mode, meterIds, onDone) => {
                 delete copy.endedSubscriptionDate;
                 delete copy.endedSubscriptionBy;
                 delete copy.endedSubscriptionNotes;
+                delete copy.replacementMeterCondition;
+                delete copy.replacementMeterConditionDate;
+                delete copy.replacementMeterConditionBy;
+                delete copy.replacementMeterConditionNotes;
+                delete copy.meterReinitializedDate;
+                delete copy.meterReinitializedBy;
+                delete copy.meterReinitializedNotes;
                 return copy;
             });
             logActivity('إلغاء إرسال / استلام (مرسل المجالس)', `إلغاء حالة الإرسال والاستلام لـ ${allowedMeters.length} عداد.`);
@@ -42268,6 +42279,199 @@ const openDemolitionEndSubscriptionModal = (meterIds, onDone) => {
         showToast(`تم تأكيد إنهاء الاشتراك لـ ${allowedMeters.length} عداد بنجاح 🔒`, 'success');
     });
 };
+const openReplacementConditionModal = (meterIds, onDone) => {
+    var _a, _b, _c, _d;
+    if (!hasButtonPermission('confirm_receive_council_meters') && !hasButtonPermission('process_and_return_sent_meters')) {
+        showToast('ليس لديك صلاحية تسجيل حالة العداد.', 'error');
+        return;
+    }
+    const allowedMeters = meterIds
+        .map(id => state.meters.find(m => m.id === id))
+        .filter((m) => Boolean(m && matchesMeterScope(m) && m.receivedByMetersAdmin));
+    if (allowedMeters.length === 0) {
+        showToast('يجب تأكيد استلام عدادات الإحلال بوحدة الرفع أولاً قبل تسجيل حالة العداد.', 'error');
+        return;
+    }
+    (_a = document.getElementById('sent-meters-condition-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    const todayStr = new Date().toISOString().split('T')[0];
+    const sample = allowedMeters[0];
+    const councilLabel = Array.from(new Set(allowedMeters.map(m => m.sentFromCouncil || resolveMeterCouncil(m) || 'غير محدد'))).join('، ');
+    const currentCondition = String(sample.replacementMeterCondition || 'سليم').trim() || 'سليم';
+    const hasPrepaid = allowedMeters.some(m => isPrepaidMeterType(m.meterType));
+    const modal = document.createElement('div');
+    modal.id = 'sent-meters-condition-modal';
+    modal.className = 'jc-modern-backdrop';
+    modal.innerHTML = `
+            <div class="jc-modern-modal" role="dialog" aria-modal="true">
+                <div class="jc-modern-header" style="background:linear-gradient(135deg,#0284c7,#0369a1);">
+                    <div class="jc-modern-title-wrap">
+                        <span class="jc-modern-icon">📋</span>
+                        <div>
+                            <h4 class="jc-modern-title">تسجيل حالة عداد الإحلال</h4>
+                            <div class="jc-modern-subtitle">${allowedMeters.length === 1 ? `${sample.subscriberName || '-'} — شاسية: ${sample.meterChassisNumber || '-'} (${sample.meterType || 'غير محدد'})` : `عدد العدادات المحددة: ${allowedMeters.length} عداد`}</div>
+                        </div>
+                    </div>
+                    <button type="button" id="sm-cond-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
+                </div>
+                <form id="sent-meters-condition-form">
+                    <div class="jc-modern-body">
+                        <div class="jc-modern-kpi">
+                            <span class="jc-modern-pill">🔄 <b>التصنيف:</b> عداد مرفوع إحلال</span>
+                            <span class="jc-modern-pill">📊 <b>العدد:</b> ${allowedMeters.length}</span>
+                            <span class="jc-modern-pill">🏘️ <b>المجلس:</b> ${councilLabel}</span>
+                        </div>
+                        <div class="jc-modern-field">
+                            <label for="sm-cond-value">حالة العداد بعد الفحص</label>
+                            <select id="sm-cond-value" class="jc-modern-input" required>
+                                <option value="سليم" ${currentCondition === 'سليم' ? 'selected' : ''}>✅ سليم (صالح للاستخدام)</option>
+                                <option value="تالف" ${currentCondition === 'تالف' ? 'selected' : ''}>⚠️ تالف (غير صالح)</option>
+                                <option value="مكهن" ${currentCondition === 'مكهن' ? 'selected' : ''}>📦 مكهن / تخريد</option>
+                            </select>
+                        </div>
+                        ${hasPrepaid ? `<div style="background:#f0fdf4; border:1px solid #86efac; color:#166534; padding:8px 10px; border-radius:8px; font-size:0.82rem; font-weight:700; margin-bottom:10px;">💡 عند اختيار «سليم» لعداد مسبق الدفع، سيظهر زر «إعادة تهيئة العداد» في عمود الإجراءات.</div>` : ''}
+                        <div class="jc-modern-field">
+                            <label for="sm-cond-date">تاريخ الفحص وتسجيل الحالة</label>
+                            <input type="date" id="sm-cond-date" class="jc-modern-input" value="${sample.replacementMeterConditionDate || todayStr}" required>
+                        </div>
+                        <div class="jc-modern-field" style="margin-bottom:0;">
+                            <label for="sm-cond-notes">ملاحظات الفحص (اختياري)</label>
+                            <textarea id="sm-cond-notes" rows="2" class="jc-modern-input" placeholder="أدخل أي ملاحظات حول حالة العداد...">${sample.replacementMeterConditionNotes || ''}</textarea>
+                        </div>
+                    </div>
+                    <div class="jc-modern-actions">
+                        <button type="button" id="sm-cond-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                        <button type="submit" class="jc-modern-btn jc-modern-btn-success">💾 حفظ حالة العداد</button>
+                    </div>
+                </form>
+            </div>
+        `;
+    document.body.appendChild(modal);
+    const onEsc = (ev) => { if (ev.key === 'Escape')
+        closeModal(); };
+    const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
+    document.addEventListener('keydown', onEsc);
+    (_b = modal.querySelector('#sm-cond-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
+    (_c = modal.querySelector('#sm-cond-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    modal.addEventListener('click', (ev) => { if (ev.target === modal)
+        closeModal(); });
+    (_d = modal.querySelector('#sent-meters-condition-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
+        var _a, _b, _c;
+        ev.preventDefault();
+        const chosenCondition = String(((_a = modal.querySelector('#sm-cond-value')) === null || _a === void 0 ? void 0 : _a.value) || 'سليم').trim() || 'سليم';
+        const condDate = String(((_b = modal.querySelector('#sm-cond-date')) === null || _b === void 0 ? void 0 : _b.value) || todayStr).trim() || todayStr;
+        const condNotes = String(((_c = modal.querySelector('#sm-cond-notes')) === null || _c === void 0 ? void 0 : _c.value) || '').trim();
+        const actorName = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم';
+        const idSet = new Set(allowedMeters.map(m => m.id));
+        state.meters = state.meters.map(m => {
+            if (!idSet.has(m.id))
+                return m;
+            const copy = Object.assign(Object.assign({}, m), { replacementMeterCondition: chosenCondition, replacementMeterConditionDate: condDate, replacementMeterConditionBy: actorName, replacementMeterConditionNotes: condNotes });
+            if (chosenCondition !== 'سليم') {
+                copy.meterReinitialized = false;
+                delete copy.meterReinitializedDate;
+                delete copy.meterReinitializedBy;
+                delete copy.meterReinitializedNotes;
+            }
+            return copy;
+        });
+        closeModal();
+        logActivity('تسجيل حالة عداد الإحلال', `تحديث حالة ${allowedMeters.length} عداد إحلال من (${councilLabel}) إلى "${chosenCondition}".`, condNotes || undefined);
+        await saveState();
+        renderDashboard();
+        if (onDone)
+            onDone();
+        showToast(`تم تسجيل حالة العداد (${chosenCondition}) لـ ${allowedMeters.length} عداد بنجاح ✅`, 'success');
+    });
+};
+const openReplacementMeterReinitModal = (meterIds, onDone) => {
+    var _a, _b, _c, _d;
+    if (!hasButtonPermission('confirm_receive_council_meters') && !hasButtonPermission('process_and_return_sent_meters')) {
+        showToast('ليس لديك صلاحية تنفيذ إعادة تهيئة العداد.', 'error');
+        return;
+    }
+    const allowedMeters = meterIds
+        .map(id => state.meters.find(m => m.id === id))
+        .filter((m) => Boolean(m &&
+        matchesMeterScope(m) &&
+        m.receivedByMetersAdmin &&
+        isPrepaidMeterType(m.meterType) &&
+        String(m.replacementMeterCondition || '').trim() === 'سليم'));
+    if (allowedMeters.length === 0) {
+        showToast('هذا الإجراء متاح فقط للعدادات مسبقة الدفع التي تم تسجيل حالتها «سليم».', 'error');
+        return;
+    }
+    (_a = document.getElementById('sent-meters-reinit-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    const todayStr = new Date().toISOString().split('T')[0];
+    const sample = allowedMeters[0];
+    const councilLabel = Array.from(new Set(allowedMeters.map(m => m.sentFromCouncil || resolveMeterCouncil(m) || 'غير محدد'))).join('، ');
+    const modal = document.createElement('div');
+    modal.id = 'sent-meters-reinit-modal';
+    modal.className = 'jc-modern-backdrop';
+    modal.innerHTML = `
+            <div class="jc-modern-modal" role="dialog" aria-modal="true">
+                <div class="jc-modern-header" style="background:linear-gradient(135deg,#0f766e,#0d9488);">
+                    <div class="jc-modern-title-wrap">
+                        <span class="jc-modern-icon">⚙️</span>
+                        <div>
+                            <h4 class="jc-modern-title">إعادة تهيئة العداد (مسبق الدفع)</h4>
+                            <div class="jc-modern-subtitle">${allowedMeters.length === 1 ? `${sample.subscriberName || '-'} — شاسية: ${sample.meterChassisNumber || '-'}` : `عدد العدادات المؤهلة المحددة: ${allowedMeters.length} عداد`}</div>
+                        </div>
+                    </div>
+                    <button type="button" id="sm-reinit-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
+                </div>
+                <form id="sent-meters-reinit-form">
+                    <div class="jc-modern-body">
+                        <div class="jc-modern-kpi">
+                            <span class="jc-modern-pill">💳 <b>النوع:</b> مسبق الدفع</span>
+                            <span class="jc-modern-pill">💚 <b>الحالة:</b> سليم</span>
+                            <span class="jc-modern-pill">🏘️ <b>المجلس:</b> ${councilLabel}</span>
+                        </div>
+                        <div class="jc-modern-field">
+                            <label for="sm-reinit-date">تاريخ إعادة التهيئة</label>
+                            <input type="date" id="sm-reinit-date" class="jc-modern-input" value="${todayStr}" required>
+                        </div>
+                        <div class="jc-modern-field" style="margin-bottom:0;">
+                            <label for="sm-reinit-notes">ملاحظات إعادة التهيئة (اختياري)</label>
+                            <textarea id="sm-reinit-notes" rows="2" class="jc-modern-input" placeholder="أدخل تفاصيل تصفير العداد / إعادة تهيئة الكارت والمخزن..."></textarea>
+                        </div>
+                    </div>
+                    <div class="jc-modern-actions">
+                        <button type="button" id="sm-reinit-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                        <button type="submit" class="jc-modern-btn jc-modern-btn-success">⚙️ تأكيد إعادة تهيئة العداد</button>
+                    </div>
+                </form>
+            </div>
+        `;
+    document.body.appendChild(modal);
+    const onEsc = (ev) => { if (ev.key === 'Escape')
+        closeModal(); };
+    const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
+    document.addEventListener('keydown', onEsc);
+    (_b = modal.querySelector('#sm-reinit-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
+    (_c = modal.querySelector('#sm-reinit-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    modal.addEventListener('click', (ev) => { if (ev.target === modal)
+        closeModal(); });
+    (_d = modal.querySelector('#sent-meters-reinit-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
+        var _a, _b;
+        ev.preventDefault();
+        const reinitDate = String(((_a = modal.querySelector('#sm-reinit-date')) === null || _a === void 0 ? void 0 : _a.value) || todayStr).trim() || todayStr;
+        const reinitNotes = String(((_b = modal.querySelector('#sm-reinit-notes')) === null || _b === void 0 ? void 0 : _b.value) || '').trim();
+        const actorName = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم';
+        const idSet = new Set(allowedMeters.map(m => m.id));
+        state.meters = state.meters.map(m => {
+            if (!idSet.has(m.id))
+                return m;
+            return Object.assign(Object.assign({}, m), { meterReinitialized: true, meterReinitializedDate: reinitDate, meterReinitializedBy: actorName, meterReinitializedNotes: reinitNotes });
+        });
+        closeModal();
+        logActivity('إعادة تهيئة العداد (مسبق الدفع - إحلال)', `إعادة تهيئة ${allowedMeters.length} عداد مسبق الدفع سليم من (${councilLabel}).`, reinitNotes || undefined);
+        await saveState();
+        renderDashboard();
+        if (onDone)
+            onDone();
+        showToast(`تمت إعادة تهيئة ${allowedMeters.length} عداد مسبق الدفع بنجاح ⚙️`, 'success');
+    });
+};
 const printSentMetersManifest = (cfg, rows, filterDesc) => {
     const w = window.open('', '_blank');
     if (!w) {
@@ -42278,16 +42482,18 @@ const printSentMetersManifest = (cfg, rows, filterDesc) => {
         const council = m.sentFromCouncil || resolveMeterCouncil(m) || '—';
         const statusText = (m.endedSubscriptionConfirmed || (cfg.status === 'هدم' && m.liquidationDate))
             ? `منتهي الاشتراك - مؤكد (${m.endedSubscriptionDate || m.liquidationDate || ''}) - ${m.endedSubscriptionBy || m.receivedByMetersAdminBy || ''}`
-            : (m.receivedBackByCouncil
-                ? `تم استلام المجلس (${m.sentBackToCouncilAction || ''}) ${m.receivedBackByCouncilDate || ''} - ${m.receivedBackByCouncilBy || ''}`
-                : (m.sentBackToCouncil
-                    ? `${m.sentBackToCouncilAction || 'مرتجع'} / مرسل للمجلس (${m.sentBackToCouncilDate || ''})`
-                    : (m.receivedByMetersAdmin
-                        ? `تم الاستلام بوحدة الرفع (${m.receivedByMetersAdminDate || ''}) - ${m.receivedByMetersAdminBy || ''}`
-                        : (m.sentToMetersAdmin
-                            ? `مرسل (${m.sentToMetersAdminDate || ''}) - ${m.sentToMetersAdminBy || ''}`
-                            : 'جاهز للإرسال'))));
-        const notesCell = [m.sentBackToCouncilNewChassis ? `بديل: ${m.sentBackToCouncilNewChassis}` : '', m.endedSubscriptionNotes || m.receivedBackByCouncilNotes || m.sentBackToCouncilNotes || m.receivedByMetersAdminNotes || m.sentToMetersAdminNotes || ''].filter(Boolean).join(' | ');
+            : (cfg.status === 'مرفوع إحلال' && m.receivedByMetersAdmin
+                ? `${m.replacementMeterCondition ? `حالة العداد: ${m.replacementMeterCondition} (${m.replacementMeterConditionDate || ''})` : `تم الاستلام بوحدة الرفع (${m.receivedByMetersAdminDate || ''})`}${m.meterReinitialized ? ` | تمت إعادة التهيئة (${m.meterReinitializedDate || ''})` : ''}`
+                : (m.receivedBackByCouncil
+                    ? `تم استلام المجلس (${m.sentBackToCouncilAction || ''}) ${m.receivedBackByCouncilDate || ''} - ${m.receivedBackByCouncilBy || ''}`
+                    : (m.sentBackToCouncil
+                        ? `${m.sentBackToCouncilAction || 'مرتجع'} / مرسل للمجلس (${m.sentBackToCouncilDate || ''})`
+                        : (m.receivedByMetersAdmin
+                            ? `تم الاستلام بوحدة الرفع (${m.receivedByMetersAdminDate || ''}) - ${m.receivedByMetersAdminBy || ''}`
+                            : (m.sentToMetersAdmin
+                                ? `مرسل (${m.sentToMetersAdminDate || ''}) - ${m.sentToMetersAdminBy || ''}`
+                                : 'جاهز للإرسال')))));
+        const notesCell = [m.sentBackToCouncilNewChassis ? `بديل: ${m.sentBackToCouncilNewChassis}` : '', m.meterReinitializedNotes || m.replacementMeterConditionNotes || m.endedSubscriptionNotes || m.receivedBackByCouncilNotes || m.sentBackToCouncilNotes || m.receivedByMetersAdminNotes || m.sentToMetersAdminNotes || ''].filter(Boolean).join(' | ');
         return `<tr>
                 <td>${idx + 1}</td>
                 <td>${m.accountRefF || ''}</td>
@@ -42330,12 +42536,13 @@ const printSentMetersManifest = (cfg, rows, filterDesc) => {
     setTimeout(() => { w.focus(); w.print(); w.close(); }, 250);
 };
 const renderSentMetersPage = (sectionId) => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
     const cfg = SENT_METERS_PAGE_CONFIG[sectionId];
     const container = document.getElementById(`sent-meters-workspace-${sectionId}`);
     if (!cfg || !container)
         return;
     const isEndedMode = Boolean(cfg.isEndedSubscription);
+    const isReplacementMode = Boolean(cfg.isReplacementConditionMode);
     const fs = sentMetersFilterState[sectionId];
     if (fs.flowStatus === 'ready_to_send')
         fs.flowStatus = 'pending_receive';
@@ -42343,14 +42550,22 @@ const renderSentMetersPage = (sectionId) => {
         fs.flowStatus = 'received';
     if (!isEndedMode && fs.flowStatus === 'ended_settled')
         fs.flowStatus = 'received';
+    if (isReplacementMode && fs.flowStatus === 'sent_back_to_council')
+        fs.flowStatus = 'received';
+    if (!isReplacementMode && ['condition_recorded', 'condition_healthy', 'condition_damaged', 'reinitialized'].includes(fs.flowStatus))
+        fs.flowStatus = 'received';
     const scopedStatusMeters = (state.meters || []).filter(m => matchesMeterScope(m) && !!m.sentToMetersAdmin && String(m.sentSourceStatus || m.subscriberType || '').trim() === cfg.status);
     const isMeterEndedSettled = (m) => Boolean(m.endedSubscriptionConfirmed || (isEndedMode && m.liquidationDate));
     const pendingReceiveCount = scopedStatusMeters.filter(m => !m.receivedByMetersAdmin).length;
     const receivedCount = isEndedMode
         ? scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !isMeterEndedSettled(m)).length
-        : scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !m.sentBackToCouncil).length;
+        : (isReplacementMode
+            ? scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !m.replacementMeterCondition).length
+            : scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !m.sentBackToCouncil).length);
     const endedSettledCount = isEndedMode ? scopedStatusMeters.filter(m => isMeterEndedSettled(m)).length : 0;
-    const sentBackCount = isEndedMode ? 0 : scopedStatusMeters.filter(m => !!m.sentBackToCouncil).length;
+    const conditionRecordedCount = isReplacementMode ? scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !!m.replacementMeterCondition).length : 0;
+    const reinitializedCount = isReplacementMode ? scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !!m.meterReinitialized).length : 0;
+    const sentBackCount = (isEndedMode || isReplacementMode) ? 0 : scopedStatusMeters.filter(m => !!m.sentBackToCouncil).length;
     const allowedCouncils = getScopedMeterCouncilsForBranch('all');
     const extraCouncils = Array.from(new Set(scopedStatusMeters.map(m => resolveMeterCouncil(m)).filter(Boolean)));
     const councilOptions = Array.from(new Set([...allowedCouncils, ...extraCouncils])).sort();
@@ -42362,12 +42577,24 @@ const renderSentMetersPage = (sectionId) => {
                 if (!(m.receivedByMetersAdmin && !isMeterEndedSettled(m)))
                     return false;
             }
+            else if (isReplacementMode) {
+                if (!(m.receivedByMetersAdmin && !m.replacementMeterCondition))
+                    return false;
+            }
             else {
                 if (!(m.receivedByMetersAdmin && !m.sentBackToCouncil))
                     return false;
             }
         }
         if (fs.flowStatus === 'ended_settled' && !isMeterEndedSettled(m))
+            return false;
+        if (fs.flowStatus === 'condition_recorded' && !(m.receivedByMetersAdmin && !!m.replacementMeterCondition))
+            return false;
+        if (fs.flowStatus === 'condition_healthy' && !(m.receivedByMetersAdmin && String(m.replacementMeterCondition || '').trim() === 'سليم'))
+            return false;
+        if (fs.flowStatus === 'condition_damaged' && !(m.receivedByMetersAdmin && ['تالف', 'مكهن'].includes(String(m.replacementMeterCondition || '').trim())))
+            return false;
+        if (fs.flowStatus === 'reinitialized' && !(m.receivedByMetersAdmin && !!m.meterReinitialized))
             return false;
         if (fs.flowStatus === 'sent_back_to_council' && !m.sentBackToCouncil)
             return false;
@@ -42377,7 +42604,7 @@ const renderSentMetersPage = (sectionId) => {
                 return false;
         }
         if (fs.dateFrom || fs.dateTo) {
-            const d = String(m.endedSubscriptionDate || m.liquidationDate || m.sentBackToCouncilDate || m.receivedBackByCouncilDate || m.sentToMetersAdminDate || m.receivedByMetersAdminDate || m.removalDate || m.demolitionDate || '').slice(0, 10);
+            const d = String(m.meterReinitializedDate || m.replacementMeterConditionDate || m.endedSubscriptionDate || m.liquidationDate || m.sentBackToCouncilDate || m.receivedBackByCouncilDate || m.sentToMetersAdminDate || m.receivedByMetersAdminDate || m.removalDate || m.demolitionDate || '').slice(0, 10);
             if (!d || (fs.dateFrom && d < fs.dateFrom) || (fs.dateTo && d > fs.dateTo))
                 return false;
         }
@@ -42385,7 +42612,7 @@ const renderSentMetersPage = (sectionId) => {
             const q = fs.search.toLowerCase();
             const hay = [
                 m.subscriberName, m.subscriptionCode, m.meterChassisNumber, m.sentBackToCouncilNewChassis, m.address,
-                resolveMeterCouncil(m), m.sentFromCouncil, m.sentToMetersAdminBy, m.receivedByMetersAdminBy, m.sentBackToCouncilAction, m.receivedBackByCouncilBy, m.endedSubscriptionBy
+                resolveMeterCouncil(m), m.sentFromCouncil, m.sentToMetersAdminBy, m.receivedByMetersAdminBy, m.sentBackToCouncilAction, m.receivedBackByCouncilBy, m.endedSubscriptionBy, m.replacementMeterCondition, m.replacementMeterConditionBy
             ].map(v => String(v || '').toLowerCase()).join(' ');
             if (!hay.includes(q))
                 return false;
@@ -42394,9 +42621,10 @@ const renderSentMetersPage = (sectionId) => {
     });
     const isFaultsInRepairsFlow = sectionId === 'sent-faults';
     const canConfirm = !isFaultsInRepairsFlow && hasButtonPermission('confirm_receive_council_meters');
-    const canProcessReturn = !isEndedMode && hasButtonPermission('process_and_return_sent_meters');
+    const canProcessReturn = !isEndedMode && !isReplacementMode && hasButtonPermission('process_and_return_sent_meters');
     const canEndSub = isEndedMode && (canConfirm || hasButtonPermission('process_and_return_sent_meters'));
-    const canCouncilConfirmReturn = !isEndedMode && (hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters'));
+    const canManageReplacementCondition = isReplacementMode && (canConfirm || hasButtonPermission('process_and_return_sent_meters'));
+    const canCouncilConfirmReturn = !isEndedMode && !isReplacementMode && (hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters'));
     const canCancel = hasButtonPermission('cancel_dispatch_receive_meters');
     container.innerHTML = `
             <div class="table-container">
@@ -42418,7 +42646,7 @@ const renderSentMetersPage = (sectionId) => {
                             <div style="font-size:1.45rem; font-weight:800; color:#b45309; margin-top:4px;">${pendingReceiveCount}</div>
                         </button>
                         <button type="button" class="sm-kpi-tab" data-flow="received" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'received' ? '#059669' : '#e2e8f0'}; background:${fs.flowStatus === 'received' ? '#ecfdf5' : '#fff'}; transition:all 0.15s ease;">
-                            <div style="font-size:0.8rem; color:#065f46; font-weight:700;">${isEndedMode ? '✅ مستلم بوحدة الرفع (بانتظار الإغلاق)' : '✅ مستلم بوحدة الرفع (قيد الإجراء)'}</div>
+                            <div style="font-size:0.8rem; color:#065f46; font-weight:700;">${isEndedMode ? '✅ مستلم بوحدة الرفع (بانتظار الإغلاق)' : (isReplacementMode ? '✅ مستلم بوحدة الرفع (بانتظار الفحص)' : '✅ مستلم بوحدة الرفع (قيد الإجراء)')}</div>
                             <div style="font-size:1.45rem; font-weight:800; color:#059669; margin-top:4px;">${receivedCount}</div>
                         </button>
                         ${isEndedMode ? `
@@ -42426,25 +42654,39 @@ const renderSentMetersPage = (sectionId) => {
                                 <div style="font-size:0.8rem; color:#991b1b; font-weight:700;">🔒 منتهي الاشتراك (تمت التصفية/الإغلاق)</div>
                                 <div style="font-size:1.45rem; font-weight:800; color:#dc2626; margin-top:4px;">${endedSettledCount}</div>
                             </button>
+                        ` : (isReplacementMode ? `
+                            <button type="button" class="sm-kpi-tab" data-flow="condition_recorded" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${['condition_recorded', 'condition_healthy', 'condition_damaged'].includes(fs.flowStatus) ? '#0284c7' : '#e2e8f0'}; background:${['condition_recorded', 'condition_healthy', 'condition_damaged'].includes(fs.flowStatus) ? '#f0f9ff' : '#fff'}; transition:all 0.15s ease;">
+                                <div style="font-size:0.8rem; color:#0369a1; font-weight:700;">📋 تم تسجيل حالة العداد</div>
+                                <div style="font-size:1.45rem; font-weight:800; color:#0284c7; margin-top:4px;">${conditionRecordedCount}</div>
+                            </button>
+                            <button type="button" class="sm-kpi-tab" data-flow="reinitialized" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'reinitialized' ? '#0f766e' : '#e2e8f0'}; background:${fs.flowStatus === 'reinitialized' ? '#f0fdfa' : '#fff'}; transition:all 0.15s ease;">
+                                <div style="font-size:0.8rem; color:#115e59; font-weight:700;">⚙️ تمت إعادة التهيئة (مسبق الدفع)</div>
+                                <div style="font-size:1.45rem; font-weight:800; color:#0f766e; margin-top:4px;">${reinitializedCount}</div>
+                            </button>
                         ` : `
                             <button type="button" class="sm-kpi-tab" data-flow="sent_back_to_council" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'sent_back_to_council' ? '#7c3aed' : '#e2e8f0'}; background:${fs.flowStatus === 'sent_back_to_council' ? '#f5f3ff' : '#fff'}; transition:all 0.15s ease;">
                                 <div style="font-size:0.8rem; color:#6d28d9; font-weight:700;">🚚 مرسل للمجلس للاستلام</div>
                                 <div style="font-size:1.45rem; font-weight:800; color:#7c3aed; margin-top:4px;">${sentBackCount}</div>
                             </button>
-                        `}
+                        `)}
                     </div>
 
                     <div class="multi-filter-container" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
                         <div class="input-group" style="flex:1; min-width:170px; margin-bottom:0;">
-                            <label>${isEndedMode ? 'حالة العداد منتهي الاشتراك' : 'حالة الاستلام'}</label>
+                            <label>${isEndedMode ? 'حالة العداد منتهي الاشتراك' : (isReplacementMode ? 'حالة عداد الإحلال' : 'حالة الاستلام')}</label>
                             <select id="sm-flow-${sectionId}">
                                 <option value="pending_receive" ${fs.flowStatus === 'pending_receive' ? 'selected' : ''}>⏳ بانتظار تأكيد الاستلام</option>
-                                <option value="received" ${fs.flowStatus === 'received' ? 'selected' : ''}>${isEndedMode ? '✅ مستلم بوحدة الرفع (بانتظار الإغلاق)' : '✅ مستلم بوحدة الرفع (قيد الإجراء)'}</option>
+                                <option value="received" ${fs.flowStatus === 'received' ? 'selected' : ''}>${isEndedMode ? '✅ مستلم بوحدة الرفع (بانتظار الإغلاق)' : (isReplacementMode ? '✅ مستلم بوحدة الرفع (بدون حالة)' : '✅ مستلم بوحدة الرفع (قيد الإجراء)')}</option>
                                 ${isEndedMode ? `
                                     <option value="ended_settled" ${fs.flowStatus === 'ended_settled' ? 'selected' : ''}>🔒 منتهي الاشتراك (تمت التصفية/الإغلاق)</option>
+                                ` : (isReplacementMode ? `
+                                    <option value="condition_recorded" ${fs.flowStatus === 'condition_recorded' ? 'selected' : ''}>📋 تم تسجيل حالة العداد (الكل)</option>
+                                    <option value="condition_healthy" ${fs.flowStatus === 'condition_healthy' ? 'selected' : ''}>💚 حالة العداد: سليم</option>
+                                    <option value="condition_damaged" ${fs.flowStatus === 'condition_damaged' ? 'selected' : ''}>⚠️ حالة العداد: تالف / مكهن</option>
+                                    <option value="reinitialized" ${fs.flowStatus === 'reinitialized' ? 'selected' : ''}>⚙️ تمت إعادة التهيئة (مسبق الدفع)</option>
                                 ` : `
                                     <option value="sent_back_to_council" ${fs.flowStatus === 'sent_back_to_council' ? 'selected' : ''}>🚚 مرسل للمجلس للاستلام</option>
-                                `}
+                                `)}
                                 <option value="all" ${fs.flowStatus === 'all' ? 'selected' : ''}>الكل (${scopedStatusMeters.length})</option>
                             </select>
                         </div>
@@ -42473,6 +42715,8 @@ const renderSentMetersPage = (sectionId) => {
                         ${canConfirm ? `<button type="button" class="btn" id="sm-bulk-confirm-${sectionId}" style="background:#059669; color:#fff; font-weight:700;">✅ تأكيد استلام المحدد</button>` : ''}
                         ${isFaultsInRepairsFlow ? `<span style="background:#fffbeb; color:#92400e; border:1px solid #fcd34d; padding:5px 10px; border-radius:8px; font-size:0.8rem; font-weight:700;">🔔 تأكيد استلام عدادات الأعطال من المجالس يتم من داخل صفحة «الإصلاحات»</span>` : ''}
                         ${canEndSub ? `<button type="button" class="btn" id="sm-bulk-end-sub-${sectionId}" style="background:#b45309; color:#fff; font-weight:700;">🔒 تأكيد إنهاء الاشتراك للمحدد</button>` : ''}
+                        ${canManageReplacementCondition ? `<button type="button" class="btn" id="sm-bulk-condition-${sectionId}" style="background:#0284c7; color:#fff; font-weight:700;">📋 حالة العداد للمحدد</button>` : ''}
+                        ${canManageReplacementCondition ? `<button type="button" class="btn" id="sm-bulk-reinit-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">⚙️ إعادة تهيئة المحدد (مسبق الدفع - سليم)</button>` : ''}
                         ${canProcessReturn ? `<button type="button" class="btn" id="sm-bulk-repaired-return-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">🔧 تم الإصلاح / الاستبدال للمحدد وإرسال للمجلس</button>` : ''}
                         ${canCouncilConfirmReturn ? `<button type="button" class="btn" id="sm-bulk-council-confirm-${sectionId}" style="background:#7c3aed; color:#fff; font-weight:700;">🏁 تأكيد استلام المجلس للمحدد</button>` : ''}
                         ${canCancel ? `<button type="button" class="btn" id="sm-bulk-cancel-${sectionId}" style="background:#ef4444; color:#fff; font-weight:700;">↩️ إلغاء الإرسال / الاستلام</button>` : ''}
@@ -42496,7 +42740,7 @@ const renderSentMetersPage = (sectionId) => {
                                 <th>تاريخ الرفع</th>
                                 <th>تفاصيل الإرسال</th>
                                 <th>حالة الاستلام</th>
-                                <th>إجراءات</th>
+                                <th>${isReplacementMode ? 'إجراءات (حالة العداد)' : 'إجراءات'}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -42507,17 +42751,29 @@ const renderSentMetersPage = (sectionId) => {
             ? `<div style="font-size:0.78rem; color:#0369a1; font-weight:700;">📤 ${m.sentToMetersAdminDate || ''}<br><span style="color:#475569; font-weight:500;">${m.sentToMetersAdminBy || ''}</span>${m.sentToMetersAdminNotes ? `<div style="color:#64748b; font-size:0.72rem;">📝 ${m.sentToMetersAdminNotes}</div>` : ''}</div>`
             : `<span style="color:#94a3b8; font-size:0.8rem;">لم يُرسل بعد</span>`;
         const endedSettled = isMeterEndedSettled(m);
+        const condVal = String(m.replacementMeterCondition || '').trim();
+        const canShowReinitBtn = isReplacementMode && !!m.receivedByMetersAdmin && isPrepaidMeterType(m.meterType) && condVal === 'سليم' && !m.meterReinitialized;
+        const condBadgeColor = condVal === 'سليم'
+            ? { bg: '#ecfdf5', color: '#047857', border: '#a7f3d0', icon: '💚' }
+            : (condVal === 'تالف'
+                ? { bg: '#fef2f2', color: '#b91c1c', border: '#fecaca', icon: '⚠️' }
+                : { bg: '#f1f5f9', color: '#334155', border: '#cbd5e1', icon: '📦' });
         const recBadge = endedSettled
             ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#fef2f2; color:#991b1b; border:1px solid #fca5a5; font-size:0.78rem; font-weight:700;">🔒 منتهي الاشتراك (مؤكد)<br><small>${m.endedSubscriptionDate || m.liquidationDate || ''} • ${m.endedSubscriptionBy || m.receivedByMetersAdminBy || ''}</small></span>`
-            : (m.receivedBackByCouncil
-                ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#dcfce7; color:#166534; border:1px solid #86efac; font-size:0.78rem; font-weight:700;">🏁 تم استلام المجلس (${m.sentBackToCouncilAction || ''})<br><small>${m.receivedBackByCouncilDate || ''} • ${m.receivedBackByCouncilBy || ''}</small></span>`
-                : (m.sentBackToCouncil
-                    ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f5f3ff; color:#6d28d9; border:1px solid #c4b5fd; font-size:0.78rem; font-weight:700;">🚚 ${m.sentBackToCouncilAction || 'مرتجع'} — مرسل للمجلس<br><small>${m.sentBackToCouncilDate || ''}${m.sentBackToCouncilNewChassis ? ` • بديل: ${m.sentBackToCouncilNewChassis}` : ''}</small></span>`
-                    : (m.receivedByMetersAdmin
-                        ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.78rem; font-weight:700;">${isEndedMode ? '✅ مستلم — عداد منتهي الاشتراك' : '✅ تم الاستلام بالإدارة'} (${m.receivedByMetersAdminDate || ''})<br><small>${m.receivedByMetersAdminBy || ''}</small></span>`
-                        : (m.sentToMetersAdmin
-                            ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#fffbeb; color:#b45309; border:1px solid #fcd34d; font-size:0.78rem; font-weight:700;">${isFaultsInRepairsFlow ? '⏳ بانتظار تأكيد الاستلام (صفحة الإصلاحات)' : '⏳ بانتظار تأكيد الاستلام'}</span>`
-                            : `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f8fafc; color:#64748b; border:1px solid #cbd5e1; font-size:0.78rem;">جاهز للإرسال</span>`))));
+            : (isReplacementMode && m.receivedByMetersAdmin && condVal
+                ? `<div style="display:flex; flex-direction:column; gap:4px; align-items:center;">
+                                            <span style="display:inline-block; padding:3px 9px; border-radius:999px; background:${condBadgeColor.bg}; color:${condBadgeColor.color}; border:1px solid ${condBadgeColor.border}; font-size:0.78rem; font-weight:700;">${condBadgeColor.icon} حالة العداد: ${condVal}<br><small>${m.replacementMeterConditionDate || ''} • ${m.replacementMeterConditionBy || ''}</small></span>
+                                            ${m.meterReinitialized ? `<span style="display:inline-block; padding:2px 8px; border-radius:999px; background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; font-size:0.74rem; font-weight:700;">⚙️ تمت إعادة التهيئة (${m.meterReinitializedDate || ''})</span>` : ''}
+                                          </div>`
+                : (m.receivedBackByCouncil
+                    ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#dcfce7; color:#166534; border:1px solid #86efac; font-size:0.78rem; font-weight:700;">🏁 تم استلام المجلس (${m.sentBackToCouncilAction || ''})<br><small>${m.receivedBackByCouncilDate || ''} • ${m.receivedBackByCouncilBy || ''}</small></span>`
+                    : (m.sentBackToCouncil
+                        ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f5f3ff; color:#6d28d9; border:1px solid #c4b5fd; font-size:0.78rem; font-weight:700;">🚚 ${m.sentBackToCouncilAction || 'مرتجع'} — مرسل للمجلس<br><small>${m.sentBackToCouncilDate || ''}${m.sentBackToCouncilNewChassis ? ` • بديل: ${m.sentBackToCouncilNewChassis}` : ''}</small></span>`
+                        : (m.receivedByMetersAdmin
+                            ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.78rem; font-weight:700;">${isEndedMode ? '✅ مستلم — عداد منتهي الاشتراك' : (isReplacementMode ? '✅ مستلم — بانتظار تسجيل حالة العداد' : '✅ تم الاستلام بالإدارة')} (${m.receivedByMetersAdminDate || ''})<br><small>${m.receivedByMetersAdminBy || ''}</small></span>`
+                            : (m.sentToMetersAdmin
+                                ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#fffbeb; color:#b45309; border:1px solid #fcd34d; font-size:0.78rem; font-weight:700;">${isFaultsInRepairsFlow ? '⏳ بانتظار تأكيد الاستلام (صفحة الإصلاحات)' : '⏳ بانتظار تأكيد الاستلام'}</span>`
+                                : `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f8fafc; color:#64748b; border:1px solid #cbd5e1; font-size:0.78rem;">جاهز للإرسال</span>`)))));
         return `<tr>
                                     <td><input type="checkbox" class="sm-row-cb-${sectionId}" value="${m.id}"></td>
                                     <td>${i + 1}</td>
@@ -42534,13 +42790,15 @@ const renderSentMetersPage = (sectionId) => {
                                     <td>
                                         <div style="display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
                                             ${(!m.receivedByMetersAdmin && canConfirm) ? `<button type="button" class="btn btn-sm sm-row-confirm" data-id="${m.id}" style="background:#059669; color:#fff; padding:4px 9px; font-size:0.78rem;">✅ تأكيد الاستلام</button>` : ''}
+                                            ${(isReplacementMode && m.receivedByMetersAdmin && canManageReplacementCondition) ? `<button type="button" class="btn btn-sm sm-row-meter-condition" data-id="${m.id}" style="background:${condVal ? '#0369a1' : '#0284c7'}; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700;" title="تسجيل أو تعديل حالة العداد">${condVal ? `📋 حالة العداد: ${condVal}` : '📋 حالة العداد'}</button>` : ''}
+                                            ${(canShowReinitBtn && canManageReplacementCondition) ? `<button type="button" class="btn btn-sm sm-row-reinit-meter" data-id="${m.id}" style="background:#0f766e; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700;" title="إعادة تهيئة العداد مسبق الدفع السليم">⚙️ إعادة تهيئة العداد</button>` : ''}
                                             ${(isEndedMode && m.receivedByMetersAdmin && !endedSettled && canEndSub) ? `<button type="button" class="btn btn-sm sm-row-end-sub" data-id="${m.id}" style="background:#b45309; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="تأكيد إنهاء الاشتراك نهائياً بدون إصلاح">🔒 إنهاء الاشتراك</button>` : ''}
                                             ${(isEndedMode && m.receivedByMetersAdmin) ? `<button type="button" class="btn btn-sm sm-row-liquidation" data-id="${m.id}" style="background:#0369a1; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="بيانات تصفية عداد الهدم">🧾 ${m.liquidationDate ? 'تعديل التصفية' : 'تصفية'}</button>` : ''}
-                                            ${(!isEndedMode && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn) ? `
+                                            ${(!isEndedMode && !isReplacementMode && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn) ? `
                                                 <button type="button" class="btn btn-sm sm-row-repaired-return" data-id="${m.id}" style="background:#0f766e; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="تسجيل تم الإصلاح وإرساله للمجلس القروي للاستلام">🔧 تم الإصلاح وإرسال</button>
                                                 <button type="button" class="btn btn-sm sm-row-replaced-return" data-id="${m.id}" style="background:#4f46e5; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="تسجيل تم الاستبدال وإرساله للمجلس القروي للاستلام">🔄 استبدال وإرسال</button>
                                             ` : ''}
-                                            ${(!isEndedMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn) ? `<button type="button" class="btn btn-sm sm-row-council-confirm" data-id="${m.id}" style="background:#7c3aed; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700;">🏁 تأكيد استلام المجلس</button>` : ''}
+                                            ${(!isEndedMode && !isReplacementMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn) ? `<button type="button" class="btn btn-sm sm-row-council-confirm" data-id="${m.id}" style="background:#7c3aed; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700;">🏁 تأكيد استلام المجلس</button>` : ''}
                                             ${canCancel ? `<button type="button" class="btn btn-sm sm-row-cancel" data-id="${m.id}" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:4px 8px; font-size:0.76rem;">↩️ إلغاء</button>` : ''}
                                             ${hasButtonPermission('view_button') ? `<button type="button" class="action-btn view btn-view-details" data-id="${m.id}" title="عرض التفاصيل" style="padding:4px 7px;">👁️</button>` : ''}
                                         </div>
@@ -42601,13 +42859,19 @@ const renderSentMetersPage = (sectionId) => {
     (_h = container.querySelector(`#sm-bulk-end-sub-${sectionId}`)) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => {
         openDemolitionEndSubscriptionModal(getSelectedIds(), refreshThisPage);
     });
-    (_j = container.querySelector(`#sm-bulk-repaired-return-${sectionId}`)) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
+    (_j = container.querySelector(`#sm-bulk-condition-${sectionId}`)) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
+        openReplacementConditionModal(getSelectedIds(), refreshThisPage);
+    });
+    (_k = container.querySelector(`#sm-bulk-reinit-${sectionId}`)) === null || _k === void 0 ? void 0 : _k.addEventListener('click', () => {
+        openReplacementMeterReinitModal(getSelectedIds(), refreshThisPage);
+    });
+    (_l = container.querySelector(`#sm-bulk-repaired-return-${sectionId}`)) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
         openMetersAdminProcessAndReturnModal(getSelectedIds(), 'repaired_return', refreshThisPage);
     });
-    (_k = container.querySelector(`#sm-bulk-council-confirm-${sectionId}`)) === null || _k === void 0 ? void 0 : _k.addEventListener('click', () => {
+    (_m = container.querySelector(`#sm-bulk-council-confirm-${sectionId}`)) === null || _m === void 0 ? void 0 : _m.addEventListener('click', () => {
         openCouncilConfirmReturnModal(getSelectedIds(), refreshThisPage);
     });
-    (_l = container.querySelector(`#sm-bulk-cancel-${sectionId}`)) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
+    (_o = container.querySelector(`#sm-bulk-cancel-${sectionId}`)) === null || _o === void 0 ? void 0 : _o.addEventListener('click', () => {
         openSentMetersActionModal('cancel', getSelectedIds(), refreshThisPage);
     });
     container.querySelectorAll('.sm-row-confirm').forEach(btn => {
@@ -42615,6 +42879,12 @@ const renderSentMetersPage = (sectionId) => {
     });
     container.querySelectorAll('.sm-row-end-sub').forEach(btn => {
         btn.addEventListener('click', () => openDemolitionEndSubscriptionModal([parseInt(btn.dataset.id, 10)], refreshThisPage));
+    });
+    container.querySelectorAll('.sm-row-meter-condition').forEach(btn => {
+        btn.addEventListener('click', () => openReplacementConditionModal([parseInt(btn.dataset.id, 10)], refreshThisPage));
+    });
+    container.querySelectorAll('.sm-row-reinit-meter').forEach(btn => {
+        btn.addEventListener('click', () => openReplacementMeterReinitModal([parseInt(btn.dataset.id, 10)], refreshThisPage));
     });
     container.querySelectorAll('.sm-row-liquidation').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -42638,8 +42908,18 @@ const renderSentMetersPage = (sectionId) => {
     container.querySelectorAll('.sm-row-cancel').forEach(btn => {
         btn.addEventListener('click', () => openSentMetersActionModal('cancel', [parseInt(btn.dataset.id, 10)], refreshThisPage));
     });
-    (_m = container.querySelector(`#sm-print-${sectionId}`)) === null || _m === void 0 ? void 0 : _m.addEventListener('click', () => {
-        const desc = `المجلس: ${fs.council || 'الكل'} | الحالة: ${fs.flowStatus === 'pending_receive' ? 'بانتظار تأكيد الاستلام' : (fs.flowStatus === 'ended_settled' ? 'منتهي الاشتراك (مؤكد)' : (fs.flowStatus === 'received' ? 'مستلم بوحدة الرفع' : (fs.flowStatus === 'sent_back_to_council' ? 'مرسل للمجلس للاستلام' : 'الكل')))}`;
+    (_p = container.querySelector(`#sm-print-${sectionId}`)) === null || _p === void 0 ? void 0 : _p.addEventListener('click', () => {
+        const flowLabels = {
+            pending_receive: 'بانتظار تأكيد الاستلام',
+            received: 'مستلم بوحدة الرفع',
+            ended_settled: 'منتهي الاشتراك (مؤكد)',
+            condition_recorded: 'تم تسجيل حالة العداد',
+            condition_healthy: 'حالة العداد: سليم',
+            condition_damaged: 'حالة العداد: تالف / مكهن',
+            reinitialized: 'تمت إعادة التهيئة (مسبق الدفع)',
+            sent_back_to_council: 'مرسل للمجلس للاستلام'
+        };
+        const desc = `المجلس: ${fs.council || 'الكل'} | الحالة: ${flowLabels[fs.flowStatus] || 'الكل'}`;
         printSentMetersManifest(cfg, filtered, desc);
     });
 };
