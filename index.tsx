@@ -13782,17 +13782,21 @@ const handlePrintJudicialControlDetails = () => {
 
         const remaining = Math.max(0, total - paid);
 
+        const displayAmount = paid > 0 ? paid : total;
+
+        const tafqeetStr = tafqeetNumber(displayAmount);
+
+        const lastPayment = paymentsList.length > 0 ? paymentsList[paymentsList.length - 1] : null;
+
 
 
         // Determine collector
 
         let collectorName = loggedInUser?.fullName || 'مسؤول التحصيل والخزينة';
 
-        if (paymentsList.length > 0) {
+        if (lastPayment && (lastPayment.collectedBy || lastPayment.collectorUsername)) {
 
-            const lastPayment = paymentsList[paymentsList.length - 1];
-
-            if (lastPayment.collectedBy) collectorName = lastPayment.collectedBy;
+            collectorName = lastPayment.collectedBy || lastPayment.collectorUsername;
 
         }
 
@@ -13800,9 +13804,35 @@ const handlePrintJudicialControlDetails = () => {
 
         const headerInfo = getDynamicReceiptHeader(collectorName);
 
-        const printDate = new Date().toLocaleDateString('ar-EG');
+        const formatVoucherDmy = (raw?: string): string => {
+            const ymd = raw ? normalizeDateStr(raw) : getLocalYmd();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
+                const [yy, mm, dd] = ymd.split('-');
+                return `${dd}/${mm}/${yy}`;
+            }
+            return raw || getLocalYmd().split('-').reverse().join('/');
+        };
 
-        const printTime = new Date().toLocaleTimeString('ar-EG');
+        const voucherDate = formatVoucherDmy(lastPayment?.date || item.requestDate || item.reportDate);
+
+        const receiptNo = String(
+            lastPayment?.receiptNumber
+            || item.receiptNumber
+            || `${type === 'judicial' ? 'JC' : 'ZN'}${String(item.id || Date.now()).slice(-10)}`
+        ).trim();
+
+        const serialSuffix = String(item.id || 1).replace(/\D/g, '').slice(-7).padStart(7, '0');
+        const serialNo = `S/${serialSuffix} / ${Math.max(1, paymentsList.length)}`;
+
+        const subscriptionNo = String(
+            item.subscriptionNumber
+            || item.subscriptionCode
+            || item.accountReference
+            || item.memoNumber
+            || item.requestNumber
+            || item.id
+            || '-'
+        ).trim();
 
 
 
@@ -13812,13 +13842,7 @@ const handlePrintJudicialControlDetails = () => {
 
         if (paymentsList.length > 0) {
 
-            const lastP = paymentsList[paymentsList.length - 1];
-
-            if (lastP.treasuryStatus === 'تم التوريد والتصفية بالخزينة' || lastP.treasuryStatus === 'تم التوريد' || lastP.treasuryStatus === 'مصفى' || lastP.isSettled === true) {
-
-                isSettled = true;
-
-            }
+            isSettled = paymentsList.every(isCollectionPaymentSettled);
 
         }
 
@@ -13826,77 +13850,32 @@ const handlePrintJudicialControlDetails = () => {
 
         const logoSrc = state.settings.companyLogo;
 
-        const logoHTML = logoSrc ? `<img src="${logoSrc}" alt="Logo" style="max-height: 80px; max-width: 95px; object-fit: contain;">` : '';
-
-
-
-        let paymentHistoryHTML = '';
-
-        if (paymentsList.length > 0) {
-
-            paymentHistoryHTML = `
-
-            <div style="margin-top: 16px;">
-
-                <h4 style="text-align: right; margin: 0 0 6px 0; font-size: 11pt; color: #1e293b; font-weight: bold;">سجل وحركات الدفعات:</h4>
-
-                <table style="width: 100%; border-collapse: collapse; font-size: 10pt; text-align: center;">
-
-                    <thead>
-
-                        <tr style="background-color: #f1f5f9; color: #334155;">
-
-                            <th style="border: 1px solid #cbd5e1; padding: 6px;">المبلغ</th>
-
-                            <th style="border: 1px solid #cbd5e1; padding: 6px;">رقم الإيصال</th>
-
-                            <th style="border: 1px solid #cbd5e1; padding: 6px;">التاريخ</th>
-
-                            <th style="border: 1px solid #cbd5e1; padding: 6px;">المحصل</th>
-
-                        </tr>
-
-                    </thead>
-
-                    <tbody>
-
-                        ${paymentsList.map((p: any) => `
-
-                            <tr>
-
-                                <td style="border: 1px solid #cbd5e1; padding: 5px; font-weight: bold; color: #15803d;">${(Number(p.amount) || 0).toLocaleString()} ج.م</td>
-
-                                <td style="border: 1px solid #cbd5e1; padding: 5px; font-family: monospace; font-weight: bold;">${p.receiptNumber || '-'}</td>
-
-                                <td style="border: 1px solid #cbd5e1; padding: 5px;">${p.date || '-'} ${p.time || ''}</td>
-
-                                <td style="border: 1px solid #cbd5e1; padding: 5px;">${p.collectedBy || '-'}</td>
-
-                            </tr>
-
-                        `).join('')}
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-            `;
-
-        }
-
-
+        const logoHTML = logoSrc
+            ? `<img src="${logoSrc}" alt="MEEDC Logo" style="max-height: 48px; max-width: 120px; object-fit: contain;">`
+            : `<div style="font-weight: 900; font-size: 13pt; letter-spacing: 1px; color: #334155;">MEEDC</div>`;
 
         const subscriberOrRequester = item.subscriberName || item.requesterName || 'غير محدد';
 
-        const addressText = item.address || '-';
+        const addressText = item.address || '';
 
         const mobileText = item.mobile || '';
 
-        const notesText = item.notes || '';
+        const purposeText = type === 'judicial'
+            ? `تحصيل / تصالح ضبطية قضائية${item.reportType ? ` (${item.reportType})` : ''}${addressText ? ` - ${addressText}` : ''}`
+            : `دراسة طلب زينات${addressText ? ` - ${addressText}` : ''}${mobileText ? ` (${mobileText})` : ''}`;
 
+        const notesParts: string[] = [];
+        if (item.notes) notesParts.push(String(item.notes).trim());
+        notesParts.push(`الإجمالي المطلوب: ${total.toLocaleString()} ج.م`);
+        if (remaining > 0) notesParts.push(`المتبقي: ${remaining.toLocaleString()} ج.م`);
+        else if (paid > 0) notesParts.push('خالص بالكامل');
+        if (paymentsList.length > 1) {
+            notesParts.push(`الدفعات: ${paymentsList.map((p: any) => `${Number(p.amount || 0).toLocaleString()} (${p.receiptNumber || '-'})`).join(' + ')}`);
+        }
+        notesParts.push(isSettled ? 'مُصفّى بالخزينة ✔️' : 'قيد التصفية بالخزينة');
+        const notesLine = notesParts.filter(Boolean).join(' | ');
 
+        const stampBranchLabel = (headerInfo.branchName || headerInfo.revenueBranch || '').replace(/إيرادات\s*/g, '').trim();
 
         const receiptHTML = `
 
@@ -13910,181 +13889,185 @@ const handlePrintJudicialControlDetails = () => {
 
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-            <title>${title} - ${subscriberOrRequester}</title>
+            <title>إيصال إستلام نقدية - ${subscriberOrRequester}</title>
 
             <style>
 
-                @page { size: auto; margin: 10mm; }
+                @page { size: A4 portrait; margin: 10mm; }
 
                 * { box-sizing: border-box; }
 
                 body {
 
-                    font-family: 'Tajawal', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                    font-family: 'Tajawal', 'Tahoma', 'Arial', sans-serif;
 
-                    background: #fff;
+                    background: #ffffff;
 
                     color: #0f172a;
 
                     margin: 0;
 
-                    padding: 15px;
+                    padding: 16px;
 
                     direction: rtl;
 
                 }
 
-                .receipt-container {
+                .voucher-wrapper {
 
-                    max-width: 600px;
-
-                    margin: 0 auto;
-
-                    border: 2px solid #0f172a;
-
-                    border-radius: 12px;
-
-                    padding: 20px;
-
-                    background: #ffffff;
-
-                }
-
-                .header-container {
-
-                    display: flex;
-
-                    justify-content: space-between;
-
-                    align-items: center;
-
-                    margin-bottom: 12px;
-
-                    border-bottom: 2px solid #0f172a;
-
-                    padding-bottom: 10px;
-
-                }
-
-                .company-info { text-align: right; flex: 1; }
-
-                .company-info h2 { font-size: 14pt; font-weight: 800; color: #0f172a; margin: 0 0 3px 0; }
-
-                .company-info .sector-line { font-size: 11pt; font-weight: 700; color: #1e40af; margin-bottom: 2px; }
-
-                .company-info .branch-line { font-size: 10.5pt; font-weight: 700; color: #065f46; margin-bottom: 2px; }
-
-                .company-info .rev-branch-line { font-size: 10pt; font-weight: 600; color: #065f46; margin-bottom: 4px; }
-
-                .receipt-title {
-
-                    display: inline-block;
-
-                    background: #0f172a;
-
-                    color: #ffffff;
-
-                    padding: 4px 16px;
-
-                    border-radius: 20px;
-
-                    font-size: 11.5pt;
-
-                    font-weight: 800;
-
-                    margin-top: 4px;
-
-                }
-
-                .logo-container { text-align: left; margin-right: 15px; }
-
-                .settlement-badge {
-
-                    padding: 8px 12px;
-
-                    border-radius: 8px;
-
-                    font-weight: 800;
-
-                    font-size: 11pt;
-
-                    text-align: center;
-
-                    margin: 12px 0;
-
-                }
-
-                .settled-yes {
-
-                    background: #f0fdf4;
-
-                    border: 2px solid #22c55e;
-
-                    color: #15803d;
-
-                }
-
-                .settled-no {
-
-                    background: #fef2f2;
-
-                    border: 2px solid #ef4444;
-
-                    color: #b91c1c;
-
-                }
-
-                .meta {
-
-                    font-size: 9.5pt;
-
-                    color: #64748b;
-
-                    margin-bottom: 12px;
-
-                    display: flex;
-
-                    justify-content: space-between;
-
-                    border-bottom: 1px dashed #cbd5e1;
-
-                    padding-bottom: 6px;
-
-                }
-
-                .details-table {
+                    max-width: 780px;
 
                     width: 100%;
 
-                    border-collapse: collapse;
-
-                    margin-bottom: 14px;
+                    margin: 0 auto;
 
                 }
 
-                .details-table td {
+                .voucher-box {
 
-                    padding: 7px 10px;
+                    border: 1.5px dashed #64748b;
 
-                    border-bottom: 1px solid #e2e8f0;
+                    padding: 10px 16px 12px 16px;
 
-                    font-size: 10.5pt;
+                    background: #ffffff;
+
+                    position: relative;
 
                 }
 
-                .details-table td.label {
+                .voucher-header {
+
+                    display: flex;
+
+                    justify-content: space-between;
+
+                    align-items: flex-start;
+
+                    gap: 12px;
+
+                    border-bottom: 1.5px solid #475569;
+
+                    padding-bottom: 7px;
+
+                    margin-bottom: 10px;
+
+                }
+
+                .hdr-right {
+
+                    text-align: right;
+
+                    font-size: 10pt;
 
                     font-weight: 700;
 
-                    color: #475569;
+                    line-height: 1.45;
 
-                    width: 32%;
+                    min-width: 210px;
 
-                    background: #f8fafc;
+                    color: #1e293b;
 
                 }
 
-                .details-table td.val {
+                .hdr-center {
+
+                    flex: 1;
+
+                    display: flex;
+
+                    justify-content: center;
+
+                    align-items: center;
+
+                    padding-top: 2px;
+
+                }
+
+                .hdr-left {
+
+                    text-align: center;
+
+                    font-size: 9.5pt;
+
+                    font-weight: 700;
+
+                    line-height: 1.5;
+
+                    min-width: 235px;
+
+                    color: #1e293b;
+
+                }
+
+                .hdr-left .rcpt-no {
+
+                    font-family: 'Courier New', monospace;
+
+                    font-weight: 800;
+
+                    direction: ltr;
+
+                    unicode-bidi: embed;
+
+                    letter-spacing: 0.2px;
+
+                }
+
+                .voucher-body {
+
+                    display: flex;
+
+                    justify-content: space-between;
+
+                    align-items: stretch;
+
+                    gap: 14px;
+
+                    min-height: 158px;
+
+                }
+
+                .voucher-fields {
+
+                    flex: 1;
+
+                    text-align: right;
+
+                    font-size: 10.5pt;
+
+                    line-height: 1.85;
+
+                    color: #0f172a;
+
+                }
+
+                .fld-row {
+
+                    display: flex;
+
+                    align-items: baseline;
+
+                    flex-wrap: wrap;
+
+                    gap: 8px;
+
+                    margin-bottom: 2px;
+
+                }
+
+                .fld-label {
+
+                    font-weight: 700;
+
+                    color: #1e293b;
+
+                    min-width: 92px;
+
+                    white-space: nowrap;
+
+                }
+
+                .fld-val {
 
                     font-weight: 600;
 
@@ -14092,63 +14075,135 @@ const handlePrintJudicialControlDetails = () => {
 
                 }
 
-                .total-row {
+                .amount-box {
 
-                    display: flex;
+                    display: inline-block;
 
-                    justify-content: space-between;
+                    border: 1px solid #334155;
 
-                    font-size: 13pt;
+                    padding: 0 14px;
 
-                    font-weight: 900;
+                    min-width: 82px;
 
-                    margin-top: 10px;
+                    text-align: center;
 
-                    border-top: 2px solid #0f172a;
+                    font-family: 'Tahoma', monospace;
 
-                    padding-top: 8px;
+                    font-weight: 800;
 
-                    background: #f8fafc;
+                    font-size: 10.5pt;
 
-                    padding: 8px 12px;
+                    line-height: 1.55;
 
-                    border-radius: 6px;
+                    background: #ffffff;
 
                 }
 
-                .footer-info {
+                .tafqeet-inline {
 
-                    margin-top: 22px;
-
-                    border-top: 1px solid #cbd5e1;
-
-                    padding-top: 12px;
+                    font-weight: 600;
 
                     font-size: 10pt;
 
+                    color: #0f172a;
+
                 }
 
-                .signatures {
+                .voucher-sign-area {
+
+                    width: 235px;
+
+                    position: relative;
 
                     display: flex;
 
-                    justify-content: space-between;
+                    flex-direction: column;
 
-                    margin-top: 16px;
+                    justify-content: flex-end;
 
-                    padding: 0 20px;
+                    align-items: center;
+
+                    padding-bottom: 4px;
 
                 }
 
-                .sign-box { text-align: center; }
+                .treasury-stamp {
 
-                .sign-title { font-weight: bold; margin-bottom: 30px; }
+                    position: absolute;
+
+                    top: 6px;
+
+                    left: 8px;
+
+                    width: 175px;
+
+                    height: 98px;
+
+                    pointer-events: none;
+
+                    opacity: 0.78;
+
+                    transform: rotate(-11deg);
+
+                }
+
+                .sign-caption {
+
+                    position: relative;
+
+                    z-index: 2;
+
+                    text-align: center;
+
+                    line-height: 1.65;
+
+                }
+
+                .sign-caption .role-title {
+
+                    font-size: 10.5pt;
+
+                    font-weight: 700;
+
+                    color: #1e293b;
+
+                }
+
+                .sign-caption .collector-name {
+
+                    font-size: 10pt;
+
+                    font-weight: 700;
+
+                    color: #0f172a;
+
+                }
+
+                .voucher-notices {
+
+                    margin-top: 6px;
+
+                    padding-right: 4px;
+
+                    font-size: 8.5pt;
+
+                    font-weight: 600;
+
+                    line-height: 1.5;
+
+                    color: #334155;
+
+                    text-align: right;
+
+                }
 
                 @media print {
 
                     body { padding: 0 !important; background: #fff !important; }
 
-                    .receipt-container { border: 2px solid #000 !important; max-width: 100% !important; }
+                    .voucher-wrapper { max-width: 100% !important; }
+
+                    .treasury-stamp { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
                 }
 
@@ -14158,119 +14213,133 @@ const handlePrintJudicialControlDetails = () => {
 
         <body>
 
-            <div class="receipt-container">
+            <div class="voucher-wrapper">
 
-                <div class="header-container">
+                <div class="voucher-box">
 
-                    <div class="company-info">
+                    <div class="voucher-header">
 
-                        <h2>${headerInfo.company}</h2>
+                        <div class="hdr-right">
 
-                        <div class="sector-line">${headerInfo.sector}</div>
+                            <div>${headerInfo.company}</div>
 
-                        <div class="branch-line">${headerInfo.branchName}</div>
+                            <div>${headerInfo.sector}</div>
 
-                        <div class="rev-branch-line">${headerInfo.revenueBranch}</div>
-
-                        <div><span class="receipt-title">${title}</span></div>
-
-                    </div>
-
-                    <div class="logo-container">
-
-                        ${logoHTML}
-
-                    </div>
-
-                </div>
-
-
-
-                <div class="settlement-badge ${isSettled ? 'settled-yes' : 'settled-no'}">
-
-                    ${isSettled 
-
-                        ? '✔️ تم التوريد والتصفية بالخزينة العامة رسمياً' 
-
-                        : '⚠️ تنبيه رسمي: هذا الإيصال معلق طرف المحصل (غير مصفى بالخزينة حتى الآن - قيد التوريد والتصفية)'}
-
-                </div>
-
-
-
-                <div class="meta">
-
-                    <span>تاريخ الطباعة: <strong>${printDate}</strong> - ${printTime}</span>
-
-                    <span>المستخدم القائم بالطباعة: <strong>${loggedInUser?.fullName || 'النظام'}</strong></span>
-
-                </div>
-
-
-
-                <table class="details-table">
-
-                    <tr><td class="label">اسم المواطن / المشترك:</td><td class="val"><strong>${subscriberOrRequester}</strong></td></tr>
-
-                    <tr><td class="label">العنوان / المنطقة:</td><td class="val">${addressText}</td></tr>
-
-                    ${mobileText ? `<tr><td class="label">رقم الموبايل:</td><td class="val">${mobileText}</td></tr>` : ''}
-
-                    ${item.technician ? `<tr><td class="label">الفني المسؤول:</td><td class="val">${item.technician}</td></tr>` : ''}
-
-                    ${item.requestDate ? `<tr><td class="label">تاريخ الطلب / الإجراء:</td><td class="val">${item.requestDate}</td></tr>` : ''}
-
-                    <tr><td class="label">المبلغ المطلوب إجمالاً:</td><td class="val" style="font-weight: bold;">${total.toLocaleString()} ج.م</td></tr>
-
-                    <tr><td class="label">المبلغ المسدد حتى الآن:</td><td class="val" style="color: #15803d; font-weight: bold;">${paid.toLocaleString()} ج.م</td></tr>
-
-                    <tr><td class="label">حالة التوريد للخزينة:</td><td class="val">${isSettled ? '<span style="color:#15803d; font-weight:bold;">✔️ مصفى بالخزينة العامة</span>' : '<span style="color:#dc2626; font-weight:bold;">⏳ معلق طرف المحصل (قيد التصفية)</span>'}</td></tr>
-
-                    ${notesText ? `<tr><td class="label">ملاحظات:</td><td class="val">${notesText}</td></tr>` : ''}
-
-                </table>
-
-
-
-                <div class="total-row">
-
-                    <span>المبلغ المتبقي:</span>
-
-                    <span style="color: ${remaining > 0 ? '#dc2626' : '#15803d'};">${remaining.toLocaleString()} ج.م</span>
-
-                </div>
-
-
-
-                ${paymentHistoryHTML}
-
-
-
-                <div class="footer-info">
-
-                    <div class="signatures">
-
-                        <div class="sign-box">
-
-                            <div class="sign-title">المحصل / المسؤول</div>
-
-                            <div>${collectorName}</div>
-
-                            <div style="margin-top: 20px;">التوقيع: .....................</div>
+                            <div>${headerInfo.revenueBranch || headerInfo.branchName}</div>
 
                         </div>
 
-                        <div class="sign-box">
+                        <div class="hdr-center">
 
-                            <div class="sign-title">مسؤول الخزينة العامة</div>
+                            ${logoHTML}
 
-                            <div>اعتماد وتصفية الخزينة</div>
+                        </div>
 
-                            <div style="margin-top: 20px;">الختم / التوقيع: .....................</div>
+                        <div class="hdr-left">
+
+                            <div>رقم الإيصال &nbsp;<span class="rcpt-no">${receiptNo}</span></div>
+
+                            <div>مسلسل &nbsp;<span class="rcpt-no">${serialNo}</span></div>
+
+                            <div>صورة من إيصال إستلام نقدية بالخزينة فرعية</div>
 
                         </div>
 
                     </div>
+
+                    <div class="voucher-body">
+
+                        <div class="voucher-fields">
+
+                            <div class="fld-row">
+
+                                <span class="fld-label">رقم الاشتراك /</span>
+
+                                <span class="fld-val" style="font-family: monospace;">${subscriptionNo}</span>
+
+                            </div>
+
+                            <div class="fld-row">
+
+                                <span class="fld-label">إستلمت من /</span>
+
+                                <span class="fld-val" style="font-weight: 800;">${subscriberOrRequester}</span>
+
+                            </div>
+
+                            <div class="fld-row">
+
+                                <span class="fld-label">المبلغ /</span>
+
+                                <span class="amount-box">${displayAmount.toFixed(2)}</span>
+
+                                <span class="tafqeet-inline">فقط ${tafqeetStr} لا غير</span>
+
+                            </div>
+
+                            <div class="fld-row">
+
+                                <span class="fld-label">ذلك قيمة /</span>
+
+                                <span class="fld-val">${purposeText}</span>
+
+                            </div>
+
+                            <div class="fld-row">
+
+                                <span class="fld-label">ملاحظات /</span>
+
+                                <span class="fld-val" style="font-size: 9.5pt;">${notesLine}</span>
+
+                            </div>
+
+                            <div class="fld-row">
+
+                                <span class="fld-label">تحريراً في</span>
+
+                                <span class="fld-val" style="font-weight: 700;">${voucherDate}</span>
+
+                            </div>
+
+                        </div>
+
+                        <div class="voucher-sign-area">
+
+                            <svg class="treasury-stamp" viewBox="0 0 220 120" xmlns="http://www.w3.org/2000/svg">
+
+                                <ellipse cx="110" cy="60" rx="102" ry="52" fill="none" stroke="#1d4ed8" stroke-width="2.5" />
+
+                                <ellipse cx="110" cy="60" rx="95" ry="45" fill="none" stroke="#1d4ed8" stroke-width="1" stroke-dasharray="3 2" />
+
+                                <text x="110" y="34" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="11.5" font-weight="800">${headerInfo.company}</text>
+
+                                <text x="110" y="54" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="10.5" font-weight="700">${headerInfo.sector}</text>
+
+                                <text x="110" y="73" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="10.5" font-weight="700">فرع ${stampBranchLabel || 'بني مزار'}</text>
+
+                                <text x="110" y="94" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="13" font-weight="900">محطة الخزينة</text>
+
+                            </svg>
+
+                            <div class="sign-caption">
+
+                                <div class="role-title">أمين الخزينة</div>
+
+                                <div class="collector-name">${collectorName}</div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="voucher-notices">
+
+                    <div>* برجاء مراجعة النقدية و بيانات الإيصال قبل مغادرة الهندسة</div>
+
+                    <div>* لا يعتمد هذا الإيصال إلا إذا كان موقعاً من أمين الخزينة و عليه خاتم الهندسة</div>
 
                 </div>
 
