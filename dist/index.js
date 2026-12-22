@@ -7026,6 +7026,34 @@ const renderDashboard = () => {
     });
 };
 // --- إدارة العدادات ---
+const renderMeterDispatchButtonsHtml = (item) => {
+    const subType = String(item.subscriberType || '').trim();
+    const eligibleForDispatch = ['مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'هدم'].includes(subType);
+    const canDispatchOrConfirm = hasButtonPermission('dispatch_council_meters') || hasButtonPermission('confirm_receive_council_meters');
+    const canConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
+    const dispatchTitle = item.receivedByMetersAdmin
+        ? `✅ تم تأكيد الاستلام بوحدة الرفع / الإدارة (${item.receivedByMetersAdminDate || ''})`
+        : (item.sentToMetersAdmin
+            ? `⏳ مرسل لوحدة الرفع (${item.sentToMetersAdminDate || ''}) - بانتظار تأكيد الاستلام`
+            : '📤 إرسال إلى وحدة الرفع / صفحة المرسل');
+    const dispatchStyle = item.receivedByMetersAdmin
+        ? 'color:#059669; background:#ecfdf5; border-color:#a7f3d0;'
+        : (item.sentToMetersAdmin
+            ? 'color:#d97706; background:#fffbeb; border-color:#fcd34d;'
+            : 'color:#0284c7; background:#f0f9ff; border-color:#bae6fd;');
+    return `
+        ${(eligibleForDispatch && canDispatchOrConfirm) ? `
+            <button type="button" class="action-btn btn-dispatch-to-meters-admin" data-id="${item.id}" title="${dispatchTitle}" style="${dispatchStyle}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+            </button>
+        ` : ''}
+        ${(item.sentBackToCouncil && !item.receivedBackByCouncil && canConfirmReturn) ? `
+            <button type="button" class="action-btn btn-council-confirm-return" data-id="${item.id}" title="🚚 ${item.sentBackToCouncilAction || 'مرتجع من الإدارة'} - اضغط لتأكيد استلام المجلس القروي" style="color:#059669; background:#ecfdf5; border-color:#6ee7b7;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </button>
+        ` : ''}
+    `;
+};
 const actionsColumn = {
     key: 'actions',
     header: 'إجراءات',
@@ -7052,6 +7080,8 @@ const actionsColumn = {
                 </button>
 
             ` : ''}
+
+            ${renderMeterDispatchButtonsHtml(item)}
 
         </div>
 
@@ -7118,17 +7148,7 @@ const faultyMetersActionsColumn = {
 
                 </button>
 
-                ${(['مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'هدم'].includes(String(item.subscriberType || '').trim()) && (hasButtonPermission('dispatch_council_meters') || hasButtonPermission('confirm_receive_council_meters'))) ? `
-                    <button type="button" class="action-btn btn-dispatch-to-meters-admin" data-id="${item.id}" title="${item.receivedByMetersAdmin ? `✅ تم تأكيد الاستلام بالإدارة (${item.receivedByMetersAdminDate || ''})` : (item.sentToMetersAdmin ? `⏳ مرسل للإدارة (${item.sentToMetersAdminDate || ''}) - بانتظار تأكيد الاستلام` : '📤 إرسال إلى إدارة العدادات والإصلاحات')}" style="${item.receivedByMetersAdmin ? 'color:#059669; background:#ecfdf5; border-color:#a7f3d0;' : (item.sentToMetersAdmin ? 'color:#d97706; background:#fffbeb; border-color:#fcd34d;' : 'color:#0284c7; background:#f0f9ff; border-color:#bae6fd;')}">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-                    </button>
-                ` : ''}
-
-                ${(item.sentBackToCouncil && !item.receivedBackByCouncil && (hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters'))) ? `
-                    <button type="button" class="action-btn btn-council-confirm-return" data-id="${item.id}" title="🚚 ${item.sentBackToCouncilAction || 'مرتجع من الإدارة'} - اضغط لتأكيد استلام المجلس القروي" style="color:#059669; background:#ecfdf5; border-color:#6ee7b7;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                    </button>
-                ` : ''}
+                ${renderMeterDispatchButtonsHtml(item)}
 
             </div>
 
@@ -7362,6 +7382,8 @@ const columnConfigs = {
                     ${hasButtonPermission('edit_button') ? `<button class="action-btn edit btn-edit-details" data-id="${item.id}" title="تعديل"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>` : ''}
 
                     <button class="action-btn" onclick="window.openLiquidationForm(${item.id})" title="${item.liquidationDate ? 'تعديل التصفية' : 'تصفية'}" style="${item.liquidationDate ? 'color: var(--success-color); border-color: var(--success-color);' : 'color: var(--primary-color); border-color: var(--primary-color);'}"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="M16 13H8"></path><path d="M16 17H8"></path><path d="M10 9H9H8"></path></svg></button>
+
+                    ${renderMeterDispatchButtonsHtml(item)}
 
                 </div>
 
