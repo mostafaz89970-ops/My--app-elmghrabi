@@ -38756,12 +38756,50 @@ const handlePrintJudicialControlDetails = () => {
         const dlg = document.getElementById('dialog-renew-control-card-success') as any;
         if (!dlg) return;
         if (typeof dlg.close === 'function' && dlg.tagName === 'DIALOG') dlg.close();
-        else dlg.style.display = 'none';
+        dlg.style.display = 'none';
+    };
+
+    const ensureRenewControlCardModalElement = (): HTMLElement => {
+        const existing = document.getElementById('dialog-renew-control-card-success');
+        if (existing && existing.tagName === 'DIV' && existing.querySelector('#renewed-message-content')) {
+            return existing;
+        }
+        if (existing) existing.remove();
+        const modalEl = document.createElement('div');
+        modalEl.id = 'dialog-renew-control-card-success';
+        modalEl.setAttribute('role', 'dialog');
+        modalEl.setAttribute('aria-modal', 'true');
+        modalEl.setAttribute('aria-labelledby', 'renewed-modal-heading');
+        modalEl.innerHTML = `
+            <div class="modal-dialog">
+                <div class="modal-content" style="background: #ffffff; border: 1px solid rgba(0, 0, 0, 0.2); border-radius: .42rem; box-shadow: 0 .5rem 1rem rgba(0, 0, 0, 0.35); overflow: hidden;">
+                    <div class="modal-body" style="padding: 1.5rem 1.25rem 1.15rem; text-align: center;">
+                        <div class="row text-center" style="margin: 0; display: flex; flex-direction: column; align-items: center;">
+                            <div class="col-lg-12 form-group" style="width: 100%; margin-bottom: 0.9rem;">
+                                <div class="modal-title" style="margin-bottom: 0; line-height: 1.5;">
+                                    <span class="fa fa-check-circle font-size-h1 text-success" aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; color: #28a745; font-size: 2.15rem; margin-bottom: 0.35rem;">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 512 512" fill="currentColor"><path d="M504 256c0 136.967-111.033 248-248 248S8 392.967 8 256 119.033 8 256 8s248 111.033 248 248zM227.314 387.314l184-184c6.248-6.248 6.248-16.379 0-22.627l-22.627-22.627c-6.248-6.249-16.379-6.249-22.628 0L216 308.118l-70.059-70.059c-6.248-6.248-16.379-6.248-22.628 0l-22.627 22.627c-6.248 6.248-6.248 16.379 0 22.627l104 104c6.249 6.249 16.379 6.249 22.628.001z"/></svg>
+                                    </span>
+                                    <h2 id="renewed-modal-heading" style="margin: 0.25rem 0 0; font-size: 1.6rem; font-weight: 500; color: #181c32;">تم بنجاح</h2>
+                                </div>
+                            </div>
+                            <div class="col-lg-12 form-group" style="width: 100%; margin-bottom: 0.5rem;">
+                                <label id="renewed-message-content" style="white-space: pre-line; display: block; margin: 0; font-size: 1rem; font-weight: 500; color: #3f4254; line-height: 1.85;">  تم تجديد كارت التحكم بنجاح  &#10; رقم كارت الفني  &#10;<span id="renewed-card-id-display">-</span></label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="padding: .75rem 1rem; border-top: 1px solid #ebedf3; display: flex; align-items: center; justify-content: flex-end; gap: 6px; background: #ffffff;">
+                        <button type="button" id="btn-close-renewed-dialog" class="btn btn-light btn-elevate mr-1" style="color: #7e8299; background-color: #f3f6f9; border: 1px solid #f3f6f9; padding: .55rem 1.25rem; border-radius: .42rem; font-size: .95rem; font-weight: 600; cursor: pointer; font-family: inherit;">رجوع</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modalEl);
+        return modalEl;
     };
 
     const openRenewControlCardSuccessModal = (result: any) => {
-        const dlg = document.getElementById('dialog-renew-control-card-success') as any;
-        if (!dlg) return;
+        const dlg = ensureRenewControlCardModalElement();
 
         const cardData = result.card || result.data || currentControlCardData || {};
         const cardId = String(result.cardId || cardData.cardId || (currentControlCardData ? currentControlCardData.cardId : '') || '-').trim() || '-';
@@ -38773,20 +38811,23 @@ const handlePrintJudicialControlDetails = () => {
             document.body.appendChild(dlg);
         }
 
-        dlg.style.alignItems = 'flex-start';
-        dlg.style.justifyContent = 'center';
-        renewedModalOpenedAt = Date.now();
+        dlg.style.cssText = "position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: none; background: rgba(0, 0, 0, 0.5); z-index: 2147483000; display: block; direction: rtl; font-family: 'Cairo', 'Poppins', 'Segoe UI', Tahoma, sans-serif; cursor: pointer;";
 
-        if (typeof dlg.show === 'function' && dlg.tagName === 'DIALOG') {
-            try {
-                if (dlg.open) dlg.close();
-                dlg.show();
-            } catch (e) {
-                dlg.style.display = 'flex';
-            }
-        } else {
-            dlg.style.display = 'flex';
+        const innerDialog = dlg.querySelector<HTMLElement>('.modal-dialog');
+        if (innerDialog) {
+            innerDialog.style.cssText = 'position: fixed; top: 18px; left: 50%; transform: translateX(-50%); width: min(500px, calc(100vw - 30px)); max-width: 500px; margin: 0; pointer-events: auto;';
         }
+
+        dlg.onclick = () => closeRenewControlCardSuccessModal();
+        const closeBtn = dlg.querySelector<HTMLElement>('#btn-close-renewed-dialog');
+        if (closeBtn) {
+            closeBtn.onclick = (ev) => {
+                ev.stopPropagation();
+                closeRenewControlCardSuccessModal();
+            };
+        }
+
+        renewedModalOpenedAt = Date.now();
     };
 
 
