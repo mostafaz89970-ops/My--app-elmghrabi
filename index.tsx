@@ -38726,6 +38726,9 @@ const handlePrintJudicialControlDetails = () => {
         const countEl = document.getElementById('ctrl-meters-count');
         if (countEl) countEl.textContent = '0';
 
+        const filterInp = document.getElementById('ctrl-meters-filter') as HTMLInputElement | null;
+        if (filterInp) filterInp.value = '';
+
         const tbody = document.getElementById('control-card-meters-tbody');
         if (tbody) {
             tbody.innerHTML = `
@@ -38742,6 +38745,8 @@ const handlePrintJudicialControlDetails = () => {
         const printBtn = document.getElementById('btn-print-control-card') as HTMLButtonElement | null;
         if (printBtn) printBtn.disabled = true;
     };
+
+    let renewedModalOpenedAt = 0;
 
     const closeRenewControlCardSuccessModal = () => {
         const dlg = document.getElementById('dialog-renew-control-card-success') as any;
@@ -38763,6 +38768,10 @@ const handlePrintJudicialControlDetails = () => {
         if (dlg.parentElement !== document.body) {
             document.body.appendChild(dlg);
         }
+
+        dlg.style.alignItems = 'flex-start';
+        dlg.style.justifyContent = 'center';
+        renewedModalOpenedAt = Date.now();
 
         if (typeof dlg.show === 'function' && dlg.tagName === 'DIALOG') {
             try {
@@ -38908,6 +38917,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 document.dispatchEvent(new Event('control-card-operation-finished'));
                 openRenewControlCardSuccessModal(result);
+                clearControlCardUI();
 
             } else if (result && result.status === 'need_vendor') {
 
@@ -78571,11 +78581,16 @@ const setupOrgHierarchyEvents = () => {
 
         // إغلاق نافذة نجاح تحديث كارت التحكم
 
-        document.getElementById('btn-close-renewed-dialog')?.addEventListener('click', () => {
+        document.getElementById('btn-close-renewed-dialog')?.addEventListener('click', (e) => {
+            e.stopPropagation();
             closeRenewControlCardSuccessModal();
         });
-        document.getElementById('dialog-renew-control-card-success')?.addEventListener('click', (e) => {
-            if (e.target === document.getElementById('dialog-renew-control-card-success')) {
+        document.getElementById('dialog-renew-control-card-success')?.addEventListener('click', () => {
+            closeRenewControlCardSuccessModal();
+        });
+        document.addEventListener('click', () => {
+            const dlg = document.getElementById('dialog-renew-control-card-success') as HTMLElement | null;
+            if (dlg && dlg.style.display !== 'none' && (Date.now() - renewedModalOpenedAt > 120)) {
                 closeRenewControlCardSuccessModal();
             }
         });

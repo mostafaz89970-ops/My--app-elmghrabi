@@ -27205,6 +27205,9 @@ const clearControlCardUI = () => {
     const countEl = document.getElementById('ctrl-meters-count');
     if (countEl)
         countEl.textContent = '0';
+    const filterInp = document.getElementById('ctrl-meters-filter');
+    if (filterInp)
+        filterInp.value = '';
     const tbody = document.getElementById('control-card-meters-tbody');
     if (tbody) {
         tbody.innerHTML = `
@@ -27221,6 +27224,7 @@ const clearControlCardUI = () => {
     if (printBtn)
         printBtn.disabled = true;
 };
+let renewedModalOpenedAt = 0;
 const closeRenewControlCardSuccessModal = () => {
     const dlg = document.getElementById('dialog-renew-control-card-success');
     if (!dlg)
@@ -27242,6 +27246,9 @@ const openRenewControlCardSuccessModal = (result) => {
     if (dlg.parentElement !== document.body) {
         document.body.appendChild(dlg);
     }
+    dlg.style.alignItems = 'flex-start';
+    dlg.style.justifyContent = 'center';
+    renewedModalOpenedAt = Date.now();
     if (typeof dlg.show === 'function' && dlg.tagName === 'DIALOG') {
         try {
             if (dlg.open)
@@ -27329,6 +27336,7 @@ const handleRenewControlCard = async (explicitVendorCode) => {
             }
             document.dispatchEvent(new Event('control-card-operation-finished'));
             openRenewControlCardSuccessModal(result);
+            clearControlCardUI();
         }
         else if (result && result.status === 'need_vendor') {
             retryRenewNativeVendor = true;
@@ -54770,11 +54778,16 @@ const setupEventListeners = () => {
     // كروت التحكم (Control Cards Event Listeners)
     // مسح كارت التحكم
     // إغلاق نافذة نجاح تحديث كارت التحكم
-    (_57 = document.getElementById('btn-close-renewed-dialog')) === null || _57 === void 0 ? void 0 : _57.addEventListener('click', () => {
+    (_57 = document.getElementById('btn-close-renewed-dialog')) === null || _57 === void 0 ? void 0 : _57.addEventListener('click', (e) => {
+        e.stopPropagation();
         closeRenewControlCardSuccessModal();
     });
-    (_58 = document.getElementById('dialog-renew-control-card-success')) === null || _58 === void 0 ? void 0 : _58.addEventListener('click', (e) => {
-        if (e.target === document.getElementById('dialog-renew-control-card-success')) {
+    (_58 = document.getElementById('dialog-renew-control-card-success')) === null || _58 === void 0 ? void 0 : _58.addEventListener('click', () => {
+        closeRenewControlCardSuccessModal();
+    });
+    document.addEventListener('click', () => {
+        const dlg = document.getElementById('dialog-renew-control-card-success');
+        if (dlg && dlg.style.display !== 'none' && (Date.now() - renewedModalOpenedAt > 120)) {
             closeRenewControlCardSuccessModal();
         }
     });
