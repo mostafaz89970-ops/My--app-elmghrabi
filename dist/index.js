@@ -5202,6 +5202,7 @@ window.withAppLoading = withAppLoading;
         '/api/debt-types',
         '/api/meter-types',
         '/api/control-card-metadata',
+        '/api/control-card/details/',
         '/api/meter-companies-with-code'
     ];
     const resolvePulseMessage = (pathStr) => {
@@ -27155,6 +27156,9 @@ const handleReadControlCard = async (explicitVendorCode) => {
         }
         currentControlCardData = data;
         updateControlCardUI(data);
+        if (Array.isArray(data.meterData) && data.meterData.length > 0) {
+            void prefetchControlCardDetails(data.meterData);
+        }
         const cardId = data.cardId || data.id || '';
         const techName = data.technicianName || '';
         showToast(`تمت قراءة كارت التحكم بنجاح! رقم الكارت: ${cardId}${techName ? ' - الفني: ' + techName : ''}`, 'success');
@@ -27494,35 +27498,96 @@ const renderMeedcoMeterEventsTables = (meterEvents, targets) => {
             }).join('');
     }
 };
+const controlCardDetailCache = new Map();
+const controlCardDetailInFlight = new Map();
 const fetchControlCardFullMeterDetail = async (meter) => {
     if (!meter)
         return null;
     if (meter._fullDetails)
         return meter._fullDetails;
-    const detailId = meter.id;
+    const detailId = meter.id ? String(meter.id).trim() : '';
     if (!detailId)
         return meter;
-    try {
-        let res = null;
-        if (window.getControlCardDetails) {
-            res = await window.getControlCardDetails(String(detailId));
-        }
-        else {
-            const r = await fetch(`http://127.0.0.1:5002/api/control-card/details/${encodeURIComponent(String(detailId))}`);
-            if (r.ok)
-                res = await r.json();
-        }
-        const payload = (res === null || res === void 0 ? void 0 : res.data) && typeof res.data === 'object' ? res.data : (res && (res.customerData || res.meterEvents || res.meterId) ? res : null);
+    const cachedPayload = controlCardDetailCache.get(detailId);
+    if (cachedPayload) {
+        const merged = Object.assign(Object.assign(Object.assign({}, meter), cachedPayload), { _liveFetched: true });
+        meter._fullDetails = merged;
+        return merged;
+    }
+    const existing = controlCardDetailInFlight.get(detailId);
+    if (existing) {
+        const payload = await existing;
         if (payload) {
             const merged = Object.assign(Object.assign(Object.assign({}, meter), payload), { _liveFetched: true });
             meter._fullDetails = merged;
             return merged;
         }
+        return meter;
     }
-    catch (err) {
-        console.warn('[ControlCardDetails] Could not fetch full meter details:', err);
+    const task = (async () => {
+        try {
+            let res = null;
+            if (window.getControlCardDetails) {
+                res = await window.getControlCardDetails(detailId);
+            }
+            else {
+                const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const timer = ctrl ? window.setTimeout(() => ctrl.abort(), 9000) : null;
+                try {
+                    const r = await fetch(`http://127.0.0.1:5002/api/control-card/details/${encodeURIComponent(detailId)}`, ctrl ? { signal: ctrl.signal } : undefined);
+                    if (r.ok)
+                        res = await r.json();
+                }
+                finally {
+                    if (timer)
+                        window.clearTimeout(timer);
+                }
+            }
+            const payload = (res === null || res === void 0 ? void 0 : res.data) && typeof res.data === 'object' ? res.data : (res && (res.customerData || res.meterEvents || res.meterId) ? res : null);
+            if (payload) {
+                controlCardDetailCache.set(detailId, payload);
+                if (controlCardDetailCache.size > 200) {
+                    const firstKey = controlCardDetailCache.keys().next().value;
+                    if (firstKey)
+                        controlCardDetailCache.delete(firstKey);
+                }
+                if (Array.isArray(currentControlCardData === null || currentControlCardData === void 0 ? void 0 : currentControlCardData.meterData)) {
+                    const orig = currentControlCardData.meterData.find((x) => String((x === null || x === void 0 ? void 0 : x.id) || '') === detailId);
+                    if (orig)
+                        orig._fullDetails = Object.assign(Object.assign(Object.assign({}, orig), payload), { _liveFetched: true });
+                }
+                return payload;
+            }
+        }
+        catch (err) {
+            console.warn('[ControlCardDetails] Could not fetch full meter details:', err);
+        }
+        finally {
+            controlCardDetailInFlight.delete(detailId);
+        }
+        return null;
+    })();
+    controlCardDetailInFlight.set(detailId, task);
+    const payload = await task;
+    if (payload) {
+        const merged = Object.assign(Object.assign(Object.assign({}, meter), payload), { _liveFetched: true });
+        meter._fullDetails = merged;
+        return merged;
     }
     return meter;
+};
+const prefetchControlCardDetails = async (meters) => {
+    const list = (Array.isArray(meters) ? meters : []).filter((m) => m && m.id && !m._fullDetails).slice(0, 6);
+    if (!list.length)
+        return;
+    let idx = 0;
+    const workers = Array.from({ length: Math.min(3, list.length) }, async () => {
+        while (idx < list.length) {
+            const item = list[idx++];
+            await fetchControlCardFullMeterDetail(item).catch(() => null);
+        }
+    });
+    await Promise.all(workers);
 };
 let activeModalControlMeter = null;
 const populateControlCardDetailsDialog = (d) => {
@@ -28415,7 +28480,7 @@ const renderControlCardDetailsSection = async (meter = null) => {
             m._fetchingDetails = true;
             const full = await fetchControlCardFullMeterDetail(m);
             m._fetchingDetails = false;
-            if (full && full !== m && selectedControlMeterDetail === m) {
+            if (full && full !== m && (selectedControlMeterDetail === m || String((selectedControlMeterDetail === null || selectedControlMeterDetail === void 0 ? void 0 : selectedControlMeterDetail.id) || '') === String(m.id))) {
                 selectedControlMeterDetail = full;
                 renderControlCardDetailsSection(full);
             }

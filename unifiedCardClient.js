@@ -1973,6 +1973,9 @@ async function readControlCardLive(options = {}) {
                                     decodedFromHardware: true
                                 };
                                 lastKnownControlCard = realCard;
+                                if (Array.isArray(realCard.meterData) && realCard.meterData.length > 0) {
+                                    void prefetchControlCardDetailsLive(realCard.meterData);
+                                }
 
                                 return finish({
                                     success: true,
@@ -2824,40 +2827,90 @@ async function renewTechCollectCardLive(cardId = null, generationType = 'g1', ve
     }
 }
 
+const controlCardDetailsCache = new Map(); // detailId -> { data, ts }
+const controlCardDetailsInFlight = new Map(); // detailId -> Promise
+const CONTROL_DETAIL_CACHE_TTL_MS = 30 * 60 * 1000;
+
+async function prefetchControlCardDetailsLive(meterDataList) {
+    try {
+        const ids = [...new Set((Array.isArray(meterDataList) ? meterDataList : [])
+            .map(m => m && m.id ? String(m.id).trim() : '')
+            .filter(Boolean))].slice(0, 12);
+        if (!ids.length) return;
+        let idx = 0;
+        const workers = Array.from({ length: Math.min(4, ids.length) }, async () => {
+            while (idx < ids.length) {
+                const cur = ids[idx++];
+                await getControlCardDetailsLive(cur).catch(() => null);
+            }
+        });
+        await Promise.all(workers);
+    } catch (_) {}
+}
+
 /**
- * Get Diagnostic Control Card Details from MEEDCO API
+ * Get Diagnostic Control Card Details from MEEDCO API (cached + deduplicated)
  */
 async function getControlCardDetailsLive(detailId) {
-    if (!detailId) {
+    const idKey = String(detailId || '').trim();
+    if (!idKey) {
         return { success: false, status: 400, message: 'معرف قراءة العداد غير متاح لجلب التفاصيل من المنظومة.' };
     }
-    try {
-        if (!getActiveAuthToken()) {
-            try { await ensureValidSession(true); } catch (_) {}
-        }
-        const res = await apiMeedcoRequest('/Customer/getControlCardDetails/' + encodeURIComponent(String(detailId).trim()), 'GET', null, false, 25000);
-        if (res && res.data) {
-            return {
-                success: true,
-                status: res.status || 200,
-                data: res.data,
-                message: res.message || 'تم جلب التفاصيل الكاملة للعداد من المنظومة بنجاح.'
-            };
-        }
+
+    const cached = controlCardDetailsCache.get(idKey);
+    if (cached && (Date.now() - cached.ts < CONTROL_DETAIL_CACHE_TTL_MS)) {
         return {
-            success: false,
-            status: res?.status || 404,
-            data: null,
-            message: extractMeedcoErrorMessage(res, 'لم يتم العثور على تفاصيل إضافية لهذا العداد في المنظومة.')
-        };
-    } catch (e) {
-        return {
-            success: false,
-            status: 500,
-            data: null,
-            message: 'تعذر جلب تفاصيل قراءة العداد من المنظومة: ' + (e.message || e)
+            success: true,
+            cached: true,
+            status: 200,
+            data: cached.data,
+            message: 'تم جلب التفاصيل الكاملة للعداد بنجاح.'
         };
     }
+
+    if (controlCardDetailsInFlight.has(idKey)) {
+        return await controlCardDetailsInFlight.get(idKey);
+    }
+
+    const task = (async () => {
+        try {
+            if (!getActiveAuthToken()) {
+                try { await ensureValidSession(true); } catch (_) {}
+            }
+            const res = await apiMeedcoRequest('/Customer/getControlCardDetails/' + encodeURIComponent(idKey), 'GET', null, false, 10000);
+            if (res && res.data) {
+                controlCardDetailsCache.set(idKey, { data: res.data, ts: Date.now() });
+                if (controlCardDetailsCache.size > 250) {
+                    const oldestKey = controlCardDetailsCache.keys().next().value;
+                    if (oldestKey) controlCardDetailsCache.delete(oldestKey);
+                }
+                return {
+                    success: true,
+                    status: res.status || 200,
+                    data: res.data,
+                    message: res.message || 'تم جلب التفاصيل الكاملة للعداد من المنظومة بنجاح.'
+                };
+            }
+            return {
+                success: false,
+                status: res?.status || 404,
+                data: null,
+                message: extractMeedcoErrorMessage(res, 'لم يتم العثور على تفاصيل إضافية لهذا العداد في المنظومة.')
+            };
+        } catch (e) {
+            return {
+                success: false,
+                status: 500,
+                data: null,
+                message: 'تعذر جلب تفاصيل قراءة العداد من المنظومة: ' + (e.message || e)
+            };
+        } finally {
+            controlCardDetailsInFlight.delete(idKey);
+        }
+    })();
+
+    controlCardDetailsInFlight.set(idKey, task);
+    return await task;
 }
 
 /**
@@ -4651,16 +4704,7 @@ async function issueReplacementWithChargeLive(params) {
  * Endpoint: GET /Customer/getControlCardDetails/:id
  */
 async function getControlCardDetails(detailId) {
-    if (!detailId) return { success: false, message: 'معرف تفاصيل العداد مطلوب' };
-    try {
-        const res = await apiMeedcoRequest('/Customer/getControlCardDetails/' + encodeURIComponent(detailId), 'GET');
-        if (res && res.data) {
-            return { success: true, data: res.data };
-        }
-        return { success: true, data: res };
-    } catch(e) {
-        return { success: false, message: 'تعذر جلب تفاصيل قراءة العداد: ' + e.message };
-    }
+    return await getControlCardDetailsLive(detailId);
 }
 
 /**

@@ -7823,6 +7823,7 @@ async function withAppLoading<T>(
         '/api/debt-types',
         '/api/meter-types',
         '/api/control-card-metadata',
+        '/api/control-card/details/',
         '/api/meter-companies-with-code'
     ];
 
@@ -38657,6 +38658,9 @@ const handlePrintJudicialControlDetails = () => {
             }
             currentControlCardData = data;
             updateControlCardUI(data);
+            if (Array.isArray(data.meterData) && data.meterData.length > 0) {
+                void prefetchControlCardDetails(data.meterData);
+            }
 
 
 
@@ -39093,30 +39097,90 @@ const handlePrintJudicialControlDetails = () => {
         }
     };
 
+    const controlCardDetailCache = new Map<string, any>();
+    const controlCardDetailInFlight = new Map<string, Promise<any>>();
+
     const fetchControlCardFullMeterDetail = async (meter: any): Promise<any> => {
         if (!meter) return null;
         if (meter._fullDetails) return meter._fullDetails;
-        const detailId = meter.id;
+        const detailId = meter.id ? String(meter.id).trim() : '';
         if (!detailId) return meter;
 
-        try {
-            let res: any = null;
-            if (window.getControlCardDetails) {
-                res = await window.getControlCardDetails(String(detailId));
-            } else {
-                const r = await fetch(`http://127.0.0.1:5002/api/control-card/details/${encodeURIComponent(String(detailId))}`);
-                if (r.ok) res = await r.json();
-            }
-            const payload = res?.data && typeof res.data === 'object' ? res.data : (res && (res.customerData || res.meterEvents || res.meterId) ? res : null);
+        const cachedPayload = controlCardDetailCache.get(detailId);
+        if (cachedPayload) {
+            const merged = { ...meter, ...cachedPayload, _liveFetched: true };
+            meter._fullDetails = merged;
+            return merged;
+        }
+
+        const existing = controlCardDetailInFlight.get(detailId);
+        if (existing) {
+            const payload = await existing;
             if (payload) {
                 const merged = { ...meter, ...payload, _liveFetched: true };
                 meter._fullDetails = merged;
                 return merged;
             }
-        } catch (err) {
-            console.warn('[ControlCardDetails] Could not fetch full meter details:', err);
+            return meter;
+        }
+
+        const task = (async () => {
+            try {
+                let res: any = null;
+                if (window.getControlCardDetails) {
+                    res = await window.getControlCardDetails(detailId);
+                } else {
+                    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                    const timer = ctrl ? window.setTimeout(() => ctrl.abort(), 9000) : null;
+                    try {
+                        const r = await fetch(`http://127.0.0.1:5002/api/control-card/details/${encodeURIComponent(detailId)}`, ctrl ? { signal: ctrl.signal } : undefined);
+                        if (r.ok) res = await r.json();
+                    } finally {
+                        if (timer) window.clearTimeout(timer);
+                    }
+                }
+                const payload = res?.data && typeof res.data === 'object' ? res.data : (res && (res.customerData || res.meterEvents || res.meterId) ? res : null);
+                if (payload) {
+                    controlCardDetailCache.set(detailId, payload);
+                    if (controlCardDetailCache.size > 200) {
+                        const firstKey = controlCardDetailCache.keys().next().value;
+                        if (firstKey) controlCardDetailCache.delete(firstKey);
+                    }
+                    if (Array.isArray(currentControlCardData?.meterData)) {
+                        const orig = currentControlCardData.meterData.find((x: any) => String(x?.id || '') === detailId);
+                        if (orig) orig._fullDetails = { ...orig, ...payload, _liveFetched: true };
+                    }
+                    return payload;
+                }
+            } catch (err) {
+                console.warn('[ControlCardDetails] Could not fetch full meter details:', err);
+            } finally {
+                controlCardDetailInFlight.delete(detailId);
+            }
+            return null;
+        })();
+
+        controlCardDetailInFlight.set(detailId, task);
+        const payload = await task;
+        if (payload) {
+            const merged = { ...meter, ...payload, _liveFetched: true };
+            meter._fullDetails = merged;
+            return merged;
         }
         return meter;
+    };
+
+    const prefetchControlCardDetails = async (meters: any[]) => {
+        const list = (Array.isArray(meters) ? meters : []).filter((m: any) => m && m.id && !m._fullDetails).slice(0, 6);
+        if (!list.length) return;
+        let idx = 0;
+        const workers = Array.from({ length: Math.min(3, list.length) }, async () => {
+            while (idx < list.length) {
+                const item = list[idx++];
+                await fetchControlCardFullMeterDetail(item).catch(() => null);
+            }
+        });
+        await Promise.all(workers);
     };
 
     let activeModalControlMeter: any = null;
@@ -40458,7 +40522,7 @@ const handlePrintJudicialControlDetails = () => {
                 m._fetchingDetails = true;
                 const full = await fetchControlCardFullMeterDetail(m);
                 m._fetchingDetails = false;
-                if (full && full !== m && selectedControlMeterDetail === m) {
+                if (full && full !== m && (selectedControlMeterDetail === m || String(selectedControlMeterDetail?.id || '') === String(m.id))) {
                     selectedControlMeterDetail = full;
                     renderControlCardDetailsSection(full);
                 }
