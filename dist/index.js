@@ -16736,7 +16736,11 @@ const renderZinatCollectionSection = () => {
     }
     const isAdmin = hasPermission('manage_collection');
     const scopedZinat = state.zinatCollection.filter(matchesCurrentScope);
-    renderCollectionTreasuryBar('zinat-treasury-link-bar', 'تحصيل زينات', scopedZinat, (it) => Number(it.amount || 0), 'zinat_settle_btn', () => {
+    renderCollectionTreasuryBar('zinat-treasury-link-bar', 'تحصيل زينات', scopedZinat, (it) => {
+        const totalAmt = Number(it.amount || 0);
+        const settledAmt = (it.payments || []).reduce((s, p) => s + (isCollectionPaymentSettled(p) ? (Number(p === null || p === void 0 ? void 0 : p.amount) || 0) : 0), 0);
+        return Math.max(0, totalAmt - settledAmt);
+    }, 'zinat_settle_btn', () => {
         void settleCollectionItemsToTreasury('zinat');
     });
     const filteredData = scopedZinat.filter(item => {

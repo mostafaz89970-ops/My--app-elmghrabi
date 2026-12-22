@@ -22845,9 +22845,23 @@ const handlePrintJudicialControlDetails = () => {
 
         const scopedZinat = state.zinatCollection.filter(matchesCurrentScope);
 
-        renderCollectionTreasuryBar('zinat-treasury-link-bar', 'تحصيل زينات', scopedZinat, (it) => Number(it.amount || 0), 'zinat_settle_btn', () => {
-            void settleCollectionItemsToTreasury('zinat');
-        });
+        renderCollectionTreasuryBar(
+            'zinat-treasury-link-bar',
+            'تحصيل زينات',
+            scopedZinat,
+            (it) => {
+                const totalAmt = Number(it.amount || 0);
+                const settledAmt = (it.payments || []).reduce(
+                    (s: number, p: any) => s + (isCollectionPaymentSettled(p) ? (Number(p?.amount) || 0) : 0),
+                    0
+                );
+                return Math.max(0, totalAmt - settledAmt);
+            },
+            'zinat_settle_btn',
+            () => {
+                void settleCollectionItemsToTreasury('zinat');
+            }
+        );
 
 
 
