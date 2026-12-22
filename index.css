@@ -5345,6 +5345,27 @@ body.dark-mode .perm-user-roles-box {
     direction: rtl;
 }
 
+.zinat-settlement-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 8.5pt;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.zinat-settlement-badge.is-settled {
+    background: #dcfce7 !important;
+    color: #15803d !important;
+    border: 1px solid #86efac !important;
+}
+
+.zinat-settlement-badge.is-pending {
+    background: #fef3c7 !important;
+    color: #b45309 !important;
+    border: 1px solid #fcd34d !important;
+}
+
 .zinat-collection-report .report-summary-row td {
     background: #e2e8f0 !important;
     color: #0f172a !important;

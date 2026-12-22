@@ -61073,6 +61073,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
                     { key: 'subscriberName', header: 'اسم المخالف' },
 
+                    { key: 'address', header: 'العنوان' },
+
                     { key: 'reportType', header: 'نوع المحضر' },
 
                     { key: 'paymentDate', header: 'تاريخ الدفع' },
@@ -61112,6 +61114,8 @@ const openDebtPayoffModal = (debtId: string) => {
                     { key: 'amount', header: 'المبلغ' },
 
                     { key: 'collectedBy', header: 'المحصل' },
+
+                    { key: 'settlementStatus', header: 'حالة التصفية' },
 
                 ];
 
@@ -61709,77 +61713,11 @@ const openDebtPayoffModal = (debtId: string) => {
 
                                     id: item.id,
 
-                                    subscriberName: item.subscriberName,
-
-                                    reportType: item.reportType,
-
-                                    paymentDate: p.date,
-
-                                    receiptNumber: p.receiptNumber,
-
-                                    amount: Number(p.amount).toLocaleString() + ' ج.م',
-
-                                    rawAmount: p.amount,
-
-                                    collectedBy: p.collectedBy
-
-                                });
-
-                            }
-
-                        });
-
-                    }
-
-                });
-
-            }
-
-
-
-            // Calculate totals for the summary
-
-            const totalPaid = data.reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
-
-            reportSummary = {
-
-                totalPaid,
-
-                totalCount: data.length,
-
-            };
-
-        } else if (reportType === 'zinat_collection_report') {
-
-            data = [];
-
-            if (state.zinatCollection && Array.isArray(state.zinatCollection)) {
-
-                state.zinatCollection.filter(matchesCurrentScope).forEach(item => {
-
-                    if (item.payments && Array.isArray(item.payments) && item.payments.length > 0) {
-
-                        item.payments.forEach((p: Payment) => {
-
-                            const pDateISO = parseDateToISO(p.date);
-
-                            const dateMatch = (!dateFrom || (pDateISO && pDateISO >= dateFrom)) &&
-
-                                (!dateTo || (pDateISO && pDateISO <= dateTo));
-
-                            const collectorMatch = !collectorFilter || p.collectedBy === collectorFilter;
-
-
-
-                            if (dateMatch && collectorMatch) {
-
-                                data.push({
-
-                                    id: item.id,
-
-                                    requesterName: item.requesterName || '-',
+                                    subscriberName: item.subscriberName || '-',
 
                                     address: item.address || '-',
+
+                                    reportType: item.reportType || '-',
 
                                     paymentDate: p.date,
 
@@ -61809,11 +61747,101 @@ const openDebtPayoffModal = (debtId: string) => {
 
             const totalPaid = data.reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
 
+            const settledTotal = data.filter(item => item.isSettled).reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
+
+            const pendingTotal = Math.max(0, totalPaid - settledTotal);
+
             reportSummary = {
 
                 totalPaid,
 
                 totalCount: data.length,
+
+                settledTotal,
+
+                pendingTotal,
+
+            };
+
+        } else if (reportType === 'zinat_collection_report') {
+
+            data = [];
+
+            if (state.zinatCollection && Array.isArray(state.zinatCollection)) {
+
+                state.zinatCollection.filter(matchesCurrentScope).forEach(item => {
+
+                    if (item.payments && Array.isArray(item.payments) && item.payments.length > 0) {
+
+                        item.payments.forEach((p: Payment) => {
+
+                            const pDateISO = parseDateToISO(p.date);
+
+                            const dateMatch = (!dateFrom || (pDateISO && pDateISO >= dateFrom)) &&
+
+                                (!dateTo || (pDateISO && pDateISO <= dateTo));
+
+                            const collectorMatch = !collectorFilter || p.collectedBy === collectorFilter;
+
+
+
+                            if (dateMatch && collectorMatch) {
+
+                                const isSettled = isCollectionPaymentSettled(p);
+
+                                data.push({
+
+                                    id: item.id,
+
+                                    requesterName: item.requesterName || '-',
+
+                                    address: item.address || '-',
+
+                                    paymentDate: p.date,
+
+                                    receiptNumber: p.receiptNumber,
+
+                                    amount: Number(p.amount).toLocaleString() + ' ج.م',
+
+                                    rawAmount: p.amount,
+
+                                    collectedBy: p.collectedBy || p.collectorUsername || '-',
+
+                                    isSettled,
+
+                                    settlementStatus: isSettled ? 'مُصفّى بالخزينة' : 'معلق'
+
+                                });
+
+                            }
+
+                        });
+
+                    }
+
+                });
+
+            }
+
+
+
+            // Calculate totals for the summary
+
+            const totalPaid = data.reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
+
+            const settledTotal = data.filter(item => item.isSettled).reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
+
+            const pendingTotal = Math.max(0, totalPaid - settledTotal);
+
+            reportSummary = {
+
+                totalPaid,
+
+                totalCount: data.length,
+
+                settledTotal,
+
+                pendingTotal,
 
             };
 
@@ -61933,7 +61961,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
         }
 
-        if (reportType === 'zinat_collection_report') {
+        if (reportType === 'zinat_collection_report' || reportType === 'judicial_collection_report') {
 
             table.classList.add('zinat-collection-report');
 
@@ -61983,7 +62011,11 @@ const openDebtPayoffModal = (debtId: string) => {
 
         const isZinatCollectionReport = reportType === 'zinat_collection_report';
 
-        const isReportClassApplied = isFaultyPrepaidReport || isReplacementStatusReport || isZinatCollectionReport;
+        const isJudicialCollectionReport = reportType === 'judicial_collection_report';
+
+        const isCollectionReportStyled = isZinatCollectionReport || isJudicialCollectionReport;
+
+        const isReportClassApplied = isFaultyPrepaidReport || isReplacementStatusReport || isCollectionReportStyled;
 
 
 
@@ -62123,9 +62155,13 @@ const openDebtPayoffModal = (debtId: string) => {
 
             tableThead.innerHTML = `<tr>${modifiedColumns.map(c => {
 
+                const colMapped = (c.key === 'requesterName' || c.key === 'subscriberName')
+                    ? 'requester'
+                    : (c.key === 'collectedBy' ? 'collector' : (c.key === 'settlementStatus' ? 'settlement' : c.key));
+
                 const thClass = c.key === 'cardStatus'
                     ? 'col-card-status'
-                    : (isZinatCollectionReport ? `col-${c.key === 'requesterName' ? 'requester' : (c.key === 'collectedBy' ? 'collector' : c.key)}` : '');
+                    : (isCollectionReportStyled ? `col-${colMapped}` : '');
 
                 return `<th class="${thClass}" style="${thStyle}">${c.header}</th>`;
 
@@ -62157,13 +62193,25 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 modifiedColumns.forEach(col => {
 
+                    const colMapped = (col.key === 'requesterName' || col.key === 'subscriberName')
+                        ? 'requester'
+                        : (col.key === 'collectedBy' ? 'collector' : (col.key === 'settlementStatus' ? 'settlement' : col.key));
+
                     const cellClass = col.key === 'cardStatus'
                         ? 'col-card-status'
-                        : (isZinatCollectionReport ? `col-${col.key === 'requesterName' ? 'requester' : (col.key === 'collectedBy' ? 'collector' : col.key)}` : '');
+                        : (isCollectionReportStyled ? `col-${colMapped}` : '');
 
                     if (col.key === 'seq') {
 
                         rowHTML += `<td class="${cellClass}" style="${tdStyle}">${index + 1}</td>`;
+
+                    } else if (col.key === 'settlementStatus') {
+
+                        const badgeHtml = item.isSettled
+                            ? `<span class="zinat-settlement-badge is-settled">✔️ مُصفّى بالخزينة</span>`
+                            : `<span class="zinat-settlement-badge is-pending">⏳ معلق</span>`;
+
+                        rowHTML += `<td class="${cellClass}" style="${tdStyle}">${badgeHtml}</td>`;
 
                     } else if (col.key === 'liftingUnitStatus') {
 
@@ -62251,7 +62299,11 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-        const headerContent = isZinatCollectionReport
+        const settlementMetaInfo = isZinatCollectionReport && summary.settledTotal !== undefined
+            ? `<span>مُصفّى: ${Number(summary.settledTotal || 0).toLocaleString()} ج.م | معلق: ${Number(summary.pendingTotal || 0).toLocaleString()} ج.م</span>`
+            : '';
+
+        const headerContent = isCollectionReportStyled
             ? `
         <div class="zinat-report-header-box">
             <div class="zinat-report-header-top">
@@ -62263,6 +62315,7 @@ const openDebtPayoffModal = (debtId: string) => {
             </div>
             <div class="zinat-report-header-meta">
                 <span>عدد العمليات: ${data.length}</span>
+                ${settlementMetaInfo}
                 <span>${printedByText}</span>
             </div>
         </div>
@@ -62461,7 +62514,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
             const trailingCells = Array.from({ length: trailingColsCount }, () => `<td style="border: 1px solid #000;"></td>`).join('');
 
-            const countNote = reportType === 'zinat_collection_report' && summary.totalCount !== undefined
+            const countNote = (reportType === 'zinat_collection_report' || reportType === 'judicial_collection_report') && summary.totalCount !== undefined
                 ? ` (${summary.totalCount} إيصال)`
                 : '';
 
@@ -62886,6 +62939,42 @@ const openDebtPayoffModal = (debtId: string) => {
             .zinat-collection-report td.col-amount {
 
                 font-weight: 700 !important;
+
+            }
+
+            .zinat-settlement-badge {
+
+                display: inline-block;
+
+                padding: 2px 8px;
+
+                border-radius: 6px;
+
+                font-size: 8.5pt;
+
+                font-weight: 700;
+
+                white-space: nowrap;
+
+            }
+
+            .zinat-settlement-badge.is-settled {
+
+                background: #dcfce7 !important;
+
+                color: #15803d !important;
+
+                border: 1px solid #86efac !important;
+
+            }
+
+            .zinat-settlement-badge.is-pending {
+
+                background: #fef3c7 !important;
+
+                color: #b45309 !important;
+
+                border: 1px solid #fcd34d !important;
 
             }
 

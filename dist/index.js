@@ -43080,6 +43080,7 @@ const handleGenerateReport = (event) => {
             columns = [
                 { key: 'seq', header: 'م' },
                 { key: 'subscriberName', header: 'اسم المخالف' },
+                { key: 'address', header: 'العنوان' },
                 { key: 'reportType', header: 'نوع المحضر' },
                 { key: 'paymentDate', header: 'تاريخ الدفع' },
                 { key: 'receiptNumber', header: 'رقم الإيصال' },
@@ -43100,6 +43101,7 @@ const handleGenerateReport = (event) => {
                 { key: 'receiptNumber', header: 'رقم الإيصال' },
                 { key: 'amount', header: 'المبلغ' },
                 { key: 'collectedBy', header: 'المحصل' },
+                { key: 'settlementStatus', header: 'حالة التصفية' },
             ];
             break;
         case 'installed_practice_meters':
@@ -43387,41 +43389,9 @@ const handleGenerateReport = (event) => {
                         if (dateMatch && collectorMatch) {
                             data.push({
                                 id: item.id,
-                                subscriberName: item.subscriberName,
-                                reportType: item.reportType,
-                                paymentDate: p.date,
-                                receiptNumber: p.receiptNumber,
-                                amount: Number(p.amount).toLocaleString() + ' ج.م',
-                                rawAmount: p.amount,
-                                collectedBy: p.collectedBy
-                            });
-                        }
-                    });
-                }
-            });
-        }
-        // Calculate totals for the summary
-        const totalPaid = data.reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
-        reportSummary = {
-            totalPaid,
-            totalCount: data.length,
-        };
-    }
-    else if (reportType === 'zinat_collection_report') {
-        data = [];
-        if (state.zinatCollection && Array.isArray(state.zinatCollection)) {
-            state.zinatCollection.filter(matchesCurrentScope).forEach(item => {
-                if (item.payments && Array.isArray(item.payments) && item.payments.length > 0) {
-                    item.payments.forEach((p) => {
-                        const pDateISO = parseDateToISO(p.date);
-                        const dateMatch = (!dateFrom || (pDateISO && pDateISO >= dateFrom)) &&
-                            (!dateTo || (pDateISO && pDateISO <= dateTo));
-                        const collectorMatch = !collectorFilter || p.collectedBy === collectorFilter;
-                        if (dateMatch && collectorMatch) {
-                            data.push({
-                                id: item.id,
-                                requesterName: item.requesterName || '-',
+                                subscriberName: item.subscriberName || '-',
                                 address: item.address || '-',
+                                reportType: item.reportType || '-',
                                 paymentDate: p.date,
                                 receiptNumber: p.receiptNumber,
                                 amount: Number(p.amount).toLocaleString() + ' ج.م',
@@ -43435,9 +43405,53 @@ const handleGenerateReport = (event) => {
         }
         // Calculate totals for the summary
         const totalPaid = data.reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
+        const settledTotal = data.filter(item => item.isSettled).reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
+        const pendingTotal = Math.max(0, totalPaid - settledTotal);
         reportSummary = {
             totalPaid,
             totalCount: data.length,
+            settledTotal,
+            pendingTotal,
+        };
+    }
+    else if (reportType === 'zinat_collection_report') {
+        data = [];
+        if (state.zinatCollection && Array.isArray(state.zinatCollection)) {
+            state.zinatCollection.filter(matchesCurrentScope).forEach(item => {
+                if (item.payments && Array.isArray(item.payments) && item.payments.length > 0) {
+                    item.payments.forEach((p) => {
+                        const pDateISO = parseDateToISO(p.date);
+                        const dateMatch = (!dateFrom || (pDateISO && pDateISO >= dateFrom)) &&
+                            (!dateTo || (pDateISO && pDateISO <= dateTo));
+                        const collectorMatch = !collectorFilter || p.collectedBy === collectorFilter;
+                        if (dateMatch && collectorMatch) {
+                            const isSettled = isCollectionPaymentSettled(p);
+                            data.push({
+                                id: item.id,
+                                requesterName: item.requesterName || '-',
+                                address: item.address || '-',
+                                paymentDate: p.date,
+                                receiptNumber: p.receiptNumber,
+                                amount: Number(p.amount).toLocaleString() + ' ج.م',
+                                rawAmount: p.amount,
+                                collectedBy: p.collectedBy || p.collectorUsername || '-',
+                                isSettled,
+                                settlementStatus: isSettled ? 'مُصفّى بالخزينة' : 'معلق'
+                            });
+                        }
+                    });
+                }
+            });
+        }
+        // Calculate totals for the summary
+        const totalPaid = data.reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
+        const settledTotal = data.filter(item => item.isSettled).reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
+        const pendingTotal = Math.max(0, totalPaid - settledTotal);
+        reportSummary = {
+            totalPaid,
+            totalCount: data.length,
+            settledTotal,
+            pendingTotal,
         };
     }
     else if (reportType === 'installed_practice_meters') {
@@ -43489,7 +43503,7 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     if (reportType === 'memos') {
         table.classList.add('memo-report-table');
     }
-    if (reportType === 'zinat_collection_report') {
+    if (reportType === 'zinat_collection_report' || reportType === 'judicial_collection_report') {
         table.classList.add('zinat-collection-report');
     }
     // Add a class for repairs report to apply centering
@@ -43510,7 +43524,9 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     const isFaultyPrepaidReport = (reportTypeSelect === null || reportTypeSelect === void 0 ? void 0 : reportTypeSelect.value) === 'meters-by-status' && (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) === 'مرفوع أعطال' && meterTypeFilters.includes('مسبق الدفع');
     const isReplacementStatusReport = ((reportTypeSelect === null || reportTypeSelect === void 0 ? void 0 : reportTypeSelect.value) === 'meters-by-status' && (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) === 'مرفوع إحلال') || reportType === 'replacement-report';
     const isZinatCollectionReport = reportType === 'zinat_collection_report';
-    const isReportClassApplied = isFaultyPrepaidReport || isReplacementStatusReport || isZinatCollectionReport;
+    const isJudicialCollectionReport = reportType === 'judicial_collection_report';
+    const isCollectionReportStyled = isZinatCollectionReport || isJudicialCollectionReport;
+    const isReportClassApplied = isFaultyPrepaidReport || isReplacementStatusReport || isCollectionReportStyled;
     // Clear previous content
     headerEl.innerHTML = ''; // No longer used, content moved to thead
     footerEl.innerHTML = ''; // No longer used, content moved to tfoot
@@ -43585,9 +43601,12 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     }
     else {
         tableThead.innerHTML = `<tr>${modifiedColumns.map(c => {
+            const colMapped = (c.key === 'requesterName' || c.key === 'subscriberName')
+                ? 'requester'
+                : (c.key === 'collectedBy' ? 'collector' : (c.key === 'settlementStatus' ? 'settlement' : c.key));
             const thClass = c.key === 'cardStatus'
                 ? 'col-card-status'
-                : (isZinatCollectionReport ? `col-${c.key === 'requesterName' ? 'requester' : (c.key === 'collectedBy' ? 'collector' : c.key)}` : '');
+                : (isCollectionReportStyled ? `col-${colMapped}` : '');
             return `<th class="${thClass}" style="${thStyle}">${c.header}</th>`;
         }).join('')}</tr>`;
     }
@@ -43603,11 +43622,20 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
                 row.classList.add('memo-data-row');
             }
             modifiedColumns.forEach(col => {
+                const colMapped = (col.key === 'requesterName' || col.key === 'subscriberName')
+                    ? 'requester'
+                    : (col.key === 'collectedBy' ? 'collector' : (col.key === 'settlementStatus' ? 'settlement' : col.key));
                 const cellClass = col.key === 'cardStatus'
                     ? 'col-card-status'
-                    : (isZinatCollectionReport ? `col-${col.key === 'requesterName' ? 'requester' : (col.key === 'collectedBy' ? 'collector' : col.key)}` : '');
+                    : (isCollectionReportStyled ? `col-${colMapped}` : '');
                 if (col.key === 'seq') {
                     rowHTML += `<td class="${cellClass}" style="${tdStyle}">${index + 1}</td>`;
+                }
+                else if (col.key === 'settlementStatus') {
+                    const badgeHtml = item.isSettled
+                        ? `<span class="zinat-settlement-badge is-settled">✔️ مُصفّى بالخزينة</span>`
+                        : `<span class="zinat-settlement-badge is-pending">⏳ معلق</span>`;
+                    rowHTML += `<td class="${cellClass}" style="${tdStyle}">${badgeHtml}</td>`;
                 }
                 else if (col.key === 'liftingUnitStatus') {
                     if (item.deliveredToLiftingUnit) {
@@ -43650,7 +43678,10 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
         .replace('{date}', new Date().toLocaleDateString('ar-EG'));
     const companyNameForReportHtml = (state.settings.replacementReportCompanyName || state.settings.companyName).replace(/\n/g, '<br>');
     const printedByText = `تمت الطباعة بواسطة: ${(loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم'} | ${new Date().toLocaleString('ar-EG')}`;
-    const headerContent = isZinatCollectionReport
+    const settlementMetaInfo = isZinatCollectionReport && summary.settledTotal !== undefined
+        ? `<span>مُصفّى: ${Number(summary.settledTotal || 0).toLocaleString()} ج.م | معلق: ${Number(summary.pendingTotal || 0).toLocaleString()} ج.م</span>`
+        : '';
+    const headerContent = isCollectionReportStyled
         ? `
         <div class="zinat-report-header-box">
             <div class="zinat-report-header-top">
@@ -43662,6 +43693,7 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
             </div>
             <div class="zinat-report-header-meta">
                 <span>عدد العمليات: ${data.length}</span>
+                ${settlementMetaInfo}
                 <span>${printedByText}</span>
             </div>
         </div>
@@ -43807,7 +43839,7 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
         const colspan = amountColIndex > 0 ? amountColIndex : 5;
         const trailingColsCount = Math.max(0, modifiedColumns.length - colspan - 1);
         const trailingCells = Array.from({ length: trailingColsCount }, () => `<td style="border: 1px solid #000;"></td>`).join('');
-        const countNote = reportType === 'zinat_collection_report' && summary.totalCount !== undefined
+        const countNote = (reportType === 'zinat_collection_report' || reportType === 'judicial_collection_report') && summary.totalCount !== undefined
             ? ` (${summary.totalCount} إيصال)`
             : '';
         const summaryRowHTML = `
@@ -44151,6 +44183,42 @@ const handlePrintReport = () => {
             .zinat-collection-report td.col-amount {
 
                 font-weight: 700 !important;
+
+            }
+
+            .zinat-settlement-badge {
+
+                display: inline-block;
+
+                padding: 2px 8px;
+
+                border-radius: 6px;
+
+                font-size: 8.5pt;
+
+                font-weight: 700;
+
+                white-space: nowrap;
+
+            }
+
+            .zinat-settlement-badge.is-settled {
+
+                background: #dcfce7 !important;
+
+                color: #15803d !important;
+
+                border: 1px solid #86efac !important;
+
+            }
+
+            .zinat-settlement-badge.is-pending {
+
+                background: #fef3c7 !important;
+
+                color: #b45309 !important;
+
+                border: 1px solid #fcd34d !important;
 
             }
 
