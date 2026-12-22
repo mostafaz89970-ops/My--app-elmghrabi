@@ -57819,6 +57819,28 @@ const openDebtPayoffModal = (debtId: string) => {
 
             const canConfirmCouncil = hasButtonPermission('confirm_receive_council_meters');
             const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
+            const canViewRepair = hasButtonPermission('view_button');
+            const canEditRepair = hasButtonPermission('edit_button');
+            const canDeleteRepair = hasButtonPermission('delete_button');
+            const hasRepairFormAction = !meter.repairStatus && (!meter.sentToMetersAdmin || meter.receivedByMetersAdmin) && isFaultyMeterForRepairs(meter);
+            const hasAnyRepairAction = (isIncomingPending && canConfirmCouncil)
+                || (isReturnedToCouncilPending && canCouncilConfirmReturn)
+                || hasRepairFormAction
+                || canViewRepair
+                || canEditRepair
+                || canDeleteRepair;
+
+            const triggerBtnStyle = (isIncomingPending && canConfirmCouncil)
+                ? 'background:#fffbeb; color:#92400e; border:1px solid #f59e0b; padding:5px 12px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.8rem; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(245,158,11,0.18); white-space:nowrap;'
+                : ((isReturnedToCouncilPending && canCouncilConfirmReturn)
+                    ? 'background:#f5f3ff; color:#6d28d9; border:1px solid #c4b5fd; padding:5px 12px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.8rem; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(124,58,237,0.16); white-space:nowrap;'
+                    : 'background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; padding:5px 12px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.8rem; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 2px rgba(0,0,0,0.06); white-space:nowrap;');
+
+            const pendingIndicatorHtml = (isIncomingPending && canConfirmCouncil)
+                ? '<span style="width:7px; height:7px; border-radius:999px; background:#d97706; display:inline-block;"></span>'
+                : ((isReturnedToCouncilPending && canCouncilConfirmReturn)
+                    ? '<span style="width:7px; height:7px; border-radius:999px; background:#7c3aed; display:inline-block;"></span>'
+                    : '');
 
 
 
@@ -57860,24 +57882,14 @@ const openDebtPayoffModal = (debtId: string) => {
 
             <td style="white-space: nowrap;">${liftingOrReceiveBadge}</td>
 
-            <td class="actions-cell">
-
-                <div class="actions-inline">
-
-                    ${(isIncomingPending && canConfirmCouncil) ? `<button type="button" class="btn btn-sm btn-repairs-confirm-council" data-id="${meter.id}" style="background:#059669; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700; border-radius:6px; white-space:nowrap;" title="تأكيد الاستلام من المجلس القروي">✅ تأكيد الاستلام من المجلس</button>` : ''}
-
-                    ${(isReturnedToCouncilPending && canCouncilConfirmReturn) ? `<button type="button" class="btn btn-sm btn-repairs-council-confirm-return" data-id="${meter.id}" style="background:#7c3aed; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700; border-radius:6px; white-space:nowrap;" title="تأكيد استلام المجلس القروي للعداد المرسل من وحدة الرفع">🏁 تأكيد استلام المجلس</button>` : ''}
-
-                    ${(!meter.repairStatus && (!meter.sentToMetersAdmin || meter.receivedByMetersAdmin) && isFaultyMeterForRepairs(meter)) ? `<button type="button" class="btn btn-sm btn-repairs-open-form" data-id="${meter.id}" style="background:#0284c7; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700; border-radius:6px; white-space:nowrap;" title="تسجيل بيانات الإصلاح">🔧 تسجيل إصلاح</button>` : ''}
-
-                    ${hasButtonPermission('view_button') ? `<button class="action-btn view btn-view-details" data-id="${meter.id}" title="عرض التفاصيل"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>` : ''}
-
-                    ${hasButtonPermission('edit_button') ? `<button class="action-btn edit btn-edit-details" data-id="${meter.id}" title="تعديل"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>` : ''}
-
-                    ${hasButtonPermission('delete_button') ? `<button class="action-btn delete btn-delete" data-id="${meter.id}" title="حذف"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2-2v2"></path></svg></button>` : ''}
-
-                </div>
-
+            <td class="actions-cell" style="white-space: nowrap; text-align: center;">
+                ${hasAnyRepairAction ? `
+                    <button type="button" class="btn btn-sm repairs-row-menu-btn" data-repair-id="${meter.id}" style="${triggerBtnStyle}" title="قائمة الإجراءات">
+                        ${pendingIndicatorHtml}
+                        <span>⋮ الإجراءات</span>
+                        <span style="font-size:0.72rem; opacity:0.75;">▾</span>
+                    </button>
+                ` : '<span style="color:#94a3b8; font-size:0.8rem;">—</span>'}
             </td>
 
         `;
@@ -57886,30 +57898,130 @@ const openDebtPayoffModal = (debtId: string) => {
 
         });
 
-        tableBody.querySelectorAll<HTMLButtonElement>('.btn-repairs-confirm-council').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const meterId = parseInt(btn.dataset.id || '', 10);
-                if (!isNaN(meterId)) {
-                    openSentMetersActionModal('confirm_receive', [meterId], () => renderRepairedMetersSection());
-                }
-            });
-        });
+        const closeRepairsFloatingMenu = () => {
+            document.getElementById('repairs-floating-actions-menu')?.remove();
+        };
+        closeRepairsFloatingMenu();
 
-        tableBody.querySelectorAll<HTMLButtonElement>('.btn-repairs-council-confirm-return').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const meterId = parseInt(btn.dataset.id || '', 10);
-                if (!isNaN(meterId)) {
-                    openCouncilConfirmReturnModal([meterId], () => renderRepairedMetersSection());
-                }
+        if (!(window as any).__repairsFloatingMenuBound) {
+            (window as any).__repairsFloatingMenuBound = true;
+            document.addEventListener('click', (ev) => {
+                const target = ev.target as HTMLElement | null;
+                if (target?.closest('#repairs-floating-actions-menu') || target?.closest('.repairs-row-menu-btn')) return;
+                closeRepairsFloatingMenu();
             });
-        });
+            document.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Escape') closeRepairsFloatingMenu();
+            });
+            window.addEventListener('scroll', closeRepairsFloatingMenu, true);
+            window.addEventListener('resize', closeRepairsFloatingMenu);
+        }
 
-        tableBody.querySelectorAll<HTMLButtonElement>('.btn-repairs-open-form').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const meterId = parseInt(btn.dataset.id || '', 10);
-                if (!isNaN(meterId)) {
-                    openRepairForm(meterId);
+        tableBody.querySelectorAll<HTMLButtonElement>('.repairs-row-menu-btn').forEach(btn => {
+            btn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const trigger = ev.currentTarget as HTMLElement;
+                const meterId = parseInt(trigger.getAttribute('data-repair-id') || '', 10);
+                if (isNaN(meterId)) return;
+
+                const existing = document.getElementById('repairs-floating-actions-menu');
+                if (existing && Number(existing.getAttribute('data-repair-id')) === meterId) {
+                    closeRepairsFloatingMenu();
+                    return;
                 }
+                closeRepairsFloatingMenu();
+
+                const meter = state.meters.find(m => Number(m.id) === meterId);
+                if (!meter) return;
+
+                const rowIncomingPending = !!meter.sentToMetersAdmin && !meter.receivedByMetersAdmin && isFaultyMeterForRepairs(meter);
+                const rowReturnedPending = !!meter.sentBackToCouncil && !meter.receivedBackByCouncil;
+                const rowHasRepairForm = !meter.repairStatus && (!meter.sentToMetersAdmin || meter.receivedByMetersAdmin) && isFaultyMeterForRepairs(meter);
+
+                const canConfirmCouncil = hasButtonPermission('confirm_receive_council_meters');
+                const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
+                const canView = hasButtonPermission('view_button');
+                const canEdit = hasButtonPermission('edit_button');
+                const canDel = hasButtonPermission('delete_button');
+
+                const escapeMenuText = (v: any) => String(v || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
+                const iconBadge = (bg: string, color: string, icon: string) =>
+                    `<span style="width:26px; height:26px; border-radius:8px; background:${bg}; color:${color}; display:inline-flex; align-items:center; justify-content:center; font-size:0.9rem; flex-shrink:0;">${icon}</span>`;
+
+                const menu = document.createElement('div');
+                menu.id = 'repairs-floating-actions-menu';
+                menu.className = 'jc-floating-menu';
+                menu.setAttribute('data-repair-id', String(meterId));
+
+                const itemsHtml: string[] = [
+                    `<div class="jc-floating-menu-header"><span>⚡ إجراءات العداد</span><span style="max-width:135px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#0284c7;">${escapeMenuText(meter.subscriberName || meter.meterChassisNumber || '')}</span></div>`
+                ];
+
+                let hasWorkflowItem = false;
+                if (rowIncomingPending && canConfirmCouncil) {
+                    hasWorkflowItem = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="confirm-council" style="color:#047857;">${iconBadge('#ecfdf5', '#059669', '✅')}<span>تأكيد الاستلام من المجلس القروي</span></button>`);
+                }
+                if (rowReturnedPending && canCouncilConfirmReturn) {
+                    hasWorkflowItem = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="council-confirm-return" style="color:#6d28d9;">${iconBadge('#f5f3ff', '#7c3aed', '🏁')}<span>تأكيد استلام المجلس من وحدة الرفع</span></button>`);
+                }
+                if (rowHasRepairForm) {
+                    hasWorkflowItem = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="open-repair" style="color:#0369a1;">${iconBadge('#e0f2fe', '#0284c7', '🔧')}<span>تسجيل بيانات الإصلاح</span></button>`);
+                }
+
+                if (hasWorkflowItem && (canView || canEdit)) {
+                    itemsHtml.push(`<div style="height:1px; background:rgba(148,163,184,0.22); margin:3px 4px;"></div>`);
+                }
+                if (canView) {
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="view" style="color:#1e293b;">${iconBadge('#f1f5f9', '#334155', '👁️')}<span>عرض التفاصيل</span></button>`);
+                }
+                if (canEdit) {
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="edit" style="color:#1d4ed8;">${iconBadge('#eff6ff', '#1d4ed8', '✏️')}<span>تعديل البيانات</span></button>`);
+                }
+                if (canDel) {
+                    itemsHtml.push(`<div style="height:1px; background:rgba(148,163,184,0.22); margin:3px 4px;"></div>`);
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="delete" style="color:#dc2626;">${iconBadge('#fef2f2', '#dc2626', '🗑️')}<span>حذف السجل</span></button>`);
+                }
+
+                menu.innerHTML = itemsHtml.join('');
+                document.body.appendChild(menu);
+
+                menu.querySelectorAll<HTMLButtonElement>('button[data-act]').forEach(actBtn => {
+                    actBtn.addEventListener('click', () => {
+                        const act = actBtn.getAttribute('data-act');
+                        closeRepairsFloatingMenu();
+                        if (act === 'confirm-council') {
+                            openSentMetersActionModal('confirm_receive', [meterId], () => renderRepairedMetersSection());
+                        } else if (act === 'council-confirm-return') {
+                            openCouncilConfirmReturnModal([meterId], () => renderRepairedMetersSection());
+                        } else if (act === 'open-repair') {
+                            openRepairForm(meterId);
+                        } else if (act === 'view') {
+                            openSubscriberDetailsPage(meterId, 'view');
+                        } else if (act === 'edit') {
+                            openSubscriberDetailsPage(meterId, 'edit');
+                        } else if (act === 'delete') {
+                            currentMeterIdForDetails = meterId;
+                            handleDeleteSubscriber();
+                        }
+                    });
+                });
+
+                const rect = trigger.getBoundingClientRect();
+                const mRect = menu.getBoundingClientRect();
+                const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+                const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+                let leftPos = rect.left;
+                if (leftPos + mRect.width > vw - 12) leftPos = Math.max(12, vw - mRect.width - 12);
+                if (leftPos < 12) leftPos = 12;
+                let topPos = rect.bottom + 6;
+                if (topPos + mRect.height > vh - 12) {
+                    topPos = Math.max(12, rect.top - mRect.height - 6);
+                }
+                menu.style.left = `${leftPos}px`;
+                menu.style.top = `${topPos}px`;
             });
         });
 
