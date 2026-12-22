@@ -222,6 +222,14 @@ type DataItem = {
 
     returnToFaultsHistory?: Array<{ date: string; kind: string; reason: string; by: string; previousRepairStatus?: string; previousReason?: string }>;
 
+    reinstallationDate?: string;
+
+    reinstallationNotes?: string;
+
+    reinstallationUpdatedBy?: string;
+
+    reinstallationUpdatedAt?: string;
+
     newMeterChassisNumberForReplacement?: string;
 
     meterCapacity?: string;
@@ -57813,7 +57821,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 repairDateDisplay = meter.installationDateForReplacement || 'لا يوجد';
 
-                reinstallationDateDisplay = meter.installationDateForReplacement || 'لا يوجد';
+                reinstallationDateDisplay = meter.reinstallationDate || meter.installationDateForReplacement || 'لا يوجد';
 
             }
 
@@ -57832,10 +57840,12 @@ const openDebtPayoffModal = (debtId: string) => {
             const canConfirmCouncil = hasButtonPermission('confirm_receive_council_meters');
             const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
             const canReturnToFaultsPerm = canCouncilConfirmReturn || canConfirmCouncil || hasButtonPermission('edit_button');
+            const canSetReinstallDatePerm = canReturnToFaultsPerm;
             const canViewRepair = hasButtonPermission('view_button');
             const canEditRepair = hasButtonPermission('edit_button');
             const canDeleteRepair = hasButtonPermission('delete_button');
             const hasRepairFormAction = !meter.repairStatus && (!meter.sentToMetersAdmin || meter.receivedByMetersAdmin) && isFaultyMeterForRepairs(meter);
+            const hasReinstallDateAction = !isIncomingPending && canSetReinstallDatePerm;
             const hasReturnToFaultsAction = !isIncomingPending
                 && !isReturnedToCouncilPending
                 && canReturnToFaultsPerm
@@ -57843,6 +57853,7 @@ const openDebtPayoffModal = (debtId: string) => {
             const hasAnyRepairAction = (isIncomingPending && canConfirmCouncil)
                 || (isReturnedToCouncilPending && canCouncilConfirmReturn)
                 || hasRepairFormAction
+                || hasReinstallDateAction
                 || hasReturnToFaultsAction
                 || canViewRepair
                 || canEditRepair
@@ -57958,6 +57969,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 const canConfirmCouncil = hasButtonPermission('confirm_receive_council_meters');
                 const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
+                const canSetReinstallDate = !rowIncomingPending && (canCouncilConfirmReturn || canConfirmCouncil || hasButtonPermission('edit_button'));
                 const canReturnToFaults = !rowIncomingPending
                     && !rowReturnedPending
                     && (canCouncilConfirmReturn || canConfirmCouncil || hasButtonPermission('edit_button'))
@@ -57992,6 +58004,10 @@ const openDebtPayoffModal = (debtId: string) => {
                     hasWorkflowItem = true;
                     itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="open-repair" style="color:#0369a1;">${iconBadge('#e0f2fe', '#0284c7', '🔧')}<span>تسجيل بيانات الإصلاح</span></button>`);
                 }
+                if (canSetReinstallDate) {
+                    hasWorkflowItem = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="reinstall-date" style="color:#4338ca;">${iconBadge('#eef2ff', '#4f46e5', '📅')}<span>${meter.reinstallationDate ? 'تعديل تاريخ الرجوع للتركيب' : 'تسجيل تاريخ الرجوع للتركيب'}</span></button>`);
+                }
                 if (canReturnToFaults) {
                     hasWorkflowItem = true;
                     itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="return-to-faults" style="color:#b45309;">${iconBadge('#fef3c7', '#d97706', '↩️')}<span>استرجاع العداد للأعطال (عطل أثناء التركيب)</span></button>`);
@@ -58024,6 +58040,8 @@ const openDebtPayoffModal = (debtId: string) => {
                             openCouncilConfirmReturnModal([meterId], () => renderRepairedMetersSection());
                         } else if (act === 'open-repair') {
                             openRepairForm(meterId);
+                        } else if (act === 'reinstall-date') {
+                            openReinstallationDateModal(meterId, () => renderRepairedMetersSection());
                         } else if (act === 'return-to-faults') {
                             openReturnRepairedMeterToFaultsModal(meterId, () => renderRepairedMetersSection());
                         } else if (act === 'view') {
@@ -59280,6 +59298,112 @@ const openDebtPayoffModal = (debtId: string) => {
             renderDashboard();
             if (onDone) onDone();
             showToast(`تمت إعادة تهيئة ${allowedMeters.length} عداد مسبق الدفع بنجاح ⚙️`, 'success');
+        });
+    };
+
+    const openReinstallationDateModal = (meterId: number, onDone?: () => void) => {
+        const canUpdatePerm = hasButtonPermission('edit_button')
+            || hasButtonPermission('council_confirm_return_meters')
+            || hasButtonPermission('dispatch_council_meters')
+            || hasButtonPermission('confirm_receive_council_meters');
+        if (!canUpdatePerm) {
+            showToast('ليس لديك صلاحية تسجيل تاريخ الرجوع للتركيب.', 'error');
+            return;
+        }
+        const meter = (state.meters || []).find(m => Number(m.id) === Number(meterId));
+        if (!meter || !matchesMeterScope(meter)) {
+            showToast('العداد غير موجود أو خارج نطاق مجالسِك القروية.', 'error');
+            return;
+        }
+
+        document.getElementById('repairs-reinstall-date-modal')?.remove();
+        const todayStr = new Date().toISOString().split('T')[0];
+        const councilLabel = resolveMeterCouncil(meter) || meter.sentFromCouncil || 'غير محدد';
+        const defaultDate = String(meter.reinstallationDate || (meter.repairStatus === 'تم تغير العداد' ? meter.installationDateForReplacement : '') || todayStr).slice(0, 10) || todayStr;
+
+        const modal = document.createElement('div');
+        modal.id = 'repairs-reinstall-date-modal';
+        modal.className = 'jc-modern-backdrop';
+        modal.innerHTML = `
+            <div class="jc-modern-modal" role="dialog" aria-modal="true">
+                <div class="jc-modern-header" style="background:linear-gradient(135deg,#4f46e5,#4338ca);">
+                    <div class="jc-modern-title-wrap">
+                        <span class="jc-modern-icon">📅</span>
+                        <div>
+                            <h4 class="jc-modern-title">تسجيل تاريخ الرجوع إلى التركيب</h4>
+                            <div class="jc-modern-subtitle">${meter.subscriberName || '-'} — شاسية: ${meter.meterChassisNumber || '-'}</div>
+                        </div>
+                    </div>
+                    <button type="button" id="rep-reinst-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
+                </div>
+                <form id="repairs-reinstall-date-form">
+                    <div class="jc-modern-body">
+                        <div class="jc-modern-kpi">
+                            <span class="jc-modern-pill">🏘️ <b>المجلس:</b> ${councilLabel}</span>
+                            <span class="jc-modern-pill">🔧 <b>حالة الإصلاح:</b> ${meter.repairStatus || meter.subscriberType || '—'}</span>
+                            ${meter.repairDate ? `<span class="jc-modern-pill">📆 <b>تاريخ الإصلاح:</b> ${meter.repairDate}</span>` : ''}
+                        </div>
+                        <div class="jc-modern-field">
+                            <label for="rep-reinst-date">تاريخ الرجوع للتركيب <span style="color:#dc2626;">*</span></label>
+                            <input type="date" id="rep-reinst-date" class="jc-modern-input" value="${defaultDate}" required>
+                        </div>
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#ecfdf5; border:1px solid #a7f3d0; padding:9px 11px; border-radius:8px; font-size:0.84rem; font-weight:700; color:#047857; margin-bottom:10px;">
+                            <input type="checkbox" id="rep-reinst-returned" style="width:16px; height:16px;" ${meter.returnedFromLiftingUnit !== false ? 'checked' : ''}>
+                            <span>✔️ تم الرجوع من وحدة الرفع للتركيب</span>
+                        </label>
+                        <div class="jc-modern-field" style="margin-bottom:0;">
+                            <label for="rep-reinst-notes">ملاحظات الرجوع للتركيب (اختياري)</label>
+                            <textarea id="rep-reinst-notes" rows="2" class="jc-modern-input" placeholder="أدخل اسم الفني القائم بالتركيب أو أي ملاحظات...">${meter.reinstallationNotes || ''}</textarea>
+                        </div>
+                    </div>
+                    <div class="jc-modern-actions">
+                        <button type="button" id="rep-reinst-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                        <button type="submit" class="jc-modern-btn jc-modern-btn-success" style="background:#4f46e5;">📅 حفظ تاريخ الرجوع للتركيب</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        const onEsc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') closeModal(); };
+        const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
+        document.addEventListener('keydown', onEsc);
+        modal.querySelector('#rep-reinst-close-x')?.addEventListener('click', closeModal);
+        modal.querySelector('#rep-reinst-cancel')?.addEventListener('click', closeModal);
+        modal.addEventListener('click', (ev) => { if (ev.target === modal) closeModal(); });
+
+        modal.querySelector('#repairs-reinstall-date-form')?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const chosenDate = String((modal.querySelector('#rep-reinst-date') as HTMLInputElement)?.value || '').trim();
+            const isReturnedFlag = Boolean((modal.querySelector('#rep-reinst-returned') as HTMLInputElement)?.checked);
+            const notes = String((modal.querySelector('#rep-reinst-notes') as HTMLTextAreaElement)?.value || '').trim();
+            if (!chosenDate) {
+                showToast('يرجى تحديد تاريخ الرجوع للتركيب.', 'error');
+                return;
+            }
+            const actorName = loggedInUser?.fullName || 'مستخدم';
+            state.meters = state.meters.map(m => {
+                if (Number(m.id) !== Number(meter.id)) return m;
+                return {
+                    ...m,
+                    reinstallationDate: chosenDate,
+                    returnedFromLiftingUnit: isReturnedFlag ? true : m.returnedFromLiftingUnit,
+                    reinstallationNotes: notes,
+                    reinstallationUpdatedBy: actorName,
+                    reinstallationUpdatedAt: todayStr
+                };
+            });
+
+            closeModal();
+            logActivity(
+                'تسجيل تاريخ الرجوع للتركيب',
+                `تسجيل تاريخ الرجوع للتركيب للعداد "${meter.meterChassisNumber || ''}" (${meter.subscriberName || ''}): ${chosenDate}`,
+                notes || undefined
+            );
+            await saveState();
+            renderDashboard();
+            if (onDone) onDone();
+            showToast(`تم تسجيل تاريخ الرجوع للتركيب (${chosenDate}) بنجاح 📅`, 'success');
         });
     };
 
