@@ -13862,13 +13862,11 @@ const handlePrintJudicialControlDetails = () => {
 
         const purposeText = type === 'judicial'
             ? `تحصيل / تصالح ضبطية قضائية${item.reportType ? ` (${item.reportType})` : ''}${addressText ? ` - ${addressText}` : ''}`
-            : `دراسة طلب زينات${addressText ? ` - ${addressText}` : ''}${mobileText ? ` (${mobileText})` : ''}`;
+            : `طلب زينات${addressText ? ` - ${addressText}` : ''}${mobileText ? ` (${mobileText})` : ''}`;
 
         const notesParts: string[] = [];
         if (item.notes) notesParts.push(String(item.notes).trim());
-        notesParts.push(`الإجمالي المطلوب: ${total.toLocaleString()} ج.م`);
         if (remaining > 0) notesParts.push(`المتبقي: ${remaining.toLocaleString()} ج.م`);
-        else if (paid > 0) notesParts.push('خالص بالكامل');
         if (paymentsList.length > 1) {
             notesParts.push(`الدفعات: ${paymentsList.map((p: any) => `${Number(p.amount || 0).toLocaleString()} (${p.receiptNumber || '-'})`).join(' + ')}`);
         }
