@@ -59731,7 +59731,7 @@ const openDebtPayoffModal = (debtId: string) => {
         const isFaultsInRepairsFlow = sectionId === 'sent-faults';
         const isSentBackTab = fs.flowStatus === 'sent_back_to_council';
         const isManagerUser = isSystemAdmin(loggedInUser);
-        const canConfirm = !isFaultsInRepairsFlow && hasButtonPermission('confirm_receive_council_meters');
+        const canConfirm = hasButtonPermission('confirm_receive_council_meters');
         const canProcessReturn = !isEndedMode && !isReplacementMode && !isSentBackTab && hasButtonPermission('process_and_return_sent_meters');
         const canEndSub = isEndedMode && (canConfirm || hasButtonPermission('process_and_return_sent_meters'));
         const canManageReplacementCondition = isReplacementMode && (canConfirm || hasButtonPermission('process_and_return_sent_meters'));
@@ -59825,7 +59825,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
                     <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; padding:10px 12px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px;">
                         ${canConfirm ? `<button type="button" class="btn" id="sm-bulk-confirm-${sectionId}" style="background:#059669; color:#fff; font-weight:700;">✅ تأكيد استلام المحدد</button>` : ''}
-                        ${isFaultsInRepairsFlow ? `<span style="background:#fffbeb; color:#92400e; border:1px solid #fcd34d; padding:5px 10px; border-radius:8px; font-size:0.8rem; font-weight:700;">🔔 تأكيد استلام عدادات الأعطال (الواردة والمرتجعة للمجالس) يتم من داخل صفحة «الإصلاحات»</span>` : ''}
+                        ${isFaultsInRepairsFlow ? `<span style="background:#fffbeb; color:#92400e; border:1px solid #fcd34d; padding:5px 10px; border-radius:8px; font-size:0.8rem; font-weight:700;">🔔 تأكيد استلام المجلس للعدادات المرتجعة بعد الإصلاح/الاستبدال يتم من صفحة «الإصلاحات»</span>` : ''}
                         ${canEndSub ? `<button type="button" class="btn" id="sm-bulk-end-sub-${sectionId}" style="background:#b45309; color:#fff; font-weight:700;">🔒 تأكيد إنهاء الاشتراك للمحدد</button>` : ''}
                         ${canManageReplacementCondition ? `<button type="button" class="btn" id="sm-bulk-condition-${sectionId}" style="background:#0284c7; color:#fff; font-weight:700;">📋 حالة العداد للمحدد</button>` : ''}
                         ${canManageReplacementCondition ? `<button type="button" class="btn" id="sm-bulk-reinit-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">⚙️ إعادة تهيئة المحدد (مسبق الدفع - سليم)</button>` : ''}
@@ -59884,8 +59884,22 @@ const openDebtPayoffModal = (debtId: string) => {
                                                 : (m.receivedByMetersAdmin
                                                     ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.78rem; font-weight:700;">${isEndedMode ? '✅ مستلم — عداد منتهي الاشتراك' : (isReplacementMode ? '✅ مستلم — بانتظار تسجيل حالة العداد' : '✅ تم الاستلام بالإدارة')} (${m.receivedByMetersAdminDate || ''})<br><small>${m.receivedByMetersAdminBy || ''}</small></span>`
                                                     : (m.sentToMetersAdmin
-                                                        ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#fffbeb; color:#b45309; border:1px solid #fcd34d; font-size:0.78rem; font-weight:700;">${isFaultsInRepairsFlow ? '⏳ بانتظار تأكيد الاستلام (صفحة الإصلاحات)' : '⏳ بانتظار تأكيد الاستلام'}</span>`
+                                                        ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#fffbeb; color:#b45309; border:1px solid #fcd34d; font-size:0.78rem; font-weight:700;">⏳ بانتظار تأكيد الاستلام</span>`
                                                         : `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f8fafc; color:#64748b; border:1px solid #cbd5e1; font-size:0.78rem;">جاهز للإرسال</span>`)))));
+                                const canCancelRow = canCancel && (!m.sentBackToCouncil || isManagerUser);
+                                const canViewRow = hasButtonPermission('view_button');
+                                const rowHasAnyMenuAction = (!m.receivedByMetersAdmin && canConfirm)
+                                    || (isReplacementMode && m.receivedByMetersAdmin && canManageReplacementCondition)
+                                    || (canShowReinitBtn && canManageReplacementCondition)
+                                    || (isEndedMode && m.receivedByMetersAdmin && !endedSettled && canEndSub)
+                                    || (isEndedMode && m.receivedByMetersAdmin)
+                                    || (!isEndedMode && !isReplacementMode && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn)
+                                    || (!isEndedMode && !isReplacementMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn)
+                                    || canCancelRow
+                                    || canViewRow;
+                                const smMenuTriggerStyle = (!m.receivedByMetersAdmin && canConfirm)
+                                    ? 'background:#fffbeb; color:#92400e; border:1px solid #f59e0b; padding:5px 10px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.78rem; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(245,158,11,0.16); white-space:nowrap;'
+                                    : 'background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; padding:5px 10px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.78rem; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(0,0,0,0.06); white-space:nowrap;';
                                 return `<tr>
                                     <td><input type="checkbox" class="sm-row-cb-${sectionId}" value="${m.id}"></td>
                                     <td>${i + 1}</td>
@@ -59899,20 +59913,10 @@ const openDebtPayoffModal = (debtId: string) => {
                                     <td>${m.removalDate || m.demolitionDate || ''}</td>
                                     <td>${sendBadge}</td>
                                     <td>${recBadge}</td>
-                                    <td>
-                                        <div style="display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
-                                            ${(!m.receivedByMetersAdmin && canConfirm) ? `<button type="button" class="btn btn-sm sm-row-confirm" data-id="${m.id}" style="background:#059669; color:#fff; padding:4px 9px; font-size:0.78rem;">✅ تأكيد الاستلام</button>` : ''}
-                                            ${(isReplacementMode && m.receivedByMetersAdmin && canManageReplacementCondition) ? `<button type="button" class="btn btn-sm sm-row-meter-condition" data-id="${m.id}" style="background:${condVal ? '#0369a1' : '#0284c7'}; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700;" title="تسجيل أو تعديل حالة العداد">${condVal ? `📋 حالة العداد: ${condVal}` : '📋 حالة العداد'}</button>` : ''}
-                                            ${(canShowReinitBtn && canManageReplacementCondition) ? `<button type="button" class="btn btn-sm sm-row-reinit-meter" data-id="${m.id}" style="background:#0f766e; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700;" title="إعادة تهيئة العداد مسبق الدفع السليم">⚙️ إعادة تهيئة العداد</button>` : ''}
-                                            ${(isEndedMode && m.receivedByMetersAdmin && !endedSettled && canEndSub) ? `<button type="button" class="btn btn-sm sm-row-end-sub" data-id="${m.id}" style="background:#b45309; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="تأكيد إنهاء الاشتراك نهائياً بدون إصلاح">🔒 إنهاء الاشتراك</button>` : ''}
-                                            ${(isEndedMode && m.receivedByMetersAdmin) ? `<button type="button" class="btn btn-sm sm-row-liquidation" data-id="${m.id}" style="background:#0369a1; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="بيانات تصفية عداد الهدم">🧾 ${m.liquidationDate ? 'تعديل التصفية' : 'تصفية'}</button>` : ''}
-                                            ${(!isEndedMode && !isReplacementMode && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn) ? `
-                                                <button type="button" class="btn btn-sm sm-row-repaired-return" data-id="${m.id}" style="background:#0f766e; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="تسجيل تم الإصلاح وإرساله للمجلس القروي للاستلام">🔧 تم الإصلاح وإرسال</button>
-                                                <button type="button" class="btn btn-sm sm-row-replaced-return" data-id="${m.id}" style="background:#4f46e5; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="تسجيل تم الاستبدال وإرساله للمجلس القروي للاستلام">🔄 استبدال وإرسال</button>
-                                            ` : ''}
-                                            ${(!isEndedMode && !isReplacementMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn) ? `<button type="button" class="btn btn-sm sm-row-council-confirm" data-id="${m.id}" style="background:#7c3aed; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700;">🏁 تأكيد استلام المجلس</button>` : ''}
-                                            ${(canCancel && (!m.sentBackToCouncil || isManagerUser)) ? `<button type="button" class="btn btn-sm sm-row-cancel" data-id="${m.id}" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:4px 8px; font-size:0.76rem;">↩️ إلغاء</button>` : ''}
-                                            ${hasButtonPermission('view_button') ? `<button type="button" class="action-btn view btn-view-details" data-id="${m.id}" title="عرض التفاصيل" style="padding:4px 7px;">👁️</button>` : ''}
+                                    <td class="actions-cell" style="white-space:nowrap; text-align:center;">
+                                        <div style="display:inline-flex; gap:5px; justify-content:center; align-items:center; max-width:100%;">
+                                            ${(!m.receivedByMetersAdmin && canConfirm) ? `<button type="button" class="btn btn-sm sm-row-confirm" data-id="${m.id}" style="background:#059669; color:#fff; padding:5px 10px; font-size:0.78rem; font-weight:700; border-radius:8px; white-space:nowrap;" title="تأكيد استلام العداد بوحدة الرفع">✅ تأكيد الاستلام</button>` : ''}
+                                            ${rowHasAnyMenuAction ? `<button type="button" class="btn btn-sm sm-row-menu-btn" data-sm-id="${m.id}" style="${smMenuTriggerStyle}" title="قائمة الإجراءات"><span>⋮ الإجراءات</span><span style="font-size:0.7rem; opacity:0.75;">▾</span></button>` : '<span style="color:#94a3b8; font-size:0.8rem;">—</span>'}
                                         </div>
                                     </td>
                                 </tr>`;
@@ -59996,32 +60000,138 @@ const openDebtPayoffModal = (debtId: string) => {
         container.querySelectorAll<HTMLButtonElement>('.sm-row-confirm').forEach(btn => {
             btn.addEventListener('click', () => openSentMetersActionModal('confirm_receive', [parseInt(btn.dataset.id!, 10)], refreshThisPage));
         });
-        container.querySelectorAll<HTMLButtonElement>('.sm-row-end-sub').forEach(btn => {
-            btn.addEventListener('click', () => openDemolitionEndSubscriptionModal([parseInt(btn.dataset.id!, 10)], refreshThisPage));
-        });
-        container.querySelectorAll<HTMLButtonElement>('.sm-row-meter-condition').forEach(btn => {
-            btn.addEventListener('click', () => openReplacementConditionModal([parseInt(btn.dataset.id!, 10)], refreshThisPage));
-        });
-        container.querySelectorAll<HTMLButtonElement>('.sm-row-reinit-meter').forEach(btn => {
-            btn.addEventListener('click', () => openReplacementMeterReinitModal([parseInt(btn.dataset.id!, 10)], refreshThisPage));
-        });
-        container.querySelectorAll<HTMLButtonElement>('.sm-row-liquidation').forEach(btn => {
-            btn.addEventListener('click', () => {
-                try { sessionStorage.setItem('liquidationReturnTarget', sectionId); } catch (_) {}
-                (window as any).openLiquidationForm?.(parseInt(btn.dataset.id!, 10));
+
+        const closeSentMetersFloatingMenu = () => {
+            document.getElementById('sent-meters-floating-actions-menu')?.remove();
+        };
+        closeSentMetersFloatingMenu();
+
+        if (!(window as any).__sentMetersFloatingMenuBound) {
+            (window as any).__sentMetersFloatingMenuBound = true;
+            document.addEventListener('click', (ev) => {
+                const target = ev.target as HTMLElement | null;
+                if (target?.closest('#sent-meters-floating-actions-menu') || target?.closest('.sm-row-menu-btn')) return;
+                closeSentMetersFloatingMenu();
             });
-        });
-        container.querySelectorAll<HTMLButtonElement>('.sm-row-repaired-return').forEach(btn => {
-            btn.addEventListener('click', () => openMetersAdminProcessAndReturnModal([parseInt(btn.dataset.id!, 10)], 'repaired_return', refreshThisPage));
-        });
-        container.querySelectorAll<HTMLButtonElement>('.sm-row-replaced-return').forEach(btn => {
-            btn.addEventListener('click', () => openMetersAdminProcessAndReturnModal([parseInt(btn.dataset.id!, 10)], 'replaced_return', refreshThisPage));
-        });
-        container.querySelectorAll<HTMLButtonElement>('.sm-row-council-confirm').forEach(btn => {
-            btn.addEventListener('click', () => openCouncilConfirmReturnModal([parseInt(btn.dataset.id!, 10)], refreshThisPage));
-        });
-        container.querySelectorAll<HTMLButtonElement>('.sm-row-cancel').forEach(btn => {
-            btn.addEventListener('click', () => openSentMetersActionModal('cancel', [parseInt(btn.dataset.id!, 10)], refreshThisPage));
+            document.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Escape') closeSentMetersFloatingMenu();
+            });
+            window.addEventListener('scroll', closeSentMetersFloatingMenu, true);
+            window.addEventListener('resize', closeSentMetersFloatingMenu);
+        }
+
+        container.querySelectorAll<HTMLButtonElement>('.sm-row-menu-btn').forEach(btn => {
+            btn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const trigger = ev.currentTarget as HTMLElement;
+                const meterId = parseInt(trigger.getAttribute('data-sm-id') || '', 10);
+                if (isNaN(meterId)) return;
+
+                const existing = document.getElementById('sent-meters-floating-actions-menu');
+                if (existing && Number(existing.getAttribute('data-sm-id')) === meterId) {
+                    closeSentMetersFloatingMenu();
+                    return;
+                }
+                closeSentMetersFloatingMenu();
+
+                const m = state.meters.find(item => Number(item.id) === meterId);
+                if (!m) return;
+
+                const endedSettled = isMeterEndedSettled(m);
+                const condVal = String(m.replacementMeterCondition || '').trim();
+                const canShowReinitBtn = isReplacementMode && !!m.receivedByMetersAdmin && isPrepaidMeterType(m.meterType) && condVal === 'سليم' && !m.meterReinitialized;
+                const canCancelRow = canCancel && (!m.sentBackToCouncil || isManagerUser);
+                const canViewRow = hasButtonPermission('view_button');
+
+                const escapeMenuText = (v: any) => String(v || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
+                const iconBadge = (bg: string, color: string, icon: string) =>
+                    `<span style="width:26px; height:26px; border-radius:8px; background:${bg}; color:${color}; display:inline-flex; align-items:center; justify-content:center; font-size:0.9rem; flex-shrink:0;">${icon}</span>`;
+
+                const menu = document.createElement('div');
+                menu.id = 'sent-meters-floating-actions-menu';
+                menu.className = 'jc-floating-menu';
+                menu.setAttribute('data-sm-id', String(meterId));
+
+                const itemsHtml: string[] = [
+                    `<div class="jc-floating-menu-header"><span>⚡ إجراءات العداد</span><span style="max-width:135px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#0284c7;">${escapeMenuText(m.subscriberName || m.meterChassisNumber || '')}</span></div>`
+                ];
+
+                let hasAction = false;
+                if (!m.receivedByMetersAdmin && canConfirm) {
+                    hasAction = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="confirm" style="color:#047857;">${iconBadge('#ecfdf5', '#059669', '✅')}<span>تأكيد الاستلام بوحدة الرفع</span></button>`);
+                }
+                if (isReplacementMode && m.receivedByMetersAdmin && canManageReplacementCondition) {
+                    hasAction = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="condition" style="color:#0369a1;">${iconBadge('#e0f2fe', '#0284c7', '📋')}<span>${condVal ? `تعديل حالة العداد (${escapeMenuText(condVal)})` : 'تسجيل حالة العداد'}</span></button>`);
+                }
+                if (canShowReinitBtn && canManageReplacementCondition) {
+                    hasAction = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="reinit" style="color:#0f766e;">${iconBadge('#f0fdfa', '#0f766e', '⚙️')}<span>إعادة تهيئة العداد (مسبق الدفع)</span></button>`);
+                }
+                if (isEndedMode && m.receivedByMetersAdmin && !endedSettled && canEndSub) {
+                    hasAction = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="end-sub" style="color:#b45309;">${iconBadge('#fef3c7', '#d97706', '🔒')}<span>تأكيد إنهاء الاشتراك نهائياً</span></button>`);
+                }
+                if (isEndedMode && m.receivedByMetersAdmin) {
+                    hasAction = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="liquidation" style="color:#0369a1;">${iconBadge('#e0f2fe', '#0284c7', '🧾')}<span>${m.liquidationDate ? 'تعديل التصفية' : 'تصفية عداد الهدم'}</span></button>`);
+                }
+                if (!isEndedMode && !isReplacementMode && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn) {
+                    hasAction = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="repaired-return" style="color:#0f766e;">${iconBadge('#f0fdfa', '#0f766e', '🔧')}<span>تم الإصلاح وإرسال للمجلس</span></button>`);
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="replaced-return" style="color:#4338ca;">${iconBadge('#eef2ff', '#4f46e5', '🔄')}<span>استبدال وإرسال للمجلس</span></button>`);
+                }
+                if (!isEndedMode && !isReplacementMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn) {
+                    hasAction = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="council-confirm" style="color:#6d28d9;">${iconBadge('#f5f3ff', '#7c3aed', '🏁')}<span>تأكيد استلام المجلس</span></button>`);
+                }
+                if (canViewRow) {
+                    if (hasAction) itemsHtml.push(`<div style="height:1px; background:rgba(148,163,184,0.22); margin:3px 4px;"></div>`);
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="view" style="color:#1e293b;">${iconBadge('#f1f5f9', '#334155', '👁️')}<span>عرض تفاصيل المشترك والعداد</span></button>`);
+                }
+                if (canCancelRow) {
+                    itemsHtml.push(`<div style="height:1px; background:rgba(148,163,184,0.22); margin:3px 4px;"></div>`);
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="cancel" style="color:#dc2626;">${iconBadge('#fef2f2', '#dc2626', '↩️')}<span>إلغاء الإرسال / الاستلام</span></button>`);
+                }
+
+                menu.innerHTML = itemsHtml.join('');
+                document.body.appendChild(menu);
+
+                menu.querySelectorAll<HTMLButtonElement>('button[data-act]').forEach(actBtn => {
+                    actBtn.addEventListener('click', () => {
+                        const act = actBtn.getAttribute('data-act');
+                        closeSentMetersFloatingMenu();
+                        if (act === 'confirm') openSentMetersActionModal('confirm_receive', [meterId], refreshThisPage);
+                        else if (act === 'condition') openReplacementConditionModal([meterId], refreshThisPage);
+                        else if (act === 'reinit') openReplacementMeterReinitModal([meterId], refreshThisPage);
+                        else if (act === 'end-sub') openDemolitionEndSubscriptionModal([meterId], refreshThisPage);
+                        else if (act === 'liquidation') {
+                            try { sessionStorage.setItem('liquidationReturnTarget', sectionId); } catch (_) {}
+                            (window as any).openLiquidationForm?.(meterId);
+                        }
+                        else if (act === 'repaired-return') openMetersAdminProcessAndReturnModal([meterId], 'repaired_return', refreshThisPage);
+                        else if (act === 'replaced-return') openMetersAdminProcessAndReturnModal([meterId], 'replaced_return', refreshThisPage);
+                        else if (act === 'council-confirm') openCouncilConfirmReturnModal([meterId], refreshThisPage);
+                        else if (act === 'view') openSubscriberDetailsPage(meterId, 'view');
+                        else if (act === 'cancel') openSentMetersActionModal('cancel', [meterId], refreshThisPage);
+                    });
+                });
+
+                const rect = trigger.getBoundingClientRect();
+                const mRect = menu.getBoundingClientRect();
+                const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+                const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+                let leftPos = rect.left;
+                if (leftPos + mRect.width > vw - 12) leftPos = Math.max(12, vw - mRect.width - 12);
+                if (leftPos < 12) leftPos = 12;
+                let topPos = rect.bottom + 6;
+                if (topPos + mRect.height > vh - 12) {
+                    topPos = Math.max(12, rect.top - mRect.height - 6);
+                }
+                menu.style.left = `${leftPos}px`;
+                menu.style.top = `${topPos}px`;
+            });
         });
 
         container.querySelector(`#sm-print-${sectionId}`)?.addEventListener('click', () => {
