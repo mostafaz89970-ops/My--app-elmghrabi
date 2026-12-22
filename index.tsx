@@ -1917,7 +1917,9 @@ let state = {
 
             'memo_print_btn': { name: 'المذكرات: زر "طباعة المذكرة"', roles: ['admin', 'supervisor', 'reports'] },
             'judicial_print_btn': { name: 'الضبطية القضائية: زر "طباعة المحضر"', roles: ['admin', 'supervisor', 'reports'] },
+            'judicial_settle_btn': { name: 'تحصيل الضبطية: زر "تصفية بالخزينة" (للأدمن/المسؤول - منع المحصل)', roles: ['admin'] },
             'zinat_add_btn': { name: 'تحصيل زينات: زر "إضافة طلب زينات"', roles: ['admin', 'supervisor'] },
+            'zinat_settle_btn': { name: 'تحصيل زينات: زر "تصفية بالخزينة" (للأدمن/المسؤول - منع المحصل)', roles: ['admin'] },
 
             'treasury_deposit_btn': { name: 'الخزينة: زر "إيداع نقدي مباشر"', roles: ['admin', 'supervisor'] },
             'treasury_reset_btn': { name: 'الخزينة: زر "تصفير الخزينة"', roles: ['admin'] },
@@ -21681,6 +21683,7 @@ const handlePrintJudicialControlDetails = () => {
         label: string,
         items: any[],
         getRequired: (it: any) => number,
+        settleButtonPerm: 'zinat_settle_btn' | 'judicial_settle_btn',
         onSettleAll: () => void
     ) => {
         const barEl = document.getElementById(barId);
@@ -21702,7 +21705,7 @@ const handlePrintJudicialControlDetails = () => {
                 }
             });
         });
-        const canSettle = hasPermission('manage_collection') || hasPermission('view_treasury_section');
+        const canSettle = hasButtonPermission(settleButtonPerm);
         const canOpenTreasury = hasPermission('view_treasury_section');
         barEl.innerHTML = `
             <div style="background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 100%); border:1px solid #bfdbfe; border-radius:10px; padding:12px 14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
@@ -21728,8 +21731,9 @@ const handlePrintJudicialControlDetails = () => {
     };
 
     const settleCollectionItemsToTreasury = async (sourceType: 'zinat' | 'judicial', targetRecordId?: number) => {
-        if (!hasPermission('manage_collection') && !hasPermission('view_treasury_section')) {
-            showToast('ليس لديك صلاحية التصفية والتوريد للخزينة.', 'error');
+        const reqSettlePerm = sourceType === 'zinat' ? 'zinat_settle_btn' : 'judicial_settle_btn';
+        if (!hasButtonPermission(reqSettlePerm)) {
+            showToast('ليس لديك صلاحية التصفية والتوريد للخزينة (الزر مغلق على المحصل).', 'error');
             return;
         }
         const sourceList: any[] = sourceType === 'zinat' ? (state.zinatCollection || []) : (state.judicialControl || []);
@@ -21921,7 +21925,7 @@ const handlePrintJudicialControlDetails = () => {
 
     });
 
-    renderCollectionTreasuryBar('judicial-treasury-link-bar', 'تحصيل الضبطية القضائية', baseJudicialItems, (it) => Number(it.reconciliationAmount || 0), () => {
+    renderCollectionTreasuryBar('judicial-treasury-link-bar', 'تحصيل الضبطية القضائية', baseJudicialItems, (it) => Number(it.reconciliationAmount || 0), 'judicial_settle_btn', () => {
         void settleCollectionItemsToTreasury('judicial');
     });
 
@@ -22056,7 +22060,7 @@ const handlePrintJudicialControlDetails = () => {
         }
 
         const hasPendingPayment = paid > 0 && !(item.payments || []).every(isCollectionPaymentSettled);
-        const canSettleBtn = hasPendingPayment && (isAdmin || hasPermission('view_treasury_section'));
+        const canSettleBtn = hasPendingPayment && hasButtonPermission('judicial_settle_btn');
         const settleBtnHTML = canSettleBtn
             ? `<button type="button" class="btn btn-sm" style="background:#059669; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:700; cursor:pointer;" onclick="window.settleJudicialItemToTreasury(${item.id})" title="تصفية وتوريد المبلغ بالخزينة">💵 تصفية</button>`
             : '';
@@ -22829,7 +22833,7 @@ const handlePrintJudicialControlDetails = () => {
 
         const scopedZinat = state.zinatCollection.filter(matchesCurrentScope);
 
-        renderCollectionTreasuryBar('zinat-treasury-link-bar', 'تحصيل زينات', scopedZinat, (it) => Number(it.amount || 0), () => {
+        renderCollectionTreasuryBar('zinat-treasury-link-bar', 'تحصيل زينات', scopedZinat, (it) => Number(it.amount || 0), 'zinat_settle_btn', () => {
             void settleCollectionItemsToTreasury('zinat');
         });
 
@@ -22912,9 +22916,14 @@ const handlePrintJudicialControlDetails = () => {
             const payments = item.payments || [];
             const treasuryBadge = buildCollectionTreasuryBadge(payments, paid);
             const hasPendingZinat = paid > 0 && !payments.every(isCollectionPaymentSettled);
-            const settleZinatBtnHtml = (hasPendingZinat && (isAdmin || hasPermission('view_treasury_section')))
-                ? `<button type="button" class="btn btn-sm" style="margin-right: 4px; background:#059669; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:700; cursor:pointer;" onclick="window.settleZinatItemToTreasury(${item.id})" title="تصفية وتوريد المبلغ بالخزينة">💵 تصفية</button>`
-                : '';
+            const canSettleRow = hasButtonPermission('zinat_settle_btn');
+            const perRowSettleHtml = hasPendingZinat && canSettleRow
+                ? `<button type="button" class="btn btn-sm" style="background:#059669; color:#fff; border:none; padding:4px 9px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.8rem;" onclick="window.settleZinatItemToTreasury(${item.id})" title="تصفية وتوريد هذا السطر بالخزينة">💵 تصفية</button>`
+                : (paid > 0
+                    ? `<span style="background:#dcfce7; color:#15803d; border:1px solid #86efac; padding:3px 8px; border-radius:6px; font-weight:700; font-size:0.78rem; white-space:nowrap;">✓ مُصفّى</span>`
+                    : (!isFullyPaid && isAdmin
+                        ? `<button type="button" class="btn btn-sm btn-edit-details" style="padding:4px 9px; border-radius:6px; font-size:0.8rem;" onclick="window.openZinatPaymentModal(${item.id})">💳 تحصيل</button>`
+                        : ''));
 
 
 
@@ -22952,38 +22961,119 @@ const handlePrintJudicialControlDetails = () => {
 
             <td>${treasuryBadge}</td>
 
-            <td class="actions-cell">
-
-                ${!isFullyPaid ? (isAdmin ? `<button class="btn btn-edit-details" onclick="window.openZinatPaymentModal(${item.id})">تحصيل</button>` : '') : ''}
-
-                ${settleZinatBtnHtml}
-
-                <button class="btn btn-print-receipt" style="margin-right: 4px; padding: 3px 6px; cursor: pointer;" onclick="window.printCollectionReceipt('${item.id || item.requesterName}', 'zinat')" title="طباعة جميع المعلومات (إيصال رسمي كامل)">
-
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-
-                    <span style="font-size: 10px; margin-right: 2px;">كامل</span>
-
-                </button>
-
-                <button class="btn btn-print-thermal" style="margin-right: 4px; padding: 3px 7px; cursor: pointer; background-color: #0284c7; color: #ffffff; border: 1px solid #0369a1; border-radius: 4px; font-weight: bold; display: inline-flex; align-items: center; gap: 3px;" onclick="window.printZinatThermalReceipt('${item.id || item.requesterName}')" title="طباعة إيصال حراري مختصر للمواطن (طابعة VTC / بلوتوث)">
-
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z"></path><line x1="8" y1="6" x2="16" y2="6"></line><line x1="8" y1="10" x2="16" y2="10"></line><line x1="8" y1="14" x2="13" y2="14"></line></svg>
-
-                    <span style="font-size: 10px;">حراري للمواطن</span>
-
-                </button>
-
-                <button class="btn btn-sm" style="padding: 3px 5px; cursor: pointer; background: #0369a1; color: #ffffff; border: 1px solid #0284c7; border-radius: 4px; margin-right: 2px;" onclick="window.openThermalPrinterSettingsModal()" title="إعدادات طابعة VTC واختيار طريقة الطباعة">⚙️</button>
-
-                ${isAdmin && hasButtonPermission('delete_button') ? `<button class="btn btn-delete" onclick="window.deleteZinatRecord(${item.id})">حذف</button>` : ''}
-
+            <td class="actions-cell" style="white-space: nowrap; text-align: center;">
+                <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%;">
+                    ${perRowSettleHtml}
+                    <button type="button" class="btn btn-sm zinat-row-menu-btn" data-zinat-id="${item.id}" style="background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; padding:4px 10px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.8rem; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="قائمة الإجراءات">
+                        <span>⋮ الإجراءات</span>
+                        <span style="font-size:0.7rem; color:#64748b;">▾</span>
+                    </button>
+                </div>
             </td>
 
         `;
 
             tableBody.appendChild(row);
 
+        });
+
+        const closeZinatFloatingMenu = () => {
+            document.getElementById('zinat-floating-actions-menu')?.remove();
+        };
+        closeZinatFloatingMenu();
+
+        if (!(window as any).__zinatFloatingMenuBound) {
+            (window as any).__zinatFloatingMenuBound = true;
+            document.addEventListener('click', (ev) => {
+                const target = ev.target as HTMLElement | null;
+                if (target?.closest('#zinat-floating-actions-menu') || target?.closest('.zinat-row-menu-btn')) return;
+                closeZinatFloatingMenu();
+            });
+            document.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Escape') closeZinatFloatingMenu();
+            });
+            window.addEventListener('scroll', closeZinatFloatingMenu, true);
+            window.addEventListener('resize', closeZinatFloatingMenu);
+        }
+
+        tableBody.querySelectorAll('.zinat-row-menu-btn').forEach(btn => {
+            btn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const trigger = ev.currentTarget as HTMLElement;
+                const recId = Number(trigger.getAttribute('data-zinat-id'));
+                const existing = document.getElementById('zinat-floating-actions-menu');
+                if (existing && Number(existing.getAttribute('data-zinat-id')) === recId) {
+                    closeZinatFloatingMenu();
+                    return;
+                }
+                closeZinatFloatingMenu();
+
+                const item = (state.zinatCollection || []).find((z: any) => Number(z.id) === recId);
+                if (!item) return;
+                const totalAmt = Number(item.amount || 0);
+                const paymentsList = item.payments || [];
+                const paidAmt = paymentsList.reduce((s: number, p: Payment) => s + p.amount, 0);
+                const isPaidFull = totalAmt > 0 && (totalAmt - paidAmt) <= 0;
+                const hasPending = paidAmt > 0 && !paymentsList.every(isCollectionPaymentSettled);
+                const canAdmin = hasPermission('manage_collection');
+                const canSettle = hasButtonPermission('zinat_settle_btn');
+                const canDel = canAdmin && hasButtonPermission('delete_button');
+                const itemKey = String(item.id || item.requesterName || '').replace(/'/g, "\\'");
+
+                const menu = document.createElement('div');
+                menu.id = 'zinat-floating-actions-menu';
+                menu.setAttribute('data-zinat-id', String(recId));
+                menu.style.cssText = 'position:fixed; z-index:2147482500; min-width:215px; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; box-shadow:0 16px 38px rgba(15,23,42,0.22); padding:6px; direction:rtl; font-family:inherit; display:flex; flex-direction:column; gap:3px;';
+
+                const mkItemStyle = (color = '#1e293b') =>
+                    `width:100%; text-align:right; background:transparent; border:none; border-radius:8px; padding:8px 10px; font-size:0.86rem; font-weight:700; color:${color}; cursor:pointer; display:flex; align-items:center; gap:8px; font-family:inherit; transition:background 0.15s ease;`;
+
+                const rowsHtml: string[] = [];
+                if (!isPaidFull && canAdmin) {
+                    rowsHtml.push(`<button type="button" data-act="collect" style="${mkItemStyle('#0284c7')}"><span>💳</span><span>تحصيل دفعة</span></button>`);
+                }
+                if (hasPending && canSettle) {
+                    rowsHtml.push(`<button type="button" data-act="settle" style="${mkItemStyle('#059669')}"><span>💵</span><span>تصفية وتوريد بالخزينة</span></button>`);
+                }
+                rowsHtml.push(`<button type="button" data-act="print-full" style="${mkItemStyle('#334155')}"><span>🖨️</span><span>طباعة إيصال رسمي (كامل)</span></button>`);
+                rowsHtml.push(`<button type="button" data-act="print-thermal" style="${mkItemStyle('#0369a1')}"><span>🧾</span><span>طباعة إيصال حراري للمواطن</span></button>`);
+                rowsHtml.push(`<button type="button" data-act="printer-settings" style="${mkItemStyle('#475569')}"><span>⚙️</span><span>إعدادات طابعة VTC</span></button>`);
+                if (canDel) {
+                    rowsHtml.push(`<div style="height:1px; background:#e2e8f0; margin:3px 4px;"></div>`);
+                    rowsHtml.push(`<button type="button" data-act="delete" style="${mkItemStyle('#dc2626')}"><span>🗑️</span><span>حذف السجل</span></button>`);
+                }
+                menu.innerHTML = rowsHtml.join('');
+                document.body.appendChild(menu);
+
+                menu.querySelectorAll<HTMLButtonElement>('button[data-act]').forEach(actBtn => {
+                    actBtn.addEventListener('mouseenter', () => { actBtn.style.background = '#f1f5f9'; });
+                    actBtn.addEventListener('mouseleave', () => { actBtn.style.background = 'transparent'; });
+                    actBtn.addEventListener('click', () => {
+                        const act = actBtn.getAttribute('data-act');
+                        closeZinatFloatingMenu();
+                        if (act === 'collect') (window as any).openZinatPaymentModal(item.id);
+                        else if (act === 'settle') (window as any).settleZinatItemToTreasury(item.id);
+                        else if (act === 'print-full') (window as any).printCollectionReceipt(itemKey, 'zinat');
+                        else if (act === 'print-thermal') (window as any).printZinatThermalReceipt(itemKey);
+                        else if (act === 'printer-settings') (window as any).openThermalPrinterSettingsModal();
+                        else if (act === 'delete') (window as any).deleteZinatRecord(item.id);
+                    });
+                });
+
+                const rect = trigger.getBoundingClientRect();
+                const mRect = menu.getBoundingClientRect();
+                const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+                const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+                let leftPos = rect.left;
+                if (leftPos + mRect.width > vw - 12) leftPos = Math.max(12, vw - mRect.width - 12);
+                if (leftPos < 12) leftPos = 12;
+                let topPos = rect.bottom + 6;
+                if (topPos + mRect.height > vh - 12) {
+                    topPos = Math.max(12, rect.top - mRect.height - 6);
+                }
+                menu.style.left = `${leftPos}px`;
+                menu.style.top = `${topPos}px`;
+            });
         });
 
 
@@ -35238,7 +35328,7 @@ const handlePrintJudicialControlDetails = () => {
                 'show_panel_judicial', 'show_judicial_control_card', 'show_judicial_reg_card',
                 'show_panel_collection', 'show_judicial_collection_card', 'show_zinat_collection_card', 'show_zinat_registration_card'
             ],
-            buttonPermissions: ['judicial_print_btn', 'zinat_add_btn'],
+            buttonPermissions: ['judicial_print_btn', 'judicial_settle_btn', 'zinat_add_btn', 'zinat_settle_btn'],
             reportPermissions: ['judicial_control', 'judicial_collection_report', 'zinat_collection_report']
         },
         {
@@ -35568,7 +35658,9 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'buttonPermissions', key: 'pending_delete_selected_btn' },
         { cat: 'buttonPermissions', key: 'memo_print_btn' },
         { cat: 'buttonPermissions', key: 'judicial_print_btn' },
+        { cat: 'buttonPermissions', key: 'judicial_settle_btn' },
         { cat: 'buttonPermissions', key: 'zinat_add_btn' },
+        { cat: 'buttonPermissions', key: 'zinat_settle_btn' },
         { cat: 'buttonPermissions', key: 'treasury_deposit_btn' },
         { cat: 'buttonPermissions', key: 'treasury_reset_btn' },
         { cat: 'buttonPermissions', key: 'treasury_print_btn' },
