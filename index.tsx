@@ -58511,7 +58511,7 @@ const openDebtPayoffModal = (debtId: string) => {
     const SENT_METERS_PAGE_CONFIG: Record<SentMeterPageId, { status: string; title: string; subtitle: string; icon: string; accent: string; isEndedSubscription?: boolean; isReplacementConditionMode?: boolean }> = {
         'sent-faults': { status: 'مرفوع أعطال', title: 'مرسل أعطال (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الأعطال المرسلة من المجالس القروية', icon: '⚠️', accent: '#d97706' },
         'sent-replacement': { status: 'مرفوع إحلال', title: 'مرسل إحلال (وحدة الرفع)', subtitle: 'استقبال عدادات الإحلال وتحديد حالة العداد وإعادة تهيئة العدادات مسبقة الدفع السليمة', icon: '🔄', accent: '#2563eb', isReplacementConditionMode: true },
-        'sent-substituted': { status: 'استبدال', title: 'مرسل استبدال (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الاستبدال المرسلة من المجالس القروية', icon: '🔁', accent: '#6366f1' },
+        'sent-substituted': { status: 'استبدال', title: 'مرسل استبدال (وحدة الرفع)', subtitle: 'استقبال عدادات الاستبدال وتحديد حالة العداد وإعادة تهيئة العدادات مسبقة الدفع السليمة', icon: '🔁', accent: '#6366f1', isReplacementConditionMode: true },
         'sent-scrapped': { status: 'استغناء', title: 'مرسل استغناء (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الاستغناء المرسلة من المجالس القروية', icon: '📦', accent: '#475569' },
         'sent-demolition': { status: 'هدم', title: 'مرسل هدم (وحدة الرفع - منتهية الاشتراك)', subtitle: 'استقبال عدادات الهدم (منتهية الاشتراك) المرسلة من المجالس القروية وتأكيد استلامها وتصفيتها نهائياً', icon: '🏚️', accent: '#dc2626', isEndedSubscription: true }
     };
@@ -59100,13 +59100,14 @@ const openDebtPayoffModal = (debtId: string) => {
             .filter((m): m is DataItem => Boolean(m && matchesMeterScope(m) && m.receivedByMetersAdmin));
 
         if (allowedMeters.length === 0) {
-            showToast('يجب تأكيد استلام عدادات الإحلال بوحدة الرفع أولاً قبل تسجيل حالة العداد.', 'error');
+            showToast('يجب تأكيد استلام العدادات بوحدة الرفع أولاً قبل تسجيل حالة العداد.', 'error');
             return;
         }
 
         document.getElementById('sent-meters-condition-modal')?.remove();
         const todayStr = new Date().toISOString().split('T')[0];
         const sample = allowedMeters[0];
+        const statusLabel = String(sample.sentSourceStatus || sample.subscriberType || 'مرفوع إحلال').trim();
         const councilLabel = Array.from(new Set(allowedMeters.map(m => m.sentFromCouncil || resolveMeterCouncil(m) || 'غير محدد'))).join('، ');
         const currentCondition = String(sample.replacementMeterCondition || 'سليم').trim() || 'سليم';
         const hasPrepaid = allowedMeters.some(m => isPrepaidMeterType(m.meterType));
@@ -59120,7 +59121,7 @@ const openDebtPayoffModal = (debtId: string) => {
                     <div class="jc-modern-title-wrap">
                         <span class="jc-modern-icon">📋</span>
                         <div>
-                            <h4 class="jc-modern-title">تسجيل حالة عداد الإحلال</h4>
+                            <h4 class="jc-modern-title">تسجيل حالة العداد (${statusLabel})</h4>
                             <div class="jc-modern-subtitle">${allowedMeters.length === 1 ? `${sample.subscriberName || '-'} — شاسية: ${sample.meterChassisNumber || '-'} (${sample.meterType || 'غير محدد'})` : `عدد العدادات المحددة: ${allowedMeters.length} عداد`}</div>
                         </div>
                     </div>
@@ -59129,7 +59130,7 @@ const openDebtPayoffModal = (debtId: string) => {
                 <form id="sent-meters-condition-form">
                     <div class="jc-modern-body">
                         <div class="jc-modern-kpi">
-                            <span class="jc-modern-pill">🔄 <b>التصنيف:</b> عداد مرفوع إحلال</span>
+                            <span class="jc-modern-pill">🔄 <b>التصنيف:</b> ${statusLabel}</span>
                             <span class="jc-modern-pill">📊 <b>العدد:</b> ${allowedMeters.length}</span>
                             <span class="jc-modern-pill">🏘️ <b>المجلس:</b> ${councilLabel}</span>
                         </div>
@@ -59610,7 +59611,7 @@ const openDebtPayoffModal = (debtId: string) => {
             const council = m.sentFromCouncil || resolveMeterCouncil(m) || '—';
             const statusText = (m.endedSubscriptionConfirmed || (cfg.status === 'هدم' && m.liquidationDate))
                 ? `منتهي الاشتراك - مؤكد (${m.endedSubscriptionDate || m.liquidationDate || ''}) - ${m.endedSubscriptionBy || m.receivedByMetersAdminBy || ''}`
-                : (cfg.status === 'مرفوع إحلال' && m.receivedByMetersAdmin
+                : ((cfg.status === 'مرفوع إحلال' || cfg.status === 'استبدال') && m.receivedByMetersAdmin
                     ? `${m.replacementMeterCondition ? `حالة العداد: ${m.replacementMeterCondition} (${m.replacementMeterConditionDate || ''})` : `تم الاستلام بوحدة الرفع (${m.receivedByMetersAdminDate || ''})`}${m.meterReinitialized ? ` | تمت إعادة التهيئة (${m.meterReinitializedDate || ''})` : ''}`
                     : (m.receivedBackByCouncil
                         ? `تم استلام المجلس (${m.sentBackToCouncilAction || ''}) ${m.receivedBackByCouncilDate || ''} - ${m.receivedBackByCouncilBy || ''}`
@@ -59685,11 +59686,17 @@ const openDebtPayoffModal = (debtId: string) => {
 
         const isMeterEndedSettled = (m: DataItem) => Boolean(m.endedSubscriptionConfirmed || (isEndedMode && m.liquidationDate));
 
+        const isMeterAwaitingReplacementCompletion = (m: DataItem) =>
+            !!m.receivedByMetersAdmin && (
+                !m.replacementMeterCondition ||
+                (isPrepaidMeterType(m.meterType) && String(m.replacementMeterCondition || '').trim() === 'سليم' && !m.meterReinitialized)
+            );
+
         const pendingReceiveCount = scopedStatusMeters.filter(m => !m.receivedByMetersAdmin).length;
         const receivedCount = isEndedMode
             ? scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !isMeterEndedSettled(m)).length
             : (isReplacementMode
-                ? scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !m.replacementMeterCondition).length
+                ? scopedStatusMeters.filter(m => isMeterAwaitingReplacementCompletion(m)).length
                 : scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !m.sentBackToCouncil).length);
         const endedSettledCount = isEndedMode ? scopedStatusMeters.filter(m => isMeterEndedSettled(m)).length : 0;
         const conditionRecordedCount = isReplacementMode ? scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !!m.replacementMeterCondition).length : 0;
@@ -59706,7 +59713,7 @@ const openDebtPayoffModal = (debtId: string) => {
                 if (isEndedMode) {
                     if (!(m.receivedByMetersAdmin && !isMeterEndedSettled(m))) return false;
                 } else if (isReplacementMode) {
-                    if (!(m.receivedByMetersAdmin && !m.replacementMeterCondition)) return false;
+                    if (!isMeterAwaitingReplacementCompletion(m)) return false;
                 } else {
                     if (!(m.receivedByMetersAdmin && !m.sentBackToCouncil)) return false;
                 }
@@ -59766,7 +59773,7 @@ const openDebtPayoffModal = (debtId: string) => {
                             <div style="font-size:1.45rem; font-weight:800; color:#b45309; margin-top:4px;">${pendingReceiveCount}</div>
                         </button>
                         <button type="button" class="sm-kpi-tab" data-flow="received" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'received' ? '#059669' : '#e2e8f0'}; background:${fs.flowStatus === 'received' ? '#ecfdf5' : '#fff'}; transition:all 0.15s ease;">
-                            <div style="font-size:0.8rem; color:#065f46; font-weight:700;">${isEndedMode ? '✅ مستلم بوحدة الرفع (بانتظار الإغلاق)' : (isReplacementMode ? '✅ مستلم بوحدة الرفع (بانتظار الفحص)' : '✅ مستلم بوحدة الرفع (قيد الإجراء)')}</div>
+                            <div style="font-size:0.8rem; color:#065f46; font-weight:700;">${isEndedMode ? '✅ مستلم بوحدة الرفع (بانتظار الإغلاق)' : (isReplacementMode ? '✅ مستلم بوحدة الرفع' : '✅ مستلم بوحدة الرفع (قيد الإجراء)')}</div>
                             <div style="font-size:1.45rem; font-weight:800; color:#059669; margin-top:4px;">${receivedCount}</div>
                         </button>
                         ${isEndedMode ? `
@@ -59793,10 +59800,10 @@ const openDebtPayoffModal = (debtId: string) => {
 
                     <div class="multi-filter-container" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
                         <div class="input-group" style="flex:1; min-width:170px; margin-bottom:0;">
-                            <label>${isEndedMode ? 'حالة العداد منتهي الاشتراك' : (isReplacementMode ? 'حالة عداد الإحلال' : 'حالة الاستلام')}</label>
+                            <label>${isEndedMode ? 'حالة العداد منتهي الاشتراك' : (isReplacementMode ? 'حالة العداد' : 'حالة الاستلام')}</label>
                             <select id="sm-flow-${sectionId}">
                                 <option value="pending_receive" ${fs.flowStatus === 'pending_receive' ? 'selected' : ''}>⏳ بانتظار تأكيد الاستلام</option>
-                                <option value="received" ${fs.flowStatus === 'received' ? 'selected' : ''}>${isEndedMode ? '✅ مستلم بوحدة الرفع (بانتظار الإغلاق)' : (isReplacementMode ? '✅ مستلم بوحدة الرفع (بدون حالة)' : '✅ مستلم بوحدة الرفع (قيد الإجراء)')}</option>
+                                <option value="received" ${fs.flowStatus === 'received' ? 'selected' : ''}>${isEndedMode ? '✅ مستلم بوحدة الرفع (بانتظار الإغلاق)' : (isReplacementMode ? '✅ مستلم بوحدة الرفع' : '✅ مستلم بوحدة الرفع (قيد الإجراء)')}</option>
                                 ${isEndedMode ? `
                                     <option value="ended_settled" ${fs.flowStatus === 'ended_settled' ? 'selected' : ''}>🔒 منتهي الاشتراك (تمت التصفية/الإغلاق)</option>
                                 ` : (isReplacementMode ? `
