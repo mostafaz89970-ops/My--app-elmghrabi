@@ -27247,11 +27247,11 @@ const ensureRenewControlCardModalElement = () => {
     const modalEl = document.createElement('div');
     modalEl.id = 'dialog-renew-control-card-success';
     modalEl.setAttribute('role', 'dialog');
-    modalEl.setAttribute('aria-modal', 'true');
+    modalEl.setAttribute('aria-modal', 'false');
     modalEl.setAttribute('aria-labelledby', 'renewed-modal-heading');
     modalEl.innerHTML = `
-            <div class="modal-dialog">
-                <div class="modal-content" style="background: #ffffff; border: 1px solid rgba(0, 0, 0, 0.2); border-radius: .42rem; box-shadow: 0 .5rem 1rem rgba(0, 0, 0, 0.35); overflow: hidden;">
+            <div class="modal-dialog" style="width: 100%; margin: 0; pointer-events: auto;">
+                <div class="modal-content" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: .42rem; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22); overflow: hidden;">
                     <div class="modal-body" style="padding: 1.5rem 1.25rem 1.15rem; text-align: center;">
                         <div class="row text-center" style="margin: 0; display: flex; flex-direction: column; align-items: center;">
                             <div class="col-lg-12 form-group" style="width: 100%; margin-bottom: 0.9rem;">
@@ -27276,6 +27276,22 @@ const ensureRenewControlCardModalElement = () => {
     document.body.appendChild(modalEl);
     return modalEl;
 };
+const getMainContentTopCenterMetrics = () => {
+    const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+    const sidebarEl = document.querySelector('.sidebar');
+    let contentWidth = vw;
+    if (sidebarEl) {
+        const cs = window.getComputedStyle(sidebarEl);
+        const rect = sidebarEl.getBoundingClientRect();
+        const isVisibleRightSidebar = cs.display !== 'none' && cs.visibility !== 'hidden' && rect.width > 0 && rect.left < vw && rect.right > vw * 0.5;
+        if (isVisibleRightSidebar) {
+            contentWidth = Math.max(320, rect.left);
+        }
+    }
+    const width = Math.min(500, Math.max(280, contentWidth - 30));
+    const centerX = contentWidth / 2;
+    return { centerX, width };
+};
 const openRenewControlCardSuccessModal = (result) => {
     const dlg = ensureRenewControlCardModalElement();
     const cardData = result.card || result.data || currentControlCardData || {};
@@ -27286,10 +27302,16 @@ const openRenewControlCardSuccessModal = (result) => {
     if (dlg.parentElement !== document.body) {
         document.body.appendChild(dlg);
     }
-    dlg.style.cssText = "position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: none; background: rgba(0, 0, 0, 0.5); z-index: 2147483000; display: block; direction: rtl; font-family: 'Cairo', 'Poppins', 'Segoe UI', Tahoma, sans-serif; cursor: pointer;";
+    const { centerX, width } = getMainContentTopCenterMetrics();
+    dlg.style.cssText = `position: fixed; top: 18px; left: ${centerX}px; right: auto; bottom: auto; transform: translateX(-50%); width: ${width}px; max-width: 500px; max-height: none; margin: 0; padding: 0; border: none; background: transparent; z-index: 2147483000; display: block; direction: rtl; font-family: 'Cairo', 'Poppins', 'Segoe UI', Tahoma, sans-serif; cursor: pointer;`;
     const innerDialog = dlg.querySelector('.modal-dialog');
     if (innerDialog) {
-        innerDialog.style.cssText = 'position: fixed; top: 18px; left: 50%; transform: translateX(-50%); width: min(500px, calc(100vw - 30px)); max-width: 500px; margin: 0; pointer-events: auto;';
+        innerDialog.style.cssText = 'width: 100%; margin: 0; pointer-events: auto;';
+    }
+    const modalContent = dlg.querySelector('.modal-content');
+    if (modalContent) {
+        modalContent.style.border = '1px solid #cbd5e1';
+        modalContent.style.boxShadow = '0 12px 32px rgba(0, 0, 0, 0.22)';
     }
     dlg.onclick = () => closeRenewControlCardSuccessModal();
     const closeBtn = dlg.querySelector('#btn-close-renewed-dialog');
