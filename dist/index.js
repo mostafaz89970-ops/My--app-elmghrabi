@@ -41336,7 +41336,7 @@ const isFaultyMeterForRepairs = (m) => {
     return src === 'مرفوع أعطال';
 };
 const renderRepairedMetersSection = () => {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     const searchForm = document.getElementById('repair-search-form');
     searchForm.reset();
     (_a = document.getElementById('repair-search-results')) === null || _a === void 0 ? void 0 : _a.classList.add('hidden');
@@ -41349,7 +41349,9 @@ const renderRepairedMetersSection = () => {
         return;
     const scopedMeters = (state.meters || []).filter(m => matchesMeterScope(m));
     const pendingCouncilFaults = scopedMeters.filter(m => !!m.sentToMetersAdmin && !m.receivedByMetersAdmin && isFaultyMeterForRepairs(m));
-    if (pendingCouncilFaults.length === 0) {
+    const pendingCouncilReturnConfirm = scopedMeters.filter(m => !!m.sentBackToCouncil && !m.receivedBackByCouncil);
+    const totalPendingAlerts = pendingCouncilFaults.length + pendingCouncilReturnConfirm.length;
+    if (totalPendingAlerts === 0) {
         repairsOnlyPendingFilter = false;
     }
     // تحديث أيقونة جرس التنبيه في رأس صفحة الإصلاحات
@@ -41361,9 +41363,11 @@ const renderRepairedMetersSection = () => {
             bellBtn.dataset.bound = '1';
             bellBtn.addEventListener('click', () => {
                 var _a;
-                const currentPending = (state.meters || []).filter(m => matchesMeterScope(m) && !!m.sentToMetersAdmin && !m.receivedByMetersAdmin && isFaultyMeterForRepairs(m));
-                if (currentPending.length === 0) {
-                    showToast('لا توجد عدادات أعطال مرسلة من المجالس القروية بانتظار الاستلام حالياً.', 'info');
+                const currentScoped = (state.meters || []).filter(m => matchesMeterScope(m));
+                const curIn = currentScoped.filter(m => !!m.sentToMetersAdmin && !m.receivedByMetersAdmin && isFaultyMeterForRepairs(m));
+                const curRet = currentScoped.filter(m => !!m.sentBackToCouncil && !m.receivedBackByCouncil);
+                if (curIn.length + curRet.length === 0) {
+                    showToast('لا توجد عدادات أعطال بانتظار تأكيد الاستلام حالياً.', 'info');
                     return;
                 }
                 repairsOnlyPendingFilter = !repairsOnlyPendingFilter;
@@ -41371,16 +41375,16 @@ const renderRepairedMetersSection = () => {
                 (_a = document.getElementById('repaired-meters-table')) === null || _a === void 0 ? void 0 : _a.scrollIntoView({ behavior: 'smooth', block: 'start' });
             });
         }
-        if (pendingCouncilFaults.length > 0) {
+        if (totalPendingAlerts > 0) {
             bellBtn.style.background = repairsOnlyPendingFilter ? '#d97706' : '#fffbeb';
             bellBtn.style.color = repairsOnlyPendingFilter ? '#ffffff' : '#92400e';
             bellBtn.style.borderColor = '#f59e0b';
             bellBtn.style.boxShadow = '0 0 0 3px rgba(245,158,11,0.18)';
             if (bellLabel) {
-                bellLabel.textContent = repairsOnlyPendingFilter ? 'عرض كل سجلات الإصلاح' : 'عدادات أعطال واردة من المجالس';
+                bellLabel.textContent = repairsOnlyPendingFilter ? 'عرض كل سجلات الإصلاح' : 'تنبيهات استلام الإصلاحات والمجالس';
             }
             if (bellBadge) {
-                bellBadge.textContent = String(pendingCouncilFaults.length);
+                bellBadge.textContent = String(totalPendingAlerts);
                 bellBadge.style.display = 'inline-flex';
             }
         }
@@ -41395,7 +41399,7 @@ const renderRepairedMetersSection = () => {
                 bellBadge.style.display = 'none';
         }
     }
-    // شريط تنبيه أعلى جدول الإصلاحات للعدادات الواردة من المجالس القروية
+    // شريط تنبيه أعلى جدول الإصلاحات للعدادات الواردة من المجالس أو المرتجعة للمجالس من وحدة الرفع
     const repairedSection = document.getElementById('repaired-meters');
     const tableWrapper = ((_c = document.getElementById('repaired-meters-table')) === null || _c === void 0 ? void 0 : _c.closest('.responsive-table')) || document.getElementById('repaired-meters-table');
     let alertBar = document.getElementById('repairs-pending-alert-bar');
@@ -41405,21 +41409,31 @@ const renderRepairedMetersSection = () => {
         tableWrapper.parentNode.insertBefore(alertBar, tableWrapper);
     }
     if (alertBar) {
-        if (pendingCouncilFaults.length > 0) {
-            const councilsList = Array.from(new Set(pendingCouncilFaults.map(m => m.sentFromCouncil || resolveMeterCouncil(m)).filter(Boolean))).join('، ');
+        if (totalPendingAlerts > 0) {
             const canConfirmReceive = hasButtonPermission('confirm_receive_council_meters');
+            const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
+            const alertParts = [];
+            if (pendingCouncilFaults.length > 0) {
+                const councilsList = Array.from(new Set(pendingCouncilFaults.map(m => m.sentFromCouncil || resolveMeterCouncil(m)).filter(Boolean))).join('، ');
+                alertParts.push(`<span>📥 <strong>${pendingCouncilFaults.length}</strong> وارد من المجالس بانتظار استلام وحدة الرفع${councilsList ? ` (${councilsList})` : ''}</span>`);
+            }
+            if (pendingCouncilReturnConfirm.length > 0) {
+                const retCouncils = Array.from(new Set(pendingCouncilReturnConfirm.map(m => m.sentFromCouncil || resolveMeterCouncil(m)).filter(Boolean))).join('، ');
+                alertParts.push(`<span>🚚 <strong>${pendingCouncilReturnConfirm.length}</strong> مُرسل من وحدة الرفع (تم الإصلاح/الاستبدال) بانتظار تأكيد استلام المجلس${retCouncils ? ` (${retCouncils})` : ''}</span>`);
+            }
             alertBar.classList.remove('hidden');
             alertBar.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:10px 0 12px; padding:12px 14px; background:#fffbeb; border:1px solid #f59e0b; border-radius:10px; color:#92400e;';
             alertBar.innerHTML = `
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:700; font-size:0.9rem;">
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-weight:700; font-size:0.88rem;">
                         <span style="font-size:1.15rem;">🔔</span>
-                        <span>يوجد <strong>${pendingCouncilFaults.length}</strong> عداد أعطال مرسل من المجالس القروية بانتظار تأكيد الاستلام${councilsList ? ` (${councilsList})` : ''}.</span>
+                        ${alertParts.join('<span style="color:#d97706;">|</span>')}
                     </div>
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                         <button type="button" id="repairs-toggle-pending-btn" class="btn btn-sm" style="background:${repairsOnlyPendingFilter ? '#1e293b' : '#ffffff'}; color:${repairsOnlyPendingFilter ? '#ffffff' : '#92400e'}; border:1px solid #d97706; padding:5px 11px; font-size:0.8rem; font-weight:700; border-radius:7px;">
-                            ${repairsOnlyPendingFilter ? '📋 عرض كل السجلات' : `🔍 عرض الوارد فقط (${pendingCouncilFaults.length})`}
+                            ${repairsOnlyPendingFilter ? '📋 عرض كل السجلات' : `🔍 عرض بانتظار التأكيد فقط (${totalPendingAlerts})`}
                         </button>
-                        ${canConfirmReceive ? `<button type="button" id="repairs-confirm-all-pending-btn" class="btn btn-sm" style="background:#059669; color:#fff; padding:5px 12px; font-size:0.8rem; font-weight:700; border-radius:7px;">✅ تأكيد استلام الكل من المجالس (${pendingCouncilFaults.length})</button>` : ''}
+                        ${(pendingCouncilFaults.length > 0 && canConfirmReceive) ? `<button type="button" id="repairs-confirm-all-pending-btn" class="btn btn-sm" style="background:#059669; color:#fff; padding:5px 12px; font-size:0.8rem; font-weight:700; border-radius:7px;">✅ تأكيد استلام الوارد (${pendingCouncilFaults.length})</button>` : ''}
+                        ${(pendingCouncilReturnConfirm.length > 0 && canCouncilConfirmReturn) ? `<button type="button" id="repairs-council-confirm-all-btn" class="btn btn-sm" style="background:#7c3aed; color:#fff; padding:5px 12px; font-size:0.8rem; font-weight:700; border-radius:7px;">🏁 تأكيد استلام المجلس للكل (${pendingCouncilReturnConfirm.length})</button>` : ''}
                     </div>
                 `;
             (_d = alertBar.querySelector('#repairs-toggle-pending-btn')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', () => {
@@ -41428,6 +41442,9 @@ const renderRepairedMetersSection = () => {
             });
             (_e = alertBar.querySelector('#repairs-confirm-all-pending-btn')) === null || _e === void 0 ? void 0 : _e.addEventListener('click', () => {
                 openSentMetersActionModal('confirm_receive', pendingCouncilFaults.map(m => m.id), () => renderRepairedMetersSection());
+            });
+            (_f = alertBar.querySelector('#repairs-council-confirm-all-btn')) === null || _f === void 0 ? void 0 : _f.addEventListener('click', () => {
+                openCouncilConfirmReturnModal(pendingCouncilReturnConfirm.map(m => m.id), () => renderRepairedMetersSection());
             });
         }
         else {
@@ -41439,13 +41456,13 @@ const renderRepairedMetersSection = () => {
     const repairedMeters = scopedMeters
         .filter(m => {
         if (repairsOnlyPendingFilter) {
-            return !!m.sentToMetersAdmin && !m.receivedByMetersAdmin && isFaultyMeterForRepairs(m);
+            return (!!m.sentToMetersAdmin && !m.receivedByMetersAdmin && isFaultyMeterForRepairs(m)) || (!!m.sentBackToCouncil && !m.receivedBackByCouncil);
         }
-        return Boolean(m.repairStatus) || (!!m.sentToMetersAdmin && isFaultyMeterForRepairs(m));
+        return Boolean(m.repairStatus) || (!!m.sentToMetersAdmin && isFaultyMeterForRepairs(m)) || !!m.sentBackToCouncil;
     })
         .sort((a, b) => {
-        const aPending = a.sentToMetersAdmin && !a.receivedByMetersAdmin ? 1 : 0;
-        const bPending = b.sentToMetersAdmin && !b.receivedByMetersAdmin ? 1 : 0;
+        const aPending = (a.sentToMetersAdmin && !a.receivedByMetersAdmin) || (a.sentBackToCouncil && !a.receivedBackByCouncil) ? 1 : 0;
+        const bPending = (b.sentToMetersAdmin && !b.receivedByMetersAdmin) || (b.sentBackToCouncil && !b.receivedBackByCouncil) ? 1 : 0;
         if (aPending !== bPending)
             return bPending - aPending;
         const aReceivedOnly = a.receivedByMetersAdmin && !a.repairStatus ? 1 : 0;
@@ -41509,9 +41526,13 @@ const renderRepairedMetersSection = () => {
     repairedMeters.forEach(meter => {
         const row = document.createElement('tr');
         const isIncomingPending = !!meter.sentToMetersAdmin && !meter.receivedByMetersAdmin && isFaultyMeterForRepairs(meter);
+        const isReturnedToCouncilPending = !!meter.sentBackToCouncil && !meter.receivedBackByCouncil;
         const isReceivedAwaitingRepair = !!meter.receivedByMetersAdmin && !meter.repairStatus && isFaultyMeterForRepairs(meter);
         if (isIncomingPending) {
             row.style.background = '#fffbeb';
+        }
+        else if (isReturnedToCouncilPending) {
+            row.style.background = '#f5f3ff';
         }
         else if (isReceivedAwaitingRepair) {
             row.style.background = '#f0fdf4';
@@ -41525,12 +41546,17 @@ const renderRepairedMetersSection = () => {
         }
         const liftingOrReceiveBadge = isIncomingPending
             ? `<span style="background:#fffbeb; color:#b45309; border:1px solid #fcd34d; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">⏳ وارد من المجلس (${meter.sentFromCouncil || resolveMeterCouncil(meter) || ''}) — بانتظار الاستلام</span>`
-            : (isReceivedAwaitingRepair
-                ? `<span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">✅ تم الاستلام من المجلس (${meter.receivedByMetersAdminDate || ''})</span>`
-                : (meter.returnedFromLiftingUnit
-                    ? '<span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">✔️ تم الرجوع من وحدة الرفع</span>'
-                    : (meter.repairStatus === 'تم الإصلاح' ? '<span style="color:#64748b; font-size:0.8rem;">لم يرجع بعد</span>' : '—')));
+            : (meter.receivedBackByCouncil
+                ? `<span style="background:#dcfce7; color:#166534; border:1px solid #86efac; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">🏁 تم استلام المجلس (${meter.sentBackToCouncilAction || ''}) • ${meter.receivedBackByCouncilDate || ''}</span>`
+                : (isReturnedToCouncilPending
+                    ? `<span style="background:#f5f3ff; color:#6d28d9; border:1px solid #c4b5fd; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">🚚 ${meter.sentBackToCouncilAction || 'مرتجع'} — مرسل للمجلس (بانتظار التأكيد)</span>`
+                    : (isReceivedAwaitingRepair
+                        ? `<span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">✅ تم الاستلام من المجلس (${meter.receivedByMetersAdminDate || ''})</span>`
+                        : (meter.returnedFromLiftingUnit
+                            ? '<span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">✔️ تم الرجوع من وحدة الرفع</span>'
+                            : (meter.repairStatus === 'تم الإصلاح' ? '<span style="color:#64748b; font-size:0.8rem;">لم يرجع بعد</span>' : '—')))));
         const canConfirmCouncil = hasButtonPermission('confirm_receive_council_meters');
+        const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
         row.innerHTML = `
 
             <td style="white-space: nowrap;">${meter.accountRefF || ''}</td>
@@ -41575,6 +41601,8 @@ const renderRepairedMetersSection = () => {
 
                     ${(isIncomingPending && canConfirmCouncil) ? `<button type="button" class="btn btn-sm btn-repairs-confirm-council" data-id="${meter.id}" style="background:#059669; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700; border-radius:6px; white-space:nowrap;" title="تأكيد الاستلام من المجلس القروي">✅ تأكيد الاستلام من المجلس</button>` : ''}
 
+                    ${(isReturnedToCouncilPending && canCouncilConfirmReturn) ? `<button type="button" class="btn btn-sm btn-repairs-council-confirm-return" data-id="${meter.id}" style="background:#7c3aed; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700; border-radius:6px; white-space:nowrap;" title="تأكيد استلام المجلس القروي للعداد المرسل من وحدة الرفع">🏁 تأكيد استلام المجلس</button>` : ''}
+
                     ${(!meter.repairStatus && (!meter.sentToMetersAdmin || meter.receivedByMetersAdmin) && isFaultyMeterForRepairs(meter)) ? `<button type="button" class="btn btn-sm btn-repairs-open-form" data-id="${meter.id}" style="background:#0284c7; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700; border-radius:6px; white-space:nowrap;" title="تسجيل بيانات الإصلاح">🔧 تسجيل إصلاح</button>` : ''}
 
                     ${hasButtonPermission('view_button') ? `<button class="action-btn view btn-view-details" data-id="${meter.id}" title="عرض التفاصيل"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>` : ''}
@@ -41595,6 +41623,14 @@ const renderRepairedMetersSection = () => {
             const meterId = parseInt(btn.dataset.id || '', 10);
             if (!isNaN(meterId)) {
                 openSentMetersActionModal('confirm_receive', [meterId], () => renderRepairedMetersSection());
+            }
+        });
+    });
+    tableBody.querySelectorAll('.btn-repairs-council-confirm-return').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const meterId = parseInt(btn.dataset.id || '', 10);
+            if (!isNaN(meterId)) {
+                openCouncilConfirmReturnModal([meterId], () => renderRepairedMetersSection());
             }
         });
     });
@@ -42624,7 +42660,7 @@ const renderSentMetersPage = (sectionId) => {
     const canProcessReturn = !isEndedMode && !isReplacementMode && hasButtonPermission('process_and_return_sent_meters');
     const canEndSub = isEndedMode && (canConfirm || hasButtonPermission('process_and_return_sent_meters'));
     const canManageReplacementCondition = isReplacementMode && (canConfirm || hasButtonPermission('process_and_return_sent_meters'));
-    const canCouncilConfirmReturn = !isEndedMode && !isReplacementMode && (hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters'));
+    const canCouncilConfirmReturn = !isEndedMode && !isReplacementMode && !isFaultsInRepairsFlow && (hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters'));
     const canCancel = hasButtonPermission('cancel_dispatch_receive_meters');
     container.innerHTML = `
             <div class="table-container">
@@ -42713,7 +42749,7 @@ const renderSentMetersPage = (sectionId) => {
 
                     <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; padding:10px 12px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px;">
                         ${canConfirm ? `<button type="button" class="btn" id="sm-bulk-confirm-${sectionId}" style="background:#059669; color:#fff; font-weight:700;">✅ تأكيد استلام المحدد</button>` : ''}
-                        ${isFaultsInRepairsFlow ? `<span style="background:#fffbeb; color:#92400e; border:1px solid #fcd34d; padding:5px 10px; border-radius:8px; font-size:0.8rem; font-weight:700;">🔔 تأكيد استلام عدادات الأعطال من المجالس يتم من داخل صفحة «الإصلاحات»</span>` : ''}
+                        ${isFaultsInRepairsFlow ? `<span style="background:#fffbeb; color:#92400e; border:1px solid #fcd34d; padding:5px 10px; border-radius:8px; font-size:0.8rem; font-weight:700;">🔔 تأكيد استلام عدادات الأعطال (الواردة والمرتجعة للمجالس) يتم من داخل صفحة «الإصلاحات»</span>` : ''}
                         ${canEndSub ? `<button type="button" class="btn" id="sm-bulk-end-sub-${sectionId}" style="background:#b45309; color:#fff; font-weight:700;">🔒 تأكيد إنهاء الاشتراك للمحدد</button>` : ''}
                         ${canManageReplacementCondition ? `<button type="button" class="btn" id="sm-bulk-condition-${sectionId}" style="background:#0284c7; color:#fff; font-weight:700;">📋 حالة العداد للمحدد</button>` : ''}
                         ${canManageReplacementCondition ? `<button type="button" class="btn" id="sm-bulk-reinit-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">⚙️ إعادة تهيئة المحدد (مسبق الدفع - سليم)</button>` : ''}
@@ -42768,7 +42804,7 @@ const renderSentMetersPage = (sectionId) => {
                 : (m.receivedBackByCouncil
                     ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#dcfce7; color:#166534; border:1px solid #86efac; font-size:0.78rem; font-weight:700;">🏁 تم استلام المجلس (${m.sentBackToCouncilAction || ''})<br><small>${m.receivedBackByCouncilDate || ''} • ${m.receivedBackByCouncilBy || ''}</small></span>`
                     : (m.sentBackToCouncil
-                        ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f5f3ff; color:#6d28d9; border:1px solid #c4b5fd; font-size:0.78rem; font-weight:700;">🚚 ${m.sentBackToCouncilAction || 'مرتجع'} — مرسل للمجلس<br><small>${m.sentBackToCouncilDate || ''}${m.sentBackToCouncilNewChassis ? ` • بديل: ${m.sentBackToCouncilNewChassis}` : ''}</small></span>`
+                        ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f5f3ff; color:#6d28d9; border:1px solid #c4b5fd; font-size:0.78rem; font-weight:700;">🚚 ${m.sentBackToCouncilAction || 'مرتجع'} — مرسل للمجلس${isFaultsInRepairsFlow ? ' (تأكيد الاستلام بصفحة الإصلاحات)' : ''}<br><small>${m.sentBackToCouncilDate || ''}${m.sentBackToCouncilNewChassis ? ` • بديل: ${m.sentBackToCouncilNewChassis}` : ''}</small></span>`
                         : (m.receivedByMetersAdmin
                             ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.78rem; font-weight:700;">${isEndedMode ? '✅ مستلم — عداد منتهي الاشتراك' : (isReplacementMode ? '✅ مستلم — بانتظار تسجيل حالة العداد' : '✅ تم الاستلام بالإدارة')} (${m.receivedByMetersAdminDate || ''})<br><small>${m.receivedByMetersAdminBy || ''}</small></span>`
                             : (m.sentToMetersAdmin
