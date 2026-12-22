@@ -2301,9 +2301,16 @@
 
         <!-- REPAIRED METERS SECTION -->
         <section id="repaired-meters" class="content-section">
-            <div class="section-header">
-                <h3>إصلاحات</h3>
-                <button class="btn btn-back-page" title="رجوع"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg><span>رجوع</span></button>
+            <div class="section-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                <h3 style="margin:0;">إصلاحات</h3>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <button type="button" id="repairs-incoming-bell-btn" class="btn" title="تنبيهات عدادات الأعطال الواردة من المجالس القروية" style="position:relative; display:inline-flex; align-items:center; gap:7px; padding:7px 14px; border-radius:999px; background:#f8fafc; color:#475569; border:1px solid #cbd5e1; font-weight:700; font-size:0.86rem; cursor:pointer; transition:all 0.2s ease;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                        <span id="repairs-incoming-bell-label">لا توجد أعطال واردة</span>
+                        <span id="repairs-incoming-bell-badge" style="display:none; min-width:22px; height:22px; padding:0 6px; border-radius:999px; background:#dc2626; color:#fff; font-size:0.76rem; font-weight:800; align-items:center; justify-content:center; box-shadow:0 2px 6px rgba(220,38,38,0.35);">0</span>
+                    </button>
+                    <button class="btn btn-back-page" title="رجوع"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg><span>رجوع</span></button>
+                </div>
             </div>
             <div class="form-container" id="repair-search-container">
                 <h3>بحث عن عداد تالف
@@ -12547,7 +12554,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261222_demolition_ended_sub_flow"></script>
+  <script defer src="./dist/index.js?v=20261222_repairs_bell_and_confirm"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {
