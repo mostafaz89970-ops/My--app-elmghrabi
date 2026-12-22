@@ -144,6 +144,8 @@ type DataItem = {
 
     repairStatus?: string;
 
+    returnedFromLiftingUnit?: boolean;
+
     newMeterChassisNumberForReplacement?: string;
 
     meterCapacity?: string;
@@ -34616,6 +34618,8 @@ const handlePrintJudicialControlDetails = () => {
 
                 createRow('تاريخ الرجوع للتركيب', meter.reinstallationDate || meter.installationDateForReplacement),
 
+                createRow('الرجوع من وحدة الرفع', meter.returnedFromLiftingUnit ? '✔️ تم الرجوع من وحدة الرفع' : (meter.repairStatus === 'تم الإصلاح' || meter.subscriberType === 'تم الإصلاح' ? 'لم يرجع بعد' : '')),
+
                 durationRow
 
             ].join('');
@@ -35316,25 +35320,33 @@ const handlePrintJudicialControlDetails = () => {
 
                 const val = meter[key as keyof DataItem];
 
-                if (input instanceof HTMLSelectElement && val && val !== 'غير محدد') {
+                if (input instanceof HTMLInputElement && input.type === 'checkbox') {
 
-                    const exists = Array.from(input.options).some(opt => opt.value === val);
+                    input.checked = Boolean(val);
 
-                    if (!exists) {
+                } else {
 
-                        const newOpt = document.createElement('option');
+                    if (input instanceof HTMLSelectElement && val && val !== 'غير محدد') {
 
-                        newOpt.value = String(val);
+                        const exists = Array.from(input.options).some(opt => opt.value === val);
 
-                        newOpt.textContent = String(val);
+                        if (!exists) {
 
-                        input.appendChild(newOpt);
+                            const newOpt = document.createElement('option');
+
+                            newOpt.value = String(val);
+
+                            newOpt.textContent = String(val);
+
+                            input.appendChild(newOpt);
+
+                        }
 
                     }
 
-                }
+                    input.value = (val !== undefined && val !== null) ? String(val) : '';
 
-                input.value = (val !== undefined && val !== null) ? String(val) : '';
+                }
 
             }
 
@@ -35590,7 +35602,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 const key = element.id.replace('details-', '');
 
-                updatedData[key] = element.value;
+                updatedData[key] = (element instanceof HTMLInputElement && element.type === 'checkbox') ? element.checked : element.value;
 
             }
 
@@ -35624,6 +35636,8 @@ const handlePrintJudicialControlDetails = () => {
 
             updatedData.reinstallationDate = '';
 
+            updatedData.returnedFromLiftingUnit = false;
+
             updatedData.newMeterChassisNumberForReplacement = '';
 
             updatedData.installationDateForReplacement = '';
@@ -35649,6 +35663,8 @@ const handlePrintJudicialControlDetails = () => {
             updatedData.repairDate = '';
 
             updatedData.reinstallationDate = '';
+
+            updatedData.returnedFromLiftingUnit = false;
 
             updatedData.newMeterChassisNumberForReplacement = '';
 
@@ -35683,6 +35699,8 @@ const handlePrintJudicialControlDetails = () => {
             updatedData.repairDate = '';
 
             updatedData.reinstallationDate = '';
+
+            updatedData.returnedFromLiftingUnit = false;
 
             updatedData.newMeterChassisNumberForReplacement = '';
 
@@ -57455,6 +57473,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
             <th>تاريخ الرجوع للتركيب</th>
 
+            <th>الرجوع من وحدة الرفع</th>
+
             <th>إجراءات</th>
 
         </tr>
@@ -57469,7 +57489,7 @@ const openDebtPayoffModal = (debtId: string) => {
                 ? 'لم يتم تعيين أي مجلس قروي لهذا الحساب. يرجى مراجعة مدير النظام لتعيين المجلس القروي أو منح صلاحية الاطلاع على جميع المجالس.'
                 : 'لا توجد بيانات لعرضها.';
 
-            tableBody.innerHTML = `<tr><td colspan="18" style="text-align: center; padding: 20px; color: #64748b;">${noCouncilMsg}</td></tr>`;
+            tableBody.innerHTML = `<tr><td colspan="19" style="text-align: center; padding: 20px; color: #64748b;">${noCouncilMsg}</td></tr>`;
 
             return;
 
@@ -57536,6 +57556,8 @@ const openDebtPayoffModal = (debtId: string) => {
             <td style="white-space: nowrap;">${repairDateDisplay}</td>
 
             <td style="white-space: nowrap;">${reinstallationDateDisplay}</td>
+
+            <td style="white-space: nowrap;">${meter.returnedFromLiftingUnit ? '<span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">✔️ تم الرجوع من وحدة الرفع</span>' : (meter.repairStatus === 'تم الإصلاح' ? '<span style="color:#64748b; font-size:0.8rem;">لم يرجع بعد</span>' : '—')}</td>
 
             <td class="actions-cell">
 
@@ -57739,6 +57761,14 @@ const openDebtPayoffModal = (debtId: string) => {
 
         const reinstallationDateInput = document.getElementById('repair-reinstallationDate') as HTMLInputElement;
 
+        if (repairDateInput) repairDateInput.value = meter.repairDate || '';
+
+        if (reinstallationDateInput) reinstallationDateInput.value = meter.reinstallationDate || '';
+
+        const returnedFromLiftingCb = document.getElementById('repair-returnedFromLiftingUnit') as HTMLInputElement | null;
+
+        if (returnedFromLiftingCb) returnedFromLiftingCb.checked = Boolean(meter.returnedFromLiftingUnit);
+
         const newChassisInput = document.getElementById('repair-newMeterChassisNumber') as HTMLInputElement;
 
         const installationDateInput = document.getElementById('repair-installationDate') as HTMLInputElement;
@@ -57901,6 +57931,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 repairStatus: undefined,
 
+                returnedFromLiftingUnit: undefined,
+
                 newMeterChassisNumberForReplacement: undefined,
 
                 installationDateForReplacement: undefined,
@@ -57933,9 +57965,13 @@ const openDebtPayoffModal = (debtId: string) => {
 
             const reinstallationDate = (document.getElementById('repair-reinstallationDate') as HTMLInputElement).value;
 
+            const returnedFromLifting = Boolean((document.getElementById('repair-returnedFromLiftingUnit') as HTMLInputElement | null)?.checked);
+
             originalMeter.repairDate = repairDate;
 
             originalMeter.reinstallationDate = reinstallationDate;
+
+            originalMeter.returnedFromLiftingUnit = returnedFromLifting;
 
             // You might want to add fields for repair date here if needed
 
@@ -61158,6 +61194,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
                         { key: 'installationDateForReplacement', header: 'تاريخ تركيب البديل' },
 
+                        { key: 'returnedFromLiftingUnitStatus', header: 'الرجوع من وحدة الرفع' },
+
                     ];
 
                 } else if (status === 'استبدال') {
@@ -61347,6 +61385,8 @@ const openDebtPayoffModal = (debtId: string) => {
                         { key: 'repairStatus', header: 'حالة الإصلاح' },
 
                         { key: 'reinstallationDate', header: 'تاريخ الرجوع للتركيب' },
+
+                        { key: 'returnedFromLiftingUnitStatus', header: 'الرجوع من وحدة الرفع' },
 
                     ];
 
@@ -63065,6 +63105,18 @@ const openDebtPayoffModal = (debtId: string) => {
                             : `<span class="zinat-settlement-badge is-pending">⏳ معلق</span>`;
 
                         rowHTML += `<td class="${cellClass}" style="${tdStyle}">${badgeHtml}</td>`;
+
+                    } else if (col.key === 'returnedFromLiftingUnitStatus') {
+
+                        if (item.returnedFromLiftingUnit) {
+
+                            rowHTML += `<td class="${cellClass}" style="${tdStyle}; color: #047857; font-weight: bold; background: #ecfdf5;">✔️ تم الرجوع من وحدة الرفع</td>`;
+
+                        } else {
+
+                            rowHTML += `<td class="${cellClass}" style="${tdStyle}; color: #64748b;">—</td>`;
+
+                        }
 
                     } else if (col.key === 'liftingUnitStatus') {
 

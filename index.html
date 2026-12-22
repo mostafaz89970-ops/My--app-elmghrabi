@@ -2262,6 +2262,12 @@
                             <label for="details-reinstallationDate">تاريخ الرجوع للتركيب</label>
                             <input type="date" id="details-reinstallationDate">
                         </div>
+                        <div class="input-group" style="display:flex; align-items:flex-end;">
+                            <label for="details-returnedFromLiftingUnit" style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#ecfdf5; border:1px solid #a7f3d0; padding:8px 12px; border-radius:8px; font-weight:700; color:#065f46; width:100%; margin:0; height:38px; box-sizing:border-box;">
+                                <input type="checkbox" id="details-returnedFromLiftingUnit" style="width:16px !important; height:16px !important; min-width:16px; padding:0; margin:0; accent-color:#059669; cursor:pointer;">
+                                <span>✔️ تم الرجوع من وحدة الرفع</span>
+                            </label>
+                        </div>
                     </fieldset>
 
                     <fieldset id="details-change-subscription-fields" class="form-grid-group hidden">
@@ -2376,6 +2382,12 @@
                         <div class="input-group">
                             <label for="repair-reinstallationDate">تاريخ الرجوع للتركيب</label>
                             <input type="date" id="repair-reinstallationDate">
+                        </div>
+                        <div class="input-group" style="display:flex; align-items:flex-end;">
+                            <label for="repair-returnedFromLiftingUnit" style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#ecfdf5; border:1px solid #a7f3d0; padding:8px 12px; border-radius:8px; font-weight:700; color:#065f46; width:100%; margin:0; height:38px; box-sizing:border-box;">
+                                <input type="checkbox" id="repair-returnedFromLiftingUnit" style="width:16px !important; height:16px !important; min-width:16px; padding:0; margin:0; accent-color:#059669; cursor:pointer;">
+                                <span>✔️ تم الرجوع من وحدة الرفع</span>
+                            </label>
                         </div>
                     </fieldset>
 
@@ -12517,7 +12529,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261222_lifting_report_print_fit"></script>
+  <script defer src="./dist/index.js?v=20261222_returned_from_lifting_unit"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {

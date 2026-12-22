@@ -24210,6 +24210,7 @@ const handlePrintSubscriberDetails = () => {
             createRow('حالة الإصلاح', meter.repairStatus),
             createRow('تاريخ الإصلاح', meter.repairDate),
             createRow('تاريخ الرجوع للتركيب', meter.reinstallationDate || meter.installationDateForReplacement),
+            createRow('الرجوع من وحدة الرفع', meter.returnedFromLiftingUnit ? '✔️ تم الرجوع من وحدة الرفع' : (meter.repairStatus === 'تم الإصلاح' || meter.subscriberType === 'تم الإصلاح' ? 'لم يرجع بعد' : '')),
             durationRow
         ].join('');
     }
@@ -24632,16 +24633,21 @@ const openSubscriberDetailsPage = (meterId, mode) => {
         const input = document.getElementById(`details-${key}`);
         if (input) {
             const val = meter[key];
-            if (input instanceof HTMLSelectElement && val && val !== 'غير محدد') {
-                const exists = Array.from(input.options).some(opt => opt.value === val);
-                if (!exists) {
-                    const newOpt = document.createElement('option');
-                    newOpt.value = String(val);
-                    newOpt.textContent = String(val);
-                    input.appendChild(newOpt);
-                }
+            if (input instanceof HTMLInputElement && input.type === 'checkbox') {
+                input.checked = Boolean(val);
             }
-            input.value = (val !== undefined && val !== null) ? String(val) : '';
+            else {
+                if (input instanceof HTMLSelectElement && val && val !== 'غير محدد') {
+                    const exists = Array.from(input.options).some(opt => opt.value === val);
+                    if (!exists) {
+                        const newOpt = document.createElement('option');
+                        newOpt.value = String(val);
+                        newOpt.textContent = String(val);
+                        input.appendChild(newOpt);
+                    }
+                }
+                input.value = (val !== undefined && val !== null) ? String(val) : '';
+            }
         }
     });
     // Specific fields mapping based on status
@@ -24759,7 +24765,7 @@ const handleSaveDetails = () => {
         const element = formElements[i];
         if ((element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) && element.id) {
             const key = element.id.replace('details-', '');
-            updatedData[key] = element.value;
+            updatedData[key] = (element instanceof HTMLInputElement && element.type === 'checkbox') ? element.checked : element.value;
         }
     }
     // تنظيف الحقول لتفادي تداخل بيانات الهدم مع الأعطال أو التركيب
@@ -24775,6 +24781,7 @@ const handleSaveDetails = () => {
         updatedData.repairStatus = '';
         updatedData.repairDate = '';
         updatedData.reinstallationDate = '';
+        updatedData.returnedFromLiftingUnit = false;
         updatedData.newMeterChassisNumberForReplacement = '';
         updatedData.installationDateForReplacement = '';
         updatedData.newSubscriberName = '';
@@ -24789,6 +24796,7 @@ const handleSaveDetails = () => {
         updatedData.repairStatus = '';
         updatedData.repairDate = '';
         updatedData.reinstallationDate = '';
+        updatedData.returnedFromLiftingUnit = false;
         updatedData.newMeterChassisNumberForReplacement = '';
         updatedData.installationDateForReplacement = '';
         updatedData.newSubscriberName = '';
@@ -24807,6 +24815,7 @@ const handleSaveDetails = () => {
         updatedData.repairStatus = '';
         updatedData.repairDate = '';
         updatedData.reinstallationDate = '';
+        updatedData.returnedFromLiftingUnit = false;
         updatedData.newMeterChassisNumberForReplacement = '';
         updatedData.installationDateForReplacement = '';
         updatedData.newSubscriberName = '';
@@ -41303,6 +41312,8 @@ const renderRepairedMetersSection = () => {
 
             <th>تاريخ الرجوع للتركيب</th>
 
+            <th>الرجوع من وحدة الرفع</th>
+
             <th>إجراءات</th>
 
         </tr>
@@ -41312,7 +41323,7 @@ const renderRepairedMetersSection = () => {
         const noCouncilMsg = !canAccessAllMeterCouncils() && getUserAllowedCouncils().length === 0
             ? 'لم يتم تعيين أي مجلس قروي لهذا الحساب. يرجى مراجعة مدير النظام لتعيين المجلس القروي أو منح صلاحية الاطلاع على جميع المجالس.'
             : 'لا توجد بيانات لعرضها.';
-        tableBody.innerHTML = `<tr><td colspan="18" style="text-align: center; padding: 20px; color: #64748b;">${noCouncilMsg}</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="19" style="text-align: center; padding: 20px; color: #64748b;">${noCouncilMsg}</td></tr>`;
         return;
     }
     repairedMeters.forEach(meter => {
@@ -41359,6 +41370,8 @@ const renderRepairedMetersSection = () => {
             <td style="white-space: nowrap;">${repairDateDisplay}</td>
 
             <td style="white-space: nowrap;">${reinstallationDateDisplay}</td>
+
+            <td style="white-space: nowrap;">${meter.returnedFromLiftingUnit ? '<span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">✔️ تم الرجوع من وحدة الرفع</span>' : (meter.repairStatus === 'تم الإصلاح' ? '<span style="color:#64748b; font-size:0.8rem;">لم يرجع بعد</span>' : '—')}</td>
 
             <td class="actions-cell">
 
@@ -41466,6 +41479,13 @@ const openRepairForm = (meterId) => {
     document.getElementById('repair-installationDate').value = '';
     const repairDateInput = document.getElementById('repair-repairDate');
     const reinstallationDateInput = document.getElementById('repair-reinstallationDate');
+    if (repairDateInput)
+        repairDateInput.value = meter.repairDate || '';
+    if (reinstallationDateInput)
+        reinstallationDateInput.value = meter.reinstallationDate || '';
+    const returnedFromLiftingCb = document.getElementById('repair-returnedFromLiftingUnit');
+    if (returnedFromLiftingCb)
+        returnedFromLiftingCb.checked = Boolean(meter.returnedFromLiftingUnit);
     const newChassisInput = document.getElementById('repair-newMeterChassisNumber');
     const installationDateInput = document.getElementById('repair-installationDate');
     const formTitle = document.querySelector('#repair-form-container h3');
@@ -41499,6 +41519,7 @@ const updateRepairFormVisibility = () => {
     reinstallationDateInput.required = showRepairedFields;
 };
 const handleRepairFormSubmit = (event) => {
+    var _a;
     event.preventDefault();
     const form = event.target;
     if (!validateForm(form)) {
@@ -41527,7 +41548,7 @@ const handleRepairFormSubmit = (event) => {
         // Create a new meter record
         const newMeter = Object.assign(Object.assign({}, originalMeter), { id: Date.now(), meterChassisNumber: newChassisNumber, subscriberType: 'جديد', installationStatus: 'استبدال عداد تالف', installationDate: installationDate, installedBy: installedBy, meterSupplyCompany: supplyCompany, 
             // Clear fields related to the old meter's removal and repair
-            repairStatus: undefined, newMeterChassisNumberForReplacement: undefined, installationDateForReplacement: undefined, removalDate: undefined, removedBy: undefined, removalReason: undefined, readingAtRemoval: undefined });
+            repairStatus: undefined, returnedFromLiftingUnit: undefined, newMeterChassisNumberForReplacement: undefined, installationDateForReplacement: undefined, removalDate: undefined, removedBy: undefined, removalReason: undefined, readingAtRemoval: undefined });
         stampItemWithScope(newMeter);
         state.meters.push(newMeter);
         logActivity('تغيير عداد (إصلاح)', `تسجيل عداد جديد كبديل للمشترك "${originalMeter.subscriberName}".`, `شاسية جديد: ${newChassisNumber}`);
@@ -41536,8 +41557,10 @@ const handleRepairFormSubmit = (event) => {
         originalMeter.subscriberType = 'تم الإصلاح';
         const repairDate = document.getElementById('repair-repairDate').value;
         const reinstallationDate = document.getElementById('repair-reinstallationDate').value;
+        const returnedFromLifting = Boolean((_a = document.getElementById('repair-returnedFromLiftingUnit')) === null || _a === void 0 ? void 0 : _a.checked);
         originalMeter.repairDate = repairDate;
         originalMeter.reinstallationDate = reinstallationDate;
+        originalMeter.returnedFromLiftingUnit = returnedFromLifting;
         // You might want to add fields for repair date here if needed
     }
     else if (repairStatus === 'لا يمكن إصلاحه') {
@@ -43535,6 +43558,7 @@ const handleGenerateReport = (event) => {
                     { key: 'subscriberType', header: 'الحالة' },
                     { key: 'reinstallationDate', header: 'تاريخ الرجوع للتركيب' },
                     { key: 'installationDateForReplacement', header: 'تاريخ تركيب البديل' },
+                    { key: 'returnedFromLiftingUnitStatus', header: 'الرجوع من وحدة الرفع' },
                 ];
             }
             else if (status === 'استبدال') {
@@ -43629,6 +43653,7 @@ const handleGenerateReport = (event) => {
                     { key: 'removalDate', header: 'تاريخ الرفع' },
                     { key: 'repairStatus', header: 'حالة الإصلاح' },
                     { key: 'reinstallationDate', header: 'تاريخ الرجوع للتركيب' },
+                    { key: 'returnedFromLiftingUnitStatus', header: 'الرجوع من وحدة الرفع' },
                 ];
             }
             else if (repairStatus === 'تم تغير العداد') {
@@ -44486,6 +44511,14 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
                         ? `<span class="zinat-settlement-badge is-settled">✔️ مُصفّى بالخزينة</span>`
                         : `<span class="zinat-settlement-badge is-pending">⏳ معلق</span>`;
                     rowHTML += `<td class="${cellClass}" style="${tdStyle}">${badgeHtml}</td>`;
+                }
+                else if (col.key === 'returnedFromLiftingUnitStatus') {
+                    if (item.returnedFromLiftingUnit) {
+                        rowHTML += `<td class="${cellClass}" style="${tdStyle}; color: #047857; font-weight: bold; background: #ecfdf5;">✔️ تم الرجوع من وحدة الرفع</td>`;
+                    }
+                    else {
+                        rowHTML += `<td class="${cellClass}" style="${tdStyle}; color: #64748b;">—</td>`;
+                    }
                 }
                 else if (col.key === 'liftingUnitStatus') {
                     if (item.deliveredToLiftingUnit) {
