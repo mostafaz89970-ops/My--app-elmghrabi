@@ -41557,13 +41557,19 @@ const renderRepairedMetersSection = () => {
                             : (meter.repairStatus === 'تم الإصلاح' ? '<span style="color:#64748b; font-size:0.8rem;">لم يرجع بعد</span>' : '—')))));
         const canConfirmCouncil = hasButtonPermission('confirm_receive_council_meters');
         const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
+        const canReturnToFaultsPerm = canCouncilConfirmReturn || canConfirmCouncil || hasButtonPermission('edit_button');
         const canViewRepair = hasButtonPermission('view_button');
         const canEditRepair = hasButtonPermission('edit_button');
         const canDeleteRepair = hasButtonPermission('delete_button');
         const hasRepairFormAction = !meter.repairStatus && (!meter.sentToMetersAdmin || meter.receivedByMetersAdmin) && isFaultyMeterForRepairs(meter);
+        const hasReturnToFaultsAction = !isIncomingPending
+            && !isReturnedToCouncilPending
+            && canReturnToFaultsPerm
+            && Boolean(meter.receivedBackByCouncil || meter.receivedByMetersAdmin || meter.repairStatus);
         const hasAnyRepairAction = (isIncomingPending && canConfirmCouncil)
             || (isReturnedToCouncilPending && canCouncilConfirmReturn)
             || hasRepairFormAction
+            || hasReturnToFaultsAction
             || canViewRepair
             || canEditRepair
             || canDeleteRepair;
@@ -41669,6 +41675,10 @@ const renderRepairedMetersSection = () => {
             const rowHasRepairForm = !meter.repairStatus && (!meter.sentToMetersAdmin || meter.receivedByMetersAdmin) && isFaultyMeterForRepairs(meter);
             const canConfirmCouncil = hasButtonPermission('confirm_receive_council_meters');
             const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
+            const canReturnToFaults = !rowIncomingPending
+                && !rowReturnedPending
+                && (canCouncilConfirmReturn || canConfirmCouncil || hasButtonPermission('edit_button'))
+                && Boolean(meter.receivedBackByCouncil || meter.receivedByMetersAdmin || meter.repairStatus);
             const canView = hasButtonPermission('view_button');
             const canEdit = hasButtonPermission('edit_button');
             const canDel = hasButtonPermission('delete_button');
@@ -41693,6 +41703,10 @@ const renderRepairedMetersSection = () => {
             if (rowHasRepairForm) {
                 hasWorkflowItem = true;
                 itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="open-repair" style="color:#0369a1;">${iconBadge('#e0f2fe', '#0284c7', '🔧')}<span>تسجيل بيانات الإصلاح</span></button>`);
+            }
+            if (canReturnToFaults) {
+                hasWorkflowItem = true;
+                itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="return-to-faults" style="color:#b45309;">${iconBadge('#fef3c7', '#d97706', '↩️')}<span>استرجاع العداد للأعطال (عطل أثناء التركيب)</span></button>`);
             }
             if (hasWorkflowItem && (canView || canEdit)) {
                 itemsHtml.push(`<div style="height:1px; background:rgba(148,163,184,0.22); margin:3px 4px;"></div>`);
@@ -41721,6 +41735,9 @@ const renderRepairedMetersSection = () => {
                     }
                     else if (act === 'open-repair') {
                         openRepairForm(meterId);
+                    }
+                    else if (act === 'return-to-faults') {
+                        openReturnRepairedMeterToFaultsModal(meterId, () => renderRepairedMetersSection());
                     }
                     else if (act === 'view') {
                         openSubscriberDetailsPage(meterId, 'view');
@@ -41991,6 +42008,10 @@ const openSentMetersActionModal = (mode, meterIds, onDone) => {
         return;
     }
     if (mode === 'cancel') {
+        if (allowedMeters.some(m => m.sentBackToCouncil) && !isSystemAdmin(loggedInUser)) {
+            showToast('إلغاء الإرسال لعدادات "مرسل للمجلس للاستلام" متاح للمدير فقط.', 'error');
+            return;
+        }
         showConfirmationDialog('تأكيد إلغاء الإرسال / الاستلام', `هل تريد إلغاء حالة الإرسال وتأكيد الاستلام لـ ${allowedMeters.length} عداد وإعادتهم إلى "جاهز للإرسال"؟`, async () => {
             const idSet = new Set(allowedMeters.map(m => m.id));
             state.meters = state.meters.map(m => {
@@ -42617,6 +42638,164 @@ const openReplacementMeterReinitModal = (meterIds, onDone) => {
         showToast(`تمت إعادة تهيئة ${allowedMeters.length} عداد مسبق الدفع بنجاح ⚙️`, 'success');
     });
 };
+const openReturnRepairedMeterToFaultsModal = (meterId, onDone) => {
+    var _a, _b, _c, _d, _e;
+    const canReturnPerm = hasButtonPermission('council_confirm_return_meters')
+        || hasButtonPermission('dispatch_council_meters')
+        || hasButtonPermission('confirm_receive_council_meters')
+        || hasButtonPermission('edit_button');
+    if (!canReturnPerm) {
+        showToast('ليس لديك صلاحية استرجاع العداد إلى الأعطال.', 'error');
+        return;
+    }
+    const meter = (state.meters || []).find(m => Number(m.id) === Number(meterId));
+    if (!meter || !matchesMeterScope(meter)) {
+        showToast('العداد غير موجود أو خارج نطاق مجالسِك القروية.', 'error');
+        return;
+    }
+    (_a = document.getElementById('repairs-return-to-faults-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    const todayStr = new Date().toISOString().split('T')[0];
+    const councilLabel = resolveMeterCouncil(meter) || meter.sentFromCouncil || 'غير محدد';
+    const prevReason = String(meter.removalReason || '').trim();
+    const prevRepair = String(meter.repairStatus || (meter.receivedBackByCouncil ? 'تم استلام المجلس للتركيب' : 'تم الاستلام بالإدارة')).trim();
+    const modal = document.createElement('div');
+    modal.id = 'repairs-return-to-faults-modal';
+    modal.className = 'jc-modern-backdrop';
+    modal.innerHTML = `
+            <div class="jc-modern-modal" role="dialog" aria-modal="true">
+                <div class="jc-modern-header jc-header-amber">
+                    <div class="jc-modern-title-wrap">
+                        <span class="jc-modern-icon">↩️</span>
+                        <div>
+                            <h4 class="jc-modern-title">استرجاع العداد مرة أخرى إلى الأعطال</h4>
+                            <div class="jc-modern-subtitle">${meter.subscriberName || '-'} — شاسية: ${meter.meterChassisNumber || '-'}</div>
+                        </div>
+                    </div>
+                    <button type="button" id="ret-fault-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
+                </div>
+                <form id="repairs-return-to-faults-form">
+                    <div class="jc-modern-body">
+                        <div class="jc-modern-kpi">
+                            <span class="jc-modern-pill">🏘️ <b>المجلس:</b> ${councilLabel}</span>
+                            <span class="jc-modern-pill">📌 <b>الحالة الحالية:</b> ${prevRepair}</span>
+                            ${prevReason ? `<span class="jc-modern-pill">⚠️ <b>العطل السابق:</b> ${prevReason}</span>` : ''}
+                        </div>
+                        <div class="jc-modern-field">
+                            <label for="ret-fault-kind">سبب الاسترجاع للأعطال (حالة العطل أثناء التركيب)</label>
+                            <select id="ret-fault-kind" class="jc-modern-input" required>
+                                <option value="نفس العطل السابق">🔁 ظهور نفس العطل السابق أثناء التركيب</option>
+                                <option value="عطل آخر أثناء التركيب">⚡ ظهور عطل آخر جديد أثناء التركيب</option>
+                            </select>
+                        </div>
+                        <div class="jc-modern-field">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                                <label for="ret-fault-reason" style="margin:0;">توضيح العطل أثناء رجوع العداد إلى الأعطال <span style="color:#dc2626;">*</span></label>
+                                ${prevReason ? `<button type="button" id="ret-copy-prev-reason" class="btn btn-sm" style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d; padding:2px 8px; font-size:0.74rem; font-weight:700; border-radius:6px;">نسخ العطل السابق</button>` : ''}
+                            </div>
+                            <textarea id="ret-fault-reason" rows="3" class="jc-modern-input" required placeholder="اكتب توضيحاً دقيقاً للعطل الذي ظهر أثناء التركيب (مثال: نفس العطل توقف الشاشة / عطل جديد بالريلاي أو البطارية)..."></textarea>
+                        </div>
+                        <div class="jc-modern-field">
+                            <label for="ret-fault-date">تاريخ الاسترجاع للأعطال</label>
+                            <input type="date" id="ret-fault-date" class="jc-modern-input" value="${todayStr}" required>
+                        </div>
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#fffbeb; border:1px solid #fcd34d; padding:9px 11px; border-radius:8px; font-size:0.84rem; font-weight:700; color:#92400e;">
+                            <input type="checkbox" id="ret-fault-auto-dispatch" style="width:16px; height:16px;">
+                            <span>📤 إرسال العداد مباشرة لوحدة الرفع بعد الرجوع للأعطال (بانتظار الاستلام)</span>
+                        </label>
+                    </div>
+                    <div class="jc-modern-actions">
+                        <button type="button" id="ret-fault-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                        <button type="submit" class="jc-modern-btn jc-modern-btn-amber">↩️ تأكيد الاسترجاع إلى الأعطال</button>
+                    </div>
+                </form>
+            </div>
+        `;
+    document.body.appendChild(modal);
+    const onEsc = (ev) => { if (ev.key === 'Escape')
+        closeModal(); };
+    const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
+    document.addEventListener('keydown', onEsc);
+    (_b = modal.querySelector('#ret-fault-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
+    (_c = modal.querySelector('#ret-fault-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    modal.addEventListener('click', (ev) => { if (ev.target === modal)
+        closeModal(); });
+    const reasonEl = modal.querySelector('#ret-fault-reason');
+    (_d = modal.querySelector('#ret-copy-prev-reason')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', () => {
+        if (reasonEl && prevReason) {
+            reasonEl.value = prevReason;
+            reasonEl.focus();
+        }
+    });
+    (_e = modal.querySelector('#repairs-return-to-faults-form')) === null || _e === void 0 ? void 0 : _e.addEventListener('submit', async (ev) => {
+        var _a, _b, _c, _d;
+        ev.preventDefault();
+        const faultKind = String(((_a = modal.querySelector('#ret-fault-kind')) === null || _a === void 0 ? void 0 : _a.value) || 'نفس العطل السابق').trim();
+        const faultReason = String((reasonEl === null || reasonEl === void 0 ? void 0 : reasonEl.value) || '').trim();
+        const returnDate = String(((_b = modal.querySelector('#ret-fault-date')) === null || _b === void 0 ? void 0 : _b.value) || todayStr).trim() || todayStr;
+        const autoDispatch = Boolean((_c = modal.querySelector('#ret-fault-auto-dispatch')) === null || _c === void 0 ? void 0 : _c.checked);
+        if (!faultReason) {
+            showToast('يرجى توضيح العطل أثناء رجوع العداد إلى الأعطال.', 'error');
+            reasonEl === null || reasonEl === void 0 ? void 0 : reasonEl.focus();
+            return;
+        }
+        const actorName = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم';
+        const combinedReason = `${faultKind} - ${faultReason}`;
+        state.meters = state.meters.map(m => {
+            if (Number(m.id) !== Number(meter.id))
+                return m;
+            const prevHist = Array.isArray(m.returnToFaultsHistory) ? m.returnToFaultsHistory : [];
+            const copy = Object.assign(Object.assign({}, m), { subscriberType: 'مرفوع أعطال', sentSourceStatus: 'مرفوع أعطال', removalReason: combinedReason, removalDate: returnDate, returnedToFaultsFromRepairs: true, returnToFaultsKind: faultKind, returnToFaultsReason: faultReason, returnToFaultsDate: returnDate, returnToFaultsBy: actorName, returnToFaultsHistory: [
+                    ...prevHist,
+                    {
+                        date: returnDate,
+                        kind: faultKind,
+                        reason: faultReason,
+                        by: actorName,
+                        previousRepairStatus: m.repairStatus || '',
+                        previousReason: prevReason
+                    }
+                ], returnedFromLiftingUnit: false, sentBackToCouncil: false, receivedBackByCouncil: false, receivedByMetersAdmin: false, sentToMetersAdmin: autoDispatch });
+            delete copy.repairStatus;
+            delete copy.repairDate;
+            delete copy.reinstallationDate;
+            delete copy.sentBackToCouncilDate;
+            delete copy.sentBackToCouncilBy;
+            delete copy.sentBackToCouncilAction;
+            delete copy.sentBackToCouncilNotes;
+            delete copy.sentBackToCouncilNewChassis;
+            delete copy.receivedBackByCouncilDate;
+            delete copy.receivedBackByCouncilBy;
+            delete copy.receivedBackByCouncilNotes;
+            delete copy.receivedByMetersAdminDate;
+            delete copy.receivedByMetersAdminBy;
+            delete copy.receivedByMetersAdminNotes;
+            if (autoDispatch) {
+                copy.sentToMetersAdminDate = returnDate;
+                copy.sentToMetersAdminBy = actorName;
+                copy.sentFromCouncil = resolveMeterCouncil(m) || m.sentFromCouncil || '';
+                copy.sentToMetersAdminNotes = `مرتجع للأعطال (${combinedReason})`;
+            }
+            else {
+                delete copy.sentToMetersAdminDate;
+                delete copy.sentToMetersAdminBy;
+                delete copy.sentToMetersAdminNotes;
+            }
+            return copy;
+        });
+        closeModal();
+        logActivity('استرجاع عداد من الإصلاحات إلى الأعطال', `استرجاع العداد "${meter.meterChassisNumber || ''}" (${meter.subscriberName || ''}) إلى الأعطال (${faultKind}).`, faultReason);
+        await saveState();
+        renderDashboard();
+        if ((_d = document.getElementById('subscribers-faults')) === null || _d === void 0 ? void 0 : _d.classList.contains('active')) {
+            renderFilteredMeterTable('subscribers-faults-table', ['مرفوع أعطال'], columnConfigs['subscribers-faults']);
+        }
+        if (onDone)
+            onDone();
+        showToast(autoDispatch
+            ? 'تم استرجاع العداد للأعطال وتوضيح العطل وإرساله لوحدة الرفع ✅'
+            : 'تم استرجاع العداد مرة أخرى إلى الأعطال مع توضيح العطل ✅', 'success');
+    });
+};
 const printSentMetersManifest = (cfg, rows, filterDesc) => {
     const w = window.open('', '_blank');
     if (!w) {
@@ -42765,12 +42944,14 @@ const renderSentMetersPage = (sectionId) => {
         return true;
     });
     const isFaultsInRepairsFlow = sectionId === 'sent-faults';
+    const isSentBackTab = fs.flowStatus === 'sent_back_to_council';
+    const isManagerUser = isSystemAdmin(loggedInUser);
     const canConfirm = !isFaultsInRepairsFlow && hasButtonPermission('confirm_receive_council_meters');
-    const canProcessReturn = !isEndedMode && !isReplacementMode && hasButtonPermission('process_and_return_sent_meters');
+    const canProcessReturn = !isEndedMode && !isReplacementMode && !isSentBackTab && hasButtonPermission('process_and_return_sent_meters');
     const canEndSub = isEndedMode && (canConfirm || hasButtonPermission('process_and_return_sent_meters'));
     const canManageReplacementCondition = isReplacementMode && (canConfirm || hasButtonPermission('process_and_return_sent_meters'));
     const canCouncilConfirmReturn = !isEndedMode && !isReplacementMode && !isFaultsInRepairsFlow && (hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters'));
-    const canCancel = hasButtonPermission('cancel_dispatch_receive_meters');
+    const canCancel = hasButtonPermission('cancel_dispatch_receive_meters') && (!isSentBackTab || isManagerUser);
     container.innerHTML = `
             <div class="table-container">
                 <div class="table-controls">
@@ -42944,7 +43125,7 @@ const renderSentMetersPage = (sectionId) => {
                                                 <button type="button" class="btn btn-sm sm-row-replaced-return" data-id="${m.id}" style="background:#4f46e5; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="تسجيل تم الاستبدال وإرساله للمجلس القروي للاستلام">🔄 استبدال وإرسال</button>
                                             ` : ''}
                                             ${(!isEndedMode && !isReplacementMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn) ? `<button type="button" class="btn btn-sm sm-row-council-confirm" data-id="${m.id}" style="background:#7c3aed; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700;">🏁 تأكيد استلام المجلس</button>` : ''}
-                                            ${canCancel ? `<button type="button" class="btn btn-sm sm-row-cancel" data-id="${m.id}" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:4px 8px; font-size:0.76rem;">↩️ إلغاء</button>` : ''}
+                                            ${(canCancel && (!m.sentBackToCouncil || isManagerUser)) ? `<button type="button" class="btn btn-sm sm-row-cancel" data-id="${m.id}" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:4px 8px; font-size:0.76rem;">↩️ إلغاء</button>` : ''}
                                             ${hasButtonPermission('view_button') ? `<button type="button" class="action-btn view btn-view-details" data-id="${m.id}" title="عرض التفاصيل" style="padding:4px 7px;">👁️</button>` : ''}
                                         </div>
                                     </td>
