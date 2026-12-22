@@ -62793,6 +62793,7 @@ const openDebtPayoffModal = (debtId: string) => {
             'memo-report-table',
             'repairs-report-table',
             'replacement-status-report',
+            'lifting-unit-report',
             'faulty-prepaid-report',
             'zinat-collection-report'
         );
@@ -62835,6 +62836,12 @@ const openDebtPayoffModal = (debtId: string) => {
 
         }
 
+        if (reportType === 'lifting-unit-report') {
+
+            table.classList.add('lifting-unit-report');
+
+        }
+
 
 
         // إضافة فئة خاصة لتقرير أعطال مسبق الدفع لضبط حجم الخط ومنع قص البيانات
@@ -62853,13 +62860,15 @@ const openDebtPayoffModal = (debtId: string) => {
 
         const isReplacementStatusReport = (reportTypeSelect?.value === 'meters-by-status' && statusSelect?.value === 'مرفوع إحلال') || reportType === 'replacement-report';
 
+        const isLiftingUnitReportStyled = reportType === 'lifting-unit-report';
+
         const isZinatCollectionReport = reportType === 'zinat_collection_report';
 
         const isJudicialCollectionReport = reportType === 'judicial_collection_report';
 
         const isCollectionReportStyled = isZinatCollectionReport || isJudicialCollectionReport;
 
-        const isReportClassApplied = isFaultyPrepaidReport || isReplacementStatusReport || isCollectionReportStyled;
+        const isReportClassApplied = isFaultyPrepaidReport || isReplacementStatusReport || isLiftingUnitReportStyled || isCollectionReportStyled;
 
 
 
@@ -63564,7 +63573,9 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 const isReplacementStatus = printArea.querySelector('.replacement-status-report') !== null;
 
-                const isCompactWideReport = isFaultyPrepaid || isReplacementStatus;
+                const isLiftingUnitPrint = printArea.querySelector('.lifting-unit-report') !== null;
+
+                const isCompactWideReport = isFaultyPrepaid || isReplacementStatus || isLiftingUnitPrint;
 
 
 
@@ -63690,9 +63701,10 @@ const openDebtPayoffModal = (debtId: string) => {
 
             }
 
-            /* Special compact wrapping & containment for the wide replacement report so it fits within A4 landscape paper */
+            /* Special compact wrapping & containment for the wide replacement & lifting unit reports so they fit within A4 landscape paper */
 
-            .replacement-status-report {
+            .replacement-status-report,
+            table.lifting-unit-report {
 
                 width: 100% !important;
 
@@ -63706,7 +63718,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
             }
 
-            .replacement-status-report th, .replacement-status-report td {
+            .replacement-status-report th, .replacement-status-report td,
+            table.lifting-unit-report th, table.lifting-unit-report td {
 
                 font-size: 6.8pt !important;
 
@@ -63730,7 +63743,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
             }
 
-            .replacement-status-report th {
+            .replacement-status-report th,
+            table.lifting-unit-report th {
 
                 background-color: #e2e8f0 !important;
 
@@ -64039,7 +64053,7 @@ const openDebtPayoffModal = (debtId: string) => {
                 setTimeout(() => {
 
                     try {
-                        const wideTbl = printWindow.document.querySelector('table.replacement-status-report, table.faulty-prepaid-report') as HTMLElement | null;
+                        const wideTbl = printWindow.document.querySelector('table.replacement-status-report, table.lifting-unit-report, table.faulty-prepaid-report') as HTMLElement | null;
                         if (wideTbl) {
                             // A4 landscape مع هوامش 4مم يمين ويسار = 289مم (~1092px عند 96dpi)؛ نضبط الحد الأقصى الآمن عند 1040px
                             const maxSafeWidthPx = 1040;

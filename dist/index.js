@@ -44344,7 +44344,7 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     const headerEl = document.getElementById('report-print-header');
     const footerEl = document.getElementById('report-print-footer');
     const table = container.querySelector('#report-results-table');
-    table.classList.remove('memo-report-table', 'repairs-report-table', 'replacement-status-report', 'faulty-prepaid-report', 'zinat-collection-report');
+    table.classList.remove('memo-report-table', 'repairs-report-table', 'replacement-status-report', 'lifting-unit-report', 'faulty-prepaid-report', 'zinat-collection-report');
     // Add a specific class for memo reports to target them with CSS
     if (reportType === 'memos') {
         table.classList.add('memo-report-table');
@@ -44362,6 +44362,9 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     if (((reportTypeSelect === null || reportTypeSelect === void 0 ? void 0 : reportTypeSelect.value) === 'meters-by-status' && (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) === 'مرفوع إحلال') || reportType === 'replacement-report') {
         table.classList.add('replacement-status-report');
     }
+    if (reportType === 'lifting-unit-report') {
+        table.classList.add('lifting-unit-report');
+    }
     // إضافة فئة خاصة لتقرير أعطال مسبق الدفع لضبط حجم الخط ومنع قص البيانات
     const meterTypeFilters = Array.from(document.querySelectorAll('.meter-type-checkbox:checked')).map(cb => cb.value);
     if ((reportTypeSelect === null || reportTypeSelect === void 0 ? void 0 : reportTypeSelect.value) === 'meters-by-status' && (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) === 'مرفوع أعطال' && meterTypeFilters.includes('مسبق الدفع')) {
@@ -44369,10 +44372,11 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     }
     const isFaultyPrepaidReport = (reportTypeSelect === null || reportTypeSelect === void 0 ? void 0 : reportTypeSelect.value) === 'meters-by-status' && (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) === 'مرفوع أعطال' && meterTypeFilters.includes('مسبق الدفع');
     const isReplacementStatusReport = ((reportTypeSelect === null || reportTypeSelect === void 0 ? void 0 : reportTypeSelect.value) === 'meters-by-status' && (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) === 'مرفوع إحلال') || reportType === 'replacement-report';
+    const isLiftingUnitReportStyled = reportType === 'lifting-unit-report';
     const isZinatCollectionReport = reportType === 'zinat_collection_report';
     const isJudicialCollectionReport = reportType === 'judicial_collection_report';
     const isCollectionReportStyled = isZinatCollectionReport || isJudicialCollectionReport;
-    const isReportClassApplied = isFaultyPrepaidReport || isReplacementStatusReport || isCollectionReportStyled;
+    const isReportClassApplied = isFaultyPrepaidReport || isReplacementStatusReport || isLiftingUnitReportStyled || isCollectionReportStyled;
     // Clear previous content
     headerEl.innerHTML = ''; // No longer used, content moved to thead
     footerEl.innerHTML = ''; // No longer used, content moved to tfoot
@@ -44819,7 +44823,8 @@ const handlePrintReport = () => {
         // التحقق من وجود فئة التقرير العريض لضبط هوامش الصفحة برمجياً قبل الطباعة
         const isFaultyPrepaid = printArea.querySelector('.faulty-prepaid-report') !== null;
         const isReplacementStatus = printArea.querySelector('.replacement-status-report') !== null;
-        const isCompactWideReport = isFaultyPrepaid || isReplacementStatus;
+        const isLiftingUnitPrint = printArea.querySelector('.lifting-unit-report') !== null;
+        const isCompactWideReport = isFaultyPrepaid || isReplacementStatus || isLiftingUnitPrint;
         const printWindow = window.open('', '_blank');
         if (!printWindow) {
             showToast('فشل فتح نافذة الطباعة. يرجى السماح بالنوافذ المنبثقة.', 'error');
@@ -44935,9 +44940,10 @@ const handlePrintReport = () => {
 
             }
 
-            /* Special compact wrapping & containment for the wide replacement report so it fits within A4 landscape paper */
+            /* Special compact wrapping & containment for the wide replacement & lifting unit reports so they fit within A4 landscape paper */
 
-            .replacement-status-report {
+            .replacement-status-report,
+            table.lifting-unit-report {
 
                 width: 100% !important;
 
@@ -44951,7 +44957,8 @@ const handlePrintReport = () => {
 
             }
 
-            .replacement-status-report th, .replacement-status-report td {
+            .replacement-status-report th, .replacement-status-report td,
+            table.lifting-unit-report th, table.lifting-unit-report td {
 
                 font-size: 6.8pt !important;
 
@@ -44975,7 +44982,8 @@ const handlePrintReport = () => {
 
             }
 
-            .replacement-status-report th {
+            .replacement-status-report th,
+            table.lifting-unit-report th {
 
                 background-color: #e2e8f0 !important;
 
@@ -45276,7 +45284,7 @@ const handlePrintReport = () => {
         // A short delay is often necessary to ensure the content is rendered before printing.
         setTimeout(() => {
             try {
-                const wideTbl = printWindow.document.querySelector('table.replacement-status-report, table.faulty-prepaid-report');
+                const wideTbl = printWindow.document.querySelector('table.replacement-status-report, table.lifting-unit-report, table.faulty-prepaid-report');
                 if (wideTbl) {
                     // A4 landscape مع هوامش 4مم يمين ويسار = 289مم (~1092px عند 96dpi)؛ نضبط الحد الأقصى الآمن عند 1040px
                     const maxSafeWidthPx = 1040;

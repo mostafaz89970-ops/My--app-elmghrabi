@@ -4018,9 +4018,10 @@ html {
     width: 100% !important;
 }
 
-/* تنسيق تقرير أعطال مسبق الدفع وتقرير الإحلال لاحتواء كامل الأعمدة داخل الورقة */
+/* تنسيق تقرير أعطال مسبق الدفع وتقرير الإحلال وتقرير وحدة الرفع لاحتواء كامل الأعمدة داخل الورقة */
 .faulty-prepaid-report,
-.replacement-status-report {
+.replacement-status-report,
+table.lifting-unit-report {
     width: 100% !important;
     max-width: 100% !important;
     border: 2px solid #000 !important;
@@ -4039,7 +4040,8 @@ html {
     color: #000 !important;
 }
 
-.replacement-status-report th, .replacement-status-report td {
+.replacement-status-report th, .replacement-status-report td,
+table.lifting-unit-report th, table.lifting-unit-report td {
     font-size: 7.2pt !important;
     padding: 2px !important;
     border: 1px solid #000 !important;
@@ -4053,7 +4055,8 @@ html {
 }
 
 .faulty-prepaid-report th,
-.replacement-status-report th {
+.replacement-status-report th,
+table.lifting-unit-report th {
     background-color: #e2e8f0 !important;
     font-weight: bold !important;
 }
@@ -4061,13 +4064,16 @@ html {
 /* إلغاء الهوامش الجانبية للجسم عند طباعة التقارير العريضة تحديداً */
 @media print {
     body:has(.faulty-prepaid-report),
-    body:has(.replacement-status-report) {
+    body:has(.replacement-status-report),
+    body:has(table.lifting-unit-report) {
         margin: 4mm !important; /* ضبط الهوامش لضمان أقصى عرض للجدول دون قص أو بروز */
     }
-    .replacement-status-report {
+    .replacement-status-report,
+    table.lifting-unit-report {
         font-size: 6.8pt !important;
     }
-    .replacement-status-report th, .replacement-status-report td {
+    .replacement-status-report th, .replacement-status-report td,
+    table.lifting-unit-report th, table.lifting-unit-report td {
         font-size: 6.8pt !important;
         padding: 1.5px 2px !important;
     }
