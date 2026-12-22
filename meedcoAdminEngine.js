@@ -2179,8 +2179,21 @@ async function getModuleData(moduleKey, opts = {}) {
     if (def.list && !skip401Retry) {
         try {
             await raceTimeout(uc.ensureValidSession(), 2000, null);
+            const listBody = moduleKey === 'supply-storage'
+                ? {
+                    filter: {
+                        userId: null,
+                        rechargeCenterId: null,
+                        DateLastPaidFrom: opts.from || null,
+                        DateLastPaidTo: opts.to || null
+                    },
+                    paginator: { page: 1, pageSize: 100, total: 0, pageSizes: [] },
+                    sorting: { column: 'dateLastPaid', direction: 'desc' },
+                    searchTerm: ''
+                }
+                : def.list.body;
             meedcoRes = await raceTimeout(
-                uc.apiMeedcoRequest(def.list.path, def.list.method, def.list.body, false, force ? 6000 : 2600),
+                uc.apiMeedcoRequest(def.list.path, def.list.method, listBody, false, force ? 6000 : 2600),
                 force ? 7000 : 2800,
                 { status: 408, timedOut: true, message: 'MEEDCO timeout' }
             );

@@ -18424,14 +18424,22 @@ const renderTreasuryDashboard = () => {
     const dateIndicator = document.getElementById('treasury-date-status-indicator');
     if (dateIndicator) {
         const todayStr = getLocalYmd();
+        const liveMapCheck = getLiveChargingMapSafe();
+        const curLiveArr = (activeTreasuryDateFilter && activeTreasuryDateFilter !== 'all' && Array.isArray(liveMapCheck[activeTreasuryDateFilter]))
+            ? liveMapCheck[activeTreasuryDateFilter]
+            : [];
+        const isLiveVerifiedForDay = curLiveArr.some((u) => u && u.meedcoSettlementVerified === true);
+        const verifiedBadge = isLiveVerifiedForDay
+            ? ' <span style="background:#dcfce7; color:#15803d; border:1px solid #86efac; padding:2px 8px; border-radius:10px; font-size:0.78rem; font-weight:700; margin-right:6px;">🔗 حالة التصفية مطابقة للخزينة الأساسية ✓</span>'
+            : '';
         if (activeTreasuryDateFilter === 'all') {
             dateIndicator.innerHTML = 'الحركة المعروضة: <b style="color:#2563eb;">جميع الأيام</b>';
         }
         else if (activeTreasuryDateFilter === todayStr) {
-            dateIndicator.innerHTML = 'الحركة المعروضة: <b style="color:#10b981;">اليوم (' + todayStr + ')</b>';
+            dateIndicator.innerHTML = 'الحركة المعروضة: <b style="color:#10b981;">اليوم (' + todayStr + ')</b>' + verifiedBadge;
         }
         else {
-            dateIndicator.innerHTML = 'الحركة المعروضة: <b style="color:#0284c7;">' + activeTreasuryDateFilter + '</b>';
+            dateIndicator.innerHTML = 'الحركة المعروضة: <b style="color:#0284c7;">' + activeTreasuryDateFilter + '</b>' + verifiedBadge;
         }
     }
     const kpiTotal = document.getElementById('kpi-treasury-total-today');
@@ -18471,6 +18479,7 @@ const renderTreasuryDashboard = () => {
         }
         else {
             relevantUsers.forEach(u => {
+                var _a, _b;
                 const tr = document.createElement('tr');
                 let statusBadge = '<span class="badge" style="background:#f1f5f9; color:#64748b; padding:4px 8px; border-radius:10px;">⚪ لا توجد تحصيلات</span>';
                 if (u.status === 'unsettled') {
@@ -18482,9 +18491,21 @@ const renderTreasuryDashboard = () => {
                 let accountBadge = u.isSuspended
                     ? '<span class="badge" style="background:#dc2626; color:#fff; font-weight:700; padding:4px 8px; border-radius:6px;">⛔ موقوف</span>'
                     : '<span class="badge" style="background:#dcfce7; color:#15803d; font-weight:700; padding:4px 8px; border-radius:6px;">نشط 🟢</span>';
+                const liveArrForDay = (activeTreasuryDateFilter && activeTreasuryDateFilter !== 'all' && Array.isArray(getLiveChargingMapSafe()[activeTreasuryDateFilter]))
+                    ? getLiveChargingMapSafe()[activeTreasuryDateFilter]
+                    : [];
+                const uNormName = normalizeArUserKey(u.fullName || u.username);
+                const uLiveRec = liveArrForDay.find((lu) => normalizeArUserKey((lu === null || lu === void 0 ? void 0 : lu.userName) || '') === uNormName);
+                const meedcoVerifiedBadge = (uLiveRec === null || uLiveRec === void 0 ? void 0 : uLiveRec.meedcoSettlementVerified)
+                    ? (Number((_a = uLiveRec.meedcoRemainingToSupply) !== null && _a !== void 0 ? _a : 0) <= 0.01 && Number(((_b = uLiveRec.meedco) === null || _b === void 0 ? void 0 : _b.amount) || 0) > 0
+                        ? ` <span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:0.72rem;padding:2px 6px;border-radius:6px;">🔗 مصفى بالأساسي ✓</span>`
+                        : (Number(uLiveRec.meedcoRemainingToSupply || 0) > 0.01
+                            ? ` <span class="badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:0.72rem;padding:2px 6px;border-radius:6px;">🔗 متبقي بالأساسي: ${Number(uLiveRec.meedcoRemainingToSupply).toLocaleString()}</span>`
+                            : ''))
+                    : '';
                 tr.innerHTML = `
 
-                        <td><b>${u.fullName}</b> <small style="color:#64748b;">(@${u.username})</small>${(Number(u.priorRemaining) || 0) > 0.01 ? `<br><span class="badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:0.74rem;padding:2px 6px;border-radius:6px;">متأخرات سابقة: ${Number(u.priorRemaining).toLocaleString()} ج.م</span>` : ''}${(Number(u.maxCustodyLimit) || 0) > 0 ? ` <span class="badge" style="background:#eff6ff;color:#1d4ed8;font-size:0.74rem;padding:2px 6px;border-radius:6px;">سقف: ${Number(u.maxCustodyLimit).toLocaleString()}</span>` : ''}</td>
+                        <td><b>${u.fullName}</b> <small style="color:#64748b;">(@${u.username})</small>${meedcoVerifiedBadge}${(Number(u.priorRemaining) || 0) > 0.01 ? `<br><span class="badge" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:0.74rem;padding:2px 6px;border-radius:6px;">متأخرات سابقة: ${Number(u.priorRemaining).toLocaleString()} ج.م</span>` : ''}${(Number(u.maxCustodyLimit) || 0) > 0 ? ` <span class="badge" style="background:#eff6ff;color:#1d4ed8;font-size:0.74rem;padding:2px 6px;border-radius:6px;">سقف: ${Number(u.maxCustodyLimit).toLocaleString()}</span>` : ''}</td>
 
                         <td>${u.zinatAmount.toLocaleString()} ج.م</td>
 

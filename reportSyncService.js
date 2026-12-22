@@ -933,14 +933,20 @@ function getComprehensiveReportFromCache(fromDateStr, toDateStr, branchFilter) {
 
 /**
  * جلب حالة التصفية والتوريد الفعلية مباشرة من التطبيق الأساسي (MEEDCO)
- * عبر /SupplyStorage/GetPaged + /SupplyStorage/GetLastPaiedAmount لضمان مطابقة 100%
+ * طبقاً لهيكل الربط الرسمي في التطبيق الأساسي:
+ * 1) POST /SupplyStorage/GetPaged بصيغة ITableState (sorting + paginator + filter.DateLastPaidFrom/To)
+ * 2) POST /SupplyStorage/GetLastPaiedAmount لكل محصل باستخدام rechargeCenterId و publicAdministrationId الصحيحين
+ *    مع حساب صافي تصفية اليوم عند وجود أرصدة أيام سابقة
+ * 3) GET /SupplyStorage/IsUserPaidSupplyStorage للتحقق من حالة تصفية المستخدم الحالي
  */
 async function fetchMeedcoLiveSettlementsForRange(fromDateStr, toDateStr, userList = []) {
     const out = {
         verifiedAny: false,
+        userPaidSupplyFlag: null,
         getPagedRows: [],
-        getPagedByUser: new Map(), // normalized key -> { amount, count, portfolioNumbers: Set }
-        lastPaidRemainingByUser: new Map() // normalized key -> number
+        getPagedByUser: new Map(), // normalized key / userId -> { amount, count, portfolioNumbers: Set, userIds: Set }
+        lastPaidRemainingByUser: new Map(), // userName -> { remD, remPrev }
+        meedcoUserIdByName: new Map()
     };
     try {
         const unifiedClient = require('./unifiedCardClient');
@@ -950,24 +956,50 @@ async function fetchMeedcoLiveSettlementsForRange(fromDateStr, toDateStr, userLi
         }
         const cfg = typeof unifiedClient.getMeedcoConfig === 'function' ? (unifiedClient.getMeedcoConfig() || {}) : {};
         const pubId = cfg.publicAdministrationId ?? cfg.publicAdminId ?? null;
-        const subId = cfg.subAdministrationId ?? cfg.subAdminId ?? null;
+        const defaultRechargeCenterId = cfg.rechargeCenterId ?? null;
 
-        // 1. جلب سجل توريدات الخزينة المركزية الفعلي من MEEDCO (/SupplyStorage/GetPaged)
-        const pagedRes = await unifiedClient.apiMeedcoRequest(
-            '/SupplyStorage/GetPaged',
-            'POST',
-            { pageSize: 500, pageNumber: 1, searchCriteria: '', filter: { searchCriteria: '' } },
-            false,
-            4500
-        ).catch(() => null);
+        // 0. فحص حالة التصفية الفورية للمستخدم الحالي في MEEDCO
+        const isPaidRes = await unifiedClient.apiMeedcoRequest('/SupplyStorage/IsUserPaidSupplyStorage', 'GET', null, false, 3000).catch(() => null);
+        if (Number(isPaidRes?.status || 0) >= 200 && Number(isPaidRes?.status || 0) < 300 && isPaidRes?.data !== undefined) {
+            out.verifiedAny = true;
+            out.userPaidSupplyFlag = Boolean(isPaidRes.data === true || isPaidRes.data === 1 || isPaidRes.data === '1');
+        }
 
-        const rawList = Array.isArray(pagedRes?.data)
-            ? pagedRes.data
-            : (Array.isArray(pagedRes?.result?.data)
-                ? pagedRes.result.data
-                : (Array.isArray(pagedRes?.data?.items)
-                    ? pagedRes.data.items
-                    : (Array.isArray(pagedRes?.data?.result) ? pagedRes.data.result : [])));
+        // 1. جلب سجل توريدات الخزينة المركزية الفعلي من MEEDCO (/SupplyStorage/GetPaged) بصيغة ITableState الرسمية
+        const buildTablePayload = (withDateRange) => ({
+            filter: withDateRange
+                ? {
+                    userId: null,
+                    rechargeCenterId: null,
+                    DateLastPaidFrom: fromDateStr,
+                    DateLastPaidTo: toDateStr
+                }
+                : { userId: null, rechargeCenterId: null, DateLastPaidFrom: null, DateLastPaidTo: null },
+            paginator: { page: 1, pageSize: 200, total: 0, pageSizes: [] },
+            sorting: { column: 'dateLastPaid', direction: 'desc' },
+            searchTerm: ''
+        });
+
+        let pagedRes = await unifiedClient.apiMeedcoRequest('/SupplyStorage/GetPaged', 'POST', buildTablePayload(true), false, 4500).catch(() => null);
+        const extractPagedList = (res) => {
+            if (!res) return [];
+            if (Array.isArray(res.data?.result)) return res.data.result;
+            if (Array.isArray(res.data)) return res.data;
+            if (Array.isArray(res.result?.data)) return res.result.data;
+            if (Array.isArray(res.data?.items)) return res.data.items;
+            return [];
+        };
+        let rawList = extractPagedList(pagedRes);
+
+        // fallback بدون فلتر تاريخ إذا كانت صيغة السيرفر تقبل التاريخ بدون فلتر ثم نفلتر محلياً
+        if (Number(pagedRes?.status || 0) >= 200 && Number(pagedRes?.status || 0) < 300 && rawList.length === 0) {
+            const unfilteredRes = await unifiedClient.apiMeedcoRequest('/SupplyStorage/GetPaged', 'POST', buildTablePayload(false), false, 4500).catch(() => null);
+            const unfilteredList = extractPagedList(unfilteredRes);
+            if (unfilteredList.length > 0) {
+                pagedRes = unfilteredRes;
+                rawList = unfilteredList;
+            }
+        }
 
         if (Number(pagedRes?.status || 0) >= 200 && Number(pagedRes?.status || 0) < 300) {
             out.verifiedAny = true;
@@ -977,21 +1009,27 @@ async function fetchMeedcoLiveSettlementsForRange(fromDateStr, toDateStr, userLi
                 const dYmd = extractPaymentYmd(dRaw) || dRaw.slice(0, 10);
                 if (!dYmd || dYmd < fromDateStr || dYmd > toDateStr) continue;
                 const uName = String(r.userName || r.collectorName || '').replace(/\s+/g, ' ').trim();
+                const uId = r.userId ? String(r.userId).trim() : '';
                 const amt = Number(r.totalAmount ?? r.paidAmount ?? 0) || 0;
-                if (!uName || amt <= 0) continue;
-                out.getPagedRows.push({ ...r, _ymd: dYmd, userName: uName, totalAmount: amt });
+                if ((!uName && !uId) || amt <= 0) continue;
+                out.getPagedRows.push({ ...r, _ymd: dYmd, userName: uName || uId, userId: uId, totalAmount: amt });
 
                 let bucket = null;
                 for (const [k, v] of out.getPagedByUser.entries()) {
-                    if (isArabicMatch(k, uName)) { bucket = v; break; }
+                    if ((uId && v.userIds.has(uId)) || (uName && isArabicMatch(k, uName))) {
+                        bucket = v;
+                        break;
+                    }
                 }
                 if (!bucket) {
-                    bucket = { amount: 0, count: 0, portfolioNumbers: new Set() };
-                    out.getPagedByUser.set(uName, bucket);
+                    bucket = { amount: 0, count: 0, portfolioNumbers: new Set(), userIds: new Set() };
+                    out.getPagedByUser.set(uName || uId, bucket);
                 }
+                if (uId) bucket.userIds.add(uId);
                 bucket.amount = roundToTwo(bucket.amount + amt);
                 bucket.count += 1;
                 if (r.portfolioNumber) bucket.portfolioNumbers.add(String(r.portfolioNumber).trim());
+                if (r.recieptNumber || r.receiptNumber) bucket.portfolioNumbers.add(String(r.recieptNumber || r.receiptNumber).trim());
             }
         }
 
@@ -1018,6 +1056,25 @@ async function fetchMeedcoLiveSettlementsForRange(fromDateStr, toDateStr, userLi
                 if (Array.isArray(uRes?.data)) usersLookup = uRes.data;
             }
 
+            // جلب مراكز الشحن للإدارة العامة لمطابقة rechargeCenterId الصحيح لكل محصل
+            let rechargeCenters = [];
+            if (pubId) {
+                const rcRes = await unifiedClient.apiMeedcoRequest(`/RechargeCenter/GetByPublicAdminId/${pubId}`, 'GET', null, false, 3500).catch(() => null);
+                if (Array.isArray(rcRes?.data)) rechargeCenters = rcRes.data;
+            }
+
+            const resolveRechargeCenterId = (subAdminLabel) => {
+                if (subAdminLabel && rechargeCenters.length > 0) {
+                    const cleanSub = String(subAdminLabel).replace(/هندسة|مركز شحن|إدارة|\d+|-->/g, '').trim();
+                    const hit = rechargeCenters.find(rc => {
+                        const rcName = String(rc?.name || '').replace(/هندسة|مركز شحن|إدارة|\d+|-->/g, '').trim();
+                        return rcName && cleanSub && (isArabicMatch(rcName, cleanSub) || rcName.includes(cleanSub) || cleanSub.includes(rcName));
+                    });
+                    if (hit?.id) return String(hit.id);
+                }
+                return defaultRechargeCenterId || (rechargeCenters[0]?.id ? String(rechargeCenters[0].id) : null);
+            };
+
             const resolveMeedcoUserId = (targetName) => {
                 const cleanTarget = String(targetName || '').replace(/\s+/g, ' ').trim();
                 if (!cleanTarget || !Array.isArray(usersLookup)) return null;
@@ -1026,6 +1083,7 @@ async function fetchMeedcoLiveSettlementsForRange(fromDateStr, toDateStr, userLi
                 return null;
             };
 
+            const prevYmd = shiftYmd(fromDateStr, -1);
             const batchSize = 5;
             for (let i = 0; i < candidates.length; i += batchSize) {
                 const slice = candidates.slice(i, i + batchSize);
@@ -1033,13 +1091,15 @@ async function fetchMeedcoLiveSettlementsForRange(fromDateStr, toDateStr, userLi
                     try {
                         const uid = resolveMeedcoUserId(u.userName);
                         if (!uid) return;
+                        out.meedcoUserIdByName.set(u.userName, uid);
+                        const rcId = resolveRechargeCenterId(u.subAdmin || u.branch);
                         const lpRes = await unifiedClient.apiMeedcoRequest(
                             '/SupplyStorage/GetLastPaiedAmount',
                             'POST',
                             {
                                 dateLastPaid: fromDateStr,
                                 userId: uid,
-                                rechargeCenterId: subId || null,
+                                rechargeCenterId: rcId,
                                 publicAdministrationId: pubId || null
                             },
                             false,
@@ -1048,7 +1108,28 @@ async function fetchMeedcoLiveSettlementsForRange(fromDateStr, toDateStr, userLi
                         const st = Number(lpRes?.status || 0);
                         if (st >= 200 && st < 300 && lpRes?.data !== undefined && lpRes?.data !== null && !isNaN(Number(lpRes.data))) {
                             out.verifiedAny = true;
-                            out.lastPaidRemainingByUser.set(u.userName, Math.max(0, roundToTwo(Number(lpRes.data))));
+                            const remD = Math.max(0, roundToTwo(Number(lpRes.data)));
+                            let remPrev = null;
+                            // إذا كان المتبقي التراكمي >= مبيعات اليوم، نفحص رصيد اليوم السابق لعزل متأخرات ما قبل اليوم بدقة
+                            if (remD >= Number(u?.meedco?.amount || 0)) {
+                                const prevRes = await unifiedClient.apiMeedcoRequest(
+                                    '/SupplyStorage/GetLastPaiedAmount',
+                                    'POST',
+                                    {
+                                        dateLastPaid: prevYmd,
+                                        userId: uid,
+                                        rechargeCenterId: rcId,
+                                        publicAdministrationId: pubId || null
+                                    },
+                                    false,
+                                    3500
+                                ).catch(() => null);
+                                const pst = Number(prevRes?.status || 0);
+                                if (pst >= 200 && pst < 300 && prevRes?.data !== undefined && prevRes?.data !== null && !isNaN(Number(prevRes.data))) {
+                                    remPrev = Math.max(0, roundToTwo(Number(prevRes.data)));
+                                }
+                            }
+                            out.lastPaidRemainingByUser.set(u.userName, { remD, remPrev });
                         }
                     } catch (_) {}
                 }));
@@ -1233,18 +1314,33 @@ async function getComprehensiveDailyReport(fromDateStr, toDateStr, branchFilter)
     const preSettlementUsers = Array.from(usersMap.values());
     const liveSettlementData = await fetchMeedcoLiveSettlementsForRange(fromDateStr, toDateStr, preSettlementUsers);
     for (const [colName, pgBucket] of liveSettlementData.getPagedByUser.entries()) {
-        const entry = getOrCreateUser(colName);
+        let entry = getOrCreateUser(colName);
+        if (!entry && pgBucket.userIds?.size) {
+            for (const [uName, uid] of liveSettlementData.meedcoUserIdByName.entries()) {
+                if (pgBucket.userIds.has(uid)) { entry = getOrCreateUser(uName); break; }
+            }
+        }
         if (entry) {
             entry.meedcoCashSupplied = Math.max(entry.meedcoCashSupplied || 0, pgBucket.amount);
             entry.meedcoSettlementVerified = true;
             if (entry.portfoliosCount === 0 && pgBucket.count > 0) entry.portfoliosCount = pgBucket.count;
         }
     }
-    for (const [colName, remAmt] of liveSettlementData.lastPaidRemainingByUser.entries()) {
+    for (const [colName, info] of liveSettlementData.lastPaidRemainingByUser.entries()) {
         const entry = getOrCreateUser(colName);
         if (entry) {
-            const impliedSupplied = roundToTwo(Math.max(0, (Number(entry.meedco?.amount || 0)) - remAmt));
-            entry.meedcoRemainingToSupply = remAmt;
+            const mAmt = Number(entry.meedco?.amount || 0);
+            const remD = Number(info?.remD ?? info ?? 0);
+            const remPrev = info?.remPrev ?? null;
+            let impliedSupplied = 0;
+            if (remD <= 0.01) {
+                impliedSupplied = mAmt;
+            } else if (remD < mAmt) {
+                impliedSupplied = roundToTwo(mAmt - remD);
+            } else if (remPrev !== null && !isNaN(remPrev)) {
+                impliedSupplied = roundToTwo(Math.max(0, (remPrev + mAmt) - remD));
+            }
+            entry.meedcoRemainingToSupply = remD;
             entry.meedcoSettlementVerified = true;
             entry.meedcoCashSupplied = Math.max(entry.meedcoCashSupplied || 0, impliedSupplied);
             if (entry.portfoliosCount === 0 && impliedSupplied > 0) entry.portfoliosCount = 1;
@@ -1330,7 +1426,9 @@ async function getComprehensiveDailyReport(fromDateStr, toDateStr, branchFilter)
             grandSystemsAmount: Math.round(grandSystemsAmount * 100) / 100,
             grandTotalRecharges: grandTotalRecharges,
             grandCashSupplied: Math.round(grandCashSupplied * 100) / 100,
-            grandDifference: Math.round(grandDifference * 100) / 100
+            grandDifference: Math.round(grandDifference * 100) / 100,
+            meedcoSettlementVerified: Boolean(liveSettlementData.verifiedAny),
+            meedcoUserPaidSupply: liveSettlementData.userPaidSupplyFlag
         },
         users: userList
     };
