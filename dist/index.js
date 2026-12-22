@@ -634,10 +634,10 @@ let state = {
             'delete_meters': { name: 'حذف سجلات العدادات', roles: ['admin'] },
             'view_meters': { name: 'عرض قوائم العدادات', roles: ['admin', 'supervisor', 'reports', 'معاينات', 'user'] },
             'view_repaired_meters': { name: 'عرض قسم الإصلاحات', roles: ['admin', 'supervisor', 'user'] },
-            'view_sent_faults': { name: 'عرض صفحة مرسل أعطال (استقبال المجالس)', roles: ['admin', 'supervisor', 'user'] },
-            'view_sent_replacement': { name: 'عرض صفحة مرسل إحلال (استقبال المجالس)', roles: ['admin', 'supervisor', 'user'] },
-            'view_sent_scrapped': { name: 'عرض صفحة مرسل استغناء (استقبال المجالس)', roles: ['admin', 'supervisor', 'user'] },
-            'view_sent_demolition': { name: 'عرض صفحة مرسل هدم (استقبال المجالس)', roles: ['admin', 'supervisor', 'user'] },
+            'view_sent_faults': { name: 'وحدة الرفع: صفحة مرسل أعطال (استلام من المجالس)', roles: ['admin', 'supervisor'] },
+            'view_sent_replacement': { name: 'وحدة الرفع: صفحة مرسل إحلال (استلام من المجالس)', roles: ['admin', 'supervisor'] },
+            'view_sent_scrapped': { name: 'وحدة الرفع: صفحة مرسل استغناء (استلام من المجالس)', roles: ['admin', 'supervisor'] },
+            'view_sent_demolition': { name: 'وحدة الرفع: صفحة مرسل هدم (استلام من المجالس)', roles: ['admin', 'supervisor'] },
             'view_subscribers_section': { name: 'عرض قسم المشتركين', roles: ['admin', 'supervisor', 'user'] },
             'view_customer_management': { name: 'عرض إدارة المشتركين والعمليات الموحدة', roles: ['admin', 'supervisor', 'user'] },
             'view_subscriber_statement': { name: 'عرض الاستعلام عن مشترك', roles: ['admin', 'supervisor', 'user'] },
@@ -778,7 +778,7 @@ let state = {
             'view_user_manual_config': { name: 'دليل المساعدة ومحتويات المستخدم', roles: ['admin'] },
             'manage_visual_content': { name: 'إدارة المحتوى المرئي والشروحات', roles: ['admin', 'supervisor'] },
         },
-        dashboardPermissions: Object.assign(Object.assign({ 'show_all_subscribers_card': { name: 'عرض بطاقة جميع المشتركين', roles: ['admin', 'supervisor', 'user'] }, 'show_new_meters_card': { name: 'عرض بطاقة العدادات الجديدة', roles: ['admin', 'supervisor', 'user'] }, 'show_lifted_meters_card': { name: 'عرض بطاقة العدادات المرفوعة', roles: ['admin', 'supervisor', 'user'] }, 'show_replacement_card': { name: 'عرض بطاقة الإحلال والتجديد', roles: ['admin', 'supervisor', 'user'] }, 'show_scrapped_meters_card': { name: 'عرض بطاقة عدادات الهدم', roles: ['admin', 'supervisor', 'user'] }, 'show_lost_memos_card': { name: 'عرض بطاقة مذكرات الفقد', roles: ['admin', 'supervisor'] }, 'show_repairs_card': { name: 'عرض بطاقة الإصلاحات', roles: ['admin', 'supervisor', 'user'] }, 'show_judicial_control_card': { name: 'عرض بطاقة الضبطية القضائية', roles: ['admin', 'supervisor'] }, 'show_mukayasat_card': { name: 'عرض بطاقة المعاينات الفنية', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_transformers_card': { name: 'عرض بطاقة إدارة المحولات', roles: ['admin', 'supervisor', 'user'] }, 'show_judicial_collection_card': { name: 'عرض بطاقة تحصيل الضبطية', roles: ['admin', 'supervisor', 'user'] }, 'show_zinat_collection_card': { name: 'عرض بطاقة تحصيل زينات', roles: ['admin', 'supervisor', 'user'] }, 'show_treasury_card': { name: 'عرض بطاقة الخزينة العامة والتوريدات', roles: ['admin', 'supervisor'] }, 'show_zinat_registration_card': { name: 'عرض بطاقة إضافة زينات', roles: ['admin', 'supervisor', 'user'] }, 'show_accounting_card': { name: 'عرض بطاقة نظام المحاسبة', roles: ['admin', 'supervisor'] }, 'show_users_card': { name: 'عرض بطاقة المستخدمين', roles: ['admin', 'supervisor'] }, 'show_charging_card_shortcut': { name: 'عرض بطاقة شحن كارت طاقة', roles: ['admin', 'supervisor', 'user'] }, 'show_account_statement_card': { name: 'عرض بطاقة كشف حساب مشترك', roles: ['admin', 'supervisor', 'user'] }, 'show_charges_complaints_hub_card': { name: 'عرض بطاقة تصحيح الشحنات والتسلسل والشكاوى', roles: ['admin', 'supervisor'] }, 'show_cancel_charge_with_card': { name: 'عرض بطاقة إلغاء شحنة بكارت', roles: ['admin', 'supervisor'] }, 'show_cancel_charge_without_card': { name: 'عرض بطاقة إلغاء شحنة بدون كارت', roles: ['admin', 'supervisor'] }, 'show_lost_charges_card': { name: 'عرض بطاقة الشحنات المفقودة (خدمة العملاء)', roles: ['admin', 'supervisor'] }, 'show_citizen_complaints_card': { name: 'عرض بطاقة تقرير شكاوى المواطنين', roles: ['admin', 'supervisor', 'reports'] }, 'show_supply_portfolio_card': { name: 'عرض بطاقات حافظات التوريد والتقرير المالي', roles: ['admin', 'supervisor'] }, 'show_unified_reports_card': { name: 'عرض بطاقة تقارير الموحد المركزية', roles: ['admin', 'supervisor', 'reports'] } }, buildUrCategoryCardPermDefaults()), { 'show_panel_subscribers': { name: 'إظهار لوحة «قسم المشتركين» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_meters': { name: 'إظهار لوحة «إدارة العدادات والإصلاحات» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_cards': { name: 'إظهار لوحة «كروت التحكم الذكية» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_treasury': { name: 'إظهار لوحة «الخزينة العامة والرقابة» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_supply_portfolios': { name: 'إظهار لوحة «حافظات التوريد» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_collection': { name: 'إظهار لوحة «التحصيل وزينات» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_judicial': { name: 'إظهار لوحة «الضبطية القضائية» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_mukayasat': { name: 'إظهار لوحة «المقايسات والمعاينات الفنية» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_panel_accounting': { name: 'إظهار لوحة «نظام المحاسبة» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_debts': { name: 'إظهار لوحة «الاستثناءات والرسوم والديون» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_transformers': { name: 'إظهار لوحة «المحولات والشبكات» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_memos': { name: 'إظهار لوحة «المذكرات» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_admin': { name: 'إظهار لوحة «الإدارة والنظام» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'reports'] }, 'show_customer_management_card': { name: 'عرض بطاقة إدارة المشتركين', roles: ['admin', 'supervisor', 'user'] }, 'show_subscriber_statement_card': { name: 'عرض بطاقة استعلام عن مشترك', roles: ['admin', 'supervisor', 'user'] }, 'show_meter_movements_card': { name: 'عرض بطاقة حركات عداد', roles: ['admin', 'supervisor', 'user'] }, 'show_clear_card_shortcut': { name: 'عرض بطاقة مسح كارت', roles: ['admin', 'supervisor'] }, 'show_replace_card_with_charge_card': { name: 'عرض بطاقة كارت بديل بشحن', roles: ['admin', 'supervisor'] }, 'show_replace_card_no_charge_card': { name: 'عرض بطاقة بديل بدون شحن', roles: ['admin', 'supervisor'] }, 'show_substituted_meters_card': { name: 'عرض بطاقة استبدال عداد', roles: ['admin', 'supervisor', 'user'] }, 'show_scrapped_only_card': { name: 'عرض بطاقة استغناء', roles: ['admin', 'supervisor', 'user'] }, 'show_meter_management_card': { name: 'عرض بطاقة إدارة العدادات', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'show_meter_registration_card': { name: 'عرض بطاقة تسجيل عداد جديد', roles: ['admin', 'supervisor'] }, 'show_sent_faults_card': { name: 'عرض بطاقة مرسل أعطال (إدارة العدادات)', roles: ['admin', 'supervisor', 'user'] }, 'show_sent_replacement_card': { name: 'عرض بطاقة مرسل إحلال (إدارة العدادات)', roles: ['admin', 'supervisor', 'user'] }, 'show_sent_scrapped_card': { name: 'عرض بطاقة مرسل استغناء (إدارة العدادات)', roles: ['admin', 'supervisor', 'user'] }, 'show_sent_demolition_card': { name: 'عرض بطاقة مرسل هدم (إدارة العدادات)', roles: ['admin', 'supervisor', 'user'] }, 'show_read_control_card': { name: 'عرض بطاقة قراءة كارت التحكم', roles: ['admin', 'supervisor'] }, 'show_control_card_details_card': { name: 'عرض بطاقة تفاصيل قراءة كارت التحكم', roles: ['admin', 'supervisor'] }, 'show_issue_control_card': { name: 'عرض بطاقة إصدار كروت التحكم', roles: ['admin', 'supervisor'] }, 'show_advanced_control_card': { name: 'عرض بطاقة كارت تحكم متقدم', roles: ['admin', 'supervisor'] }, 'show_tech_collect_card': { name: 'عرض بطاقة قراءة كارت تجميع فني', roles: ['admin', 'supervisor'] }, 'show_tech_collect_card_details_card': { name: 'عرض بطاقة تفاصيل كارت التجميع الفني', roles: ['admin', 'supervisor'] }, 'show_treasury_settlements_card': { name: 'عرض بطاقة تصفيات وعهد المستخدمين', roles: ['admin', 'supervisor'] }, 'show_treasury_transactions_card': { name: 'عرض بطاقة سجل التوريدات والمعاملات', roles: ['admin', 'supervisor'] }, 'show_supply_report_card': { name: 'عرض بطاقة التقرير المالي والتفصيلي للبرامج', roles: ['admin', 'supervisor'] }, 'show_supply_new_card': { name: 'عرض بطاقة تسجيل حافظة توريد جديدة', roles: ['admin', 'supervisor'] }, 'show_supply_archive_card': { name: 'عرض بطاقة سجل وأرشيف الحافظات', roles: ['admin', 'supervisor'] }, 'show_judicial_reg_card': { name: 'عرض بطاقة إضافة محضر ضبطية', roles: ['admin'] }, 'show_mukayasat_list_card': { name: 'عرض بطاقة المقايسات المحفوظة', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_pending_requests_card': { name: 'عرض بطاقة الطلبات قيد الانتظار', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_accounting_reg_card': { name: 'عرض بطاقة تسجيل معاملة محاسبية', roles: ['admin', 'supervisor'] }, 'show_accounting_records_card': { name: 'عرض بطاقة السجلات المحفوظة لنظام المحاسبة', roles: ['admin', 'supervisor'] }, 'show_accounting_query_card': { name: 'عرض بطاقة استعلام سجلات المحاسبة', roles: ['admin', 'supervisor', 'user'] }, 'show_accounting_subs_card': { name: 'عرض بطاقة الاشتراكات المحفوظة بالمحاسبة', roles: ['admin', 'supervisor'] }, 'show_debts_management_card': { name: 'عرض بطاقة حسابات الديون', roles: ['admin', 'supervisor'] }, 'show_debt_types_card': { name: 'عرض بطاقة أنواع الديون', roles: ['admin', 'supervisor'] }, 'show_fees_stamps_card': { name: 'عرض بطاقة الرسوم والدمغات', roles: ['admin', 'supervisor'] }, 'show_cleaning_exceptions_card': { name: 'عرض بطاقة استثناءات النظافة', roles: ['admin', 'supervisor'] }, 'show_peak_debt_card': { name: 'عرض بطاقة دين فرق الذروة', roles: ['admin', 'supervisor'] }, 'show_transformer_reg_card': { name: 'عرض بطاقة إضافة محول جديد', roles: ['admin', 'supervisor'] }, 'show_transformer_query_card': { name: 'عرض بطاقة استعلام عن محول', roles: ['admin', 'supervisor', 'user'] }, 'show_transformer_loads_card': { name: 'عرض بطاقة أحمال وسجلات المحولات', roles: ['admin', 'supervisor'] }, 'show_lost_memos_write_card': { name: 'عرض بطاقة كتابة مذكرة فاقد', roles: ['admin', 'supervisor'] }, 'show_org_hierarchy_card': { name: 'عرض بطاقة الهيكل الإداري', roles: ['admin'] }, 'show_permissions_card': { name: 'عرض بطاقة إدارة الصلاحيات', roles: ['admin'] }, 'show_activity_log_card': { name: 'عرض بطاقة سجل العمليات', roles: ['admin', 'supervisor'] }, 'show_technicians_card': { name: 'عرض بطاقة إدارة الفنيين', roles: ['admin', 'supervisor'] }, 'show_general_reports_card': { name: 'عرض بطاقة التقارير العامة', roles: ['admin', 'supervisor', 'reports'] } }),
+        dashboardPermissions: Object.assign(Object.assign({ 'show_all_subscribers_card': { name: 'عرض بطاقة جميع المشتركين', roles: ['admin', 'supervisor', 'user'] }, 'show_new_meters_card': { name: 'عرض بطاقة العدادات الجديدة', roles: ['admin', 'supervisor', 'user'] }, 'show_lifted_meters_card': { name: 'عرض بطاقة العدادات المرفوعة', roles: ['admin', 'supervisor', 'user'] }, 'show_replacement_card': { name: 'عرض بطاقة الإحلال والتجديد', roles: ['admin', 'supervisor', 'user'] }, 'show_scrapped_meters_card': { name: 'عرض بطاقة عدادات الهدم', roles: ['admin', 'supervisor', 'user'] }, 'show_lost_memos_card': { name: 'عرض بطاقة مذكرات الفقد', roles: ['admin', 'supervisor'] }, 'show_repairs_card': { name: 'عرض بطاقة الإصلاحات', roles: ['admin', 'supervisor', 'user'] }, 'show_judicial_control_card': { name: 'عرض بطاقة الضبطية القضائية', roles: ['admin', 'supervisor'] }, 'show_mukayasat_card': { name: 'عرض بطاقة المعاينات الفنية', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_transformers_card': { name: 'عرض بطاقة إدارة المحولات', roles: ['admin', 'supervisor', 'user'] }, 'show_judicial_collection_card': { name: 'عرض بطاقة تحصيل الضبطية', roles: ['admin', 'supervisor', 'user'] }, 'show_zinat_collection_card': { name: 'عرض بطاقة تحصيل زينات', roles: ['admin', 'supervisor', 'user'] }, 'show_treasury_card': { name: 'عرض بطاقة الخزينة العامة والتوريدات', roles: ['admin', 'supervisor'] }, 'show_zinat_registration_card': { name: 'عرض بطاقة إضافة زينات', roles: ['admin', 'supervisor', 'user'] }, 'show_accounting_card': { name: 'عرض بطاقة نظام المحاسبة', roles: ['admin', 'supervisor'] }, 'show_users_card': { name: 'عرض بطاقة المستخدمين', roles: ['admin', 'supervisor'] }, 'show_charging_card_shortcut': { name: 'عرض بطاقة شحن كارت طاقة', roles: ['admin', 'supervisor', 'user'] }, 'show_account_statement_card': { name: 'عرض بطاقة كشف حساب مشترك', roles: ['admin', 'supervisor', 'user'] }, 'show_charges_complaints_hub_card': { name: 'عرض بطاقة تصحيح الشحنات والتسلسل والشكاوى', roles: ['admin', 'supervisor'] }, 'show_cancel_charge_with_card': { name: 'عرض بطاقة إلغاء شحنة بكارت', roles: ['admin', 'supervisor'] }, 'show_cancel_charge_without_card': { name: 'عرض بطاقة إلغاء شحنة بدون كارت', roles: ['admin', 'supervisor'] }, 'show_lost_charges_card': { name: 'عرض بطاقة الشحنات المفقودة (خدمة العملاء)', roles: ['admin', 'supervisor'] }, 'show_citizen_complaints_card': { name: 'عرض بطاقة تقرير شكاوى المواطنين', roles: ['admin', 'supervisor', 'reports'] }, 'show_supply_portfolio_card': { name: 'عرض بطاقات حافظات التوريد والتقرير المالي', roles: ['admin', 'supervisor'] }, 'show_unified_reports_card': { name: 'عرض بطاقة تقارير الموحد المركزية', roles: ['admin', 'supervisor', 'reports'] } }, buildUrCategoryCardPermDefaults()), { 'show_panel_subscribers': { name: 'إظهار لوحة «قسم المشتركين» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_meters': { name: 'إظهار لوحة «إدارة العدادات والإصلاحات» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_cards': { name: 'إظهار لوحة «كروت التحكم الذكية» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_treasury': { name: 'إظهار لوحة «الخزينة العامة والرقابة» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_supply_portfolios': { name: 'إظهار لوحة «حافظات التوريد» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_collection': { name: 'إظهار لوحة «التحصيل وزينات» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_judicial': { name: 'إظهار لوحة «الضبطية القضائية» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_mukayasat': { name: 'إظهار لوحة «المقايسات والمعاينات الفنية» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_panel_accounting': { name: 'إظهار لوحة «نظام المحاسبة» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_debts': { name: 'إظهار لوحة «الاستثناءات والرسوم والديون» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_transformers': { name: 'إظهار لوحة «المحولات والشبكات» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'user'] }, 'show_panel_memos': { name: 'إظهار لوحة «المذكرات» كاملة بالرئيسية', roles: ['admin', 'supervisor'] }, 'show_panel_admin': { name: 'إظهار لوحة «الإدارة والنظام» كاملة بالرئيسية', roles: ['admin', 'supervisor', 'reports'] }, 'show_customer_management_card': { name: 'عرض بطاقة إدارة المشتركين', roles: ['admin', 'supervisor', 'user'] }, 'show_subscriber_statement_card': { name: 'عرض بطاقة استعلام عن مشترك', roles: ['admin', 'supervisor', 'user'] }, 'show_meter_movements_card': { name: 'عرض بطاقة حركات عداد', roles: ['admin', 'supervisor', 'user'] }, 'show_clear_card_shortcut': { name: 'عرض بطاقة مسح كارت', roles: ['admin', 'supervisor'] }, 'show_replace_card_with_charge_card': { name: 'عرض بطاقة كارت بديل بشحن', roles: ['admin', 'supervisor'] }, 'show_replace_card_no_charge_card': { name: 'عرض بطاقة بديل بدون شحن', roles: ['admin', 'supervisor'] }, 'show_substituted_meters_card': { name: 'عرض بطاقة استبدال عداد', roles: ['admin', 'supervisor', 'user'] }, 'show_scrapped_only_card': { name: 'عرض بطاقة استغناء', roles: ['admin', 'supervisor', 'user'] }, 'show_meter_management_card': { name: 'عرض بطاقة إدارة العدادات', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'show_meter_registration_card': { name: 'عرض بطاقة تسجيل عداد جديد', roles: ['admin', 'supervisor'] }, 'show_sent_faults_card': { name: 'وحدة الرفع: بطاقة مرسل أعطال', roles: ['admin', 'supervisor'] }, 'show_sent_replacement_card': { name: 'وحدة الرفع: بطاقة مرسل إحلال', roles: ['admin', 'supervisor'] }, 'show_sent_scrapped_card': { name: 'وحدة الرفع: بطاقة مرسل استغناء', roles: ['admin', 'supervisor'] }, 'show_sent_demolition_card': { name: 'وحدة الرفع: بطاقة مرسل هدم', roles: ['admin', 'supervisor'] }, 'show_read_control_card': { name: 'عرض بطاقة قراءة كارت التحكم', roles: ['admin', 'supervisor'] }, 'show_control_card_details_card': { name: 'عرض بطاقة تفاصيل قراءة كارت التحكم', roles: ['admin', 'supervisor'] }, 'show_issue_control_card': { name: 'عرض بطاقة إصدار كروت التحكم', roles: ['admin', 'supervisor'] }, 'show_advanced_control_card': { name: 'عرض بطاقة كارت تحكم متقدم', roles: ['admin', 'supervisor'] }, 'show_tech_collect_card': { name: 'عرض بطاقة قراءة كارت تجميع فني', roles: ['admin', 'supervisor'] }, 'show_tech_collect_card_details_card': { name: 'عرض بطاقة تفاصيل كارت التجميع الفني', roles: ['admin', 'supervisor'] }, 'show_treasury_settlements_card': { name: 'عرض بطاقة تصفيات وعهد المستخدمين', roles: ['admin', 'supervisor'] }, 'show_treasury_transactions_card': { name: 'عرض بطاقة سجل التوريدات والمعاملات', roles: ['admin', 'supervisor'] }, 'show_supply_report_card': { name: 'عرض بطاقة التقرير المالي والتفصيلي للبرامج', roles: ['admin', 'supervisor'] }, 'show_supply_new_card': { name: 'عرض بطاقة تسجيل حافظة توريد جديدة', roles: ['admin', 'supervisor'] }, 'show_supply_archive_card': { name: 'عرض بطاقة سجل وأرشيف الحافظات', roles: ['admin', 'supervisor'] }, 'show_judicial_reg_card': { name: 'عرض بطاقة إضافة محضر ضبطية', roles: ['admin'] }, 'show_mukayasat_list_card': { name: 'عرض بطاقة المقايسات المحفوظة', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_pending_requests_card': { name: 'عرض بطاقة الطلبات قيد الانتظار', roles: ['admin', 'supervisor', 'معاينات'] }, 'show_accounting_reg_card': { name: 'عرض بطاقة تسجيل معاملة محاسبية', roles: ['admin', 'supervisor'] }, 'show_accounting_records_card': { name: 'عرض بطاقة السجلات المحفوظة لنظام المحاسبة', roles: ['admin', 'supervisor'] }, 'show_accounting_query_card': { name: 'عرض بطاقة استعلام سجلات المحاسبة', roles: ['admin', 'supervisor', 'user'] }, 'show_accounting_subs_card': { name: 'عرض بطاقة الاشتراكات المحفوظة بالمحاسبة', roles: ['admin', 'supervisor'] }, 'show_debts_management_card': { name: 'عرض بطاقة حسابات الديون', roles: ['admin', 'supervisor'] }, 'show_debt_types_card': { name: 'عرض بطاقة أنواع الديون', roles: ['admin', 'supervisor'] }, 'show_fees_stamps_card': { name: 'عرض بطاقة الرسوم والدمغات', roles: ['admin', 'supervisor'] }, 'show_cleaning_exceptions_card': { name: 'عرض بطاقة استثناءات النظافة', roles: ['admin', 'supervisor'] }, 'show_peak_debt_card': { name: 'عرض بطاقة دين فرق الذروة', roles: ['admin', 'supervisor'] }, 'show_transformer_reg_card': { name: 'عرض بطاقة إضافة محول جديد', roles: ['admin', 'supervisor'] }, 'show_transformer_query_card': { name: 'عرض بطاقة استعلام عن محول', roles: ['admin', 'supervisor', 'user'] }, 'show_transformer_loads_card': { name: 'عرض بطاقة أحمال وسجلات المحولات', roles: ['admin', 'supervisor'] }, 'show_lost_memos_write_card': { name: 'عرض بطاقة كتابة مذكرة فاقد', roles: ['admin', 'supervisor'] }, 'show_org_hierarchy_card': { name: 'عرض بطاقة الهيكل الإداري', roles: ['admin'] }, 'show_permissions_card': { name: 'عرض بطاقة إدارة الصلاحيات', roles: ['admin'] }, 'show_activity_log_card': { name: 'عرض بطاقة سجل العمليات', roles: ['admin', 'supervisor'] }, 'show_technicians_card': { name: 'عرض بطاقة إدارة الفنيين', roles: ['admin', 'supervisor'] }, 'show_general_reports_card': { name: 'عرض بطاقة التقارير العامة', roles: ['admin', 'supervisor', 'reports'] } }),
         buttonPermissions: {
             'view_button': { name: 'زر العرض', roles: ['admin', 'supervisor', 'reports', 'معاينات', 'user'] },
             'add_button': { name: 'زر الإضافة', roles: ['admin', 'supervisor'] },
@@ -41631,10 +41631,10 @@ const handleRepairFormSubmit = (event) => {
     renderRepairedMetersSection();
 };
 const SENT_METERS_PAGE_CONFIG = {
-    'sent-faults': { status: 'مرفوع أعطال', title: 'مرسل أعطال', subtitle: 'استقبال العدادات المرفوعة أعطال من المجالس القروية وتأكيد استلامها', icon: '⚠️', accent: '#d97706' },
-    'sent-replacement': { status: 'مرفوع إحلال', title: 'مرسل إحلال', subtitle: 'استقبال عدادات الإحلال والتجديد من المجالس القروية وتأكيد استلامها', icon: '🔄', accent: '#2563eb' },
-    'sent-scrapped': { status: 'استغناء', title: 'مرسل استغناء', subtitle: 'استقبال عدادات الاستغناء من المجالس القروية وتأكيد استلامها', icon: '📦', accent: '#475569' },
-    'sent-demolition': { status: 'هدم', title: 'مرسل هدم', subtitle: 'استقبال عدادات الهدم من المجالس القروية وتأكيد استلامها', icon: '🏚️', accent: '#dc2626' }
+    'sent-faults': { status: 'مرفوع أعطال', title: 'مرسل أعطال (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الأعطال المرسلة من المجالس القروية', icon: '⚠️', accent: '#d97706' },
+    'sent-replacement': { status: 'مرفوع إحلال', title: 'مرسل إحلال (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الإحلال المرسلة من المجالس القروية', icon: '🔄', accent: '#2563eb' },
+    'sent-scrapped': { status: 'استغناء', title: 'مرسل استغناء (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الاستغناء المرسلة من المجالس القروية', icon: '📦', accent: '#475569' },
+    'sent-demolition': { status: 'هدم', title: 'مرسل هدم (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الهدم المرسلة من المجالس القروية', icon: '🏚️', accent: '#dc2626' }
 };
 const sentMetersFilterState = {
     'sent-faults': { flowStatus: 'pending_receive', council: '', dateFrom: '', dateTo: '', search: '' },
@@ -42077,20 +42077,19 @@ const renderSentMetersPage = (sectionId) => {
     if (!cfg || !container)
         return;
     const fs = sentMetersFilterState[sectionId];
-    const scopedStatusMeters = (state.meters || []).filter(m => matchesMeterScope(m) && String(m.sentSourceStatus || m.subscriberType || '').trim() === cfg.status);
-    const readyCount = scopedStatusMeters.filter(m => !m.sentToMetersAdmin).length;
-    const pendingReceiveCount = scopedStatusMeters.filter(m => !!m.sentToMetersAdmin && !m.receivedByMetersAdmin).length;
-    const receivedCount = scopedStatusMeters.filter(m => !!m.sentToMetersAdmin && !!m.receivedByMetersAdmin && !m.sentBackToCouncil).length;
+    if (fs.flowStatus === 'ready_to_send')
+        fs.flowStatus = 'pending_receive';
+    const scopedStatusMeters = (state.meters || []).filter(m => matchesMeterScope(m) && !!m.sentToMetersAdmin && String(m.sentSourceStatus || m.subscriberType || '').trim() === cfg.status);
+    const pendingReceiveCount = scopedStatusMeters.filter(m => !m.receivedByMetersAdmin).length;
+    const receivedCount = scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !m.sentBackToCouncil).length;
     const sentBackCount = scopedStatusMeters.filter(m => !!m.sentBackToCouncil).length;
     const allowedCouncils = getScopedMeterCouncilsForBranch('all');
     const extraCouncils = Array.from(new Set(scopedStatusMeters.map(m => resolveMeterCouncil(m)).filter(Boolean)));
     const councilOptions = Array.from(new Set([...allowedCouncils, ...extraCouncils])).sort();
     const filtered = scopedStatusMeters.filter(m => {
-        if (fs.flowStatus === 'pending_receive' && !(m.sentToMetersAdmin && !m.receivedByMetersAdmin))
+        if (fs.flowStatus === 'pending_receive' && m.receivedByMetersAdmin)
             return false;
-        if (fs.flowStatus === 'ready_to_send' && !!m.sentToMetersAdmin)
-            return false;
-        if (fs.flowStatus === 'received' && !(m.sentToMetersAdmin && m.receivedByMetersAdmin && !m.sentBackToCouncil))
+        if (fs.flowStatus === 'received' && !(m.receivedByMetersAdmin && !m.sentBackToCouncil))
             return false;
         if (fs.flowStatus === 'sent_back_to_council' && !m.sentBackToCouncil)
             return false;
@@ -42115,10 +42114,9 @@ const renderSentMetersPage = (sectionId) => {
         }
         return true;
     });
-    const canDispatch = hasButtonPermission('dispatch_council_meters');
     const canConfirm = hasButtonPermission('confirm_receive_council_meters');
     const canProcessReturn = hasButtonPermission('process_and_return_sent_meters');
-    const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || canDispatch;
+    const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
     const canCancel = hasButtonPermission('cancel_dispatch_receive_meters');
     container.innerHTML = `
             <div class="table-container">
@@ -42129,22 +42127,18 @@ const renderSentMetersPage = (sectionId) => {
                             <p style="margin:4px 0 0; font-size:0.86rem; color:#64748b;">${cfg.subtitle}</p>
                         </div>
                         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                            <button type="button" class="btn" id="sm-print-${sectionId}" style="background:#0369a1; color:#fff;">🖨️ طباعة كشف المرسل</button>
+                            <button type="button" class="btn" id="sm-print-${sectionId}" style="background:#0369a1; color:#fff;">🖨️ طباعة كشف الاستلام</button>
                             <button class="btn btn-back-page" title="رجوع"><span>رجوع</span></button>
                         </div>
                     </div>
 
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px; margin:12px 0;">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:10px; margin:12px 0;">
                         <button type="button" class="sm-kpi-tab" data-flow="pending_receive" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'pending_receive' ? '#d97706' : '#e2e8f0'}; background:${fs.flowStatus === 'pending_receive' ? '#fffbeb' : '#fff'}; transition:all 0.15s ease;">
-                            <div style="font-size:0.8rem; color:#92400e; font-weight:700;">⏳ بانتظار تأكيد الاستلام</div>
+                            <div style="font-size:0.8rem; color:#92400e; font-weight:700;">⏳ بانتظار تأكيد الاستلام (وارد المجالس)</div>
                             <div style="font-size:1.45rem; font-weight:800; color:#b45309; margin-top:4px;">${pendingReceiveCount}</div>
                         </button>
-                        <button type="button" class="sm-kpi-tab" data-flow="ready_to_send" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'ready_to_send' ? '#0284c7' : '#e2e8f0'}; background:${fs.flowStatus === 'ready_to_send' ? '#f0f9ff' : '#fff'}; transition:all 0.15s ease;">
-                            <div style="font-size:0.8rem; color:#0369a1; font-weight:700;">📤 جاهز للإرسال من المجلس</div>
-                            <div style="font-size:1.45rem; font-weight:800; color:#0284c7; margin-top:4px;">${readyCount}</div>
-                        </button>
                         <button type="button" class="sm-kpi-tab" data-flow="received" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'received' ? '#059669' : '#e2e8f0'}; background:${fs.flowStatus === 'received' ? '#ecfdf5' : '#fff'}; transition:all 0.15s ease;">
-                            <div style="font-size:0.8rem; color:#065f46; font-weight:700;">✅ مستلم بالإدارة (قيد الإجراء)</div>
+                            <div style="font-size:0.8rem; color:#065f46; font-weight:700;">✅ مستلم بوحدة الرفع (قيد الإجراء)</div>
                             <div style="font-size:1.45rem; font-weight:800; color:#059669; margin-top:4px;">${receivedCount}</div>
                         </button>
                         <button type="button" class="sm-kpi-tab" data-flow="sent_back_to_council" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'sent_back_to_council' ? '#7c3aed' : '#e2e8f0'}; background:${fs.flowStatus === 'sent_back_to_council' ? '#f5f3ff' : '#fff'}; transition:all 0.15s ease;">
@@ -42155,11 +42149,10 @@ const renderSentMetersPage = (sectionId) => {
 
                     <div class="multi-filter-container" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
                         <div class="input-group" style="flex:1; min-width:170px; margin-bottom:0;">
-                            <label>حالة الإرسال / الاستلام</label>
+                            <label>حالة الاستلام</label>
                             <select id="sm-flow-${sectionId}">
                                 <option value="pending_receive" ${fs.flowStatus === 'pending_receive' ? 'selected' : ''}>⏳ بانتظار تأكيد الاستلام</option>
-                                <option value="ready_to_send" ${fs.flowStatus === 'ready_to_send' ? 'selected' : ''}>📤 جاهز للإرسال من المجلس</option>
-                                <option value="received" ${fs.flowStatus === 'received' ? 'selected' : ''}>✅ مستلم بالإدارة (قيد الإجراء)</option>
+                                <option value="received" ${fs.flowStatus === 'received' ? 'selected' : ''}>✅ مستلم بوحدة الرفع (قيد الإجراء)</option>
                                 <option value="sent_back_to_council" ${fs.flowStatus === 'sent_back_to_council' ? 'selected' : ''}>🚚 مرسل للمجلس للاستلام</option>
                                 <option value="all" ${fs.flowStatus === 'all' ? 'selected' : ''}>الكل (${scopedStatusMeters.length})</option>
                             </select>
@@ -42189,7 +42182,6 @@ const renderSentMetersPage = (sectionId) => {
                         ${canConfirm ? `<button type="button" class="btn" id="sm-bulk-confirm-${sectionId}" style="background:#059669; color:#fff; font-weight:700;">✅ تأكيد استلام المحدد</button>` : ''}
                         ${canProcessReturn ? `<button type="button" class="btn" id="sm-bulk-repaired-return-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">🔧 تم الإصلاح / الاستبدال للمحدد وإرسال للمجلس</button>` : ''}
                         ${canCouncilConfirmReturn ? `<button type="button" class="btn" id="sm-bulk-council-confirm-${sectionId}" style="background:#7c3aed; color:#fff; font-weight:700;">🏁 تأكيد استلام المجلس للمحدد</button>` : ''}
-                        ${canDispatch ? `<button type="button" class="btn" id="sm-bulk-dispatch-${sectionId}" style="background:#0284c7; color:#fff; font-weight:700;">📤 إرسال المحدد للإدارة</button>` : ''}
                         ${canCancel ? `<button type="button" class="btn" id="sm-bulk-cancel-${sectionId}" style="background:#ef4444; color:#fff; font-weight:700;">↩️ إلغاء الإرسال / الاستلام</button>` : ''}
                         <span style="margin-right:auto; font-size:0.84rem; font-weight:700; color:#0369a1;">المعروض: ${filtered.length} سجل</span>
                     </div>
@@ -42245,14 +42237,13 @@ const renderSentMetersPage = (sectionId) => {
                                     <td>${recBadge}</td>
                                     <td>
                                         <div style="display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
-                                            ${(!m.sentToMetersAdmin && canDispatch) ? `<button type="button" class="btn btn-sm sm-row-dispatch" data-id="${m.id}" style="background:#0284c7; color:#fff; padding:4px 9px; font-size:0.78rem;">📤 إرسال</button>` : ''}
-                                            ${(m.sentToMetersAdmin && !m.receivedByMetersAdmin && canConfirm) ? `<button type="button" class="btn btn-sm sm-row-confirm" data-id="${m.id}" style="background:#059669; color:#fff; padding:4px 9px; font-size:0.78rem;">✅ تأكيد الاستلام</button>` : ''}
+                                            ${(!m.receivedByMetersAdmin && canConfirm) ? `<button type="button" class="btn btn-sm sm-row-confirm" data-id="${m.id}" style="background:#059669; color:#fff; padding:4px 9px; font-size:0.78rem;">✅ تأكيد الاستلام</button>` : ''}
                                             ${(m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn) ? `
                                                 <button type="button" class="btn btn-sm sm-row-repaired-return" data-id="${m.id}" style="background:#0f766e; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="تسجيل تم الإصلاح وإرساله للمجلس القروي للاستلام">🔧 تم الإصلاح وإرسال</button>
                                                 <button type="button" class="btn btn-sm sm-row-replaced-return" data-id="${m.id}" style="background:#4f46e5; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="تسجيل تم الاستبدال وإرساله للمجلس القروي للاستلام">🔄 استبدال وإرسال</button>
                                             ` : ''}
                                             ${(m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn) ? `<button type="button" class="btn btn-sm sm-row-council-confirm" data-id="${m.id}" style="background:#7c3aed; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700;">🏁 تأكيد استلام المجلس</button>` : ''}
-                                            ${(m.sentToMetersAdmin && canCancel) ? `<button type="button" class="btn btn-sm sm-row-cancel" data-id="${m.id}" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:4px 8px; font-size:0.76rem;">↩️ إلغاء</button>` : ''}
+                                            ${canCancel ? `<button type="button" class="btn btn-sm sm-row-cancel" data-id="${m.id}" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:4px 8px; font-size:0.76rem;">↩️ إلغاء</button>` : ''}
                                             ${hasButtonPermission('view_button') ? `<button type="button" class="action-btn view btn-view-details" data-id="${m.id}" title="عرض التفاصيل" style="padding:4px 7px;">👁️</button>` : ''}
                                         </div>
                                     </td>
@@ -42318,9 +42309,6 @@ const renderSentMetersPage = (sectionId) => {
     (_k = container.querySelector(`#sm-bulk-cancel-${sectionId}`)) === null || _k === void 0 ? void 0 : _k.addEventListener('click', () => {
         openSentMetersActionModal('cancel', getSelectedIds(), refreshThisPage);
     });
-    container.querySelectorAll('.sm-row-dispatch').forEach(btn => {
-        btn.addEventListener('click', () => openSentMetersActionModal('dispatch', [parseInt(btn.dataset.id, 10)], refreshThisPage));
-    });
     container.querySelectorAll('.sm-row-confirm').forEach(btn => {
         btn.addEventListener('click', () => openSentMetersActionModal('confirm_receive', [parseInt(btn.dataset.id, 10)], refreshThisPage));
     });
@@ -42337,8 +42325,143 @@ const renderSentMetersPage = (sectionId) => {
         btn.addEventListener('click', () => openSentMetersActionModal('cancel', [parseInt(btn.dataset.id, 10)], refreshThisPage));
     });
     (_l = container.querySelector(`#sm-print-${sectionId}`)) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
-        const desc = `المجلس: ${fs.council || 'الكل'} | الحالة: ${fs.flowStatus === 'pending_receive' ? 'بانتظار تأكيد الاستلام' : (fs.flowStatus === 'received' ? 'مستلم بالإدارة' : (fs.flowStatus === 'sent_back_to_council' ? 'مرسل للمجلس للاستلام' : (fs.flowStatus === 'ready_to_send' ? 'جاهز للإرسال' : 'الكل')))}`;
+        const desc = `المجلس: ${fs.council || 'الكل'} | الحالة: ${fs.flowStatus === 'pending_receive' ? 'بانتظار تأكيد الاستلام' : (fs.flowStatus === 'received' ? 'مستلم بوحدة الرفع' : (fs.flowStatus === 'sent_back_to_council' ? 'مرسل للمجلس للاستلام' : 'الكل'))}`;
         printSentMetersManifest(cfg, filtered, desc);
+    });
+};
+const openCouncilBulkDispatchPickerModal = (sectionId, statusName, onDone) => {
+    var _a, _b, _c, _d, _e, _f;
+    if (!hasButtonPermission('dispatch_council_meters')) {
+        showToast('ليس لديك صلاحية إرسال العدادات إلى وحدة الرفع.', 'error');
+        return;
+    }
+    const unsent = (state.meters || []).filter(m => matchesMeterScope(m) && String(m.subscriberType || '').trim() === statusName && !m.sentToMetersAdmin);
+    if (unsent.length === 0) {
+        showToast('لا توجد عدادات غير مرسلة حالياً في هذه القائمة.', 'info');
+        return;
+    }
+    (_a = document.getElementById('council-bulk-dispatch-picker-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    const modal = document.createElement('div');
+    modal.id = 'council-bulk-dispatch-picker-modal';
+    modal.className = 'jc-modern-backdrop';
+    modal.innerHTML = `
+            <div class="jc-modern-modal" style="max-width:720px;" role="dialog" aria-modal="true">
+                <div class="jc-modern-header">
+                    <div class="jc-modern-title-wrap">
+                        <span class="jc-modern-icon">📤</span>
+                        <div>
+                            <h4 class="jc-modern-title">إرسال جماعي إلى وحدة الرفع (${statusName})</h4>
+                            <div class="jc-modern-subtitle">حدد العدادات المراد إرسالها من المجلس القروي (${unsent.length} متاح للإرسال)</div>
+                        </div>
+                    </div>
+                    <button type="button" id="cbd-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
+                </div>
+                <div class="jc-modern-body">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+                        <label style="display:flex; align-items:center; gap:7px; font-weight:700; cursor:pointer;">
+                            <input type="checkbox" id="cbd-select-all" checked style="width:16px; height:16px; accent-color:#0284c7;">
+                            <span>تحديد الكل (${unsent.length})</span>
+                        </label>
+                        <input type="text" id="cbd-search" class="jc-modern-input" placeholder="بحث سريع بالاسم أو الشاسية..." style="max-width:260px; padding:6px 10px;">
+                    </div>
+                    <div style="max-height:310px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:10px;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.84rem; text-align:right;">
+                            <thead style="background:#f8fafc; position:sticky; top:0;">
+                                <tr><th style="padding:7px;">تحديد</th><th style="padding:7px;">المشترك</th><th style="padding:7px;">الشاسية</th><th style="padding:7px;">العنوان</th><th style="padding:7px;">المجلس</th></tr>
+                            </thead>
+                            <tbody id="cbd-tbody">
+                                ${unsent.map(m => `<tr data-hay="${[m.subscriberName, m.meterChassisNumber, m.subscriptionCode, m.address].join(' ').toLowerCase()}" style="border-top:1px solid #f1f5f9;">
+                                    <td style="padding:7px;"><input type="checkbox" class="cbd-row-cb" value="${m.id}" checked style="width:15px; height:15px;"></td>
+                                    <td style="padding:7px; font-weight:700;">${m.subscriberName || '-'}</td>
+                                    <td style="padding:7px; font-family:monospace;">${m.meterChassisNumber || '-'}</td>
+                                    <td style="padding:7px;">${m.address || '-'}</td>
+                                    <td style="padding:7px;">${resolveMeterCouncil(m) || '—'}</td>
+                                </tr>`).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="jc-modern-actions">
+                    <button type="button" id="cbd-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                    <button type="button" id="cbd-next-btn" class="jc-modern-btn jc-modern-btn-primary">📤 متابعة وإرسال المحدد</button>
+                </div>
+            </div>
+        `;
+    document.body.appendChild(modal);
+    const onEsc = (ev) => { if (ev.key === 'Escape')
+        closeModal(); };
+    const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
+    document.addEventListener('keydown', onEsc);
+    (_b = modal.querySelector('#cbd-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
+    (_c = modal.querySelector('#cbd-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    modal.addEventListener('click', (ev) => { if (ev.target === modal)
+        closeModal(); });
+    (_d = modal.querySelector('#cbd-select-all')) === null || _d === void 0 ? void 0 : _d.addEventListener('change', (e) => {
+        const c = e.target.checked;
+        modal.querySelectorAll('.cbd-row-cb').forEach(cb => {
+            var _a;
+            if (((_a = cb.closest('tr')) === null || _a === void 0 ? void 0 : _a.style.display) !== 'none')
+                cb.checked = c;
+        });
+    });
+    (_e = modal.querySelector('#cbd-search')) === null || _e === void 0 ? void 0 : _e.addEventListener('input', (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        modal.querySelectorAll('#cbd-tbody tr').forEach(tr => {
+            tr.style.display = (!q || (tr.dataset.hay || '').includes(q)) ? '' : 'none';
+        });
+    });
+    (_f = modal.querySelector('#cbd-next-btn')) === null || _f === void 0 ? void 0 : _f.addEventListener('click', () => {
+        const ids = Array.from(modal.querySelectorAll('.cbd-row-cb:checked')).map(cb => parseInt(cb.value, 10));
+        if (ids.length === 0) {
+            showToast('يرجى تحديد عداد واحد على الأقل.', 'error');
+            return;
+        }
+        closeModal();
+        openSentMetersActionModal('dispatch', ids, onDone);
+    });
+};
+const setupCouncilDispatchBar = (sectionId, statusName) => {
+    var _a, _b, _c;
+    const table = document.getElementById(`${sectionId}-table`);
+    const container = table === null || table === void 0 ? void 0 : table.closest('.responsive-table');
+    if (!table || !container || !container.parentElement)
+        return;
+    (_a = document.getElementById(`council-dispatch-bar-${sectionId}`)) === null || _a === void 0 ? void 0 : _a.remove();
+    const scoped = (state.meters || []).filter(m => matchesMeterScope(m) && String(m.sentSourceStatus || m.subscriberType || '').trim() === statusName);
+    const readyList = scoped.filter(m => !m.sentToMetersAdmin && String(m.subscriberType || '').trim() === statusName);
+    const pendingReceiveCount = scoped.filter(m => !!m.sentToMetersAdmin && !m.receivedByMetersAdmin).length;
+    const receivedCount = scoped.filter(m => !!m.receivedByMetersAdmin).length;
+    const pendingReturnList = scoped.filter(m => !!m.sentBackToCouncil && !m.receivedBackByCouncil);
+    const canDispatch = hasButtonPermission('dispatch_council_meters');
+    const canConfirmReturn = hasButtonPermission('council_confirm_return_meters') || canDispatch;
+    if (!canDispatch && pendingReturnList.length === 0)
+        return;
+    const bar = document.createElement('div');
+    bar.id = `council-dispatch-bar-${sectionId}`;
+    bar.style.cssText = 'margin-bottom:12px; padding:10px 14px; background:linear-gradient(135deg,#f0f9ff 0%,#e0f2fe 100%); border:1px solid #bae6fd; border-radius:10px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;';
+    bar.innerHTML = `
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:0.84rem; font-weight:700;">
+                <span style="color:#0369a1;">🏘️ إرسال المجلس القروي لوحدة الرفع (${statusName}):</span>
+                <span style="background:#fff; color:#0284c7; padding:3px 9px; border-radius:999px; border:1px solid #bae6fd;">جاهز للإرسال: ${readyList.length}</span>
+                <span style="background:#fffbeb; color:#b45309; padding:3px 9px; border-radius:999px; border:1px solid #fcd34d;">مرسل بانتظار الاستلام: ${pendingReceiveCount}</span>
+                <span style="background:#ecfdf5; color:#047857; padding:3px 9px; border-radius:999px; border:1px solid #a7f3d0;">تم استلامه بالوحدة: ${receivedCount}</span>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                ${canDispatch ? `<button type="button" class="btn" id="btn-council-bulk-send-${sectionId}" style="background:#0284c7; color:#fff; font-weight:700; padding:6px 14px;">📤 إرسال جماعي لوحدة الرفع (${readyList.length})</button>` : ''}
+                ${(pendingReturnList.length > 0 && canConfirmReturn) ? `<button type="button" class="btn" id="btn-council-bulk-receive-return-${sectionId}" style="background:#7c3aed; color:#fff; font-weight:700; padding:6px 14px;">🏁 استلام المرتجع من وحدة الرفع (${pendingReturnList.length})</button>` : ''}
+            </div>
+        `;
+    container.parentElement.insertBefore(bar, container);
+    const refreshPage = () => {
+        const activeLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${sectionId}"]`);
+        if (activeLink)
+            activeLink.click();
+    };
+    (_b = bar.querySelector(`#btn-council-bulk-send-${sectionId}`)) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => {
+        openCouncilBulkDispatchPickerModal(sectionId, statusName, refreshPage);
+    });
+    (_c = bar.querySelector(`#btn-council-bulk-receive-return-${sectionId}`)) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
+        openCouncilConfirmReturnModal(pendingReturnList.map(m => m.id), refreshPage);
     });
 };
 // --- سجل نشاط المستخدمين ---
@@ -56878,18 +57001,22 @@ function handleNavigation(event) {
         }
         else if (targetId === 'subscribers-faults') {
             renderFilteredMeterTable('subscribers-faults-table', ['مرفوع أعطال'], columnConfigs['subscribers-faults']);
+            setTimeout(() => setupCouncilDispatchBar('subscribers-faults', 'مرفوع أعطال'), 0);
         }
         else if (targetId === 'subscribers-replacement') {
             renderFilteredMeterTable('subscribers-replacement-table', ['مرفوع إحلال'], columnConfigs['subscribers-replacement']);
+            setTimeout(() => setupCouncilDispatchBar('subscribers-replacement', 'مرفوع إحلال'), 0);
         }
         else if (targetId === 'subscribers-substituted') {
             renderFilteredMeterTable('subscribers-substituted-table', ['استبدال'], columnConfigs['subscribers-substituted']);
         }
         else if (targetId === 'subscribers-scrapped') {
             renderFilteredMeterTable('subscribers-scrapped-table', ['استغناء'], columnConfigs['subscribers-scrapped']);
+            setTimeout(() => setupCouncilDispatchBar('subscribers-scrapped', 'استغناء'), 0);
         }
         else if (targetId === 'subscribers-demolition') {
             renderFilteredMeterTable('subscribers-demolition-table', ['هدم'], columnConfigs['subscribers-demolition']);
+            setTimeout(() => setupCouncilDispatchBar('subscribers-demolition', 'هدم'), 0);
         }
         else if (targetId === 'sent-faults' || targetId === 'sent-replacement' || targetId === 'sent-scrapped' || targetId === 'sent-demolition') {
             renderSentMetersPage(targetId);
@@ -61717,17 +61844,17 @@ const setupEventListeners = () => {
                         else if (targetPage && ((_a = document.getElementById(targetPage)) === null || _a === void 0 ? void 0 : _a.classList.contains('active')))
                             renderSentMetersPage(targetPage);
                     };
-                    if (meterObj.sentToMetersAdmin && !meterObj.receivedByMetersAdmin && hasButtonPermission('confirm_receive_council_meters')) {
-                        openSentMetersActionModal('confirm_receive', [meterId], refreshAfter);
-                    }
-                    else if (!meterObj.sentToMetersAdmin && hasButtonPermission('dispatch_council_meters')) {
+                    if (!meterObj.sentToMetersAdmin && hasButtonPermission('dispatch_council_meters')) {
                         openSentMetersActionModal('dispatch', [meterId], refreshAfter);
                     }
-                    else if (meterObj.receivedByMetersAdmin && hasButtonPermission('cancel_dispatch_receive_meters')) {
-                        openSentMetersActionModal('cancel', [meterId], refreshAfter);
+                    else if (meterObj.receivedByMetersAdmin) {
+                        showToast(`✅ تم استلام هذا العداد بوحدة الرفع (${meterObj.receivedByMetersAdminDate || ''}).`, 'info');
+                    }
+                    else if (meterObj.sentToMetersAdmin) {
+                        showToast(`⏳ تم الإرسال إلى وحدة الرفع (${meterObj.sentToMetersAdminDate || ''}) — بانتظار تأكيد الاستلام في صفحة المرسل بوحدة الرفع.`, 'info');
                     }
                     else {
-                        showToast(meterObj.receivedByMetersAdmin ? '✅ تم تأكيد استلام هذا العداد مسبقاً.' : '⏳ تم إرسال هذا العداد وبانتظار تأكيد الاستلام.', 'info');
+                        showToast('ليس لديك صلاحية إرسال العدادات إلى وحدة الرفع.', 'error');
                     }
                 }
                 return;
