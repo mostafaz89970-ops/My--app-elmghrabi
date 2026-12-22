@@ -8697,32 +8697,33 @@ const applyAndRenderJudicialControlList = () => {
             const hasPayments = Array.isArray(item.payments) && item.payments.length > 0;
             const menu = document.createElement('div');
             menu.id = 'judicial-control-floating-actions-menu';
+            menu.className = 'jc-floating-menu';
             menu.setAttribute('data-jc-id', String(recId));
-            menu.style.cssText = 'position:fixed; z-index:2147482500; min-width:215px; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; box-shadow:0 16px 38px rgba(15,23,42,0.22); padding:6px; direction:rtl; font-family:inherit; display:flex; flex-direction:column; gap:3px;';
-            const mkItemStyle = (color = '#1e293b') => `width:100%; text-align:right; background:transparent; border:none; border-radius:8px; padding:8px 10px; font-size:0.86rem; font-weight:700; color:${color}; cursor:pointer; display:flex; align-items:center; gap:8px; font-family:inherit; transition:background 0.15s ease;`;
-            const rowsHtml = [];
+            const escapeMenuText = (v) => String(v || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
+            const iconBadge = (bg, color, icon) => `<span style="width:26px; height:26px; border-radius:8px; background:${bg}; color:${color}; display:inline-flex; align-items:center; justify-content:center; font-size:0.9rem; flex-shrink:0;">${icon}</span>`;
+            const rowsHtml = [
+                `<div class="jc-floating-menu-header"><span>⚡ إجراءات المحضر</span><span style="max-width:125px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#0284c7;">${escapeMenuText(item.subscriberName || '')}</span></div>`
+            ];
             if (canView) {
-                rowsHtml.push(`<button type="button" data-act="view" style="${mkItemStyle('#334155')}"><span>👁️</span><span>عرض تفاصيل المحضر</span></button>`);
+                rowsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="view" style="color:#1e293b;">${iconBadge('#f1f5f9', '#334155', '👁️')}<span>عرض تفاصيل المحضر</span></button>`);
             }
             if (canEdit) {
-                rowsHtml.push(`<button type="button" data-act="edit" style="${mkItemStyle('#1d4ed8')}"><span>✏️</span><span>تعديل البيانات</span></button>`);
+                rowsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="edit" style="color:#1d4ed8;">${iconBadge('#eff6ff', '#1d4ed8', '✏️')}<span>تعديل البيانات</span></button>`);
             }
             if (isPracticeActive) {
-                rowsHtml.push(`<button type="button" data-act="renew" style="${mkItemStyle('#b45309')}"><span>🔄</span><span>تجديد الممارسة${needsPracticeRenew ? ' (مستحق)' : ''}</span></button>`);
-                rowsHtml.push(`<button type="button" data-act="installed" style="${mkItemStyle('#059669')}"><span>📊</span><span>تم تركيب عداد</span></button>`);
+                rowsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="renew" style="color:#b45309;">${iconBadge('#fef3c7', '#b45309', '🔄')}<span>تجديد الممارسة${needsPracticeRenew ? ' <small style="background:#f59e0b; color:#fff; padding:1px 6px; border-radius:999px; font-size:0.7rem;">مستحق</small>' : ''}</span></button>`);
+                rowsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="installed" style="color:#047857;">${iconBadge('#ecfdf5', '#059669', '📊')}<span>تم تركيب عداد</span></button>`);
             }
             if (hasPayments) {
-                rowsHtml.push(`<button type="button" data-act="print-receipt" style="${mkItemStyle('#0369a1')}"><span>🖨️</span><span>طباعة إيصال سداد رسمي</span></button>`);
+                rowsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="print-receipt" style="color:#0369a1;">${iconBadge('#e0f2fe', '#0284c7', '🖨️')}<span>طباعة إيصال سداد رسمي</span></button>`);
             }
             if (canDel) {
-                rowsHtml.push(`<div style="height:1px; background:#e2e8f0; margin:3px 4px;"></div>`);
-                rowsHtml.push(`<button type="button" data-act="delete" style="${mkItemStyle('#dc2626')}"><span>🗑️</span><span>حذف المحضر</span></button>`);
+                rowsHtml.push(`<div style="height:1px; background:rgba(148,163,184,0.22); margin:3px 4px;"></div>`);
+                rowsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="delete" style="color:#dc2626;">${iconBadge('#fef2f2', '#dc2626', '🗑️')}<span>حذف المحضر</span></button>`);
             }
             menu.innerHTML = rowsHtml.join('');
             document.body.appendChild(menu);
             menu.querySelectorAll('button[data-act]').forEach(actBtn => {
-                actBtn.addEventListener('mouseenter', () => { actBtn.style.background = '#f1f5f9'; });
-                actBtn.addEventListener('mouseleave', () => { actBtn.style.background = 'transparent'; });
                 actBtn.addEventListener('click', () => {
                     const act = actBtn.getAttribute('data-act');
                     closeJcFloatingMenu();
@@ -16849,40 +16850,54 @@ const renderJudicialCollectionSection = () => {
         (_a = document.getElementById('practice-renewal-modal')) === null || _a === void 0 ? void 0 : _a.remove();
         const modal = document.createElement('div');
         modal.id = 'practice-renewal-modal';
-        modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:2147482600; display:flex; align-items:center; justify-content:center; padding:16px; direction:rtl; font-family:inherit;';
+        modal.className = 'jc-modern-backdrop';
         modal.innerHTML = `
-            <div style="background:#ffffff; border-radius:14px; max-width:460px; width:100%; box-shadow:0 24px 60px rgba(15,23,42,0.28); border:1px solid #cbd5e1; overflow:hidden;">
-                <div style="background:linear-gradient(135deg,#eab308 0%,#ca8a04 100%); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
-                    <h4 style="margin:0; font-size:1.05rem; font-weight:800;">🔄 تجديد الممارسة</h4>
-                    <button type="button" id="pr-renew-close-x" style="background:rgba(255,255,255,0.2); color:#fff; border:none; width:28px; height:28px; border-radius:8px; cursor:pointer; font-weight:800;">✕</button>
-                </div>
-                <form id="practice-renewal-form" style="padding:18px; display:flex; flex-direction:column; gap:12px;">
-                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; font-size:0.88rem; line-height:1.7;">
-                        <div><b>المخالف:</b> ${item.subscriberName || '-'}</div>
-                        <div><b>تاريخ المحضر الحالي:</b> ${item.reportDate || '-'}</div>
-                        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:4px;">
-                            <span><b>المطلوب:</b> ${currentTotal.toLocaleString()} ج.م</span>
-                            <span style="color:#15803d;"><b>المدفوع:</b> ${totalPaid.toLocaleString()} ج.م</span>
-                            <span style="color:${remaining > 0 ? '#dc2626' : '#15803d'};"><b>المتبقي:</b> ${remaining.toLocaleString()} ج.م</span>
+            <div class="jc-modern-modal" role="dialog" aria-modal="true" aria-labelledby="pr-renew-title">
+                <div class="jc-modern-header jc-header-amber">
+                    <div class="jc-modern-title-wrap">
+                        <span class="jc-modern-icon">🔄</span>
+                        <div>
+                            <h4 id="pr-renew-title" class="jc-modern-title">تجديد الممارسة</h4>
+                            <div class="jc-modern-subtitle">تحديث تاريخ الممارسة وإضافة قيمة التجديد</div>
                         </div>
                     </div>
-                    <div>
-                        <label for="pr-renew-amount" style="display:block; font-weight:700; margin-bottom:5px; font-size:0.9rem;">مبلغ التجديد المضاف (ج.م)</label>
-                        <input type="number" id="pr-renew-amount" min="0" step="0.01" value="0" required class="form-control" style="width:100%; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:1rem; font-weight:700;">
+                    <button type="button" id="pr-renew-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
+                </div>
+                <form id="practice-renewal-form">
+                    <div class="jc-modern-body">
+                        <div class="jc-modern-kpi">
+                            <span class="jc-modern-pill">👤 <b>المخالف:</b> ${item.subscriberName || '-'}</span>
+                            <span class="jc-modern-pill">📅 <b>الحالي:</b> ${item.reportDate || '-'}</span>
+                            <span class="jc-modern-pill">💰 <b>المطلوب:</b> ${currentTotal.toLocaleString()} ج.م</span>
+                            <span class="jc-modern-pill" style="color:#15803d; background:rgba(22,163,74,0.09); border-color:rgba(22,163,74,0.24);">✅ <b>المدفوع:</b> ${totalPaid.toLocaleString()} ج.م</span>
+                            <span class="jc-modern-pill" style="color:${remaining > 0 ? '#dc2626' : '#15803d'}; background:${remaining > 0 ? 'rgba(220,38,38,0.08)' : 'rgba(22,163,74,0.09)'}; border-color:${remaining > 0 ? 'rgba(220,38,38,0.25)' : 'rgba(22,163,74,0.24)'};">⏳ <b>المتبقي:</b> ${remaining.toLocaleString()} ج.م</span>
+                        </div>
+                        <div class="jc-modern-field">
+                            <label for="pr-renew-amount">مبلغ التجديد المضاف (ج.م)</label>
+                            <input type="number" id="pr-renew-amount" min="0" step="0.01" value="0" required class="jc-modern-input" style="font-weight:700;">
+                        </div>
+                        <div class="jc-modern-field" style="margin-bottom:0;">
+                            <label for="pr-renew-date">تاريخ التجديد الجديد</label>
+                            <input type="date" id="pr-renew-date" value="${todayYmd}" required class="jc-modern-input">
+                        </div>
                     </div>
-                    <div>
-                        <label for="pr-renew-date" style="display:block; font-weight:700; margin-bottom:5px; font-size:0.9rem;">تاريخ التجديد الجديد</label>
-                        <input type="date" id="pr-renew-date" value="${todayYmd}" required class="form-control" style="width:100%; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:8px;">
-                    </div>
-                    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
-                        <button type="button" id="pr-renew-cancel" class="btn secondary" style="padding:8px 16px;">إلغاء</button>
-                        <button type="submit" class="btn" style="background:#ca8a04; color:#fff; border:none; padding:8px 18px; font-weight:700; border-radius:8px;">💾 حفظ وتجديد</button>
+                    <div class="jc-modern-actions">
+                        <button type="button" id="pr-renew-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                        <button type="submit" class="jc-modern-btn jc-modern-btn-amber">💾 حفظ وتجديد</button>
                     </div>
                 </form>
             </div>
         `;
         document.body.appendChild(modal);
-        const closeModal = () => modal.remove();
+        const onEscKey = (ev) => {
+            if (ev.key === 'Escape')
+                closeModal();
+        };
+        const closeModal = () => {
+            document.removeEventListener('keydown', onEscKey);
+            modal.remove();
+        };
+        document.addEventListener('keydown', onEscKey);
         (_b = modal.querySelector('#pr-renew-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
         (_c = modal.querySelector('#pr-renew-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
         modal.addEventListener('click', (ev) => { if (ev.target === modal)
@@ -16934,41 +16949,57 @@ const renderJudicialCollectionSection = () => {
         (_a = document.getElementById('practice-meter-installed-modal')) === null || _a === void 0 ? void 0 : _a.remove();
         const modal = document.createElement('div');
         modal.id = 'practice-meter-installed-modal';
-        modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:2147482600; display:flex; align-items:center; justify-content:center; padding:16px; direction:rtl; font-family:inherit;';
+        modal.className = 'jc-modern-backdrop';
         modal.innerHTML = `
-            <div style="background:#ffffff; border-radius:14px; max-width:470px; width:100%; box-shadow:0 24px 60px rgba(15,23,42,0.28); border:1px solid #cbd5e1; overflow:hidden;">
-                <div style="background:linear-gradient(135deg,#10b981 0%,#059669 100%); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
-                    <h4 style="margin:0; font-size:1.05rem; font-weight:800;">📊 تسجيل تركيب عداد</h4>
-                    <button type="button" id="pmi-close-x" style="background:rgba(255,255,255,0.2); color:#fff; border:none; width:28px; height:28px; border-radius:8px; cursor:pointer; font-weight:800;">✕</button>
+            <div class="jc-modern-modal" role="dialog" aria-modal="true" aria-labelledby="pmi-install-title">
+                <div class="jc-modern-header jc-header-success">
+                    <div class="jc-modern-title-wrap">
+                        <span class="jc-modern-icon">📊</span>
+                        <div>
+                            <h4 id="pmi-install-title" class="jc-modern-title">تسجيل تركيب عداد</h4>
+                            <div class="jc-modern-subtitle">ربط رقم الشاسية وكود الاشتراك وإغلاق الممارسة</div>
+                        </div>
+                    </div>
+                    <button type="button" id="pmi-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
                 </div>
-                <form id="practice-meter-installed-form" style="padding:18px; display:flex; flex-direction:column; gap:12px;">
-                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; font-size:0.88rem; line-height:1.6;">
-                        <div><b>المخالف:</b> ${item.subscriberName || '-'}</div>
-                        <div><b>العنوان:</b> ${item.address || '-'}</div>
+                <form id="practice-meter-installed-form">
+                    <div class="jc-modern-body">
+                        <div class="jc-modern-kpi">
+                            <span class="jc-modern-pill">👤 <b>المخالف:</b> ${item.subscriberName || '-'}</span>
+                            <span class="jc-modern-pill">📍 <b>العنوان:</b> ${item.address || '-'}</span>
+                        </div>
+                        ${remaining > 0 ? `
+                            <label class="jc-modern-alert">
+                                <input type="checkbox" id="pmi-waive-remaining" style="margin-top:3px; width:17px; height:17px; accent-color:#d97706;">
+                                <span>يوجد مبلغ متبقي <b>${remaining.toLocaleString()} ج.م</b> على هذه الممارسة — <b>إعفاء المشترك من السداد نظراً لتركيب العداد</b></span>
+                            </label>
+                        ` : ''}
+                        <div class="jc-modern-field">
+                            <label for="pmi-chassis">رقم شاسية العداد <span style="color:#dc2626;">*</span></label>
+                            <input type="text" id="pmi-chassis" value="${String(item.meterChassisNumber || '').replace(/"/g, '&quot;')}" required placeholder="أدخل رقم شاسية العداد..." class="jc-modern-input">
+                        </div>
+                        <div class="jc-modern-field" style="margin-bottom:0;">
+                            <label for="pmi-sub-code">كود الاشتراك <span style="color:#dc2626;">*</span></label>
+                            <input type="text" id="pmi-sub-code" value="${String(item.subscriptionCode || '').replace(/"/g, '&quot;')}" required placeholder="أدخل كود الاشتراك..." class="jc-modern-input">
+                        </div>
                     </div>
-                    ${remaining > 0 ? `
-                        <label style="display:flex; align-items:flex-start; gap:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:10px 12px; cursor:pointer; font-size:0.86rem; color:#92400e;">
-                            <input type="checkbox" id="pmi-waive-remaining" style="margin-top:3px; width:17px; height:17px;">
-                            <span>يوجد مبلغ متبقي <b>${remaining.toLocaleString()} ج.م</b> على هذه الممارسة — <b>إعفاء المشترك من السداد نظراً لتركيب العداد</b></span>
-                        </label>
-                    ` : ''}
-                    <div>
-                        <label for="pmi-chassis" style="display:block; font-weight:700; margin-bottom:5px; font-size:0.9rem;">رقم شاسية العداد <span style="color:#dc2626;">*</span></label>
-                        <input type="text" id="pmi-chassis" value="${String(item.meterChassisNumber || '').replace(/"/g, '&quot;')}" required placeholder="أدخل رقم شاسية العداد..." class="form-control" style="width:100%; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:0.95rem;">
-                    </div>
-                    <div>
-                        <label for="pmi-sub-code" style="display:block; font-weight:700; margin-bottom:5px; font-size:0.9rem;">كود الاشتراك <span style="color:#dc2626;">*</span></label>
-                        <input type="text" id="pmi-sub-code" value="${String(item.subscriptionCode || '').replace(/"/g, '&quot;')}" required placeholder="أدخل كود الاشتراك..." class="form-control" style="width:100%; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:0.95rem;">
-                    </div>
-                    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
-                        <button type="button" id="pmi-cancel" class="btn secondary" style="padding:8px 16px;">إلغاء</button>
-                        <button type="submit" class="btn" style="background:#059669; color:#fff; border:none; padding:8px 18px; font-weight:700; border-radius:8px;">✔️ تأكيد تركيب العداد</button>
+                    <div class="jc-modern-actions">
+                        <button type="button" id="pmi-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                        <button type="submit" class="jc-modern-btn jc-modern-btn-success">✔️ تأكيد تركيب العداد</button>
                     </div>
                 </form>
             </div>
         `;
         document.body.appendChild(modal);
-        const closeModal = () => modal.remove();
+        const onEscKey = (ev) => {
+            if (ev.key === 'Escape')
+                closeModal();
+        };
+        const closeModal = () => {
+            document.removeEventListener('keydown', onEscKey);
+            modal.remove();
+        };
+        document.addEventListener('keydown', onEscKey);
         (_b = modal.querySelector('#pmi-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
         (_c = modal.querySelector('#pmi-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
         modal.addEventListener('click', (ev) => { if (ev.target === modal)
@@ -61290,6 +61321,8 @@ class CloudSyncManager {
         this.pendingMaintenancePayload = null;
         this.lastMaintenanceTimestamp = 0;
         this.isApplyingRemoteState = false;
+        this.isQuietPullInFlight = false;
+        this.quietSyncInterval = null;
         this.sessionId = 's_' + Math.random().toString(36).substring(2, 8) + '_' + Date.now().toString(36);
         if (typeof BroadcastChannel !== 'undefined') {
             try {
@@ -61464,7 +61497,7 @@ class CloudSyncManager {
                 console.warn("Local broadcast error:", e);
             }
         }
-        // 2. إرسال شبه فوري إلى السحابة عبر Firebase (40ms لتجميع التعديلات المتلاحقة دون تأخير)
+        // 2. إرسال لحظي إلى السحابة عبر Firebase (10ms لتجميع التعديلات المتلاحقة بأقصى سرعة)
         this.pendingPushArgs = { state: newState, author, timestamp };
         if (this.pushTimer)
             clearTimeout(this.pushTimer);
@@ -61475,7 +61508,7 @@ class CloudSyncManager {
                 this.pendingPushArgs = null;
                 this.sendToFirebase(p.state, p.author, p.timestamp);
             }
-        }, 40);
+        }, 10);
     }
     pushMaintenanceSignal(active, message) {
         const author = (typeof loggedInUser !== 'undefined' && loggedInUser) ? loggedInUser.fullName : 'المطور';
@@ -61740,6 +61773,14 @@ class CloudSyncManager {
                 (_b = (_a = window).__renderPermissionsSectionSafe) === null || _b === void 0 ? void 0 : _b.call(_a);
                 return;
             }
+            if (targetId === 'judicial-control-list') {
+                applyAndRenderJudicialControlList();
+                return;
+            }
+            if (targetId === 'activity-log') {
+                renderActivityLogSection();
+                return;
+            }
             const targetLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${targetId}"]`);
             if (targetLink && targetId !== 'meter-registration' && !targetId.startsWith('accounting-')) {
                 targetLink.click();
@@ -62002,6 +62043,50 @@ class CloudSyncManager {
         }
         modal.style.display = 'flex';
     }
+    async pullLatestQuietly(forceApply = false) {
+        if (!this.db || this.isQuietPullInFlight || this.isApplyingRemoteState)
+            return;
+        this.isQuietPullInFlight = true;
+        try {
+            const tsSnap = await this.db.ref('appSync/latest/timestamp').once('value');
+            const remoteTs = Number(tsSnap.val() || 0);
+            if (!forceApply && (!remoteTs || remoteTs <= this.lastAppliedTimestamp)) {
+                if (this.syncStatus === 'connecting')
+                    this.updateStatus('connected');
+                return;
+            }
+            const snap = await this.db.ref('appSync/latest').once('value');
+            const data = snap.val();
+            if (data && data.state) {
+                const effectiveTs = Number(data.timestamp || remoteTs || Date.now());
+                if (forceApply || effectiveTs > this.lastAppliedTimestamp) {
+                    this.lastAppliedTimestamp = effectiveTs;
+                    await this.applyRemoteState(data.state, data.author || 'السحابة', effectiveTs);
+                }
+            }
+            if (this.syncStatus !== 'connected')
+                this.updateStatus('connected');
+        }
+        catch (err) {
+            const msg = String((err === null || err === void 0 ? void 0 : err.message) || err || '');
+            if (msg.includes('deactivated') || msg.includes('permission_denied')) {
+                this.updateStatus('deactivated');
+            }
+        }
+        finally {
+            this.isQuietPullInFlight = false;
+        }
+    }
+    startFastBackgroundSync() {
+        if (this.quietSyncInterval)
+            return;
+        // فحص صامت سريع كل 8 ثوانٍ لاكتشاف أي تحديثات فوراً حتى مع تجميد WebSocket في المتصفح
+        this.quietSyncInterval = setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                this.pullLatestQuietly(false);
+            }
+        }, 8000);
+    }
     pullFullSnapshot() {
         if (!this.db) {
             showToast('Firebase غير مهيأ حالياً.', 'error');
@@ -62011,7 +62096,7 @@ class CloudSyncManager {
         this.db.ref('appSync/latest').once('value').then((snap) => {
             const data = snap.val();
             if (data && data.state) {
-                this.applyRemoteState(data.state, data.author || 'السحابة');
+                this.applyRemoteState(data.state, data.author || 'السحابة', data.timestamp);
                 showToast('✅ تم استيراد وتحديث البيانات بنجاح من السحابة!', 'success');
             }
             else {
@@ -62028,11 +62113,121 @@ class CloudSyncManager {
 }
 const cloudSyncManager = new CloudSyncManager();
 window.cloudSyncManager = cloudSyncManager;
+cloudSyncManager.startFastBackgroundSync();
 window.addEventListener('pagehide', () => cloudSyncManager.flushPendingPushNow());
-document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden')
-        cloudSyncManager.flushPendingPushNow();
+window.addEventListener('focus', () => {
+    cloudSyncManager.pullLatestQuietly(false);
 });
+window.addEventListener('online', () => {
+    cloudSyncManager.attachFirebaseWhenReady();
+    cloudSyncManager.pullLatestQuietly(false);
+});
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+        cloudSyncManager.flushPendingPushNow();
+    }
+    else if (document.visibilityState === 'visible') {
+        cloudSyncManager.pullLatestQuietly(false);
+    }
+});
+// محرك الاكتشاف والتطبيق التلقائي لتحديثات التطبيق المنشورة بدون الحاجة لرفريش يدوي
+(function initAppBundleAutoUpdater() {
+    var _a;
+    if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:')
+        return;
+    const scriptEl = document.querySelector('script[src*="dist/index.js"]');
+    const initialMatch = (_a = scriptEl === null || scriptEl === void 0 ? void 0 : scriptEl.getAttribute('src')) === null || _a === void 0 ? void 0 : _a.match(/[?&]v=([^&#]+)/);
+    const currentBundleVersion = initialMatch ? initialMatch[1] : '';
+    if (!currentBundleVersion)
+        return;
+    let isChecking = false;
+    let lastCheckAt = 0;
+    let detectedNewVersion = '';
+    let pendingApplyTimer = null;
+    const isUserActivelyEditing = () => {
+        const ae = document.activeElement;
+        const tag = (ae === null || ae === void 0 ? void 0 : ae.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT')
+            return true;
+        if (document.querySelector('.jc-modern-backdrop, #practice-renewal-modal, #practice-meter-installed-modal'))
+            return true;
+        const dlg = document.querySelector('.dialog-overlay:not([hidden])');
+        return Boolean(dlg);
+    };
+    const applyNewBundleNow = () => {
+        try {
+            cloudSyncManager.flushPendingPushNow();
+        }
+        catch (_) { }
+        showToast('🚀 تم رصد تحديث جديد للمنظومة — جاري تطبيقه تلقائياً...', 'info');
+        setTimeout(() => {
+            window.location.reload();
+        }, 850);
+    };
+    const scheduleAutoApplyOrBanner = () => {
+        var _a;
+        if (!detectedNewVersion)
+            return;
+        if (!isUserActivelyEditing()) {
+            applyNewBundleNow();
+            return;
+        }
+        if (!document.getElementById('app-auto-update-banner')) {
+            const banner = document.createElement('div');
+            banner.id = 'app-auto-update-banner';
+            banner.style.cssText = 'position:fixed; bottom:18px; left:18px; z-index:2147482900; background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%); color:#fff; padding:12px 16px; border-radius:14px; box-shadow:0 18px 40px rgba(15,23,42,0.35); border:1px solid rgba(56,189,248,0.45); display:flex; align-items:center; gap:12px; direction:rtl; font-family:inherit; font-size:0.88rem;';
+            banner.innerHTML = `
+                    <span>⚡ يتوفر تحديث جديد للمنظومة وسيُطبّق تلقائياً فور إنهاء النافذة الحالية</span>
+                    <button type="button" id="app-auto-update-now-btn" style="background:linear-gradient(135deg,#0ea5e9,#0284c7); color:#fff; border:none; border-radius:9px; padding:6px 12px; font-weight:700; cursor:pointer; font-family:inherit;">تحديث الآن</button>
+                `;
+            document.body.appendChild(banner);
+            (_a = banner.querySelector('#app-auto-update-now-btn')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', applyNewBundleNow);
+        }
+        if (!pendingApplyTimer) {
+            pendingApplyTimer = setInterval(() => {
+                if (!isUserActivelyEditing()) {
+                    clearInterval(pendingApplyTimer);
+                    pendingApplyTimer = null;
+                    applyNewBundleNow();
+                }
+            }, 1500);
+        }
+    };
+    const checkRemoteBundleVersion = async (force = false) => {
+        const now = Date.now();
+        if (isChecking || detectedNewVersion)
+            return;
+        if (!force && now - lastCheckAt < 5000)
+            return;
+        if (document.visibilityState !== 'visible')
+            return;
+        isChecking = true;
+        lastCheckAt = now;
+        try {
+            const pageBaseUrl = window.location.href.split('#')[0];
+            const sep = pageBaseUrl.includes('?') ? '&' : '?';
+            const res = await fetch(`${pageBaseUrl}${sep}_vercheck=${now}`, { cache: 'no-store' });
+            if (!res.ok)
+                return;
+            const htmlText = await res.text();
+            const remoteMatch = htmlText.match(/dist\/index\.js\?v=([^"'\s&>]+)/);
+            const remoteVer = remoteMatch ? remoteMatch[1] : '';
+            if (remoteVer && remoteVer !== currentBundleVersion) {
+                detectedNewVersion = remoteVer;
+                scheduleAutoApplyOrBanner();
+            }
+        }
+        catch (_) {
+            // تجاهل أخطاء الشبكة المؤقتة بهدوء
+        }
+        finally {
+            isChecking = false;
+        }
+    };
+    setInterval(() => { checkRemoteBundleVersion(false); }, 15000);
+    window.addEventListener('focus', () => { checkRemoteBundleVersion(false); });
+    window.addEventListener('online', () => { checkRemoteBundleVersion(true); });
+})();
 // تهيئة التطبيق
 const initApp = async () => {
     var _a, _b, _c, _d, _e;
