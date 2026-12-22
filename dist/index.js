@@ -16697,6 +16697,8 @@ const renderZinatCollectionSection = () => {
 
             <th>المتبقي</th>
 
+            <th>اسم المحصل</th>
+
             <th>حالة السداد</th>
 
             <th>الخزينة</th>
@@ -16751,7 +16753,7 @@ const renderZinatCollectionSection = () => {
     });
     tableBody.innerHTML = '';
     if (filteredData.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="11" style="text-align: center;">لا توجد طلبات زينات مطابقة.</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="12" style="text-align: center;">لا توجد طلبات زينات مطابقة.</td></tr>`;
         return;
     }
     let totalRequired = 0;
@@ -16768,8 +16770,14 @@ const renderZinatCollectionSection = () => {
         const statusBadge = isFullyPaid
             ? '<span class="status-badge bg-success">خالص</span>'
             : '<span class="status-badge bg-error">متأخر</span>';
-        // حالة الخزينة والتصفية
+        // حالة الخزينة والتصفية واسم المحصل
         const payments = item.payments || [];
+        const collectorNames = [...new Set(payments
+                .map((p) => String(p.collectedBy || p.collectorUsername || '').trim())
+                .filter(Boolean))];
+        const collectorDisplay = collectorNames.length > 0
+            ? `<span style="font-weight: 600; color: #0f172a;">${collectorNames.join('، ')}</span>`
+            : '<span style="color: #94a3b8;">-</span>';
         const treasuryBadge = buildCollectionTreasuryBadge(payments, paid);
         const hasPendingZinat = paid > 0 && !payments.every(isCollectionPaymentSettled);
         const canSettleRow = hasButtonPermission('zinat_settle_btn');
@@ -16804,6 +16812,8 @@ const renderZinatCollectionSection = () => {
             <td>${paid.toLocaleString()} ج.م</td>
 
             <td style="color: ${remaining > 0 ? 'red' : 'green'}; font-weight: bold;">${remaining.toLocaleString()} ج.م</td>
+
+            <td>${collectorDisplay}</td>
 
             <td>${statusBadge}</td>
 
@@ -16940,7 +16950,9 @@ const renderZinatCollectionSection = () => {
 
         <td>-</td>
 
-        <td></td>
+        <td>-</td>
+
+        <td class="actions-cell"></td>
 
     `;
     tableBody.appendChild(summaryRow);
@@ -20589,6 +20601,16 @@ const handlePrintTable = (tableId, title) => {
                 /* إخفاء عمود التحديد وعمود الإجراءات عند الطباعة */
 
                 #transformers-table th:first-child, #transformers-table td:first-child, #transformers-table th:last-child, #transformers-table td:last-child, .actions-cell, #transformer-load-records-table .actions-cell { display: none !important; }
+
+                #collection-zinat-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+
+                #collection-zinat-table th, #collection-zinat-table td { padding: 6px 5px; font-size: 9pt; border: 1px solid #334155; text-align: center; vertical-align: middle; white-space: normal; word-break: break-word; }
+
+                #collection-zinat-table th { background-color: #e2e8f0; color: #0f172a; font-weight: 700; }
+
+                #collection-zinat-table tbody tr:nth-child(even) { background-color: #f8fafc; }
+
+                #collection-zinat-table .status-badge { padding: 2px 6px; border-radius: 4px; font-size: 8.5pt; display: inline-block; }
 
                 .print-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
 
@@ -43073,6 +43095,7 @@ const handleGenerateReport = (event) => {
             columns = [
                 { key: 'seq', header: 'م' },
                 { key: 'requesterName', header: 'اسم المواطن / المشترك' },
+                { key: 'address', header: 'العنوان' },
                 { key: 'paymentDate', header: 'تاريخ الدفع' },
                 { key: 'receiptNumber', header: 'رقم الإيصال' },
                 { key: 'amount', header: 'المبلغ' },
@@ -43381,6 +43404,7 @@ const handleGenerateReport = (event) => {
         const totalPaid = data.reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
         reportSummary = {
             totalPaid,
+            totalCount: data.length,
         };
     }
     else if (reportType === 'zinat_collection_report') {
@@ -43396,12 +43420,13 @@ const handleGenerateReport = (event) => {
                         if (dateMatch && collectorMatch) {
                             data.push({
                                 id: item.id,
-                                requesterName: item.requesterName,
+                                requesterName: item.requesterName || '-',
+                                address: item.address || '-',
                                 paymentDate: p.date,
                                 receiptNumber: p.receiptNumber,
                                 amount: Number(p.amount).toLocaleString() + ' ج.م',
                                 rawAmount: p.amount,
-                                collectedBy: p.collectedBy
+                                collectedBy: p.collectedBy || p.collectorUsername || '-'
                             });
                         }
                     });
@@ -43412,6 +43437,7 @@ const handleGenerateReport = (event) => {
         const totalPaid = data.reduce((sum, item) => sum + Number(item.rawAmount || 0), 0);
         reportSummary = {
             totalPaid,
+            totalCount: data.length,
         };
     }
     else if (reportType === 'installed_practice_meters') {
@@ -43458,9 +43484,13 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     const headerEl = document.getElementById('report-print-header');
     const footerEl = document.getElementById('report-print-footer');
     const table = container.querySelector('#report-results-table');
+    table.classList.remove('memo-report-table', 'repairs-report-table', 'replacement-status-report', 'faulty-prepaid-report', 'zinat-collection-report');
     // Add a specific class for memo reports to target them with CSS
     if (reportType === 'memos') {
         table.classList.add('memo-report-table');
+    }
+    if (reportType === 'zinat_collection_report') {
+        table.classList.add('zinat-collection-report');
     }
     // Add a class for repairs report to apply centering
     if (reportType === 'repairs') {
@@ -43479,7 +43509,8 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     }
     const isFaultyPrepaidReport = (reportTypeSelect === null || reportTypeSelect === void 0 ? void 0 : reportTypeSelect.value) === 'meters-by-status' && (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) === 'مرفوع أعطال' && meterTypeFilters.includes('مسبق الدفع');
     const isReplacementStatusReport = ((reportTypeSelect === null || reportTypeSelect === void 0 ? void 0 : reportTypeSelect.value) === 'meters-by-status' && (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) === 'مرفوع إحلال') || reportType === 'replacement-report';
-    const isReportClassApplied = isFaultyPrepaidReport || isReplacementStatusReport;
+    const isZinatCollectionReport = reportType === 'zinat_collection_report';
+    const isReportClassApplied = isFaultyPrepaidReport || isReplacementStatusReport || isZinatCollectionReport;
     // Clear previous content
     headerEl.innerHTML = ''; // No longer used, content moved to thead
     footerEl.innerHTML = ''; // No longer used, content moved to tfoot
@@ -43554,7 +43585,9 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     }
     else {
         tableThead.innerHTML = `<tr>${modifiedColumns.map(c => {
-            const thClass = c.key === 'cardStatus' ? 'col-card-status' : '';
+            const thClass = c.key === 'cardStatus'
+                ? 'col-card-status'
+                : (isZinatCollectionReport ? `col-${c.key === 'requesterName' ? 'requester' : (c.key === 'collectedBy' ? 'collector' : c.key)}` : '');
             return `<th class="${thClass}" style="${thStyle}">${c.header}</th>`;
         }).join('')}</tr>`;
     }
@@ -43570,7 +43603,9 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
                 row.classList.add('memo-data-row');
             }
             modifiedColumns.forEach(col => {
-                const cellClass = col.key === 'cardStatus' ? 'col-card-status' : '';
+                const cellClass = col.key === 'cardStatus'
+                    ? 'col-card-status'
+                    : (isZinatCollectionReport ? `col-${col.key === 'requesterName' ? 'requester' : (col.key === 'collectedBy' ? 'collector' : col.key)}` : '');
                 if (col.key === 'seq') {
                     rowHTML += `<td class="${cellClass}" style="${tdStyle}">${index + 1}</td>`;
                 }
@@ -43615,7 +43650,23 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
         .replace('{date}', new Date().toLocaleDateString('ar-EG'));
     const companyNameForReportHtml = (state.settings.replacementReportCompanyName || state.settings.companyName).replace(/\n/g, '<br>');
     const printedByText = `تمت الطباعة بواسطة: ${(loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم'} | ${new Date().toLocaleString('ar-EG')}`;
-    const headerContent = `
+    const headerContent = isZinatCollectionReport
+        ? `
+        <div class="zinat-report-header-box">
+            <div class="zinat-report-header-top">
+                <div class="zinat-report-header-right">${companyNameForReportHtml}</div>
+                <div class="zinat-report-header-center">
+                    <h4>${title}</h4>
+                </div>
+                <div class="zinat-report-header-left">${state.settings.companyLogo ? `<img src="${state.settings.companyLogo}" alt="Company Logo" class="company-logo">` : ''}</div>
+            </div>
+            <div class="zinat-report-header-meta">
+                <span>عدد العمليات: ${data.length}</span>
+                <span>${printedByText}</span>
+            </div>
+        </div>
+    `
+        : `
 
         <div class="report-header-center" style="font-size: 14px; line-height: 1.2; padding: 4px 0; width: 100%;">
 
@@ -43752,17 +43803,22 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     }
     else if ((reportType === 'judicial_collection_report' || reportType === 'zinat_collection_report') && summary.totalPaid !== undefined) {
         const totalPaid = summary.totalPaid;
-        // The number of columns before the amount columns is 5 for both reports
-        const colspan = 5;
+        const amountColIndex = modifiedColumns.findIndex(c => c.key === 'amount');
+        const colspan = amountColIndex > 0 ? amountColIndex : 5;
+        const trailingColsCount = Math.max(0, modifiedColumns.length - colspan - 1);
+        const trailingCells = Array.from({ length: trailingColsCount }, () => `<td style="border: 1px solid #000;"></td>`).join('');
+        const countNote = reportType === 'zinat_collection_report' && summary.totalCount !== undefined
+            ? ` (${summary.totalCount} إيصال)`
+            : '';
         const summaryRowHTML = `
 
-            <tr class="report-summary-row" style="background-color: #f2f2f2; font-weight: bold; border-top: 2px solid #000;">
+            <tr class="report-summary-row" style="background-color: #e2e8f0; font-weight: bold; border-top: 2px solid #000;">
 
-                <td colspan="${colspan}" style="text-align: left; border: 1px solid #000; padding: 5px;">إجمالي التحصيل</td>
+                <td colspan="${colspan}" style="text-align: left; border: 1px solid #000; padding: 6px 10px;">إجمالي التحصيل${countNote}</td>
 
-                <td style="border: 1px solid #000; padding: 5px;">${totalPaid.toLocaleString()} ج.م</td>
+                <td style="border: 1px solid #000; padding: 6px 10px; font-weight: 800;">${totalPaid.toLocaleString()} ج.م</td>
 
-                <td style="border: 1px solid #000;"></td>
+                ${trailingCells}
 
             </tr>
 
@@ -44003,6 +44059,192 @@ const handlePrintReport = () => {
                 text-align: center !important;
 
                 vertical-align: middle !important;
+
+            }
+
+            .zinat-collection-report {
+
+                width: 100% !important;
+
+                border-collapse: collapse !important;
+
+                border: 1.5px solid #1e293b !important;
+
+            }
+
+            .zinat-collection-report thead th {
+
+                background: #f1f5f9 !important;
+
+                color: #0f172a !important;
+
+                font-weight: 700 !important;
+
+                font-size: 10.5pt !important;
+
+                padding: 7px 8px !important;
+
+                border: 1px solid #334155 !important;
+
+                text-align: center !important;
+
+                white-space: nowrap;
+
+            }
+
+            .zinat-collection-report thead tr:first-child th {
+
+                background: #ffffff !important;
+
+                border: none !important;
+
+                padding: 0 0 6px 0 !important;
+
+            }
+
+            .zinat-collection-report tbody td {
+
+                padding: 6px 8px !important;
+
+                border: 1px solid #475569 !important;
+
+                font-size: 10pt !important;
+
+                text-align: center !important;
+
+                vertical-align: middle !important;
+
+                color: #0f172a !important;
+
+                white-space: nowrap;
+
+            }
+
+            .zinat-collection-report tbody tr:nth-child(even) {
+
+                background-color: #f8fafc !important;
+
+            }
+
+            .zinat-collection-report td.col-requester,
+
+            .zinat-collection-report td.col-address,
+
+            .zinat-collection-report td.col-collector {
+
+                white-space: normal !important;
+
+                word-break: break-word !important;
+
+                line-height: 1.35 !important;
+
+            }
+
+            .zinat-collection-report td.col-requester,
+
+            .zinat-collection-report td.col-address {
+
+                text-align: right !important;
+
+            }
+
+            .zinat-collection-report td.col-amount {
+
+                font-weight: 700 !important;
+
+            }
+
+            .zinat-collection-report .report-summary-row td {
+
+                background: #e2e8f0 !important;
+
+                font-weight: 800 !important;
+
+                font-size: 10.5pt !important;
+
+                padding: 7px 8px !important;
+
+                border: 1px solid #1e293b !important;
+
+                border-top: 2px solid #0f172a !important;
+
+                text-align: center !important;
+
+            }
+
+            .zinat-report-header-box {
+
+                border-bottom: 2px solid #0f172a;
+
+                padding: 4px 2px 8px;
+
+                margin-bottom: 6px;
+
+                color: #0f172a;
+
+            }
+
+            .zinat-report-header-top {
+
+                display: flex;
+
+                align-items: center;
+
+                justify-content: space-between;
+
+                gap: 12px;
+
+            }
+
+            .zinat-report-header-right {
+
+                text-align: right;
+
+                font-size: 11pt;
+
+                font-weight: 700;
+
+                line-height: 1.4;
+
+            }
+
+            .zinat-report-header-center {
+
+                flex: 1;
+
+                text-align: center;
+
+            }
+
+            .zinat-report-header-center h4 {
+
+                margin: 0;
+
+                font-size: 13.5pt;
+
+                font-weight: 800;
+
+            }
+
+            .zinat-report-header-meta {
+
+                display: flex;
+
+                justify-content: space-between;
+
+                align-items: center;
+
+                margin-top: 6px;
+
+                padding-top: 5px;
+
+                border-top: 1px dashed #64748b;
+
+                font-size: 9pt;
+
+                font-weight: 600;
+
+                color: #334155;
 
             }
 

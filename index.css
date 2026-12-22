@@ -5274,3 +5274,161 @@ body.dark-mode .perm-user-role-pill.is-checked {
 body.dark-mode .perm-user-roles-box {
     border-top-color: #334155;
 }
+
+/* تنسيق موحد وأنيق لتقرير تحصيل زينات (عرض وطباعة) */
+#report-results-table.zinat-collection-report,
+.zinat-collection-report {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #334155 !important;
+    margin: 0 auto !important;
+}
+
+.zinat-collection-report thead th {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    font-size: 10.5pt !important;
+    padding: 8px 10px !important;
+    border: 1px solid #475569 !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    white-space: nowrap;
+}
+
+.zinat-collection-report thead tr:first-child th {
+    background: #ffffff !important;
+    border: none !important;
+    padding: 0 0 8px 0 !important;
+}
+
+.zinat-collection-report tbody td {
+    padding: 7px 10px !important;
+    border: 1px solid #94a3b8 !important;
+    font-size: 10pt !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    color: #0f172a !important;
+    white-space: nowrap;
+}
+
+.zinat-collection-report tbody tr:nth-child(even) {
+    background-color: #f8fafc !important;
+}
+
+.zinat-collection-report td.col-requester,
+.zinat-collection-report td.col-address,
+.zinat-collection-report td.col-collector {
+    white-space: normal !important;
+    word-break: break-word !important;
+    line-height: 1.4 !important;
+}
+
+.zinat-collection-report td.col-requester,
+.zinat-collection-report td.col-address {
+    text-align: right !important;
+    min-width: 130px;
+    max-width: 240px;
+}
+
+.zinat-collection-report td.col-seq {
+    width: 42px;
+    font-weight: 700;
+    color: #475569 !important;
+}
+
+.zinat-collection-report td.col-amount {
+    font-weight: 700 !important;
+    color: #065f46 !important;
+    direction: rtl;
+}
+
+.zinat-collection-report .report-summary-row td {
+    background: #e2e8f0 !important;
+    color: #0f172a !important;
+    font-weight: 800 !important;
+    font-size: 10.5pt !important;
+    padding: 8px 10px !important;
+    border: 1px solid #334155 !important;
+    border-top: 2px solid #0f172a !important;
+}
+
+.zinat-report-header-box {
+    border: 1px solid #cbd5e1;
+    border-bottom: 2px solid #0f172a;
+    border-radius: 6px;
+    background: #f8fafc;
+    padding: 10px 14px 8px;
+    margin-bottom: 4px;
+    color: #0f172a;
+}
+
+.zinat-report-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.zinat-report-header-right {
+    text-align: right;
+    font-size: 11pt;
+    font-weight: 700;
+    line-height: 1.45;
+    min-width: 150px;
+}
+
+.zinat-report-header-center {
+    flex: 1;
+    text-align: center;
+}
+
+.zinat-report-header-center h4 {
+    margin: 0;
+    font-size: 13.5pt;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.zinat-report-header-left {
+    min-width: 90px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+}
+
+.zinat-report-header-left .company-logo {
+    max-width: 72px !important;
+    max-height: 54px !important;
+    object-fit: contain;
+}
+
+.zinat-report-header-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px dashed #94a3b8;
+    font-size: 9pt;
+    font-weight: 600;
+    color: #334155;
+}
+
+@media print {
+    .zinat-report-header-box {
+        background: #ffffff !important;
+        border: none !important;
+        border-bottom: 2px solid #000000 !important;
+        border-radius: 0 !important;
+        padding: 4px 2px 8px !important;
+    }
+    .zinat-collection-report,
+    .zinat-collection-report tbody td {
+        border-color: #334155 !important;
+    }
+}
