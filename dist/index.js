@@ -44818,6 +44818,8 @@ const handlePrintReport = () => {
         }
         // التحقق من وجود فئة التقرير العريض لضبط هوامش الصفحة برمجياً قبل الطباعة
         const isFaultyPrepaid = printArea.querySelector('.faulty-prepaid-report') !== null;
+        const isReplacementStatus = printArea.querySelector('.replacement-status-report') !== null;
+        const isCompactWideReport = isFaultyPrepaid || isReplacementStatus;
         const printWindow = window.open('', '_blank');
         if (!printWindow) {
             showToast('فشل فتح نافذة الطباعة. يرجى السماح بالنوافذ المنبثقة.', 'error');
@@ -44841,9 +44843,9 @@ const handlePrintReport = () => {
 
             @page {
 
-                size: landscape;
+                size: A4 landscape;
 
-                margin: 5mm ${isFaultyPrepaid ? '5mm' : '10mm'} 15mm ${isFaultyPrepaid ? '5mm' : '10mm'}; /* ضبط الهوامش الجانبية للتقارير العريضة */
+                margin: ${isCompactWideReport ? '4mm 4mm 10mm 4mm' : '5mm 10mm 15mm 10mm'}; /* ضبط الهوامش الجانبية للتقارير العريضة */
 
             }
 
@@ -44856,6 +44858,10 @@ const handlePrintReport = () => {
                 background-color: #fff !important;
 
                 font-family: 'Tajawal', sans-serif;
+
+                margin: 0 !important;
+
+                padding: 0 !important;
 
             }
 
@@ -44929,19 +44935,51 @@ const handlePrintReport = () => {
 
             }
 
-            /* Special smaller font for the wide replacement report to make it fit */
+            /* Special compact wrapping & containment for the wide replacement report so it fits within A4 landscape paper */
+
+            .replacement-status-report {
+
+                width: 100% !important;
+
+                max-width: 100% !important;
+
+                border-collapse: collapse !important;
+
+                border: 1.5px solid #000 !important;
+
+                margin: 0 auto !important;
+
+            }
 
             .replacement-status-report th, .replacement-status-report td {
 
-                font-size: 8pt !important;
+                font-size: 6.8pt !important;
 
-                padding: 2px !important;
+                padding: 1.5px 2px !important;
 
-                white-space: nowrap;
+                line-height: 1.2 !important;
+
+                white-space: normal !important;
+
+                word-break: break-word !important;
+
+                overflow-wrap: anywhere !important;
 
                 text-align: center !important;
 
                 vertical-align: middle !important;
+
+                border: 1px solid #000 !important;
+
+                color: #000 !important;
+
+            }
+
+            .replacement-status-report th {
+
+                background-color: #e2e8f0 !important;
+
+                font-weight: 700 !important;
 
             }
 
@@ -45237,6 +45275,19 @@ const handlePrintReport = () => {
         printWindow.document.close();
         // A short delay is often necessary to ensure the content is rendered before printing.
         setTimeout(() => {
+            try {
+                const wideTbl = printWindow.document.querySelector('table.replacement-status-report, table.faulty-prepaid-report');
+                if (wideTbl) {
+                    // A4 landscape مع هوامش 4مم يمين ويسار = 289مم (~1092px عند 96dpi)؛ نضبط الحد الأقصى الآمن عند 1040px
+                    const maxSafeWidthPx = 1040;
+                    const actualWidthPx = wideTbl.scrollWidth || wideTbl.getBoundingClientRect().width;
+                    if (actualWidthPx > maxSafeWidthPx) {
+                        const fitZoom = Math.max(0.55, Math.min(1, maxSafeWidthPx / actualWidthPx));
+                        printWindow.document.body.style.zoom = fitZoom.toFixed(3);
+                    }
+                }
+            }
+            catch (_) { }
             printWindow.focus();
             printWindow.print();
             printWindow.close();

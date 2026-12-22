@@ -4018,9 +4018,13 @@ html {
     width: 100% !important;
 }
 
-/* تنسيق تقرير أعطال مسبق الدفع ليطابق تقرير الإحلال */
-.faulty-prepaid-report {
+/* تنسيق تقرير أعطال مسبق الدفع وتقرير الإحلال لاحتواء كامل الأعمدة داخل الورقة */
+.faulty-prepaid-report,
+.replacement-status-report {
+    width: 100% !important;
+    max-width: 100% !important;
     border: 2px solid #000 !important;
+    border-collapse: collapse !important;
     color: #000 !important;
     margin: 0 auto !important;
 }
@@ -4035,15 +4039,37 @@ html {
     color: #000 !important;
 }
 
-.faulty-prepaid-report th {
-    background-color: #e0e0e0 !important;
+.replacement-status-report th, .replacement-status-report td {
+    font-size: 7.2pt !important;
+    padding: 2px !important;
+    border: 1px solid #000 !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+    line-height: 1.2 !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    color: #000 !important;
+}
+
+.faulty-prepaid-report th,
+.replacement-status-report th {
+    background-color: #e2e8f0 !important;
     font-weight: bold !important;
 }
 
-/* إلغاء الهوامش الجانبية للجسم عند طباعة هذا التقرير تحديداً */
+/* إلغاء الهوامش الجانبية للجسم عند طباعة التقارير العريضة تحديداً */
 @media print {
-    body:has(.faulty-prepaid-report) {
-        margin: 5mm !important; /* ضبط الهوامش لضمان أقصى عرض للجدول دون قص */
+    body:has(.faulty-prepaid-report),
+    body:has(.replacement-status-report) {
+        margin: 4mm !important; /* ضبط الهوامش لضمان أقصى عرض للجدول دون قص أو بروز */
+    }
+    .replacement-status-report {
+        font-size: 6.8pt !important;
+    }
+    .replacement-status-report th, .replacement-status-report td {
+        font-size: 6.8pt !important;
+        padding: 1.5px 2px !important;
     }
 }
 
