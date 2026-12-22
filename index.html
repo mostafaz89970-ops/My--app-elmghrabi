@@ -3708,6 +3708,9 @@
                             <option value="paid">خالص</option>
                             <option value="late">متأخر</option>
                         </select>
+                        <select name="filter-collector" class="table-filter">
+                            <option value="">كل المحصلين</option>
+                        </select>
                         <select name="filter-treasury-status" class="table-filter">
                             <option value="">كل حالات الخزينة</option>
                             <option value="pending">⏳ معلق للتصفية</option>
@@ -3748,6 +3751,9 @@
                             <label style="font-size: 12px; margin-bottom: 2px;">إلى تاريخ</label>
                             <input type="date" name="filter-date-to" class="table-filter">
                         </div>
+                        <select name="filter-collector" class="table-filter">
+                            <option value="">كل المحصلين</option>
+                        </select>
                         <select name="filter-treasury-status" class="table-filter">
                             <option value="">كل حالات الخزينة</option>
                             <option value="pending">⏳ معلق للتصفية</option>
@@ -12482,7 +12488,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261222_zinat_topbar_required_net"></script>
+  <script defer src="./dist/index.js?v=20261222_zinat_collector_filter"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {

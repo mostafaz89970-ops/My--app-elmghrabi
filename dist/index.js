@@ -16713,7 +16713,24 @@ const renderZinatCollectionSection = () => {
     const mobileFilter = filterForm ? (((_b = filterForm.querySelector('[name="filter-mobile"]')) === null || _b === void 0 ? void 0 : _b.value.toLowerCase()) || '') : '';
     const dateFromFilter = filterForm ? (((_c = filterForm.querySelector('[name="filter-date-from"]')) === null || _c === void 0 ? void 0 : _c.value) || '') : '';
     const dateToFilter = filterForm ? (((_d = filterForm.querySelector('[name="filter-date-to"]')) === null || _d === void 0 ? void 0 : _d.value) || '') : '';
+    const collectorSelect = filterForm === null || filterForm === void 0 ? void 0 : filterForm.querySelector('[name="filter-collector"]');
     const treasuryStatusFilter = ((_e = filterForm === null || filterForm === void 0 ? void 0 : filterForm.querySelector('[name="filter-treasury-status"]')) === null || _e === void 0 ? void 0 : _e.value) || '';
+    const scopedZinat = state.zinatCollection.filter(matchesCurrentScope);
+    if (collectorSelect) {
+        const currentCollectorVal = collectorSelect.value;
+        const uniqueCollectors = [...new Set(scopedZinat.flatMap(i => (i.payments || []).map((p) => String(p.collectedBy || p.collectorUsername || '').trim())).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+        const collectorsKey = uniqueCollectors.join('\u0001');
+        if (collectorSelect.dataset.collectorsKey !== collectorsKey) {
+            collectorSelect.innerHTML = `<option value="">كل المحصلين</option>`
+                + uniqueCollectors.map(c => `<option value="${c}">${c}</option>`).join('')
+                + `<option value="__none__">بدون محصل (غير محصّل)</option>`;
+            collectorSelect.dataset.collectorsKey = collectorsKey;
+            if (currentCollectorVal && (currentCollectorVal === '__none__' || uniqueCollectors.includes(currentCollectorVal))) {
+                collectorSelect.value = currentCollectorVal;
+            }
+        }
+    }
+    const collectorFilter = (collectorSelect === null || collectorSelect === void 0 ? void 0 : collectorSelect.value) || '';
     // Address Multi-select Logic
     const addressMultiselect = document.querySelector('#filter-zinat-address-multiselect .multiselect-options');
     const addressBtn = document.querySelector('#filter-zinat-address-multiselect .multiselect-btn');
@@ -16735,7 +16752,6 @@ const renderZinatCollectionSection = () => {
             addressBtn.textContent = selectedAddresses.length > 0 ? selectedAddresses.join('، ') : (addressBtn.getAttribute('data-placeholder') || 'اختر العناوين...');
     }
     const isAdmin = hasPermission('manage_collection');
-    const scopedZinat = state.zinatCollection.filter(matchesCurrentScope);
     renderCollectionTreasuryBar('zinat-treasury-link-bar', 'تحصيل زينات', scopedZinat, (it) => {
         const totalAmt = Number(it.amount || 0);
         const settledAmt = (it.payments || []).reduce((s, p) => s + (isCollectionPaymentSettled(p) ? (Number(p === null || p === void 0 ? void 0 : p.amount) || 0) : 0), 0);
@@ -16750,7 +16766,12 @@ const renderZinatCollectionSection = () => {
         const matchDateFrom = !dateFromFilter || (Boolean(itemDateISO) && itemDateISO >= dateFromFilter);
         const matchDateTo = !dateToFilter || (Boolean(itemDateISO) && itemDateISO <= dateToFilter);
         const matchAddress = selectedAddresses.length === 0 || selectedAddresses.includes(item.address);
-        if (!matchName || !matchMobile || !matchDateFrom || !matchDateTo || !matchAddress)
+        const itemCollectors = (item.payments || [])
+            .map((p) => String(p.collectedBy || p.collectorUsername || '').trim())
+            .filter(Boolean);
+        const matchCollector = !collectorFilter
+            || (collectorFilter === '__none__' ? itemCollectors.length === 0 : itemCollectors.includes(collectorFilter));
+        if (!matchName || !matchMobile || !matchDateFrom || !matchDateTo || !matchAddress || !matchCollector)
             return false;
         if (treasuryStatusFilter) {
             const payments = item.payments || [];

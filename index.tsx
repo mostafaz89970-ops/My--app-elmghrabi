@@ -22797,7 +22797,45 @@ const handlePrintJudicialControlDetails = () => {
 
         const dateToFilter = filterForm ? ((filterForm.querySelector('[name="filter-date-to"]') as HTMLInputElement | null)?.value || '') : '';
 
+        const collectorSelect = filterForm?.querySelector('[name="filter-collector"]') as HTMLSelectElement | null;
+
         const treasuryStatusFilter = (filterForm?.querySelector('[name="filter-treasury-status"]') as HTMLSelectElement | null)?.value || '';
+
+        const scopedZinat = state.zinatCollection.filter(matchesCurrentScope);
+
+        if (collectorSelect) {
+
+            const currentCollectorVal = collectorSelect.value;
+
+            const uniqueCollectors = [...new Set(
+
+                scopedZinat.flatMap(i => (i.payments || []).map((p: Payment) => String(p.collectedBy || p.collectorUsername || '').trim())).filter(Boolean)
+
+            )].sort((a, b) => a.localeCompare(b, 'ar'));
+
+            const collectorsKey = uniqueCollectors.join('\u0001');
+
+            if (collectorSelect.dataset.collectorsKey !== collectorsKey) {
+
+                collectorSelect.innerHTML = `<option value="">كل المحصلين</option>`
+
+                    + uniqueCollectors.map(c => `<option value="${c}">${c}</option>`).join('')
+
+                    + `<option value="__none__">بدون محصل (غير محصّل)</option>`;
+
+                collectorSelect.dataset.collectorsKey = collectorsKey;
+
+                if (currentCollectorVal && (currentCollectorVal === '__none__' || uniqueCollectors.includes(currentCollectorVal))) {
+
+                    collectorSelect.value = currentCollectorVal;
+
+                }
+
+            }
+
+        }
+
+        const collectorFilter = collectorSelect?.value || '';
 
 
 
@@ -22843,8 +22881,6 @@ const handlePrintJudicialControlDetails = () => {
 
         const isAdmin = hasPermission('manage_collection');
 
-        const scopedZinat = state.zinatCollection.filter(matchesCurrentScope);
-
         renderCollectionTreasuryBar(
             'zinat-treasury-link-bar',
             'تحصيل زينات',
@@ -22879,7 +22915,14 @@ const handlePrintJudicialControlDetails = () => {
 
             const matchAddress = selectedAddresses.length === 0 || selectedAddresses.includes(item.address);
 
-            if (!matchName || !matchMobile || !matchDateFrom || !matchDateTo || !matchAddress) return false;
+            const itemCollectors = (item.payments || [])
+                .map((p: Payment) => String(p.collectedBy || p.collectorUsername || '').trim())
+                .filter(Boolean);
+
+            const matchCollector = !collectorFilter
+                || (collectorFilter === '__none__' ? itemCollectors.length === 0 : itemCollectors.includes(collectorFilter));
+
+            if (!matchName || !matchMobile || !matchDateFrom || !matchDateTo || !matchAddress || !matchCollector) return false;
 
             if (treasuryStatusFilter) {
                 const payments = item.payments || [];
