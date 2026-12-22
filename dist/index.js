@@ -16164,8 +16164,56 @@ const settleCollectionItemsToTreasury = async (sourceType, targetRecordId) => {
 };
 window.settleJudicialItemToTreasury = (id) => settleCollectionItemsToTreasury('judicial', id);
 window.settleZinatItemToTreasury = (id) => settleCollectionItemsToTreasury('zinat', id);
+/**
+ * Renders grouped address summary cards deducting settled treasury payments
+ * so remaining pending treasury balance and citizen uncollected balance are explicit.
+ */
+const renderCollectionAddressSummary = (containerId, items, getRequired) => {
+    const summaryParent = document.getElementById(containerId);
+    const summaryContainer = summaryParent === null || summaryParent === void 0 ? void 0 : summaryParent.querySelector('.summary-content');
+    if (!summaryContainer || !summaryParent)
+        return;
+    const summaryByAddress = items.reduce((acc, item) => {
+        const addr = item.address || 'غير محدد';
+        if (!acc[addr])
+            acc[addr] = { total: 0, paid: 0, settled: 0, pending: 0, uncollected: 0 };
+        const total = Number(getRequired(item)) || 0;
+        const itemPayments = item.payments || [];
+        let paid = 0;
+        let settled = 0;
+        let pending = 0;
+        itemPayments.forEach((p) => {
+            const amt = Number(p === null || p === void 0 ? void 0 : p.amount) || 0;
+            paid += amt;
+            if (isCollectionPaymentSettled(p))
+                settled += amt;
+            else
+                pending += amt;
+        });
+        acc[addr].total += total;
+        acc[addr].paid += paid;
+        acc[addr].settled += settled;
+        acc[addr].pending += pending;
+        acc[addr].uncollected += (total - paid);
+        return acc;
+    }, {});
+    summaryContainer.innerHTML = Object.entries(summaryByAddress).map(([addr, counts]) => `
+            <div class="summary-card" style="background: #ffffff; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 195px; flex: 1 1 215px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+                <div style="font-weight: 800; color: #0f172a; margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1px solid #e2e8f0; font-size: 0.95rem;">${addr}</div>
+                <div style="font-size: 0.85em; color: #334155; display: flex; justify-content: space-between; margin-bottom: 3px;"><span>المطلوب:</span><strong>${counts.total.toLocaleString()} ج.م</strong></div>
+                <div style="font-size: 0.85em; color: #0369a1; display: flex; justify-content: space-between; margin-bottom: 3px;"><span>المحصّل:</span><strong>${counts.paid.toLocaleString()} ج.م</strong></div>
+                <div style="font-size: 0.85em; color: #15803d; display: flex; justify-content: space-between; margin-bottom: 6px;"><span>خصم المُصفّى:</span><strong>- ${counts.settled.toLocaleString()} ج.م</strong></div>
+                <div style="font-size: 0.88em; font-weight: 800; background: ${counts.pending > 0 ? '#fef3c7' : '#dcfce7'}; color: ${counts.pending > 0 ? '#b45309' : '#15803d'}; border: 1px solid ${counts.pending > 0 ? '#fcd34d' : '#86efac'}; border-radius: 6px; padding: 5px 8px; display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span>المعلق للخزينة:</span>
+                    <span>${counts.pending.toLocaleString()} ج.م</span>
+                </div>
+                <div style="font-size: 0.8em; color: ${counts.uncollected > 0 ? '#dc2626' : '#64748b'}; display: flex; justify-content: space-between;"><span>متبقي عند المواطنين:</span><strong>${counts.uncollected.toLocaleString()} ج.م</strong></div>
+            </div>
+        `).join('');
+    summaryParent.style.display = items.length > 0 ? 'block' : 'none';
+};
 const renderJudicialCollectionSection = () => {
-    var _a, _b, _c;
+    var _a, _b, _c, _d, _e;
     const tableBody = document.querySelector('#collection-judicial-table tbody');
     if (!tableBody)
         return;
@@ -16175,6 +16223,8 @@ const renderJudicialCollectionSection = () => {
         <tr>
 
             <th>اسم المخالف</th>
+
+            <th>العنوان</th>
 
             <th>نوع المحضر</th>
 
@@ -16190,6 +16240,8 @@ const renderJudicialCollectionSection = () => {
 
             <th>المتبقي</th>
 
+            <th>اسم المحصل</th>
+
             <th>الخزينة</th>
 
             <th class="actions-cell">إجراءات</th>
@@ -16200,7 +16252,10 @@ const renderJudicialCollectionSection = () => {
     const filterForm = document.getElementById('judicial-collection-filter-form');
     const nameFilter = ((_a = filterForm === null || filterForm === void 0 ? void 0 : filterForm.querySelector('[name="filter-name"]')) === null || _a === void 0 ? void 0 : _a.value.trim().toLowerCase()) || '';
     const paymentStatusFilter = ((_b = filterForm === null || filterForm === void 0 ? void 0 : filterForm.querySelector('[name="filter-payment-status"]')) === null || _b === void 0 ? void 0 : _b.value) || '';
-    const treasuryStatusFilter = ((_c = filterForm === null || filterForm === void 0 ? void 0 : filterForm.querySelector('[name="filter-treasury-status"]')) === null || _c === void 0 ? void 0 : _c.value) || '';
+    const dateFromFilter = ((_c = filterForm === null || filterForm === void 0 ? void 0 : filterForm.querySelector('[name="filter-date-from"]')) === null || _c === void 0 ? void 0 : _c.value) || '';
+    const dateToFilter = ((_d = filterForm === null || filterForm === void 0 ? void 0 : filterForm.querySelector('[name="filter-date-to"]')) === null || _d === void 0 ? void 0 : _d.value) || '';
+    const collectorSelect = filterForm === null || filterForm === void 0 ? void 0 : filterForm.querySelector('[name="filter-collector"]');
+    const treasuryStatusFilter = ((_e = filterForm === null || filterForm === void 0 ? void 0 : filterForm.querySelector('[name="filter-treasury-status"]')) === null || _e === void 0 ? void 0 : _e.value) || '';
     tableBody.innerHTML = '';
     // Filter items that are Under Investigation, Reconciled, or have collected payments
     const baseJudicialItems = state.judicialControl.filter(item => {
@@ -16208,14 +16263,64 @@ const renderJudicialCollectionSection = () => {
             return false;
         return item.status === 'قيد التحقيق' || item.status === 'تم التصالح' || (item.payments || []).length > 0;
     });
-    renderCollectionTreasuryBar('judicial-treasury-link-bar', 'تحصيل الضبطية القضائية', baseJudicialItems, (it) => Number(it.reconciliationAmount || 0), 'judicial_settle_btn', () => {
+    // Multi-select addresses
+    const addressMultiselect = document.querySelector('#filter-judicial-address-multiselect .multiselect-options');
+    const addressBtn = document.querySelector('#filter-judicial-address-multiselect .multiselect-btn');
+    let selectedAddresses = [];
+    if (addressMultiselect) {
+        const currentSelection = Array.from(addressMultiselect.querySelectorAll('input:checked')).map((i) => i.value);
+        const uniqueAddresses = [...new Set(baseJudicialItems.map(i => i.address).filter(a => a))].sort();
+        const addressesKey = uniqueAddresses.join('\u0001');
+        if (addressMultiselect.dataset.addressesKey !== addressesKey) {
+            addressMultiselect.innerHTML = uniqueAddresses.map(addr => `
+                <label><input type="checkbox" class="address-checkbox" value="${addr}" ${currentSelection.includes(addr) ? 'checked' : ''}><span>${addr}</span></label>
+            `).join('');
+            addressMultiselect.dataset.addressesKey = addressesKey;
+        }
+        selectedAddresses = Array.from(addressMultiselect.querySelectorAll('input:checked')).map((i) => i.value);
+        if (addressBtn)
+            addressBtn.textContent = selectedAddresses.length > 0 ? selectedAddresses.join('، ') : (addressBtn.getAttribute('data-placeholder') || 'اختر العناوين...');
+    }
+    // Dynamic collector select
+    if (collectorSelect) {
+        const currentCollectorVal = collectorSelect.value;
+        const uniqueCollectors = [...new Set(baseJudicialItems.flatMap(i => (i.payments || []).map((p) => String(p.collectedBy || p.collectorUsername || '').trim())).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+        const collectorsKey = uniqueCollectors.join('\u0001');
+        if (collectorSelect.dataset.collectorsKey !== collectorsKey) {
+            collectorSelect.innerHTML = `<option value="">كل المحصلين</option>`
+                + uniqueCollectors.map(c => `<option value="${c}">${c}</option>`).join('')
+                + `<option value="__none__">بدون محصل (غير محصّل)</option>`;
+            collectorSelect.dataset.collectorsKey = collectorsKey;
+            if (currentCollectorVal && (currentCollectorVal === '__none__' || uniqueCollectors.includes(currentCollectorVal))) {
+                collectorSelect.value = currentCollectorVal;
+            }
+        }
+    }
+    const collectorFilter = (collectorSelect === null || collectorSelect === void 0 ? void 0 : collectorSelect.value) || '';
+    renderCollectionTreasuryBar('judicial-treasury-link-bar', 'تحصيل الضبطية القضائية', baseJudicialItems, (it) => {
+        const totalAmt = Number(it.reconciliationAmount || 0);
+        const settledAmt = (it.payments || []).reduce((s, p) => s + (isCollectionPaymentSettled(p) ? (Number(p === null || p === void 0 ? void 0 : p.amount) || 0) : 0), 0);
+        return Math.max(0, totalAmt - settledAmt);
+    }, 'judicial_settle_btn', () => {
         void settleCollectionItemsToTreasury('judicial');
     });
     const collectionItems = baseJudicialItems.filter(item => {
         if (nameFilter && !(item.subscriberName || '').toLowerCase().includes(nameFilter))
             return false;
+        if (selectedAddresses.length > 0 && !selectedAddresses.includes(item.address))
+            return false;
+        const itemDateISO = (parseDateToISO(item.reportDate || '') || (item.reportDate || '')).slice(0, 10);
+        if (dateFromFilter && (!itemDateISO || itemDateISO < dateFromFilter))
+            return false;
+        if (dateToFilter && (!itemDateISO || itemDateISO > dateToFilter))
+            return false;
         const total = Number(item.reconciliationAmount || 0);
         const payments = item.payments || [];
+        const itemCollectors = payments.map((p) => String(p.collectedBy || p.collectorUsername || '').trim()).filter(Boolean);
+        if (collectorFilter === '__none__' && itemCollectors.length > 0)
+            return false;
+        if (collectorFilter && collectorFilter !== '__none__' && !itemCollectors.includes(collectorFilter))
+            return false;
         const paid = payments.reduce((sum, p) => sum + p.amount, 0);
         const remaining = total - paid;
         const isFullyPaid = total > 0 && remaining <= 0;
@@ -16236,7 +16341,8 @@ const renderJudicialCollectionSection = () => {
         return true;
     });
     if (collectionItems.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="10" style="text-align: center;">لا توجد مطالبات مالية أو محاضر مطابقة.</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="12" style="text-align: center;">لا توجد مطالبات مالية أو محاضر مطابقة.</td></tr>`;
+        renderCollectionAddressSummary('judicial-summary-by-address', [], (it) => Number(it.reconciliationAmount || 0));
         return;
     }
     let totalReconciliation = 0;
@@ -16265,35 +16371,25 @@ const renderJudicialCollectionSection = () => {
         else if (isFullyPaid) {
             statusBadge = `<span class="status-badge bg-success">خالص</span>`;
         }
-        const viewButtonHTML = hasButtonPermission('view_button')
-            ? `<button class="action-btn view" onclick="window.viewJudicialCollectionRecord(${item.id})" title="عرض المحضر"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>`
-            : '';
-        const editButtonHTML = hasButtonPermission('edit_button')
-            ? `<button class="action-btn edit" onclick="window.editJudicialCollectionRecord(${item.id})" title="تعديل المحضر"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0-2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>`
-            : '';
-        const deleteButtonHTML = hasButtonPermission('delete_button')
-            ? `<button class="action-btn delete" onclick="window.handleDeleteJudicialCollectionRecord(${item.id})" title="حذف المحضر"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></button>`
-            : '';
-        let statusActionsHTML = '';
-        if (item.status === 'قيد التحقيق' && isAdmin) {
-            statusActionsHTML = `
-
-                <button class="btn btn-edit-details" style="font-size: 0.8rem; padding: 2px 5px;" onclick="window.updateJudicialStatus(${item.id}, 'تم التصالح')">تفعيل / تصالح</button>
-
-                <button class="btn btn-delete" style="font-size: 0.8rem; padding: 2px 5px;" onclick="window.updateJudicialStatus(${item.id}, 'محولة للنيابة')">نيابة</button>
-
-            `;
-        }
-        else if (item.status === 'تم التصالح' && !isFullyPaid && isAdmin) {
-            statusActionsHTML = `<button class="btn btn-edit-details" onclick="window.openPaymentModal(${item.id})">تحصيل</button>`;
-        }
-        const hasPendingPayment = paid > 0 && !(item.payments || []).every(isCollectionPaymentSettled);
+        const paymentsList = item.payments || [];
+        const collectorNames = [...new Set(paymentsList
+                .map((p) => String(p.collectedBy || p.collectorUsername || '').trim())
+                .filter(Boolean))];
+        const collectorDisplay = collectorNames.length > 0
+            ? `<span style="font-weight: 600; color: #0f172a;">${collectorNames.join('، ')}</span>`
+            : '<span style="color: #94a3b8;">-</span>';
+        const hasPendingPayment = paid > 0 && !paymentsList.every(isCollectionPaymentSettled);
         const canSettleBtn = hasPendingPayment && hasButtonPermission('judicial_settle_btn');
-        const settleBtnHTML = canSettleBtn
-            ? `<button type="button" class="btn btn-sm" style="background:#059669; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:700; cursor:pointer;" onclick="window.settleJudicialItemToTreasury(${item.id})" title="تصفية وتوريد المبلغ بالخزينة">💵 تصفية</button>`
-            : '';
-        const actionsHTML = `<div class="actions-inline">${viewButtonHTML}${editButtonHTML}${deleteButtonHTML}${statusActionsHTML}${settleBtnHTML}</div>`;
-        const treasuryBadge = buildCollectionTreasuryBadge(item.payments || [], paid);
+        const perRowActionHtml = hasPendingPayment && canSettleBtn
+            ? `<button type="button" class="btn btn-sm" style="background:#059669; color:#fff; border:none; padding:4px 9px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.8rem;" onclick="window.settleJudicialItemToTreasury(${item.id})" title="تصفية وتوريد هذا السطر بالخزينة">💵 تصفية</button>`
+            : (paid > 0
+                ? `<span style="background:#dcfce7; color:#15803d; border:1px solid #86efac; padding:3px 8px; border-radius:6px; font-weight:700; font-size:0.78rem; white-space:nowrap;">✓ مُصفّى</span>`
+                : (item.status === 'تم التصالح' && !isFullyPaid && isAdmin
+                    ? `<button type="button" class="btn btn-sm btn-edit-details" style="padding:4px 9px; border-radius:6px; font-size:0.8rem;" onclick="window.openPaymentModal(${item.id})">💳 تحصيل</button>`
+                    : (item.status === 'قيد التحقيق' && isAdmin
+                        ? `<button type="button" class="btn btn-sm btn-edit-details" style="padding:4px 9px; border-radius:6px; font-size:0.8rem;" onclick="window.updateJudicialStatus(${item.id}, 'تم التصالح')">⚖️ تصالح</button>`
+                        : '')));
+        const treasuryBadge = buildCollectionTreasuryBadge(paymentsList, paid);
         const row = document.createElement('tr');
         if (isFullyPaid)
             row.classList.add('row-success');
@@ -16302,6 +16398,8 @@ const renderJudicialCollectionSection = () => {
         row.innerHTML = `
 
             <td>${item.subscriberName || '-'}</td>
+
+            <td>${item.address || '-'}</td>
 
             <td>${item.reportType || '-'}</td>
 
@@ -16315,21 +16413,145 @@ const renderJudicialCollectionSection = () => {
 
             <td>${receiptNumbers}</td>
 
-            <td>${remaining.toLocaleString()} ج.م</td>
+            <td style="color: ${remaining > 0 ? 'red' : 'green'}; font-weight: bold;">${remaining.toLocaleString()} ج.م</td>
+
+            <td>${collectorDisplay}</td>
 
             <td>${treasuryBadge}</td>
 
-            <td class="actions-cell">${actionsHTML}</td>
+            <td class="actions-cell" style="white-space: nowrap; text-align: center;">
+                <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%;">
+                    ${perRowActionHtml}
+                    <button type="button" class="btn btn-sm judicial-row-menu-btn" data-judicial-id="${item.id}" style="background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; padding:4px 10px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.8rem; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="قائمة الإجراءات">
+                        <span>⋮ الإجراءات</span>
+                        <span style="font-size:0.7rem; color:#64748b;">▾</span>
+                    </button>
+                </div>
+            </td>
 
         `;
         tableBody.appendChild(row);
+    });
+    const closeJudicialFloatingMenu = () => {
+        var _a;
+        (_a = document.getElementById('judicial-floating-actions-menu')) === null || _a === void 0 ? void 0 : _a.remove();
+    };
+    closeJudicialFloatingMenu();
+    if (!window.__judicialFloatingMenuBound) {
+        window.__judicialFloatingMenuBound = true;
+        document.addEventListener('click', (ev) => {
+            const target = ev.target;
+            if ((target === null || target === void 0 ? void 0 : target.closest('#judicial-floating-actions-menu')) || (target === null || target === void 0 ? void 0 : target.closest('.judicial-row-menu-btn')))
+                return;
+            closeJudicialFloatingMenu();
+        });
+        document.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape')
+                closeJudicialFloatingMenu();
+        });
+        window.addEventListener('scroll', closeJudicialFloatingMenu, true);
+        window.addEventListener('resize', closeJudicialFloatingMenu);
+    }
+    tableBody.querySelectorAll('.judicial-row-menu-btn').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const trigger = ev.currentTarget;
+            const recId = Number(trigger.getAttribute('data-judicial-id'));
+            const existing = document.getElementById('judicial-floating-actions-menu');
+            if (existing && Number(existing.getAttribute('data-judicial-id')) === recId) {
+                closeJudicialFloatingMenu();
+                return;
+            }
+            closeJudicialFloatingMenu();
+            const item = (state.judicialControl || []).find((z) => Number(z.id) === recId);
+            if (!item)
+                return;
+            const totalAmt = Number(item.reconciliationAmount || 0);
+            const paymentsList = item.payments || [];
+            const paidAmt = paymentsList.reduce((s, p) => s + p.amount, 0);
+            const isPaidFull = totalAmt > 0 && (totalAmt - paidAmt) <= 0;
+            const hasPending = paidAmt > 0 && !paymentsList.every(isCollectionPaymentSettled);
+            const canAdmin = hasPermission('manage_collection');
+            const canSettle = hasButtonPermission('judicial_settle_btn');
+            const canView = hasButtonPermission('view_button');
+            const canEdit = hasButtonPermission('edit_button');
+            const canDel = canAdmin && hasButtonPermission('delete_button');
+            const menu = document.createElement('div');
+            menu.id = 'judicial-floating-actions-menu';
+            menu.setAttribute('data-judicial-id', String(recId));
+            menu.style.cssText = 'position:fixed; z-index:2147482500; min-width:215px; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; box-shadow:0 16px 38px rgba(15,23,42,0.22); padding:6px; direction:rtl; font-family:inherit; display:flex; flex-direction:column; gap:3px;';
+            const mkItemStyle = (color = '#1e293b') => `width:100%; text-align:right; background:transparent; border:none; border-radius:8px; padding:8px 10px; font-size:0.86rem; font-weight:700; color:${color}; cursor:pointer; display:flex; align-items:center; gap:8px; font-family:inherit; transition:background 0.15s ease;`;
+            const rowsHtml = [];
+            if (item.status === 'قيد التحقيق' && canAdmin) {
+                rowsHtml.push(`<button type="button" data-act="reconcile" style="${mkItemStyle('#0284c7')}"><span>⚖️</span><span>تفعيل / تصالح</span></button>`);
+                rowsHtml.push(`<button type="button" data-act="prosecution" style="${mkItemStyle('#b91c1c')}"><span>🏛️</span><span>تحويل للنيابة</span></button>`);
+            }
+            if (!isPaidFull && canAdmin && (item.status === 'تم التصالح' || paymentsList.length > 0)) {
+                rowsHtml.push(`<button type="button" data-act="collect" style="${mkItemStyle('#0284c7')}"><span>💳</span><span>تحصيل دفعة</span></button>`);
+            }
+            if (hasPending && canSettle) {
+                rowsHtml.push(`<button type="button" data-act="settle" style="${mkItemStyle('#059669')}"><span>💵</span><span>تصفية وتوريد بالخزينة</span></button>`);
+            }
+            rowsHtml.push(`<button type="button" data-act="print-full" style="${mkItemStyle('#334155')}"><span>🖨️</span><span>طباعة إيصال تحصيل رسمي</span></button>`);
+            if (canView) {
+                rowsHtml.push(`<button type="button" data-act="view" style="${mkItemStyle('#475569')}"><span>👁️</span><span>عرض تفاصيل المحضر</span></button>`);
+            }
+            if (canEdit) {
+                rowsHtml.push(`<button type="button" data-act="edit" style="${mkItemStyle('#1d4ed8')}"><span>✏️</span><span>تعديل المحضر</span></button>`);
+            }
+            if (canDel) {
+                rowsHtml.push(`<div style="height:1px; background:#e2e8f0; margin:3px 4px;"></div>`);
+                rowsHtml.push(`<button type="button" data-act="delete" style="${mkItemStyle('#dc2626')}"><span>🗑️</span><span>حذف السجل</span></button>`);
+            }
+            menu.innerHTML = rowsHtml.join('');
+            document.body.appendChild(menu);
+            menu.querySelectorAll('button[data-act]').forEach(actBtn => {
+                actBtn.addEventListener('mouseenter', () => { actBtn.style.background = '#f1f5f9'; });
+                actBtn.addEventListener('mouseleave', () => { actBtn.style.background = 'transparent'; });
+                actBtn.addEventListener('click', () => {
+                    const act = actBtn.getAttribute('data-act');
+                    closeJudicialFloatingMenu();
+                    if (act === 'reconcile')
+                        window.updateJudicialStatus(item.id, 'تم التصالح');
+                    else if (act === 'prosecution')
+                        window.updateJudicialStatus(item.id, 'محولة للنيابة');
+                    else if (act === 'collect')
+                        window.openPaymentModal(item.id);
+                    else if (act === 'settle')
+                        window.settleJudicialItemToTreasury(item.id);
+                    else if (act === 'print-full')
+                        window.printCollectionReceipt(item.id, 'judicial');
+                    else if (act === 'view')
+                        window.viewJudicialCollectionRecord(item.id);
+                    else if (act === 'edit')
+                        window.editJudicialCollectionRecord(item.id);
+                    else if (act === 'delete')
+                        window.handleDeleteJudicialCollectionRecord(item.id);
+                });
+            });
+            const rect = trigger.getBoundingClientRect();
+            const mRect = menu.getBoundingClientRect();
+            const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+            const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+            let leftPos = rect.left;
+            if (leftPos + mRect.width > vw - 12)
+                leftPos = Math.max(12, vw - mRect.width - 12);
+            if (leftPos < 12)
+                leftPos = 12;
+            let topPos = rect.bottom + 6;
+            if (topPos + mRect.height > vh - 12) {
+                topPos = Math.max(12, rect.top - mRect.height - 6);
+            }
+            menu.style.left = `${leftPos}px`;
+            menu.style.top = `${topPos}px`;
+        });
     });
     const summaryRow = document.createElement('tr');
     summaryRow.style.fontWeight = 'bold';
     summaryRow.style.backgroundColor = '#f8f9fa';
     summaryRow.innerHTML = `
 
-        <td colspan="4" style="text-align: left; padding-left: 20px;">الإجمالي</td>
+        <td colspan="5" style="text-align: left; padding-left: 20px;">الإجمالي</td>
 
         <td>${totalReconciliation.toLocaleString()} ج.م</td>
 
@@ -16337,14 +16559,17 @@ const renderJudicialCollectionSection = () => {
 
         <td>-</td>
 
-        <td style="color: ${totalRemaining > 0 ? 'red' : 'green'};">${totalRemaining.toLocaleString()} ج.م</td>
+        <td style="color: ${totalRemaining > 0 ? 'red' : 'green'}; font-weight: bold;">${totalRemaining.toLocaleString()} ج.م</td>
 
         <td>-</td>
 
-        <td></td>
+        <td>-</td>
+
+        <td class="actions-cell"></td>
 
     `;
     tableBody.appendChild(summaryRow);
+    renderCollectionAddressSummary('judicial-summary-by-address', collectionItems, (it) => Number(it.reconciliationAmount || 0));
     // Expose function to window for the onclick handler in HTML string
     window.handleDeleteJudicialCollectionRecord = (id) => {
         handleDeleteJudicialControlRecord(id);
@@ -16989,50 +17214,7 @@ const renderZinatCollectionSection = () => {
     `;
     tableBody.appendChild(summaryRow);
     // Render Summary by Address
-    const summaryContainer = document.querySelector('#zinat-summary-by-address .summary-content');
-    const summaryParent = document.getElementById('zinat-summary-by-address');
-    if (summaryContainer && summaryParent) {
-        const summaryByAddress = filteredData.reduce((acc, item) => {
-            const addr = item.address || 'غير محدد';
-            if (!acc[addr])
-                acc[addr] = { total: 0, paid: 0, settled: 0, pending: 0, uncollected: 0 };
-            const total = Number(item.amount || 0);
-            const itemPayments = item.payments || [];
-            let paid = 0;
-            let settled = 0;
-            let pending = 0;
-            itemPayments.forEach((p) => {
-                const amt = Number(p === null || p === void 0 ? void 0 : p.amount) || 0;
-                paid += amt;
-                if (isCollectionPaymentSettled(p)) {
-                    settled += amt;
-                }
-                else {
-                    pending += amt;
-                }
-            });
-            acc[addr].total += total;
-            acc[addr].paid += paid;
-            acc[addr].settled += settled;
-            acc[addr].pending += pending;
-            acc[addr].uncollected += (total - paid);
-            return acc;
-        }, {});
-        summaryContainer.innerHTML = Object.entries(summaryByAddress).map(([addr, counts]) => `
-                <div class="summary-card" style="background: #ffffff; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 195px; flex: 1 1 215px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-                    <div style="font-weight: 800; color: #0f172a; margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1px solid #e2e8f0; font-size: 0.95rem;">${addr}</div>
-                    <div style="font-size: 0.85em; color: #334155; display: flex; justify-content: space-between; margin-bottom: 3px;"><span>المطلوب:</span><strong>${counts.total.toLocaleString()} ج.م</strong></div>
-                    <div style="font-size: 0.85em; color: #0369a1; display: flex; justify-content: space-between; margin-bottom: 3px;"><span>المحصّل:</span><strong>${counts.paid.toLocaleString()} ج.م</strong></div>
-                    <div style="font-size: 0.85em; color: #15803d; display: flex; justify-content: space-between; margin-bottom: 6px;"><span>خصم المُصفّى:</span><strong>- ${counts.settled.toLocaleString()} ج.م</strong></div>
-                    <div style="font-size: 0.88em; font-weight: 800; background: ${counts.pending > 0 ? '#fef3c7' : '#dcfce7'}; color: ${counts.pending > 0 ? '#b45309' : '#15803d'}; border: 1px solid ${counts.pending > 0 ? '#fcd34d' : '#86efac'}; border-radius: 6px; padding: 5px 8px; display: flex; justify-content: space-between; margin-bottom: 6px;">
-                        <span>المعلق للخزينة:</span>
-                        <span>${counts.pending.toLocaleString()} ج.م</span>
-                    </div>
-                    <div style="font-size: 0.8em; color: ${counts.uncollected > 0 ? '#dc2626' : '#64748b'}; display: flex; justify-content: space-between;"><span>متبقي عند المواطنين:</span><strong>${counts.uncollected.toLocaleString()} ج.م</strong></div>
-                </div>
-            `).join('');
-        summaryParent.style.display = filteredData.length > 0 ? 'block' : 'none';
-    }
+    renderCollectionAddressSummary('zinat-summary-by-address', filteredData, (it) => Number(it.amount || 0));
 };
 const openZinatForm = () => {
     var _a;
@@ -20662,15 +20844,15 @@ const handlePrintTable = (tableId, title) => {
 
                 #transformers-table th:first-child, #transformers-table td:first-child, #transformers-table th:last-child, #transformers-table td:last-child, .actions-cell, #transformer-load-records-table .actions-cell { display: none !important; }
 
-                #collection-zinat-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                #collection-zinat-table, #collection-judicial-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
 
-                #collection-zinat-table th, #collection-zinat-table td { padding: 6px 5px; font-size: 9pt; border: 1px solid #334155; text-align: center; vertical-align: middle; white-space: normal; word-break: break-word; }
+                #collection-zinat-table th, #collection-zinat-table td, #collection-judicial-table th, #collection-judicial-table td { padding: 6px 5px; font-size: 9pt; border: 1px solid #334155; text-align: center; vertical-align: middle; white-space: normal; word-break: break-word; }
 
-                #collection-zinat-table th { background-color: #e2e8f0; color: #0f172a; font-weight: 700; }
+                #collection-zinat-table th, #collection-judicial-table th { background-color: #e2e8f0; color: #0f172a; font-weight: 700; }
 
-                #collection-zinat-table tbody tr:nth-child(even) { background-color: #f8fafc; }
+                #collection-zinat-table tbody tr:nth-child(even), #collection-judicial-table tbody tr:nth-child(even) { background-color: #f8fafc; }
 
-                #collection-zinat-table .status-badge { padding: 2px 6px; border-radius: 4px; font-size: 8.5pt; display: inline-block; }
+                #collection-zinat-table .status-badge, #collection-judicial-table .status-badge { padding: 2px 6px; border-radius: 4px; font-size: 8.5pt; display: inline-block; }
 
                 .print-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
 
@@ -55224,7 +55406,7 @@ function handleNavigation(event) {
  */
 const setupEventListeners = () => {
     // Welcome Screen Listeners
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150, _151, _152, _153, _154, _155, _156, _157, _158, _159, _160, _161, _162, _163, _164, _165, _166, _167, _168, _169, _170, _171, _172;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150, _151, _152, _153, _154, _155, _156, _157, _158, _159, _160, _161, _162, _163, _164, _165, _166, _167, _168, _169, _170, _171;
     (_a = document.getElementById('start-new-btn')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', handleStartNew);
     (_b = document.getElementById('import-from-welcome-btn')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', handleImportFromWelcome);
     // ================= Treasury Event Listeners =================
@@ -55552,9 +55734,31 @@ const setupEventListeners = () => {
     (_39 = document.getElementById('print-judicial-control-list-btn')) === null || _39 === void 0 ? void 0 : _39.addEventListener('click', () => handlePrintTable('judicial-control-table', 'قائمة الضبطية القضائية'));
     (_40 = document.getElementById('print-collection-judicial-btn')) === null || _40 === void 0 ? void 0 : _40.addEventListener('click', () => handlePrintTable('collection-judicial-table', 'قائمة تحصيل الضبطية القضائية'));
     (_41 = document.getElementById('print-collection-zinat-btn')) === null || _41 === void 0 ? void 0 : _41.addEventListener('click', () => handlePrintTable('collection-zinat-table', 'قائمة تحصيل زينات'));
-    // Judicial Collection Filter Listener
-    (_42 = document.getElementById('judicial-collection-filter-form')) === null || _42 === void 0 ? void 0 : _42.addEventListener('input', () => {
+    // Judicial Collection Filter Listeners (full parity with Zinat)
+    const judicialFilterForm = document.getElementById('judicial-collection-filter-form');
+    judicialFilterForm === null || judicialFilterForm === void 0 ? void 0 : judicialFilterForm.addEventListener('submit', (e) => {
+        e.preventDefault();
         renderJudicialCollectionSection();
+    });
+    judicialFilterForm === null || judicialFilterForm === void 0 ? void 0 : judicialFilterForm.addEventListener('change', () => {
+        renderJudicialCollectionSection();
+    });
+    judicialFilterForm === null || judicialFilterForm === void 0 ? void 0 : judicialFilterForm.addEventListener('input', debounceUiInput((e) => {
+        const target = e.target;
+        if (target === null || target === void 0 ? void 0 : target.matches('input[type="text"]')) {
+            renderJudicialCollectionSection();
+        }
+    }, 120));
+    judicialFilterForm === null || judicialFilterForm === void 0 ? void 0 : judicialFilterForm.addEventListener('reset', () => {
+        setTimeout(() => {
+            judicialFilterForm.querySelectorAll('#filter-judicial-address-multiselect input[type="checkbox"]').forEach((cb) => {
+                cb.checked = false;
+            });
+            const addrBtn = judicialFilterForm.querySelector('#filter-judicial-address-multiselect .multiselect-btn');
+            if (addrBtn)
+                addrBtn.textContent = addrBtn.getAttribute('data-placeholder') || 'اختر العناوين...';
+            renderJudicialCollectionSection();
+        }, 0);
     });
     // Judicial Control Filter Listeners
     const judicialControlFilterForm = document.getElementById('judicial-control-filter-form');
@@ -55570,9 +55774,9 @@ const setupEventListeners = () => {
         setTimeout(() => applyAndRenderJudicialControlList(), 0); // Use timeout to allow form to reset first
     });
     // Lost Memo Listeners
-    (_43 = document.getElementById('add-lost-memo-btn')) === null || _43 === void 0 ? void 0 : _43.addEventListener('click', () => openLostMemoForm());
-    (_44 = document.getElementById('lost-memo-form')) === null || _44 === void 0 ? void 0 : _44.addEventListener('submit', handleLostMemoFormSubmit);
-    (_45 = document.getElementById('print-lost-memo-btn')) === null || _45 === void 0 ? void 0 : _45.addEventListener('click', handlePrintLostMemo);
+    (_42 = document.getElementById('add-lost-memo-btn')) === null || _42 === void 0 ? void 0 : _42.addEventListener('click', () => openLostMemoForm());
+    (_43 = document.getElementById('lost-memo-form')) === null || _43 === void 0 ? void 0 : _43.addEventListener('submit', handleLostMemoFormSubmit);
+    (_44 = document.getElementById('print-lost-memo-btn')) === null || _44 === void 0 ? void 0 : _44.addEventListener('click', handlePrintLostMemo);
     const mukSearchForm = document.getElementById('mukayasat-search-form');
     mukSearchForm === null || mukSearchForm === void 0 ? void 0 : mukSearchForm.addEventListener('submit', handleMukayasatSearch);
     if (mukSearchForm) {
@@ -55584,15 +55788,15 @@ const setupEventListeners = () => {
             handleGoBack();
         }
     });
-    (_46 = document.getElementById('meters-table-filter')) === null || _46 === void 0 ? void 0 : _46.addEventListener('input', debounceUiInput((e) => {
+    (_45 = document.getElementById('meters-table-filter')) === null || _45 === void 0 ? void 0 : _45.addEventListener('input', debounceUiInput((e) => {
         const filterValue = e.target.value.toLowerCase();
         const table = document.getElementById('meters-table');
         filterTable(table, filterValue);
     }, 110));
     // Add listeners for multi-filter inputs
     document.querySelectorAll('.multi-filter-container').forEach(container => {
-        // استثناء نموذج زينات من المستمع العام لأنه يستخدم منطق بحث مخصص
-        if (container.id === 'zinat-collection-filter-form')
+        // استثناء نماذج التحصيل من المستمع العام لأنها تستخدم منطق بحث مخصص
+        if (container.id === 'zinat-collection-filter-form' || container.id === 'judicial-collection-filter-form')
             return;
         const targetTableId = container.dataset.tableId;
         container.addEventListener('input', debounceUiInput(() => {
@@ -55613,10 +55817,10 @@ const setupEventListeners = () => {
             });
         }
     });
-    (_47 = document.getElementById('btn-search-subscribers-all')) === null || _47 === void 0 ? void 0 : _47.addEventListener('click', handleAllSubscribersSearch);
-    (_48 = document.getElementById('btn-reset-subscribers-all')) === null || _48 === void 0 ? void 0 : _48.addEventListener('click', handleResetAllSubscribersSearch);
-    (_49 = document.getElementById('btn-delete-selected-subscribers-all')) === null || _49 === void 0 ? void 0 : _49.addEventListener('click', handleDeleteSelectedSubscribersAll);
-    (_50 = document.getElementById('subscriberType')) === null || _50 === void 0 ? void 0 : _50.addEventListener('change', (e) => {
+    (_46 = document.getElementById('btn-search-subscribers-all')) === null || _46 === void 0 ? void 0 : _46.addEventListener('click', handleAllSubscribersSearch);
+    (_47 = document.getElementById('btn-reset-subscribers-all')) === null || _47 === void 0 ? void 0 : _47.addEventListener('click', handleResetAllSubscribersSearch);
+    (_48 = document.getElementById('btn-delete-selected-subscribers-all')) === null || _48 === void 0 ? void 0 : _48.addEventListener('click', handleDeleteSelectedSubscribersAll);
+    (_49 = document.getElementById('subscriberType')) === null || _49 === void 0 ? void 0 : _49.addEventListener('change', (e) => {
         var _a, _b;
         const select = e.target;
         const meterIdInput = document.getElementById('meter-id');
@@ -55641,30 +55845,30 @@ const setupEventListeners = () => {
         ensureOperationalFieldsEnabled();
     });
     // Subscriber Statement Listener (الاستعلام عن مشترك)
-    (_51 = document.getElementById('subscriber-statement-form')) === null || _51 === void 0 ? void 0 : _51.addEventListener('submit', (e) => {
+    (_50 = document.getElementById('subscriber-statement-form')) === null || _50 === void 0 ? void 0 : _50.addEventListener('submit', (e) => {
         e.preventDefault();
         handleSubscriberStatementSearch(e);
     });
-    (_52 = document.getElementById('statement-search-btn')) === null || _52 === void 0 ? void 0 : _52.addEventListener('click', (e) => {
+    (_51 = document.getElementById('statement-search-btn')) === null || _51 === void 0 ? void 0 : _51.addEventListener('click', (e) => {
         e.preventDefault();
         handleSubscriberStatementSearch(e);
     });
     // قراءة الكارت الذكي
-    (_53 = document.getElementById('statement-read-card-btn')) === null || _53 === void 0 ? void 0 : _53.addEventListener('click', (e) => {
+    (_52 = document.getElementById('statement-read-card-btn')) === null || _52 === void 0 ? void 0 : _52.addEventListener('click', (e) => {
         e.preventDefault();
         handleReadSmartCard();
     });
-    (_54 = document.getElementById('smart-card-close-btn')) === null || _54 === void 0 ? void 0 : _54.addEventListener('click', () => {
+    (_53 = document.getElementById('smart-card-close-btn')) === null || _53 === void 0 ? void 0 : _53.addEventListener('click', () => {
         const dlg = document.getElementById('smart-card-details-dialog');
         if (dlg)
             dlg.hidden = true;
     });
-    (_55 = document.getElementById('smart-card-close-x-btn')) === null || _55 === void 0 ? void 0 : _55.addEventListener('click', () => {
+    (_54 = document.getElementById('smart-card-close-x-btn')) === null || _54 === void 0 ? void 0 : _54.addEventListener('click', () => {
         const dlg = document.getElementById('smart-card-details-dialog');
         if (dlg)
             dlg.hidden = true;
     });
-    (_56 = document.getElementById('smart-card-search-now-btn')) === null || _56 === void 0 ? void 0 : _56.addEventListener('click', () => {
+    (_55 = document.getElementById('smart-card-search-now-btn')) === null || _55 === void 0 ? void 0 : _55.addEventListener('click', () => {
         const dlg = document.getElementById('smart-card-details-dialog');
         if (dlg)
             dlg.hidden = true;
@@ -55673,11 +55877,11 @@ const setupEventListeners = () => {
     // كروت التحكم (Control Cards Event Listeners)
     // مسح كارت التحكم
     // إغلاق نافذة نجاح تحديث كارت التحكم
-    (_57 = document.getElementById('btn-close-renewed-dialog')) === null || _57 === void 0 ? void 0 : _57.addEventListener('click', (e) => {
+    (_56 = document.getElementById('btn-close-renewed-dialog')) === null || _56 === void 0 ? void 0 : _56.addEventListener('click', (e) => {
         e.stopPropagation();
         closeRenewControlCardSuccessModal();
     });
-    (_58 = document.getElementById('dialog-renew-control-card-success')) === null || _58 === void 0 ? void 0 : _58.addEventListener('click', () => {
+    (_57 = document.getElementById('dialog-renew-control-card-success')) === null || _57 === void 0 ? void 0 : _57.addEventListener('click', () => {
         closeRenewControlCardSuccessModal();
     });
     document.addEventListener('click', () => {
@@ -55692,12 +55896,12 @@ const setupEventListeners = () => {
             closeRenewControlCardSuccessModal();
         }
     });
-    (_59 = document.getElementById('btn-clear-control-card')) === null || _59 === void 0 ? void 0 : _59.addEventListener('click', (e) => {
+    (_58 = document.getElementById('btn-clear-control-card')) === null || _58 === void 0 ? void 0 : _58.addEventListener('click', (e) => {
         e.preventDefault();
         handleClearControlCard();
     });
     // زر الرجوع من تفاصيل كارت التحكم
-    (_60 = document.getElementById('btn-back-to-read-control')) === null || _60 === void 0 ? void 0 : _60.addEventListener('click', (e) => {
+    (_59 = document.getElementById('btn-back-to-read-control')) === null || _59 === void 0 ? void 0 : _59.addEventListener('click', (e) => {
         e.preventDefault();
         navigateToSection('read-control-card');
     });
@@ -55722,7 +55926,7 @@ const setupEventListeners = () => {
         });
     });
     // كارت تحكم متقدم
-    (_61 = document.getElementById('btn-adv-ctrl-search')) === null || _61 === void 0 ? void 0 : _61.addEventListener('click', async () => {
+    (_60 = document.getElementById('btn-adv-ctrl-search')) === null || _60 === void 0 ? void 0 : _60.addEventListener('click', async () => {
         var _a;
         const query = (_a = document.getElementById('adv-ctrl-search-input')) === null || _a === void 0 ? void 0 : _a.value.trim();
         if (!query) {
@@ -55752,7 +55956,7 @@ const setupEventListeners = () => {
             showToast('لم يتم العثور على مشترك بهذا الكود أو الرقم.', 'error');
         }
     });
-    (_62 = document.getElementById('btn-adv-ctrl-read-card')) === null || _62 === void 0 ? void 0 : _62.addEventListener('click', async () => {
+    (_61 = document.getElementById('btn-adv-ctrl-read-card')) === null || _61 === void 0 ? void 0 : _61.addEventListener('click', async () => {
         showToast('جاري قراءة كارت التحكم المتقدم...');
         await handleReadControlCard();
         if (currentControlCardData) {
@@ -55761,27 +55965,27 @@ const setupEventListeners = () => {
             showToast('تم استيراد بيانات الكارت بنجاح!', 'success');
         }
     });
-    (_63 = document.getElementById('advanced-control-card-form')) === null || _63 === void 0 ? void 0 : _63.addEventListener('submit', (e) => {
+    (_62 = document.getElementById('advanced-control-card-form')) === null || _62 === void 0 ? void 0 : _62.addEventListener('submit', (e) => {
         e.preventDefault();
         showToast('تمت كتابة وتجهيز كارت التحكم المتقدم بنجاح!', 'success');
     });
-    (_64 = document.getElementById('btn-adv-ctrl-clear')) === null || _64 === void 0 ? void 0 : _64.addEventListener('click', () => {
+    (_63 = document.getElementById('btn-adv-ctrl-clear')) === null || _63 === void 0 ? void 0 : _63.addEventListener('click', () => {
         handleClearControlCard('ctrl_adv_clear_btn');
     });
     // كارت تجميع فني
-    (_65 = document.getElementById('btn-read-tech-collect-card')) === null || _65 === void 0 ? void 0 : _65.addEventListener('click', (e) => {
+    (_64 = document.getElementById('btn-read-tech-collect-card')) === null || _64 === void 0 ? void 0 : _64.addEventListener('click', (e) => {
         e.preventDefault();
         handleReadTechCollectCard();
     });
-    (_66 = document.getElementById('btn-renew-tech-collect-card')) === null || _66 === void 0 ? void 0 : _66.addEventListener('click', (e) => {
+    (_65 = document.getElementById('btn-renew-tech-collect-card')) === null || _65 === void 0 ? void 0 : _65.addEventListener('click', (e) => {
         e.preventDefault();
         handleRenewTechCollectCard();
     });
-    (_67 = document.getElementById('btn-back-to-tech-collect')) === null || _67 === void 0 ? void 0 : _67.addEventListener('click', (e) => {
+    (_66 = document.getElementById('btn-back-to-tech-collect')) === null || _66 === void 0 ? void 0 : _66.addEventListener('click', (e) => {
         e.preventDefault();
         navigateToSection('tech-collect-card');
     });
-    (_68 = document.getElementById('tc-meters-filter')) === null || _68 === void 0 ? void 0 : _68.addEventListener('input', (e) => {
+    (_67 = document.getElementById('tc-meters-filter')) === null || _67 === void 0 ? void 0 : _67.addEventListener('input', (e) => {
         const term = e.target.value.trim().toLowerCase();
         const rows = document.querySelectorAll('#tech-collect-meters-tbody tr');
         rows.forEach(r => {
@@ -55812,7 +56016,7 @@ const setupEventListeners = () => {
     });
     // تهيئة قسم تصحيح الشحنات وتسلسل الشحنات وشكاوى المواطنين الموحد
     initChargesComplaintsHubListeners();
-    (_69 = document.getElementById('select-detail-meter')) === null || _69 === void 0 ? void 0 : _69.addEventListener('change', (e) => {
+    (_68 = document.getElementById('select-detail-meter')) === null || _68 === void 0 ? void 0 : _68.addEventListener('change', (e) => {
         const mNum = e.target.value;
         if (!mNum)
             return;
@@ -55821,7 +56025,7 @@ const setupEventListeners = () => {
             renderControlCardDetailsSection(match);
         }
     });
-    (_70 = document.getElementById('btn-show-meter-statement')) === null || _70 === void 0 ? void 0 : _70.addEventListener('click', () => {
+    (_69 = document.getElementById('btn-show-meter-statement')) === null || _69 === void 0 ? void 0 : _69.addEventListener('click', () => {
         if (selectedControlMeterDetail) {
             const mNum = selectedControlMeterDetail.meterNumber || selectedControlMeterDetail.meterId;
             if (mNum) {
@@ -55837,24 +56041,24 @@ const setupEventListeners = () => {
             showToast('يرجى اختيار عداد أولاً لعرض كشف حسابه.', 'warning');
         }
     });
-    (_71 = document.getElementById('btn-read-control-card')) === null || _71 === void 0 ? void 0 : _71.addEventListener('click', (e) => {
+    (_70 = document.getElementById('btn-read-control-card')) === null || _70 === void 0 ? void 0 : _70.addEventListener('click', (e) => {
         e.preventDefault();
         handleReadControlCard();
     });
-    (_72 = document.getElementById('btn-renew-control-card')) === null || _72 === void 0 ? void 0 : _72.addEventListener('click', (e) => {
+    (_71 = document.getElementById('btn-renew-control-card')) === null || _71 === void 0 ? void 0 : _71.addEventListener('click', (e) => {
         e.preventDefault();
         handleRenewControlCard();
     });
-    (_73 = document.getElementById('btn-print-control-card')) === null || _73 === void 0 ? void 0 : _73.addEventListener('click', (e) => {
+    (_72 = document.getElementById('btn-print-control-card')) === null || _72 === void 0 ? void 0 : _72.addEventListener('click', (e) => {
         e.preventDefault();
         handlePrintControlCardReport();
     });
-    (_74 = document.getElementById('control-card-meter-details-close')) === null || _74 === void 0 ? void 0 : _74.addEventListener('click', () => {
+    (_73 = document.getElementById('control-card-meter-details-close')) === null || _73 === void 0 ? void 0 : _73.addEventListener('click', () => {
         const dlg = document.getElementById('control-card-meter-details-dialog');
         if (dlg)
             dlg.hidden = true;
     });
-    (_75 = document.getElementById('btn-cc-dlg-open-full-page')) === null || _75 === void 0 ? void 0 : _75.addEventListener('click', () => {
+    (_74 = document.getElementById('btn-cc-dlg-open-full-page')) === null || _74 === void 0 ? void 0 : _74.addEventListener('click', () => {
         const dlg = document.getElementById('control-card-meter-details-dialog');
         if (dlg)
             dlg.hidden = true;
@@ -55863,12 +56067,12 @@ const setupEventListeners = () => {
         }
         navigateToSection('control-card-details');
     });
-    (_76 = document.getElementById('control-card-meter-details-close-x')) === null || _76 === void 0 ? void 0 : _76.addEventListener('click', () => {
+    (_75 = document.getElementById('control-card-meter-details-close-x')) === null || _75 === void 0 ? void 0 : _75.addEventListener('click', () => {
         const dlg = document.getElementById('control-card-meter-details-dialog');
         if (dlg)
             dlg.hidden = true;
     });
-    (_77 = document.getElementById('ctrl-meters-filter')) === null || _77 === void 0 ? void 0 : _77.addEventListener('input', (e) => {
+    (_76 = document.getElementById('ctrl-meters-filter')) === null || _76 === void 0 ? void 0 : _76.addEventListener('input', (e) => {
         const term = e.target.value.trim().toLowerCase();
         const rows = document.querySelectorAll('#control-card-meters-tbody tr');
         rows.forEach(r => {
@@ -55877,15 +56081,15 @@ const setupEventListeners = () => {
             r.style.display = text.includes(term) ? '' : 'none';
         });
     });
-    (_78 = document.getElementById('issue-control-card-form')) === null || _78 === void 0 ? void 0 : _78.addEventListener('submit', (e) => {
+    (_77 = document.getElementById('issue-control-card-form')) === null || _77 === void 0 ? void 0 : _77.addEventListener('submit', (e) => {
         e.preventDefault();
         handleIssueControlCard(e);
     });
-    (_79 = document.getElementById('issue-meter-company')) === null || _79 === void 0 ? void 0 : _79.addEventListener('change', (e) => {
+    (_78 = document.getElementById('issue-meter-company')) === null || _78 === void 0 ? void 0 : _78.addEventListener('change', (e) => {
         const val = e.target.value;
         handleCompanyChange(val);
     });
-    (_80 = document.getElementById('issue-technician')) === null || _80 === void 0 ? void 0 : _80.addEventListener('change', (e) => {
+    (_79 = document.getElementById('issue-technician')) === null || _79 === void 0 ? void 0 : _79.addEventListener('change', (e) => {
         const sel = e.target;
         const opt = sel.options[sel.selectedIndex];
         const codeInput = document.getElementById('issue-tech-code');
@@ -55893,7 +56097,7 @@ const setupEventListeners = () => {
             codeInput.value = (opt === null || opt === void 0 ? void 0 : opt.getAttribute('data-code')) || '';
         }
     });
-    (_81 = document.getElementById('issue-control-op-type')) === null || _81 === void 0 ? void 0 : _81.addEventListener('change', (e) => {
+    (_80 = document.getElementById('issue-control-op-type')) === null || _80 === void 0 ? void 0 : _80.addEventListener('change', (e) => {
         const val = e.target.value;
         const tampersWrap = document.getElementById('container-tampers');
         const manualDateWrap = document.getElementById('container-manual-date');
@@ -55902,7 +56106,7 @@ const setupEventListeners = () => {
         if (manualDateWrap)
             manualDateWrap.style.display = val === '0' ? 'block' : 'none';
     });
-    (_82 = document.getElementById('issue-control-type-meter')) === null || _82 === void 0 ? void 0 : _82.addEventListener('change', (e) => {
+    (_81 = document.getElementById('issue-control-type-meter')) === null || _81 === void 0 ? void 0 : _81.addEventListener('change', (e) => {
         const val = e.target.value;
         const singleWrap = document.getElementById('container-single-meter');
         const multiWrap = document.getElementById('container-multi-meters');
@@ -55914,7 +56118,7 @@ const setupEventListeners = () => {
         if (countWrap)
             countWrap.style.display = val === '2' ? 'block' : 'none';
     });
-    (_83 = document.getElementById('btn-add-meter-to-list')) === null || _83 === void 0 ? void 0 : _83.addEventListener('click', () => {
+    (_82 = document.getElementById('btn-add-meter-to-list')) === null || _82 === void 0 ? void 0 : _82.addEventListener('click', () => {
         const inp = document.getElementById('issue-multi-meter-input');
         const val = (inp === null || inp === void 0 ? void 0 : inp.value.trim()) || '';
         if (!val)
@@ -55928,16 +56132,16 @@ const setupEventListeners = () => {
             inp.value = '';
         renderIssuedMetersTags();
     });
-    (_84 = document.getElementById('issue-is-manual-date')) === null || _84 === void 0 ? void 0 : _84.addEventListener('change', (e) => {
+    (_83 = document.getElementById('issue-is-manual-date')) === null || _83 === void 0 ? void 0 : _83.addEventListener('change', (e) => {
         const wrap = document.getElementById('manual-date-picker-wrap');
         if (wrap)
             wrap.style.display = e.target.checked ? 'block' : 'none';
     });
-    (_85 = document.getElementById('btn-issue-card-reset')) === null || _85 === void 0 ? void 0 : _85.addEventListener('click', () => {
+    (_84 = document.getElementById('btn-issue-card-reset')) === null || _84 === void 0 ? void 0 : _84.addEventListener('click', () => {
         issuedMetersList = [];
         renderIssuedMetersTags();
     });
-    (_86 = document.getElementById('btn-close-issued-dialog')) === null || _86 === void 0 ? void 0 : _86.addEventListener('click', () => {
+    (_85 = document.getElementById('btn-close-issued-dialog')) === null || _85 === void 0 ? void 0 : _85.addEventListener('click', () => {
         const dlg = document.getElementById('dialog-issue-control-card-success');
         if (dlg) {
             if (typeof dlg.close === 'function')
@@ -55946,7 +56150,7 @@ const setupEventListeners = () => {
                 dlg.style.display = 'none';
         }
     });
-    (_87 = document.getElementById('btn-read-issued-card-now')) === null || _87 === void 0 ? void 0 : _87.addEventListener('click', () => {
+    (_86 = document.getElementById('btn-read-issued-card-now')) === null || _86 === void 0 ? void 0 : _86.addEventListener('click', () => {
         const dlg = document.getElementById('dialog-issue-control-card-success');
         if (dlg) {
             if (typeof dlg.close === 'function')
@@ -55981,11 +56185,11 @@ const setupEventListeners = () => {
         });
     });
     // Customer Management Listeners
-    (_88 = document.getElementById('cm-filters-form')) === null || _88 === void 0 ? void 0 : _88.addEventListener('submit', (e) => {
+    (_87 = document.getElementById('cm-filters-form')) === null || _87 === void 0 ? void 0 : _87.addEventListener('submit', (e) => {
         e.preventDefault();
         loadCustomers(1);
     });
-    (_89 = document.getElementById('btn-cm-reset')) === null || _89 === void 0 ? void 0 : _89.addEventListener('click', () => {
+    (_88 = document.getElementById('btn-cm-reset')) === null || _88 === void 0 ? void 0 : _88.addEventListener('click', () => {
         const form = document.getElementById('cm-filters-form');
         if (form)
             form.reset();
@@ -55994,7 +56198,7 @@ const setupEventListeners = () => {
             stSel.value = '0';
         loadCustomers(1);
     });
-    (_90 = document.getElementById('btn-cm-refresh')) === null || _90 === void 0 ? void 0 : _90.addEventListener('click', () => {
+    (_89 = document.getElementById('btn-cm-refresh')) === null || _89 === void 0 ? void 0 : _89.addEventListener('click', () => {
         loadCustomers(customerState.page);
     });
     // =========================================================================
@@ -57337,7 +57541,7 @@ const setupEventListeners = () => {
         clearAddCustomerValidationUI();
     };
     // Open Add Customer Modal (customer/add)
-    (_91 = document.getElementById('btn-cm-add-customer')) === null || _91 === void 0 ? void 0 : _91.addEventListener('click', async () => {
+    (_90 = document.getElementById('btn-cm-add-customer')) === null || _90 === void 0 ? void 0 : _90.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f;
         if (!hasButtonPermission('cm_add_customer_btn')) {
             showToast('ليس لديك صلاحية إضافة مشترك جديد.', 'error');
@@ -58042,7 +58246,7 @@ const setupEventListeners = () => {
         syncProjDistributionState(card, false);
     };
     // Open Add Project Modal (customer/addbulk)
-    (_92 = document.getElementById('btn-cm-add-project')) === null || _92 === void 0 ? void 0 : _92.addEventListener('click', async () => {
+    (_91 = document.getElementById('btn-cm-add-project')) === null || _91 === void 0 ? void 0 : _91.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h;
         if (!hasButtonPermission('cm_add_project_btn')) {
             showToast('ليس لديك صلاحية إضافة مشروع.', 'error');
@@ -58693,7 +58897,7 @@ const setupEventListeners = () => {
         (_k = card.querySelector('.assay-r-flats')) === null || _k === void 0 ? void 0 : _k.addEventListener('input', () => validateAssayResourceField(card, 'assay-r-flats'));
     };
     // Open Add Fixed Assay Modal (customer/fixedAssay)
-    (_93 = document.getElementById('btn-cm-add-assay')) === null || _93 === void 0 ? void 0 : _93.addEventListener('click', async () => {
+    (_92 = document.getElementById('btn-cm-add-assay')) === null || _92 === void 0 ? void 0 : _92.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q;
         if (!hasButtonPermission('cm_add_assay_btn')) {
             showToast('ليس لديك صلاحية إضافة مقايسة.', 'error');
@@ -59075,7 +59279,7 @@ const setupEventListeners = () => {
     };
     window.__openIssueInitialCardModal = openIssueInitialCardModal;
     // Clear Card on Issue Initial Card Modal
-    (_94 = document.getElementById('btn-init-card-clear')) === null || _94 === void 0 ? void 0 : _94.addEventListener('click', async () => {
+    (_93 = document.getElementById('btn-init-card-clear')) === null || _93 === void 0 ? void 0 : _93.addEventListener('click', async () => {
         showToast('جاري مسح الكارت على القارئ...');
         try {
             const res = await fetch('http://127.0.0.1:5002/api/customer-card/clear', {
@@ -59090,9 +59294,9 @@ const setupEventListeners = () => {
         }
     });
     // Submit Issue Initial Charge Card (WriteNewCustomerAccount + Perso/Write)
-    (_95 = document.getElementById('btn-init-card-write-submit')) === null || _95 === void 0 ? void 0 : _95.addEventListener('click', executeInitialChargeCardWrite);
+    (_94 = document.getElementById('btn-init-card-write-submit')) === null || _94 === void 0 ? void 0 : _94.addEventListener('click', executeInitialChargeCardWrite);
     // After-Save Modal Button Bindings
-    (_96 = document.getElementById('btn-after-save-copy-code')) === null || _96 === void 0 ? void 0 : _96.addEventListener('click', () => {
+    (_95 = document.getElementById('btn-after-save-copy-code')) === null || _95 === void 0 ? void 0 : _95.addEventListener('click', () => {
         var _a, _b;
         const codeTxt = ((_a = document.getElementById('after-save-cust-code')) === null || _a === void 0 ? void 0 : _a.textContent) || '';
         if (codeTxt && codeTxt !== '-') {
@@ -59100,7 +59304,7 @@ const setupEventListeners = () => {
             showToast('تم نسخ كود المشترك ✓', 'success');
         }
     });
-    (_97 = document.getElementById('btn-after-save-issue-card')) === null || _97 === void 0 ? void 0 : _97.addEventListener('click', () => {
+    (_96 = document.getElementById('btn-after-save-issue-card')) === null || _96 === void 0 ? void 0 : _96.addEventListener('click', () => {
         if (!(lastSavedPrimaryCustomer === null || lastSavedPrimaryCustomer === void 0 ? void 0 : lastSavedPrimaryCustomer.id))
             return;
         const afterModal = document.getElementById('modal-customer-after-save');
@@ -59108,20 +59312,20 @@ const setupEventListeners = () => {
             afterModal.style.display = 'none';
         openIssueInitialCardModal(lastSavedPrimaryCustomer.id, lastSavedPrimaryCustomer);
     });
-    (_98 = document.getElementById('btn-after-save-exchange-pdf')) === null || _98 === void 0 ? void 0 : _98.addEventListener('click', () => {
+    (_97 = document.getElementById('btn-after-save-exchange-pdf')) === null || _97 === void 0 ? void 0 : _97.addEventListener('click', () => {
         if (lastSavedPrimaryCustomer === null || lastSavedPrimaryCustomer === void 0 ? void 0 : lastSavedPrimaryCustomer.id)
             openPdfFromPost('http://127.0.0.1:5002/api/customer/exchange-order-pdf', { customerId: lastSavedPrimaryCustomer.id });
     });
-    (_99 = document.getElementById('btn-after-save-init-pdf')) === null || _99 === void 0 ? void 0 : _99.addEventListener('click', () => {
+    (_98 = document.getElementById('btn-after-save-init-pdf')) === null || _98 === void 0 ? void 0 : _98.addEventListener('click', () => {
         if (lastSavedPrimaryCustomer === null || lastSavedPrimaryCustomer === void 0 ? void 0 : lastSavedPrimaryCustomer.id)
             window.open(`http://127.0.0.1:5002/api/customer/initial-charge-pdf?id=${encodeURIComponent(lastSavedPrimaryCustomer.id)}`, '_blank');
     });
-    (_100 = document.getElementById('btn-after-save-contract-pdf')) === null || _100 === void 0 ? void 0 : _100.addEventListener('click', () => {
+    (_99 = document.getElementById('btn-after-save-contract-pdf')) === null || _99 === void 0 ? void 0 : _99.addEventListener('click', () => {
         if (lastSavedPrimaryCustomer === null || lastSavedPrimaryCustomer === void 0 ? void 0 : lastSavedPrimaryCustomer.id)
             window.open(`http://127.0.0.1:5002/api/customer/contract-pdf?id=${encodeURIComponent(lastSavedPrimaryCustomer.id)}`, '_blank');
     });
     // Check National ID & Contract / Meter Duplicates Button
-    (_101 = document.getElementById('btn-cust-check-id')) === null || _101 === void 0 ? void 0 : _101.addEventListener('click', async () => {
+    (_100 = document.getElementById('btn-cust-check-id')) === null || _100 === void 0 ? void 0 : _100.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g;
         const nid = (_a = document.getElementById('add-cust-national-id')) === null || _a === void 0 ? void 0 : _a.value.trim();
         const subAdminId = (_b = document.getElementById('add-cust-sub-admin')) === null || _b === void 0 ? void 0 : _b.value;
@@ -59149,7 +59353,7 @@ const setupEventListeners = () => {
         }
     });
     // Save New Customer -> Primary /Customer/Add + Local Mirror + After-Save Modal
-    (_102 = document.getElementById('btn-save-new-customer')) === null || _102 === void 0 ? void 0 : _102.addEventListener('click', async () => {
+    (_101 = document.getElementById('btn-save-new-customer')) === null || _101 === void 0 ? void 0 : _101.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31;
         const name = (_a = document.getElementById('add-cust-name')) === null || _a === void 0 ? void 0 : _a.value.trim();
         const subTypeId = Number(((_b = document.getElementById('add-cust-sub-type')) === null || _b === void 0 ? void 0 : _b.value) || 49);
@@ -59310,7 +59514,7 @@ const setupEventListeners = () => {
         }
     });
     // Save New Project -> Primary /Customer/AddBulk (1:1 MEEDCO Parity)
-    (_103 = document.getElementById('btn-save-new-project')) === null || _103 === void 0 ? void 0 : _103.addEventListener('click', async () => {
+    (_102 = document.getElementById('btn-save-new-project')) === null || _102 === void 0 ? void 0 : _102.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q;
         const mainFields = [
             'add-proj-name', 'add-proj-type', 'add-proj-phone', 'add-proj-address', 'add-proj-assay',
@@ -59462,7 +59666,7 @@ const setupEventListeners = () => {
         }
     });
     // Save New Fixed Assay -> Primary /Customer/AddFixedAssay (1:1 MEEDCO Parity)
-    (_104 = document.getElementById('btn-save-fixed-assay')) === null || _104 === void 0 ? void 0 : _104.addEventListener('click', async () => {
+    (_103 = document.getElementById('btn-save-fixed-assay')) === null || _103 === void 0 ? void 0 : _103.addEventListener('click', async () => {
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u;
         syncAssayCodyName();
         const mainFields = [
@@ -59728,37 +59932,37 @@ const setupEventListeners = () => {
         });
         obs.observe(modalEl, { attributes: true, attributeFilter: ['style', 'class'] });
     });
-    (_105 = document.getElementById('btn-cm-card-search')) === null || _105 === void 0 ? void 0 : _105.addEventListener('click', () => {
+    (_104 = document.getElementById('btn-cm-card-search')) === null || _104 === void 0 ? void 0 : _104.addEventListener('click', () => {
         handleCustomerCardSearch();
     });
-    (_106 = document.getElementById('cm-page-size')) === null || _106 === void 0 ? void 0 : _106.addEventListener('change', (e) => {
+    (_105 = document.getElementById('cm-page-size')) === null || _105 === void 0 ? void 0 : _105.addEventListener('change', (e) => {
         customerState.pageSize = Number(e.target.value) || 10;
         loadCustomers(1);
     });
-    (_107 = document.getElementById('cm-btn-first')) === null || _107 === void 0 ? void 0 : _107.addEventListener('click', () => {
+    (_106 = document.getElementById('cm-btn-first')) === null || _106 === void 0 ? void 0 : _106.addEventListener('click', () => {
         if (customerState.page > 1)
             loadCustomers(1);
     });
-    (_108 = document.getElementById('cm-btn-prev')) === null || _108 === void 0 ? void 0 : _108.addEventListener('click', () => {
+    (_107 = document.getElementById('cm-btn-prev')) === null || _107 === void 0 ? void 0 : _107.addEventListener('click', () => {
         if (customerState.page > 1)
             loadCustomers(customerState.page - 1);
     });
-    (_109 = document.getElementById('cm-btn-next')) === null || _109 === void 0 ? void 0 : _109.addEventListener('click', () => {
+    (_108 = document.getElementById('cm-btn-next')) === null || _108 === void 0 ? void 0 : _108.addEventListener('click', () => {
         const totalPages = Math.ceil(customerState.total / customerState.pageSize);
         if (customerState.page < totalPages)
             loadCustomers(customerState.page + 1);
     });
-    (_110 = document.getElementById('cm-btn-last')) === null || _110 === void 0 ? void 0 : _110.addEventListener('click', () => {
+    (_109 = document.getElementById('cm-btn-last')) === null || _109 === void 0 ? void 0 : _109.addEventListener('click', () => {
         const totalPages = Math.ceil(customerState.total / customerState.pageSize);
         if (customerState.page < totalPages)
             loadCustomers(totalPages);
     });
     // Customer Inquiry (/customerinquiry & /viewcustomerdata/:id 1:1) Listeners
-    (_111 = document.getElementById('ci-filters-form')) === null || _111 === void 0 ? void 0 : _111.addEventListener('submit', (e) => {
+    (_110 = document.getElementById('ci-filters-form')) === null || _110 === void 0 ? void 0 : _110.addEventListener('submit', (e) => {
         e.preventDefault();
         loadCustomerInquiry(1);
     });
-    (_112 = document.getElementById('btn-ci-reset')) === null || _112 === void 0 ? void 0 : _112.addEventListener('click', () => {
+    (_111 = document.getElementById('btn-ci-reset')) === null || _111 === void 0 ? void 0 : _111.addEventListener('click', () => {
         const form = document.getElementById('ci-filters-form');
         if (form)
             form.reset();
@@ -59773,31 +59977,31 @@ const setupEventListeners = () => {
         customerInquiryState.sorting = { column: 'id', direction: 'desc' };
         loadCustomerInquiry(1);
     });
-    (_113 = document.getElementById('ci-filter-search-term')) === null || _113 === void 0 ? void 0 : _113.addEventListener('input', () => {
+    (_112 = document.getElementById('ci-filter-search-term')) === null || _112 === void 0 ? void 0 : _112.addEventListener('input', () => {
         clearTimeout(ciSearchDebounceTimer);
         ciSearchDebounceTimer = setTimeout(() => loadCustomerInquiry(1), 220);
     });
-    (_114 = document.getElementById('btn-ci-card-search')) === null || _114 === void 0 ? void 0 : _114.addEventListener('click', () => {
+    (_113 = document.getElementById('btn-ci-card-search')) === null || _113 === void 0 ? void 0 : _113.addEventListener('click', () => {
         handleCustomerInquiryCardSearch();
     });
-    (_115 = document.getElementById('ci-page-size')) === null || _115 === void 0 ? void 0 : _115.addEventListener('change', (e) => {
+    (_114 = document.getElementById('ci-page-size')) === null || _114 === void 0 ? void 0 : _114.addEventListener('change', (e) => {
         customerInquiryState.pageSize = Number(e.target.value) || 10;
         loadCustomerInquiry(1);
     });
-    (_116 = document.getElementById('ci-btn-first')) === null || _116 === void 0 ? void 0 : _116.addEventListener('click', () => {
+    (_115 = document.getElementById('ci-btn-first')) === null || _115 === void 0 ? void 0 : _115.addEventListener('click', () => {
         if (customerInquiryState.page > 1)
             loadCustomerInquiry(1);
     });
-    (_117 = document.getElementById('ci-btn-prev')) === null || _117 === void 0 ? void 0 : _117.addEventListener('click', () => {
+    (_116 = document.getElementById('ci-btn-prev')) === null || _116 === void 0 ? void 0 : _116.addEventListener('click', () => {
         if (customerInquiryState.page > 1)
             loadCustomerInquiry(customerInquiryState.page - 1);
     });
-    (_118 = document.getElementById('ci-btn-next')) === null || _118 === void 0 ? void 0 : _118.addEventListener('click', () => {
+    (_117 = document.getElementById('ci-btn-next')) === null || _117 === void 0 ? void 0 : _117.addEventListener('click', () => {
         const totalPages = Math.ceil(customerInquiryState.total / customerInquiryState.pageSize);
         if (customerInquiryState.page < totalPages)
             loadCustomerInquiry(customerInquiryState.page + 1);
     });
-    (_119 = document.getElementById('ci-btn-last')) === null || _119 === void 0 ? void 0 : _119.addEventListener('click', () => {
+    (_118 = document.getElementById('ci-btn-last')) === null || _118 === void 0 ? void 0 : _118.addEventListener('click', () => {
         const totalPages = Math.ceil(customerInquiryState.total / customerInquiryState.pageSize);
         if (customerInquiryState.page < totalPages)
             loadCustomerInquiry(totalPages);
@@ -59814,7 +60018,7 @@ const setupEventListeners = () => {
             loadCustomerInquiry(1);
         });
     });
-    (_120 = document.getElementById('btn-vcd-back')) === null || _120 === void 0 ? void 0 : _120.addEventListener('click', () => {
+    (_119 = document.getElementById('btn-vcd-back')) === null || _119 === void 0 ? void 0 : _119.addEventListener('click', () => {
         document.querySelectorAll('.content-section').forEach(s => {
             s.classList.remove('active');
             s.style.removeProperty('display');
@@ -59826,7 +60030,7 @@ const setupEventListeners = () => {
         }
         setPageTitle('الاستعلام عن مشترك');
     });
-    (_121 = document.getElementById('btn-vcd-pdf')) === null || _121 === void 0 ? void 0 : _121.addEventListener('click', async () => {
+    (_120 = document.getElementById('btn-vcd-pdf')) === null || _120 === void 0 ? void 0 : _120.addEventListener('click', async () => {
         if (!(activeViewCustomerData === null || activeViewCustomerData === void 0 ? void 0 : activeViewCustomerData.id))
             return;
         showToast('جاري طباعة بيانات المشترك...');
@@ -59845,12 +60049,12 @@ const setupEventListeners = () => {
             showToast((e === null || e === void 0 ? void 0 : e.message) || 'تعذر فتح ملف PDF', 'error');
         }
     });
-    (_122 = document.getElementById('btn-vcd-statement')) === null || _122 === void 0 ? void 0 : _122.addEventListener('click', () => {
+    (_121 = document.getElementById('btn-vcd-statement')) === null || _121 === void 0 ? void 0 : _121.addEventListener('click', () => {
         const cObj = (activeViewCustomerData === null || activeViewCustomerData === void 0 ? void 0 : activeViewCustomerData.row) || ((activeViewCustomerData === null || activeViewCustomerData === void 0 ? void 0 : activeViewCustomerData.id) ? { id: activeViewCustomerData.id } : null);
         if (cObj)
             cmNavigateSectionWithCustomer('account-statement', () => renderAccountStatementSection(cObj));
     });
-    (_123 = document.getElementById('btn-vcd-charge')) === null || _123 === void 0 ? void 0 : _123.addEventListener('click', () => {
+    (_122 = document.getElementById('btn-vcd-charge')) === null || _122 === void 0 ? void 0 : _122.addEventListener('click', () => {
         if ((activeViewCustomerData === null || activeViewCustomerData === void 0 ? void 0 : activeViewCustomerData.id) && window.openChargingForCustomer) {
             window.openChargingForCustomer(activeViewCustomerData.id);
         }
@@ -59971,10 +60175,10 @@ const setupEventListeners = () => {
             }
         }
     });
-    (_124 = document.getElementById('save-details-btn')) === null || _124 === void 0 ? void 0 : _124.addEventListener('click', handleSaveDetails);
-    (_125 = document.getElementById('delete-subscriber-btn')) === null || _125 === void 0 ? void 0 : _125.addEventListener('click', handleDeleteSubscriber);
-    (_126 = document.getElementById('details-meterType')) === null || _126 === void 0 ? void 0 : _126.addEventListener('change', () => updateMeterFormVisibility('details-'));
-    (_127 = document.getElementById('details-subscriberType')) === null || _127 === void 0 ? void 0 : _127.addEventListener('change', () => updateMeterFormVisibility('details-'));
+    (_123 = document.getElementById('save-details-btn')) === null || _123 === void 0 ? void 0 : _123.addEventListener('click', handleSaveDetails);
+    (_124 = document.getElementById('delete-subscriber-btn')) === null || _124 === void 0 ? void 0 : _124.addEventListener('click', handleDeleteSubscriber);
+    (_125 = document.getElementById('details-meterType')) === null || _125 === void 0 ? void 0 : _125.addEventListener('change', () => updateMeterFormVisibility('details-'));
+    (_126 = document.getElementById('details-subscriberType')) === null || _126 === void 0 ? void 0 : _126.addEventListener('change', () => updateMeterFormVisibility('details-'));
     document.body.addEventListener('click', (event) => {
         const target = event.target;
         if (target.id === 'delete-selected-meters') {
@@ -59987,13 +60191,13 @@ const setupEventListeners = () => {
             checkboxes.forEach(checkbox => checkbox.checked = selectAllCheckbox.checked);
         }
     });
-    (_128 = document.getElementById('select-all-meters')) === null || _128 === void 0 ? void 0 : _128.addEventListener('click', (event) => {
+    (_127 = document.getElementById('select-all-meters')) === null || _127 === void 0 ? void 0 : _127.addEventListener('click', (event) => {
         const isChecked = event.target.checked;
         document.querySelectorAll('#meters-table tbody input[type="checkbox"].select-row').forEach((checkbox) => {
             checkbox.checked = isChecked;
         });
     });
-    (_129 = document.getElementById('btn-delete-by-status')) === null || _129 === void 0 ? void 0 : _129.addEventListener('click', () => {
+    (_128 = document.getElementById('btn-delete-by-status')) === null || _128 === void 0 ? void 0 : _128.addEventListener('click', () => {
         const dialog = document.getElementById('delete-by-status-dialog');
         const select = document.getElementById('delete-status-select');
         if (dialog && select) {
@@ -60002,12 +60206,12 @@ const setupEventListeners = () => {
             dialog.hidden = false;
         }
     });
-    (_130 = document.getElementById('delete-by-status-cancel')) === null || _130 === void 0 ? void 0 : _130.addEventListener('click', () => {
+    (_129 = document.getElementById('delete-by-status-cancel')) === null || _129 === void 0 ? void 0 : _129.addEventListener('click', () => {
         const dialog = document.getElementById('delete-by-status-dialog');
         if (dialog)
             dialog.hidden = true;
     });
-    (_131 = document.getElementById('delete-by-status-confirm')) === null || _131 === void 0 ? void 0 : _131.addEventListener('click', () => {
+    (_130 = document.getElementById('delete-by-status-confirm')) === null || _130 === void 0 ? void 0 : _130.addEventListener('click', () => {
         const select = document.getElementById('delete-status-select');
         const status = select.value;
         if (!status) {
@@ -60040,13 +60244,13 @@ const setupEventListeners = () => {
         showConfirmationDialog('تأكيد الحذف الجماعي', `هل أنت متأكد من حذف جميع المشتركين (${count}) الذين حالتهم "${status}"؟ لا يمكن التراجع عن هذا الإجراء.`, onConfirm);
     });
     // Repaired Meters Listeners
-    (_132 = document.getElementById('repair-search-form')) === null || _132 === void 0 ? void 0 : _132.addEventListener('submit', handleFaultyMeterSearch);
-    (_133 = document.getElementById('repair-form')) === null || _133 === void 0 ? void 0 : _133.addEventListener('submit', handleRepairFormSubmit);
-    (_134 = document.getElementById('repairStatus')) === null || _134 === void 0 ? void 0 : _134.addEventListener('change', updateRepairFormVisibility);
+    (_131 = document.getElementById('repair-search-form')) === null || _131 === void 0 ? void 0 : _131.addEventListener('submit', handleFaultyMeterSearch);
+    (_132 = document.getElementById('repair-form')) === null || _132 === void 0 ? void 0 : _132.addEventListener('submit', handleRepairFormSubmit);
+    (_133 = document.getElementById('repairStatus')) === null || _133 === void 0 ? void 0 : _133.addEventListener('change', updateRepairFormVisibility);
     // Reports Listeners
-    (_135 = document.getElementById('report-type')) === null || _135 === void 0 ? void 0 : _135.addEventListener('change', updateReportFilters);
-    (_136 = document.getElementById('report-generation-form')) === null || _136 === void 0 ? void 0 : _136.addEventListener('submit', handleGenerateReport);
-    (_137 = document.getElementById('print-report-btn')) === null || _137 === void 0 ? void 0 : _137.addEventListener('click', handlePrintReport);
+    (_134 = document.getElementById('report-type')) === null || _134 === void 0 ? void 0 : _134.addEventListener('change', updateReportFilters);
+    (_135 = document.getElementById('report-generation-form')) === null || _135 === void 0 ? void 0 : _135.addEventListener('submit', handleGenerateReport);
+    (_136 = document.getElementById('print-report-btn')) === null || _136 === void 0 ? void 0 : _136.addEventListener('click', handlePrintReport);
     // Custom multiselect listener
     document.body.addEventListener('click', (e) => {
         const btn = e.target.closest('.multiselect-btn');
@@ -60097,11 +60301,11 @@ const setupEventListeners = () => {
         }
     });
     // Activity Log Listener
-    (_138 = document.getElementById('print-activity-log-btn')) === null || _138 === void 0 ? void 0 : _138.addEventListener('click', handlePrintActivityLog);
+    (_137 = document.getElementById('print-activity-log-btn')) === null || _137 === void 0 ? void 0 : _137.addEventListener('click', handlePrintActivityLog);
     // User Management Listeners
-    (_139 = document.getElementById('user-form')) === null || _139 === void 0 ? void 0 : _139.addEventListener('submit', handleUserFormSubmit);
+    (_138 = document.getElementById('user-form')) === null || _138 === void 0 ? void 0 : _138.addEventListener('submit', handleUserFormSubmit);
     // Permissions Listeners (delegated inside render function)
-    (_140 = document.getElementById('permissions')) === null || _140 === void 0 ? void 0 : _140.addEventListener('change', (event) => {
+    (_139 = document.getElementById('permissions')) === null || _139 === void 0 ? void 0 : _139.addEventListener('change', (event) => {
         const target = event.target;
         if (!target.matches('input[type="checkbox"]'))
             return;
@@ -60117,32 +60321,32 @@ const setupEventListeners = () => {
             handlePermissionChange(event);
     });
     // Settings Listeners
-    (_141 = document.getElementById('export-backup-btn')) === null || _141 === void 0 ? void 0 : _141.addEventListener('click', handleExportBackup);
-    (_142 = document.getElementById('import-backup-btn')) === null || _142 === void 0 ? void 0 : _142.addEventListener('click', () => handleImportBackup());
-    (_143 = document.getElementById('export-csv-btn')) === null || _143 === void 0 ? void 0 : _143.addEventListener('click', handleExportCSV);
-    (_144 = document.getElementById('save-report-settings-btn')) === null || _144 === void 0 ? void 0 : _144.addEventListener('click', handleSaveReportSettings);
-    (_145 = document.getElementById('form-lifting-unit-delivery')) === null || _145 === void 0 ? void 0 : _145.addEventListener('submit', handleLiftingDeliverySubmit);
-    (_146 = document.getElementById('btn-cancel-lifting-delivery')) === null || _146 === void 0 ? void 0 : _146.addEventListener('click', handleCancelLiftingDelivery);
-    (_147 = document.getElementById('save-company-report-settings-btn')) === null || _147 === void 0 ? void 0 : _147.addEventListener('click', handleSaveCompanyReportSettings);
+    (_140 = document.getElementById('export-backup-btn')) === null || _140 === void 0 ? void 0 : _140.addEventListener('click', handleExportBackup);
+    (_141 = document.getElementById('import-backup-btn')) === null || _141 === void 0 ? void 0 : _141.addEventListener('click', () => handleImportBackup());
+    (_142 = document.getElementById('export-csv-btn')) === null || _142 === void 0 ? void 0 : _142.addEventListener('click', handleExportCSV);
+    (_143 = document.getElementById('save-report-settings-btn')) === null || _143 === void 0 ? void 0 : _143.addEventListener('click', handleSaveReportSettings);
+    (_144 = document.getElementById('form-lifting-unit-delivery')) === null || _144 === void 0 ? void 0 : _144.addEventListener('submit', handleLiftingDeliverySubmit);
+    (_145 = document.getElementById('btn-cancel-lifting-delivery')) === null || _145 === void 0 ? void 0 : _145.addEventListener('click', handleCancelLiftingDelivery);
+    (_146 = document.getElementById('save-company-report-settings-btn')) === null || _146 === void 0 ? void 0 : _146.addEventListener('click', handleSaveCompanyReportSettings);
     // مستمعات أحداث الطلبات قيد الانتظار
-    (_148 = document.getElementById('add-area-dialog-confirm-btn')) === null || _148 === void 0 ? void 0 : _148.addEventListener('click', confirmAddPendingArea);
-    (_149 = document.getElementById('add-area-dialog-cancel-btn')) === null || _149 === void 0 ? void 0 : _149.addEventListener('click', hideAddPendingAreaDialog);
-    (_150 = document.getElementById('add-pending-area-dialog')) === null || _150 === void 0 ? void 0 : _150.addEventListener('click', (event) => {
+    (_147 = document.getElementById('add-area-dialog-confirm-btn')) === null || _147 === void 0 ? void 0 : _147.addEventListener('click', confirmAddPendingArea);
+    (_148 = document.getElementById('add-area-dialog-cancel-btn')) === null || _148 === void 0 ? void 0 : _148.addEventListener('click', hideAddPendingAreaDialog);
+    (_149 = document.getElementById('add-pending-area-dialog')) === null || _149 === void 0 ? void 0 : _149.addEventListener('click', (event) => {
         if (event.target === document.getElementById('add-pending-area-dialog')) {
             hideAddPendingAreaDialog();
         }
     });
-    (_151 = document.getElementById('import-pending-excel-trigger-btn')) === null || _151 === void 0 ? void 0 : _151.addEventListener('click', () => { var _a; return (_a = document.getElementById('pending-excel-upload')) === null || _a === void 0 ? void 0 : _a.click(); });
-    (_152 = document.getElementById('pending-excel-upload')) === null || _152 === void 0 ? void 0 : _152.addEventListener('change', handleImportPendingExcel);
-    (_153 = document.getElementById('print-pending-requests-btn')) === null || _153 === void 0 ? void 0 : _153.addEventListener('click', handlePrintPendingRequests);
-    (_154 = document.getElementById('export-pending-excel-btn')) === null || _154 === void 0 ? void 0 : _154.addEventListener('click', handleExportPendingRequestsToExcel);
+    (_150 = document.getElementById('import-pending-excel-trigger-btn')) === null || _150 === void 0 ? void 0 : _150.addEventListener('click', () => { var _a; return (_a = document.getElementById('pending-excel-upload')) === null || _a === void 0 ? void 0 : _a.click(); });
+    (_151 = document.getElementById('pending-excel-upload')) === null || _151 === void 0 ? void 0 : _151.addEventListener('change', handleImportPendingExcel);
+    (_152 = document.getElementById('print-pending-requests-btn')) === null || _152 === void 0 ? void 0 : _152.addEventListener('click', handlePrintPendingRequests);
+    (_153 = document.getElementById('export-pending-excel-btn')) === null || _153 === void 0 ? void 0 : _153.addEventListener('click', handleExportPendingRequestsToExcel);
     // ربط أزرار العمليات الجماعية في صفحة الانتظار
-    (_155 = document.getElementById('assign-pending-requests-btn')) === null || _155 === void 0 ? void 0 : _155.addEventListener('click', handleAssignSelectedPendingRequests);
-    (_156 = document.getElementById('move-to-mukayasat-btn')) === null || _156 === void 0 ? void 0 : _156.addEventListener('click', handleMovePendingToMukayasat);
-    (_157 = document.getElementById('mark-pending-inspected-btn')) === null || _157 === void 0 ? void 0 : _157.addEventListener('click', handleMarkSelectedPendingInspected);
-    (_158 = document.getElementById('print-pending-inspection-btn')) === null || _158 === void 0 ? void 0 : _158.addEventListener('click', handlePrintSelectedPendingInspections);
-    (_159 = document.getElementById('delete-selected-pending-btn')) === null || _159 === void 0 ? void 0 : _159.addEventListener('click', handleDeleteSelectedPendingRequests);
-    (_160 = document.getElementById('add-pending-address-tab-btn')) === null || _160 === void 0 ? void 0 : _160.addEventListener('click', handleAddNewPendingAddressTab);
+    (_154 = document.getElementById('assign-pending-requests-btn')) === null || _154 === void 0 ? void 0 : _154.addEventListener('click', handleAssignSelectedPendingRequests);
+    (_155 = document.getElementById('move-to-mukayasat-btn')) === null || _155 === void 0 ? void 0 : _155.addEventListener('click', handleMovePendingToMukayasat);
+    (_156 = document.getElementById('mark-pending-inspected-btn')) === null || _156 === void 0 ? void 0 : _156.addEventListener('click', handleMarkSelectedPendingInspected);
+    (_157 = document.getElementById('print-pending-inspection-btn')) === null || _157 === void 0 ? void 0 : _157.addEventListener('click', handlePrintSelectedPendingInspections);
+    (_158 = document.getElementById('delete-selected-pending-btn')) === null || _158 === void 0 ? void 0 : _158.addEventListener('click', handleDeleteSelectedPendingRequests);
+    (_159 = document.getElementById('add-pending-address-tab-btn')) === null || _159 === void 0 ? void 0 : _159.addEventListener('click', handleAddNewPendingAddressTab);
     const pendingFilters = document.getElementById('pending-filters');
     if (pendingFilters) {
         const resetPending = () => { currentPendingPage = 1; pendingSelectedRequests = []; renderPendingRequestsSection(); };
@@ -60382,7 +60586,7 @@ const setupEventListeners = () => {
         });
     }
     // Company Logo Settings Listeners
-    (_161 = document.getElementById('developer-image-password-cancel')) === null || _161 === void 0 ? void 0 : _161.addEventListener('click', () => {
+    (_160 = document.getElementById('developer-image-password-cancel')) === null || _160 === void 0 ? void 0 : _160.addEventListener('click', () => {
         const dialog = document.getElementById('developer-image-password-dialog');
         const input = document.getElementById('developer-image-password');
         dialog === null || dialog === void 0 ? void 0 : dialog.setAttribute('hidden', '');
@@ -60390,7 +60594,7 @@ const setupEventListeners = () => {
             input.value = '';
         developerImagePasswordCallback = null;
     });
-    (_162 = document.getElementById('developer-image-password-confirm')) === null || _162 === void 0 ? void 0 : _162.addEventListener('click', () => {
+    (_161 = document.getElementById('developer-image-password-confirm')) === null || _161 === void 0 ? void 0 : _161.addEventListener('click', () => {
         const input = document.getElementById('developer-image-password');
         const error = document.getElementById('developer-image-password-error');
         const dialog = document.getElementById('developer-image-password-dialog');
@@ -60406,18 +60610,18 @@ const setupEventListeners = () => {
         input.value = '';
         callback === null || callback === void 0 ? void 0 : callback();
     });
-    (_163 = document.getElementById('upload-logo-btn')) === null || _163 === void 0 ? void 0 : _163.addEventListener('click', () => {
+    (_162 = document.getElementById('upload-logo-btn')) === null || _162 === void 0 ? void 0 : _162.addEventListener('click', () => {
         var _a;
         (_a = document.getElementById('logo-upload-input')) === null || _a === void 0 ? void 0 : _a.click();
     });
-    (_164 = document.getElementById('remove-logo-btn')) === null || _164 === void 0 ? void 0 : _164.addEventListener('click', () => {
+    (_163 = document.getElementById('remove-logo-btn')) === null || _163 === void 0 ? void 0 : _163.addEventListener('click', () => {
         state.settings.companyLogo = null;
         saveState();
         updateUI();
         renderSettingsSection(); // To update the preview
         showToast('تمت إزالة الشعار بنجاح.');
     });
-    (_165 = document.getElementById('logo-upload-input')) === null || _165 === void 0 ? void 0 : _165.addEventListener('change', (event) => {
+    (_164 = document.getElementById('logo-upload-input')) === null || _164 === void 0 ? void 0 : _164.addEventListener('change', (event) => {
         var _a;
         const file = (_a = event.target.files) === null || _a === void 0 ? void 0 : _a[0];
         if (!file)
@@ -60441,10 +60645,10 @@ const setupEventListeners = () => {
         };
         reader.readAsDataURL(file);
     });
-    (_166 = document.getElementById('upload-developer-image-btn')) === null || _166 === void 0 ? void 0 : _166.addEventListener('click', () => {
+    (_165 = document.getElementById('upload-developer-image-btn')) === null || _165 === void 0 ? void 0 : _165.addEventListener('click', () => {
         requestDeveloperImagePassword(() => { var _a; return (_a = document.getElementById('developer-image-upload-input')) === null || _a === void 0 ? void 0 : _a.click(); });
     });
-    (_167 = document.getElementById('remove-developer-image-btn')) === null || _167 === void 0 ? void 0 : _167.addEventListener('click', () => {
+    (_166 = document.getElementById('remove-developer-image-btn')) === null || _166 === void 0 ? void 0 : _166.addEventListener('click', () => {
         requestDeveloperImagePassword(() => {
             state.settings.developerImage = null;
             saveState();
@@ -60453,7 +60657,7 @@ const setupEventListeners = () => {
             showToast('تمت إزالة صورة المطور بنجاح.');
         });
     });
-    (_168 = document.getElementById('developer-image-upload-input')) === null || _168 === void 0 ? void 0 : _168.addEventListener('change', (event) => {
+    (_167 = document.getElementById('developer-image-upload-input')) === null || _167 === void 0 ? void 0 : _167.addEventListener('change', (event) => {
         var _a;
         const file = (_a = event.target.files) === null || _a === void 0 ? void 0 : _a[0];
         if (!file)
@@ -60474,7 +60678,7 @@ const setupEventListeners = () => {
         reader.onerror = () => showToast('حدث خطأ أثناء قراءة صورة المطور.', 'error');
         reader.readAsDataURL(file);
     });
-    (_169 = document.getElementById('logo-size-slider')) === null || _169 === void 0 ? void 0 : _169.addEventListener('input', (event) => {
+    (_168 = document.getElementById('logo-size-slider')) === null || _168 === void 0 ? void 0 : _168.addEventListener('input', (event) => {
         const slider = event.target;
         const newSize = parseInt(slider.value, 10);
         const valueDisplay = document.getElementById('logo-size-value');
@@ -60499,12 +60703,12 @@ const setupEventListeners = () => {
 
         `;
         addressContainer.insertBefore(bulkActions, addressContainer.querySelector('ul'));
-        (_170 = document.getElementById('btn-select-all-addresses')) === null || _170 === void 0 ? void 0 : _170.addEventListener('click', () => {
+        (_169 = document.getElementById('btn-select-all-addresses')) === null || _169 === void 0 ? void 0 : _169.addEventListener('click', () => {
             const cbs = document.querySelectorAll('.address-bulk-checkbox');
             const allSelected = Array.from(cbs).every(cb => cb.checked);
             cbs.forEach(cb => cb.checked = !allSelected);
         });
-        (_171 = document.getElementById('btn-delete-selected-addresses')) === null || _171 === void 0 ? void 0 : _171.addEventListener('click', () => {
+        (_170 = document.getElementById('btn-delete-selected-addresses')) === null || _170 === void 0 ? void 0 : _170.addEventListener('click', () => {
             const selected = Array.from(document.querySelectorAll('.address-bulk-checkbox:checked'));
             if (selected.length === 0)
                 return showToast('يرجى تحديد عناوين أولاً', 'error');
@@ -60659,7 +60863,7 @@ const setupEventListeners = () => {
         }, { passive: true });
     };
     initMobileAdaptation();
-    (_172 = document.getElementById('sidebar-toggle')) === null || _172 === void 0 ? void 0 : _172.addEventListener('click', () => {
+    (_171 = document.getElementById('sidebar-toggle')) === null || _171 === void 0 ? void 0 : _171.addEventListener('click', () => {
         document.body.classList.toggle('sidebar-collapsed');
     });
     // Accordion behavior for sidebar categories: when one <details> opens, close the others

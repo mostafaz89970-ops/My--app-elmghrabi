@@ -3708,6 +3708,18 @@
                             <option value="paid">خالص</option>
                             <option value="late">متأخر</option>
                         </select>
+                        <div class="input-group" style="margin-bottom: 0; min-width: 200px;">
+                            <label style="font-size: 12px; margin-bottom: 2px;">العنوان (اختر أكثر من واحد)</label>
+                            <div class="custom-multiselect" id="filter-judicial-address-multiselect"><button type="button" class="multiselect-btn" data-placeholder="اختر العناوين...">اختر العناوين...</button><div class="multiselect-options hidden"></div></div>
+                        </div>
+                        <div class="input-group" style="margin-bottom: 0;">
+                            <label style="font-size: 12px; margin-bottom: 2px;">من تاريخ</label>
+                            <input type="date" name="filter-date-from" class="table-filter">
+                        </div>
+                        <div class="input-group" style="margin-bottom: 0;">
+                            <label style="font-size: 12px; margin-bottom: 2px;">إلى تاريخ</label>
+                            <input type="date" name="filter-date-to" class="table-filter">
+                        </div>
                         <select name="filter-collector" class="table-filter">
                             <option value="">كل المحصلين</option>
                         </select>
@@ -3716,6 +3728,8 @@
                             <option value="pending">⏳ معلق للتصفية</option>
                             <option value="settled">✔️ تم التوريد بالخزينة</option>
                         </select>
+                        <button type="submit" class="btn">بحث</button>
+                        <button type="reset" class="btn secondary">إعادة تعيين</button>
                     </form>
                     <button class="btn" id="print-collection-judicial-btn"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg><span>طباعة القائمة</span></button>
                 </div>
@@ -3725,6 +3739,7 @@
                         <thead></thead>
                         <tbody></tbody>
                     </table>
+                    <div id="judicial-summary-by-address" style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px; border: 1px solid #e9ecef; display: none;"><h4>ملخص المبالغ حسب العنوان</h4><div class="summary-content" style="display: flex; flex-wrap: wrap; gap: 15px;"></div></div>
                 </div>
             </div>
         </section>
@@ -12488,7 +12503,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261222_zinat_collector_filter"></script>
+  <script defer src="./dist/index.js?v=20261222_judicial_parity_with_zinat"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {

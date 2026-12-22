@@ -21863,6 +21863,58 @@ const handlePrintJudicialControlDetails = () => {
     (window as any).settleJudicialItemToTreasury = (id: number) => settleCollectionItemsToTreasury('judicial', id);
     (window as any).settleZinatItemToTreasury = (id: number) => settleCollectionItemsToTreasury('zinat', id);
 
+    /**
+     * Renders grouped address summary cards deducting settled treasury payments
+     * so remaining pending treasury balance and citizen uncollected balance are explicit.
+     */
+    const renderCollectionAddressSummary = (
+        containerId: string,
+        items: any[],
+        getRequired: (it: any) => number
+    ) => {
+        const summaryParent = document.getElementById(containerId);
+        const summaryContainer = summaryParent?.querySelector('.summary-content');
+        if (!summaryContainer || !summaryParent) return;
+
+        const summaryByAddress = items.reduce((acc, item) => {
+            const addr = item.address || 'غير محدد';
+            if (!acc[addr]) acc[addr] = { total: 0, paid: 0, settled: 0, pending: 0, uncollected: 0 };
+            const total = Number(getRequired(item)) || 0;
+            const itemPayments = item.payments || [];
+            let paid = 0;
+            let settled = 0;
+            let pending = 0;
+            itemPayments.forEach((p: Payment) => {
+                const amt = Number(p?.amount) || 0;
+                paid += amt;
+                if (isCollectionPaymentSettled(p)) settled += amt;
+                else pending += amt;
+            });
+            acc[addr].total += total;
+            acc[addr].paid += paid;
+            acc[addr].settled += settled;
+            acc[addr].pending += pending;
+            acc[addr].uncollected += (total - paid);
+            return acc;
+        }, {} as { [key: string]: { total: number, paid: number, settled: number, pending: number, uncollected: number } });
+
+        summaryContainer.innerHTML = Object.entries(summaryByAddress).map(([addr, counts]: [string, any]) => `
+            <div class="summary-card" style="background: #ffffff; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 195px; flex: 1 1 215px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+                <div style="font-weight: 800; color: #0f172a; margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1px solid #e2e8f0; font-size: 0.95rem;">${addr}</div>
+                <div style="font-size: 0.85em; color: #334155; display: flex; justify-content: space-between; margin-bottom: 3px;"><span>المطلوب:</span><strong>${counts.total.toLocaleString()} ج.م</strong></div>
+                <div style="font-size: 0.85em; color: #0369a1; display: flex; justify-content: space-between; margin-bottom: 3px;"><span>المحصّل:</span><strong>${counts.paid.toLocaleString()} ج.م</strong></div>
+                <div style="font-size: 0.85em; color: #15803d; display: flex; justify-content: space-between; margin-bottom: 6px;"><span>خصم المُصفّى:</span><strong>- ${counts.settled.toLocaleString()} ج.م</strong></div>
+                <div style="font-size: 0.88em; font-weight: 800; background: ${counts.pending > 0 ? '#fef3c7' : '#dcfce7'}; color: ${counts.pending > 0 ? '#b45309' : '#15803d'}; border: 1px solid ${counts.pending > 0 ? '#fcd34d' : '#86efac'}; border-radius: 6px; padding: 5px 8px; display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span>المعلق للخزينة:</span>
+                    <span>${counts.pending.toLocaleString()} ج.م</span>
+                </div>
+                <div style="font-size: 0.8em; color: ${counts.uncollected > 0 ? '#dc2626' : '#64748b'}; display: flex; justify-content: space-between;"><span>متبقي عند المواطنين:</span><strong>${counts.uncollected.toLocaleString()} ج.م</strong></div>
+            </div>
+        `).join('');
+
+        summaryParent.style.display = items.length > 0 ? 'block' : 'none';
+    };
+
     const renderJudicialCollectionSection = () => {
 
     const tableBody = document.querySelector('#collection-judicial-table tbody');
@@ -21881,6 +21933,8 @@ const handlePrintJudicialControlDetails = () => {
 
             <th>اسم المخالف</th>
 
+            <th>العنوان</th>
+
             <th>نوع المحضر</th>
 
             <th>تاريخ المحضر</th>
@@ -21894,6 +21948,8 @@ const handlePrintJudicialControlDetails = () => {
             <th>رقم الإيصال</th>
 
             <th>المتبقي</th>
+
+            <th>اسم المحصل</th>
 
             <th>الخزينة</th>
 
@@ -21911,6 +21967,12 @@ const handlePrintJudicialControlDetails = () => {
 
     const paymentStatusFilter = (filterForm?.querySelector('[name="filter-payment-status"]') as HTMLSelectElement | null)?.value || '';
 
+    const dateFromFilter = (filterForm?.querySelector('[name="filter-date-from"]') as HTMLInputElement | null)?.value || '';
+
+    const dateToFilter = (filterForm?.querySelector('[name="filter-date-to"]') as HTMLInputElement | null)?.value || '';
+
+    const collectorSelect = filterForm?.querySelector('[name="filter-collector"]') as HTMLSelectElement | null;
+
     const treasuryStatusFilter = (filterForm?.querySelector('[name="filter-treasury-status"]') as HTMLSelectElement | null)?.value || '';
 
 
@@ -21927,17 +21989,78 @@ const handlePrintJudicialControlDetails = () => {
 
     });
 
-    renderCollectionTreasuryBar('judicial-treasury-link-bar', 'تحصيل الضبطية القضائية', baseJudicialItems, (it) => Number(it.reconciliationAmount || 0), 'judicial_settle_btn', () => {
-        void settleCollectionItemsToTreasury('judicial');
-    });
+    // Multi-select addresses
+    const addressMultiselect = document.querySelector('#filter-judicial-address-multiselect .multiselect-options') as HTMLElement | null;
+    const addressBtn = document.querySelector('#filter-judicial-address-multiselect .multiselect-btn');
+    let selectedAddresses: string[] = [];
+    if (addressMultiselect) {
+        const currentSelection = Array.from(addressMultiselect.querySelectorAll('input:checked')).map((i: any) => i.value);
+        const uniqueAddresses = [...new Set(baseJudicialItems.map(i => i.address).filter(a => a))].sort();
+        const addressesKey = uniqueAddresses.join('\u0001');
+        if (addressMultiselect.dataset.addressesKey !== addressesKey) {
+            addressMultiselect.innerHTML = uniqueAddresses.map(addr => `
+                <label><input type="checkbox" class="address-checkbox" value="${addr}" ${currentSelection.includes(addr) ? 'checked' : ''}><span>${addr}</span></label>
+            `).join('');
+            addressMultiselect.dataset.addressesKey = addressesKey;
+        }
+        selectedAddresses = Array.from(addressMultiselect.querySelectorAll('input:checked')).map((i: any) => i.value);
+        if (addressBtn) addressBtn.textContent = selectedAddresses.length > 0 ? selectedAddresses.join('، ') : (addressBtn.getAttribute('data-placeholder') || 'اختر العناوين...');
+    }
+
+    // Dynamic collector select
+    if (collectorSelect) {
+        const currentCollectorVal = collectorSelect.value;
+        const uniqueCollectors = [...new Set(
+            baseJudicialItems.flatMap(i => (i.payments || []).map((p: Payment) => String(p.collectedBy || p.collectorUsername || '').trim())).filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b, 'ar'));
+        const collectorsKey = uniqueCollectors.join('\u0001');
+        if (collectorSelect.dataset.collectorsKey !== collectorsKey) {
+            collectorSelect.innerHTML = `<option value="">كل المحصلين</option>`
+                + uniqueCollectors.map(c => `<option value="${c}">${c}</option>`).join('')
+                + `<option value="__none__">بدون محصل (غير محصّل)</option>`;
+            collectorSelect.dataset.collectorsKey = collectorsKey;
+            if (currentCollectorVal && (currentCollectorVal === '__none__' || uniqueCollectors.includes(currentCollectorVal))) {
+                collectorSelect.value = currentCollectorVal;
+            }
+        }
+    }
+    const collectorFilter = collectorSelect?.value || '';
+
+    renderCollectionTreasuryBar(
+        'judicial-treasury-link-bar',
+        'تحصيل الضبطية القضائية',
+        baseJudicialItems,
+        (it) => {
+            const totalAmt = Number(it.reconciliationAmount || 0);
+            const settledAmt = (it.payments || []).reduce(
+                (s: number, p: any) => s + (isCollectionPaymentSettled(p) ? (Number(p?.amount) || 0) : 0),
+                0
+            );
+            return Math.max(0, totalAmt - settledAmt);
+        },
+        'judicial_settle_btn',
+        () => {
+            void settleCollectionItemsToTreasury('judicial');
+        }
+    );
 
     const collectionItems = baseJudicialItems.filter(item => {
 
         if (nameFilter && !(item.subscriberName || '').toLowerCase().includes(nameFilter)) return false;
 
+        if (selectedAddresses.length > 0 && !selectedAddresses.includes(item.address)) return false;
+
+        const itemDateISO = (parseDateToISO(item.reportDate || '') || (item.reportDate || '')).slice(0, 10);
+        if (dateFromFilter && (!itemDateISO || itemDateISO < dateFromFilter)) return false;
+        if (dateToFilter && (!itemDateISO || itemDateISO > dateToFilter)) return false;
+
         const total = Number(item.reconciliationAmount || 0);
 
         const payments = item.payments || [];
+
+        const itemCollectors = payments.map((p: Payment) => String(p.collectedBy || p.collectorUsername || '').trim()).filter(Boolean);
+        if (collectorFilter === '__none__' && itemCollectors.length > 0) return false;
+        if (collectorFilter && collectorFilter !== '__none__' && !itemCollectors.includes(collectorFilter)) return false;
 
         const paid = payments.reduce((sum: number, p: Payment) => sum + p.amount, 0);
 
@@ -21967,7 +22090,9 @@ const handlePrintJudicialControlDetails = () => {
 
     if (collectionItems.length === 0) {
 
-        tableBody.innerHTML = `<tr><td colspan="10" style="text-align: center;">لا توجد مطالبات مالية أو محاضر مطابقة.</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="12" style="text-align: center;">لا توجد مطالبات مالية أو محاضر مطابقة.</td></tr>`;
+
+        renderCollectionAddressSummary('judicial-summary-by-address', [], (it) => Number(it.reconciliationAmount || 0));
 
         return;
 
@@ -22025,51 +22150,29 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        const viewButtonHTML = hasButtonPermission('view_button')
+        const paymentsList = item.payments || [];
+        const collectorNames = [...new Set(
+            paymentsList
+                .map((p: Payment) => String(p.collectedBy || p.collectorUsername || '').trim())
+                .filter(Boolean)
+        )];
+        const collectorDisplay = collectorNames.length > 0
+            ? `<span style="font-weight: 600; color: #0f172a;">${collectorNames.join('، ')}</span>`
+            : '<span style="color: #94a3b8;">-</span>';
 
-            ? `<button class="action-btn view" onclick="window.viewJudicialCollectionRecord(${item.id})" title="عرض المحضر"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>`
-
-            : '';
-
-        const editButtonHTML = hasButtonPermission('edit_button')
-
-            ? `<button class="action-btn edit" onclick="window.editJudicialCollectionRecord(${item.id})" title="تعديل المحضر"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0-2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>`
-
-            : '';
-
-        const deleteButtonHTML = hasButtonPermission('delete_button')
-
-            ? `<button class="action-btn delete" onclick="window.handleDeleteJudicialCollectionRecord(${item.id})" title="حذف المحضر"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></button>`
-
-            : '';
-
-        let statusActionsHTML = '';
-
-        if (item.status === 'قيد التحقيق' && isAdmin) {
-
-            statusActionsHTML = `
-
-                <button class="btn btn-edit-details" style="font-size: 0.8rem; padding: 2px 5px;" onclick="window.updateJudicialStatus(${item.id}, 'تم التصالح')">تفعيل / تصالح</button>
-
-                <button class="btn btn-delete" style="font-size: 0.8rem; padding: 2px 5px;" onclick="window.updateJudicialStatus(${item.id}, 'محولة للنيابة')">نيابة</button>
-
-            `;
-
-        } else if (item.status === 'تم التصالح' && !isFullyPaid && isAdmin) {
-
-            statusActionsHTML = `<button class="btn btn-edit-details" onclick="window.openPaymentModal(${item.id})">تحصيل</button>`;
-
-        }
-
-        const hasPendingPayment = paid > 0 && !(item.payments || []).every(isCollectionPaymentSettled);
+        const hasPendingPayment = paid > 0 && !paymentsList.every(isCollectionPaymentSettled);
         const canSettleBtn = hasPendingPayment && hasButtonPermission('judicial_settle_btn');
-        const settleBtnHTML = canSettleBtn
-            ? `<button type="button" class="btn btn-sm" style="background:#059669; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:700; cursor:pointer;" onclick="window.settleJudicialItemToTreasury(${item.id})" title="تصفية وتوريد المبلغ بالخزينة">💵 تصفية</button>`
-            : '';
+        const perRowActionHtml = hasPendingPayment && canSettleBtn
+            ? `<button type="button" class="btn btn-sm" style="background:#059669; color:#fff; border:none; padding:4px 9px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.8rem;" onclick="window.settleJudicialItemToTreasury(${item.id})" title="تصفية وتوريد هذا السطر بالخزينة">💵 تصفية</button>`
+            : (paid > 0
+                ? `<span style="background:#dcfce7; color:#15803d; border:1px solid #86efac; padding:3px 8px; border-radius:6px; font-weight:700; font-size:0.78rem; white-space:nowrap;">✓ مُصفّى</span>`
+                : (item.status === 'تم التصالح' && !isFullyPaid && isAdmin
+                    ? `<button type="button" class="btn btn-sm btn-edit-details" style="padding:4px 9px; border-radius:6px; font-size:0.8rem;" onclick="window.openPaymentModal(${item.id})">💳 تحصيل</button>`
+                    : (item.status === 'قيد التحقيق' && isAdmin
+                        ? `<button type="button" class="btn btn-sm btn-edit-details" style="padding:4px 9px; border-radius:6px; font-size:0.8rem;" onclick="window.updateJudicialStatus(${item.id}, 'تم التصالح')">⚖️ تصالح</button>`
+                        : '')));
 
-        const actionsHTML = `<div class="actions-inline">${viewButtonHTML}${editButtonHTML}${deleteButtonHTML}${statusActionsHTML}${settleBtnHTML}</div>`;
-
-        const treasuryBadge = buildCollectionTreasuryBadge(item.payments || [], paid);
+        const treasuryBadge = buildCollectionTreasuryBadge(paymentsList, paid);
 
 
 
@@ -22085,6 +22188,8 @@ const handlePrintJudicialControlDetails = () => {
 
             <td>${item.subscriberName || '-'}</td>
 
+            <td>${item.address || '-'}</td>
+
             <td>${item.reportType || '-'}</td>
 
             <td>${item.reportDate || '-'}</td>
@@ -22097,16 +22202,136 @@ const handlePrintJudicialControlDetails = () => {
 
             <td>${receiptNumbers}</td>
 
-            <td>${remaining.toLocaleString()} ج.م</td>
+            <td style="color: ${remaining > 0 ? 'red' : 'green'}; font-weight: bold;">${remaining.toLocaleString()} ج.م</td>
+
+            <td>${collectorDisplay}</td>
 
             <td>${treasuryBadge}</td>
 
-            <td class="actions-cell">${actionsHTML}</td>
+            <td class="actions-cell" style="white-space: nowrap; text-align: center;">
+                <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%;">
+                    ${perRowActionHtml}
+                    <button type="button" class="btn btn-sm judicial-row-menu-btn" data-judicial-id="${item.id}" style="background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; padding:4px 10px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.8rem; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="قائمة الإجراءات">
+                        <span>⋮ الإجراءات</span>
+                        <span style="font-size:0.7rem; color:#64748b;">▾</span>
+                    </button>
+                </div>
+            </td>
 
         `;
 
         tableBody.appendChild(row);
 
+    });
+
+    const closeJudicialFloatingMenu = () => {
+        document.getElementById('judicial-floating-actions-menu')?.remove();
+    };
+    closeJudicialFloatingMenu();
+
+    if (!(window as any).__judicialFloatingMenuBound) {
+        (window as any).__judicialFloatingMenuBound = true;
+        document.addEventListener('click', (ev) => {
+            const target = ev.target as HTMLElement | null;
+            if (target?.closest('#judicial-floating-actions-menu') || target?.closest('.judicial-row-menu-btn')) return;
+            closeJudicialFloatingMenu();
+        });
+        document.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape') closeJudicialFloatingMenu();
+        });
+        window.addEventListener('scroll', closeJudicialFloatingMenu, true);
+        window.addEventListener('resize', closeJudicialFloatingMenu);
+    }
+
+    tableBody.querySelectorAll('.judicial-row-menu-btn').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const trigger = ev.currentTarget as HTMLElement;
+            const recId = Number(trigger.getAttribute('data-judicial-id'));
+            const existing = document.getElementById('judicial-floating-actions-menu');
+            if (existing && Number(existing.getAttribute('data-judicial-id')) === recId) {
+                closeJudicialFloatingMenu();
+                return;
+            }
+            closeJudicialFloatingMenu();
+
+            const item = (state.judicialControl || []).find((z: any) => Number(z.id) === recId);
+            if (!item) return;
+            const totalAmt = Number(item.reconciliationAmount || 0);
+            const paymentsList = item.payments || [];
+            const paidAmt = paymentsList.reduce((s: number, p: Payment) => s + p.amount, 0);
+            const isPaidFull = totalAmt > 0 && (totalAmt - paidAmt) <= 0;
+            const hasPending = paidAmt > 0 && !paymentsList.every(isCollectionPaymentSettled);
+            const canAdmin = hasPermission('manage_collection');
+            const canSettle = hasButtonPermission('judicial_settle_btn');
+            const canView = hasButtonPermission('view_button');
+            const canEdit = hasButtonPermission('edit_button');
+            const canDel = canAdmin && hasButtonPermission('delete_button');
+
+            const menu = document.createElement('div');
+            menu.id = 'judicial-floating-actions-menu';
+            menu.setAttribute('data-judicial-id', String(recId));
+            menu.style.cssText = 'position:fixed; z-index:2147482500; min-width:215px; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; box-shadow:0 16px 38px rgba(15,23,42,0.22); padding:6px; direction:rtl; font-family:inherit; display:flex; flex-direction:column; gap:3px;';
+
+            const mkItemStyle = (color = '#1e293b') =>
+                `width:100%; text-align:right; background:transparent; border:none; border-radius:8px; padding:8px 10px; font-size:0.86rem; font-weight:700; color:${color}; cursor:pointer; display:flex; align-items:center; gap:8px; font-family:inherit; transition:background 0.15s ease;`;
+
+            const rowsHtml: string[] = [];
+            if (item.status === 'قيد التحقيق' && canAdmin) {
+                rowsHtml.push(`<button type="button" data-act="reconcile" style="${mkItemStyle('#0284c7')}"><span>⚖️</span><span>تفعيل / تصالح</span></button>`);
+                rowsHtml.push(`<button type="button" data-act="prosecution" style="${mkItemStyle('#b91c1c')}"><span>🏛️</span><span>تحويل للنيابة</span></button>`);
+            }
+            if (!isPaidFull && canAdmin && (item.status === 'تم التصالح' || paymentsList.length > 0)) {
+                rowsHtml.push(`<button type="button" data-act="collect" style="${mkItemStyle('#0284c7')}"><span>💳</span><span>تحصيل دفعة</span></button>`);
+            }
+            if (hasPending && canSettle) {
+                rowsHtml.push(`<button type="button" data-act="settle" style="${mkItemStyle('#059669')}"><span>💵</span><span>تصفية وتوريد بالخزينة</span></button>`);
+            }
+            rowsHtml.push(`<button type="button" data-act="print-full" style="${mkItemStyle('#334155')}"><span>🖨️</span><span>طباعة إيصال تحصيل رسمي</span></button>`);
+            if (canView) {
+                rowsHtml.push(`<button type="button" data-act="view" style="${mkItemStyle('#475569')}"><span>👁️</span><span>عرض تفاصيل المحضر</span></button>`);
+            }
+            if (canEdit) {
+                rowsHtml.push(`<button type="button" data-act="edit" style="${mkItemStyle('#1d4ed8')}"><span>✏️</span><span>تعديل المحضر</span></button>`);
+            }
+            if (canDel) {
+                rowsHtml.push(`<div style="height:1px; background:#e2e8f0; margin:3px 4px;"></div>`);
+                rowsHtml.push(`<button type="button" data-act="delete" style="${mkItemStyle('#dc2626')}"><span>🗑️</span><span>حذف السجل</span></button>`);
+            }
+            menu.innerHTML = rowsHtml.join('');
+            document.body.appendChild(menu);
+
+            menu.querySelectorAll<HTMLButtonElement>('button[data-act]').forEach(actBtn => {
+                actBtn.addEventListener('mouseenter', () => { actBtn.style.background = '#f1f5f9'; });
+                actBtn.addEventListener('mouseleave', () => { actBtn.style.background = 'transparent'; });
+                actBtn.addEventListener('click', () => {
+                    const act = actBtn.getAttribute('data-act');
+                    closeJudicialFloatingMenu();
+                    if (act === 'reconcile') (window as any).updateJudicialStatus(item.id, 'تم التصالح');
+                    else if (act === 'prosecution') (window as any).updateJudicialStatus(item.id, 'محولة للنيابة');
+                    else if (act === 'collect') (window as any).openPaymentModal(item.id);
+                    else if (act === 'settle') (window as any).settleJudicialItemToTreasury(item.id);
+                    else if (act === 'print-full') (window as any).printCollectionReceipt(item.id, 'judicial');
+                    else if (act === 'view') (window as any).viewJudicialCollectionRecord(item.id);
+                    else if (act === 'edit') (window as any).editJudicialCollectionRecord(item.id);
+                    else if (act === 'delete') (window as any).handleDeleteJudicialCollectionRecord(item.id);
+                });
+            });
+
+            const rect = trigger.getBoundingClientRect();
+            const mRect = menu.getBoundingClientRect();
+            const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+            const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+            let leftPos = rect.left;
+            if (leftPos + mRect.width > vw - 12) leftPos = Math.max(12, vw - mRect.width - 12);
+            if (leftPos < 12) leftPos = 12;
+            let topPos = rect.bottom + 6;
+            if (topPos + mRect.height > vh - 12) {
+                topPos = Math.max(12, rect.top - mRect.height - 6);
+            }
+            menu.style.left = `${leftPos}px`;
+            menu.style.top = `${topPos}px`;
+        });
     });
 
 
@@ -22119,7 +22344,7 @@ const handlePrintJudicialControlDetails = () => {
 
     summaryRow.innerHTML = `
 
-        <td colspan="4" style="text-align: left; padding-left: 20px;">الإجمالي</td>
+        <td colspan="5" style="text-align: left; padding-left: 20px;">الإجمالي</td>
 
         <td>${totalReconciliation.toLocaleString()} ج.م</td>
 
@@ -22127,15 +22352,19 @@ const handlePrintJudicialControlDetails = () => {
 
         <td>-</td>
 
-        <td style="color: ${totalRemaining > 0 ? 'red' : 'green'};">${totalRemaining.toLocaleString()} ج.م</td>
+        <td style="color: ${totalRemaining > 0 ? 'red' : 'green'}; font-weight: bold;">${totalRemaining.toLocaleString()} ج.م</td>
 
         <td>-</td>
 
-        <td></td>
+        <td>-</td>
+
+        <td class="actions-cell"></td>
 
     `;
 
     tableBody.appendChild(summaryRow);
+
+    renderCollectionAddressSummary('judicial-summary-by-address', collectionItems, (it) => Number(it.reconciliationAmount || 0));
 
 
 
@@ -23193,79 +23422,7 @@ const handlePrintJudicialControlDetails = () => {
 
         // Render Summary by Address
 
-        const summaryContainer = document.querySelector('#zinat-summary-by-address .summary-content');
-
-        const summaryParent = document.getElementById('zinat-summary-by-address');
-
-        if (summaryContainer && summaryParent) {
-
-            const summaryByAddress = filteredData.reduce((acc, item) => {
-
-                const addr = item.address || 'غير محدد';
-
-                if (!acc[addr]) acc[addr] = { total: 0, paid: 0, settled: 0, pending: 0, uncollected: 0 };
-
-                const total = Number(item.amount || 0);
-
-                const itemPayments = item.payments || [];
-
-                let paid = 0;
-
-                let settled = 0;
-
-                let pending = 0;
-
-                itemPayments.forEach((p: Payment) => {
-
-                    const amt = Number(p?.amount) || 0;
-
-                    paid += amt;
-
-                    if (isCollectionPaymentSettled(p)) {
-
-                        settled += amt;
-
-                    } else {
-
-                        pending += amt;
-
-                    }
-
-                });
-
-                acc[addr].total += total;
-
-                acc[addr].paid += paid;
-
-                acc[addr].settled += settled;
-
-                acc[addr].pending += pending;
-
-                acc[addr].uncollected += (total - paid);
-
-                return acc;
-
-            }, {} as { [key: string]: { total: number, paid: number, settled: number, pending: number, uncollected: number } });
-
-
-
-            summaryContainer.innerHTML = Object.entries(summaryByAddress).map(([addr, counts]) => `
-                <div class="summary-card" style="background: #ffffff; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 195px; flex: 1 1 215px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-                    <div style="font-weight: 800; color: #0f172a; margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1px solid #e2e8f0; font-size: 0.95rem;">${addr}</div>
-                    <div style="font-size: 0.85em; color: #334155; display: flex; justify-content: space-between; margin-bottom: 3px;"><span>المطلوب:</span><strong>${counts.total.toLocaleString()} ج.م</strong></div>
-                    <div style="font-size: 0.85em; color: #0369a1; display: flex; justify-content: space-between; margin-bottom: 3px;"><span>المحصّل:</span><strong>${counts.paid.toLocaleString()} ج.م</strong></div>
-                    <div style="font-size: 0.85em; color: #15803d; display: flex; justify-content: space-between; margin-bottom: 6px;"><span>خصم المُصفّى:</span><strong>- ${counts.settled.toLocaleString()} ج.م</strong></div>
-                    <div style="font-size: 0.88em; font-weight: 800; background: ${counts.pending > 0 ? '#fef3c7' : '#dcfce7'}; color: ${counts.pending > 0 ? '#b45309' : '#15803d'}; border: 1px solid ${counts.pending > 0 ? '#fcd34d' : '#86efac'}; border-radius: 6px; padding: 5px 8px; display: flex; justify-content: space-between; margin-bottom: 6px;">
-                        <span>المعلق للخزينة:</span>
-                        <span>${counts.pending.toLocaleString()} ج.م</span>
-                    </div>
-                    <div style="font-size: 0.8em; color: ${counts.uncollected > 0 ? '#dc2626' : '#64748b'}; display: flex; justify-content: space-between;"><span>متبقي عند المواطنين:</span><strong>${counts.uncollected.toLocaleString()} ج.م</strong></div>
-                </div>
-            `).join('');
-
-            summaryParent.style.display = filteredData.length > 0 ? 'block' : 'none';
-
-        }
+        renderCollectionAddressSummary('zinat-summary-by-address', filteredData, (it) => Number(it.amount || 0));
 
     };
 
@@ -28962,15 +29119,15 @@ const handlePrintJudicialControlDetails = () => {
 
                 #transformers-table th:first-child, #transformers-table td:first-child, #transformers-table th:last-child, #transformers-table td:last-child, .actions-cell, #transformer-load-records-table .actions-cell { display: none !important; }
 
-                #collection-zinat-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                #collection-zinat-table, #collection-judicial-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
 
-                #collection-zinat-table th, #collection-zinat-table td { padding: 6px 5px; font-size: 9pt; border: 1px solid #334155; text-align: center; vertical-align: middle; white-space: normal; word-break: break-word; }
+                #collection-zinat-table th, #collection-zinat-table td, #collection-judicial-table th, #collection-judicial-table td { padding: 6px 5px; font-size: 9pt; border: 1px solid #334155; text-align: center; vertical-align: middle; white-space: normal; word-break: break-word; }
 
-                #collection-zinat-table th { background-color: #e2e8f0; color: #0f172a; font-weight: 700; }
+                #collection-zinat-table th, #collection-judicial-table th { background-color: #e2e8f0; color: #0f172a; font-weight: 700; }
 
-                #collection-zinat-table tbody tr:nth-child(even) { background-color: #f8fafc; }
+                #collection-zinat-table tbody tr:nth-child(even), #collection-judicial-table tbody tr:nth-child(even) { background-color: #f8fafc; }
 
-                #collection-zinat-table .status-badge { padding: 2px 6px; border-radius: 4px; font-size: 8.5pt; display: inline-block; }
+                #collection-zinat-table .status-badge, #collection-judicial-table .status-badge { padding: 2px 6px; border-radius: 4px; font-size: 8.5pt; display: inline-block; }
 
                 .print-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
 
@@ -79334,11 +79491,53 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        // Judicial Collection Filter Listener
+        // Judicial Collection Filter Listeners (full parity with Zinat)
 
-        document.getElementById('judicial-collection-filter-form')?.addEventListener('input', () => {
+        const judicialFilterForm = document.getElementById('judicial-collection-filter-form');
+
+        judicialFilterForm?.addEventListener('submit', (e) => {
+
+            e.preventDefault();
 
             renderJudicialCollectionSection();
+
+        });
+
+        judicialFilterForm?.addEventListener('change', () => {
+
+            renderJudicialCollectionSection();
+
+        });
+
+        judicialFilterForm?.addEventListener('input', debounceUiInput((e) => {
+
+            const target = e.target as HTMLElement | null;
+
+            if (target?.matches('input[type="text"]')) {
+
+                renderJudicialCollectionSection();
+
+            }
+
+        }, 120));
+
+        judicialFilterForm?.addEventListener('reset', () => {
+
+            setTimeout(() => {
+
+                judicialFilterForm.querySelectorAll('#filter-judicial-address-multiselect input[type="checkbox"]').forEach((cb) => {
+
+                    (cb as HTMLInputElement).checked = false;
+
+                });
+
+                const addrBtn = judicialFilterForm.querySelector('#filter-judicial-address-multiselect .multiselect-btn') as HTMLElement | null;
+
+                if (addrBtn) addrBtn.textContent = addrBtn.getAttribute('data-placeholder') || 'اختر العناوين...';
+
+                renderJudicialCollectionSection();
+
+            }, 0);
 
         });
 
@@ -79426,9 +79625,9 @@ const setupOrgHierarchyEvents = () => {
 
         document.querySelectorAll('.multi-filter-container').forEach(container => {
 
-            // استثناء نموذج زينات من المستمع العام لأنه يستخدم منطق بحث مخصص
+            // استثناء نماذج التحصيل من المستمع العام لأنها تستخدم منطق بحث مخصص
 
-            if (container.id === 'zinat-collection-filter-form') return;
+            if (container.id === 'zinat-collection-filter-form' || container.id === 'judicial-collection-filter-form') return;
 
 
 
