@@ -1003,6 +1003,8 @@ let state = {
             'perm_bulk_actions_btn': { name: 'الصلاحيات: أزرار المنح والاستعادة الجماعية', roles: ['admin'] },
             'dispatch_council_meters': { name: 'مرسل المجالس: إرسال العدادات إلى إدارة العدادات', roles: ['admin', 'supervisor', 'user'] },
             'confirm_receive_council_meters': { name: 'مرسل المجالس: تأكيد استلام العدادات المرسلة', roles: ['admin', 'supervisor'] },
+            'process_and_return_sent_meters': { name: 'مرسل المجالس: تنفيذ (تم الإصلاح / تم الاستبدال) والإرسال للمجلس القروي', roles: ['admin', 'supervisor'] },
+            'council_confirm_return_meters': { name: 'المجالس القروية: تأكيد استلام العداد المرتجع من الإدارة', roles: ['admin', 'supervisor', 'user'] },
             'cancel_dispatch_receive_meters': { name: 'مرسل المجالس: إلغاء إرسال أو استلام العدادات', roles: ['admin'] },
         },
         reportPermissions: Object.assign({ 'all-meters': { name: 'تقرير جميع العدادات', roles: ['admin', 'supervisor', 'reports'] }, 'meters-by-status': { name: 'تقرير العدادات حسب الحالة', roles: ['admin', 'supervisor', 'reports'] }, 'lifting-unit-report': { name: 'تقرير وحدة الرفع', roles: ['admin', 'supervisor', 'reports'] }, 'technician-activity': { name: 'تقرير نشاط الفني', roles: ['admin', 'supervisor', 'reports'] }, 'repairs': { name: 'تقرير الإصلاحات', roles: ['admin', 'supervisor', 'reports'] }, 'memos': { name: 'تقرير المذكرات', roles: ['admin', 'supervisor', 'reports'] }, 'replacement-report': { name: 'تقرير الإحلال', roles: ['admin', 'supervisor', 'reports'] }, 'mukayasat': { name: 'تقرير المعاينات', roles: ['admin', 'supervisor', 'معاينات', 'reports'] }, 'judicial_control': { name: 'تقرير الضبطية القضائية', roles: ['admin', 'supervisor', 'reports'] }, 'judicial_collection_report': { name: 'تقرير تحصيل الضبطية', roles: ['admin', 'supervisor', 'reports'] }, 'zinat_collection_report': { name: 'تقرير تحصيل زينات', roles: ['admin', 'supervisor', 'reports'] }, 'installed_practice_meters': { name: 'تقرير ممارسات تم تركيب عداد لها', roles: ['admin', 'supervisor', 'reports'] }, 'charging-report': { name: 'تقرير عمليات شحن كروت الطاقة', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-no-charge-report': { name: 'تقرير الكروت البديلة (بدون شحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-with-charge-report': { name: 'تقرير الكروت البديلة (بشحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'all-card-operations': { name: 'تقرير حركة الشحن والكروت البديلة الشامل', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'transformers': { name: 'تقرير بيانات المحولات', roles: ['admin', 'supervisor', 'reports'] }, 'citizen-complaints': { name: 'تقرير شكاوى المواطنين (التطبيق الأساسي)', roles: ['admin', 'supervisor', 'reports'] } }, buildUrReportPermDefaults()),
@@ -7119,6 +7121,12 @@ const faultyMetersActionsColumn = {
                 ${(['مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'هدم'].includes(String(item.subscriberType || '').trim()) && (hasButtonPermission('dispatch_council_meters') || hasButtonPermission('confirm_receive_council_meters'))) ? `
                     <button type="button" class="action-btn btn-dispatch-to-meters-admin" data-id="${item.id}" title="${item.receivedByMetersAdmin ? `✅ تم تأكيد الاستلام بالإدارة (${item.receivedByMetersAdminDate || ''})` : (item.sentToMetersAdmin ? `⏳ مرسل للإدارة (${item.sentToMetersAdminDate || ''}) - بانتظار تأكيد الاستلام` : '📤 إرسال إلى إدارة العدادات والإصلاحات')}" style="${item.receivedByMetersAdmin ? 'color:#059669; background:#ecfdf5; border-color:#a7f3d0;' : (item.sentToMetersAdmin ? 'color:#d97706; background:#fffbeb; border-color:#fcd34d;' : 'color:#0284c7; background:#f0f9ff; border-color:#bae6fd;')}">
                         <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </button>
+                ` : ''}
+
+                ${(item.sentBackToCouncil && !item.receivedBackByCouncil && (hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters'))) ? `
+                    <button type="button" class="action-btn btn-council-confirm-return" data-id="${item.id}" title="🚚 ${item.sentBackToCouncilAction || 'مرتجع من الإدارة'} - اضغط لتأكيد استلام المجلس القروي" style="color:#059669; background:#ecfdf5; border-color:#6ee7b7;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                     </button>
                 ` : ''}
 
@@ -24993,7 +25001,8 @@ const UNIFIED_PERMISSION_SECTIONS = [
         ],
         buttonPermissions: [
             'meter_add_record_btn', 'meter_search_btn', 'meter_unlock_fields_btn', 'meter_clear_btn',
-            'dispatch_council_meters', 'confirm_receive_council_meters', 'cancel_dispatch_receive_meters'
+            'dispatch_council_meters', 'confirm_receive_council_meters',
+            'process_and_return_sent_meters', 'council_confirm_return_meters', 'cancel_dispatch_receive_meters'
         ],
         reportPermissions: ['all-meters', 'meters-by-status', 'repairs']
     },
@@ -41647,7 +41656,11 @@ const openSentMetersActionModal = (mode, meterIds, onDone) => {
             state.meters = state.meters.map(m => {
                 if (!idSet.has(m.id))
                     return m;
-                const copy = Object.assign(Object.assign({}, m), { sentToMetersAdmin: false, receivedByMetersAdmin: false });
+                const copy = Object.assign(Object.assign({}, m), { sentToMetersAdmin: false, receivedByMetersAdmin: false, sentBackToCouncil: false, receivedBackByCouncil: false });
+                if (m.sentSourceStatus) {
+                    copy.subscriberType = m.sentSourceStatus;
+                    delete copy.sentSourceStatus;
+                }
                 delete copy.sentToMetersAdminDate;
                 delete copy.sentToMetersAdminBy;
                 delete copy.sentFromCouncil;
@@ -41655,6 +41668,14 @@ const openSentMetersActionModal = (mode, meterIds, onDone) => {
                 delete copy.receivedByMetersAdminDate;
                 delete copy.receivedByMetersAdminBy;
                 delete copy.receivedByMetersAdminNotes;
+                delete copy.sentBackToCouncilDate;
+                delete copy.sentBackToCouncilBy;
+                delete copy.sentBackToCouncilAction;
+                delete copy.sentBackToCouncilNotes;
+                delete copy.sentBackToCouncilNewChassis;
+                delete copy.receivedBackByCouncilDate;
+                delete copy.receivedBackByCouncilBy;
+                delete copy.receivedBackByCouncilNotes;
                 return copy;
             });
             logActivity('إلغاء إرسال / استلام (مرسل المجالس)', `إلغاء حالة الإرسال والاستلام لـ ${allowedMeters.length} عداد.`);
@@ -41731,10 +41752,10 @@ const openSentMetersActionModal = (mode, meterIds, onDone) => {
             if (!idSet.has(m.id))
                 return m;
             if (isDispatch) {
-                return Object.assign(Object.assign({}, m), { sentToMetersAdmin: true, sentToMetersAdminDate: actionDate, sentToMetersAdminBy: actorName, sentFromCouncil: resolveMeterCouncil(m) || m.councilName || '', sentToMetersAdminNotes: actionNotes, receivedByMetersAdmin: false });
+                return Object.assign(Object.assign({}, m), { sentSourceStatus: m.sentSourceStatus || m.subscriberType, sentToMetersAdmin: true, sentToMetersAdminDate: actionDate, sentToMetersAdminBy: actorName, sentFromCouncil: resolveMeterCouncil(m) || m.councilName || '', sentToMetersAdminNotes: actionNotes, receivedByMetersAdmin: false });
             }
             else {
-                return Object.assign(Object.assign({}, m), { sentToMetersAdmin: true, sentToMetersAdminDate: m.sentToMetersAdminDate || actionDate, sentToMetersAdminBy: m.sentToMetersAdminBy || actorName, sentFromCouncil: m.sentFromCouncil || resolveMeterCouncil(m) || m.councilName || '', receivedByMetersAdmin: true, receivedByMetersAdminDate: actionDate, receivedByMetersAdminBy: actorName, receivedByMetersAdminNotes: actionNotes });
+                return Object.assign(Object.assign({}, m), { sentSourceStatus: m.sentSourceStatus || m.subscriberType, sentToMetersAdmin: true, sentToMetersAdminDate: m.sentToMetersAdminDate || actionDate, sentToMetersAdminBy: m.sentToMetersAdminBy || actorName, sentFromCouncil: m.sentFromCouncil || resolveMeterCouncil(m) || m.councilName || '', receivedByMetersAdmin: true, receivedByMetersAdminDate: actionDate, receivedByMetersAdminBy: actorName, receivedByMetersAdminNotes: actionNotes });
             }
         });
         closeModal();
@@ -41750,6 +41771,224 @@ const openSentMetersActionModal = (mode, meterIds, onDone) => {
             : `تم تأكيد استلام ${allowedMeters.length} عداد بنجاح ✅`, 'success');
     });
 };
+const openMetersAdminProcessAndReturnModal = (meterIds, defaultAction, onDone) => {
+    var _a, _b, _c, _d;
+    if (!hasButtonPermission('process_and_return_sent_meters')) {
+        showToast('ليس لديك صلاحية تنفيذ الإصلاح أو الاستبدال والإرسال للمجلس القروي.', 'error');
+        return;
+    }
+    const allowedMeters = meterIds
+        .map(id => state.meters.find(m => m.id === id))
+        .filter((m) => Boolean(m && matchesMeterScope(m) && m.receivedByMetersAdmin));
+    if (allowedMeters.length === 0) {
+        showToast('يجب تأكيد استلام العدادات بالإدارة أولاً قبل تنفيذ الإصلاح أو الاستبدال.', 'error');
+        return;
+    }
+    (_a = document.getElementById('sent-meters-process-return-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    const todayStr = new Date().toISOString().split('T')[0];
+    const sample = allowedMeters[0];
+    const councilLabel = Array.from(new Set(allowedMeters.map(m => m.sentFromCouncil || resolveMeterCouncil(m) || 'غير محدد'))).join('، ');
+    const supplyOpts = [`<option value="">-- اختر شركة التوريد (اختياري) --</option>`]
+        .concat((state.settings.meterSupplyCompanies || []).map((c) => `<option value="${c}">${c}</option>`)).join('');
+    const modal = document.createElement('div');
+    modal.id = 'sent-meters-process-return-modal';
+    modal.className = 'jc-modern-backdrop';
+    modal.innerHTML = `
+            <div class="jc-modern-modal" role="dialog" aria-modal="true">
+                <div class="jc-modern-header ${defaultAction === 'repaired_return' ? 'jc-header-success' : ''}">
+                    <div class="jc-modern-title-wrap">
+                        <span class="jc-modern-icon">${defaultAction === 'repaired_return' ? '🔧' : '🔄'}</span>
+                        <div>
+                            <h4 class="jc-modern-title">إجراء ما بعد الاستلام والإرسال للمجلس القروي</h4>
+                            <div class="jc-modern-subtitle">${allowedMeters.length === 1 ? `${sample.subscriberName || '-'} — شاسية: ${sample.meterChassisNumber || '-'}` : `عدد العدادات المحددة: ${allowedMeters.length} عداد`}</div>
+                        </div>
+                    </div>
+                    <button type="button" id="sm-proc-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
+                </div>
+                <form id="sent-meters-process-return-form">
+                    <div class="jc-modern-body">
+                        <div class="jc-modern-kpi">
+                            <span class="jc-modern-pill">📊 <b>العدد:</b> ${allowedMeters.length}</span>
+                            <span class="jc-modern-pill">🏘️ <b>إلى مجلس:</b> ${councilLabel}</span>
+                        </div>
+                        <div class="jc-modern-field">
+                            <label for="sm-proc-action">نوع الإجراء المطلوب</label>
+                            <select id="sm-proc-action" class="jc-modern-input" required>
+                                <option value="repaired_return" ${defaultAction === 'repaired_return' ? 'selected' : ''}>🔧 تم الإصلاح — وإرسال إلى المجلس القروي للاستلام</option>
+                                <option value="replaced_return" ${defaultAction === 'replaced_return' ? 'selected' : ''}>🔄 تم الاستبدال — وإرسال إلى المجلس القروي للاستلام</option>
+                            </select>
+                        </div>
+                        <div id="sm-proc-replacement-wrap" style="display:${defaultAction === 'replaced_return' ? 'block' : 'none'};">
+                            ${allowedMeters.length === 1 ? `
+                            <div class="jc-modern-field">
+                                <label for="sm-proc-new-chassis">شاسية العداد البديل / الجديد <span style="color:#dc2626;">*</span></label>
+                                <input type="text" id="sm-proc-new-chassis" class="jc-modern-input" value="${String(sample.newMeterChassisNumberForReplacement || sample.newMeterChassisNumber || '').replace(/"/g, '&quot;')}" placeholder="أدخل شاسية العداد البديل المرسل للمجلس...">
+                            </div>
+                            ` : ''}
+                            <div class="jc-modern-field">
+                                <label for="sm-proc-supply-company">شركة التوريد (اختياري)</label>
+                                <select id="sm-proc-supply-company" class="jc-modern-input">${supplyOpts}</select>
+                            </div>
+                        </div>
+                        <div class="jc-modern-field">
+                            <label for="sm-proc-date">تاريخ الإجراء والإرسال للمجلس</label>
+                            <input type="date" id="sm-proc-date" class="jc-modern-input" value="${todayStr}" required>
+                        </div>
+                        <div class="jc-modern-field" style="margin-bottom:0;">
+                            <label for="sm-proc-notes">ملاحظات الإجراء / التسليم للمجلس (اختياري)</label>
+                            <textarea id="sm-proc-notes" rows="2" class="jc-modern-input" placeholder="أدخل تفاصيل الإصلاح أو الاستبدال وملاحظات الإرسال للمجلس..."></textarea>
+                        </div>
+                    </div>
+                    <div class="jc-modern-actions">
+                        <button type="button" id="sm-proc-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                        <button type="submit" class="jc-modern-btn jc-modern-btn-success">🚚 تنفيذ وإرسال للمجلس للاستلام</button>
+                    </div>
+                </form>
+            </div>
+        `;
+    document.body.appendChild(modal);
+    const onEsc = (ev) => { if (ev.key === 'Escape')
+        closeModal(); };
+    const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
+    document.addEventListener('keydown', onEsc);
+    (_b = modal.querySelector('#sm-proc-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
+    (_c = modal.querySelector('#sm-proc-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    modal.addEventListener('click', (ev) => { if (ev.target === modal)
+        closeModal(); });
+    const actionSel = modal.querySelector('#sm-proc-action');
+    const repWrap = modal.querySelector('#sm-proc-replacement-wrap');
+    const newChassisEl = modal.querySelector('#sm-proc-new-chassis');
+    const syncProcVisibility = () => {
+        const isRep = (actionSel === null || actionSel === void 0 ? void 0 : actionSel.value) === 'replaced_return';
+        if (repWrap)
+            repWrap.style.display = isRep ? 'block' : 'none';
+        if (newChassisEl)
+            newChassisEl.required = isRep;
+    };
+    syncProcVisibility();
+    actionSel === null || actionSel === void 0 ? void 0 : actionSel.addEventListener('change', syncProcVisibility);
+    (_d = modal.querySelector('#sent-meters-process-return-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
+        var _a, _b, _c;
+        ev.preventDefault();
+        const chosenAction = ((actionSel === null || actionSel === void 0 ? void 0 : actionSel.value) === 'replaced_return') ? 'replaced_return' : 'repaired_return';
+        const actionDate = String(((_a = modal.querySelector('#sm-proc-date')) === null || _a === void 0 ? void 0 : _a.value) || todayStr).trim() || todayStr;
+        const actionNotes = String(((_b = modal.querySelector('#sm-proc-notes')) === null || _b === void 0 ? void 0 : _b.value) || '').trim();
+        const newChassis = String((newChassisEl === null || newChassisEl === void 0 ? void 0 : newChassisEl.value) || '').trim();
+        const supplyCompany = String(((_c = modal.querySelector('#sm-proc-supply-company')) === null || _c === void 0 ? void 0 : _c.value) || '').trim();
+        const actorName = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم';
+        if (chosenAction === 'replaced_return' && allowedMeters.length === 1 && !newChassis) {
+            showToast('يرجى إدخال شاسية العداد البديل.', 'error');
+            newChassisEl === null || newChassisEl === void 0 ? void 0 : newChassisEl.focus();
+            return;
+        }
+        const idSet = new Set(allowedMeters.map(m => m.id));
+        state.meters = state.meters.map(m => {
+            if (!idSet.has(m.id))
+                return m;
+            const srcStatus = m.sentSourceStatus || m.subscriberType;
+            if (chosenAction === 'repaired_return') {
+                return Object.assign(Object.assign({}, m), { sentSourceStatus: srcStatus, subscriberType: 'تم الإصلاح', repairStatus: 'تم الإصلاح', repairDate: actionDate, returnedFromLiftingUnit: true, sentBackToCouncil: true, sentBackToCouncilDate: actionDate, sentBackToCouncilBy: actorName, sentBackToCouncilAction: 'تم الإصلاح', sentBackToCouncilNotes: actionNotes, receivedBackByCouncil: false });
+            }
+            else {
+                return Object.assign(Object.assign({}, m), { sentSourceStatus: srcStatus, subscriberType: 'تم استبداله', repairStatus: 'تم تغير العداد', newMeterChassisNumberForReplacement: newChassis || m.newMeterChassisNumberForReplacement, meterSupplyCompany: supplyCompany || m.meterSupplyCompany, sentBackToCouncil: true, sentBackToCouncilDate: actionDate, sentBackToCouncilBy: actorName, sentBackToCouncilAction: 'تم الاستبدال', sentBackToCouncilNewChassis: newChassis || m.sentBackToCouncilNewChassis, sentBackToCouncilNotes: actionNotes, receivedBackByCouncil: false });
+            }
+        });
+        closeModal();
+        logActivity(chosenAction === 'repaired_return' ? 'تم الإصلاح والإرسال للمجلس القروي' : 'تم الاستبدال والإرسال للمجلس القروي', `${chosenAction === 'repaired_return' ? 'إصلاح' : 'استبدال'} ${allowedMeters.length} عداد وإرسالها إلى (${councilLabel}) للاستلام.`, actionNotes || (newChassis ? `شاسية بديل: ${newChassis}` : undefined));
+        await saveState();
+        renderDashboard();
+        if (onDone)
+            onDone();
+        showToast(chosenAction === 'repaired_return'
+            ? `تم تسجيل "تم الإصلاح" وإرسال ${allowedMeters.length} عداد للمجلس القروي للاستلام 🚚`
+            : `تم تسجيل "تم الاستبدال" وإرسال ${allowedMeters.length} عداد للمجلس القروي للاستلام 🚚`, 'success');
+    });
+};
+const openCouncilConfirmReturnModal = (meterIds, onDone) => {
+    var _a, _b, _c, _d;
+    if (!hasButtonPermission('council_confirm_return_meters') && !hasButtonPermission('dispatch_council_meters')) {
+        showToast('ليس لديك صلاحية تأكيد استلام العدادات المرتجعة بالمجلس القروي.', 'error');
+        return;
+    }
+    const allowedMeters = meterIds
+        .map(id => state.meters.find(m => m.id === id))
+        .filter((m) => Boolean(m && matchesMeterScope(m) && m.sentBackToCouncil));
+    if (allowedMeters.length === 0) {
+        showToast('لا توجد عدادات مرسلة للمجلس القروي ضمن المحدد أو خارج نطاق مجالسِك.', 'error');
+        return;
+    }
+    (_a = document.getElementById('sent-meters-council-confirm-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    const todayStr = new Date().toISOString().split('T')[0];
+    const sample = allowedMeters[0];
+    const councilLabel = Array.from(new Set(allowedMeters.map(m => m.sentFromCouncil || resolveMeterCouncil(m) || 'غير محدد'))).join('، ');
+    const modal = document.createElement('div');
+    modal.id = 'sent-meters-council-confirm-modal';
+    modal.className = 'jc-modern-backdrop';
+    modal.innerHTML = `
+            <div class="jc-modern-modal" role="dialog" aria-modal="true">
+                <div class="jc-modern-header jc-header-success">
+                    <div class="jc-modern-title-wrap">
+                        <span class="jc-modern-icon">🏁</span>
+                        <div>
+                            <h4 class="jc-modern-title">تأكيد استلام المجلس القروي من الإدارة</h4>
+                            <div class="jc-modern-subtitle">${allowedMeters.length === 1 ? `${sample.subscriberName || '-'} — ${sample.sentBackToCouncilAction || 'مرتجع'}` : `عدد العدادات المحددة: ${allowedMeters.length} عداد`}</div>
+                        </div>
+                    </div>
+                    <button type="button" id="sm-cc-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
+                </div>
+                <form id="sent-meters-council-confirm-form">
+                    <div class="jc-modern-body">
+                        <div class="jc-modern-kpi">
+                            <span class="jc-modern-pill">📊 <b>العدد:</b> ${allowedMeters.length}</span>
+                            <span class="jc-modern-pill">🏘️ <b>المجلس القروي:</b> ${councilLabel}</span>
+                            <span class="jc-modern-pill">👤 <b>المستلم بالمجلس:</b> ${(loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم'}</span>
+                        </div>
+                        <div class="jc-modern-field">
+                            <label for="sm-cc-date">تاريخ الاستلام بالمجلس القروي</label>
+                            <input type="date" id="sm-cc-date" class="jc-modern-input" value="${todayStr}" required>
+                        </div>
+                        <div class="jc-modern-field" style="margin-bottom:0;">
+                            <label for="sm-cc-notes">ملاحظات الاستلام (اختياري)</label>
+                            <textarea id="sm-cc-notes" rows="2" class="jc-modern-input" placeholder="أدخل أي ملاحظات عند استلام المجلس القروي للعداد..."></textarea>
+                        </div>
+                    </div>
+                    <div class="jc-modern-actions">
+                        <button type="button" id="sm-cc-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                        <button type="submit" class="jc-modern-btn jc-modern-btn-success">✅ تأكيد استلام المجلس القروي</button>
+                    </div>
+                </form>
+            </div>
+        `;
+    document.body.appendChild(modal);
+    const onEsc = (ev) => { if (ev.key === 'Escape')
+        closeModal(); };
+    const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
+    document.addEventListener('keydown', onEsc);
+    (_b = modal.querySelector('#sm-cc-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
+    (_c = modal.querySelector('#sm-cc-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    modal.addEventListener('click', (ev) => { if (ev.target === modal)
+        closeModal(); });
+    (_d = modal.querySelector('#sent-meters-council-confirm-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
+        var _a, _b;
+        ev.preventDefault();
+        const recDate = String(((_a = modal.querySelector('#sm-cc-date')) === null || _a === void 0 ? void 0 : _a.value) || todayStr).trim() || todayStr;
+        const recNotes = String(((_b = modal.querySelector('#sm-cc-notes')) === null || _b === void 0 ? void 0 : _b.value) || '').trim();
+        const actorName = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم';
+        const idSet = new Set(allowedMeters.map(m => m.id));
+        state.meters = state.meters.map(m => {
+            if (!idSet.has(m.id))
+                return m;
+            return Object.assign(Object.assign({}, m), { receivedBackByCouncil: true, receivedBackByCouncilDate: recDate, receivedBackByCouncilBy: actorName, receivedBackByCouncilNotes: recNotes });
+        });
+        closeModal();
+        logActivity('تأكيد استلام المجلس القروي للعدادات', `استلام المجلس (${councilLabel}) لـ ${allowedMeters.length} عداد مرتجع (${sample.sentBackToCouncilAction || ''}) من إدارة العدادات.`, recNotes || undefined);
+        await saveState();
+        renderDashboard();
+        if (onDone)
+            onDone();
+        showToast(`تم تأكيد استلام المجلس القروي لـ ${allowedMeters.length} عداد بنجاح ✅`, 'success');
+    });
+};
 const printSentMetersManifest = (cfg, rows, filterDesc) => {
     const w = window.open('', '_blank');
     if (!w) {
@@ -41758,11 +41997,16 @@ const printSentMetersManifest = (cfg, rows, filterDesc) => {
     }
     const rowsHtml = rows.map((m, idx) => {
         const council = m.sentFromCouncil || resolveMeterCouncil(m) || '—';
-        const statusText = m.receivedByMetersAdmin
-            ? `تم الاستلام (${m.receivedByMetersAdminDate || ''}) - ${m.receivedByMetersAdminBy || ''}`
-            : (m.sentToMetersAdmin
-                ? `مرسل (${m.sentToMetersAdminDate || ''}) - ${m.sentToMetersAdminBy || ''}`
-                : 'جاهز للإرسال');
+        const statusText = m.receivedBackByCouncil
+            ? `تم استلام المجلس (${m.sentBackToCouncilAction || ''}) ${m.receivedBackByCouncilDate || ''} - ${m.receivedBackByCouncilBy || ''}`
+            : (m.sentBackToCouncil
+                ? `${m.sentBackToCouncilAction || 'مرتجع'} / مرسل للمجلس (${m.sentBackToCouncilDate || ''})`
+                : (m.receivedByMetersAdmin
+                    ? `تم الاستلام بالإدارة (${m.receivedByMetersAdminDate || ''}) - ${m.receivedByMetersAdminBy || ''}`
+                    : (m.sentToMetersAdmin
+                        ? `مرسل (${m.sentToMetersAdminDate || ''}) - ${m.sentToMetersAdminBy || ''}`
+                        : 'جاهز للإرسال')));
+        const notesCell = [m.sentBackToCouncilNewChassis ? `بديل: ${m.sentBackToCouncilNewChassis}` : '', m.receivedBackByCouncilNotes || m.sentBackToCouncilNotes || m.receivedByMetersAdminNotes || m.sentToMetersAdminNotes || ''].filter(Boolean).join(' | ');
         return `<tr>
                 <td>${idx + 1}</td>
                 <td>${m.accountRefF || ''}</td>
@@ -41777,7 +42021,7 @@ const printSentMetersManifest = (cfg, rows, filterDesc) => {
                 <td>${m.meterType || ''}</td>
                 <td>${m.removalDate || ''}</td>
                 <td>${statusText}</td>
-                <td>${m.receivedByMetersAdminNotes || m.sentToMetersAdminNotes || ''}</td>
+                <td>${notesCell}</td>
             </tr>`;
     }).join('');
     w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كشف ${cfg.title}</title>
@@ -41805,16 +42049,17 @@ const printSentMetersManifest = (cfg, rows, filterDesc) => {
     setTimeout(() => { w.focus(); w.print(); w.close(); }, 250);
 };
 const renderSentMetersPage = (sectionId) => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l;
     const cfg = SENT_METERS_PAGE_CONFIG[sectionId];
     const container = document.getElementById(`sent-meters-workspace-${sectionId}`);
     if (!cfg || !container)
         return;
     const fs = sentMetersFilterState[sectionId];
-    const scopedStatusMeters = (state.meters || []).filter(m => matchesMeterScope(m) && String(m.subscriberType || '').trim() === cfg.status);
+    const scopedStatusMeters = (state.meters || []).filter(m => matchesMeterScope(m) && String(m.sentSourceStatus || m.subscriberType || '').trim() === cfg.status);
     const readyCount = scopedStatusMeters.filter(m => !m.sentToMetersAdmin).length;
     const pendingReceiveCount = scopedStatusMeters.filter(m => !!m.sentToMetersAdmin && !m.receivedByMetersAdmin).length;
-    const receivedCount = scopedStatusMeters.filter(m => !!m.sentToMetersAdmin && !!m.receivedByMetersAdmin).length;
+    const receivedCount = scopedStatusMeters.filter(m => !!m.sentToMetersAdmin && !!m.receivedByMetersAdmin && !m.sentBackToCouncil).length;
+    const sentBackCount = scopedStatusMeters.filter(m => !!m.sentBackToCouncil).length;
     const allowedCouncils = getScopedMeterCouncilsForBranch('all');
     const extraCouncils = Array.from(new Set(scopedStatusMeters.map(m => resolveMeterCouncil(m)).filter(Boolean)));
     const councilOptions = Array.from(new Set([...allowedCouncils, ...extraCouncils])).sort();
@@ -41823,7 +42068,9 @@ const renderSentMetersPage = (sectionId) => {
             return false;
         if (fs.flowStatus === 'ready_to_send' && !!m.sentToMetersAdmin)
             return false;
-        if (fs.flowStatus === 'received' && !(m.sentToMetersAdmin && m.receivedByMetersAdmin))
+        if (fs.flowStatus === 'received' && !(m.sentToMetersAdmin && m.receivedByMetersAdmin && !m.sentBackToCouncil))
+            return false;
+        if (fs.flowStatus === 'sent_back_to_council' && !m.sentBackToCouncil)
             return false;
         if (fs.council) {
             const c = resolveMeterCouncil(m) || m.sentFromCouncil || '';
@@ -41831,15 +42078,15 @@ const renderSentMetersPage = (sectionId) => {
                 return false;
         }
         if (fs.dateFrom || fs.dateTo) {
-            const d = String(m.sentToMetersAdminDate || m.receivedByMetersAdminDate || m.removalDate || '').slice(0, 10);
+            const d = String(m.sentBackToCouncilDate || m.receivedBackByCouncilDate || m.sentToMetersAdminDate || m.receivedByMetersAdminDate || m.removalDate || '').slice(0, 10);
             if (!d || (fs.dateFrom && d < fs.dateFrom) || (fs.dateTo && d > fs.dateTo))
                 return false;
         }
         if (fs.search) {
             const q = fs.search.toLowerCase();
             const hay = [
-                m.subscriberName, m.subscriptionCode, m.meterChassisNumber, m.address,
-                resolveMeterCouncil(m), m.sentFromCouncil, m.sentToMetersAdminBy, m.receivedByMetersAdminBy
+                m.subscriberName, m.subscriptionCode, m.meterChassisNumber, m.sentBackToCouncilNewChassis, m.address,
+                resolveMeterCouncil(m), m.sentFromCouncil, m.sentToMetersAdminBy, m.receivedByMetersAdminBy, m.sentBackToCouncilAction, m.receivedBackByCouncilBy
             ].map(v => String(v || '').toLowerCase()).join(' ');
             if (!hay.includes(q))
                 return false;
@@ -41848,6 +42095,8 @@ const renderSentMetersPage = (sectionId) => {
     });
     const canDispatch = hasButtonPermission('dispatch_council_meters');
     const canConfirm = hasButtonPermission('confirm_receive_council_meters');
+    const canProcessReturn = hasButtonPermission('process_and_return_sent_meters');
+    const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || canDispatch;
     const canCancel = hasButtonPermission('cancel_dispatch_receive_meters');
     container.innerHTML = `
             <div class="table-container">
@@ -41863,7 +42112,7 @@ const renderSentMetersPage = (sectionId) => {
                         </div>
                     </div>
 
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin:12px 0;">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px; margin:12px 0;">
                         <button type="button" class="sm-kpi-tab" data-flow="pending_receive" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'pending_receive' ? '#d97706' : '#e2e8f0'}; background:${fs.flowStatus === 'pending_receive' ? '#fffbeb' : '#fff'}; transition:all 0.15s ease;">
                             <div style="font-size:0.8rem; color:#92400e; font-weight:700;">⏳ بانتظار تأكيد الاستلام</div>
                             <div style="font-size:1.45rem; font-weight:800; color:#b45309; margin-top:4px;">${pendingReceiveCount}</div>
@@ -41873,8 +42122,12 @@ const renderSentMetersPage = (sectionId) => {
                             <div style="font-size:1.45rem; font-weight:800; color:#0284c7; margin-top:4px;">${readyCount}</div>
                         </button>
                         <button type="button" class="sm-kpi-tab" data-flow="received" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'received' ? '#059669' : '#e2e8f0'}; background:${fs.flowStatus === 'received' ? '#ecfdf5' : '#fff'}; transition:all 0.15s ease;">
-                            <div style="font-size:0.8rem; color:#065f46; font-weight:700;">✅ تم تأكيد الاستلام</div>
+                            <div style="font-size:0.8rem; color:#065f46; font-weight:700;">✅ مستلم بالإدارة (قيد الإجراء)</div>
                             <div style="font-size:1.45rem; font-weight:800; color:#059669; margin-top:4px;">${receivedCount}</div>
+                        </button>
+                        <button type="button" class="sm-kpi-tab" data-flow="sent_back_to_council" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'sent_back_to_council' ? '#7c3aed' : '#e2e8f0'}; background:${fs.flowStatus === 'sent_back_to_council' ? '#f5f3ff' : '#fff'}; transition:all 0.15s ease;">
+                            <div style="font-size:0.8rem; color:#6d28d9; font-weight:700;">🚚 مرسل للمجلس للاستلام</div>
+                            <div style="font-size:1.45rem; font-weight:800; color:#7c3aed; margin-top:4px;">${sentBackCount}</div>
                         </button>
                     </div>
 
@@ -41884,7 +42137,8 @@ const renderSentMetersPage = (sectionId) => {
                             <select id="sm-flow-${sectionId}">
                                 <option value="pending_receive" ${fs.flowStatus === 'pending_receive' ? 'selected' : ''}>⏳ بانتظار تأكيد الاستلام</option>
                                 <option value="ready_to_send" ${fs.flowStatus === 'ready_to_send' ? 'selected' : ''}>📤 جاهز للإرسال من المجلس</option>
-                                <option value="received" ${fs.flowStatus === 'received' ? 'selected' : ''}>✅ تم تأكيد الاستلام</option>
+                                <option value="received" ${fs.flowStatus === 'received' ? 'selected' : ''}>✅ مستلم بالإدارة (قيد الإجراء)</option>
+                                <option value="sent_back_to_council" ${fs.flowStatus === 'sent_back_to_council' ? 'selected' : ''}>🚚 مرسل للمجلس للاستلام</option>
                                 <option value="all" ${fs.flowStatus === 'all' ? 'selected' : ''}>الكل (${scopedStatusMeters.length})</option>
                             </select>
                         </div>
@@ -41911,6 +42165,8 @@ const renderSentMetersPage = (sectionId) => {
 
                     <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; padding:10px 12px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px;">
                         ${canConfirm ? `<button type="button" class="btn" id="sm-bulk-confirm-${sectionId}" style="background:#059669; color:#fff; font-weight:700;">✅ تأكيد استلام المحدد</button>` : ''}
+                        ${canProcessReturn ? `<button type="button" class="btn" id="sm-bulk-repaired-return-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">🔧 تم الإصلاح / الاستبدال للمحدد وإرسال للمجلس</button>` : ''}
+                        ${canCouncilConfirmReturn ? `<button type="button" class="btn" id="sm-bulk-council-confirm-${sectionId}" style="background:#7c3aed; color:#fff; font-weight:700;">🏁 تأكيد استلام المجلس للمحدد</button>` : ''}
                         ${canDispatch ? `<button type="button" class="btn" id="sm-bulk-dispatch-${sectionId}" style="background:#0284c7; color:#fff; font-weight:700;">📤 إرسال المحدد للإدارة</button>` : ''}
                         ${canCancel ? `<button type="button" class="btn" id="sm-bulk-cancel-${sectionId}" style="background:#ef4444; color:#fff; font-weight:700;">↩️ إلغاء الإرسال / الاستلام</button>` : ''}
                         <span style="margin-right:auto; font-size:0.84rem; font-weight:700; color:#0369a1;">المعروض: ${filtered.length} سجل</span>
@@ -41943,11 +42199,15 @@ const renderSentMetersPage = (sectionId) => {
         const sendBadge = m.sentToMetersAdmin
             ? `<div style="font-size:0.78rem; color:#0369a1; font-weight:700;">📤 ${m.sentToMetersAdminDate || ''}<br><span style="color:#475569; font-weight:500;">${m.sentToMetersAdminBy || ''}</span>${m.sentToMetersAdminNotes ? `<div style="color:#64748b; font-size:0.72rem;">📝 ${m.sentToMetersAdminNotes}</div>` : ''}</div>`
             : `<span style="color:#94a3b8; font-size:0.8rem;">لم يُرسل بعد</span>`;
-        const recBadge = m.receivedByMetersAdmin
-            ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.78rem; font-weight:700;">✅ تم الاستلام (${m.receivedByMetersAdminDate || ''})<br><small>${m.receivedByMetersAdminBy || ''}</small></span>`
-            : (m.sentToMetersAdmin
-                ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#fffbeb; color:#b45309; border:1px solid #fcd34d; font-size:0.78rem; font-weight:700;">⏳ بانتظار تأكيد الاستلام</span>`
-                : `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f8fafc; color:#64748b; border:1px solid #cbd5e1; font-size:0.78rem;">جاهز للإرسال</span>`);
+        const recBadge = m.receivedBackByCouncil
+            ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#dcfce7; color:#166534; border:1px solid #86efac; font-size:0.78rem; font-weight:700;">🏁 تم استلام المجلس (${m.sentBackToCouncilAction || ''})<br><small>${m.receivedBackByCouncilDate || ''} • ${m.receivedBackByCouncilBy || ''}</small></span>`
+            : (m.sentBackToCouncil
+                ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f5f3ff; color:#6d28d9; border:1px solid #c4b5fd; font-size:0.78rem; font-weight:700;">🚚 ${m.sentBackToCouncilAction || 'مرتجع'} — مرسل للمجلس<br><small>${m.sentBackToCouncilDate || ''}${m.sentBackToCouncilNewChassis ? ` • بديل: ${m.sentBackToCouncilNewChassis}` : ''}</small></span>`
+                : (m.receivedByMetersAdmin
+                    ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.78rem; font-weight:700;">✅ تم الاستلام بالإدارة (${m.receivedByMetersAdminDate || ''})<br><small>${m.receivedByMetersAdminBy || ''}</small></span>`
+                    : (m.sentToMetersAdmin
+                        ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#fffbeb; color:#b45309; border:1px solid #fcd34d; font-size:0.78rem; font-weight:700;">⏳ بانتظار تأكيد الاستلام</span>`
+                        : `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f8fafc; color:#64748b; border:1px solid #cbd5e1; font-size:0.78rem;">جاهز للإرسال</span>`)));
         return `<tr>
                                     <td><input type="checkbox" class="sm-row-cb-${sectionId}" value="${m.id}"></td>
                                     <td>${i + 1}</td>
@@ -41965,6 +42225,11 @@ const renderSentMetersPage = (sectionId) => {
                                         <div style="display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
                                             ${(!m.sentToMetersAdmin && canDispatch) ? `<button type="button" class="btn btn-sm sm-row-dispatch" data-id="${m.id}" style="background:#0284c7; color:#fff; padding:4px 9px; font-size:0.78rem;">📤 إرسال</button>` : ''}
                                             ${(m.sentToMetersAdmin && !m.receivedByMetersAdmin && canConfirm) ? `<button type="button" class="btn btn-sm sm-row-confirm" data-id="${m.id}" style="background:#059669; color:#fff; padding:4px 9px; font-size:0.78rem;">✅ تأكيد الاستلام</button>` : ''}
+                                            ${(m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn) ? `
+                                                <button type="button" class="btn btn-sm sm-row-repaired-return" data-id="${m.id}" style="background:#0f766e; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="تسجيل تم الإصلاح وإرساله للمجلس القروي للاستلام">🔧 تم الإصلاح وإرسال</button>
+                                                <button type="button" class="btn btn-sm sm-row-replaced-return" data-id="${m.id}" style="background:#4f46e5; color:#fff; padding:4px 8px; font-size:0.76rem; font-weight:700;" title="تسجيل تم الاستبدال وإرساله للمجلس القروي للاستلام">🔄 استبدال وإرسال</button>
+                                            ` : ''}
+                                            ${(m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn) ? `<button type="button" class="btn btn-sm sm-row-council-confirm" data-id="${m.id}" style="background:#7c3aed; color:#fff; padding:4px 9px; font-size:0.76rem; font-weight:700;">🏁 تأكيد استلام المجلس</button>` : ''}
                                             ${(m.sentToMetersAdmin && canCancel) ? `<button type="button" class="btn btn-sm sm-row-cancel" data-id="${m.id}" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:4px 8px; font-size:0.76rem;">↩️ إلغاء</button>` : ''}
                                             ${hasButtonPermission('view_button') ? `<button type="button" class="action-btn view btn-view-details" data-id="${m.id}" title="عرض التفاصيل" style="padding:4px 7px;">👁️</button>` : ''}
                                         </div>
@@ -42022,7 +42287,13 @@ const renderSentMetersPage = (sectionId) => {
     (_g = container.querySelector(`#sm-bulk-confirm-${sectionId}`)) === null || _g === void 0 ? void 0 : _g.addEventListener('click', () => {
         openSentMetersActionModal('confirm_receive', getSelectedIds(), refreshThisPage);
     });
-    (_h = container.querySelector(`#sm-bulk-cancel-${sectionId}`)) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => {
+    (_h = container.querySelector(`#sm-bulk-repaired-return-${sectionId}`)) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => {
+        openMetersAdminProcessAndReturnModal(getSelectedIds(), 'repaired_return', refreshThisPage);
+    });
+    (_j = container.querySelector(`#sm-bulk-council-confirm-${sectionId}`)) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
+        openCouncilConfirmReturnModal(getSelectedIds(), refreshThisPage);
+    });
+    (_k = container.querySelector(`#sm-bulk-cancel-${sectionId}`)) === null || _k === void 0 ? void 0 : _k.addEventListener('click', () => {
         openSentMetersActionModal('cancel', getSelectedIds(), refreshThisPage);
     });
     container.querySelectorAll('.sm-row-dispatch').forEach(btn => {
@@ -42031,11 +42302,20 @@ const renderSentMetersPage = (sectionId) => {
     container.querySelectorAll('.sm-row-confirm').forEach(btn => {
         btn.addEventListener('click', () => openSentMetersActionModal('confirm_receive', [parseInt(btn.dataset.id, 10)], refreshThisPage));
     });
+    container.querySelectorAll('.sm-row-repaired-return').forEach(btn => {
+        btn.addEventListener('click', () => openMetersAdminProcessAndReturnModal([parseInt(btn.dataset.id, 10)], 'repaired_return', refreshThisPage));
+    });
+    container.querySelectorAll('.sm-row-replaced-return').forEach(btn => {
+        btn.addEventListener('click', () => openMetersAdminProcessAndReturnModal([parseInt(btn.dataset.id, 10)], 'replaced_return', refreshThisPage));
+    });
+    container.querySelectorAll('.sm-row-council-confirm').forEach(btn => {
+        btn.addEventListener('click', () => openCouncilConfirmReturnModal([parseInt(btn.dataset.id, 10)], refreshThisPage));
+    });
     container.querySelectorAll('.sm-row-cancel').forEach(btn => {
         btn.addEventListener('click', () => openSentMetersActionModal('cancel', [parseInt(btn.dataset.id, 10)], refreshThisPage));
     });
-    (_j = container.querySelector(`#sm-print-${sectionId}`)) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
-        const desc = `المجلس: ${fs.council || 'الكل'} | الحالة: ${fs.flowStatus === 'pending_receive' ? 'بانتظار تأكيد الاستلام' : (fs.flowStatus === 'received' ? 'تم الاستلام' : (fs.flowStatus === 'ready_to_send' ? 'جاهز للإرسال' : 'الكل'))}`;
+    (_l = container.querySelector(`#sm-print-${sectionId}`)) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
+        const desc = `المجلس: ${fs.council || 'الكل'} | الحالة: ${fs.flowStatus === 'pending_receive' ? 'بانتظار تأكيد الاستلام' : (fs.flowStatus === 'received' ? 'مستلم بالإدارة' : (fs.flowStatus === 'sent_back_to_council' ? 'مرسل للمجلس للاستلام' : (fs.flowStatus === 'ready_to_send' ? 'جاهز للإرسال' : 'الكل')))}`;
         printSentMetersManifest(cfg, filtered, desc);
     });
 };
@@ -61382,9 +61662,24 @@ const setupEventListeners = () => {
         if (parentSection.id.startsWith('subscribers-') || parentSection.id === 'meter-management' || parentSection.id === 'repaired-meters' || parentSection.id.startsWith('sent-')) {
             const deliveryLiftingBtn = target.closest('.btn-delivery-lifting-unit');
             const dispatchMetersBtn = target.closest('.btn-dispatch-to-meters-admin');
+            const councilConfirmReturnBtn = target.closest('.btn-council-confirm-return');
             const editButton = target.closest('.btn-edit-details');
             const viewButton = target.closest('.btn-view-details');
             const deleteButton = target.closest('.btn-delete');
+            if (councilConfirmReturnBtn) {
+                const meterId = parseInt(councilConfirmReturnBtn.dataset.id, 10);
+                const refreshAfter = () => {
+                    const activeLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${parentSection.id}"]`);
+                    if (parentSection.id === 'subscribers-all')
+                        handleAllSubscribersSearch();
+                    else if (parentSection.id === 'repaired-meters')
+                        renderRepairedMetersSection();
+                    else if (activeLink)
+                        activeLink.click();
+                };
+                openCouncilConfirmReturnModal([meterId], refreshAfter);
+                return;
+            }
             if (dispatchMetersBtn) {
                 const meterId = parseInt(dispatchMetersBtn.dataset.id, 10);
                 const meterObj = state.meters.find(m => m.id === meterId);
