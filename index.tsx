@@ -60942,8 +60942,6 @@ const openDebtPayoffModal = (debtId: string) => {
 
                     { key: 'installationDate', header: 'تاريخ التركيب' },
 
-                    { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
-
                 ];
 
                 break;
@@ -61106,6 +61104,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
                         { key: 'installationDate', header: 'تاريخ تركيب العداد الجديد' },
 
+                        { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
+
                     ];
 
                 } else if (status === 'جديد') {
@@ -61182,6 +61182,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
                         { key: 'installationDate', header: 'تاريخ التركيب' },
 
+                        { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
+
                     ];
 
                 } else {
@@ -61205,6 +61207,8 @@ const openDebtPayoffModal = (debtId: string) => {
                         { key: 'removalDate', header: 'تاريخ الرفع' },
 
                         { key: 'installationDate', header: 'تاريخ التركيب' },
+
+                        ...(status === 'هدم' || status === 'استغناء' ? [{ key: 'liftingUnitStatus', header: 'وحدة الرفع' }] : []),
 
                     ];
 
@@ -61257,6 +61261,8 @@ const openDebtPayoffModal = (debtId: string) => {
                     { key: 'removalDate', header: 'تاريخ الاحلال' },
 
                     { key: 'installationDate', header: 'تاريخ تركيب العداد الجديد' },
+
+                    { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
 
                 ];
 
@@ -61596,6 +61602,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
                         { key: 'installationDate', header: 'تاريخ التركيب' },
 
+                        { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
+
                     ];
 
                     // Add sequence column
@@ -61680,6 +61688,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
                         { key: 'demolitionDate', header: 'تاريخ الهدم' },
 
+                        { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
+
                     ];
 
                 } else if (memoType === 'استبدال') {
@@ -61711,6 +61721,8 @@ const openDebtPayoffModal = (debtId: string) => {
                         { key: 'removalDate', header: 'تاريخ الرفع' },
 
                         { key: 'installationDate', header: 'تاريخ التركيب' },
+
+                        { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
 
                     ];
 
@@ -62731,6 +62743,20 @@ const openDebtPayoffModal = (debtId: string) => {
 
             columns = columns.filter(c => c.key !== 'installationDate' && c.key !== 'installationDateForReplacement');
 
+        }
+
+        // إظهار عمود وحدة الرفع في التقارير لمتطلباته فقط (مرفوع أعطال / استبدال / مرفوع إحلال / هدم / استغناء / تقرير وحدة الرفع) وإخفاؤه من غيرها
+        const liftingUnitAllowedStatuses = new Set(['مرفوع أعطال', 'استبدال', 'مرفوع إحلال', 'هدم', 'استغناء']);
+        const isLiftingColumnAllowed =
+            reportType === 'lifting-unit-report' ||
+            reportType === 'replacement-report' ||
+            (reportType === 'meters-by-status' && !!specificStatusFilter && liftingUnitAllowedStatuses.has(specificStatusFilter)) ||
+            (reportType === 'memos' && (
+                (!!specificStatusFilter && liftingUnitAllowedStatuses.has(specificStatusFilter)) ||
+                (specificMemoTypes.length > 0 && specificMemoTypes.every(t => liftingUnitAllowedStatuses.has(t)))
+            ));
+        if (!isLiftingColumnAllowed) {
+            columns = columns.filter(c => c.key !== 'liftingUnitStatus' && c.key !== 'liftingUnitReceiver' && c.key !== 'liftingUnitNotes');
         }
 
 

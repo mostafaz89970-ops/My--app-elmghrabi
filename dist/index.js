@@ -43424,7 +43424,6 @@ const handleGenerateReport = (event) => {
                 { key: 'readingAtRemoval', header: 'القراءة عند الرفع' },
                 { key: 'removalDate', header: 'تاريخ الرفع' },
                 { key: 'installationDate', header: 'تاريخ التركيب' },
-                { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
             ];
             break;
         case 'lifting-unit-report': {
@@ -43507,6 +43506,7 @@ const handleGenerateReport = (event) => {
                     { key: 'newMeterChassisNumber', header: 'شاسية العداد الجديد' },
                     { key: 'removalDate', header: 'تاريخ الاحلال' },
                     { key: 'installationDate', header: 'تاريخ تركيب العداد الجديد' },
+                    { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
                 ];
             }
             else if (status === 'جديد') {
@@ -43548,6 +43548,7 @@ const handleGenerateReport = (event) => {
                     { key: 'accountReference', header: 'مرجع الحساب' },
                     { key: 'removalDate', header: 'تاريخ الرفع' },
                     { key: 'installationDate', header: 'تاريخ التركيب' },
+                    { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
                 ];
             }
             else {
@@ -43561,6 +43562,7 @@ const handleGenerateReport = (event) => {
                     { key: 'readingAtRemoval', header: 'القراءة عند الرفع' },
                     { key: 'removalDate', header: 'تاريخ الرفع' },
                     { key: 'installationDate', header: 'تاريخ التركيب' },
+                    ...(status === 'هدم' || status === 'استغناء' ? [{ key: 'liftingUnitStatus', header: 'وحدة الرفع' }] : []),
                 ];
             }
             break;
@@ -43586,6 +43588,7 @@ const handleGenerateReport = (event) => {
                 { key: 'newMeterChassisNumber', header: 'شاسية العداد الجديد' },
                 { key: 'removalDate', header: 'تاريخ الاحلال' },
                 { key: 'installationDate', header: 'تاريخ تركيب العداد الجديد' },
+                { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
             ];
             break;
         case 'technician-activity':
@@ -43761,6 +43764,7 @@ const handleGenerateReport = (event) => {
                     { key: 'newMeterChassisNumber', header: 'شاسية العداد الجديد' },
                     { key: 'removalDate', header: 'تاريخ الإحلال' },
                     { key: 'installationDate', header: 'تاريخ التركيب' },
+                    { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
                 ];
                 // Add sequence column
                 // Move panelNumber after meterChassisNumber
@@ -43804,6 +43808,7 @@ const handleGenerateReport = (event) => {
                     { key: 'meterType', header: 'نوع العداد' },
                     { key: 'demolitionType', header: 'نوع الهدم' },
                     { key: 'demolitionDate', header: 'تاريخ الهدم' },
+                    { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
                 ];
             }
             else if (memoType === 'استبدال') {
@@ -43821,6 +43826,7 @@ const handleGenerateReport = (event) => {
                     { key: 'meterType', header: 'نوع العداد' },
                     { key: 'removalDate', header: 'تاريخ الرفع' },
                     { key: 'installationDate', header: 'تاريخ التركيب' },
+                    { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
                 ];
             }
             // Common adjustments for all memo types
@@ -44315,6 +44321,16 @@ const handleGenerateReport = (event) => {
     // إزالة عمود تاريخ التركيب من التقارير التي حالتها تم التسليم لوحدة الرفع أو تقرير وحدة الرفع
     if (liftingUnitFilter === 'delivered' || reportType === 'lifting-unit-report') {
         columns = columns.filter(c => c.key !== 'installationDate' && c.key !== 'installationDateForReplacement');
+    }
+    // إظهار عمود وحدة الرفع في التقارير لمتطلباته فقط (مرفوع أعطال / استبدال / مرفوع إحلال / هدم / استغناء / تقرير وحدة الرفع) وإخفاؤه من غيرها
+    const liftingUnitAllowedStatuses = new Set(['مرفوع أعطال', 'استبدال', 'مرفوع إحلال', 'هدم', 'استغناء']);
+    const isLiftingColumnAllowed = reportType === 'lifting-unit-report' ||
+        reportType === 'replacement-report' ||
+        (reportType === 'meters-by-status' && !!specificStatusFilter && liftingUnitAllowedStatuses.has(specificStatusFilter)) ||
+        (reportType === 'memos' && ((!!specificStatusFilter && liftingUnitAllowedStatuses.has(specificStatusFilter)) ||
+            (specificMemoTypes.length > 0 && specificMemoTypes.every(t => liftingUnitAllowedStatuses.has(t)))));
+    if (!isLiftingColumnAllowed) {
+        columns = columns.filter(c => c.key !== 'liftingUnitStatus' && c.key !== 'liftingUnitReceiver' && c.key !== 'liftingUnitNotes');
     }
     renderReportResults(data, columns, title, reportType, reportSummary, specificStatusFilter);
 };
