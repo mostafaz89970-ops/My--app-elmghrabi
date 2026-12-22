@@ -17677,7 +17677,7 @@ const collectCombinedChargingForTreasury = (dateFilter) => {
     dateKeys.forEach((dk) => {
         const usersArr = Array.isArray(liveMap[dk]) ? liveMap[dk] : [];
         usersArr.forEach((lu) => {
-            var _a, _b, _c, _d, _e, _f, _g;
+            var _a, _b, _c, _d, _e, _f, _g, _h, _j;
             const liveName = String(lu.userName || '').trim();
             if (!liveName)
                 return;
@@ -17701,6 +17701,9 @@ const collectCombinedChargingForTreasury = (dateFilter) => {
                     breakdownParts.push(`المعصرة: ${Number(lu.maasara.amount).toLocaleString()} ج.م`);
                 if (Number(((_g = lu.iskra) === null || _g === void 0 ? void 0 : _g.amount) || 0) > 0)
                     breakdownParts.push(`إسكرا: ${Number(lu.iskra.amount).toLocaleString()} ج.م`);
+                const liveSuppliedAmt = Number((_j = (_h = lu.meedcoCashSupplied) !== null && _h !== void 0 ? _h : lu.cashSupplied) !== null && _j !== void 0 ? _j : 0) || 0;
+                const isFullySuppliedLive = liveSuppliedAmt >= liveTotal && liveTotal > 0;
+                const isPartiallySuppliedLive = liveSuppliedAmt > 0 && liveSuppliedAmt < liveTotal;
                 items.push({
                     id: `live-chg-${dk}-${uKey}`,
                     type: 'charging',
@@ -17712,10 +17715,12 @@ const collectCombinedChargingForTreasury = (dateFilter) => {
                     party: `${Math.max(1, deltaCnt)} حركة شحن (${breakdownParts.join(' + ') || 'المنظومة المدمجة'})`,
                     amount: deltaAmt,
                     receiptNumber: `MEEDCO-${dk}`,
-                    isSettled: Number(lu.cashSupplied || 0) >= liveTotal && liveTotal > 0,
-                    treasuryStatus: Number(lu.cashSupplied || 0) >= liveTotal && liveTotal > 0
-                        ? 'تم التوريد بحافظة المنظومة ✔️'
-                        : 'مبيعات شحن حية من المنظومة ⏳',
+                    isSettled: isFullySuppliedLive,
+                    treasuryStatus: isFullySuppliedLive
+                        ? 'تم التوريد والتصفية بالمنظومة الأساسية ✔️'
+                        : (isPartiallySuppliedLive
+                            ? `توريد جزئي بالمنظومة (${liveSuppliedAmt.toLocaleString()} ج.م) ⏳`
+                            : 'مبيعات شحن حية من المنظومة ⏳'),
                     notes: breakdownParts.join(' | ') || 'مزامنة شحن تلقائية من التطبيق الأساسي',
                     isLiveSynced: true
                 });
@@ -17739,7 +17744,7 @@ let treasuryLiveSyncInFlight = false;
 let pendingTreasurySyncRequest = null;
 const lastAutoTreasurySyncByDate = {};
 const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) => {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j;
     if (dateFilter === 'all')
         return;
     const targetYmd = dateFilter ? normalizeDateStr(dateFilter) : normalizeDateStr(getLocalYmd());
@@ -17779,17 +17784,18 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
         let res = forceLive
             ? await fetchJson(dailyEndpoint, 45000)
             : await fetchJson(cacheEndpoint, 4000);
-        // إذا لم تتوفر بيانات محفوظة في الكاش لهذا التاريخ (خاصة عند الرجوع لأيام سابقة)، نجلب التقرير الحي لليوم تلقائياً
-        if (!forceLive && (!res || !res.success || !Array.isArray((_b = res.data) === null || _b === void 0 ? void 0 : _b.users) || res.data.users.length === 0)) {
+        // إذا لم تتوفر بيانات محفوظة في الكاش لهذا التاريخ، أو كانت البيانات المخزنة قديمة قبل التحقق الفعلي من حالة التصفية في MEEDCO، نجلب التقرير الحي لليوم تلقائياً
+        const cacheHasSettlementFlag = Array.isArray((_b = res === null || res === void 0 ? void 0 : res.data) === null || _b === void 0 ? void 0 : _b.users) && res.data.users.some((u) => typeof (u === null || u === void 0 ? void 0 : u.meedcoSettlementVerified) === 'boolean');
+        if (!forceLive && (!res || !res.success || !Array.isArray((_c = res.data) === null || _c === void 0 ? void 0 : _c.users) || res.data.users.length === 0 || !cacheHasSettlementFlag)) {
             const liveFallback = await fetchJson(dailyEndpoint, 25000);
-            if (liveFallback && liveFallback.success && Array.isArray((_c = liveFallback.data) === null || _c === void 0 ? void 0 : _c.users)) {
+            if (liveFallback && liveFallback.success && Array.isArray((_d = liveFallback.data) === null || _d === void 0 ? void 0 : _d.users)) {
                 res = liveFallback;
             }
         }
-        if (res && res.success && Array.isArray((_d = res.data) === null || _d === void 0 ? void 0 : _d.users)) {
+        if (res && res.success && Array.isArray((_e = res.data) === null || _e === void 0 ? void 0 : _e.users)) {
             const liveMap = getLiveChargingMapSafe();
             const nextUsers = res.data.users.map((u) => {
-                var _a, _b, _c, _d, _e, _f;
+                var _a, _b, _c, _d, _e, _f, _g, _h;
                 return ({
                     userName: u.userName,
                     branch: u.branch,
@@ -17799,7 +17805,10 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
                     iskra: { amount: Number(((_e = u.iskra) === null || _e === void 0 ? void 0 : _e.amount) || 0), count: Number(((_f = u.iskra) === null || _f === void 0 ? void 0 : _f.count) || 0) },
                     totalSystemsAmount: Number(u.totalSystemsAmount || 0),
                     totalRechargesCount: Number(u.totalRechargesCount || 0),
-                    cashSupplied: Number(u.cashSupplied || 0)
+                    cashSupplied: Number(u.cashSupplied || 0),
+                    meedcoCashSupplied: Number((_h = (_g = u.meedcoCashSupplied) !== null && _g !== void 0 ? _g : u.cashSupplied) !== null && _h !== void 0 ? _h : 0),
+                    meedcoRemainingToSupply: (u.meedcoRemainingToSupply !== undefined && u.meedcoRemainingToSupply !== null) ? Number(u.meedcoRemainingToSupply) : null,
+                    meedcoSettlementVerified: Boolean(u.meedcoSettlementVerified)
                 });
             });
             const prevJson = JSON.stringify(liveMap[targetYmd] || []);
@@ -17809,8 +17818,8 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
                 liveMap[targetYmd] = nextUsers;
                 await saveState();
             }
-            if (changed || forceLive || ((_e = document.getElementById('treasury-dashboard')) === null || _e === void 0 ? void 0 : _e.classList.contains('active'))) {
-                const activeId = ((_f = document.querySelector('.content-section.active')) === null || _f === void 0 ? void 0 : _f.id) || '';
+            if (changed || forceLive || ((_f = document.getElementById('treasury-dashboard')) === null || _f === void 0 ? void 0 : _f.classList.contains('active'))) {
+                const activeId = ((_g = document.querySelector('.content-section.active')) === null || _g === void 0 ? void 0 : _g.id) || '';
                 if (!activeId || activeId === 'treasury-dashboard')
                     renderTreasuryDashboard();
                 if (!activeId || activeId === 'treasury-user-settlements')
@@ -17826,7 +17835,7 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
             }
         }
         else {
-            if (!forceLive && ((_g = document.getElementById('treasury-dashboard')) === null || _g === void 0 ? void 0 : _g.classList.contains('active'))) {
+            if (!forceLive && ((_h = document.getElementById('treasury-dashboard')) === null || _h === void 0 ? void 0 : _h.classList.contains('active'))) {
                 renderTreasuryDashboard();
             }
             if (forceLive) {
@@ -17835,7 +17844,7 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
         }
     }
     catch (e) {
-        if (!forceLive && ((_h = document.getElementById('treasury-dashboard')) === null || _h === void 0 ? void 0 : _h.classList.contains('active'))) {
+        if (!forceLive && ((_j = document.getElementById('treasury-dashboard')) === null || _j === void 0 ? void 0 : _j.classList.contains('active'))) {
             renderTreasuryDashboard();
         }
         if (forceLive)
@@ -18113,13 +18122,19 @@ const calculateUserCustodySummary = (targetUser, dateFilter, precomputedCharging
     const chargeAmount = Number((((bucketFull === null || bucketFull === void 0 ? void 0 : bucketFull.amount) || 0) + ((bucketUser === null || bucketUser === void 0 ? void 0 : bucketUser.amount) || 0)).toFixed(2));
     const chargeCount = ((bucketFull === null || bucketFull === void 0 ? void 0 : bucketFull.count) || 0) + ((bucketUser === null || bucketUser === void 0 ? void 0 : bucketUser.count) || 0);
     const totalCollected = Number((zinatAmount + judicialAmount + manualAmount + chargeAmount).toFixed(2));
-    let totalSettled = 0;
+    let nonChargingLocalSettled = 0;
+    let chargingLocalSettled = 0;
     const settlementReceipts = new Set();
     (state.treasurySettlements || []).filter(matchesCurrentScope).forEach((s) => {
         const matchesUser = s.collectorUsername === username || s.collectorName === fullName || (normFull && normalizeArUserKey(s.collectorName) === normFull);
         const matchesDate = !targetDate || normalizeDateStr(s.settlementDate) === targetDate;
         if (matchesUser && matchesDate) {
-            totalSettled += Number(s.totalAmount) || 0;
+            const amt = Number(s.totalAmount) || 0;
+            const sCharge = Number(s.chargeAmount) || 0;
+            const chargingSlice = sCharge > 0 ? Math.min(amt, sCharge) : 0;
+            const nonChargeSlice = Math.max(0, amt - chargingSlice);
+            chargingLocalSettled += chargingSlice;
+            nonChargingLocalSettled += nonChargeSlice;
             if (s.receiptNumber)
                 settlementReceipts.add(String(s.receiptNumber).trim());
         }
@@ -18133,10 +18148,45 @@ const calculateUserCustodySummary = (targetUser, dateFilter, precomputedCharging
         if (matchesUser && matchesDate && (!rcptKey || !settlementReceipts.has(rcptKey))) {
             const amt = Number(p.totalCash || p.totalSystems || 0) || 0;
             supplyPortfolioAmount += amt;
+            if (rcptKey)
+                settlementReceipts.add(rcptKey);
         }
     });
+    // إضافة توريدات الخزينة المركزية المسجلة غير المكررة
+    let centralSupplyAmount = 0;
+    (state.centralTreasurySupplies || []).forEach((cs) => {
+        if (!cs || cs._liveMeedcoDerived)
+            return;
+        const csUserNorm = normalizeArUserKey(cs.userName || '');
+        const matchesUser = (normFull && csUserNorm === normFull) || (normUser && csUserNorm === normUser);
+        const matchesDate = !targetDate || normalizeDateStr(cs.dateLastPaid || cs.date) === targetDate;
+        const rcptKey = String(cs.portfolioNumber || '').trim();
+        if (matchesUser && matchesDate && (!rcptKey || !settlementReceipts.has(rcptKey))) {
+            centralSupplyAmount += Number(cs.totalAmount || 0) || 0;
+            if (rcptKey)
+                settlementReceipts.add(rcptKey);
+        }
+    });
+    // قراءة التصفية والتوريد الفعلية من المنظومة الأساسية MEEDCO لنفس المستخدم والتاريخ دون تكرار
+    let meedcoSuppliedTotal = 0;
+    const liveMap = getLiveChargingMapSafe();
+    const liveDateKeys = targetDate ? (Array.isArray(liveMap[targetDate]) ? [targetDate] : []) : Object.keys(liveMap);
+    liveDateKeys.forEach((dk) => {
+        const arr = Array.isArray(liveMap[dk]) ? liveMap[dk] : [];
+        arr.forEach((lu) => {
+            var _a, _b;
+            const luNorm = normalizeArUserKey((lu === null || lu === void 0 ? void 0 : lu.userName) || '');
+            const matchesLiveUser = (normFull && luNorm === normFull) || (normUser && luNorm === normUser);
+            if (matchesLiveUser) {
+                const sup = Number((_b = (_a = lu.meedcoCashSupplied) !== null && _a !== void 0 ? _a : lu.cashSupplied) !== null && _b !== void 0 ? _b : 0) || 0;
+                meedcoSuppliedTotal += sup;
+            }
+        });
+    });
     supplyPortfolioAmount = Number(supplyPortfolioAmount.toFixed(2));
-    totalSettled = Number((totalSettled + supplyPortfolioAmount).toFixed(2));
+    const totalLocalChargingSettled = Number((chargingLocalSettled + supplyPortfolioAmount + centralSupplyAmount).toFixed(2));
+    const effectiveChargingSettled = Number(Math.max(totalLocalChargingSettled, meedcoSuppliedTotal).toFixed(2));
+    const totalSettled = Number((nonChargingLocalSettled + effectiveChargingSettled).toFixed(2));
     const remaining = Number(Math.max(0, totalCollected - totalSettled).toFixed(2));
     let status = 'none';
     if (totalCollected > 0 && remaining > 0.009) {
@@ -55631,8 +55681,11 @@ const setupEventListeners = () => {
             renderTreasuryDashboard();
         }
     });
-    (_s = document.getElementById('settlement-filter-date')) === null || _s === void 0 ? void 0 : _s.addEventListener('change', () => {
+    (_s = document.getElementById('settlement-filter-date')) === null || _s === void 0 ? void 0 : _s.addEventListener('change', (e) => {
+        const val = e.target.value;
         renderTreasuryUserSettlements();
+        if (val)
+            void syncLiveChargingSalesToTreasury(val, false);
     });
     (_t = document.getElementById('settlement-filter-status')) === null || _t === void 0 ? void 0 : _t.addEventListener('change', () => {
         renderTreasuryUserSettlements();

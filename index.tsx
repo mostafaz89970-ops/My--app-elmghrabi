@@ -24257,6 +24257,10 @@ const handlePrintJudicialControlDetails = () => {
                     if (Number(lu.maasara?.amount || 0) > 0) breakdownParts.push(`المعصرة: ${Number(lu.maasara.amount).toLocaleString()} ج.م`);
                     if (Number(lu.iskra?.amount || 0) > 0) breakdownParts.push(`إسكرا: ${Number(lu.iskra.amount).toLocaleString()} ج.م`);
 
+                    const liveSuppliedAmt = Number(lu.meedcoCashSupplied ?? lu.cashSupplied ?? 0) || 0;
+                    const isFullySuppliedLive = liveSuppliedAmt >= liveTotal && liveTotal > 0;
+                    const isPartiallySuppliedLive = liveSuppliedAmt > 0 && liveSuppliedAmt < liveTotal;
+
                     items.push({
                         id: `live-chg-${dk}-${uKey}`,
                         type: 'charging',
@@ -24268,10 +24272,12 @@ const handlePrintJudicialControlDetails = () => {
                         party: `${Math.max(1, deltaCnt)} حركة شحن (${breakdownParts.join(' + ') || 'المنظومة المدمجة'})`,
                         amount: deltaAmt,
                         receiptNumber: `MEEDCO-${dk}`,
-                        isSettled: Number(lu.cashSupplied || 0) >= liveTotal && liveTotal > 0,
-                        treasuryStatus: Number(lu.cashSupplied || 0) >= liveTotal && liveTotal > 0
-                            ? 'تم التوريد بحافظة المنظومة ✔️'
-                            : 'مبيعات شحن حية من المنظومة ⏳',
+                        isSettled: isFullySuppliedLive,
+                        treasuryStatus: isFullySuppliedLive
+                            ? 'تم التوريد والتصفية بالمنظومة الأساسية ✔️'
+                            : (isPartiallySuppliedLive
+                                ? `توريد جزئي بالمنظومة (${liveSuppliedAmt.toLocaleString()} ج.م) ⏳`
+                                : 'مبيعات شحن حية من المنظومة ⏳'),
                         notes: breakdownParts.join(' | ') || 'مزامنة شحن تلقائية من التطبيق الأساسي',
                         isLiveSynced: true
                     });
@@ -24340,8 +24346,9 @@ const handlePrintJudicialControlDetails = () => {
                 ? await fetchJson(dailyEndpoint, 45000)
                 : await fetchJson(cacheEndpoint, 4000);
 
-            // إذا لم تتوفر بيانات محفوظة في الكاش لهذا التاريخ (خاصة عند الرجوع لأيام سابقة)، نجلب التقرير الحي لليوم تلقائياً
-            if (!forceLive && (!res || !res.success || !Array.isArray(res.data?.users) || res.data.users.length === 0)) {
+            // إذا لم تتوفر بيانات محفوظة في الكاش لهذا التاريخ، أو كانت البيانات المخزنة قديمة قبل التحقق الفعلي من حالة التصفية في MEEDCO، نجلب التقرير الحي لليوم تلقائياً
+            const cacheHasSettlementFlag = Array.isArray(res?.data?.users) && res.data.users.some((u: any) => typeof u?.meedcoSettlementVerified === 'boolean');
+            if (!forceLive && (!res || !res.success || !Array.isArray(res.data?.users) || res.data.users.length === 0 || !cacheHasSettlementFlag)) {
                 const liveFallback = await fetchJson(dailyEndpoint, 25000);
                 if (liveFallback && liveFallback.success && Array.isArray(liveFallback.data?.users)) {
                     res = liveFallback;
@@ -24359,7 +24366,10 @@ const handlePrintJudicialControlDetails = () => {
                     iskra: { amount: Number(u.iskra?.amount || 0), count: Number(u.iskra?.count || 0) },
                     totalSystemsAmount: Number(u.totalSystemsAmount || 0),
                     totalRechargesCount: Number(u.totalRechargesCount || 0),
-                    cashSupplied: Number(u.cashSupplied || 0)
+                    cashSupplied: Number(u.cashSupplied || 0),
+                    meedcoCashSupplied: Number(u.meedcoCashSupplied ?? u.cashSupplied ?? 0),
+                    meedcoRemainingToSupply: (u.meedcoRemainingToSupply !== undefined && u.meedcoRemainingToSupply !== null) ? Number(u.meedcoRemainingToSupply) : null,
+                    meedcoSettlementVerified: Boolean(u.meedcoSettlementVerified)
                 }));
                 const prevJson = JSON.stringify(liveMap[targetYmd] || []);
                 const nextJson = JSON.stringify(nextUsers);
@@ -24727,7 +24737,9 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-        let totalSettled = 0;
+        let nonChargingLocalSettled = 0;
+
+        let chargingLocalSettled = 0;
 
         const settlementReceipts = new Set<string>();
 
@@ -24739,7 +24751,12 @@ const handlePrintJudicialControlDetails = () => {
 
             if (matchesUser && matchesDate) {
 
-                totalSettled += Number(s.totalAmount) || 0;
+                const amt = Number(s.totalAmount) || 0;
+                const sCharge = Number(s.chargeAmount) || 0;
+                const chargingSlice = sCharge > 0 ? Math.min(amt, sCharge) : 0;
+                const nonChargeSlice = Math.max(0, amt - chargingSlice);
+                chargingLocalSettled += chargingSlice;
+                nonChargingLocalSettled += nonChargeSlice;
 
                 if (s.receiptNumber) settlementReceipts.add(String(s.receiptNumber).trim());
 
@@ -24765,13 +24782,46 @@ const handlePrintJudicialControlDetails = () => {
 
                 supplyPortfolioAmount += amt;
 
+                if (rcptKey) settlementReceipts.add(rcptKey);
+
             }
 
         });
 
-        supplyPortfolioAmount = Number(supplyPortfolioAmount.toFixed(2));
+        // إضافة توريدات الخزينة المركزية المسجلة غير المكررة
+        let centralSupplyAmount = 0;
+        ((state as any).centralTreasurySupplies || []).forEach((cs: any) => {
+            if (!cs || cs._liveMeedcoDerived) return;
+            const csUserNorm = normalizeArUserKey(cs.userName || '');
+            const matchesUser = (normFull && csUserNorm === normFull) || (normUser && csUserNorm === normUser);
+            const matchesDate = !targetDate || normalizeDateStr(cs.dateLastPaid || cs.date) === targetDate;
+            const rcptKey = String(cs.portfolioNumber || '').trim();
+            if (matchesUser && matchesDate && (!rcptKey || !settlementReceipts.has(rcptKey))) {
+                centralSupplyAmount += Number(cs.totalAmount || 0) || 0;
+                if (rcptKey) settlementReceipts.add(rcptKey);
+            }
+        });
 
-        totalSettled = Number((totalSettled + supplyPortfolioAmount).toFixed(2));
+        // قراءة التصفية والتوريد الفعلية من المنظومة الأساسية MEEDCO لنفس المستخدم والتاريخ دون تكرار
+        let meedcoSuppliedTotal = 0;
+        const liveMap = getLiveChargingMapSafe();
+        const liveDateKeys = targetDate ? (Array.isArray(liveMap[targetDate]) ? [targetDate] : []) : Object.keys(liveMap);
+        liveDateKeys.forEach((dk) => {
+            const arr = Array.isArray(liveMap[dk]) ? liveMap[dk] : [];
+            arr.forEach((lu: any) => {
+                const luNorm = normalizeArUserKey(lu?.userName || '');
+                const matchesLiveUser = (normFull && luNorm === normFull) || (normUser && luNorm === normUser);
+                if (matchesLiveUser) {
+                    const sup = Number(lu.meedcoCashSupplied ?? lu.cashSupplied ?? 0) || 0;
+                    meedcoSuppliedTotal += sup;
+                }
+            });
+        });
+
+        supplyPortfolioAmount = Number(supplyPortfolioAmount.toFixed(2));
+        const totalLocalChargingSettled = Number((chargingLocalSettled + supplyPortfolioAmount + centralSupplyAmount).toFixed(2));
+        const effectiveChargingSettled = Number(Math.max(totalLocalChargingSettled, meedcoSuppliedTotal).toFixed(2));
+        const totalSettled = Number((nonChargingLocalSettled + effectiveChargingSettled).toFixed(2));
 
 
 
@@ -79187,9 +79237,13 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        document.getElementById('settlement-filter-date')?.addEventListener('change', () => {
+        document.getElementById('settlement-filter-date')?.addEventListener('change', (e) => {
+
+            const val = (e.target as HTMLInputElement).value;
 
             renderTreasuryUserSettlements();
+
+            if (val) void syncLiveChargingSalesToTreasury(val, false);
 
         });
 
