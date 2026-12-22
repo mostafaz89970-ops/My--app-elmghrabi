@@ -2437,6 +2437,16 @@
                             </div>
                             <select id="search-all-council" class="table-filter" style="flex: 1; min-width: 140px; height: 38px; border: 1px solid #ccc; border-radius: 4px; padding: 0 10px;"></select>
                             <select id="search-all-status" class="table-filter" style="flex: 1; min-width: 120px; height: 38px; border: 1px solid #ccc; border-radius: 4px; padding: 0 10px;"></select>
+                            <div style="display: flex; align-items: flex-end; gap: 6px; flex: 1; min-width: 240px;">
+                                <div style="flex: 1;">
+                                    <label for="search-all-date-from" style="display: block; font-size: 11px; color: #475569; margin-bottom: 2px;">من تاريخ</label>
+                                    <input type="date" id="search-all-date-from" class="table-filter" style="width: 100%; height: 38px; border: 1px solid #ccc; border-radius: 4px; padding: 0 8px;">
+                                </div>
+                                <div style="flex: 1;">
+                                    <label for="search-all-date-to" style="display: block; font-size: 11px; color: #475569; margin-bottom: 2px;">إلى تاريخ</label>
+                                    <input type="date" id="search-all-date-to" class="table-filter" style="width: 100%; height: 38px; border: 1px solid #ccc; border-radius: 4px; padding: 0 8px;">
+                                </div>
+                            </div>
                         </fieldset>
                     </div>
                     <div class="actions-container" style="padding: 10px; border-top: 1px solid var(--border-color); margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;">
@@ -12507,7 +12517,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261222_lifting_unit_filter_only"></script>
+  <script defer src="./dist/index.js?v=20261222_bulk_lifting_and_date_filter"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {

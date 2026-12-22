@@ -7201,6 +7201,13 @@ const columnConfigs = {
         { key: 'subscriberType', header: 'الحالة' },
         { key: 'activityType', header: 'نوع النشاط' },
         { key: 'locationDescription', header: 'وصف المكان' },
+        {
+            key: 'liftingUnitStatus',
+            header: 'وحدة الرفع',
+            render: (item) => item.deliveredToLiftingUnit
+                ? `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">✔️ تم التسليم${item.liftingUnitDeliveryDate ? ` (${item.liftingUnitDeliveryDate})` : ''}</span>`
+                : `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:600; background:#f8fafc; color:#64748b; border:1px solid #e2e8f0;">⏳ لم يُسلّم</span>`
+        },
         actionsColumn
     ],
     'subscribers-new': [
@@ -7931,22 +7938,24 @@ const unlockMeterFormFields = () => {
 };
 const handleAllSubscribersSearch = () => {
     // Get raw values directly by ID
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r;
     const filterName = (_a = document.getElementById('search-all-name')) === null || _a === void 0 ? void 0 : _a.value;
     const filterCode = (_b = document.getElementById('search-all-code')) === null || _b === void 0 ? void 0 : _b.value;
     const filterChassis = (_c = document.getElementById('search-all-chassis')) === null || _c === void 0 ? void 0 : _c.value;
     const filterPanel = (_d = document.getElementById('search-all-panel')) === null || _d === void 0 ? void 0 : _d.value;
     const filterStatus = (_e = document.getElementById('search-all-status')) === null || _e === void 0 ? void 0 : _e.value;
     const filterCouncil = (_f = document.getElementById('search-all-council')) === null || _f === void 0 ? void 0 : _f.value;
+    const filterDateFrom = ((_g = document.getElementById('search-all-date-from')) === null || _g === void 0 ? void 0 : _g.value) || '';
+    const filterDateTo = ((_h = document.getElementById('search-all-date-to')) === null || _h === void 0 ? void 0 : _h.value) || '';
     // Read multiselects for Address and Activity
     const addressOptionsContainer = document.getElementById('options-search-all-address');
     const selectedAddresses = Array.from((addressOptionsContainer === null || addressOptionsContainer === void 0 ? void 0 : addressOptionsContainer.querySelectorAll('input:checked')) || []).map((cb) => cb.value);
     const activityOptionsContainer = document.getElementById('options-search-all-activity');
     const selectedActivities = Array.from((activityOptionsContainer === null || activityOptionsContainer === void 0 ? void 0 : activityOptionsContainer.querySelectorAll('input:checked')) || []).map((cb) => cb.value);
-    const filterRefF = (_h = (_g = document.getElementById('search-all-refF')) === null || _g === void 0 ? void 0 : _g.value) === null || _h === void 0 ? void 0 : _h.trim();
-    const filterRefH = (_k = (_j = document.getElementById('search-all-refH')) === null || _j === void 0 ? void 0 : _j.value) === null || _k === void 0 ? void 0 : _k.trim();
-    const filterRefY = (_m = (_l = document.getElementById('search-all-refY')) === null || _l === void 0 ? void 0 : _l.value) === null || _m === void 0 ? void 0 : _m.trim();
-    const filterRefM = (_p = (_o = document.getElementById('search-all-refM')) === null || _o === void 0 ? void 0 : _o.value) === null || _p === void 0 ? void 0 : _p.trim();
+    const filterRefF = (_k = (_j = document.getElementById('search-all-refF')) === null || _j === void 0 ? void 0 : _j.value) === null || _k === void 0 ? void 0 : _k.trim();
+    const filterRefH = (_m = (_l = document.getElementById('search-all-refH')) === null || _l === void 0 ? void 0 : _l.value) === null || _m === void 0 ? void 0 : _m.trim();
+    const filterRefY = (_p = (_o = document.getElementById('search-all-refY')) === null || _o === void 0 ? void 0 : _o.value) === null || _p === void 0 ? void 0 : _p.trim();
+    const filterRefM = (_r = (_q = document.getElementById('search-all-refM')) === null || _q === void 0 ? void 0 : _q.value) === null || _r === void 0 ? void 0 : _r.trim();
     const allowedStatuses = ['جديد', 'مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'تغير عقد اشتراك', 'استبدال', 'هدم', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله', 'تم تغير العداد', 'بيانات مستوردة من إكسل'];
     const filteredResults = state.meters.filter(m => {
         // First check if it belongs in this view and user's Village Council scope
@@ -7980,6 +7989,24 @@ const handleAllSubscribersSearch = () => {
             return false;
         if (filterRefM && String(m.accountRefM || '').trim() !== filterRefM)
             return false;
+        if (filterDateFrom || filterDateTo) {
+            const mDates = [
+                m.removalDate,
+                m.installationDate,
+                m.demolitionDate,
+                m.installationDateForReplacement,
+                m.liftingUnitDeliveryDate,
+                m.reinstallationDate,
+                m.date
+            ]
+                .map(d => String(d || '').trim().slice(0, 10))
+                .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
+            if (mDates.length === 0)
+                return false;
+            const inRange = mDates.some(d => (!filterDateFrom || d >= filterDateFrom) && (!filterDateTo || d <= filterDateTo));
+            if (!inRange)
+                return false;
+        }
         return true;
     });
     // Re-construct columns logic (including checkboxes for bulk operations)
@@ -7996,7 +8023,7 @@ const handleAllSubscribersSearch = () => {
     showToast(`تم العثور على ${filteredResults.length} سجل مطابق.`);
 };
 const handleResetAllSubscribersSearch = () => {
-    const ids = ['search-all-name', 'search-all-code', 'search-all-chassis', 'search-all-panel', 'search-all-council', 'search-all-status', 'search-all-refF', 'search-all-refH', 'search-all-refY', 'search-all-refM'];
+    const ids = ['search-all-name', 'search-all-code', 'search-all-chassis', 'search-all-panel', 'search-all-council', 'search-all-status', 'search-all-date-from', 'search-all-date-to', 'search-all-refF', 'search-all-refH', 'search-all-refY', 'search-all-refM'];
     ids.forEach(id => {
         const el = document.getElementById(id);
         if (el)
@@ -52972,6 +52999,74 @@ const handleBulkUpdateLocation = async () => {
     };
     showConfirmationDialog('تأكيد التعديل الجماعي', `هل أنت متأكد من تغيير وصف المكان لـ ${ids.length} مشتركين إلى "${newValue}"؟`, onConfirm);
 };
+const handleBulkUpdateLiftingUnit = async () => {
+    if (!hasButtonPermission('bulk_edit_subscribers')) {
+        showToast('عفواً، ليس لديك صلاحية التعديل الجماعي.', 'error');
+        return;
+    }
+    const checkboxes = document.querySelectorAll('#subscribers-all-table tbody input[type="checkbox"].select-subscriber-row:checked');
+    if (checkboxes.length === 0) {
+        showToast('يرجى تحديد مشترك واحد على الأقل.', 'error');
+        return;
+    }
+    const statusSelect = document.getElementById('bulk-lifting-unit-status');
+    const bulkStatus = (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) || '';
+    if (!bulkStatus) {
+        showToast('يرجى اختيار حالة التسليم لوحدة الرفع.', 'error');
+        return;
+    }
+    const selectedIds = Array.from(checkboxes)
+        .map(cb => parseInt(cb.value, 10))
+        .filter(id => {
+        const tr = state.meters.find(m => m.id === id);
+        return tr && matchesMeterScope(tr);
+    });
+    if (selectedIds.length === 0) {
+        showToast('ليس لديك صلاحية تعديل المشتركين المحددين.', 'error');
+        return;
+    }
+    const dateInput = document.getElementById('bulk-lifting-delivery-date');
+    const receiverInput = document.getElementById('bulk-lifting-recipient-name');
+    const deliveryDate = (dateInput === null || dateInput === void 0 ? void 0 : dateInput.value.trim()) || new Date().toISOString().split('T')[0];
+    const receiverName = (receiverInput === null || receiverInput === void 0 ? void 0 : receiverInput.value.trim()) || 'وحدة الرفع';
+    const isDelivered = bulkStatus === 'delivered';
+    const confirmMsg = isDelivered
+        ? `هل أنت متأكد من تحديث حالة ${selectedIds.length} عداد/مشترك إلى "تم التسليم لوحدة الرفع" بتاريخ ${deliveryDate} (المستلم: ${receiverName})؟`
+        : `هل أنت متأكد من إلغاء حالة التسليم لوحدة الرفع لـ ${selectedIds.length} عداد/مشترك وإعادتهم إلى "لم يُسلّم"؟`;
+    showConfirmationDialog('تأكيد تحديث وحدة الرفع بالإجمالي', confirmMsg, async () => {
+        await withAppLoading(`جارٍ تحديث حالة التسليم لوحدة الرفع لـ ${selectedIds.length} سجل...`, async () => {
+            const idSet = new Set(selectedIds);
+            const nowIso = new Date().toISOString();
+            const actorName = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم';
+            let updatedCount = 0;
+            state.meters = state.meters.map(m => {
+                if (!idSet.has(m.id))
+                    return m;
+                updatedCount++;
+                if (isDelivered) {
+                    return Object.assign(Object.assign({}, m), { deliveredToLiftingUnit: true, liftingUnitDeliveryDate: deliveryDate, liftingUnitReceiver: receiverName, liftingUnitDeliveredBy: actorName, liftingUnitDeliveredAt: nowIso });
+                }
+                else {
+                    const copy = Object.assign(Object.assign({}, m), { deliveredToLiftingUnit: false });
+                    delete copy.liftingUnitDeliveryDate;
+                    delete copy.liftingUnitReceiver;
+                    delete copy.liftingUnitNotes;
+                    delete copy.liftingUnitDeliveredBy;
+                    delete copy.liftingUnitDeliveredAt;
+                    return copy;
+                }
+            });
+            logActivity('تعديل جماعي - وحدة الرفع', isDelivered
+                ? `تحديث إجمالي لـ ${updatedCount} سجل إلى "تم التسليم لوحدة الرفع" (${deliveryDate} - ${receiverName}).`
+                : `إلغاء تسليم وحدة الرفع بالإجمالي لـ ${updatedCount} سجل.`);
+            await saveState();
+            handleAllSubscribersSearch();
+        }, 'مزامنة فورية لتحديثات وحدة الرفع ☁️', '📦');
+        showToast(isDelivered
+            ? `تم تحديث ${selectedIds.length} سجل إلى "تم التسليم لوحدة الرفع" بنجاح.`
+            : `تم إلغاء التسليم لوحدة الرفع لـ ${selectedIds.length} سجل بنجاح.`, 'success');
+    });
+};
 const handleBulkUpdateSupplyCompany = async () => {
     if (!hasButtonPermission('bulk_edit_subscribers')) {
         showToast('عفواً، ليس لديك صلاحية التعديل الجماعي.', 'error');
@@ -53148,7 +53243,7 @@ const handleBulkUpdateDepartments = async () => {
     showConfirmationDialog('تأكيد تحديث الإدارات بالإجماع', `هل أنت متأكد من تطبيق (${descParts.join(' و ')}) بالإجماع على المشتركين المحددين (${ids.length} مشتركين)؟`, onConfirm);
 };
 const setupAllSubscribersBulkActions = () => {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e, _f, _g;
     const section = document.getElementById('subscribers-all');
     if (!section)
         return;
@@ -53237,6 +53332,32 @@ const setupAllSubscribersBulkActions = () => {
 
             </div>
 
+            <div style="width: 1px; height: 24px; background: #bae6fd; margin: 0 5px;"></div>
+
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #ecfdf5; padding: 6px 10px; border-radius: 6px; border: 1px solid #6ee7b7;">
+
+                <span style="font-weight: bold; color: #047857; display: inline-flex; align-items: center; gap: 4px;">📦 حالة التسليم لوحدة الرفع بالإجمالي:</span>
+
+                <select id="bulk-lifting-unit-status" style="padding: 6px 8px; border-radius: 4px; border: 1px solid #6ee7b7; min-width: 165px; font-size: 13px; background: #fff;">
+
+                    <option value="">-- اختر الحالة --</option>
+
+                    <option value="delivered">تم التسليم لوحدة الرفع ✔️</option>
+
+                    <option value="not_delivered">لم يُسلّم / إلغاء التسليم ⏳</option>
+
+                </select>
+
+                <input type="date" id="bulk-lifting-delivery-date" title="تاريخ التسليم لوحدة الرفع" style="padding: 5px 8px; border-radius: 4px; border: 1px solid #6ee7b7; font-size: 13px; background: #fff;">
+
+                <input type="text" id="bulk-lifting-recipient-name" list="bulk-lifting-recipients-list" placeholder="المستلم (وحدة الرفع)..." style="padding: 6px 8px; border-radius: 4px; border: 1px solid #6ee7b7; min-width: 145px; font-size: 13px; background: #fff;">
+
+                <datalist id="bulk-lifting-recipients-list"></datalist>
+
+                <button id="btn-bulk-update-lifting-unit" class="btn" style="padding: 6px 12px; background-color: #059669; border-color: #047857; color: white; font-weight: bold; cursor: pointer;">تحديث وحدة الرفع</button>
+
+            </div>
+
             `;
     }
     if (canBulkDelete) {
@@ -53304,9 +53425,31 @@ const setupAllSubscribersBulkActions = () => {
         if (actSel)
             populateSelect(actSel, state.settings.activityTypes, '-- اختر النشاط --');
         (_e = document.getElementById('btn-bulk-update-activity-type')) === null || _e === void 0 ? void 0 : _e.addEventListener('click', handleBulkUpdateActivityType);
+        const bulkLiftingDateInput = document.getElementById('bulk-lifting-delivery-date');
+        if (bulkLiftingDateInput && !bulkLiftingDateInput.value) {
+            bulkLiftingDateInput.value = new Date().toISOString().split('T')[0];
+        }
+        const bulkRecipientsDatalist = document.getElementById('bulk-lifting-recipients-list');
+        if (bulkRecipientsDatalist) {
+            const recSet = new Set(['وحدة الرفع', 'مسؤول وحدة الرفع']);
+            (state.settings.technicians || []).forEach((t) => recSet.add(t));
+            (state.settings.technicalEngineers || []).forEach((e) => recSet.add(e));
+            (state.settings.headEngineers || []).forEach((h) => recSet.add(h));
+            bulkRecipientsDatalist.innerHTML = Array.from(recSet).map(name => `<option value="${name}">`).join('');
+        }
+        const bulkLiftingStatusSel = document.getElementById('bulk-lifting-unit-status');
+        const bulkLiftingRecInput = document.getElementById('bulk-lifting-recipient-name');
+        bulkLiftingStatusSel === null || bulkLiftingStatusSel === void 0 ? void 0 : bulkLiftingStatusSel.addEventListener('change', () => {
+            const hideDetails = bulkLiftingStatusSel.value === 'not_delivered';
+            if (bulkLiftingDateInput)
+                bulkLiftingDateInput.style.display = hideDetails ? 'none' : '';
+            if (bulkLiftingRecInput)
+                bulkLiftingRecInput.style.display = hideDetails ? 'none' : '';
+        });
+        (_f = document.getElementById('btn-bulk-update-lifting-unit')) === null || _f === void 0 ? void 0 : _f.addEventListener('click', handleBulkUpdateLiftingUnit);
     }
     if (canBulkDelete) {
-        (_f = document.getElementById('btn-delete-selected-subscribers-all')) === null || _f === void 0 ? void 0 : _f.addEventListener('click', handleDeleteSelectedSubscribersAll);
+        (_g = document.getElementById('btn-delete-selected-subscribers-all')) === null || _g === void 0 ? void 0 : _g.addEventListener('click', handleDeleteSelectedSubscribersAll);
     }
     // منطق تحديد الكل (مع مراعاة الصفوف الظاهرة فقط عند الفلترة)
     const selectAllCb = document.getElementById('select-all-subscribers');
@@ -56375,7 +56518,7 @@ const setupEventListeners = () => {
         }, 110));
     });
     // All Subscribers Search - تفعيل البحث المباشر والمتعدد
-    const allSearchIds = ['search-all-name', 'search-all-code', 'search-all-chassis', 'search-all-panel', 'search-all-status', 'search-all-refF', 'search-all-refH', 'search-all-refY', 'search-all-refM'];
+    const allSearchIds = ['search-all-name', 'search-all-code', 'search-all-chassis', 'search-all-panel', 'search-all-council', 'search-all-status', 'search-all-date-from', 'search-all-date-to', 'search-all-refF', 'search-all-refH', 'search-all-refY', 'search-all-refM'];
     allSearchIds.forEach(id => {
         const el = document.getElementById(id);
         if (el) {
@@ -56386,6 +56529,9 @@ const setupEventListeners = () => {
                     handleAllSubscribersSearch();
                 }
             });
+            if (id === 'search-all-date-from' || id === 'search-all-date-to') {
+                el.addEventListener('change', handleAllSubscribersSearch);
+            }
         }
     });
     (_46 = document.getElementById('btn-search-subscribers-all')) === null || _46 === void 0 ? void 0 : _46.addEventListener('click', handleAllSubscribersSearch);

@@ -10236,6 +10236,14 @@ const columnConfigs: { [key: string]: ColumnDefinition[] } = {
 
         { key: 'locationDescription', header: 'وصف المكان' },
 
+        {
+            key: 'liftingUnitStatus',
+            header: 'وحدة الرفع',
+            render: (item: DataItem) => item.deliveredToLiftingUnit
+                ? `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">✔️ تم التسليم${item.liftingUnitDeliveryDate ? ` (${item.liftingUnitDeliveryDate})` : ''}</span>`
+                : `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:600; background:#f8fafc; color:#64748b; border:1px solid #e2e8f0;">⏳ لم يُسلّم</span>`
+        },
+
         actionsColumn
 
     ],
@@ -11261,6 +11269,10 @@ const handleAllSubscribersSearch = () => {
 
     const filterCouncil = (document.getElementById('search-all-council') as HTMLSelectElement)?.value;
 
+    const filterDateFrom = (document.getElementById('search-all-date-from') as HTMLInputElement)?.value || '';
+
+    const filterDateTo = (document.getElementById('search-all-date-to') as HTMLInputElement)?.value || '';
+
 
 
     // Read multiselects for Address and Activity
@@ -11333,6 +11345,23 @@ const handleAllSubscribersSearch = () => {
 
         if (filterRefM && String(m.accountRefM || '').trim() !== filterRefM) return false;
 
+        if (filterDateFrom || filterDateTo) {
+            const mDates = [
+                m.removalDate,
+                m.installationDate,
+                m.demolitionDate,
+                m.installationDateForReplacement,
+                m.liftingUnitDeliveryDate,
+                (m as any).reinstallationDate,
+                (m as any).date
+            ]
+                .map(d => String(d || '').trim().slice(0, 10))
+                .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
+            if (mDates.length === 0) return false;
+            const inRange = mDates.some(d => (!filterDateFrom || d >= filterDateFrom) && (!filterDateTo || d <= filterDateTo));
+            if (!inRange) return false;
+        }
+
 
 
         return true;
@@ -11373,7 +11402,7 @@ const handleAllSubscribersSearch = () => {
 
 const handleResetAllSubscribersSearch = () => {
 
-    const ids = ['search-all-name', 'search-all-code', 'search-all-chassis', 'search-all-panel', 'search-all-council', 'search-all-status', 'search-all-refF', 'search-all-refH', 'search-all-refY', 'search-all-refM'];
+    const ids = ['search-all-name', 'search-all-code', 'search-all-chassis', 'search-all-panel', 'search-all-council', 'search-all-status', 'search-all-date-from', 'search-all-date-to', 'search-all-refF', 'search-all-refH', 'search-all-refY', 'search-all-refM'];
 
     ids.forEach(id => {
 
@@ -75943,6 +75972,97 @@ const setupOrgHierarchyEvents = () => {
 
     };
 
+    const handleBulkUpdateLiftingUnit = async () => {
+
+        if (!hasButtonPermission('bulk_edit_subscribers')) {
+            showToast('عفواً، ليس لديك صلاحية التعديل الجماعي.', 'error');
+            return;
+        }
+
+        const checkboxes = document.querySelectorAll('#subscribers-all-table tbody input[type="checkbox"].select-subscriber-row:checked');
+        if (checkboxes.length === 0) {
+            showToast('يرجى تحديد مشترك واحد على الأقل.', 'error');
+            return;
+        }
+
+        const statusSelect = document.getElementById('bulk-lifting-unit-status') as HTMLSelectElement | null;
+        const bulkStatus = statusSelect?.value || '';
+        if (!bulkStatus) {
+            showToast('يرجى اختيار حالة التسليم لوحدة الرفع.', 'error');
+            return;
+        }
+
+        const selectedIds = Array.from(checkboxes)
+            .map(cb => parseInt((cb as HTMLInputElement).value, 10))
+            .filter(id => {
+                const tr = state.meters.find(m => m.id === id);
+                return tr && matchesMeterScope(tr);
+            });
+
+        if (selectedIds.length === 0) {
+            showToast('ليس لديك صلاحية تعديل المشتركين المحددين.', 'error');
+            return;
+        }
+
+        const dateInput = document.getElementById('bulk-lifting-delivery-date') as HTMLInputElement | null;
+        const receiverInput = document.getElementById('bulk-lifting-recipient-name') as HTMLInputElement | null;
+        const deliveryDate = dateInput?.value.trim() || new Date().toISOString().split('T')[0];
+        const receiverName = receiverInput?.value.trim() || 'وحدة الرفع';
+        const isDelivered = bulkStatus === 'delivered';
+
+        const confirmMsg = isDelivered
+            ? `هل أنت متأكد من تحديث حالة ${selectedIds.length} عداد/مشترك إلى "تم التسليم لوحدة الرفع" بتاريخ ${deliveryDate} (المستلم: ${receiverName})؟`
+            : `هل أنت متأكد من إلغاء حالة التسليم لوحدة الرفع لـ ${selectedIds.length} عداد/مشترك وإعادتهم إلى "لم يُسلّم"؟`;
+
+        showConfirmationDialog('تأكيد تحديث وحدة الرفع بالإجمالي', confirmMsg, async () => {
+            await withAppLoading(`جارٍ تحديث حالة التسليم لوحدة الرفع لـ ${selectedIds.length} سجل...`, async () => {
+                const idSet = new Set(selectedIds);
+                const nowIso = new Date().toISOString();
+                const actorName = loggedInUser?.fullName || 'مستخدم';
+                let updatedCount = 0;
+
+                state.meters = state.meters.map(m => {
+                    if (!idSet.has(m.id)) return m;
+                    updatedCount++;
+                    if (isDelivered) {
+                        return {
+                            ...m,
+                            deliveredToLiftingUnit: true,
+                            liftingUnitDeliveryDate: deliveryDate,
+                            liftingUnitReceiver: receiverName,
+                            liftingUnitDeliveredBy: actorName,
+                            liftingUnitDeliveredAt: nowIso
+                        };
+                    } else {
+                        const copy: any = { ...m, deliveredToLiftingUnit: false };
+                        delete copy.liftingUnitDeliveryDate;
+                        delete copy.liftingUnitReceiver;
+                        delete copy.liftingUnitNotes;
+                        delete copy.liftingUnitDeliveredBy;
+                        delete copy.liftingUnitDeliveredAt;
+                        return copy;
+                    }
+                });
+
+                logActivity(
+                    'تعديل جماعي - وحدة الرفع',
+                    isDelivered
+                        ? `تحديث إجمالي لـ ${updatedCount} سجل إلى "تم التسليم لوحدة الرفع" (${deliveryDate} - ${receiverName}).`
+                        : `إلغاء تسليم وحدة الرفع بالإجمالي لـ ${updatedCount} سجل.`
+                );
+                await saveState();
+                handleAllSubscribersSearch();
+            }, 'مزامنة فورية لتحديثات وحدة الرفع ☁️', '📦');
+
+            showToast(
+                isDelivered
+                    ? `تم تحديث ${selectedIds.length} سجل إلى "تم التسليم لوحدة الرفع" بنجاح.`
+                    : `تم إلغاء التسليم لوحدة الرفع لـ ${selectedIds.length} سجل بنجاح.`,
+                'success'
+            );
+        });
+    };
+
 
 
     const handleBulkUpdateSupplyCompany = async () => {
@@ -76452,6 +76572,32 @@ const setupOrgHierarchyEvents = () => {
 
             </div>
 
+            <div style="width: 1px; height: 24px; background: #bae6fd; margin: 0 5px;"></div>
+
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #ecfdf5; padding: 6px 10px; border-radius: 6px; border: 1px solid #6ee7b7;">
+
+                <span style="font-weight: bold; color: #047857; display: inline-flex; align-items: center; gap: 4px;">📦 حالة التسليم لوحدة الرفع بالإجمالي:</span>
+
+                <select id="bulk-lifting-unit-status" style="padding: 6px 8px; border-radius: 4px; border: 1px solid #6ee7b7; min-width: 165px; font-size: 13px; background: #fff;">
+
+                    <option value="">-- اختر الحالة --</option>
+
+                    <option value="delivered">تم التسليم لوحدة الرفع ✔️</option>
+
+                    <option value="not_delivered">لم يُسلّم / إلغاء التسليم ⏳</option>
+
+                </select>
+
+                <input type="date" id="bulk-lifting-delivery-date" title="تاريخ التسليم لوحدة الرفع" style="padding: 5px 8px; border-radius: 4px; border: 1px solid #6ee7b7; font-size: 13px; background: #fff;">
+
+                <input type="text" id="bulk-lifting-recipient-name" list="bulk-lifting-recipients-list" placeholder="المستلم (وحدة الرفع)..." style="padding: 6px 8px; border-radius: 4px; border: 1px solid #6ee7b7; min-width: 145px; font-size: 13px; background: #fff;">
+
+                <datalist id="bulk-lifting-recipients-list"></datalist>
+
+                <button id="btn-bulk-update-lifting-unit" class="btn" style="padding: 6px 12px; background-color: #059669; border-color: #047857; color: white; font-weight: bold; cursor: pointer;">تحديث وحدة الرفع</button>
+
+            </div>
+
             `;
 
         }
@@ -76597,6 +76743,30 @@ const setupOrgHierarchyEvents = () => {
             if (actSel) populateSelect(actSel, state.settings.activityTypes, '-- اختر النشاط --');
 
             document.getElementById('btn-bulk-update-activity-type')?.addEventListener('click', handleBulkUpdateActivityType);
+
+            const bulkLiftingDateInput = document.getElementById('bulk-lifting-delivery-date') as HTMLInputElement | null;
+            if (bulkLiftingDateInput && !bulkLiftingDateInput.value) {
+                bulkLiftingDateInput.value = new Date().toISOString().split('T')[0];
+            }
+
+            const bulkRecipientsDatalist = document.getElementById('bulk-lifting-recipients-list');
+            if (bulkRecipientsDatalist) {
+                const recSet = new Set<string>(['وحدة الرفع', 'مسؤول وحدة الرفع']);
+                (state.settings.technicians || []).forEach((t: string) => recSet.add(t));
+                (state.settings.technicalEngineers || []).forEach((e: string) => recSet.add(e));
+                (state.settings.headEngineers || []).forEach((h: string) => recSet.add(h));
+                bulkRecipientsDatalist.innerHTML = Array.from(recSet).map(name => `<option value="${name}">`).join('');
+            }
+
+            const bulkLiftingStatusSel = document.getElementById('bulk-lifting-unit-status') as HTMLSelectElement | null;
+            const bulkLiftingRecInput = document.getElementById('bulk-lifting-recipient-name') as HTMLInputElement | null;
+            bulkLiftingStatusSel?.addEventListener('change', () => {
+                const hideDetails = bulkLiftingStatusSel.value === 'not_delivered';
+                if (bulkLiftingDateInput) bulkLiftingDateInput.style.display = hideDetails ? 'none' : '';
+                if (bulkLiftingRecInput) bulkLiftingRecInput.style.display = hideDetails ? 'none' : '';
+            });
+
+            document.getElementById('btn-bulk-update-lifting-unit')?.addEventListener('click', handleBulkUpdateLiftingUnit);
 
         }
 
@@ -80182,7 +80352,7 @@ const setupOrgHierarchyEvents = () => {
 
         // All Subscribers Search - تفعيل البحث المباشر والمتعدد
 
-        const allSearchIds = ['search-all-name', 'search-all-code', 'search-all-chassis', 'search-all-panel', 'search-all-status', 'search-all-refF', 'search-all-refH', 'search-all-refY', 'search-all-refM'];
+        const allSearchIds = ['search-all-name', 'search-all-code', 'search-all-chassis', 'search-all-panel', 'search-all-council', 'search-all-status', 'search-all-date-from', 'search-all-date-to', 'search-all-refF', 'search-all-refH', 'search-all-refY', 'search-all-refM'];
 
         allSearchIds.forEach(id => {
 
@@ -80203,6 +80373,10 @@ const setupOrgHierarchyEvents = () => {
                     }
 
                 });
+
+                if (id === 'search-all-date-from' || id === 'search-all-date-to') {
+                    el.addEventListener('change', handleAllSubscribersSearch);
+                }
 
             }
 
