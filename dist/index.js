@@ -998,7 +998,7 @@ let state = {
             'sys_media_upload_btn': { name: 'الإعدادات: أزرار رفع/إزالة الشعار وصورة المطور', roles: ['admin'] },
             'perm_bulk_actions_btn': { name: 'الصلاحيات: أزرار المنح والاستعادة الجماعية', roles: ['admin'] },
         },
-        reportPermissions: Object.assign({ 'all-meters': { name: 'تقرير جميع العدادات', roles: ['admin', 'supervisor', 'reports'] }, 'meters-by-status': { name: 'تقرير العدادات حسب الحالة', roles: ['admin', 'supervisor', 'reports'] }, 'technician-activity': { name: 'تقرير نشاط الفني', roles: ['admin', 'supervisor', 'reports'] }, 'repairs': { name: 'تقرير الإصلاحات', roles: ['admin', 'supervisor', 'reports'] }, 'memos': { name: 'تقرير المذكرات', roles: ['admin', 'supervisor', 'reports'] }, 'replacement-report': { name: 'تقرير الإحلال', roles: ['admin', 'supervisor', 'reports'] }, 'mukayasat': { name: 'تقرير المعاينات', roles: ['admin', 'supervisor', 'معاينات', 'reports'] }, 'judicial_control': { name: 'تقرير الضبطية القضائية', roles: ['admin', 'supervisor', 'reports'] }, 'judicial_collection_report': { name: 'تقرير تحصيل الضبطية', roles: ['admin', 'supervisor', 'reports'] }, 'zinat_collection_report': { name: 'تقرير تحصيل زينات', roles: ['admin', 'supervisor', 'reports'] }, 'installed_practice_meters': { name: 'تقرير ممارسات تم تركيب عداد لها', roles: ['admin', 'supervisor', 'reports'] }, 'charging-report': { name: 'تقرير عمليات شحن كروت الطاقة', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-no-charge-report': { name: 'تقرير الكروت البديلة (بدون شحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-with-charge-report': { name: 'تقرير الكروت البديلة (بشحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'all-card-operations': { name: 'تقرير حركة الشحن والكروت البديلة الشامل', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'transformers': { name: 'تقرير بيانات المحولات', roles: ['admin', 'supervisor', 'reports'] }, 'citizen-complaints': { name: 'تقرير شكاوى المواطنين (التطبيق الأساسي)', roles: ['admin', 'supervisor', 'reports'] } }, buildUrReportPermDefaults()),
+        reportPermissions: Object.assign({ 'all-meters': { name: 'تقرير جميع العدادات', roles: ['admin', 'supervisor', 'reports'] }, 'meters-by-status': { name: 'تقرير العدادات حسب الحالة', roles: ['admin', 'supervisor', 'reports'] }, 'lifting-unit-report': { name: 'تقرير وحدة الرفع', roles: ['admin', 'supervisor', 'reports'] }, 'technician-activity': { name: 'تقرير نشاط الفني', roles: ['admin', 'supervisor', 'reports'] }, 'repairs': { name: 'تقرير الإصلاحات', roles: ['admin', 'supervisor', 'reports'] }, 'memos': { name: 'تقرير المذكرات', roles: ['admin', 'supervisor', 'reports'] }, 'replacement-report': { name: 'تقرير الإحلال', roles: ['admin', 'supervisor', 'reports'] }, 'mukayasat': { name: 'تقرير المعاينات', roles: ['admin', 'supervisor', 'معاينات', 'reports'] }, 'judicial_control': { name: 'تقرير الضبطية القضائية', roles: ['admin', 'supervisor', 'reports'] }, 'judicial_collection_report': { name: 'تقرير تحصيل الضبطية', roles: ['admin', 'supervisor', 'reports'] }, 'zinat_collection_report': { name: 'تقرير تحصيل زينات', roles: ['admin', 'supervisor', 'reports'] }, 'installed_practice_meters': { name: 'تقرير ممارسات تم تركيب عداد لها', roles: ['admin', 'supervisor', 'reports'] }, 'charging-report': { name: 'تقرير عمليات شحن كروت الطاقة', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-no-charge-report': { name: 'تقرير الكروت البديلة (بدون شحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-with-charge-report': { name: 'تقرير الكروت البديلة (بشحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'all-card-operations': { name: 'تقرير حركة الشحن والكروت البديلة الشامل', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'transformers': { name: 'تقرير بيانات المحولات', roles: ['admin', 'supervisor', 'reports'] }, 'citizen-complaints': { name: 'تقرير شكاوى المواطنين (التطبيق الأساسي)', roles: ['admin', 'supervisor', 'reports'] } }, buildUrReportPermDefaults()),
         roles: [
             { key: 'admin', name: 'مدير النظام' },
             { key: 'supervisor', name: 'مشرف' },
@@ -41761,6 +41761,7 @@ const renderReportsSection = () => {
     const allReportOptions = [
         { value: 'all-meters', text: 'جميع العدادات' },
         { value: 'meters-by-status', text: 'العدادات حسب الحالة' },
+        { value: 'lifting-unit-report', text: 'تقرير وحدة الرفع' },
         { value: 'technician-activity', text: 'نشاط الفني' },
         { value: 'repairs', text: 'الإصلاحات' },
         { value: 'memos', text: 'المذكرات' },
@@ -41890,6 +41891,17 @@ const updateReportFilters = () => {
         </div>
 
     `;
+    const populateMeterTypeMultiselect = () => {
+        const containerEl = document.querySelector('#filter-meterType-multiselect .multiselect-options');
+        if (!containerEl)
+            return;
+        containerEl.innerHTML = state.settings.meterTypes.map(type => `
+                <label>
+                    <input type="checkbox" class="meter-type-checkbox" value="${type}">
+                    <span>${type}</span>
+                </label>
+            `).join('');
+    };
     switch (reportType) {
         case 'meters-by-status':
             filtersHTML = `
@@ -41905,23 +41917,138 @@ const updateReportFilters = () => {
             ` + commonFilters;
             filtersContainer.innerHTML = filtersHTML;
             populateSelect(document.getElementById('filter-subscriberType'), ['جديد', 'مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'استبدال', 'هدم', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله'], true);
-            // Custom multiselect for meterType
-            const meterTypeOptionsContainer = document.querySelector('#filter-meterType-multiselect .multiselect-options');
-            if (meterTypeOptionsContainer) {
-                meterTypeOptionsContainer.innerHTML = state.settings.meterTypes.map(type => `
-
-                    <label>
-
-                        <input type="checkbox" class="meter-type-checkbox" value="${type}">
-
-                        <span>${type}</span>
-
-                    </label>
-
-                `).join('');
-            }
+            populateMeterTypeMultiselect();
             populateSelect(document.getElementById('filter-technician'), state.settings.technicians, true);
             break;
+        case 'lifting-unit-report': {
+            filtersHTML = `
+
+                <div class="input-group">
+
+                    <label for="filter-lifting-unit-status">وحدة الرفع (الحالة)</label>
+
+                    <select id="filter-lifting-unit-status">
+
+                        <option value="">الكل</option>
+
+                        <option value="delivered">تم التسليم لوحدة الرفع</option>
+
+                        <option value="not_delivered">لم يُسلّم لوحدة الرفع</option>
+
+                    </select>
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-lifting-unit-receiver">المستلم / جهة وحدة الرفع</label>
+
+                    <select id="filter-lifting-unit-receiver"></select>
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-subscriberType">حالة المشترك</label>
+
+                    <select id="filter-subscriberType"></select>
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-meterType">نوع العداد</label>
+
+                    <div class="custom-multiselect" id="filter-meterType-multiselect">
+
+                        <button type="button" class="multiselect-btn" data-placeholder="اختر نوعاً أو أكثر...">اختر نوعاً أو أكثر...</button>
+
+                        <div class="multiselect-options hidden"></div>
+
+                    </div>
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-date-from">من تاريخ</label>
+
+                    <input type="date" id="filter-date-from">
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-date-to">إلى تاريخ</label>
+
+                    <input type="date" id="filter-date-to">
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-technician">الفني</label>
+
+                    <select id="filter-technician"></select>
+
+                </div>
+
+                <div class="input-group compound">
+
+                    <label>بحث بمرجع الحساب</label>
+
+                    <div class="compound-controls">
+
+                        <div class="input-group-sub">
+
+                            <label for="filter-accountRefF">ف</label>
+
+                            <input type="text" id="filter-accountRefF">
+
+                        </div>
+
+                        <div class="input-group-sub">
+
+                            <label for="filter-accountRefH">ح</label>
+
+                            <input type="text" id="filter-accountRefH">
+
+                        </div>
+
+                        <div class="input-group-sub">
+
+                            <label for="filter-accountRefY">ي</label>
+
+                            <input type="text" id="filter-accountRefY">
+
+                        </div>
+
+                        <div class="input-group-sub">
+
+                            <label for="filter-accountRefM">م</label>
+
+                            <input type="text" id="filter-accountRefM">
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            `;
+            filtersContainer.innerHTML = filtersHTML;
+            const receiverSet = new Set(['وحدة الرفع', 'مسؤول وحدة الرفع']);
+            (state.meters || []).forEach((m) => {
+                const rec = String((m === null || m === void 0 ? void 0 : m.liftingUnitReceiver) || '').trim();
+                if (rec)
+                    receiverSet.add(rec);
+            });
+            populateSelect(document.getElementById('filter-lifting-unit-receiver'), Array.from(receiverSet), true);
+            populateSelect(document.getElementById('filter-subscriberType'), ['مرفوع أعطال', 'مرفوع إحلال', 'استبدال', 'هدم', 'استغناء', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله'], true);
+            populateMeterTypeMultiselect();
+            populateSelect(document.getElementById('filter-technician'), state.settings.technicians, true);
+            break;
+        }
         case 'technician-activity':
             filtersHTML = `
 
@@ -43251,6 +43378,8 @@ const handleGenerateReport = (event) => {
     const technicianFilter = technicianFilterEl ? technicianFilterEl.value : '';
     const liftingUnitFilterEl = document.getElementById('filter-lifting-unit-status');
     const liftingUnitFilter = liftingUnitFilterEl ? liftingUnitFilterEl.value : '';
+    const liftingUnitReceiverEl = document.getElementById('filter-lifting-unit-receiver');
+    const liftingUnitReceiverFilter = liftingUnitReceiverEl ? liftingUnitReceiverEl.value.trim() : '';
     const accountRefFEl = document.getElementById('filter-accountRefF');
     const accountRefF = accountRefFEl ? accountRefFEl.value.trim() : '';
     const accountRefHEl = document.getElementById('filter-accountRefH');
@@ -43287,6 +43416,31 @@ const handleGenerateReport = (event) => {
                 { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
             ];
             break;
+        case 'lifting-unit-report': {
+            const subStatusEl = document.getElementById('filter-subscriberType');
+            specificStatusFilter = subStatusEl ? subStatusEl.value : '';
+            const statusLabel = liftingUnitFilter === 'delivered'
+                ? 'تم التسليم لوحدة الرفع'
+                : (liftingUnitFilter === 'not_delivered' ? 'لم يُسلّم لوحدة الرفع' : 'الكل');
+            title = `تقرير وحدة الرفع (${statusLabel})${liftingUnitReceiverFilter ? ` - المستلم: ${liftingUnitReceiverFilter}` : ''}`;
+            columns = [
+                { key: 'subscriberName', header: 'اسم المشترك' },
+                { key: 'address', header: 'العنوان' },
+                { key: 'subscriptionCode', header: 'كود الاشتراك' },
+                { key: 'meterChassisNumber', header: 'شاسية العداد' },
+                { key: 'meterType', header: 'نوع العداد' },
+                { key: 'meterCapacity', header: 'قدرة العداد' },
+                { key: 'subscriberType', header: 'الحالة' },
+                { key: 'accountReference', header: 'مرجع الحساب' },
+                { key: 'removalReason', header: 'سبب الرفع' },
+                { key: 'readingAtRemoval', header: 'القراءة عند الرفع' },
+                { key: 'removalDate', header: 'تاريخ الرفع' },
+                { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
+                { key: 'liftingUnitReceiver', header: 'المستلم' },
+                { key: 'liftingUnitNotes', header: 'ملاحظات وحدة الرفع' },
+            ];
+            break;
+        }
         case 'meters-by-status': {
             const status = document.getElementById('filter-subscriberType').value;
             let statusWithType = status;
@@ -43883,7 +44037,7 @@ const handleGenerateReport = (event) => {
         if (!matchesMeterScope(m))
             return false;
         // Common Filters
-        const dates = [m.installationDate, m.removalDate, m.demolitionDate, m.installationDateForReplacement].filter(d => d);
+        const dates = [m.installationDate, m.removalDate, m.demolitionDate, m.installationDateForReplacement, m.liftingUnitDeliveryDate].filter(d => d);
         const inDateRange = (!dateFrom && !dateTo) || dates.some(d => (!dateFrom || d >= dateFrom) && (!dateTo || d <= dateTo));
         const matchMeterType = meterTypeFilters.length === 0 || meterTypeFilters.includes(m.meterType);
         const techs = [m.installedBy, m.removedBy, m.meterReceivedBy].filter(t => t);
@@ -43895,11 +44049,15 @@ const handleGenerateReport = (event) => {
         const matchLiftingUnit = !liftingUnitFilter ||
             (liftingUnitFilter === 'delivered' && !!m.deliveredToLiftingUnit) ||
             (liftingUnitFilter === 'not_delivered' && !m.deliveredToLiftingUnit);
+        const matchLiftingReceiver = !liftingUnitReceiverFilter ||
+            String(m.liftingUnitReceiver || '').trim() === liftingUnitReceiverFilter;
+        const matchLiftingReportScope = reportType !== 'lifting-unit-report' ||
+            !!m.deliveredToLiftingUnit || m.subscriberType !== 'جديد';
         // Report-Specific Filters
         const matchSpecificStatus = !specificStatusFilter || m.subscriberType === specificStatusFilter;
         const matchSpecificRepairStatus = !specificRepairStatusFilter || m.repairStatus === specificRepairStatusFilter;
         const matchMemoType = specificMemoTypes.length === 0 || specificMemoTypes.includes(m.subscriberType);
-        return inDateRange && matchMeterType && matchTech && matchAccountRef && matchSpecificStatus && matchSpecificRepairStatus && matchMemoType && matchLiftingUnit;
+        return inDateRange && matchMeterType && matchTech && matchAccountRef && matchSpecificStatus && matchSpecificRepairStatus && matchMemoType && matchLiftingUnit && matchLiftingReceiver && matchLiftingReportScope;
     });
     if (reportType === 'charging-report' || reportType === 'replacement-no-charge-report' || reportType === 'replacement-with-charge-report' || reportType === 'all-card-operations') {
         ensureInitialCardOperationsSeed();
@@ -44142,6 +44300,10 @@ const handleGenerateReport = (event) => {
     // Adjust columns for prepaid meters
     if (meterTypeFilters.length === 1 && meterTypeFilters[0] === 'مسبق الدفع') {
         columns = columns.map(c => c.key === 'readingAtRemoval' ? { key: 'cardStatus', header: 'حالة الكارت' } : c);
+    }
+    // إزالة عمود تاريخ التركيب من التقارير التي حالتها تم التسليم لوحدة الرفع أو تقرير وحدة الرفع
+    if (liftingUnitFilter === 'delivered' || reportType === 'lifting-unit-report') {
+        columns = columns.filter(c => c.key !== 'installationDate' && c.key !== 'installationDateForReplacement');
     }
     renderReportResults(data, columns, title, reportType, reportSummary, specificStatusFilter);
 };
@@ -44394,7 +44556,7 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     else if (reportType === 'replacement-report' || (reportType === 'meters-by-status' && specificStatusFilter === 'مرفوع إحلال') || (reportType === 'memos' && title.includes('إحلال'))) {
         signatures = state.settings.replacementSignatures;
     }
-    else if ((reportType === 'meters-by-status' && specificStatusFilter === 'مرفوع أعطال') || (reportType === 'memos' && title.includes('أعطال'))) {
+    else if (reportType === 'lifting-unit-report' || (reportType === 'meters-by-status' && specificStatusFilter === 'مرفوع أعطال') || (reportType === 'memos' && title.includes('أعطال'))) {
         signatures = state.settings.faultyMeterSignatures;
     }
     if (!signatures || signatures.length === 0)

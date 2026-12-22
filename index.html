@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>المنظومة الموحدة للعدادات</title>
-  <link rel="stylesheet" href="index.css?v=20261222_fast_autosync_modern_modals">
+  <link rel="stylesheet" href="index.css?v=20261222_lifting_unit_report_v1">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -92,9 +92,12 @@
         overflow-y: auto;
     }
     .multiselect-options label {
-        display: block;
-        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 10px;
         cursor: pointer;
+        font-size: 0.86rem;
     }
     .row-success { background-color: #d1e7dd !important; }
     .row-danger { background-color: #f8d7da !important; }
@@ -4116,6 +4119,7 @@
                         <select id="report-type">
                             <option value="all-meters">تقرير عدادات شامل</option>
                             <option value="meters-by-status">تقرير العدادات حسب الحالة</option>
+                            <option value="lifting-unit-report">تقرير وحدة الرفع</option>
                             <option value="prepaid-meters">تقرير عدادات مسبقة الدفع</option>
                             <option value="replacement-report">تقرير عدادات الإحلال</option>
                             <option value="technician-activity">تقرير نشاط الفنيين</option>
@@ -12503,7 +12507,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261222_fast_autosync_modern_modals"></script>
+  <script defer src="./dist/index.js?v=20261222_lifting_unit_report_v1"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {

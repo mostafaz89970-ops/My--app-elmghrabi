@@ -1962,6 +1962,8 @@ let state = {
 
             'meters-by-status': { name: 'تقرير العدادات حسب الحالة', roles: ['admin', 'supervisor', 'reports'] },
 
+            'lifting-unit-report': { name: 'تقرير وحدة الرفع', roles: ['admin', 'supervisor', 'reports'] },
+
             'technician-activity': { name: 'تقرير نشاط الفني', roles: ['admin', 'supervisor', 'reports'] },
 
             'repairs': { name: 'تقرير الإصلاحات', roles: ['admin', 'supervisor', 'reports'] },
@@ -58438,6 +58440,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
             { value: 'meters-by-status', text: 'العدادات حسب الحالة' },
 
+            { value: 'lifting-unit-report', text: 'تقرير وحدة الرفع' },
+
             { value: 'technician-activity', text: 'نشاط الفني' },
 
             { value: 'repairs', text: 'الإصلاحات' },
@@ -58612,6 +58616,17 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
+        const populateMeterTypeMultiselect = () => {
+            const containerEl = document.querySelector('#filter-meterType-multiselect .multiselect-options');
+            if (!containerEl) return;
+            containerEl.innerHTML = state.settings.meterTypes.map(type => `
+                <label>
+                    <input type="checkbox" class="meter-type-checkbox" value="${type}">
+                    <span>${type}</span>
+                </label>
+            `).join('');
+        };
+
         switch (reportType) {
 
             case 'meters-by-status':
@@ -58632,29 +58647,149 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 populateSelect(document.getElementById('filter-subscriberType') as HTMLSelectElement, ['جديد', 'مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'استبدال', 'هدم', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله'], true);
 
-                // Custom multiselect for meterType
-
-                const meterTypeOptionsContainer = document.querySelector('#filter-meterType-multiselect .multiselect-options');
-
-                if (meterTypeOptionsContainer) {
-
-                    meterTypeOptionsContainer.innerHTML = state.settings.meterTypes.map(type => `
-
-                    <label>
-
-                        <input type="checkbox" class="meter-type-checkbox" value="${type}">
-
-                        <span>${type}</span>
-
-                    </label>
-
-                `).join('');
-
-                }
+                populateMeterTypeMultiselect();
 
                 populateSelect(document.getElementById('filter-technician') as HTMLSelectElement, state.settings.technicians, true);
 
                 break;
+
+            case 'lifting-unit-report': {
+
+                filtersHTML = `
+
+                <div class="input-group">
+
+                    <label for="filter-lifting-unit-status">وحدة الرفع (الحالة)</label>
+
+                    <select id="filter-lifting-unit-status">
+
+                        <option value="">الكل</option>
+
+                        <option value="delivered">تم التسليم لوحدة الرفع</option>
+
+                        <option value="not_delivered">لم يُسلّم لوحدة الرفع</option>
+
+                    </select>
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-lifting-unit-receiver">المستلم / جهة وحدة الرفع</label>
+
+                    <select id="filter-lifting-unit-receiver"></select>
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-subscriberType">حالة المشترك</label>
+
+                    <select id="filter-subscriberType"></select>
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-meterType">نوع العداد</label>
+
+                    <div class="custom-multiselect" id="filter-meterType-multiselect">
+
+                        <button type="button" class="multiselect-btn" data-placeholder="اختر نوعاً أو أكثر...">اختر نوعاً أو أكثر...</button>
+
+                        <div class="multiselect-options hidden"></div>
+
+                    </div>
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-date-from">من تاريخ</label>
+
+                    <input type="date" id="filter-date-from">
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-date-to">إلى تاريخ</label>
+
+                    <input type="date" id="filter-date-to">
+
+                </div>
+
+                <div class="input-group">
+
+                    <label for="filter-technician">الفني</label>
+
+                    <select id="filter-technician"></select>
+
+                </div>
+
+                <div class="input-group compound">
+
+                    <label>بحث بمرجع الحساب</label>
+
+                    <div class="compound-controls">
+
+                        <div class="input-group-sub">
+
+                            <label for="filter-accountRefF">ف</label>
+
+                            <input type="text" id="filter-accountRefF">
+
+                        </div>
+
+                        <div class="input-group-sub">
+
+                            <label for="filter-accountRefH">ح</label>
+
+                            <input type="text" id="filter-accountRefH">
+
+                        </div>
+
+                        <div class="input-group-sub">
+
+                            <label for="filter-accountRefY">ي</label>
+
+                            <input type="text" id="filter-accountRefY">
+
+                        </div>
+
+                        <div class="input-group-sub">
+
+                            <label for="filter-accountRefM">م</label>
+
+                            <input type="text" id="filter-accountRefM">
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            `;
+
+                filtersContainer.innerHTML = filtersHTML;
+
+                const receiverSet = new Set<string>(['وحدة الرفع', 'مسؤول وحدة الرفع']);
+                (state.meters || []).forEach((m: any) => {
+                    const rec = String(m?.liftingUnitReceiver || '').trim();
+                    if (rec) receiverSet.add(rec);
+                });
+
+                populateSelect(document.getElementById('filter-lifting-unit-receiver') as HTMLSelectElement, Array.from(receiverSet), true);
+
+                populateSelect(document.getElementById('filter-subscriberType') as HTMLSelectElement, ['مرفوع أعطال', 'مرفوع إحلال', 'استبدال', 'هدم', 'استغناء', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله'], true);
+
+                populateMeterTypeMultiselect();
+
+                populateSelect(document.getElementById('filter-technician') as HTMLSelectElement, state.settings.technicians, true);
+
+                break;
+
+            }
 
             case 'technician-activity':
 
@@ -60716,6 +60851,10 @@ const openDebtPayoffModal = (debtId: string) => {
 
         const liftingUnitFilter = liftingUnitFilterEl ? liftingUnitFilterEl.value : '';
 
+        const liftingUnitReceiverEl = document.getElementById('filter-lifting-unit-receiver') as HTMLSelectElement | null;
+
+        const liftingUnitReceiverFilter = liftingUnitReceiverEl ? liftingUnitReceiverEl.value.trim() : '';
+
 
 
         const accountRefFEl = document.getElementById('filter-accountRefF') as HTMLInputElement | null;
@@ -60795,6 +60934,54 @@ const openDebtPayoffModal = (debtId: string) => {
                 ];
 
                 break;
+
+            case 'lifting-unit-report': {
+
+                const subStatusEl = document.getElementById('filter-subscriberType') as HTMLSelectElement | null;
+
+                specificStatusFilter = subStatusEl ? subStatusEl.value : '';
+
+                const statusLabel = liftingUnitFilter === 'delivered'
+                    ? 'تم التسليم لوحدة الرفع'
+                    : (liftingUnitFilter === 'not_delivered' ? 'لم يُسلّم لوحدة الرفع' : 'الكل');
+
+                title = `تقرير وحدة الرفع (${statusLabel})${liftingUnitReceiverFilter ? ` - المستلم: ${liftingUnitReceiverFilter}` : ''}`;
+
+                columns = [
+
+                    { key: 'subscriberName', header: 'اسم المشترك' },
+
+                    { key: 'address', header: 'العنوان' },
+
+                    { key: 'subscriptionCode', header: 'كود الاشتراك' },
+
+                    { key: 'meterChassisNumber', header: 'شاسية العداد' },
+
+                    { key: 'meterType', header: 'نوع العداد' },
+
+                    { key: 'meterCapacity', header: 'قدرة العداد' },
+
+                    { key: 'subscriberType', header: 'الحالة' },
+
+                    { key: 'accountReference', header: 'مرجع الحساب' },
+
+                    { key: 'removalReason', header: 'سبب الرفع' },
+
+                    { key: 'readingAtRemoval', header: 'القراءة عند الرفع' },
+
+                    { key: 'removalDate', header: 'تاريخ الرفع' },
+
+                    { key: 'liftingUnitStatus', header: 'وحدة الرفع' },
+
+                    { key: 'liftingUnitReceiver', header: 'المستلم' },
+
+                    { key: 'liftingUnitNotes', header: 'ملاحظات وحدة الرفع' },
+
+                ];
+
+                break;
+
+            }
 
 
 
@@ -61976,7 +62163,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
             // Common Filters
 
-            const dates = [m.installationDate, m.removalDate, m.demolitionDate, m.installationDateForReplacement].filter(d => d);
+            const dates = [m.installationDate, m.removalDate, m.demolitionDate, m.installationDateForReplacement, m.liftingUnitDeliveryDate].filter(d => d);
 
             const inDateRange = (!dateFrom && !dateTo) || dates.some(d => (!dateFrom || d >= dateFrom) && (!dateTo || d <= dateTo));
 
@@ -62002,6 +62189,14 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 (liftingUnitFilter === 'not_delivered' && !m.deliveredToLiftingUnit);
 
+            const matchLiftingReceiver = !liftingUnitReceiverFilter ||
+
+                String(m.liftingUnitReceiver || '').trim() === liftingUnitReceiverFilter;
+
+            const matchLiftingReportScope = reportType !== 'lifting-unit-report' ||
+
+                !!m.deliveredToLiftingUnit || m.subscriberType !== 'جديد';
+
 
 
             // Report-Specific Filters
@@ -62014,7 +62209,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
 
-            return inDateRange && matchMeterType && matchTech && matchAccountRef && matchSpecificStatus && matchSpecificRepairStatus && matchMemoType && matchLiftingUnit;
+            return inDateRange && matchMeterType && matchTech && matchAccountRef && matchSpecificStatus && matchSpecificRepairStatus && matchMemoType && matchLiftingUnit && matchLiftingReceiver && matchLiftingReportScope;
 
         });
 
@@ -62518,6 +62713,13 @@ const openDebtPayoffModal = (debtId: string) => {
 
         }
 
+        // إزالة عمود تاريخ التركيب من التقارير التي حالتها تم التسليم لوحدة الرفع أو تقرير وحدة الرفع
+        if (liftingUnitFilter === 'delivered' || reportType === 'lifting-unit-report') {
+
+            columns = columns.filter(c => c.key !== 'installationDate' && c.key !== 'installationDateForReplacement');
+
+        }
+
 
 
         renderReportResults(data, columns, title, reportType, reportSummary, specificStatusFilter);
@@ -62977,7 +63179,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
             signatures = state.settings.replacementSignatures;
 
-        } else if ((reportType === 'meters-by-status' && specificStatusFilter === 'مرفوع أعطال') || (reportType === 'memos' && title.includes('أعطال'))) {
+        } else if (reportType === 'lifting-unit-report' || (reportType === 'meters-by-status' && specificStatusFilter === 'مرفوع أعطال') || (reportType === 'memos' && title.includes('أعطال'))) {
 
             signatures = state.settings.faultyMeterSignatures;
 
