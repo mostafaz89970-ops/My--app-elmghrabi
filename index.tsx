@@ -7831,7 +7831,7 @@ async function withAppLoading<T>(
             return { msg: 'جاري قراءة الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة', immediate: true };
         }
         if (/\/(renew-control-card|tech-collect-card\/renew)/.test(pathStr)) {
-            return { msg: 'جاري تحديث الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة', immediate: true };
+            return { msg: 'جاري الكتابة علي الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة', immediate: true };
         }
         if (/\/(customer-card\/clear|clear-smart-card|clear-control-card)/.test(pathStr)) {
             return { msg: 'جاري مسح الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة', immediate: true };
@@ -38743,44 +38743,36 @@ const handlePrintJudicialControlDetails = () => {
         if (printBtn) printBtn.disabled = true;
     };
 
+    const closeRenewControlCardSuccessModal = () => {
+        const dlg = document.getElementById('dialog-renew-control-card-success') as any;
+        if (!dlg) return;
+        if (typeof dlg.close === 'function' && dlg.tagName === 'DIALOG') dlg.close();
+        else dlg.style.display = 'none';
+    };
+
     const openRenewControlCardSuccessModal = (result: any) => {
         const dlg = document.getElementById('dialog-renew-control-card-success') as any;
         if (!dlg) return;
 
         const cardData = result.card || result.data || currentControlCardData || {};
-        const cardId = result.cardId || cardData.cardId || (currentControlCardData ? currentControlCardData.cardId : '-');
-        const techName = cardData.technicianName || (currentControlCardData ? currentControlCardData.technicianName : '-');
-        const actDate = cardData.activationDate || new Date().toLocaleDateString('ar-EG');
-        const nextWeek = new Date(Date.now() + 7 * 86400000);
-        const expDate = cardData.expiryDate || nextWeek.toLocaleDateString('ar-EG');
+        const cardId = String(result.cardId || cardData.cardId || (currentControlCardData ? currentControlCardData.cardId : '') || '-').trim() || '-';
 
         const cardIdEl = document.getElementById('renewed-card-id-display');
-        const techNameEl = document.getElementById('renewed-tech-name');
-        const actDateEl = document.getElementById('renewed-activation-date');
-        const expDateEl = document.getElementById('renewed-expiry-date');
-
         if (cardIdEl) cardIdEl.textContent = cardId;
-        if (techNameEl) techNameEl.textContent = techName;
-        if (actDateEl) actDateEl.textContent = actDate;
-        if (expDateEl) expDateEl.textContent = expDate;
 
-        // Ensure fixed centered position
-        dlg.style.position = 'fixed';
-        dlg.style.top = '50%';
-        dlg.style.left = '50%';
-        dlg.style.transform = 'translate(-50%, -50%)';
-        dlg.style.margin = '0';
-        dlg.style.zIndex = '999999';
+        if (dlg.parentElement !== document.body) {
+            document.body.appendChild(dlg);
+        }
 
-        if (typeof dlg.show === 'function') {
+        if (typeof dlg.show === 'function' && dlg.tagName === 'DIALOG') {
             try {
                 if (dlg.open) dlg.close();
                 dlg.show();
             } catch (e) {
-                dlg.style.display = 'block';
+                dlg.style.display = 'flex';
             }
         } else {
-            dlg.style.display = 'block';
+            dlg.style.display = 'flex';
         }
     };
 
@@ -38822,7 +38814,7 @@ const handlePrintJudicialControlDetails = () => {
 
         try {
 
-            showToast('جاري تحديث وتفعيل كارت التحكم بسرعة...', 'info');
+            showToast('جاري الكتابة علي الكارت.. برجاء عدم تحريك الكارت او سحبه قبل انتهاء العملية لتجنب حدوث مشكلة', 'info');
             let result: any = null;
 
 
@@ -78580,32 +78572,18 @@ const setupOrgHierarchyEvents = () => {
         // إغلاق نافذة نجاح تحديث كارت التحكم
 
         document.getElementById('btn-close-renewed-dialog')?.addEventListener('click', () => {
-            const dlg = document.getElementById('dialog-renew-control-card-success') as any;
-            if (dlg) {
-                if (typeof dlg.close === 'function') dlg.close();
-                else dlg.style.display = 'none';
-            }
-            if (typeof clearControlCardUI === 'function') clearControlCardUI();
+            closeRenewControlCardSuccessModal();
         });
-
-
-
-        // قراءة الكارت يدوياً من داخل نافذة التحديث في حال رغب المستخدم
-
-        document.getElementById('btn-manual-read-after-renew')?.addEventListener('click', () => {
-
-            const dlg = document.getElementById('dialog-renew-control-card-success') as any;
-
-            if (dlg) {
-
-                if (typeof dlg.close === 'function') dlg.close();
-
-                else dlg.style.display = 'none';
-
+        document.getElementById('dialog-renew-control-card-success')?.addEventListener('click', (e) => {
+            if (e.target === document.getElementById('dialog-renew-control-card-success')) {
+                closeRenewControlCardSuccessModal();
             }
-
-            handleReadControlCard();
-
+        });
+        document.addEventListener('keydown', (e) => {
+            const dlg = document.getElementById('dialog-renew-control-card-success') as HTMLElement | null;
+            if (e.key === 'Escape' && dlg && dlg.style.display !== 'none') {
+                closeRenewControlCardSuccessModal();
+            }
         });
 
 
