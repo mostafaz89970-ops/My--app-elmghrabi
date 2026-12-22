@@ -52220,11 +52220,14 @@ const getCombinedCentralTreasurySupplies = (serverRows = []) => {
     unique.sort((a, b) => String(b.dateLastPaid || '').localeCompare(String(a.dateLastPaid || '')));
     return unique;
 };
+let mahSupplyFromDate = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+let mahSupplyToDate = new Date().toISOString().slice(0, 10);
 const renderCentralTreasuryIntegrationPanel = (panel, rows, serverOnline) => {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     const totalAmount = rows.reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0);
     const pendingCount = rows.filter(r => r._pendingSync).length;
     const syncedCount = rows.length - pendingCount;
+    const liveDerivedCount = rows.filter(r => r._liveMeedcoDerived || r._pendingSync === false).length;
     const todayStr = new Date().toISOString().slice(0, 10);
     const todayAmount = rows
         .filter(r => String(r.dateLastPaid || '').slice(0, 10) === todayStr)
@@ -52234,14 +52237,21 @@ const renderCentralTreasuryIntegrationPanel = (panel, rows, serverOnline) => {
             <div style="background:linear-gradient(135deg,#f0f9ff 0%,#ecfdf5 100%); border:1px solid #bae6fd; border-radius:12px; padding:14px 16px; margin-bottom:14px;">
                 <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
                     <div>
-                        <div style="font-weight:800; color:#0f172a; font-size:0.98rem;">🔗 مركز ربط توريدات الخزينة المركزية مع حافظات التوريد والخزينة العامة</div>
+                        <div style="font-weight:800; color:#0f172a; font-size:0.98rem;">🔗 توريدات الخزنة المركزية الفعلية (المنظومة المركزية ⇄ الحافظات والخزينة)</div>
                         <div style="font-size:0.82rem; color:#475569; margin-top:2px;">
                             ${serverOnline
-        ? 'متصل بمحرك الربط المحلي + المزامنة السحابية — أي توريد أو حافظة يتم ربطه تلقائياً وتجاوز قيود الصلاحيات حتى اكتمال صلاحية الأدمن.'
-        : 'يعمل الآن عبر السجل السحابي (CloudSync) — جميع التوريدات والحافظات والتصفيات متزامنة لحظياً بين كل المتصفحات.'}
+        ? 'يقرأ البيانات الفعلية الحية للتحصيلات والتوريدات من خادم المنظومة المركزية وتُدمج تلقائياً مع الحافظات والخزينة العامة.'
+        : 'يعمل الآن عبر السجل السحابي — شغّل الخادم المحلي (5002) لسحب أحدث التوريدات الفعلية من المنظومة المركزية.'}
                         </div>
                     </div>
-                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <label style="font-size:0.8rem; font-weight:700; color:#334155;">من:
+                            <input type="date" id="mah-supply-from" value="${mahSupplyFromDate}" style="padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.84rem; margin-right:4px;">
+                        </label>
+                        <label style="font-size:0.8rem; font-weight:700; color:#334155;">إلى:
+                            <input type="date" id="mah-supply-to" value="${mahSupplyToDate}" style="padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.84rem; margin-right:4px;">
+                        </label>
+                        <button type="button" id="mah-supply-fetch-dates-btn" class="btn btn-sm" style="background:#059669; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:700; cursor:pointer;">🔍 جلب البيانات الفعلية</button>
                         <button type="button" id="mah-supply-sync-all-btn" class="btn btn-sm" style="background:#0284c7; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:700; cursor:pointer;">🔄 مزامنة وربط الحافظات والخزينة</button>
                         <button type="button" id="mah-goto-portfolios-btn" class="btn btn-sm" style="background:#0f766e; color:#fff; border:none; padding:7px 12px; border-radius:8px; font-weight:700; cursor:pointer;">🧾 حافظات التوريد</button>
                         <button type="button" id="mah-goto-treasury-btn" class="btn btn-sm" style="background:#1e40af; color:#fff; border:none; padding:7px 12px; border-radius:8px; font-weight:700; cursor:pointer;">💰 الخزينة العامة</button>
@@ -52249,25 +52259,36 @@ const renderCentralTreasuryIntegrationPanel = (panel, rows, serverOnline) => {
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:10px;">
                     <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;">
-                        <div style="font-size:0.78rem; color:#64748b;">إجمالي التوريدات المربوطة</div>
-                        <div style="font-size:1.15rem; font-weight:800; color:#0f172a;">${totalAmount.toLocaleString()} ج.م</div>
+                        <div style="font-size:0.78rem; color:#64748b;">إجمالي التوريدات / التحصيلات الفعلية</div>
+                        <div style="font-size:1.15rem; font-weight:800; color:#0f172a;">${totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</div>
                     </div>
                     <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;">
-                        <div style="font-size:0.78rem; color:#64748b;">توريدات اليوم (${todayStr})</div>
-                        <div style="font-size:1.15rem; font-weight:800; color:#047857;">${todayAmount.toLocaleString()} ج.م</div>
+                        <div style="font-size:0.78rem; color:#64748b;">فعلي اليوم (${todayStr})</div>
+                        <div style="font-size:1.15rem; font-weight:800; color:#047857;">${todayAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</div>
                     </div>
                     <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;">
-                        <div style="font-size:0.78rem; color:#64748b;">عدد السجلات المربوطة</div>
-                        <div style="font-size:1.15rem; font-weight:800; color:#1d4ed8;">${rows.length} سجل</div>
+                        <div style="font-size:0.78rem; color:#64748b;">عدد السجلات الفعلية</div>
+                        <div style="font-size:1.15rem; font-weight:800; color:#1d4ed8;">${rows.length} سجل (${liveDerivedCount} حي من المنظومة)</div>
                     </div>
                     <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;">
                         <div style="font-size:0.78rem; color:#64748b;">المزامنة مع الخادم المركزي</div>
-                        <div style="font-size:0.92rem; font-weight:800; color:${pendingCount ? '#b45309' : '#15803d'};">✓ ${syncedCount} متزامن | ⏳ ${pendingCount} محلي</div>
+                        <div style="font-size:0.92rem; font-weight:800; color:${pendingCount ? '#b45309' : '#15803d'};">✓ ${syncedCount} فعلي/متزامن | ⏳ ${pendingCount} محلي</div>
                     </div>
                 </div>
             </div>
         `;
-    (_a = document.getElementById('mah-supply-sync-all-btn')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', async () => {
+    (_a = document.getElementById('mah-supply-fetch-dates-btn')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', async () => {
+        const fEl = document.getElementById('mah-supply-from');
+        const tEl = document.getElementById('mah-supply-to');
+        if (fEl === null || fEl === void 0 ? void 0 : fEl.value)
+            mahSupplyFromDate = fEl.value;
+        if (tEl === null || tEl === void 0 ? void 0 : tEl.value)
+            mahSupplyToDate = tEl.value;
+        mahModuleDataCache.delete('supply-storage');
+        showToast(`جاري جلب التوريدات والتحصيلات الفعلية (${mahSupplyFromDate} ← ${mahSupplyToDate})...`, 'info');
+        await renderMeedcoAdminHubSection('supply-storage', true);
+    });
+    (_b = document.getElementById('mah-supply-sync-all-btn')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', async () => {
         const portfolios = state.supplyPortfolios || [];
         for (const p of portfolios) {
             await upsertCentralTreasurySupplyInState({
@@ -52293,11 +52314,11 @@ const renderCentralTreasuryIntegrationPanel = (panel, rows, serverOnline) => {
         showToast((r === null || r === void 0 ? void 0 : r.message) || `تم ربط ومزامنة ${portfolios.length} حافظة توريد مع الخزينة المركزية والسحابة`, (r === null || r === void 0 ? void 0 : r.success) ? 'success' : 'info');
         await renderMeedcoAdminHubSection('supply-storage', true);
     });
-    (_b = document.getElementById('mah-goto-portfolios-btn')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => {
+    (_c = document.getElementById('mah-goto-portfolios-btn')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
         var _a;
         (_a = document.querySelector('.sidebar-nav .nav-link[data-target="supply-portfolio-new"]')) === null || _a === void 0 ? void 0 : _a.click();
     });
-    (_c = document.getElementById('mah-goto-treasury-btn')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
+    (_d = document.getElementById('mah-goto-treasury-btn')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', () => {
         var _a;
         (_a = document.querySelector('.sidebar-nav .nav-link[data-target="treasury-section"]')) === null || _a === void 0 ? void 0 : _a.click();
     });
@@ -52776,6 +52797,7 @@ const renderMahTable = () => {
     });
 };
 const openMahModal = async (item = null) => {
+    var _a;
     const modal = document.getElementById('mah-modal');
     const form = document.getElementById('mah-modal-form');
     const titleEl = document.getElementById('mah-modal-title');
@@ -52833,6 +52855,46 @@ const openMahModal = async (item = null) => {
                 <input type="${f.type || 'text'}" name="${f.key}" value="${dateVal.replace(/"/g, '&quot;')}" class="form-control" ${f.required ? 'required' : ''}>
             </div>`;
     }).join('');
+    if (currentMahModule === 'supply-storage') {
+        const amtGrp = (_a = form.querySelector('input[name="totalAmount"]')) === null || _a === void 0 ? void 0 : _a.closest('.form-group');
+        if (amtGrp) {
+            const reqBtn = document.createElement('button');
+            reqBtn.type = 'button';
+            reqBtn.id = 'mah-supply-req-btn';
+            reqBtn.className = 'btn btn-sm';
+            reqBtn.style.cssText = 'margin-top:6px; background:#0284c7; color:#fff; border:none; padding:5px 10px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.8rem;';
+            reqBtn.textContent = '💰 جلب المبلغ المطلوب من المنظومة';
+            amtGrp.appendChild(reqBtn);
+            reqBtn.addEventListener('click', async () => {
+                var _a, _b, _c, _d, _e;
+                const uName = ((_b = (_a = form.querySelector('[name="userName"]')) === null || _a === void 0 ? void 0 : _a.value) === null || _b === void 0 ? void 0 : _b.trim()) || '';
+                const dt = ((_c = form.querySelector('[name="dateLastPaid"]')) === null || _c === void 0 ? void 0 : _c.value) || new Date().toISOString().slice(0, 10);
+                const pubId = ((_d = form.querySelector('[name="publicAdminId"]')) === null || _d === void 0 ? void 0 : _d.value) || '';
+                if (!uName) {
+                    showToast('اختر اسم المحصل / المستخدم أولاً', 'warning');
+                    return;
+                }
+                reqBtn.disabled = true;
+                reqBtn.textContent = '⏳ جاري الجلب من الخزنة المركزية...';
+                const r = await fetch('http://127.0.0.1:5002/api/meedco-admin/supply-storage/required-amount', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userName: uName, dateLastPaid: dt, publicAdminId: pubId || undefined })
+                }).then(res => res.json()).catch(() => null);
+                reqBtn.disabled = false;
+                reqBtn.textContent = '💰 جلب المبلغ المطلوب من المنظومة';
+                if (r && r.success) {
+                    const amtInp = form.querySelector('input[name="totalAmount"]');
+                    if (amtInp)
+                        amtInp.value = String((_e = r.amount) !== null && _e !== void 0 ? _e : 0);
+                    showToast(r.message || 'تم جلب المبلغ الفعلي من المنظومة', 'success');
+                }
+                else {
+                    showToast((r === null || r === void 0 ? void 0 : r.message) || 'تعذر جلب المبلغ المطلوب من الخزنة المركزية', 'warning');
+                }
+            });
+        }
+    }
     modal.style.display = 'flex';
 };
 const renderBulkImportPanel = async (panel) => {
@@ -53101,8 +53163,14 @@ const renderMahModuleView = async (modKey, rawRes, serverOnline, opts = {}) => {
         if (addBtn)
             addBtn.style.display = hasButtonPermission('mah_add_btn') ? '' : 'none';
         if (badgeEl) {
+            const hasLiveRows = combined.some((r) => r && (r._liveMeedcoDerived || r._pendingSync === false));
             if (res.mode === 'live') {
-                badgeEl.textContent = '🟢 متصل بالمنظومة المركزية + الخزينة والحافظات' + bgSuffix;
+                badgeEl.textContent = '🟢 متصل حياً بالمنظومة المركزية (توريدات فعلية ✓)' + bgSuffix;
+                badgeEl.style.background = '#dcfce7';
+                badgeEl.style.color = '#166534';
+            }
+            else if (serverOnline && hasLiveRows) {
+                badgeEl.textContent = '🟢 متصل حياً ببيانات المنظومة الفعلية + الخزينة والحافظات' + bgSuffix;
                 badgeEl.style.background = '#dcfce7';
                 badgeEl.style.color = '#166534';
             }
@@ -53112,9 +53180,9 @@ const renderMahModuleView = async (modKey, rawRes, serverOnline, opts = {}) => {
                 badgeEl.style.color = '#166534';
             }
             else {
-                badgeEl.textContent = '🟢 السجل السحابي المتصل (الخزينة + الحافظات)' + bgSuffix;
-                badgeEl.style.background = '#dcfce7';
-                badgeEl.style.color = '#166534';
+                badgeEl.textContent = '🟡 وضع السجل السحابي (شغّل الخادم المحلي لقراءة بيانات المنظومة الفعلية)' + bgSuffix;
+                badgeEl.style.background = '#fef3c7';
+                badgeEl.style.color = '#92400e';
             }
         }
         if (customPanel)
@@ -53328,8 +53396,12 @@ async function renderMeedcoAdminHubSection(moduleKey, forceRefresh = false) {
     }
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     mahActiveAbort = ctrl;
-    const url = `http://127.0.0.1:5002/api/meedco-admin/module/${encodeURIComponent(currentMahModule)}${forceRefresh ? '?refresh=1' : ''}`;
-    const res = await mahFetchJson(url, {}, forceRefresh ? 8000 : 5000, ctrl === null || ctrl === void 0 ? void 0 : ctrl.signal);
+    const supplyQs = currentMahModule === 'supply-storage'
+        ? `${forceRefresh ? '&' : '?'}from=${encodeURIComponent(mahSupplyFromDate)}&to=${encodeURIComponent(mahSupplyToDate)}`
+        : '';
+    const url = `http://127.0.0.1:5002/api/meedco-admin/module/${encodeURIComponent(currentMahModule)}${forceRefresh ? '?refresh=1' : ''}${supplyQs}`;
+    const fetchTimeoutMs = currentMahModule === 'supply-storage' ? 45000 : (forceRefresh ? 8000 : 5000);
+    const res = await mahFetchJson(url, {}, fetchTimeoutMs, ctrl === null || ctrl === void 0 ? void 0 : ctrl.signal);
     if (mahActiveAbort === ctrl)
         mahActiveAbort = null;
     if (mySeq !== mahFetchSeq)

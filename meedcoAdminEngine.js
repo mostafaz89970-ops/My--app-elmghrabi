@@ -1078,7 +1078,7 @@ async function runPool(items, concurrency, worker) {
 /**
  * Permitted live hydrators when MEEDCO returns 401/403 on strict Admin-only GetAll/GetPaged
  */
-async function hydrateFromPermittedMeedco(key) {
+async function hydrateFromPermittedMeedco(key, opts = {}) {
     try {
         switch (key) {
             case 'sectors': {
@@ -1281,7 +1281,7 @@ async function hydrateFromPermittedMeedco(key) {
                 return [];
             }
             case 'supply-storage': {
-                return hydrateSupplyStorageFromLocalAndPortfolios();
+                return await hydrateLiveSupplyStorageFromMeedco(opts);
             }
             default:
                 return null;
@@ -1662,12 +1662,243 @@ function buildSupplyRowFromPortfolio(p, idx = 0) {
     };
 }
 
+function parsePaymentTimeToYmd(rawTime) {
+    const clean = String(rawTime || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim();
+    if (!clean) return '';
+    const iso = clean.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+    const dmy = clean.match(/(\d{1,2})\s*[\/\-]\s*(\d{1,2})\s*[\/\-]\s*(\d{4})/);
+    if (dmy) {
+        return `${dmy[3]}-${String(dmy[2]).padStart(2, '0')}-${String(dmy[1]).padStart(2, '0')}`;
+    }
+    return '';
+}
+
+function normalizeBranchLabel(str) {
+    return String(str || '')
+        .replace(/^\d+\s*-->\s*/, '')
+        .replace(/^هندسة\s*/, '')
+        .replace(/^مركز شحن\s*/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
 function hydrateSupplyStorageFromLocalAndPortfolios() {
     const store = readStore();
     const localRows = Array.isArray(store.modules?.['supply-storage']) ? store.modules['supply-storage'] : [];
     const portfolios = readPortfoliosStoreSafe();
     const portfolioRows = portfolios.map((p, i) => buildSupplyRowFromPortfolio(p, i)).filter(Boolean);
     return mergeSupplyStorageRows([], localRows, portfolioRows);
+}
+
+async function hydrateLiveSupplyStorageFromMeedco(opts = {}) {
+    const store = readStore();
+    const localRows = Array.isArray(store.modules?.['supply-storage']) ? store.modules['supply-storage'] : [];
+    const portfolios = readPortfoliosStoreSafe();
+    const portfolioRows = portfolios.map((p, i) => buildSupplyRowFromPortfolio(p, i)).filter(Boolean);
+
+    let liveDerivedRows = [];
+    try {
+        const cfg = typeof uc.getMeedcoConfig === 'function' ? (uc.getMeedcoConfig() || {}) : {};
+        const today = new Date().toISOString().slice(0, 10);
+        const defaultFrom = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+        const fromDate = String(opts.from || defaultFrom).slice(0, 10);
+        const toDate = String(opts.to || today).slice(0, 10);
+        const pubId = cfg.publicAdministrationId || cfg.publicAdminId || null;
+        const pubMeta = resolvePublicAdminMeta(pubId, cfg.subAdminName || cfg.rechargeCenterName);
+        const targetBranch = normalizeBranchLabel(cfg.subAdminName || cfg.rechargeCenterName || '');
+
+        const dayBucketMap = new Map();
+        const ingestUsersList = (usersList, fallbackYmd) => {
+            for (const u of (Array.isArray(usersList) ? usersList : [])) {
+                const collectorName = String(u?.userName || '').replace(/\s+/g, ' ').trim();
+                if (!collectorName) continue;
+                const items = Array.isArray(u?.items) ? u.items : [];
+                if (items.length > 0) {
+                    for (const it of items) {
+                        const itSub = normalizeBranchLabel(it?.subAdmin || '');
+                        if (targetBranch && itSub && itSub !== targetBranch && !itSub.includes(targetBranch) && !targetBranch.includes(itSub)) {
+                            continue;
+                        }
+                        const ymd = parsePaymentTimeToYmd(it?.paymentTime) || fallbackYmd;
+                        if (ymd < fromDate || ymd > toDate) continue;
+                        const key = `${ymd}::${collectorName}`;
+                        let bucket = dayBucketMap.get(key);
+                        if (!bucket) {
+                            bucket = {
+                                ymd,
+                                collectorName,
+                                branchName: it?.subAdmin || cfg.rechargeCenterName || targetBranch || '-',
+                                totalAmount: 0,
+                                cashAmount: 0,
+                                count: 0
+                            };
+                            dayBucketMap.set(key, bucket);
+                        }
+                        const amt = Number(it?.amount || 0);
+                        bucket.totalAmount += amt;
+                        if (/نقد/i.test(String(it?.paymentType || 'نقدى'))) {
+                            bucket.cashAmount += amt;
+                        }
+                        bucket.count += 1;
+                    }
+                } else if (Number(u?.totalAmount || 0) > 0 && fallbackYmd >= fromDate && fallbackYmd <= toDate) {
+                    const key = `${fallbackYmd}::${collectorName}`;
+                    if (!dayBucketMap.has(key)) {
+                        dayBucketMap.set(key, {
+                            ymd: fallbackYmd,
+                            collectorName,
+                            branchName: cfg.rechargeCenterName || targetBranch || '-',
+                            totalAmount: Number(u.totalAmount || 0),
+                            cashAmount: Number(u.totalAmount || 0),
+                            count: Number(u.rechargesCount || 0)
+                        });
+                    }
+                }
+            }
+        };
+
+        const rss = require('./reportSyncService');
+        const hasExplicitRange = Boolean(opts.from || opts.to);
+        if (rss && typeof rss.fetchMeedcoDailySales === 'function') {
+            if (hasExplicitRange) {
+                const sales = await raceTimeout(
+                    rss.fetchMeedcoDailySales(fromDate, toDate, {
+                        publicAdminId: pubId,
+                        force: Boolean(opts.force)
+                    }),
+                    45000,
+                    null
+                );
+                ingestUsersList(sales?.users, toDate);
+            } else {
+                // Default fast path: fetch today live (or short-TTL cache) + fold recent cached days in range
+                const todaySales = await raceTimeout(
+                    rss.fetchMeedcoDailySales(today, today, {
+                        publicAdminId: pubId,
+                        force: Boolean(opts.force)
+                    }),
+                    35000,
+                    null
+                );
+                ingestUsersList(todaySales?.users, today);
+
+                const cacheDir = path.join(__dirname, 'reports_cache');
+                for (let offset = 1; offset <= 2; offset++) {
+                    const ymd = new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+                    const cFile = path.join(cacheDir, `meedco_${ymd}.json`);
+                    let dayUsers = null;
+                    try {
+                        if (fs.existsSync(cFile)) {
+                            const parsed = JSON.parse(fs.readFileSync(cFile, 'utf8'));
+                            dayUsers = parsed?.data?.users || parsed?.users || null;
+                        }
+                    } catch (_) {}
+                    if (!dayUsers) {
+                        const prevSales = await raceTimeout(
+                            rss.fetchMeedcoDailySales(ymd, ymd, { publicAdminId: pubId, force: false }),
+                            25000,
+                            null
+                        );
+                        dayUsers = prevSales?.users || null;
+                    }
+                    if (Array.isArray(dayUsers)) ingestUsersList(dayUsers, ymd);
+                }
+            }
+        }
+
+        liveDerivedRows = Array.from(dayBucketMap.values())
+            .filter(b => b.count > 0 || b.totalAmount > 0)
+            .map((b, i) => {
+                const slug = Buffer.from(b.collectorName, 'utf8').toString('hex').slice(0, 10);
+                return {
+                    id: `MEEDCO-SS-${b.ymd}-${slug}-${i}`,
+                    portfolioNumber: `MEEDCO-${b.ymd.replace(/-/g, '')}-${b.count}`,
+                    publicAdminId: pubId || '',
+                    publicAdministrationName: pubMeta.name || cfg.publicAdminName || '-',
+                    rechargeCenterName: cfg.rechargeCenterName || b.branchName || '-',
+                    userName: b.collectorName,
+                    totalAmount: Math.round(b.totalAmount * 100) / 100,
+                    dateLastPaid: b.ymd,
+                    sourceLabel: 'توريد وتحصيل فعلي ⇄ المنظومة ✓',
+                    notes: `فعلي من المنظومة (${b.count} شحنة | نقدي: ${(Math.round(b.cashAmount * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} ج.م)`,
+                    _liveMeedcoDerived: true,
+                    _pendingSync: false
+                };
+            });
+    } catch (e) {
+        console.warn('[SupplyStorage] Live hydration warning:', e.message);
+    }
+
+    const deletedIds = new Set((store.meta?.['supply-storage']?.deletedIds || []).map(String));
+    const merged = mergeSupplyStorageRows(liveDerivedRows, localRows.filter(r => r && !r._liveMeedcoDerived), portfolioRows)
+        .filter(r => !deletedIds.has(String(r.id)));
+    return merged;
+}
+
+async function querySupplyRequiredAmountLive(payload = {}) {
+    try {
+        await raceTimeout(uc.ensureValidSession(), 3000, null);
+        const cfg = typeof uc.getMeedcoConfig === 'function' ? (uc.getMeedcoConfig() || {}) : {};
+        const dateLastPaid = String(payload.dateLastPaid || new Date().toISOString().slice(0, 10)).slice(0, 10);
+        const publicAdministrationId = payload.publicAdministrationId || payload.publicAdminId || cfg.publicAdministrationId || cfg.publicAdminId || null;
+        const rechargeCenterId = payload.rechargeCenterId || cfg.rechargeCenterId || null;
+        let userId = String(payload.userId || '').trim();
+        const userNameTarget = String(payload.userName || '').replace(/\s+/g, ' ').trim();
+
+        if (!userId && userNameTarget) {
+            try {
+                const uCachePath = path.join(__dirname, 'meedco_users_cache.json');
+                if (fs.existsSync(uCachePath)) {
+                    const cached = JSON.parse(fs.readFileSync(uCachePath, 'utf8'));
+                    if (Array.isArray(cached)) {
+                        const hit = cached.find(u => String(u?.name || u?.fullName || u?.userName || '').replace(/\s+/g, ' ').trim() === userNameTarget);
+                        if (hit?.id) userId = String(hit.id);
+                    }
+                }
+            } catch (_) {}
+            if (!userId) {
+                const uRes = await uc.apiMeedcoRequest('/Users/GetDropDownChargesUserOnly', 'POST', {
+                    pageSize: 500, pageNumber: 1, searchCriteria: userNameTarget, filter: { searchCriteria: userNameTarget }
+                }, false, 6000).catch(() => null);
+                const arr = Array.isArray(uRes?.data) ? uRes.data : [];
+                const hit = arr.find(u => String(u?.name || '').replace(/\s+/g, ' ').trim() === userNameTarget)
+                    || arr.find(u => String(u?.name || '').includes(userNameTarget))
+                    || arr[0];
+                if (hit?.id) userId = String(hit.id);
+            }
+        }
+
+        if (!userId) {
+            return { success: false, amount: 0, message: 'لم يتم العثور على معرف المستخدم في المنظومة الأساسية.' };
+        }
+
+        const res = await uc.apiMeedcoRequest('/SupplyStorage/GetLastPaiedAmount', 'POST', {
+            dateLastPaid,
+            userId,
+            rechargeCenterId,
+            publicAdministrationId
+        }, false, 15000).catch(e => ({ status: 500, message: e.message }));
+
+        if (isOkStatus(res)) {
+            const amount = Number(res.data ?? 0) || 0;
+            return {
+                success: true,
+                amount: Math.round(amount * 100) / 100,
+                userId,
+                userName: userNameTarget,
+                dateLastPaid,
+                message: `المبلغ المطلوب توريده من المنظومة: ${amount.toLocaleString('en-US', { minimumFractionDigits: 2 })} ج.م`
+            };
+        }
+        return {
+            success: false,
+            amount: 0,
+            message: res?.message || 'تعذر جلب المبلغ المطلوب من الخزنة المركزية.'
+        };
+    } catch (e) {
+        return { success: false, amount: 0, message: e.message };
+    }
 }
 
 function mergeSupplyStorageRows(liveRows = [], localRows = [], portfolioRows = []) {
@@ -1905,6 +2136,7 @@ async function getModuleData(moduleKey, opts = {}) {
     if (!def) return { success: false, message: 'القسم غير معرف: ' + moduleKey };
 
     const force = Boolean(opts && opts.force);
+    const hasCustomRange = Boolean(moduleKey === 'supply-storage' && (opts.from || opts.to));
     const store = readStore();
     const localRows = Array.isArray(store.modules[moduleKey]) ? store.modules[moduleKey] : [];
     const meta = store.meta?.[moduleKey] || {};
@@ -1914,8 +2146,9 @@ async function getModuleData(moduleKey, opts = {}) {
         meta.lastLiveAt ? Date.parse(meta.lastLiveAt) || 0 : 0,
         meta.lastHydratedAt ? Date.parse(meta.lastHydratedAt) || 0 : 0
     );
-    const cacheHasRows = localRows.length > 0 || (def.singleton && meta.mode === 'live');
-    if (!force && cacheHasRows && freshStamp > 0 && (Date.now() - freshStamp < MODULE_CACHE_TTL_MS)) {
+    const hasActualSupplyRows = moduleKey !== 'supply-storage' || localRows.some(r => r && (r._liveMeedcoDerived || Number(r.totalAmount) > 0));
+    const cacheHasRows = (localRows.length > 0 && hasActualSupplyRows) || (def.singleton && meta.mode === 'live');
+    if (!force && !hasCustomRange && cacheHasRows && freshStamp > 0 && (Date.now() - freshStamp < MODULE_CACHE_TTL_MS)) {
         let cachedRows = localRows;
         if (moduleKey === 'supply-storage') {
             const portfolios = readPortfoliosStoreSafe().map((p, i) => buildSupplyRowFromPortfolio(p, i)).filter(Boolean);
@@ -2005,7 +2238,7 @@ async function getModuleData(moduleKey, opts = {}) {
     }
 
     // 2. Try permitted MEEDCO live lookup hydration (e.g. when branch account hits 401 on strict Admin GetAll)
-    const hydrated = await hydrateFromPermittedMeedco(moduleKey);
+    const hydrated = await hydrateFromPermittedMeedco(moduleKey, opts);
     if (Array.isArray(hydrated) && (hydrated.length > 0 || moduleKey === 'supply-storage' || moduleKey === 'meter-logs' || moduleKey === 'meter-prices')) {
         const pendingOnly = localRows.filter(r => r && r._pendingSync);
         const deletedIds = new Set((store.meta?.[moduleKey]?.deletedIds || []).map(String));
@@ -2612,6 +2845,7 @@ module.exports = {
     syncPendingToMeedco,
     syncPortfolioIntoSupplyStorage,
     syncAllCentralTreasurySupplies,
+    querySupplyRequiredAmountLive,
     queryLiveMeterInitialCharge,
     queryLiveMeterLogs,
     getAllLookups,

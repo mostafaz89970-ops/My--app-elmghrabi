@@ -3520,6 +3520,14 @@ function startInternalServer(port = 5002) {
                 res.end(JSON.stringify(result));
                 return;
             }
+            if (pathname === '/api/meedco-admin/supply-storage/required-amount' && req.method === 'POST') {
+                const body = await getBody();
+                const adminEngine = require('./meedcoAdminEngine');
+                const result = await adminEngine.querySupplyRequiredAmountLive(body || {});
+                res.writeHead(200);
+                res.end(JSON.stringify(result));
+                return;
+            }
             if (pathname === '/api/meedco-admin/meter-prices/live-query' && req.method === 'POST') {
                 const body = await getBody();
                 const adminEngine = require('./meedcoAdminEngine');
@@ -3560,7 +3568,9 @@ function startInternalServer(port = 5002) {
                 }
                 if (req.method === 'GET') {
                     const force = url.searchParams.get('refresh') === '1';
-                    const result = await adminEngine.getModuleData(modKey, { force });
+                    const from = url.searchParams.get('from') || '';
+                    const to = url.searchParams.get('to') || '';
+                    const result = await adminEngine.getModuleData(modKey, { force, from, to });
                     res.writeHead(200);
                     res.end(JSON.stringify(result));
                     return;
