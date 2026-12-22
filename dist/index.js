@@ -8584,13 +8584,15 @@ const applyAndRenderJudicialControlList = () => {
             key: 'actions',
             header: 'إجراءات',
             render: (item) => {
-                const rDate = new Date(item.reportDate);
+                const isoRepDate = parseDateToISO(item.reportDate || '') || item.reportDate || '';
+                const rDate = new Date(isoRepDate);
                 const tDate = new Date();
                 const dTime = Math.abs(tDate.getTime() - rDate.getTime());
-                const dDays = Math.ceil(dTime / (1000 * 60 * 60 * 24));
+                const dDays = !isNaN(rDate.getTime()) ? Math.ceil(dTime / (1000 * 60 * 60 * 24)) : 0;
                 const needsPracticeRenew = item.reportType === 'ممارسة' && dDays > 60 && item.status !== 'تم تركيب عداد';
+                const safeIdArg = typeof item.id === 'number' ? String(item.id) : `'${String(item.id).replace(/'/g, "\\'")}'`;
                 const quickBtnHtml = needsPracticeRenew
-                    ? `<button type="button" class="btn btn-sm" style="background:#eab308; color:#fff; border:none; padding:4px 9px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.78rem;" onclick="window.renewPractice(${item.id})" title="تجديد الممارسة">🔄 تجديد</button>`
+                    ? `<button type="button" class="btn btn-sm" style="background:#eab308; color:#fff; border:none; padding:4px 9px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.78rem;" onclick="window.renewPractice(${safeIdArg})" title="تجديد الممارسة">🔄 تجديد</button>`
                     : (hasButtonPermission('view_button')
                         ? `<button type="button" class="btn btn-sm btn-view-details" data-id="${item.id}" data-type="judicial-control" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:4px 9px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.78rem;" title="عرض التفاصيل">👁️ عرض</button>`
                         : '');
@@ -8682,11 +8684,13 @@ const applyAndRenderJudicialControlList = () => {
             const item = (state.judicialControl || []).find((z) => Number(z.id) === recId);
             if (!item)
                 return;
-            const rDate = new Date(item.reportDate);
+            const isoRepDate = parseDateToISO(item.reportDate || '') || item.reportDate || '';
+            const rDate = new Date(isoRepDate);
             const tDate = new Date();
             const dTime = Math.abs(tDate.getTime() - rDate.getTime());
-            const dDays = Math.ceil(dTime / (1000 * 60 * 60 * 24));
-            const needsPracticeRenew = item.reportType === 'ممارسة' && dDays > 60 && item.status !== 'تم تركيب عداد';
+            const dDays = !isNaN(rDate.getTime()) ? Math.ceil(dTime / (1000 * 60 * 60 * 24)) : 0;
+            const isPracticeActive = item.reportType === 'ممارسة' && item.status !== 'تم تركيب عداد';
+            const needsPracticeRenew = isPracticeActive && dDays > 60;
             const canView = hasButtonPermission('view_button');
             const canEdit = hasButtonPermission('edit_button');
             const canDel = hasButtonPermission('delete_button');
@@ -8703,8 +8707,8 @@ const applyAndRenderJudicialControlList = () => {
             if (canEdit) {
                 rowsHtml.push(`<button type="button" data-act="edit" style="${mkItemStyle('#1d4ed8')}"><span>✏️</span><span>تعديل البيانات</span></button>`);
             }
-            if (needsPracticeRenew) {
-                rowsHtml.push(`<button type="button" data-act="renew" style="${mkItemStyle('#b45309')}"><span>🔄</span><span>تجديد الممارسة</span></button>`);
+            if (isPracticeActive) {
+                rowsHtml.push(`<button type="button" data-act="renew" style="${mkItemStyle('#b45309')}"><span>🔄</span><span>تجديد الممارسة${needsPracticeRenew ? ' (مستحق)' : ''}</span></button>`);
                 rowsHtml.push(`<button type="button" data-act="installed" style="${mkItemStyle('#059669')}"><span>📊</span><span>تم تركيب عداد</span></button>`);
             }
             if (hasPayments) {
@@ -16830,87 +16834,176 @@ const renderJudicialCollectionSection = () => {
             }
         }
     };
-    // Expose function to window for renewing practice
+    // Expose function to window for renewing practice (Electron-safe custom HTML modal)
     window.renewPractice = async (id) => {
-        const item = state.judicialControl.find(i => i.id === id);
-        if (!item)
-            return;
-        const totalPaid = (item.payments || []).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-        const currentTotal = Number(item.reconciliationAmount || 0);
-        const remaining = currentTotal - totalPaid;
-        const msg = `تجديد الممارسة للمخالف: ${item.subscriberName}\n` +
-            `تاريخ المحضر: ${item.reportDate}\n` +
-            `المبلغ المطلوب حالياً: ${currentTotal.toLocaleString()} ج.م\n` +
-            `المدفوع: ${totalPaid.toLocaleString()} ج.م\n` +
-            `المتبقي: ${remaining.toLocaleString()} ج.م\n\n` +
-            `أدخل مبلغ التجديد للفترة الجديدة (سيتم إضافته للمبلغ المطلوب):`;
-        const amountStr = prompt(msg, '0');
-        if (amountStr === null)
-            return; // Cancelled
-        const newAmount = Number(amountStr);
-        if (isNaN(newAmount) || newAmount < 0) {
-            showToast('المبلغ غير صحيح', 'error');
+        var _a, _b, _c, _d;
+        const item = (state.judicialControl || []).find(i => Number(i.id) === Number(id) || String(i.id) === String(id));
+        if (!item) {
+            showToast('تعذر العثور على بيانات المحضر.', 'error');
             return;
         }
-        const oldDate = item.reportDate;
-        const today = new Date().toISOString().split('T')[0];
-        // Store history
-        if (!item.renewalHistory)
-            item.renewalHistory = [];
-        item.renewalHistory.push({
-            renewalDate: today,
-            previousDate: oldDate,
-            addedAmount: newAmount,
-            totalBefore: currentTotal,
-            totalAfter: currentTotal + newAmount,
-            user: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'غير معروف'
-        });
-        item.reportDate = today;
-        item.reconciliationAmount = currentTotal + newAmount;
-        logActivity('تجديد ممارسة', `تجديد ممارسة للمخالف ${item.subscriberName}. مبلغ التجديد: ${newAmount}`, `التاريخ القديم: ${oldDate}`);
-        await saveState();
-        renderJudicialControlSection();
-        showToast('تم تجديد الممارسة وإضافة المبلغ بنجاح.');
-    };
-    // Expose function to window for registering meter installation
-    window.registerMeterInstalled = async (id) => {
-        const item = state.judicialControl.find(i => i.id === id);
-        if (!item)
-            return;
         const totalPaid = (item.payments || []).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
         const currentTotal = Number(item.reconciliationAmount || 0);
         const remaining = currentTotal - totalPaid;
-        let waivedAmount = 0;
-        if (remaining > 0) {
-            if (confirm(`يوجد مبلغ مستحق (${remaining.toLocaleString()} ج.م) على هذه الممارسة.\nهل تريد إعفاء المشترك من سداد هذا المبلغ نظراً لتركيب العداد؟`)) {
-                waivedAmount = remaining;
+        const todayYmd = getLocalYmd();
+        (_a = document.getElementById('practice-renewal-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+        const modal = document.createElement('div');
+        modal.id = 'practice-renewal-modal';
+        modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:2147482600; display:flex; align-items:center; justify-content:center; padding:16px; direction:rtl; font-family:inherit;';
+        modal.innerHTML = `
+            <div style="background:#ffffff; border-radius:14px; max-width:460px; width:100%; box-shadow:0 24px 60px rgba(15,23,42,0.28); border:1px solid #cbd5e1; overflow:hidden;">
+                <div style="background:linear-gradient(135deg,#eab308 0%,#ca8a04 100%); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
+                    <h4 style="margin:0; font-size:1.05rem; font-weight:800;">🔄 تجديد الممارسة</h4>
+                    <button type="button" id="pr-renew-close-x" style="background:rgba(255,255,255,0.2); color:#fff; border:none; width:28px; height:28px; border-radius:8px; cursor:pointer; font-weight:800;">✕</button>
+                </div>
+                <form id="practice-renewal-form" style="padding:18px; display:flex; flex-direction:column; gap:12px;">
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; font-size:0.88rem; line-height:1.7;">
+                        <div><b>المخالف:</b> ${item.subscriberName || '-'}</div>
+                        <div><b>تاريخ المحضر الحالي:</b> ${item.reportDate || '-'}</div>
+                        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:4px;">
+                            <span><b>المطلوب:</b> ${currentTotal.toLocaleString()} ج.م</span>
+                            <span style="color:#15803d;"><b>المدفوع:</b> ${totalPaid.toLocaleString()} ج.م</span>
+                            <span style="color:${remaining > 0 ? '#dc2626' : '#15803d'};"><b>المتبقي:</b> ${remaining.toLocaleString()} ج.م</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="pr-renew-amount" style="display:block; font-weight:700; margin-bottom:5px; font-size:0.9rem;">مبلغ التجديد المضاف (ج.م)</label>
+                        <input type="number" id="pr-renew-amount" min="0" step="0.01" value="0" required class="form-control" style="width:100%; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:1rem; font-weight:700;">
+                    </div>
+                    <div>
+                        <label for="pr-renew-date" style="display:block; font-weight:700; margin-bottom:5px; font-size:0.9rem;">تاريخ التجديد الجديد</label>
+                        <input type="date" id="pr-renew-date" value="${todayYmd}" required class="form-control" style="width:100%; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:8px;">
+                    </div>
+                    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+                        <button type="button" id="pr-renew-cancel" class="btn secondary" style="padding:8px 16px;">إلغاء</button>
+                        <button type="submit" class="btn" style="background:#ca8a04; color:#fff; border:none; padding:8px 18px; font-weight:700; border-radius:8px;">💾 حفظ وتجديد</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        const closeModal = () => modal.remove();
+        (_b = modal.querySelector('#pr-renew-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
+        (_c = modal.querySelector('#pr-renew-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+        modal.addEventListener('click', (ev) => { if (ev.target === modal)
+            closeModal(); });
+        const amtInput = modal.querySelector('#pr-renew-amount');
+        amtInput === null || amtInput === void 0 ? void 0 : amtInput.focus();
+        amtInput === null || amtInput === void 0 ? void 0 : amtInput.select();
+        (_d = modal.querySelector('#practice-renewal-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
+            var _a, _b;
+            ev.preventDefault();
+            const newAmount = Number((_a = modal.querySelector('#pr-renew-amount')) === null || _a === void 0 ? void 0 : _a.value);
+            const newDate = String(((_b = modal.querySelector('#pr-renew-date')) === null || _b === void 0 ? void 0 : _b.value) || todayYmd).trim() || todayYmd;
+            if (isNaN(newAmount) || newAmount < 0) {
+                showToast('المبلغ غير صحيح', 'error');
+                return;
             }
-        }
-        const chassis = prompt('أدخل رقم شاسية العداد:');
-        if (chassis === null)
+            const oldDate = item.reportDate;
+            if (!item.renewalHistory)
+                item.renewalHistory = [];
+            item.renewalHistory.push({
+                renewalDate: newDate,
+                previousDate: oldDate,
+                addedAmount: newAmount,
+                totalBefore: currentTotal,
+                totalAfter: currentTotal + newAmount,
+                user: (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'غير معروف'
+            });
+            item.reportDate = newDate;
+            item.reconciliationAmount = currentTotal + newAmount;
+            closeModal();
+            logActivity('تجديد ممارسة', `تجديد ممارسة للمخالف ${item.subscriberName}. مبلغ التجديد: ${newAmount}`, `التاريخ القديم: ${oldDate}`);
+            await saveState();
+            renderJudicialControlSection();
+            renderJudicialCollectionSection();
+            showToast('تم تجديد الممارسة وإضافة المبلغ بنجاح.', 'success');
+        });
+    };
+    // Expose function to window for registering meter installation (Electron-safe custom HTML modal)
+    window.registerMeterInstalled = async (id) => {
+        var _a, _b, _c, _d;
+        const item = (state.judicialControl || []).find(i => Number(i.id) === Number(id) || String(i.id) === String(id));
+        if (!item) {
+            showToast('تعذر العثور على بيانات المحضر.', 'error');
             return;
-        if (!chassis.trim()) {
-            showToast('رقم الشاسية مطلوب.', 'error');
-            return;
         }
-        const code = prompt('أدخل كود الاشتراك:');
-        if (code === null)
-            return;
-        if (!code.trim()) {
-            showToast('كود الاشتراك مطلوب.', 'error');
-            return;
-        }
-        item.meterChassisNumber = chassis.trim();
-        item.subscriptionCode = code.trim();
-        item.status = 'تم تركيب عداد';
-        if (waivedAmount > 0) {
-            item.reconciliationAmount = totalPaid; // Adjust required amount to match paid amount (waive remainder)
-        }
-        const logSummary = waivedAmount > 0 ? `تم إعفاء مبلغ ${waivedAmount} ج.م` : undefined;
-        logActivity('تركيب عداد (ضبطية)', `تسجيل تركيب عداد للمخالف ${item.subscriberName}. شاسية: ${chassis}, كود: ${code}`, logSummary);
-        await saveState();
-        renderJudicialControlSection();
-        showToast('تم تسجيل تركيب العداد بنجاح.');
+        const totalPaid = (item.payments || []).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        const currentTotal = Number(item.reconciliationAmount || 0);
+        const remaining = currentTotal - totalPaid;
+        (_a = document.getElementById('practice-meter-installed-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+        const modal = document.createElement('div');
+        modal.id = 'practice-meter-installed-modal';
+        modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:2147482600; display:flex; align-items:center; justify-content:center; padding:16px; direction:rtl; font-family:inherit;';
+        modal.innerHTML = `
+            <div style="background:#ffffff; border-radius:14px; max-width:470px; width:100%; box-shadow:0 24px 60px rgba(15,23,42,0.28); border:1px solid #cbd5e1; overflow:hidden;">
+                <div style="background:linear-gradient(135deg,#10b981 0%,#059669 100%); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
+                    <h4 style="margin:0; font-size:1.05rem; font-weight:800;">📊 تسجيل تركيب عداد</h4>
+                    <button type="button" id="pmi-close-x" style="background:rgba(255,255,255,0.2); color:#fff; border:none; width:28px; height:28px; border-radius:8px; cursor:pointer; font-weight:800;">✕</button>
+                </div>
+                <form id="practice-meter-installed-form" style="padding:18px; display:flex; flex-direction:column; gap:12px;">
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; font-size:0.88rem; line-height:1.6;">
+                        <div><b>المخالف:</b> ${item.subscriberName || '-'}</div>
+                        <div><b>العنوان:</b> ${item.address || '-'}</div>
+                    </div>
+                    ${remaining > 0 ? `
+                        <label style="display:flex; align-items:flex-start; gap:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:10px 12px; cursor:pointer; font-size:0.86rem; color:#92400e;">
+                            <input type="checkbox" id="pmi-waive-remaining" style="margin-top:3px; width:17px; height:17px;">
+                            <span>يوجد مبلغ متبقي <b>${remaining.toLocaleString()} ج.م</b> على هذه الممارسة — <b>إعفاء المشترك من السداد نظراً لتركيب العداد</b></span>
+                        </label>
+                    ` : ''}
+                    <div>
+                        <label for="pmi-chassis" style="display:block; font-weight:700; margin-bottom:5px; font-size:0.9rem;">رقم شاسية العداد <span style="color:#dc2626;">*</span></label>
+                        <input type="text" id="pmi-chassis" value="${String(item.meterChassisNumber || '').replace(/"/g, '&quot;')}" required placeholder="أدخل رقم شاسية العداد..." class="form-control" style="width:100%; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:0.95rem;">
+                    </div>
+                    <div>
+                        <label for="pmi-sub-code" style="display:block; font-weight:700; margin-bottom:5px; font-size:0.9rem;">كود الاشتراك <span style="color:#dc2626;">*</span></label>
+                        <input type="text" id="pmi-sub-code" value="${String(item.subscriptionCode || '').replace(/"/g, '&quot;')}" required placeholder="أدخل كود الاشتراك..." class="form-control" style="width:100%; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:0.95rem;">
+                    </div>
+                    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+                        <button type="button" id="pmi-cancel" class="btn secondary" style="padding:8px 16px;">إلغاء</button>
+                        <button type="submit" class="btn" style="background:#059669; color:#fff; border:none; padding:8px 18px; font-weight:700; border-radius:8px;">✔️ تأكيد تركيب العداد</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        const closeModal = () => modal.remove();
+        (_b = modal.querySelector('#pmi-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
+        (_c = modal.querySelector('#pmi-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+        modal.addEventListener('click', (ev) => { if (ev.target === modal)
+            closeModal(); });
+        const chassisInput = modal.querySelector('#pmi-chassis');
+        chassisInput === null || chassisInput === void 0 ? void 0 : chassisInput.focus();
+        (_d = modal.querySelector('#practice-meter-installed-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
+            var _a, _b, _c;
+            ev.preventDefault();
+            const chassis = String(((_a = modal.querySelector('#pmi-chassis')) === null || _a === void 0 ? void 0 : _a.value) || '').trim();
+            const code = String(((_b = modal.querySelector('#pmi-sub-code')) === null || _b === void 0 ? void 0 : _b.value) || '').trim();
+            const waiveChecked = Boolean((_c = modal.querySelector('#pmi-waive-remaining')) === null || _c === void 0 ? void 0 : _c.checked);
+            if (!chassis) {
+                showToast('رقم الشاسية مطلوب.', 'error');
+                return;
+            }
+            if (!code) {
+                showToast('كود الاشتراك مطلوب.', 'error');
+                return;
+            }
+            const waivedAmount = (remaining > 0 && waiveChecked) ? remaining : 0;
+            item.meterChassisNumber = chassis;
+            item.subscriptionCode = code;
+            item.status = 'تم تركيب عداد';
+            if (waivedAmount > 0) {
+                item.reconciliationAmount = totalPaid;
+            }
+            closeModal();
+            const logSummary = waivedAmount > 0 ? `تم إعفاء مبلغ ${waivedAmount} ج.م` : undefined;
+            logActivity('تركيب عداد (ضبطية)', `تسجيل تركيب عداد للمخالف ${item.subscriberName}. شاسية: ${chassis}, كود: ${code}`, logSummary);
+            await saveState();
+            renderJudicialControlSection();
+            renderJudicialCollectionSection();
+            showToast('تم تسجيل تركيب العداد بنجاح.', 'success');
+        });
     };
     // Expose function to window for printing expired practices
     window.printExpiredPractices = () => {
