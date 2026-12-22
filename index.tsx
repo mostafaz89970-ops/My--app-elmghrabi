@@ -62552,9 +62552,21 @@ const openDebtPayoffModal = (debtId: string) => {
 
             const colspan = amountColIndex > 0 ? amountColIndex : 5;
 
-            const trailingColsCount = Math.max(0, modifiedColumns.length - colspan - 1);
+            const trailingCols = modifiedColumns.slice(colspan + 1);
 
-            const trailingCells = Array.from({ length: trailingColsCount }, () => `<td style="border: 1px solid #000;"></td>`).join('');
+            const trailingCells = trailingCols.map(col => {
+                if (col.key === 'settlementStatus' && summary.settledTotal !== undefined) {
+                    const settledTotal = Number(summary.settledTotal || 0);
+                    const pendingTotal = Number(summary.pendingTotal ?? Math.max(0, totalPaid - settledTotal));
+                    return `
+                        <td style="border: 1px solid #000; padding: 5px 8px; line-height: 1.45; font-size: 9.5pt; white-space: nowrap;">
+                            <div style="color: #15803d; font-weight: 700;">خصم المُصفّى: - ${settledTotal.toLocaleString()} ج.م</div>
+                            <div style="color: ${pendingTotal > 0 ? '#b45309' : '#15803d'}; font-weight: 800; border-top: 1px dashed #94a3b8; margin-top: 3px; padding-top: 3px;">المتبقي: ${pendingTotal.toLocaleString()} ج.م</div>
+                        </td>
+                    `;
+                }
+                return `<td style="border: 1px solid #000;"></td>`;
+            }).join('');
 
             const countNote = (reportType === 'zinat_collection_report' || reportType === 'judicial_collection_report') && summary.totalCount !== undefined
                 ? ` (${summary.totalCount} إيصال)`
