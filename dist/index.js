@@ -9372,6 +9372,74 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
     notesParts.push(isSettled ? 'مُصفّى بالخزينة ✔️' : 'قيد التصفية بالخزينة');
     const notesLine = notesParts.filter(Boolean).join(' | ');
     const stampBranchLabel = (headerInfo.branchName || headerInfo.revenueBranch || '').replace(/إيرادات\s*/g, '').trim();
+    const singleVoucherHTML = `
+            <div class="voucher-wrapper">
+                <div class="voucher-box">
+                    <div class="voucher-header">
+                        <div class="hdr-right">
+                            <div>${headerInfo.company}</div>
+                            <div>${headerInfo.sector}</div>
+                            <div>${headerInfo.revenueBranch || headerInfo.branchName}</div>
+                        </div>
+                        <div class="hdr-center">
+                            ${logoHTML}
+                        </div>
+                        <div class="hdr-left">
+                            <div>رقم الإيصال &nbsp;<span class="rcpt-no">${receiptNo}</span></div>
+                            <div>مسلسل &nbsp;<span class="rcpt-no">${serialNo}</span></div>
+                            <div>صورة من إيصال إستلام نقدية بالخزينة فرعية</div>
+                        </div>
+                    </div>
+                    <div class="voucher-body">
+                        <div class="voucher-fields">
+                            <div class="fld-row">
+                                <span class="fld-label">رقم الاشتراك /</span>
+                                <span class="fld-val" style="font-family: monospace;">${subscriptionNo}</span>
+                            </div>
+                            <div class="fld-row">
+                                <span class="fld-label">إستلمت من /</span>
+                                <span class="fld-val" style="font-weight: 800;">${subscriberOrRequester}</span>
+                            </div>
+                            <div class="fld-row">
+                                <span class="fld-label">المبلغ /</span>
+                                <span class="amount-box">${displayAmount.toFixed(2)}</span>
+                                <span class="tafqeet-inline">فقط ${tafqeetStr} لا غير</span>
+                            </div>
+                            <div class="fld-row">
+                                <span class="fld-label">ذلك قيمة /</span>
+                                <span class="fld-val">${purposeText}</span>
+                            </div>
+                            <div class="fld-row">
+                                <span class="fld-label">ملاحظات /</span>
+                                <span class="fld-val" style="font-size: 9.5pt;">${notesLine}</span>
+                            </div>
+                            <div class="fld-row">
+                                <span class="fld-label">تحريراً في</span>
+                                <span class="fld-val" style="font-weight: 700;">${voucherDate}</span>
+                            </div>
+                        </div>
+                        <div class="voucher-sign-area">
+                            <svg class="treasury-stamp" viewBox="0 0 220 120" xmlns="http://www.w3.org/2000/svg">
+                                <ellipse cx="110" cy="60" rx="102" ry="52" fill="none" stroke="#1d4ed8" stroke-width="2.5" />
+                                <ellipse cx="110" cy="60" rx="95" ry="45" fill="none" stroke="#1d4ed8" stroke-width="1" stroke-dasharray="3 2" />
+                                <text x="110" y="34" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="11.5" font-weight="800">${headerInfo.company}</text>
+                                <text x="110" y="54" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="10.5" font-weight="700">${headerInfo.sector}</text>
+                                <text x="110" y="73" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="10.5" font-weight="700">فرع ${stampBranchLabel || 'بني مزار'}</text>
+                                <text x="110" y="94" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="13" font-weight="900">محطة الخزينة</text>
+                            </svg>
+                            <div class="sign-caption">
+                                <div class="role-title">أمين الخزينة</div>
+                                <div class="collector-name">${collectorName}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="voucher-notices">
+                    <div>* برجاء مراجعة النقدية و بيانات الإيصال قبل مغادرة الهندسة</div>
+                    <div>* لا يعتمد هذا الإيصال إلا إذا كان موقعاً من أمين الخزينة و عليه خاتم الهندسة</div>
+                </div>
+            </div>
+        `;
     const receiptHTML = `
 
         <!DOCTYPE html>
@@ -9388,7 +9456,7 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
             <style>
 
-                @page { size: A4 portrait; margin: 10mm; }
+                @page { size: A4 portrait; margin: 7mm 8mm; }
 
                 * { box-sizing: border-box; }
 
@@ -9402,13 +9470,13 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     margin: 0;
 
-                    padding: 16px;
+                    padding: 12px;
 
                     direction: rtl;
 
                 }
 
-                .voucher-wrapper {
+                .vouchers-page {
 
                     max-width: 780px;
 
@@ -9416,13 +9484,61 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     margin: 0 auto;
 
+                    display: flex;
+
+                    flex-direction: column;
+
+                    gap: 10px;
+
+                }
+
+                .voucher-wrapper {
+
+                    width: 100%;
+
+                    page-break-inside: avoid;
+
+                    break-inside: avoid;
+
+                }
+
+                .voucher-cut-divider {
+
+                    position: relative;
+
+                    border-top: 1.5px dashed #94a3b8;
+
+                    margin: 8px 0;
+
+                    text-align: center;
+
+                    height: 10px;
+
+                }
+
+                .voucher-cut-divider span {
+
+                    position: relative;
+
+                    top: -10px;
+
+                    background: #ffffff;
+
+                    padding: 0 10px;
+
+                    font-size: 8.5pt;
+
+                    font-weight: 700;
+
+                    color: #64748b;
+
                 }
 
                 .voucher-box {
 
                     border: 1.5px dashed #64748b;
 
-                    padding: 10px 16px 12px 16px;
+                    padding: 8px 14px 10px 14px;
 
                     background: #ffffff;
 
@@ -9442,9 +9558,9 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     border-bottom: 1.5px solid #475569;
 
-                    padding-bottom: 7px;
+                    padding-bottom: 6px;
 
-                    margin-bottom: 10px;
+                    margin-bottom: 8px;
 
                 }
 
@@ -9452,11 +9568,11 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     text-align: right;
 
-                    font-size: 10pt;
+                    font-size: 9.8pt;
 
                     font-weight: 700;
 
-                    line-height: 1.45;
+                    line-height: 1.4;
 
                     min-width: 210px;
 
@@ -9482,11 +9598,11 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     text-align: center;
 
-                    font-size: 9.5pt;
+                    font-size: 9.2pt;
 
                     font-weight: 700;
 
-                    line-height: 1.5;
+                    line-height: 1.45;
 
                     min-width: 235px;
 
@@ -9518,7 +9634,7 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     gap: 14px;
 
-                    min-height: 158px;
+                    min-height: 138px;
 
                 }
 
@@ -9528,9 +9644,9 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     text-align: right;
 
-                    font-size: 10.5pt;
+                    font-size: 10pt;
 
-                    line-height: 1.85;
+                    line-height: 1.72;
 
                     color: #0f172a;
 
@@ -9546,7 +9662,7 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     gap: 8px;
 
-                    margin-bottom: 2px;
+                    margin-bottom: 1px;
 
                 }
 
@@ -9556,7 +9672,7 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     color: #1e293b;
 
-                    min-width: 92px;
+                    min-width: 88px;
 
                     white-space: nowrap;
 
@@ -9576,9 +9692,9 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     border: 1px solid #334155;
 
-                    padding: 0 14px;
+                    padding: 0 12px;
 
-                    min-width: 82px;
+                    min-width: 78px;
 
                     text-align: center;
 
@@ -9586,9 +9702,9 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     font-weight: 800;
 
-                    font-size: 10.5pt;
+                    font-size: 10pt;
 
-                    line-height: 1.55;
+                    line-height: 1.5;
 
                     background: #ffffff;
 
@@ -9598,7 +9714,7 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     font-weight: 600;
 
-                    font-size: 10pt;
+                    font-size: 9.8pt;
 
                     color: #0f172a;
 
@@ -9606,7 +9722,7 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                 .voucher-sign-area {
 
-                    width: 235px;
+                    width: 225px;
 
                     position: relative;
 
@@ -9618,7 +9734,7 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     align-items: center;
 
-                    padding-bottom: 4px;
+                    padding-bottom: 2px;
 
                 }
 
@@ -9626,13 +9742,13 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     position: absolute;
 
-                    top: 6px;
+                    top: 4px;
 
                     left: 8px;
 
-                    width: 175px;
+                    width: 165px;
 
-                    height: 98px;
+                    height: 92px;
 
                     pointer-events: none;
 
@@ -9650,13 +9766,13 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     text-align: center;
 
-                    line-height: 1.65;
+                    line-height: 1.55;
 
                 }
 
                 .sign-caption .role-title {
 
-                    font-size: 10.5pt;
+                    font-size: 10pt;
 
                     font-weight: 700;
 
@@ -9666,7 +9782,7 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                 .sign-caption .collector-name {
 
-                    font-size: 10pt;
+                    font-size: 9.8pt;
 
                     font-weight: 700;
 
@@ -9676,15 +9792,15 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                 .voucher-notices {
 
-                    margin-top: 6px;
+                    margin-top: 4px;
 
                     padding-right: 4px;
 
-                    font-size: 8.5pt;
+                    font-size: 8.2pt;
 
                     font-weight: 600;
 
-                    line-height: 1.5;
+                    line-height: 1.4;
 
                     color: #334155;
 
@@ -9696,7 +9812,7 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
                     body { padding: 0 !important; background: #fff !important; }
 
-                    .voucher-wrapper { max-width: 100% !important; }
+                    .vouchers-page { max-width: 100% !important; gap: 8px; }
 
                     .treasury-stamp { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
@@ -9708,135 +9824,17 @@ window.printCollectionReceipt = (id, type = 'zinat') => {
 
         <body>
 
-            <div class="voucher-wrapper">
+            <div class="vouchers-page">
 
-                <div class="voucher-box">
+                ${singleVoucherHTML}
 
-                    <div class="voucher-header">
+                <div class="voucher-cut-divider">
 
-                        <div class="hdr-right">
-
-                            <div>${headerInfo.company}</div>
-
-                            <div>${headerInfo.sector}</div>
-
-                            <div>${headerInfo.revenueBranch || headerInfo.branchName}</div>
-
-                        </div>
-
-                        <div class="hdr-center">
-
-                            ${logoHTML}
-
-                        </div>
-
-                        <div class="hdr-left">
-
-                            <div>رقم الإيصال &nbsp;<span class="rcpt-no">${receiptNo}</span></div>
-
-                            <div>مسلسل &nbsp;<span class="rcpt-no">${serialNo}</span></div>
-
-                            <div>صورة من إيصال إستلام نقدية بالخزينة فرعية</div>
-
-                        </div>
-
-                    </div>
-
-                    <div class="voucher-body">
-
-                        <div class="voucher-fields">
-
-                            <div class="fld-row">
-
-                                <span class="fld-label">رقم الاشتراك /</span>
-
-                                <span class="fld-val" style="font-family: monospace;">${subscriptionNo}</span>
-
-                            </div>
-
-                            <div class="fld-row">
-
-                                <span class="fld-label">إستلمت من /</span>
-
-                                <span class="fld-val" style="font-weight: 800;">${subscriberOrRequester}</span>
-
-                            </div>
-
-                            <div class="fld-row">
-
-                                <span class="fld-label">المبلغ /</span>
-
-                                <span class="amount-box">${displayAmount.toFixed(2)}</span>
-
-                                <span class="tafqeet-inline">فقط ${tafqeetStr} لا غير</span>
-
-                            </div>
-
-                            <div class="fld-row">
-
-                                <span class="fld-label">ذلك قيمة /</span>
-
-                                <span class="fld-val">${purposeText}</span>
-
-                            </div>
-
-                            <div class="fld-row">
-
-                                <span class="fld-label">ملاحظات /</span>
-
-                                <span class="fld-val" style="font-size: 9.5pt;">${notesLine}</span>
-
-                            </div>
-
-                            <div class="fld-row">
-
-                                <span class="fld-label">تحريراً في</span>
-
-                                <span class="fld-val" style="font-weight: 700;">${voucherDate}</span>
-
-                            </div>
-
-                        </div>
-
-                        <div class="voucher-sign-area">
-
-                            <svg class="treasury-stamp" viewBox="0 0 220 120" xmlns="http://www.w3.org/2000/svg">
-
-                                <ellipse cx="110" cy="60" rx="102" ry="52" fill="none" stroke="#1d4ed8" stroke-width="2.5" />
-
-                                <ellipse cx="110" cy="60" rx="95" ry="45" fill="none" stroke="#1d4ed8" stroke-width="1" stroke-dasharray="3 2" />
-
-                                <text x="110" y="34" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="11.5" font-weight="800">${headerInfo.company}</text>
-
-                                <text x="110" y="54" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="10.5" font-weight="700">${headerInfo.sector}</text>
-
-                                <text x="110" y="73" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="10.5" font-weight="700">فرع ${stampBranchLabel || 'بني مزار'}</text>
-
-                                <text x="110" y="94" text-anchor="middle" fill="#1d4ed8" font-family="Tajawal, Arial" font-size="13" font-weight="900">محطة الخزينة</text>
-
-                            </svg>
-
-                            <div class="sign-caption">
-
-                                <div class="role-title">أمين الخزينة</div>
-
-                                <div class="collector-name">${collectorName}</div>
-
-                            </div>
-
-                        </div>
-
-                    </div>
+                    <span>✂️ قص هنا (نسخة للمواطن / نسخة للخزينة)</span>
 
                 </div>
 
-                <div class="voucher-notices">
-
-                    <div>* برجاء مراجعة النقدية و بيانات الإيصال قبل مغادرة الهندسة</div>
-
-                    <div>* لا يعتمد هذا الإيصال إلا إذا كان موقعاً من أمين الخزينة و عليه خاتم الهندسة</div>
-
-                </div>
+                ${singleVoucherHTML}
 
             </div>
 
