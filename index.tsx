@@ -21661,6 +21661,202 @@ const handlePrintJudicialControlDetails = () => {
 
     // --- قسم التحصيل ---
 
+    const isCollectionPaymentSettled = (p: any): boolean =>
+        Boolean(p && (p.isSettled === true || p.treasuryStatus === 'تم التوريد والتصفية بالخزينة' || p.treasuryStatus === 'تم التوريد' || p.treasuryStatus === 'مصفى'));
+
+    const buildCollectionTreasuryBadge = (payments: any[] = [], totalPaid: number): string => {
+        if (totalPaid <= 0) {
+            return '<span class="status-badge" style="background:#f1f5f9; color:#64748b; font-weight:600;">-</span>';
+        }
+        const allSettled = payments.length > 0 && payments.every(isCollectionPaymentSettled);
+        if (allSettled) {
+            return '<span class="status-badge bg-success" style="font-weight:bold; background-color:#dcfce7; color:#15803d; border:1px solid #86efac;">✔️ تم التوريد بالخزينة</span>';
+        }
+        const pendingAmt = payments.filter(p => !isCollectionPaymentSettled(p)).reduce((s, p) => s + (Number(p?.amount) || 0), 0);
+        return `<span class="status-badge bg-warning" style="font-weight:bold; background-color:#fef3c7; color:#b45309; border:1px solid #fcd34d;">⏳ معلق (${pendingAmt.toLocaleString()} ج.م)</span>`;
+    };
+
+    const renderCollectionTreasuryBar = (
+        barId: string,
+        label: string,
+        items: any[],
+        getRequired: (it: any) => number,
+        onSettleAll: () => void
+    ) => {
+        const barEl = document.getElementById(barId);
+        if (!barEl) return;
+        let reqSum = 0;
+        let paidSum = 0;
+        let settledSum = 0;
+        let pendingSum = 0;
+        let pendingCount = 0;
+        items.forEach(it => {
+            reqSum += Number(getRequired(it)) || 0;
+            (it.payments || []).forEach((p: any) => {
+                const amt = Number(p?.amount) || 0;
+                paidSum += amt;
+                if (isCollectionPaymentSettled(p)) settledSum += amt;
+                else {
+                    pendingSum += amt;
+                    pendingCount++;
+                }
+            });
+        });
+        const canSettle = hasPermission('manage_collection') || hasPermission('view_treasury_section');
+        const canOpenTreasury = hasPermission('view_treasury_section');
+        barEl.innerHTML = `
+            <div style="background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 100%); border:1px solid #bfdbfe; border-radius:10px; padding:12px 14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+                <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
+                    <span style="font-weight:800; color:#1e3a8a; font-size:0.95rem;">🏦 ربط ${label} بالخزينة:</span>
+                    <span style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:4px 10px; font-size:0.85rem;">المطلوب: <strong>${reqSum.toLocaleString()} ج.م</strong></span>
+                    <span style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:4px 10px; font-size:0.85rem;">المحصل: <strong style="color:#0284c7;">${paidSum.toLocaleString()} ج.م</strong></span>
+                    <span style="background:#dcfce7; border:1px solid #86efac; border-radius:8px; padding:4px 10px; font-size:0.85rem; color:#166534;">مُصفّى بالخزينة: <strong>${settledSum.toLocaleString()} ج.م</strong></span>
+                    <span style="background:${pendingSum > 0 ? '#fef3c7' : '#f1f5f9'}; border:1px solid ${pendingSum > 0 ? '#fcd34d' : '#cbd5e1'}; border-radius:8px; padding:4px 10px; font-size:0.85rem; color:${pendingSum > 0 ? '#92400e' : '#475569'};">معلق للتصفية: <strong>${pendingSum.toLocaleString()} ج.م</strong> (${pendingCount})</span>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    ${(canSettle && pendingSum > 0) ? `<button type="button" class="btn btn-sm btn-settle-all-collection" style="background:#059669; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:700; cursor:pointer;">💵 تصفية المعلق بالخزينة (${pendingSum.toLocaleString()} ج.م)</button>` : ''}
+                    ${canOpenTreasury ? `<button type="button" class="btn btn-sm btn-open-treasury-link" style="background:#1e40af; color:#fff; border:none; padding:7px 12px; border-radius:8px; font-weight:700; cursor:pointer;">💰 الخزينة والتصفيات</button>` : ''}
+                </div>
+            </div>
+        `;
+        barEl.querySelector('.btn-settle-all-collection')?.addEventListener('click', onSettleAll);
+        barEl.querySelector('.btn-open-treasury-link')?.addEventListener('click', () => {
+            const targetLink = (document.querySelector('.sidebar-nav .nav-link[data-target="treasury-user-settlements"]')
+                || document.querySelector('.sidebar-nav .nav-link[data-target="treasury-dashboard"]')) as HTMLElement | null;
+            targetLink?.click();
+        });
+    };
+
+    const settleCollectionItemsToTreasury = async (sourceType: 'zinat' | 'judicial', targetRecordId?: number) => {
+        if (!hasPermission('manage_collection') && !hasPermission('view_treasury_section')) {
+            showToast('ليس لديك صلاحية التصفية والتوريد للخزينة.', 'error');
+            return;
+        }
+        const sourceList: any[] = sourceType === 'zinat' ? (state.zinatCollection || []) : (state.judicialControl || []);
+        const candidates = sourceList.filter(it => matchesCurrentScope(it) && (targetRecordId === undefined || Number(it.id) === Number(targetRecordId)));
+
+        const pendingEntries: Array<{ item: any; payment: any }> = [];
+        let totalPending = 0;
+        candidates.forEach(item => {
+            (item.payments || []).forEach((p: any) => {
+                if (!isCollectionPaymentSettled(p) && Number(p?.amount) > 0) {
+                    pendingEntries.push({ item, payment: p });
+                    totalPending += Number(p.amount) || 0;
+                }
+            });
+        });
+
+        if (pendingEntries.length === 0 || totalPending <= 0) {
+            showToast('لا توجد دفعات معلقة للتصفية بالخزينة حالياً.', 'warning');
+            return;
+        }
+
+        const labelAr = sourceType === 'zinat' ? 'تحصيل زينات' : 'تحصيل الضبطية القضائية';
+        const targetLabel = targetRecordId !== undefined
+            ? (candidates[0]?.requesterName || candidates[0]?.subscriberName || 'السجل المحدد')
+            : `جميع السجلات المعلقة (${pendingEntries.length} دفعة)`;
+
+        showConfirmationDialog(
+            `تصفية وتوريد ${labelAr} بالخزينة`,
+            `هل تريد تصفية وتوريد مبلغ (${totalPending.toLocaleString()} ج.م) الخاص بـ "${targetLabel}" إلى الخزينة العامة والخزينة المركزية؟`,
+            async () => {
+                const groups = new Map<string, { collectorUsername: string; collectorName: string; dateYmd: string; amount: number; entries: Array<{ item: any; payment: any }> }>();
+                const todayYmd = new Date().toISOString().slice(0, 10);
+
+                pendingEntries.forEach(({ item, payment }) => {
+                    const colName = String(payment.collectedBy || (sourceType === 'zinat' ? item.technician : '') || loggedInUser?.fullName || 'محصل').trim();
+                    const matchedUser = (state.users || []).find((u: any) =>
+                        (payment.collectorUsername && u.username === payment.collectorUsername)
+                        || (colName && (u.fullName === colName || u.username === colName || normalizeArUserKey(u.fullName || '') === normalizeArUserKey(colName)))
+                    );
+                    const colUsername = matchedUser?.username || payment.collectorUsername || loggedInUser?.username || colName;
+                    const resolvedName = matchedUser?.fullName || colName;
+                    const dateYmd = normalizeDateStr(payment.date) || todayYmd;
+                    const gKey = `${colUsername}::${dateYmd}`;
+                    let grp = groups.get(gKey);
+                    if (!grp) {
+                        grp = { collectorUsername: colUsername, collectorName: resolvedName, dateYmd, amount: 0, entries: [] };
+                        groups.set(gKey, grp);
+                    }
+                    grp.amount += Number(payment.amount) || 0;
+                    grp.entries.push({ item, payment });
+                });
+
+                if (!state.treasurySettlements) state.treasurySettlements = [];
+                const printedList: Array<{ receiptNo: string; amount: number; collectorName: string; dateYmd: string }> = [];
+
+                for (const grp of groups.values()) {
+                    const receiptNo = generateNextTreasuryReceiptNumber('خز');
+                    const settleId = Date.now() + Math.floor(Math.random() * 1000);
+                    const settledAmt = Math.round(grp.amount * 100) / 100;
+                    const settleNotes = `تصفية ${labelAr} (${grp.entries.length} دفعة) من شاشة ${labelAr}`;
+
+                    grp.entries.forEach(({ payment }) => {
+                        payment.treasuryStatus = 'تم التوريد والتصفية بالخزينة';
+                        payment.isSettled = true;
+                        payment.settlementDate = grp.dateYmd;
+                        payment.settledAt = new Date().toISOString();
+                        payment.settlementReceiptNumber = receiptNo;
+                    });
+
+                    const newSettlement: any = {
+                        id: settleId,
+                        settlementDate: grp.dateYmd,
+                        settlementTime: new Date().toLocaleTimeString('ar-EG'),
+                        collectorUsername: grp.collectorUsername,
+                        collectorName: grp.collectorName,
+                        totalAmount: settledAmt,
+                        zinatAmount: sourceType === 'zinat' ? settledAmt : 0,
+                        judicialAmount: sourceType === 'judicial' ? settledAmt : 0,
+                        chargeAmount: 0,
+                        receiptNumber: receiptNo,
+                        settledBy: loggedInUser?.fullName || 'مسؤول الخزينة',
+                        notes: settleNotes
+                    };
+                    stampItemWithScope(newSettlement);
+                    state.treasurySettlements.push(newSettlement);
+
+                    const matchedUserObj = (state.users || []).find((u: any) => u.username === grp.collectorUsername);
+                    await upsertCentralTreasurySupplyInState({
+                        id: `TS-${settleId}`,
+                        portfolioNumber: receiptNo,
+                        userName: grp.collectorName,
+                        publicAdministrationName: (matchedUserObj as any)?.publicAdmin || (loggedInUser as any)?.publicAdmin || '',
+                        rechargeCenterName: (matchedUserObj as any)?.subAdmin || (matchedUserObj as any)?.branch || 'الخزينة العامة',
+                        totalAmount: settledAmt,
+                        dateLastPaid: grp.dateYmd,
+                        sourceLabel: `تصفية ${labelAr} ⇄ الخزينة`,
+                        notes: settleNotes,
+                        _pendingSync: true
+                    }, { syncTransaction: false, skipSave: true });
+
+                    printedList.push({ receiptNo, amount: settledAmt, collectorName: grp.collectorName, dateYmd: grp.dateYmd });
+                }
+
+                logActivity(`تصفية ${labelAr}`, `تمت تصفية وتوريد مبلغ ${totalPending.toLocaleString()} ج.م (${pendingEntries.length} دفعة) بالخزينة.`);
+                await saveState();
+                for (const grp of groups.values()) {
+                    await reconcileUserAutoUnsuspendFromTreasury(grp.collectorUsername);
+                }
+
+                renderZinatCollectionSection();
+                renderJudicialCollectionSection();
+                renderTreasuryDashboard();
+                renderTreasuryUserSettlements();
+                renderTreasuryTransactionsLog();
+
+                showToast(`تمت تصفية وتوريد ${totalPending.toLocaleString()} ج.م (${labelAr}) بالخزينة والخزينة المركزية بنجاح.`, 'success');
+                if (printedList.length > 0) {
+                    const lastPr = printedList[printedList.length - 1];
+                    (window as any).printSingleTreasuryReceipt(lastPr.receiptNo, `تصفية ${labelAr}`, totalPending, lastPr.collectorName, 'الخزينة العامة', lastPr.dateYmd, `تصفية ${pendingEntries.length} دفعة (${labelAr})`, true);
+                }
+            }
+        );
+    };
+
+    (window as any).settleJudicialItemToTreasury = (id: number) => settleCollectionItemsToTreasury('judicial', id);
+    (window as any).settleZinatItemToTreasury = (id: number) => settleCollectionItemsToTreasury('zinat', id);
+
     const renderJudicialCollectionSection = () => {
 
     const tableBody = document.querySelector('#collection-judicial-table tbody');
@@ -21693,6 +21889,8 @@ const handlePrintJudicialControlDetails = () => {
 
             <th>المتبقي</th>
 
+            <th>الخزينة</th>
+
             <th class="actions-cell">إجراءات</th>
 
         </tr>
@@ -21703,40 +21901,56 @@ const handlePrintJudicialControlDetails = () => {
 
     const filterForm = document.getElementById('judicial-collection-filter-form') as HTMLFormElement;
 
-    const paymentStatusFilter = filterForm ? (filterForm.querySelector('[name="filter-payment-status"]') as HTMLSelectElement).value : '';
+    const nameFilter = (filterForm?.querySelector('[name="filter-name"]') as HTMLInputElement | null)?.value.trim().toLowerCase() || '';
+
+    const paymentStatusFilter = (filterForm?.querySelector('[name="filter-payment-status"]') as HTMLSelectElement | null)?.value || '';
+
+    const treasuryStatusFilter = (filterForm?.querySelector('[name="filter-treasury-status"]') as HTMLSelectElement | null)?.value || '';
 
 
 
     tableBody.innerHTML = '';
 
-    // Filter items that are 'Under Investigation' or 'Reconciled'
+    // Filter items that are Under Investigation, Reconciled, or have collected payments
 
-    const collectionItems = state.judicialControl.filter(item => {
+    const baseJudicialItems = state.judicialControl.filter(item => {
 
         if (!matchesCurrentScope(item)) return false;
 
-        const isRelevantStatus = item.status === 'قيد التحقيق' || item.status === 'تم التصالح';
+        return item.status === 'قيد التحقيق' || item.status === 'تم التصالح' || (item.payments || []).length > 0;
 
-        if (!isRelevantStatus) return false;
+    });
 
+    renderCollectionTreasuryBar('judicial-treasury-link-bar', 'تحصيل الضبطية القضائية', baseJudicialItems, (it) => Number(it.reconciliationAmount || 0), () => {
+        void settleCollectionItemsToTreasury('judicial');
+    });
 
+    const collectionItems = baseJudicialItems.filter(item => {
+
+        if (nameFilter && !(item.subscriberName || '').toLowerCase().includes(nameFilter)) return false;
+
+        const total = Number(item.reconciliationAmount || 0);
+
+        const payments = item.payments || [];
+
+        const paid = payments.reduce((sum: number, p: Payment) => sum + p.amount, 0);
+
+        const remaining = total - paid;
+
+        const isFullyPaid = total > 0 && remaining <= 0;
 
         if (paymentStatusFilter) {
-
-            const total = Number(item.reconciliationAmount || 0);
-
-            const paid = (item.payments || []).reduce((sum: number, p: Payment) => sum + p.amount, 0);
-
-            const remaining = total - paid;
-
-            const isFullyPaid = total > 0 && remaining <= 0;
-
-
 
             if (paymentStatusFilter === 'paid' && !isFullyPaid) return false;
 
             if (paymentStatusFilter === 'late' && isFullyPaid) return false;
 
+        }
+
+        if (treasuryStatusFilter === 'pending') {
+            if (paid <= 0 || payments.every(isCollectionPaymentSettled)) return false;
+        } else if (treasuryStatusFilter === 'settled') {
+            if (paid <= 0 || !payments.every(isCollectionPaymentSettled)) return false;
         }
 
         return true;
@@ -21747,7 +21961,7 @@ const handlePrintJudicialControlDetails = () => {
 
     if (collectionItems.length === 0) {
 
-        tableBody.innerHTML = `<tr><td colspan="9" style="text-align: center;">لا توجد مطالبات مالية أو محاضر قيد التحقيق.</td>/tr>`;
+        tableBody.innerHTML = `<tr><td colspan="10" style="text-align: center;">لا توجد مطالبات مالية أو محاضر مطابقة.</td></tr>`;
 
         return;
 
@@ -21841,7 +22055,15 @@ const handlePrintJudicialControlDetails = () => {
 
         }
 
-        const actionsHTML = `<div class="actions-inline">${viewButtonHTML}${editButtonHTML}${deleteButtonHTML}${statusActionsHTML}</div>`;
+        const hasPendingPayment = paid > 0 && !(item.payments || []).every(isCollectionPaymentSettled);
+        const canSettleBtn = hasPendingPayment && (isAdmin || hasPermission('view_treasury_section'));
+        const settleBtnHTML = canSettleBtn
+            ? `<button type="button" class="btn btn-sm" style="background:#059669; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:700; cursor:pointer;" onclick="window.settleJudicialItemToTreasury(${item.id})" title="تصفية وتوريد المبلغ بالخزينة">💵 تصفية</button>`
+            : '';
+
+        const actionsHTML = `<div class="actions-inline">${viewButtonHTML}${editButtonHTML}${deleteButtonHTML}${statusActionsHTML}${settleBtnHTML}</div>`;
+
+        const treasuryBadge = buildCollectionTreasuryBadge(item.payments || [], paid);
 
 
 
@@ -21871,6 +22093,8 @@ const handlePrintJudicialControlDetails = () => {
 
             <td>${remaining.toLocaleString()} ج.م</td>
 
+            <td>${treasuryBadge}</td>
+
             <td class="actions-cell">${actionsHTML}</td>
 
         `;
@@ -21898,6 +22122,8 @@ const handlePrintJudicialControlDetails = () => {
         <td>-</td>
 
         <td style="color: ${totalRemaining > 0 ? 'red' : 'green'};">${totalRemaining.toLocaleString()} ج.م</td>
+
+        <td>-</td>
 
         <td></td>
 
@@ -22561,6 +22787,8 @@ const handlePrintJudicialControlDetails = () => {
 
         const dateFilter = filterForm ? (filterForm.querySelector('[name="filter-date"]') as HTMLInputElement).value : '';
 
+        const treasuryStatusFilter = (filterForm?.querySelector('[name="filter-treasury-status"]') as HTMLSelectElement | null)?.value || '';
+
 
 
         // Address Multi-select Logic
@@ -22599,11 +22827,15 @@ const handlePrintJudicialControlDetails = () => {
 
         const isAdmin = hasPermission('manage_collection');
 
+        const scopedZinat = state.zinatCollection.filter(matchesCurrentScope);
+
+        renderCollectionTreasuryBar('zinat-treasury-link-bar', 'تحصيل زينات', scopedZinat, (it) => Number(it.amount || 0), () => {
+            void settleCollectionItemsToTreasury('zinat');
+        });
 
 
-        const filteredData = state.zinatCollection.filter(item => {
 
-            if (!matchesCurrentScope(item)) return false;
+        const filteredData = scopedZinat.filter(item => {
 
             const matchName = !nameFilter || (item.requesterName || '').toLowerCase().includes(nameFilter);
 
@@ -22613,7 +22845,16 @@ const handlePrintJudicialControlDetails = () => {
 
             const matchAddress = selectedAddresses.length === 0 || selectedAddresses.includes(item.address);
 
-            return matchName && matchMobile && matchDate && matchAddress;
+            if (!matchName || !matchMobile || !matchDate || !matchAddress) return false;
+
+            if (treasuryStatusFilter) {
+                const payments = item.payments || [];
+                const paidAmt = payments.reduce((s: number, p: Payment) => s + p.amount, 0);
+                if (treasuryStatusFilter === 'pending' && (paidAmt <= 0 || payments.every(isCollectionPaymentSettled))) return false;
+                if (treasuryStatusFilter === 'settled' && (paidAmt <= 0 || !payments.every(isCollectionPaymentSettled))) return false;
+            }
+
+            return true;
 
         });
 
@@ -22668,32 +22909,12 @@ const handlePrintJudicialControlDetails = () => {
 
 
             // حالة الخزينة والتصفية
-
-            let treasuryBadge = '<span class="status-badge" style="background:#f1f5f9; color:#64748b; font-weight:600;">-</span>';
-
-            if (paid > 0) {
-
-                const payments = item.payments || [];
-
-                const isItemSettled = payments.length > 0 && payments.every((p: any) => {
-
-                    return Boolean(p.isSettled === true || p.treasuryStatus === 'تم التوريد والتصفية بالخزينة' || p.treasuryStatus === 'تم التوريد' || p.treasuryStatus === 'مصفى');
-
-                });
-
-
-
-                if (isItemSettled) {
-
-                    treasuryBadge = '<span class="status-badge bg-success" style="font-weight:bold; background-color:#dcfce7; color:#15803d; border:1px solid #86efac;">✔️ تم التوريد بالخزينة</span>';
-
-                } else {
-
-                    treasuryBadge = '<span class="status-badge bg-warning" style="font-weight:bold; background-color:#fef3c7; color:#b45309; border:1px solid #fcd34d;">⏳ معلق طرف المحصل (مطلوب التصفية)</span>';
-
-                }
-
-            }
+            const payments = item.payments || [];
+            const treasuryBadge = buildCollectionTreasuryBadge(payments, paid);
+            const hasPendingZinat = paid > 0 && !payments.every(isCollectionPaymentSettled);
+            const settleZinatBtnHtml = (hasPendingZinat && (isAdmin || hasPermission('view_treasury_section')))
+                ? `<button type="button" class="btn btn-sm" style="margin-right: 4px; background:#059669; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:700; cursor:pointer;" onclick="window.settleZinatItemToTreasury(${item.id})" title="تصفية وتوريد المبلغ بالخزينة">💵 تصفية</button>`
+                : '';
 
 
 
@@ -22734,6 +22955,8 @@ const handlePrintJudicialControlDetails = () => {
             <td class="actions-cell">
 
                 ${!isFullyPaid ? (isAdmin ? `<button class="btn btn-edit-details" onclick="window.openZinatPaymentModal(${item.id})">تحصيل</button>` : '') : ''}
+
+                ${settleZinatBtnHtml}
 
                 <button class="btn btn-print-receipt" style="margin-right: 4px; padding: 3px 6px; cursor: pointer;" onclick="window.printCollectionReceipt('${item.id || item.requesterName}', 'zinat')" title="طباعة جميع المعلومات (إيصال رسمي كامل)">
 
@@ -23940,7 +24163,8 @@ const handlePrintJudicialControlDetails = () => {
 
             (item.payments || []).forEach((p: any) => {
 
-                const matchesUser = p.collectedBy === fullName || p.collectedBy === username || p.collectorUsername === username;
+                const colNorm = normalizeArUserKey(p.collectedBy || '');
+                const matchesUser = p.collectedBy === fullName || p.collectedBy === username || p.collectorUsername === username || (normFull && colNorm === normFull) || (normUser && colNorm === normUser);
 
                 const matchesDate = !targetDate || normalizeDateStr(p.date) === targetDate;
 
@@ -23966,7 +24190,8 @@ const handlePrintJudicialControlDetails = () => {
 
             (item.payments || []).forEach((p: any) => {
 
-                const matchesUser = p.collectedBy === fullName || p.collectedBy === username || p.collectorUsername === username;
+                const colNorm = normalizeArUserKey(p.collectedBy || '');
+                const matchesUser = p.collectedBy === fullName || p.collectedBy === username || p.collectorUsername === username || (normFull && colNorm === normFull) || (normUser && colNorm === normUser);
 
                 const matchesDate = !targetDate || normalizeDateStr(p.date) === targetDate;
 
@@ -78505,6 +78730,10 @@ const setupOrgHierarchyEvents = () => {
 
             renderZinatCollectionSection();
 
+        });
+
+        zinatFilterForm?.addEventListener('change', () => {
+            renderZinatCollectionSection();
         });
 
         zinatFilterForm?.addEventListener('reset', () => {

@@ -3702,14 +3702,21 @@
                         <button class="btn btn-back-page" title="رجوع"><span>رجوع</span></button>
                     </div>
                     <form id="judicial-collection-filter-form" class="multi-filter-container" data-table-id="collection-judicial-table" style="flex-grow: 1; margin-left: 1rem;">
+                        <input type="text" name="filter-name" class="table-filter" placeholder="بحث باسم المخالف...">
                         <select name="filter-payment-status" class="table-filter">
                             <option value="">كل الحالات</option>
                             <option value="paid">خالص</option>
                             <option value="late">متأخر</option>
                         </select>
+                        <select name="filter-treasury-status" class="table-filter">
+                            <option value="">كل حالات الخزينة</option>
+                            <option value="pending">⏳ معلق للتصفية</option>
+                            <option value="settled">✔️ تم التوريد بالخزينة</option>
+                        </select>
                     </form>
                     <button class="btn" id="print-collection-judicial-btn"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg><span>طباعة القائمة</span></button>
                 </div>
+                <div id="judicial-treasury-link-bar" style="margin-bottom: 14px;"></div>
                 <div class="responsive-table">
                     <table id="collection-judicial-table">
                         <thead></thead>
@@ -3737,6 +3744,11 @@
                             <label style="font-size: 12px; margin-bottom: 2px;">تاريخ الطلب</label>
                             <input type="date" name="filter-date" class="table-filter">
                         </div>
+                        <select name="filter-treasury-status" class="table-filter">
+                            <option value="">كل حالات الخزينة</option>
+                            <option value="pending">⏳ معلق للتصفية</option>
+                            <option value="settled">✔️ تم التوريد بالخزينة</option>
+                        </select>
                         <button type="submit" class="btn">بحث</button>
                         <button type="reset" class="btn secondary">إعادة تعيين</button>
                     </form>
@@ -3748,6 +3760,7 @@
                         <button class="btn" id="print-collection-zinat-btn" onclick="window.handlePrintTable('collection-zinat-table', 'قائمة تحصيل زينات')"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg><span>طباعة القائمة</span></button>
                     </div>
                 </div>
+                <div id="zinat-treasury-link-bar" style="margin-bottom: 14px;"></div>
                 <div class="responsive-table">
                     <table id="collection-zinat-table">
                         <thead>
@@ -12464,7 +12477,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261222_live_supply_storage"></script>
+  <script defer src="./dist/index.js?v=20261222_collection_treasury_settle"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {
