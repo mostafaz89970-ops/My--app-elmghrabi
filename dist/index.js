@@ -16963,14 +16963,42 @@ const renderZinatCollectionSection = () => {
         const summaryByAddress = filteredData.reduce((acc, item) => {
             const addr = item.address || 'غير محدد';
             if (!acc[addr])
-                acc[addr] = { total: 0, remaining: 0 };
+                acc[addr] = { total: 0, paid: 0, settled: 0, pending: 0, uncollected: 0 };
             const total = Number(item.amount || 0);
-            const paid = (item.payments || []).reduce((sum, p) => sum + p.amount, 0);
+            const itemPayments = item.payments || [];
+            let paid = 0;
+            let settled = 0;
+            let pending = 0;
+            itemPayments.forEach((p) => {
+                const amt = Number(p === null || p === void 0 ? void 0 : p.amount) || 0;
+                paid += amt;
+                if (isCollectionPaymentSettled(p)) {
+                    settled += amt;
+                }
+                else {
+                    pending += amt;
+                }
+            });
             acc[addr].total += total;
-            acc[addr].remaining += (total - paid);
+            acc[addr].paid += paid;
+            acc[addr].settled += settled;
+            acc[addr].pending += pending;
+            acc[addr].uncollected += (total - paid);
             return acc;
         }, {});
-        summaryContainer.innerHTML = Object.entries(summaryByAddress).map(([addr, counts]) => `<div class="summary-card" style="background: white; padding: 10px; border: 1px solid #ddd; border-radius: 4px; min-width: 150px; flex: 1;"><div style="font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee;">${addr}</div><div style="font-size: 0.9em;">المطلوب: ${counts.total.toLocaleString()}</div><div style="font-size: 0.9em; color: ${counts.remaining > 0 ? 'red' : 'green'}">المتبقي: ${counts.remaining.toLocaleString()}</div></div>`).join('');
+        summaryContainer.innerHTML = Object.entries(summaryByAddress).map(([addr, counts]) => `
+                <div class="summary-card" style="background: #ffffff; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 195px; flex: 1 1 215px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+                    <div style="font-weight: 800; color: #0f172a; margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1px solid #e2e8f0; font-size: 0.95rem;">${addr}</div>
+                    <div style="font-size: 0.85em; color: #334155; display: flex; justify-content: space-between; margin-bottom: 3px;"><span>المطلوب:</span><strong>${counts.total.toLocaleString()} ج.م</strong></div>
+                    <div style="font-size: 0.85em; color: #0369a1; display: flex; justify-content: space-between; margin-bottom: 3px;"><span>المحصّل:</span><strong>${counts.paid.toLocaleString()} ج.م</strong></div>
+                    <div style="font-size: 0.85em; color: #15803d; display: flex; justify-content: space-between; margin-bottom: 6px;"><span>خصم المُصفّى:</span><strong>- ${counts.settled.toLocaleString()} ج.م</strong></div>
+                    <div style="font-size: 0.88em; font-weight: 800; background: ${counts.pending > 0 ? '#fef3c7' : '#dcfce7'}; color: ${counts.pending > 0 ? '#b45309' : '#15803d'}; border: 1px solid ${counts.pending > 0 ? '#fcd34d' : '#86efac'}; border-radius: 6px; padding: 5px 8px; display: flex; justify-content: space-between; margin-bottom: 6px;">
+                        <span>المعلق للخزينة:</span>
+                        <span>${counts.pending.toLocaleString()} ج.م</span>
+                    </div>
+                    <div style="font-size: 0.8em; color: ${counts.uncollected > 0 ? '#dc2626' : '#64748b'}; display: flex; justify-content: space-between;"><span>متبقي عند المواطنين:</span><strong>${counts.uncollected.toLocaleString()} ج.م</strong></div>
+                </div>
+            `).join('');
         summaryParent.style.display = filteredData.length > 0 ? 'block' : 'none';
     }
 };
