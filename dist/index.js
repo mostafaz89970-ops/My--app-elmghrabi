@@ -1442,6 +1442,12 @@ const getDynamicReceiptHeader = (userOrCollector) => {
         branchLine: branchLine
     };
 };
+const getLocalYmd = (d = new Date()) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+};
 const normalizeDateStr = (d) => {
     if (!d)
         return '';
@@ -1450,18 +1456,22 @@ const normalizeDateStr = (d) => {
     d = d.replace(/[٠-٩]/g, (ch) => '٠١٢٣٤٥٦٧٨٩'.indexOf(ch).toString()).trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(d))
         return d;
-    const parts = d.split(/[/\-.]/);
-    if (parts.length === 3) {
-        if (parts[0].length === 4) {
-            return `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
-        }
-        else if (parts[2].length === 4) {
-            return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-        }
+    if (/^\d{4}-\d{2}-\d{2}T/.test(d)) {
+        const isoParsed = new Date(d);
+        if (!isNaN(isoParsed.getTime()))
+            return getLocalYmd(isoParsed);
+    }
+    const ymdPrefix = d.match(/^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})(?:\b|[\s,T])/);
+    if (ymdPrefix) {
+        return `${ymdPrefix[1]}-${ymdPrefix[2].padStart(2, '0')}-${ymdPrefix[3].padStart(2, '0')}`;
+    }
+    const dmyPrefix = d.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})(?:\b|[\s,،])/);
+    if (dmyPrefix) {
+        return `${dmyPrefix[3]}-${dmyPrefix[2].padStart(2, '0')}-${dmyPrefix[1].padStart(2, '0')}`;
     }
     const parsed = new Date(d);
     if (!isNaN(parsed.getTime())) {
-        return parsed.toISOString().slice(0, 10);
+        return getLocalYmd(parsed);
     }
     return d;
 };
@@ -17651,20 +17661,26 @@ const collectCombinedChargingForTreasury = (dateFilter) => {
     };
 };
 let treasuryLiveSyncInFlight = false;
-let lastAutoTreasurySyncAt = 0;
+let pendingTreasurySyncRequest = null;
+const lastAutoTreasurySyncByDate = {};
 const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) => {
-    var _a, _b;
-    if (treasuryLiveSyncInFlight)
+    var _a, _b, _c, _d, _e, _f, _g, _h;
+    if (dateFilter === 'all')
         return;
-    const targetYmd = (dateFilter && dateFilter !== 'all') ? normalizeDateStr(dateFilter) : normalizeDateStr(new Date().toISOString().slice(0, 10));
+    const targetYmd = dateFilter ? normalizeDateStr(dateFilter) : normalizeDateStr(getLocalYmd());
     if (!targetYmd)
         return;
+    if (treasuryLiveSyncInFlight) {
+        pendingTreasurySyncRequest = { dateFilter: targetYmd, forceLive };
+        return;
+    }
     const nowMs = Date.now();
-    if (!forceLive && (nowMs - lastAutoTreasurySyncAt) < 45000) {
+    const lastSyncForDate = lastAutoTreasurySyncByDate[targetYmd] || 0;
+    if (!forceLive && (nowMs - lastSyncForDate) < 45000) {
         return;
     }
     if (!forceLive)
-        lastAutoTreasurySyncAt = nowMs;
+        lastAutoTreasurySyncByDate[targetYmd] = nowMs;
     treasuryLiveSyncInFlight = true;
     const syncBtn = document.getElementById('treasury-sync-charging-btn');
     const origText = syncBtn ? syncBtn.innerHTML : '';
@@ -17672,15 +17688,30 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
         syncBtn.disabled = true;
         syncBtn.innerHTML = '<span>⏳ جاري مزامنة الشحن...</span>';
     }
+    const dateIndicator = document.getElementById('treasury-date-status-indicator');
+    if (!forceLive && dateIndicator && ((_a = document.getElementById('treasury-dashboard')) === null || _a === void 0 ? void 0 : _a.classList.contains('active'))) {
+        dateIndicator.innerHTML = `الحركة المعروضة: <b>${targetYmd}</b> <span style="color:#0284c7; font-size:0.8rem;">(⏳ جاري تحميل بيانات اليوم...)</span>`;
+    }
     try {
-        const endpoint = forceLive
-            ? `http://127.0.0.1:5002/api/reports/comprehensive-daily?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`
-            : `http://127.0.0.1:5002/api/reports/comprehensive-cache?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`;
-        const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-            ? AbortSignal.timeout(forceLive ? 45000 : 3500)
-            : undefined;
-        const res = await fetch(endpoint, signal ? { signal } : undefined).then(r => r.json()).catch(() => null);
-        if (res && res.success && Array.isArray((_a = res.data) === null || _a === void 0 ? void 0 : _a.users)) {
+        const cacheEndpoint = `http://127.0.0.1:5002/api/reports/comprehensive-cache?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`;
+        const dailyEndpoint = `http://127.0.0.1:5002/api/reports/comprehensive-daily?from=${encodeURIComponent(targetYmd)}&to=${encodeURIComponent(targetYmd)}`;
+        const fetchJson = async (urlStr, timeoutMs) => {
+            const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+                ? AbortSignal.timeout(timeoutMs)
+                : undefined;
+            return fetch(urlStr, signal ? { signal } : undefined).then(r => r.json()).catch(() => null);
+        };
+        let res = forceLive
+            ? await fetchJson(dailyEndpoint, 45000)
+            : await fetchJson(cacheEndpoint, 4000);
+        // إذا لم تتوفر بيانات محفوظة في الكاش لهذا التاريخ (خاصة عند الرجوع لأيام سابقة)، نجلب التقرير الحي لليوم تلقائياً
+        if (!forceLive && (!res || !res.success || !Array.isArray((_b = res.data) === null || _b === void 0 ? void 0 : _b.users) || res.data.users.length === 0)) {
+            const liveFallback = await fetchJson(dailyEndpoint, 25000);
+            if (liveFallback && liveFallback.success && Array.isArray((_c = liveFallback.data) === null || _c === void 0 ? void 0 : _c.users)) {
+                res = liveFallback;
+            }
+        }
+        if (res && res.success && Array.isArray((_d = res.data) === null || _d === void 0 ? void 0 : _d.users)) {
             const liveMap = getLiveChargingMapSafe();
             const nextUsers = res.data.users.map((u) => {
                 var _a, _b, _c, _d, _e, _f;
@@ -17703,8 +17734,8 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
                 liveMap[targetYmd] = nextUsers;
                 await saveState();
             }
-            if (changed || forceLive) {
-                const activeId = ((_b = document.querySelector('.content-section.active')) === null || _b === void 0 ? void 0 : _b.id) || '';
+            if (changed || forceLive || ((_e = document.getElementById('treasury-dashboard')) === null || _e === void 0 ? void 0 : _e.classList.contains('active'))) {
+                const activeId = ((_f = document.querySelector('.content-section.active')) === null || _f === void 0 ? void 0 : _f.id) || '';
                 if (!activeId || activeId === 'treasury-dashboard')
                     renderTreasuryDashboard();
                 if (!activeId || activeId === 'treasury-user-settlements')
@@ -17719,11 +17750,19 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
                 showToast(`تمت مزامنة مبيعات الشحن لتاريخ ${targetYmd}: إجمالي ${tot.toLocaleString()} ج.م عبر ${nextUsers.length} محصل.`, 'success');
             }
         }
-        else if (forceLive) {
-            showToast('يتم احتساب عمليات الشحن المحلية والسحابية حالياً (خادم المنظومة المحلي غير متصل).', 'info');
+        else {
+            if (!forceLive && ((_g = document.getElementById('treasury-dashboard')) === null || _g === void 0 ? void 0 : _g.classList.contains('active'))) {
+                renderTreasuryDashboard();
+            }
+            if (forceLive) {
+                showToast('يتم احتساب عمليات الشحن المحلية والسحابية حالياً (خادم المنظومة المحلي غير متصل).', 'info');
+            }
         }
     }
     catch (e) {
+        if (!forceLive && ((_h = document.getElementById('treasury-dashboard')) === null || _h === void 0 ? void 0 : _h.classList.contains('active'))) {
+            renderTreasuryDashboard();
+        }
         if (forceLive)
             showToast('تعذر جلب تقرير الشحن الحي: ' + ((e === null || e === void 0 ? void 0 : e.message) || 'خطأ غير معروف'), 'warning');
     }
@@ -17732,6 +17771,11 @@ const syncLiveChargingSalesToTreasury = async (dateFilter, forceLive = false) =>
         if (syncBtn && forceLive) {
             syncBtn.disabled = false;
             syncBtn.innerHTML = origText;
+        }
+        const nextReq = pendingTreasurySyncRequest;
+        pendingTreasurySyncRequest = null;
+        if (nextReq && nextReq.dateFilter !== targetYmd) {
+            void syncLiveChargingSalesToTreasury(nextReq.dateFilter, nextReq.forceLive);
         }
     }
 };
@@ -18049,7 +18093,9 @@ const calculateUserCustodySummary = (targetUser, dateFilter, precomputedCharging
     };
 };
 const calculateTreasuryDailyTotals = (dateFilter) => {
-    const targetDate = (dateFilter && dateFilter !== 'all') ? normalizeDateStr(dateFilter) : normalizeDateStr(new Date().toISOString().slice(0, 10));
+    const targetDate = dateFilter === 'all'
+        ? null
+        : (dateFilter ? normalizeDateStr(dateFilter) : normalizeDateStr(getLocalYmd()));
     let totalZinat = 0;
     let zinatCount = 0;
     (state.zinatCollection || []).filter(matchesCurrentScope).forEach((item) => {
@@ -18127,7 +18173,7 @@ const calculateTreasuryDailyTotals = (dateFilter) => {
         userSummaries
     };
 };
-let activeTreasuryDateFilter = new Date().toISOString().slice(0, 10);
+let activeTreasuryDateFilter = getLocalYmd();
 window.setUserTreasuryCustodyLimit = async (username) => {
     const user = state.users.find(u => u.username === username || normalizeArUserKey(u.fullName) === normalizeArUserKey(username));
     if (!user)
@@ -18254,15 +18300,18 @@ const renderTreasuryDashboard = () => {
     renderTreasuryChargePolicyPanel(totals);
     const dateInput = document.getElementById('treasury-date-filter');
     if (dateInput)
-        dateInput.value = activeTreasuryDateFilter;
+        dateInput.value = activeTreasuryDateFilter === 'all' ? '' : activeTreasuryDateFilter;
     const dateIndicator = document.getElementById('treasury-date-status-indicator');
     if (dateIndicator) {
-        const todayStr = new Date().toISOString().slice(0, 10);
-        if (activeTreasuryDateFilter === todayStr) {
+        const todayStr = getLocalYmd();
+        if (activeTreasuryDateFilter === 'all') {
+            dateIndicator.innerHTML = 'الحركة المعروضة: <b style="color:#2563eb;">جميع الأيام</b>';
+        }
+        else if (activeTreasuryDateFilter === todayStr) {
             dateIndicator.innerHTML = 'الحركة المعروضة: <b style="color:#10b981;">اليوم (' + todayStr + ')</b>';
         }
         else {
-            dateIndicator.innerHTML = 'الحركة المعروضة: <b>' + activeTreasuryDateFilter + '</b>';
+            dateIndicator.innerHTML = 'الحركة المعروضة: <b style="color:#0284c7;">' + activeTreasuryDateFilter + '</b>';
         }
     }
     const kpiTotal = document.getElementById('kpi-treasury-total-today');
@@ -55480,14 +55529,16 @@ const setupEventListeners = () => {
         handlePrintTreasuryLog();
     });
     (_o = document.getElementById('btn-treasury-today')) === null || _o === void 0 ? void 0 : _o.addEventListener('click', () => {
-        activeTreasuryDateFilter = new Date().toISOString().slice(0, 10);
+        activeTreasuryDateFilter = getLocalYmd();
         renderTreasuryDashboard();
+        void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
     });
     (_p = document.getElementById('btn-treasury-yesterday')) === null || _p === void 0 ? void 0 : _p.addEventListener('click', () => {
         const y = new Date();
         y.setDate(y.getDate() - 1);
-        activeTreasuryDateFilter = y.toISOString().slice(0, 10);
+        activeTreasuryDateFilter = getLocalYmd(y);
         renderTreasuryDashboard();
+        void syncLiveChargingSalesToTreasury(activeTreasuryDateFilter, false);
     });
     (_q = document.getElementById('btn-treasury-all-dates')) === null || _q === void 0 ? void 0 : _q.addEventListener('click', () => {
         activeTreasuryDateFilter = 'all';
@@ -55497,6 +55548,11 @@ const setupEventListeners = () => {
         const val = e.target.value;
         if (val) {
             activeTreasuryDateFilter = val;
+            renderTreasuryDashboard();
+            void syncLiveChargingSalesToTreasury(val, false);
+        }
+        else {
+            activeTreasuryDateFilter = 'all';
             renderTreasuryDashboard();
         }
     });
