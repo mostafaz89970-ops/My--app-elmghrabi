@@ -1606,6 +1606,7 @@
                             <li><a href="#" class="nav-link" data-target="repaired-meters" data-permission="view_repaired_meters"><span>إصلاحات</span></a></li>
                             <li><a href="#" class="nav-link" data-target="sent-faults" data-permission="view_sent_faults"><span>مرسل أعطال</span></a></li>
                             <li><a href="#" class="nav-link" data-target="sent-replacement" data-permission="view_sent_replacement"><span>مرسل إحلال</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="sent-substituted" data-permission="view_sent_substituted"><span>مرسل استبدال</span></a></li>
                             <li><a href="#" class="nav-link" data-target="sent-scrapped" data-permission="view_sent_scrapped"><span>مرسل استغناء</span></a></li>
                             <li><a href="#" class="nav-link" data-target="sent-demolition" data-permission="view_sent_demolition"><span>مرسل هدم</span></a></li>
                             <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="meter-companies" data-permission="manage_meter_companies"><span>شركات توريد العدادات</span></a></li>
@@ -2426,6 +2427,9 @@
         </section>
         <section id="sent-replacement" class="content-section">
             <div id="sent-meters-workspace-sent-replacement"></div>
+        </section>
+        <section id="sent-substituted" class="content-section">
+            <div id="sent-meters-workspace-sent-substituted"></div>
         </section>
         <section id="sent-scrapped" class="content-section">
             <div id="sent-meters-workspace-sent-scrapped"></div>
@@ -12554,7 +12558,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261222_sent_meters_confirm_and_dropdown"></script>
+  <script defer src="./dist/index.js?v=20261222_sent_substituted_page"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {

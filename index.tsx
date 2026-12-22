@@ -1296,6 +1296,8 @@ let state = {
 
             'view_sent_replacement': { name: 'وحدة الرفع: صفحة مرسل إحلال (استلام من المجالس)', roles: ['admin', 'supervisor'] },
 
+            'view_sent_substituted': { name: 'وحدة الرفع: صفحة مرسل استبدال (استلام من المجالس)', roles: ['admin', 'supervisor'] },
+
             'view_sent_scrapped': { name: 'وحدة الرفع: صفحة مرسل استغناء (استلام من المجالس)', roles: ['admin', 'supervisor'] },
 
             'view_sent_demolition': { name: 'وحدة الرفع: صفحة مرسل هدم (استلام من المجالس)', roles: ['admin', 'supervisor'] },
@@ -1650,6 +1652,7 @@ let state = {
             'show_meter_registration_card': { name: 'عرض بطاقة تسجيل عداد جديد', roles: ['admin', 'supervisor'] },
             'show_sent_faults_card': { name: 'وحدة الرفع: بطاقة مرسل أعطال', roles: ['admin', 'supervisor'] },
             'show_sent_replacement_card': { name: 'وحدة الرفع: بطاقة مرسل إحلال', roles: ['admin', 'supervisor'] },
+            'show_sent_substituted_card': { name: 'وحدة الرفع: بطاقة مرسل استبدال', roles: ['admin', 'supervisor'] },
             'show_sent_scrapped_card': { name: 'وحدة الرفع: بطاقة مرسل استغناء', roles: ['admin', 'supervisor'] },
             'show_sent_demolition_card': { name: 'وحدة الرفع: بطاقة مرسل هدم', roles: ['admin', 'supervisor'] },
 
@@ -7308,6 +7311,7 @@ const PAGE_TO_DASHBOARD_CARD_MAP: Record<string, string[]> = {
     view_repaired_meters: ['show_repairs_card'],
     view_sent_faults: ['show_sent_faults_card'],
     view_sent_replacement: ['show_sent_replacement_card'],
+    view_sent_substituted: ['show_sent_substituted_card'],
     view_sent_scrapped: ['show_sent_scrapped_card'],
     view_sent_demolition: ['show_sent_demolition_card'],
     read_control_card: ['show_read_control_card'],
@@ -9492,6 +9496,8 @@ const renderDashboard = () => {
 
                 { id: 'sent-replacement', title: 'مرسل إحلال', permission: 'view_sent_replacement', dashboardPermission: 'show_sent_replacement_card', icon: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>', tileColor: 'tile-blue', count: scopedMeters.filter(m => m.subscriberType === 'مرفوع إحلال' && m.sentToMetersAdmin && !m.receivedByMetersAdmin).length },
 
+                { id: 'sent-substituted', title: 'مرسل استبدال', permission: 'view_sent_substituted', dashboardPermission: 'show_sent_substituted_card', icon: '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>', tileColor: 'tile-indigo', count: scopedMeters.filter(m => m.subscriberType === 'استبدال' && m.sentToMetersAdmin && !m.receivedByMetersAdmin).length },
+
                 { id: 'sent-scrapped', title: 'مرسل استغناء', permission: 'view_sent_scrapped', dashboardPermission: 'show_sent_scrapped_card', icon: '<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/>', tileColor: 'tile-slate', count: scopedMeters.filter(m => m.subscriberType === 'استغناء' && m.sentToMetersAdmin && !m.receivedByMetersAdmin).length },
 
                 { id: 'sent-demolition', title: 'مرسل هدم', permission: 'view_sent_demolition', dashboardPermission: 'show_sent_demolition_card', icon: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>', tileColor: 'tile-red', count: scopedMeters.filter(m => m.subscriberType === 'هدم' && m.sentToMetersAdmin && !m.receivedByMetersAdmin).length },
@@ -10033,7 +10039,7 @@ const renderDashboard = () => {
 
 const renderMeterDispatchButtonsHtml = (item: DataItem): string => {
     const subType = String(item.subscriberType || '').trim();
-    const eligibleForDispatch = ['مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'هدم'].includes(subType);
+    const eligibleForDispatch = ['مرفوع أعطال', 'مرفوع إحلال', 'استبدال', 'استغناء', 'هدم'].includes(subType);
     const canDispatchOrConfirm = hasButtonPermission('dispatch_council_meters') || hasButtonPermission('confirm_receive_council_meters');
     const canConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
 
@@ -36080,14 +36086,14 @@ const handlePrintJudicialControlDetails = () => {
             permissions: [
                 'view_meter_management_section', 'view_meters', 'add_meter', 'manage_meters',
                 'delete_meters', 'view_repaired_meters',
-                'view_sent_faults', 'view_sent_replacement', 'view_sent_scrapped', 'view_sent_demolition',
+                'view_sent_faults', 'view_sent_replacement', 'view_sent_substituted', 'view_sent_scrapped', 'view_sent_demolition',
                 'manage_meter_companies',
                 'manage_meter_types_admin', 'manage_meter_prices', 'manage_meter_check_status',
                 'view_meter_logs', 'manage_meter_error_codes', 'view_all_councils_meters'
             ],
             dashboardPermissions: [
                 'show_panel_meters', 'show_meter_management_card', 'show_meter_registration_card', 'show_repairs_card',
-                'show_sent_faults_card', 'show_sent_replacement_card', 'show_sent_scrapped_card', 'show_sent_demolition_card'
+                'show_sent_faults_card', 'show_sent_replacement_card', 'show_sent_substituted_card', 'show_sent_scrapped_card', 'show_sent_demolition_card'
             ],
             buttonPermissions: [
                 'meter_add_record_btn', 'meter_search_btn', 'meter_unlock_fields_btn', 'meter_clear_btn',
@@ -58500,11 +58506,12 @@ const openDebtPayoffModal = (debtId: string) => {
     // ============================================================================
     // نظام استقبال المرسل من المجالس القروية وتأكيد الاستلام (إدارة العدادات والإصلاحات)
     // ============================================================================
-    type SentMeterPageId = 'sent-faults' | 'sent-replacement' | 'sent-scrapped' | 'sent-demolition';
+    type SentMeterPageId = 'sent-faults' | 'sent-replacement' | 'sent-substituted' | 'sent-scrapped' | 'sent-demolition';
 
     const SENT_METERS_PAGE_CONFIG: Record<SentMeterPageId, { status: string; title: string; subtitle: string; icon: string; accent: string; isEndedSubscription?: boolean; isReplacementConditionMode?: boolean }> = {
         'sent-faults': { status: 'مرفوع أعطال', title: 'مرسل أعطال (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الأعطال المرسلة من المجالس القروية', icon: '⚠️', accent: '#d97706' },
         'sent-replacement': { status: 'مرفوع إحلال', title: 'مرسل إحلال (وحدة الرفع)', subtitle: 'استقبال عدادات الإحلال وتحديد حالة العداد وإعادة تهيئة العدادات مسبقة الدفع السليمة', icon: '🔄', accent: '#2563eb', isReplacementConditionMode: true },
+        'sent-substituted': { status: 'استبدال', title: 'مرسل استبدال (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الاستبدال المرسلة من المجالس القروية', icon: '🔁', accent: '#6366f1' },
         'sent-scrapped': { status: 'استغناء', title: 'مرسل استغناء (وحدة الرفع)', subtitle: 'استقبال وتأكيد استلام عدادات الاستغناء المرسلة من المجالس القروية', icon: '📦', accent: '#475569' },
         'sent-demolition': { status: 'هدم', title: 'مرسل هدم (وحدة الرفع - منتهية الاشتراك)', subtitle: 'استقبال عدادات الهدم (منتهية الاشتراك) المرسلة من المجالس القروية وتأكيد استلامها وتصفيتها نهائياً', icon: '🏚️', accent: '#dc2626', isEndedSubscription: true }
     };
@@ -58517,6 +58524,7 @@ const openDebtPayoffModal = (debtId: string) => {
     const sentMetersFilterState: Record<SentMeterPageId, { flowStatus: string; council: string; dateFrom: string; dateTo: string; search: string }> = {
         'sent-faults': { flowStatus: 'pending_receive', council: '', dateFrom: '', dateTo: '', search: '' },
         'sent-replacement': { flowStatus: 'pending_receive', council: '', dateFrom: '', dateTo: '', search: '' },
+        'sent-substituted': { flowStatus: 'pending_receive', council: '', dateFrom: '', dateTo: '', search: '' },
         'sent-scrapped': { flowStatus: 'pending_receive', council: '', dateFrom: '', dateTo: '', search: '' },
         'sent-demolition': { flowStatus: 'pending_receive', council: '', dateFrom: '', dateTo: '', search: '' }
     };
@@ -59626,7 +59634,7 @@ const openDebtPayoffModal = (debtId: string) => {
                 <td>${council}</td>
                 <td>${m.meterChassisNumber || ''}</td>
                 <td>${m.meterType || ''}</td>
-                <td>${m.removalDate || m.demolitionDate || ''}</td>
+                <td>${m.removalDate || m.installationDate || m.demolitionDate || ''}</td>
                 <td>${statusText}</td>
                 <td>${notesCell}</td>
             </tr>`;
@@ -59714,7 +59722,7 @@ const openDebtPayoffModal = (debtId: string) => {
                 if (normalizeCouncilKey(c) !== normalizeCouncilKey(fs.council)) return false;
             }
             if (fs.dateFrom || fs.dateTo) {
-                const d = String(m.meterReinitializedDate || m.replacementMeterConditionDate || m.endedSubscriptionDate || m.liquidationDate || m.sentBackToCouncilDate || m.receivedBackByCouncilDate || m.sentToMetersAdminDate || m.receivedByMetersAdminDate || m.removalDate || m.demolitionDate || '').slice(0, 10);
+                const d = String(m.meterReinitializedDate || m.replacementMeterConditionDate || m.endedSubscriptionDate || m.liquidationDate || m.sentBackToCouncilDate || m.receivedBackByCouncilDate || m.sentToMetersAdminDate || m.receivedByMetersAdminDate || m.removalDate || m.installationDate || m.demolitionDate || '').slice(0, 10);
                 if (!d || (fs.dateFrom && d < fs.dateFrom) || (fs.dateTo && d > fs.dateTo)) return false;
             }
             if (fs.search) {
@@ -59910,7 +59918,7 @@ const openDebtPayoffModal = (debtId: string) => {
                                     <td><span style="background:#f1f5f9; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">🏘️ ${councilName}</span></td>
                                     <td style="font-family:monospace; font-weight:700;">${m.meterChassisNumber || ''}</td>
                                     <td>${m.meterType || ''}</td>
-                                    <td>${m.removalDate || m.demolitionDate || ''}</td>
+                                    <td>${m.removalDate || m.installationDate || m.demolitionDate || ''}</td>
                                     <td>${sendBadge}</td>
                                     <td>${recBadge}</td>
                                     <td class="actions-cell" style="white-space:nowrap; text-align:center;">
@@ -81844,6 +81852,8 @@ const setupOrgHierarchyEvents = () => {
 
             renderFilteredMeterTable('subscribers-substituted-table', ['استبدال'], columnConfigs['subscribers-substituted']);
 
+            setTimeout(() => setupCouncilDispatchBar('subscribers-substituted', 'استبدال'), 0);
+
         } else if (targetId === 'subscribers-scrapped') {
 
             renderFilteredMeterTable('subscribers-scrapped-table', ['استغناء'], columnConfigs['subscribers-scrapped']);
@@ -81856,7 +81866,7 @@ const setupOrgHierarchyEvents = () => {
 
             setTimeout(() => setupCouncilDispatchBar('subscribers-demolition', 'هدم'), 0);
 
-        } else if (targetId === 'sent-faults' || targetId === 'sent-replacement' || targetId === 'sent-scrapped' || targetId === 'sent-demolition') {
+        } else if (targetId === 'sent-faults' || targetId === 'sent-replacement' || targetId === 'sent-substituted' || targetId === 'sent-scrapped' || targetId === 'sent-demolition') {
 
             renderSentMetersPage(targetId as SentMeterPageId);
 
@@ -89336,7 +89346,7 @@ const initMobileAdaptation = () => {
                     return;
                 }
 
-                if (targetId === 'sent-faults' || targetId === 'sent-replacement' || targetId === 'sent-scrapped' || targetId === 'sent-demolition') {
+                if (targetId === 'sent-faults' || targetId === 'sent-replacement' || targetId === 'sent-substituted' || targetId === 'sent-scrapped' || targetId === 'sent-demolition') {
                     renderSentMetersPage(targetId as SentMeterPageId);
                     return;
                 }
