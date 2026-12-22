@@ -3741,8 +3741,12 @@
                             <div class="custom-multiselect" id="filter-zinat-address-multiselect"><button type="button" class="multiselect-btn" data-placeholder="اختر العناوين...">اختر العناوين...</button><div class="multiselect-options hidden"></div></div>
                         </div>
                         <div class="input-group" style="margin-bottom: 0;">
-                            <label style="font-size: 12px; margin-bottom: 2px;">تاريخ الطلب</label>
-                            <input type="date" name="filter-date" class="table-filter">
+                            <label style="font-size: 12px; margin-bottom: 2px;">من تاريخ</label>
+                            <input type="date" name="filter-date-from" class="table-filter">
+                        </div>
+                        <div class="input-group" style="margin-bottom: 0;">
+                            <label style="font-size: 12px; margin-bottom: 2px;">إلى تاريخ</label>
+                            <input type="date" name="filter-date-to" class="table-filter">
                         </div>
                         <select name="filter-treasury-status" class="table-filter">
                             <option value="">كل حالات الخزينة</option>
@@ -12478,7 +12482,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261222_zinat_report_footer_settled"></script>
+  <script defer src="./dist/index.js?v=20261222_zinat_date_range_filter"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {

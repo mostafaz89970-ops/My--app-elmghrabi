@@ -16671,7 +16671,7 @@ const renderJudicialCollectionSection = () => {
 };
 // --- قسم تحصيل زينات ---
 const renderZinatCollectionSection = () => {
-    var _a;
+    var _a, _b, _c, _d, _e;
     const tableBody = document.querySelector('#collection-zinat-table tbody');
     const tableHead = document.querySelector('#collection-zinat-table thead');
     if (!tableBody || !tableHead)
@@ -16709,10 +16709,11 @@ const renderZinatCollectionSection = () => {
 
     `;
     const filterForm = document.getElementById('zinat-collection-filter-form');
-    const nameFilter = filterForm ? filterForm.querySelector('[name="filter-name"]').value.toLowerCase() : '';
-    const mobileFilter = filterForm ? filterForm.querySelector('[name="filter-mobile"]').value.toLowerCase() : '';
-    const dateFilter = filterForm ? filterForm.querySelector('[name="filter-date"]').value : '';
-    const treasuryStatusFilter = ((_a = filterForm === null || filterForm === void 0 ? void 0 : filterForm.querySelector('[name="filter-treasury-status"]')) === null || _a === void 0 ? void 0 : _a.value) || '';
+    const nameFilter = filterForm ? (((_a = filterForm.querySelector('[name="filter-name"]')) === null || _a === void 0 ? void 0 : _a.value.toLowerCase()) || '') : '';
+    const mobileFilter = filterForm ? (((_b = filterForm.querySelector('[name="filter-mobile"]')) === null || _b === void 0 ? void 0 : _b.value.toLowerCase()) || '') : '';
+    const dateFromFilter = filterForm ? (((_c = filterForm.querySelector('[name="filter-date-from"]')) === null || _c === void 0 ? void 0 : _c.value) || '') : '';
+    const dateToFilter = filterForm ? (((_d = filterForm.querySelector('[name="filter-date-to"]')) === null || _d === void 0 ? void 0 : _d.value) || '') : '';
+    const treasuryStatusFilter = ((_e = filterForm === null || filterForm === void 0 ? void 0 : filterForm.querySelector('[name="filter-treasury-status"]')) === null || _e === void 0 ? void 0 : _e.value) || '';
     // Address Multi-select Logic
     const addressMultiselect = document.querySelector('#filter-zinat-address-multiselect .multiselect-options');
     const addressBtn = document.querySelector('#filter-zinat-address-multiselect .multiselect-btn');
@@ -16720,14 +16721,18 @@ const renderZinatCollectionSection = () => {
     if (addressMultiselect) {
         const currentSelection = Array.from(addressMultiselect.querySelectorAll('input:checked')).map((i) => i.value);
         const uniqueAddresses = [...new Set(state.zinatCollection.filter(matchesCurrentScope).map(i => i.address).filter(a => a))].sort();
-        addressMultiselect.innerHTML = uniqueAddresses.map(addr => `
+        const addressesKey = uniqueAddresses.join('\u0001');
+        if (addressMultiselect.dataset.addressesKey !== addressesKey) {
+            addressMultiselect.innerHTML = uniqueAddresses.map(addr => `
 
-            <label><input type="checkbox" class="address-checkbox" value="${addr}" ${currentSelection.includes(addr) ? 'checked' : ''}><span>${addr}</span></label>
+                <label><input type="checkbox" class="address-checkbox" value="${addr}" ${currentSelection.includes(addr) ? 'checked' : ''}><span>${addr}</span></label>
 
-        `).join('');
+            `).join('');
+            addressMultiselect.dataset.addressesKey = addressesKey;
+        }
         selectedAddresses = Array.from(addressMultiselect.querySelectorAll('input:checked')).map((i) => i.value);
         if (addressBtn)
-            addressBtn.textContent = selectedAddresses.length > 0 ? selectedAddresses.join(', ') : (addressBtn.getAttribute('data-placeholder') || 'اختر العناوين...');
+            addressBtn.textContent = selectedAddresses.length > 0 ? selectedAddresses.join('، ') : (addressBtn.getAttribute('data-placeholder') || 'اختر العناوين...');
     }
     const isAdmin = hasPermission('manage_collection');
     const scopedZinat = state.zinatCollection.filter(matchesCurrentScope);
@@ -16737,9 +16742,11 @@ const renderZinatCollectionSection = () => {
     const filteredData = scopedZinat.filter(item => {
         const matchName = !nameFilter || (item.requesterName || '').toLowerCase().includes(nameFilter);
         const matchMobile = !mobileFilter || (item.mobile || '').toLowerCase().includes(mobileFilter);
-        const matchDate = !dateFilter || item.requestDate === dateFilter;
+        const itemDateISO = (parseDateToISO(item.requestDate || '') || (item.requestDate || '')).slice(0, 10);
+        const matchDateFrom = !dateFromFilter || (Boolean(itemDateISO) && itemDateISO >= dateFromFilter);
+        const matchDateTo = !dateToFilter || (Boolean(itemDateISO) && itemDateISO <= dateToFilter);
         const matchAddress = selectedAddresses.length === 0 || selectedAddresses.includes(item.address);
-        if (!matchName || !matchMobile || !matchDate || !matchAddress)
+        if (!matchName || !matchMobile || !matchDateFrom || !matchDateTo || !matchAddress)
             return false;
         if (treasuryStatusFilter) {
             const payments = item.payments || [];
@@ -55498,8 +55505,22 @@ const setupEventListeners = () => {
     zinatFilterForm === null || zinatFilterForm === void 0 ? void 0 : zinatFilterForm.addEventListener('change', () => {
         renderZinatCollectionSection();
     });
+    zinatFilterForm === null || zinatFilterForm === void 0 ? void 0 : zinatFilterForm.addEventListener('input', debounceUiInput((e) => {
+        const target = e.target;
+        if (target === null || target === void 0 ? void 0 : target.matches('input[type="text"]')) {
+            renderZinatCollectionSection();
+        }
+    }, 120));
     zinatFilterForm === null || zinatFilterForm === void 0 ? void 0 : zinatFilterForm.addEventListener('reset', () => {
-        setTimeout(() => renderZinatCollectionSection(), 0);
+        setTimeout(() => {
+            zinatFilterForm.querySelectorAll('#filter-zinat-address-multiselect input[type="checkbox"]').forEach((cb) => {
+                cb.checked = false;
+            });
+            const addrBtn = zinatFilterForm.querySelector('#filter-zinat-address-multiselect .multiselect-btn');
+            if (addrBtn)
+                addrBtn.textContent = addrBtn.getAttribute('data-placeholder') || 'اختر العناوين...';
+            renderZinatCollectionSection();
+        }, 0);
     });
     // Print List Buttons
     (_38 = document.getElementById('print-lost-memos-list-btn')) === null || _38 === void 0 ? void 0 : _38.addEventListener('click', () => handlePrintTable('lost-memos-table', 'قائمة المذكــــرات'));

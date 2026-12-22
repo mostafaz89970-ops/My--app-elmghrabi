@@ -22789,11 +22789,13 @@ const handlePrintJudicialControlDetails = () => {
 
         const filterForm = document.getElementById('zinat-collection-filter-form') as HTMLFormElement;
 
-        const nameFilter = filterForm ? (filterForm.querySelector('[name="filter-name"]') as HTMLInputElement).value.toLowerCase() : '';
+        const nameFilter = filterForm ? ((filterForm.querySelector('[name="filter-name"]') as HTMLInputElement | null)?.value.toLowerCase() || '') : '';
 
-        const mobileFilter = filterForm ? (filterForm.querySelector('[name="filter-mobile"]') as HTMLInputElement).value.toLowerCase() : '';
+        const mobileFilter = filterForm ? ((filterForm.querySelector('[name="filter-mobile"]') as HTMLInputElement | null)?.value.toLowerCase() || '') : '';
 
-        const dateFilter = filterForm ? (filterForm.querySelector('[name="filter-date"]') as HTMLInputElement).value : '';
+        const dateFromFilter = filterForm ? ((filterForm.querySelector('[name="filter-date-from"]') as HTMLInputElement | null)?.value || '') : '';
+
+        const dateToFilter = filterForm ? ((filterForm.querySelector('[name="filter-date-to"]') as HTMLInputElement | null)?.value || '') : '';
 
         const treasuryStatusFilter = (filterForm?.querySelector('[name="filter-treasury-status"]') as HTMLSelectElement | null)?.value || '';
 
@@ -22801,7 +22803,7 @@ const handlePrintJudicialControlDetails = () => {
 
         // Address Multi-select Logic
 
-        const addressMultiselect = document.querySelector('#filter-zinat-address-multiselect .multiselect-options');
+        const addressMultiselect = document.querySelector('#filter-zinat-address-multiselect .multiselect-options') as HTMLElement | null;
 
         const addressBtn = document.querySelector('#filter-zinat-address-multiselect .multiselect-btn');
 
@@ -22815,19 +22817,25 @@ const handlePrintJudicialControlDetails = () => {
 
             const uniqueAddresses = [...new Set(state.zinatCollection.filter(matchesCurrentScope).map(i => i.address).filter(a => a))].sort();
 
+            const addressesKey = uniqueAddresses.join('\u0001');
 
+            if (addressMultiselect.dataset.addressesKey !== addressesKey) {
 
-            addressMultiselect.innerHTML = uniqueAddresses.map(addr => `
+                addressMultiselect.innerHTML = uniqueAddresses.map(addr => `
 
-            <label><input type="checkbox" class="address-checkbox" value="${addr}" ${currentSelection.includes(addr) ? 'checked' : ''}><span>${addr}</span></label>
+                <label><input type="checkbox" class="address-checkbox" value="${addr}" ${currentSelection.includes(addr) ? 'checked' : ''}><span>${addr}</span></label>
 
-        `).join('');
+            `).join('');
+
+                addressMultiselect.dataset.addressesKey = addressesKey;
+
+            }
 
 
 
             selectedAddresses = Array.from(addressMultiselect.querySelectorAll('input:checked')).map((i: any) => i.value);
 
-            if (addressBtn) addressBtn.textContent = selectedAddresses.length > 0 ? selectedAddresses.join(', ') : (addressBtn.getAttribute('data-placeholder') || 'اختر العناوين...');
+            if (addressBtn) addressBtn.textContent = selectedAddresses.length > 0 ? selectedAddresses.join('، ') : (addressBtn.getAttribute('data-placeholder') || 'اختر العناوين...');
 
         }
 
@@ -22849,11 +22857,15 @@ const handlePrintJudicialControlDetails = () => {
 
             const matchMobile = !mobileFilter || (item.mobile || '').toLowerCase().includes(mobileFilter);
 
-            const matchDate = !dateFilter || item.requestDate === dateFilter;
+            const itemDateISO = (parseDateToISO(item.requestDate || '') || (item.requestDate || '')).slice(0, 10);
+
+            const matchDateFrom = !dateFromFilter || (Boolean(itemDateISO) && itemDateISO >= dateFromFilter);
+
+            const matchDateTo = !dateToFilter || (Boolean(itemDateISO) && itemDateISO <= dateToFilter);
 
             const matchAddress = selectedAddresses.length === 0 || selectedAddresses.includes(item.address);
 
-            if (!matchName || !matchMobile || !matchDate || !matchAddress) return false;
+            if (!matchName || !matchMobile || !matchDateFrom || !matchDateTo || !matchAddress) return false;
 
             if (treasuryStatusFilter) {
                 const payments = item.payments || [];
@@ -79231,9 +79243,23 @@ const setupOrgHierarchyEvents = () => {
             renderZinatCollectionSection();
         });
 
+        zinatFilterForm?.addEventListener('input', debounceUiInput((e) => {
+            const target = e.target as HTMLElement | null;
+            if (target?.matches('input[type="text"]')) {
+                renderZinatCollectionSection();
+            }
+        }, 120));
+
         zinatFilterForm?.addEventListener('reset', () => {
 
-            setTimeout(() => renderZinatCollectionSection(), 0);
+            setTimeout(() => {
+                zinatFilterForm.querySelectorAll('#filter-zinat-address-multiselect input[type="checkbox"]').forEach((cb) => {
+                    (cb as HTMLInputElement).checked = false;
+                });
+                const addrBtn = zinatFilterForm.querySelector('#filter-zinat-address-multiselect .multiselect-btn') as HTMLElement | null;
+                if (addrBtn) addrBtn.textContent = addrBtn.getAttribute('data-placeholder') || 'اختر العناوين...';
+                renderZinatCollectionSection();
+            }, 0);
 
         });
 
