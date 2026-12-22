@@ -8584,29 +8584,25 @@ const applyAndRenderJudicialControlList = () => {
             key: 'actions',
             header: 'إجراءات',
             render: (item) => {
-                let buttons = `<div class="actions-inline">
-
-                    ${hasButtonPermission('view_button') ? `<button class="action-btn view btn-view-details" data-id="${item.id}" data-type="judicial-control" title="عرض التفاصيل"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>` : ''}
-
-                    ${hasButtonPermission('edit_button') ? `<button class="action-btn edit btn-edit-details" data-id="${item.id}" data-type="judicial-control" title="تعديل البيانات"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>` : ''}
-
-                    ${hasButtonPermission('delete_button') ? `<button class="action-btn delete btn-delete" data-id="${item.id}" data-type="judicial-control" title="حذف المحضر"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></button>` : ''}
-
-                </div>`;
                 const rDate = new Date(item.reportDate);
                 const tDate = new Date();
                 const dTime = Math.abs(tDate.getTime() - rDate.getTime());
                 const dDays = Math.ceil(dTime / (1000 * 60 * 60 * 24));
-                if (item.reportType === 'ممارسة' && dDays > 60 && item.status !== 'تم تركيب عداد') {
-                    buttons += `<div class="actions-inline" style="margin-top: 5px; border-top: 1px solid #eee; padding-top: 5px;">
-
-                        <button class="action-btn" style="background-color: #eab308; color: white; border-color: #eab308;" onclick="window.renewPractice(${item.id})" title="تجديد الممارسة"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.3"/></svg></button>
-
-                        <button class="action-btn" style="background-color: #10b981; color: white; border-color: #10b981;" onclick="window.registerMeterInstalled(${item.id})" title="تم تركيب عداد"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M18 20V4M6 20v-4"/></svg></button>
-
-                     </div>`;
-                }
-                return buttons;
+                const needsPracticeRenew = item.reportType === 'ممارسة' && dDays > 60 && item.status !== 'تم تركيب عداد';
+                const quickBtnHtml = needsPracticeRenew
+                    ? `<button type="button" class="btn btn-sm" style="background:#eab308; color:#fff; border:none; padding:4px 9px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.78rem;" onclick="window.renewPractice(${item.id})" title="تجديد الممارسة">🔄 تجديد</button>`
+                    : (hasButtonPermission('view_button')
+                        ? `<button type="button" class="btn btn-sm btn-view-details" data-id="${item.id}" data-type="judicial-control" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:4px 9px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.78rem;" title="عرض التفاصيل">👁️ عرض</button>`
+                        : '');
+                return `
+                    <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%;">
+                        ${quickBtnHtml}
+                        <button type="button" class="btn btn-sm judicial-control-row-menu-btn" data-jc-id="${item.id}" style="background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; padding:4px 10px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.8rem; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="قائمة الإجراءات">
+                            <span>⋮ الإجراءات</span>
+                            <span style="font-size:0.7rem; color:#64748b;">▾</span>
+                        </button>
+                    </div>
+                `;
             }
         }
     ];
@@ -8647,10 +8643,115 @@ const applyAndRenderJudicialControlList = () => {
                 const value = item[col.key];
                 cellContent = (value !== undefined && value !== null) ? String(value) : '';
             }
-            const cellAttr = col.key === 'actions' ? ' class="actions-cell"' : '';
+            const cellAttr = col.key === 'actions' ? ' class="actions-cell" style="white-space: nowrap; text-align: center;"' : '';
             return `<td${cellAttr}>${cellContent}</td>`;
         }).join('');
         tableBody.appendChild(row);
+    });
+    const closeJcFloatingMenu = () => {
+        var _a;
+        (_a = document.getElementById('judicial-control-floating-actions-menu')) === null || _a === void 0 ? void 0 : _a.remove();
+    };
+    closeJcFloatingMenu();
+    if (!window.__judicialControlFloatingMenuBound) {
+        window.__judicialControlFloatingMenuBound = true;
+        document.addEventListener('click', (ev) => {
+            const target = ev.target;
+            if ((target === null || target === void 0 ? void 0 : target.closest('#judicial-control-floating-actions-menu')) || (target === null || target === void 0 ? void 0 : target.closest('.judicial-control-row-menu-btn')))
+                return;
+            closeJcFloatingMenu();
+        });
+        document.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape')
+                closeJcFloatingMenu();
+        });
+        window.addEventListener('scroll', closeJcFloatingMenu, true);
+        window.addEventListener('resize', closeJcFloatingMenu);
+    }
+    tableBody.querySelectorAll('.judicial-control-row-menu-btn').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const trigger = ev.currentTarget;
+            const recId = Number(trigger.getAttribute('data-jc-id'));
+            const existing = document.getElementById('judicial-control-floating-actions-menu');
+            if (existing && Number(existing.getAttribute('data-jc-id')) === recId) {
+                closeJcFloatingMenu();
+                return;
+            }
+            closeJcFloatingMenu();
+            const item = (state.judicialControl || []).find((z) => Number(z.id) === recId);
+            if (!item)
+                return;
+            const rDate = new Date(item.reportDate);
+            const tDate = new Date();
+            const dTime = Math.abs(tDate.getTime() - rDate.getTime());
+            const dDays = Math.ceil(dTime / (1000 * 60 * 60 * 24));
+            const needsPracticeRenew = item.reportType === 'ممارسة' && dDays > 60 && item.status !== 'تم تركيب عداد';
+            const canView = hasButtonPermission('view_button');
+            const canEdit = hasButtonPermission('edit_button');
+            const canDel = hasButtonPermission('delete_button');
+            const hasPayments = Array.isArray(item.payments) && item.payments.length > 0;
+            const menu = document.createElement('div');
+            menu.id = 'judicial-control-floating-actions-menu';
+            menu.setAttribute('data-jc-id', String(recId));
+            menu.style.cssText = 'position:fixed; z-index:2147482500; min-width:215px; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; box-shadow:0 16px 38px rgba(15,23,42,0.22); padding:6px; direction:rtl; font-family:inherit; display:flex; flex-direction:column; gap:3px;';
+            const mkItemStyle = (color = '#1e293b') => `width:100%; text-align:right; background:transparent; border:none; border-radius:8px; padding:8px 10px; font-size:0.86rem; font-weight:700; color:${color}; cursor:pointer; display:flex; align-items:center; gap:8px; font-family:inherit; transition:background 0.15s ease;`;
+            const rowsHtml = [];
+            if (canView) {
+                rowsHtml.push(`<button type="button" data-act="view" style="${mkItemStyle('#334155')}"><span>👁️</span><span>عرض تفاصيل المحضر</span></button>`);
+            }
+            if (canEdit) {
+                rowsHtml.push(`<button type="button" data-act="edit" style="${mkItemStyle('#1d4ed8')}"><span>✏️</span><span>تعديل البيانات</span></button>`);
+            }
+            if (needsPracticeRenew) {
+                rowsHtml.push(`<button type="button" data-act="renew" style="${mkItemStyle('#b45309')}"><span>🔄</span><span>تجديد الممارسة</span></button>`);
+                rowsHtml.push(`<button type="button" data-act="installed" style="${mkItemStyle('#059669')}"><span>📊</span><span>تم تركيب عداد</span></button>`);
+            }
+            if (hasPayments) {
+                rowsHtml.push(`<button type="button" data-act="print-receipt" style="${mkItemStyle('#0369a1')}"><span>🖨️</span><span>طباعة إيصال سداد رسمي</span></button>`);
+            }
+            if (canDel) {
+                rowsHtml.push(`<div style="height:1px; background:#e2e8f0; margin:3px 4px;"></div>`);
+                rowsHtml.push(`<button type="button" data-act="delete" style="${mkItemStyle('#dc2626')}"><span>🗑️</span><span>حذف المحضر</span></button>`);
+            }
+            menu.innerHTML = rowsHtml.join('');
+            document.body.appendChild(menu);
+            menu.querySelectorAll('button[data-act]').forEach(actBtn => {
+                actBtn.addEventListener('mouseenter', () => { actBtn.style.background = '#f1f5f9'; });
+                actBtn.addEventListener('mouseleave', () => { actBtn.style.background = 'transparent'; });
+                actBtn.addEventListener('click', () => {
+                    const act = actBtn.getAttribute('data-act');
+                    closeJcFloatingMenu();
+                    if (act === 'view')
+                        openJudicialControlDetails(item.id);
+                    else if (act === 'edit')
+                        openJudicialControlForm(item.id);
+                    else if (act === 'renew')
+                        window.renewPractice(item.id);
+                    else if (act === 'installed')
+                        window.registerMeterInstalled(item.id);
+                    else if (act === 'print-receipt')
+                        window.printCollectionReceipt(item.id, 'judicial');
+                    else if (act === 'delete')
+                        handleDeleteJudicialControlRecord(item.id);
+                });
+            });
+            const rect = trigger.getBoundingClientRect();
+            const mRect = menu.getBoundingClientRect();
+            const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+            const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+            let leftPos = rect.left;
+            if (leftPos + mRect.width > vw - 12)
+                leftPos = Math.max(12, vw - mRect.width - 12);
+            if (leftPos < 12)
+                leftPos = 12;
+            let topPos = rect.bottom + 6;
+            if (topPos + mRect.height > vh - 12) {
+                topPos = Math.max(12, rect.top - mRect.height - 6);
+            }
+            menu.style.left = `${leftPos}px`;
+            menu.style.top = `${topPos}px`;
+        });
     });
     // إضافة صف الإجمالي
     if (filteredData.length > 0) {
@@ -8661,7 +8762,7 @@ const applyAndRenderJudicialControlList = () => {
         const summaryRow = document.createElement('tr');
         summaryRow.style.fontWeight = 'bold';
         summaryRow.style.backgroundColor = '#f8f9fa';
-        summaryRow.innerHTML = `<td colspan="6" style="text-align: left; padding-left: 15px;">إجمالي المبالغ المحصلة</td><td colspan="2" style="color: #198754;">${totalCollected.toLocaleString()} ج.م</td>`;
+        summaryRow.innerHTML = `<td colspan="6" style="text-align: left; padding-left: 15px;">إجمالي المبالغ المحصلة</td><td colspan="3" style="color: #198754;">${totalCollected.toLocaleString()} ج.م</td><td class="actions-cell"></td>`;
         tableBody.appendChild(summaryRow);
     }
 };
