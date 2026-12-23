@@ -20977,6 +20977,20 @@ const setupLiquidationSection = () => {
 
                                 <div class="input-group">
 
+                                    <label for="liquidation-status-choice">حالة / نتيجة التصفية</label>
+
+                                    <select id="liquidation-status-choice">
+
+                                        <option value="settled">✅ تم التصفية</option>
+
+                                        <option value="unsettled">⏳ لم يصفى</option>
+
+                                    </select>
+
+                                </div>
+
+                                <div class="input-group" id="liquidation-date-group">
+
                                     <label for="liquidation-date">تاريخ التصفية</label>
 
                                     <input type="date" id="liquidation-date" required>
@@ -21012,6 +21026,20 @@ const setupLiquidationSection = () => {
         `;
         contentContainer.appendChild(section);
         (_a = document.getElementById('liquidation-form')) === null || _a === void 0 ? void 0 : _a.addEventListener('submit', handleLiquidationSave);
+        const liqChoiceEl = document.getElementById('liquidation-status-choice');
+        const syncFormLiqState = () => {
+            const isSettled = ((liqChoiceEl === null || liqChoiceEl === void 0 ? void 0 : liqChoiceEl.value) || 'settled') === 'settled';
+            const dateGroup = document.getElementById('liquidation-date-group');
+            const dateInp = document.getElementById('liquidation-date');
+            if (dateGroup)
+                dateGroup.style.display = isSettled ? '' : 'none';
+            if (dateInp) {
+                dateInp.required = isSettled;
+                if (isSettled && !dateInp.value)
+                    dateInp.value = new Date().toISOString().split('T')[0];
+            }
+        };
+        liqChoiceEl === null || liqChoiceEl === void 0 ? void 0 : liqChoiceEl.addEventListener('change', syncFormLiqState);
     }
 };
 window.openLiquidationForm = (id) => {
@@ -21025,7 +21053,12 @@ window.openLiquidationForm = (id) => {
     document.getElementById('liquidation-subscriberName').textContent = meter.subscriberName || '-';
     document.getElementById('liquidation-subscriptionCode').textContent = meter.subscriptionCode || '-';
     document.getElementById('liquidation-meterChassisNumber').textContent = meter.meterChassisNumber || '-';
-    document.getElementById('liquidation-date').value = meter.liquidationDate || '';
+    const liqStatusChoiceEl = document.getElementById('liquidation-status-choice');
+    if (liqStatusChoiceEl) {
+        liqStatusChoiceEl.value = meter.liquidationDate ? 'settled' : 'settled';
+        liqStatusChoiceEl.dispatchEvent(new Event('change'));
+    }
+    document.getElementById('liquidation-date').value = meter.liquidationDate || new Date().toISOString().split('T')[0];
     document.getElementById('liquidation-receipt').value = '';
     const preview = document.getElementById('liquidation-receipt-preview');
     if (preview) {
@@ -21038,8 +21071,10 @@ window.openLiquidationForm = (id) => {
     setPageTitle('تصفية العداد');
 };
 const handleLiquidationSave = async (e) => {
+    var _a, _b, _c;
     e.preventDefault();
     const id = parseInt(document.getElementById('liquidation-meter-id').value, 10);
+    const liqChoice = ((_a = document.getElementById('liquidation-status-choice')) === null || _a === void 0 ? void 0 : _a.value) || 'settled';
     const date = document.getElementById('liquidation-date').value;
     const fileInput = document.getElementById('liquidation-receipt');
     const meterIndex = state.meters.findIndex(m => m.id === id);
@@ -21054,12 +21089,6 @@ const handleLiquidationSave = async (e) => {
             reader.readAsDataURL(file);
         });
     }
-    state.meters[meterIndex].liquidationDate = date;
-    state.meters[meterIndex].liquidationReceiptImage = imageData;
-    logActivity('تصفية عداد', `تم تسجيل تصفية للمشترك ${state.meters[meterIndex].subscriberName}`, `تاريخ: ${date}`);
-    await saveState();
-    showToast('تم حفظ بيانات التصفية بنجاح.');
-    // Refresh and go back to originating demolition page
     let returnTarget = 'subscribers-demolition';
     try {
         const rt = sessionStorage.getItem('liquidationReturnTarget');
@@ -21069,6 +21098,34 @@ const handleLiquidationSave = async (e) => {
         }
     }
     catch (_) { }
+    const liqSource = (returnTarget === 'sent-demolition' || returnTarget === 'sent-scrapped') ? 'وحدة الرفع' : 'المجلس القروي';
+    const actorName = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم';
+    if (liqChoice === 'unsettled') {
+        delete state.meters[meterIndex].liquidationDate;
+        state.meters[meterIndex].liquidationStatus = 'لم يصفى';
+        state.meters[meterIndex].liquidationBy = actorName;
+        state.meters[meterIndex].liquidationSource = liqSource;
+    }
+    else {
+        state.meters[meterIndex].liquidationDate = date || new Date().toISOString().split('T')[0];
+        state.meters[meterIndex].liquidationStatus = 'تمت التصفية';
+        state.meters[meterIndex].liquidationBy = actorName;
+        state.meters[meterIndex].liquidationSource = liqSource;
+    }
+    state.meters[meterIndex].liquidationReceiptImage = imageData;
+    logActivity('تصفية عداد', `تحديث حالة التصفية للمشترك ${state.meters[meterIndex].subscriberName} (${liqChoice === 'unsettled' ? 'لم يصفى' : 'تمت التصفية'}) من ${liqSource}`, liqChoice === 'unsettled' ? 'لم يصفى' : `تاريخ: ${state.meters[meterIndex].liquidationDate}`);
+    await saveState();
+    showToast(liqChoice === 'unsettled'
+        ? `تم تحديث نتيجة التصفية إلى "لم يصفى" (${liqSource}) وتحديث وحدة الرفع.`
+        : `تم حفظ التصفية بنجاح (${liqSource}) وتحديث الحالة لدى وحدة الرفع.`);
+    // Refresh and go back to originating demolition page
+    if (returnTarget === 'sent-demolition' || returnTarget === 'sent-scrapped') {
+        document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
+        (_b = document.getElementById(returnTarget)) === null || _b === void 0 ? void 0 : _b.classList.add('active');
+        renderSentMetersPage(returnTarget);
+        setPageTitle(((_c = SENT_METERS_PAGE_CONFIG[returnTarget]) === null || _c === void 0 ? void 0 : _c.title) || 'وحدة الرفع');
+        return;
+    }
     const demLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${returnTarget}"]`)
         || document.querySelector('.sidebar-nav .nav-link[data-target="subscribers-demolition"]');
     if (demLink)
@@ -42947,6 +43004,10 @@ const openDemolitionEndSubscriptionModal = (meterIds, onDone) => {
     const todayStr = new Date().toISOString().split('T')[0];
     const sample = allowedMeters[0];
     const councilLabel = Array.from(new Set(allowedMeters.map(m => m.sentFromCouncil || resolveMeterCouncil(m) || 'غير محدد'))).join('، ');
+    const isEndedEditMode = allowedMeters.length === 1 && Boolean(sample.endedSubscriptionConfirmed);
+    const initialLiqChoice = sample.liquidationDate ? 'settled' : 'unsettled';
+    const initialEndDate = sample.endedSubscriptionDate || todayStr;
+    const initialLiqDate = sample.liquidationDate || initialEndDate;
     const modal = document.createElement('div');
     modal.id = 'sent-meters-end-sub-modal';
     modal.className = 'jc-modern-backdrop';
@@ -42956,7 +43017,7 @@ const openDemolitionEndSubscriptionModal = (meterIds, onDone) => {
                     <div class="jc-modern-title-wrap">
                         <span class="jc-modern-icon">🔒</span>
                         <div>
-                            <h4 class="jc-modern-title">تأكيد إنهاء الاشتراك (عداد هدم مستلم)</h4>
+                            <h4 class="jc-modern-title">${isEndedEditMode ? 'تحديث إنهاء الاشتراك ونتيجة التصفية (هدم)' : 'تأكيد إنهاء الاشتراك ونتيجة التصفية (عداد هدم مستلم)'}</h4>
                             <div class="jc-modern-subtitle">${allowedMeters.length === 1 ? `${sample.subscriberName || '-'} — شاسية: ${sample.meterChassisNumber || '-'}` : `عدد العدادات المحددة: ${allowedMeters.length} عداد`}</div>
                         </div>
                     </div>
@@ -42970,22 +43031,52 @@ const openDemolitionEndSubscriptionModal = (meterIds, onDone) => {
                             <span class="jc-modern-pill">🏘️ <b>المجلس:</b> ${councilLabel}</span>
                         </div>
                         <div class="jc-modern-field">
-                            <label for="sm-end-date">تاريخ إنهاء الاشتراك / الإغلاق النهائي</label>
-                            <input type="date" id="sm-end-date" class="jc-modern-input" value="${todayStr}" required>
+                            <label for="sm-end-date">تاريخ إنهاء الاشتراك</label>
+                            <input type="date" id="sm-end-date" class="jc-modern-input" value="${initialEndDate}" required>
+                        </div>
+                        <div class="jc-modern-field">
+                            <label for="sm-end-liquidation-status">نتيجة التصفية</label>
+                            <select id="sm-end-liquidation-status" class="jc-modern-input" required>
+                                <option value="unsettled" ${initialLiqChoice === 'unsettled' ? 'selected' : ''}>⏳ لم يصفى (إنهاء الاشتراك مع إبقاء التصفية: لم يصفى)</option>
+                                <option value="settled" ${initialLiqChoice === 'settled' ? 'selected' : ''}>✅ تم التصفية (إنهاء الاشتراك + تأكيد التصفية)</option>
+                            </select>
+                        </div>
+                        <div class="jc-modern-field" id="sm-end-liq-date-wrap" style="display:${initialLiqChoice === 'settled' ? 'block' : 'none'};">
+                            <label for="sm-end-liquidation-date">تاريخ التصفية</label>
+                            <input type="date" id="sm-end-liquidation-date" class="jc-modern-input" value="${initialLiqDate}">
                         </div>
                         <div class="jc-modern-field" style="margin-bottom:0;">
                             <label for="sm-end-notes">ملاحظات المخزن / التصفية (اختياري)</label>
-                            <textarea id="sm-end-notes" rows="2" class="jc-modern-input" placeholder="أدخل رقم محضر الإعدام أو التصفية أو ملاحظات المخزن..."></textarea>
+                            <textarea id="sm-end-notes" rows="2" class="jc-modern-input" placeholder="أدخل رقم محضر الإعدام أو التصفية أو ملاحظات المخزن...">${sample.endedSubscriptionNotes || ''}</textarea>
                         </div>
                     </div>
                     <div class="jc-modern-actions">
                         <button type="button" id="sm-end-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
-                        <button type="submit" class="jc-modern-btn jc-modern-btn-amber">🔒 تأكيد إنهاء الاشتراك نهائياً</button>
+                        <button type="submit" class="jc-modern-btn jc-modern-btn-amber">🔒 حفظ إنهاء الاشتراك ونتيجة التصفية</button>
                     </div>
                 </form>
             </div>
         `;
     document.body.appendChild(modal);
+    const liqStatusSel = modal.querySelector('#sm-end-liquidation-status');
+    const liqDateWrap = modal.querySelector('#sm-end-liq-date-wrap');
+    const liqDateInput = modal.querySelector('#sm-end-liquidation-date');
+    const endDateInputEl = modal.querySelector('#sm-end-date');
+    const syncLiqDateVisibility = () => {
+        const isSettled = (liqStatusSel === null || liqStatusSel === void 0 ? void 0 : liqStatusSel.value) === 'settled';
+        if (liqDateWrap)
+            liqDateWrap.style.display = isSettled ? 'block' : 'none';
+        if (isSettled && liqDateInput) {
+            liqDateInput.required = true;
+            if (!liqDateInput.value)
+                liqDateInput.value = (endDateInputEl === null || endDateInputEl === void 0 ? void 0 : endDateInputEl.value) || todayStr;
+        }
+        else if (liqDateInput) {
+            liqDateInput.required = false;
+        }
+    };
+    liqStatusSel === null || liqStatusSel === void 0 ? void 0 : liqStatusSel.addEventListener('change', syncLiqDateVisibility);
+    syncLiqDateVisibility();
     const onEsc = (ev) => { if (ev.key === 'Escape')
         closeModal(); };
     const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
@@ -42995,24 +43086,38 @@ const openDemolitionEndSubscriptionModal = (meterIds, onDone) => {
     modal.addEventListener('click', (ev) => { if (ev.target === modal)
         closeModal(); });
     (_d = modal.querySelector('#sent-meters-end-sub-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
-        var _a, _b;
+        var _a;
         ev.preventDefault();
-        const endDate = String(((_a = modal.querySelector('#sm-end-date')) === null || _a === void 0 ? void 0 : _a.value) || todayStr).trim() || todayStr;
-        const endNotes = String(((_b = modal.querySelector('#sm-end-notes')) === null || _b === void 0 ? void 0 : _b.value) || '').trim();
+        const endDate = String((endDateInputEl === null || endDateInputEl === void 0 ? void 0 : endDateInputEl.value) || todayStr).trim() || todayStr;
+        const endNotes = String(((_a = modal.querySelector('#sm-end-notes')) === null || _a === void 0 ? void 0 : _a.value) || '').trim();
+        const liqChoice = (liqStatusSel === null || liqStatusSel === void 0 ? void 0 : liqStatusSel.value) === 'settled' ? 'settled' : 'unsettled';
+        const liqDateVal = String((liqDateInput === null || liqDateInput === void 0 ? void 0 : liqDateInput.value) || endDate).trim() || endDate;
         const actorName = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم';
         const idSet = new Set(allowedMeters.map(m => m.id));
         state.meters = state.meters.map(m => {
             if (!idSet.has(m.id))
                 return m;
-            return Object.assign(Object.assign({}, m), { endedSubscriptionConfirmed: true, endedSubscriptionDate: endDate, endedSubscriptionBy: actorName, endedSubscriptionNotes: endNotes, liquidationDate: m.liquidationDate || endDate });
+            const updated = Object.assign(Object.assign({}, m), { endedSubscriptionConfirmed: true, endedSubscriptionDate: endDate, endedSubscriptionBy: actorName, endedSubscriptionNotes: endNotes, liquidationStatus: liqChoice === 'settled' ? 'تمت التصفية' : 'لم يصفى' });
+            if (liqChoice === 'settled') {
+                updated.liquidationDate = liqDateVal;
+                updated.liquidationSource = 'وحدة الرفع';
+                updated.liquidationBy = actorName;
+            }
+            else {
+                delete updated.liquidationDate;
+                delete updated.liquidationSource;
+                delete updated.liquidationBy;
+            }
+            return updated;
         });
         closeModal();
-        logActivity('تأكيد إنهاء اشتراك (هدم - وحدة الرفع)', `تأكيد إنهاء اشتراك وإغلاق ${allowedMeters.length} عداد هدم من (${councilLabel}).`, endNotes || undefined);
+        const liqLabel = liqChoice === 'settled' ? 'تم التصفية' : 'لم يصفى';
+        logActivity('تأكيد إنهاء اشتراك (هدم - وحدة الرفع)', `تأكيد إنهاء اشتراك ${allowedMeters.length} عداد هدم من (${councilLabel}) — نتيجة التصفية: ${liqLabel}.`, endNotes || undefined);
         await saveState();
         renderDashboard();
         if (onDone)
             onDone();
-        showToast(`تم تأكيد إنهاء الاشتراك لـ ${allowedMeters.length} عداد بنجاح 🔒`, 'success');
+        showToast(`تم حفظ إنهاء الاشتراك لـ ${allowedMeters.length} عداد (نتيجة التصفية: ${liqLabel}) 🔒`, 'success');
     });
 };
 const openReplacementConditionModal = (meterIds, onDone) => {
@@ -43468,6 +43573,7 @@ const printSentMetersManifest = (cfg, rows, filterDesc) => {
         showToast('يرجى السماح بالنوافذ المنبثقة لطباعة كشف المرسل.', 'error');
         return;
     }
+    const isEndedManifest = cfg.status === 'هدم';
     const rowsHtml = rows.map((m, idx) => {
         const council = m.sentFromCouncil || resolveMeterCouncil(m) || '—';
         const statusText = (m.endedSubscriptionConfirmed || (cfg.status === 'هدم' && m.liquidationDate))
@@ -43483,6 +43589,7 @@ const printSentMetersManifest = (cfg, rows, filterDesc) => {
                             : (m.sentToMetersAdmin
                                 ? `مرسل (${m.sentToMetersAdminDate || ''}) - ${m.sentToMetersAdminBy || ''}`
                                 : 'جاهز للإرسال')))));
+        const liqCellText = m.liquidationDate ? `تم التصفية (${m.liquidationDate}${m.liquidationSource ? ` - ${m.liquidationSource}` : ''})` : 'لم يصفى';
         const notesCell = [m.sentBackToCouncilNewChassis ? `بديل: ${m.sentBackToCouncilNewChassis}` : '', m.meterReinitializedNotes || m.replacementMeterConditionNotes || m.endedSubscriptionNotes || m.receivedBackByCouncilNotes || m.sentBackToCouncilNotes || m.receivedByMetersAdminNotes || m.sentToMetersAdminNotes || ''].filter(Boolean).join(' | ');
         return `<tr>
                 <td>${idx + 1}</td>
@@ -43498,6 +43605,7 @@ const printSentMetersManifest = (cfg, rows, filterDesc) => {
                 <td>${m.meterType || ''}</td>
                 <td>${m.removalDate || m.installationDate || m.demolitionDate || ''}</td>
                 <td>${statusText}</td>
+                ${isEndedManifest ? `<td>${liqCellText}</td>` : ''}
                 <td>${notesCell}</td>
             </tr>`;
     }).join('');
@@ -43530,8 +43638,8 @@ const printSentMetersManifest = (cfg, rows, filterDesc) => {
                 <div class="meta">تاريخ الطباعة: ${new Date().toLocaleDateString('ar-EG')}</div>
             </div>
             <table><thead><tr>
-                <th>م</th><th>ف</th><th>ح</th><th>ي</th><th>م</th><th>اسم المشترك</th><th>كود الاشتراك</th><th>العنوان</th><th>المجلس القروي</th><th>شاسية العداد</th><th>نوع العداد</th><th>تاريخ الرفع</th><th>حالة الإرسال والاستلام</th><th>ملاحظات</th>
-            </tr></thead><tbody>${rowsHtml || '<tr><td colspan="14">لا توجد سجلات</td></tr>'}</tbody></table>
+                <th>م</th><th>ف</th><th>ح</th><th>ي</th><th>م</th><th>اسم المشترك</th><th>كود الاشتراك</th><th>العنوان</th><th>المجلس القروي</th><th>شاسية العداد</th><th>نوع العداد</th><th>تاريخ الرفع</th><th>حالة الإرسال والاستلام</th>${isEndedManifest ? '<th>نتيجة التصفية</th>' : ''}<th>ملاحظات</th>
+            </tr></thead><tbody>${rowsHtml || `<tr><td colspan="${isEndedManifest ? 15 : 14}">لا توجد سجلات</td></tr>`}</tbody></table>
             <div class="sigs"><div>مسؤول المجلس القروي المرسل</div><div>أمين مخزن / مسؤول الاستلام بإدارة العدادات</div><div>يعتمد / مدير الإدارة</div></div>
             </body></html>`);
     w.document.close();
@@ -43775,6 +43883,7 @@ function buildMeterLiftingStepsModel(meter, sectionId) {
                 renderFieldCard('تأكيد إنهاء الاشتراك', meter.endedSubscriptionConfirmed ? 'منتهي الاشتراك ومعتمد' : 'قيد المتابعة', { badge: true, bg: meter.endedSubscriptionConfirmed ? '#dcfce7' : '#fef3c7', accent: meter.endedSubscriptionConfirmed ? '#166534' : '#92400e' }),
                 renderFieldCard('تاريخ إنهاء الاشتراك', meter.endedSubscriptionDate),
                 renderFieldCard('المعتمد لإنهاء الاشتراك', meter.endedSubscriptionBy),
+                renderFieldCard('نتيجة التصفية', meter.liquidationDate ? `تم التصفية${meter.liquidationSource ? ` (${meter.liquidationSource})` : ''}` : 'لم يصفى', { badge: true, bg: meter.liquidationDate ? '#ecfdf5' : '#fffbeb', accent: meter.liquidationDate ? '#047857' : '#b45309' }),
                 renderFieldCard('نوع الهدم / الإزالة', meter.demolitionType),
                 renderFieldCard('تاريخ الهدم', meter.demolitionDate),
                 renderFieldCard('المستلم للعداد', meter.meterReceivedBy),
@@ -44295,7 +44404,8 @@ const renderSentMetersPage = (sectionId) => {
     if (!isReplacementMode && ['condition_recorded', 'condition_healthy', 'condition_damaged', 'reinitialized'].includes(fs.flowStatus))
         fs.flowStatus = 'received';
     const scopedStatusMeters = (state.meters || []).filter(m => matchesMeterScope(m) && !!m.sentToMetersAdmin && String(m.sentSourceStatus || m.subscriberType || '').trim() === cfg.status);
-    const isMeterEndedSettled = (m) => Boolean(m.endedSubscriptionConfirmed || (isEndedMode && m.liquidationDate));
+    const isMeterLiquidated = (m) => Boolean(m.liquidationDate || String(m.liquidationStatus || '').trim() === 'تمت التصفية');
+    const isMeterEndedSettled = (m) => Boolean(m.endedSubscriptionConfirmed || (isEndedMode && m.receivedByMetersAdmin && m.liquidationDate));
     const isMeterAwaitingReplacementCompletion = (m) => !!m.receivedByMetersAdmin && (!m.replacementMeterCondition ||
         (isPrepaidMeterType(m.meterType) && String(m.replacementMeterCondition || '').trim() === 'سليم' && !m.meterReinitialized));
     const pendingReceiveCount = scopedStatusMeters.filter(m => !m.receivedByMetersAdmin).length;
@@ -44305,6 +44415,8 @@ const renderSentMetersPage = (sectionId) => {
             ? scopedStatusMeters.filter(m => isMeterAwaitingReplacementCompletion(m)).length
             : scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !m.sentBackToCouncil).length);
     const endedSettledCount = isEndedMode ? scopedStatusMeters.filter(m => isMeterEndedSettled(m)).length : 0;
+    const endedUnliquidatedCount = isEndedMode ? scopedStatusMeters.filter(m => isMeterEndedSettled(m) && !isMeterLiquidated(m)).length : 0;
+    const endedLiquidatedCount = isEndedMode ? scopedStatusMeters.filter(m => isMeterEndedSettled(m) && isMeterLiquidated(m)).length : 0;
     const conditionRecordedCount = isReplacementMode ? scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !!m.replacementMeterCondition).length : 0;
     const reinitializedCount = isReplacementMode ? scopedStatusMeters.filter(m => !!m.receivedByMetersAdmin && !!m.meterReinitialized).length : 0;
     const sentBackCount = (isEndedMode || isReplacementMode) ? 0 : scopedStatusMeters.filter(m => !!m.sentBackToCouncil).length;
@@ -44329,6 +44441,10 @@ const renderSentMetersPage = (sectionId) => {
             }
         }
         if (fs.flowStatus === 'ended_settled' && !isMeterEndedSettled(m))
+            return false;
+        if (fs.flowStatus === 'ended_unliquidated' && !(isMeterEndedSettled(m) && !isMeterLiquidated(m)))
+            return false;
+        if (fs.flowStatus === 'ended_liquidated' && !(isMeterEndedSettled(m) && isMeterLiquidated(m)))
             return false;
         if (fs.flowStatus === 'condition_recorded' && !(m.receivedByMetersAdmin && !!m.replacementMeterCondition))
             return false;
@@ -44398,8 +44514,16 @@ const renderSentMetersPage = (sectionId) => {
                         </button>
                         ${isEndedMode ? `
                             <button type="button" class="sm-kpi-tab" data-flow="ended_settled" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'ended_settled' ? '#b91c1c' : '#e2e8f0'}; background:${fs.flowStatus === 'ended_settled' ? '#fef2f2' : '#fff'}; transition:all 0.15s ease;">
-                                <div style="font-size:0.8rem; color:#991b1b; font-weight:700;">🔒 منتهي الاشتراك (تمت التصفية/الإغلاق)</div>
+                                <div style="font-size:0.8rem; color:#991b1b; font-weight:700;">🔒 منتهي الاشتراك (الكل)</div>
                                 <div style="font-size:1.45rem; font-weight:800; color:#dc2626; margin-top:4px;">${endedSettledCount}</div>
+                            </button>
+                            <button type="button" class="sm-kpi-tab" data-flow="ended_unliquidated" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'ended_unliquidated' ? '#d97706' : '#e2e8f0'}; background:${fs.flowStatus === 'ended_unliquidated' ? '#fffbeb' : '#fff'}; transition:all 0.15s ease;">
+                                <div style="font-size:0.8rem; color:#92400e; font-weight:700;">⏳ منتهي الاشتراك (لم يصفى)</div>
+                                <div style="font-size:1.45rem; font-weight:800; color:#b45309; margin-top:4px;">${endedUnliquidatedCount}</div>
+                            </button>
+                            <button type="button" class="sm-kpi-tab" data-flow="ended_liquidated" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'ended_liquidated' ? '#047857' : '#e2e8f0'}; background:${fs.flowStatus === 'ended_liquidated' ? '#ecfdf5' : '#fff'}; transition:all 0.15s ease;">
+                                <div style="font-size:0.8rem; color:#065f46; font-weight:700;">💰 منتهي الاشتراك (تم التصفية)</div>
+                                <div style="font-size:1.45rem; font-weight:800; color:#047857; margin-top:4px;">${endedLiquidatedCount}</div>
                             </button>
                         ` : (isReplacementMode ? `
                             <button type="button" class="sm-kpi-tab" data-flow="condition_recorded" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${['condition_recorded', 'condition_healthy', 'condition_damaged'].includes(fs.flowStatus) ? '#0284c7' : '#e2e8f0'}; background:${['condition_recorded', 'condition_healthy', 'condition_damaged'].includes(fs.flowStatus) ? '#f0f9ff' : '#fff'}; transition:all 0.15s ease;">
@@ -44425,7 +44549,9 @@ const renderSentMetersPage = (sectionId) => {
                                 <option value="pending_receive" ${fs.flowStatus === 'pending_receive' ? 'selected' : ''}>⏳ بانتظار تأكيد الاستلام</option>
                                 <option value="received" ${fs.flowStatus === 'received' ? 'selected' : ''}>${isEndedMode ? '✅ مستلم بوحدة الرفع (بانتظار الإغلاق)' : (isReplacementMode ? '✅ مستلم بوحدة الرفع' : '✅ مستلم بوحدة الرفع (قيد الإجراء)')}</option>
                                 ${isEndedMode ? `
-                                    <option value="ended_settled" ${fs.flowStatus === 'ended_settled' ? 'selected' : ''}>🔒 منتهي الاشتراك (تمت التصفية/الإغلاق)</option>
+                                    <option value="ended_settled" ${fs.flowStatus === 'ended_settled' ? 'selected' : ''}>🔒 منتهي الاشتراك (الكل)</option>
+                                    <option value="ended_unliquidated" ${fs.flowStatus === 'ended_unliquidated' ? 'selected' : ''}>⏳ منتهي الاشتراك (لم يصفى)</option>
+                                    <option value="ended_liquidated" ${fs.flowStatus === 'ended_liquidated' ? 'selected' : ''}>💰 منتهي الاشتراك (تم التصفية)</option>
                                 ` : (isReplacementMode ? `
                                     <option value="condition_recorded" ${fs.flowStatus === 'condition_recorded' ? 'selected' : ''}>📋 تم تسجيل حالة العداد (الكل)</option>
                                     <option value="condition_healthy" ${fs.flowStatus === 'condition_healthy' ? 'selected' : ''}>💚 حالة العداد: سليم</option>
@@ -44487,11 +44613,12 @@ const renderSentMetersPage = (sectionId) => {
                                 <th>تاريخ الرفع</th>
                                 <th>تفاصيل الإرسال</th>
                                 <th>حالة الاستلام</th>
+                                ${isEndedMode ? '<th>نتيجة التصفية</th>' : ''}
                                 <th>${isReplacementMode ? 'إجراءات (حالة العداد)' : 'إجراءات'}</th>
                             </tr>
                         </thead>
                         <tbody>
-                            ${filtered.length === 0 ? `<tr><td colspan="13" style="text-align:center; padding:24px; color:#64748b;">لا توجد عدادات في هذه القائمة حالياً.</td></tr>` : filtered.map((m, i) => {
+                            ${filtered.length === 0 ? `<tr><td colspan="${isEndedMode ? 14 : 13}" style="text-align:center; padding:24px; color:#64748b;">لا توجد عدادات في هذه القائمة حالياً.</td></tr>` : filtered.map((m, i) => {
         const refStr = [m.accountRefF, m.accountRefH, m.accountRefY, m.accountRefM].filter(Boolean).join('-') || (m.accountReference || '—');
         const councilName = m.sentFromCouncil || resolveMeterCouncil(m) || '—';
         const sendBadge = m.sentToMetersAdmin
@@ -44527,7 +44654,7 @@ const renderSentMetersPage = (sectionId) => {
         const rowHasAnyMenuAction = (!m.receivedByMetersAdmin && canConfirm)
             || (isReplacementMode && m.receivedByMetersAdmin && canManageReplacementCondition)
             || (canShowReinitBtn && canReinitReplacementMeter)
-            || (isEndedMode && m.receivedByMetersAdmin && !endedSettled && canEndSub)
+            || (isEndedMode && m.receivedByMetersAdmin && canEndSub)
             || (isEndedMode && m.receivedByMetersAdmin && canDemolitionLiquidation)
             || (!isEndedMode && !isReplacementMode && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn)
             || (!isEndedMode && !isReplacementMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn)
@@ -44537,6 +44664,11 @@ const renderSentMetersPage = (sectionId) => {
         const smMenuTriggerStyle = (!m.receivedByMetersAdmin && canConfirm)
             ? 'background:#fffbeb; color:#92400e; border:1px solid #f59e0b; padding:5px 10px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.78rem; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(245,158,11,0.16); white-space:nowrap;'
             : 'background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; padding:5px 10px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.78rem; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(0,0,0,0.06); white-space:nowrap;';
+        const liqStatusCellHtml = isEndedMode
+            ? `<td>${isMeterLiquidated(m)
+                ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.78rem; font-weight:800;">💰 تم التصفية${m.liquidationSource ? ` (${m.liquidationSource})` : ''}${m.liquidationDate ? `<br><small>${m.liquidationDate}${m.liquidationBy ? ` • ${m.liquidationBy}` : ''}</small>` : ''}</span>`
+                : `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#fffbeb; color:#b45309; border:1px solid #fcd34d; font-size:0.78rem; font-weight:800;">⏳ لم يصفى</span>`}</td>`
+            : '';
         return `<tr>
                                     <td><input type="checkbox" class="sm-row-cb-${sectionId}" value="${m.id}"></td>
                                     <td>${i + 1}</td>
@@ -44550,6 +44682,7 @@ const renderSentMetersPage = (sectionId) => {
                                     <td>${m.removalDate || m.installationDate || m.demolitionDate || ''}</td>
                                     <td>${sendBadge}</td>
                                     <td>${recBadge}</td>
+                                    ${liqStatusCellHtml}
                                     <td class="actions-cell" style="white-space:nowrap; text-align:center;">
                                         <div style="display:inline-flex; gap:5px; justify-content:center; align-items:center; max-width:100%;">
                                             ${(!m.receivedByMetersAdmin && canConfirm) ? `<button type="button" class="btn btn-sm sm-row-confirm" data-id="${m.id}" style="background:#059669; color:#fff; padding:5px 10px; font-size:0.78rem; font-weight:700; border-radius:8px; white-space:nowrap;" title="تأكيد استلام العداد بوحدة الرفع">✅ تأكيد الاستلام</button>` : ''}
@@ -44694,9 +44827,9 @@ const renderSentMetersPage = (sectionId) => {
                 hasAction = true;
                 itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="reinit" style="color:#0f766e;">${iconBadge('#f0fdfa', '#0f766e', '⚙️')}<span>إعادة تهيئة العداد (مسبق الدفع)</span></button>`);
             }
-            if (isEndedMode && m.receivedByMetersAdmin && !endedSettled && canEndSub) {
+            if (isEndedMode && m.receivedByMetersAdmin && canEndSub) {
                 hasAction = true;
-                itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="end-sub" style="color:#b45309;">${iconBadge('#fef3c7', '#d97706', '🔒')}<span>تأكيد إنهاء الاشتراك نهائياً</span></button>`);
+                itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="end-sub" style="color:#b45309;">${iconBadge('#fef3c7', '#d97706', '🔒')}<span>${endedSettled ? 'تعديل إنهاء الاشتراك / نتيجة التصفية' : 'تأكيد إنهاء الاشتراك ونتيجة التصفية'}</span></button>`);
             }
             if (isEndedMode && m.receivedByMetersAdmin && canDemolitionLiquidation) {
                 hasAction = true;
