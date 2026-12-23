@@ -2597,6 +2597,30 @@ const getUserRoles = (user?: any): string[] => {
 
     };
 
+    if (u.username && typeof state !== 'undefined' && Array.isArray(state?.users)) {
+
+        const normU = String(u.username || '').trim().toLowerCase();
+        const live = state.users.find((x: any) =>
+            (u.id !== undefined && x.id === u.id)
+            || (normU && String(x.username || '').trim().toLowerCase() === normU)
+        );
+
+        if (live && live !== u) {
+
+            // سجل المستخدم الحي داخل state.users هو المرجع المعتمد الوحيد للأدوار حتى لا تتسرب أدوار قديمة من الجلسة
+            const liveRoles: string[] = [];
+            const pushLiveRole = (r: any) => {
+                const key = String(r || '').trim();
+                if (key && !liveRoles.includes(key)) liveRoles.push(key);
+            };
+            if (Array.isArray(live.roles)) live.roles.forEach(pushLiveRole);
+            if (live.role) pushLiveRole(live.role);
+            if (liveRoles.length > 0) return liveRoles;
+
+        }
+
+    }
+
     if (Array.isArray(u.roles)) {
 
         u.roles.forEach(pushRole);
@@ -2606,20 +2630,6 @@ const getUserRoles = (user?: any): string[] => {
     if (u.role) {
 
         pushRole(u.role);
-
-    }
-
-    if (u.username && typeof state !== 'undefined' && Array.isArray(state?.users)) {
-
-        const live = state.users.find((x: any) => (u.id !== undefined && x.id === u.id) || x.username === u.username);
-
-        if (live && live !== u) {
-
-            if (Array.isArray(live.roles)) live.roles.forEach(pushRole);
-
-            if (live.role) pushRole(live.role);
-
-        }
 
     }
 
@@ -4305,6 +4315,8 @@ let loggedInUser: {
     allowedCouncils?: string[];
     isMeedcoSynced?: boolean;
     meedcoRoles?: string[];
+    customPermissionsLocked?: boolean;
+    manualOverrideKeys?: string[];
     permissions?: string[];
     deniedPermissions?: string[];
     dashboardPermissions?: string[];
@@ -4806,21 +4818,21 @@ const saveState = async (): Promise<boolean> => {
             meters: Array.isArray(state.meters) ? state.meters.filter((m: any) => !(m as any)._isMaasaraLiveSync) : []
         };
 
-        // 1. البث الفوري السحابي والمحلي فوراً قبل انتظار الكتابة على القرص
+        // 1. البث الفوري السحابي والمحلي أولاً عبر القناة المباشرة ثم الحفظ في IndexedDB وإشعار التبويبات بعد اكتمال الحفظ
         if (typeof cloudSyncManager !== 'undefined' && cloudSyncManager) {
 
             cloudSyncManager.pushState(persistentState);
 
         }
 
+        // 2. الحفظ المجمّع في IndexedDB ثم إرسال إشارة القراءة المحلية لضمان عدم قراءة نسخة قديمة
+        await flushAppStateToIndexedDB(persistentState);
+
         try {
             const stamp = String(Date.now());
             localStorage.setItem('__ucs_state_sync_ping', stamp);
             getPersistBroadcastChannel()?.postMessage({ type: 'state-saved', ts: stamp });
         } catch (_) {}
-
-        // 2. الحفظ المجمّع في IndexedDB دون إعاقة أو تراكم عمليات متزامنة
-        await flushAppStateToIndexedDB(persistentState);
 
         return true;
 
@@ -6647,8 +6659,8 @@ const updateUI = () => {
             } else {
                 element.style.setProperty('display', 'none', 'important');
             }
-            const navParentLi = (element.tagName === 'A' && element.closest('.nav-sub')) ? element.parentElement : null;
-            if (navParentLi && navParentLi.tagName === 'LI') {
+            const navParentLi = (element.tagName === 'A' && (element.closest('.sidebar-nav') || element.closest('.nav-sub'))) ? element.parentElement : null;
+            if (navParentLi && navParentLi.tagName === 'LI' && !navParentLi.classList.contains('nav-category')) {
                 if (allowed) navParentLi.style.removeProperty('display');
                 else navParentLi.style.setProperty('display', 'none', 'important');
             }
@@ -6852,22 +6864,14 @@ const updateUI = () => {
 
                     const hasVisible = navLinks.some(l => l.style.display !== 'none' && (!l.parentElement || l.parentElement.style.display !== 'none'));
                     const hasCatPerm = !catPerm || hasPermission(catPerm as any);
-                    const userRoleKeys = getUserRoles(liveCurUser);
-                    const roleAllowsCat = !catPerm || !!(state.settings.permissions as any)?.[catPerm]?.roles?.some((rk: string) => userRoleKeys.includes(rk));
-                    const staleAutoMeedcoCatDeny = Boolean(
-                        explicitlyDeniedCat
-                        && !manuallyDeniedCat
-                        && roleAllowsCat
-                        && hasVisible
-                    );
 
-                    if (!hasVisible || manuallyDeniedCat || (!hasCatPerm && !staleAutoMeedcoCatDeny)) {
+                    if (!hasVisible || manuallyDeniedCat || !hasCatPerm) {
 
-                        catEl.style.display = 'none';
+                        catEl.style.setProperty('display', 'none', 'important');
 
                     } else {
 
-                        catEl.style.display = '';
+                        catEl.style.removeProperty('display');
 
                     }
 
@@ -6885,10 +6889,24 @@ const updateUI = () => {
         }
         const activeSecEl = document.querySelector<HTMLElement>('.content-section.active');
         const activeSecId = activeSecEl?.id || '';
-        if ((activeSecId.startsWith('treasury-') && !hasPermission('view_treasury_section'))
-            || (activeSecId.startsWith('supply-portfolio-') && !hasPermission('view_supply_portfolio'))
-            || ((activeSecId === 'customer-management' || activeSecId === 'subscriber-statement' || activeSecId === 'account-statement' || activeSecId === 'charging-card' || activeSecId.startsWith('subscribers-')) && !hasPermission('view_subscribers_section'))) {
-            document.querySelector<HTMLElement>('.sidebar-nav .nav-link[data-target="dashboard"]')?.click();
+        const currentMahMod = activeSecId === 'meedco-admin-hub'
+            ? (document.querySelector('.sidebar-nav .nav-link.active[data-target="meedco-admin-hub"]') as HTMLElement | null)?.dataset?.adminModule || ''
+            : '';
+        if (activeSecId && activeSecId !== 'dashboard' && !isSectionAuthorized(activeSecId, currentMahMod)) {
+            const dashLink = document.querySelector<HTMLElement>('.sidebar-nav .nav-link[data-target="dashboard"]');
+            if (dashLink && hasPermission('view_dashboard')) {
+                dashLink.click();
+            } else {
+                document.querySelectorAll('.content-section.active').forEach(s => {
+                    s.classList.remove('active');
+                    (s as HTMLElement).style.display = 'none';
+                });
+                const dashSec = document.getElementById('dashboard');
+                if (dashSec) {
+                    dashSec.classList.add('active');
+                    dashSec.style.display = 'block';
+                }
+            }
         }
 
     }
@@ -7383,9 +7401,21 @@ const PAGE_TO_ORDINARY_SECTION_MAP: Record<string, string> = {
     manage_charge_correction: 'view_charges_complaints_hub',
     manage_order_sequence: 'view_charges_complaints_hub',
     view_citizen_complaints: 'view_charges_complaints_hub',
+    manage_reconciliation: 'view_charges_complaints_hub',
     view_meters: 'view_meter_management_section',
     add_meter: 'view_meter_management_section',
     view_repaired_meters: 'view_meter_management_section',
+    view_sent_faults: 'view_meter_management_section',
+    view_sent_replacement: 'view_meter_management_section',
+    view_sent_substituted: 'view_meter_management_section',
+    view_sent_scrapped: 'view_meter_management_section',
+    view_sent_demolition: 'view_meter_management_section',
+    manage_meter_companies: 'view_meter_management_section',
+    manage_meter_types_admin: 'view_meter_management_section',
+    manage_meter_prices: 'view_meter_management_section',
+    manage_meter_check_status: 'view_meter_management_section',
+    view_meter_logs: 'view_meter_management_section',
+    manage_meter_error_codes: 'view_meter_management_section',
     read_control_card: 'view_control_cards_section',
     control_card_details: 'view_control_cards_section',
     issue_control_card: 'view_control_cards_section',
@@ -7413,7 +7443,137 @@ const PAGE_TO_ORDINARY_SECTION_MAP: Record<string, string> = {
     register_transformer: 'view_transformer_management_section',
     query_transformer: 'view_transformer_management_section',
     manage_transformer_loads: 'view_transformer_management_section',
+    view_transformer_load_records: 'view_transformer_management_section',
     manage_lost_meter_memos: 'view_lost_meter_memos_section'
+};
+
+const STRICT_SECTION_REQUIRED_PERMISSION: Record<string, { perm?: string; sectionPerm?: string }> = {
+    'dashboard': { perm: 'view_dashboard' },
+    'customer-management': { perm: 'view_customer_management', sectionPerm: 'view_subscribers_section' },
+    'subscriber-statement': { perm: 'view_subscriber_statement', sectionPerm: 'view_subscribers_section' },
+    'account-statement': { perm: 'view_account_statement', sectionPerm: 'view_subscribers_section' },
+    'charging-card': { perm: 'manage_charging_card', sectionPerm: 'view_subscribers_section' },
+    'read-customer-card-page': { perm: 'read_customer_card_page', sectionPerm: 'view_subscribers_section' },
+    'meter-read-inquiry-page': { perm: 'view_meter_read_query', sectionPerm: 'view_subscribers_section' },
+    'meter-movements': { perm: 'view_meter_movements', sectionPerm: 'view_subscribers_section' },
+    'clear-card': { perm: 'manage_clear_card', sectionPerm: 'view_subscribers_section' },
+    'update-card-page': { perm: 'manage_update_card', sectionPerm: 'view_subscribers_section' },
+    'upgrade-card-g1-page': { perm: 'manage_upgrade_card_g1', sectionPerm: 'view_subscribers_section' },
+    'new-card-no-charge': { perm: 'manage_replacement_cards', sectionPerm: 'view_subscribers_section' },
+    'new-card-with-charge': { perm: 'manage_replacement_cards', sectionPerm: 'view_subscribers_section' },
+    'subscribers-all': { perm: 'view_subscribers_all', sectionPerm: 'view_subscribers_section' },
+    'subscribers-new': { perm: 'view_subscribers_new', sectionPerm: 'view_subscribers_section' },
+    'subscribers-faults': { perm: 'view_subscribers_faults', sectionPerm: 'view_subscribers_section' },
+    'subscribers-replacement': { perm: 'view_subscribers_replacement', sectionPerm: 'view_subscribers_section' },
+    'subscribers-substituted': { perm: 'view_subscribers_substituted', sectionPerm: 'view_subscribers_section' },
+    'subscribers-scrapped': { perm: 'view_subscribers_scrapped', sectionPerm: 'view_subscribers_section' },
+    'subscribers-demolition': { perm: 'view_subscribers_demolition', sectionPerm: 'view_subscribers_section' },
+    'cancel-charge-with-card': { perm: 'manage_cancel_charge_with_card', sectionPerm: 'view_charges_complaints_hub' },
+    'cancel-charge-without-card': { perm: 'manage_cancel_charge_without_card', sectionPerm: 'view_charges_complaints_hub' },
+    'lost-charges': { perm: 'manage_lost_charges', sectionPerm: 'view_charges_complaints_hub' },
+    'charges-complaints-hub': { perm: 'view_charges_complaints_hub', sectionPerm: 'view_charges_complaints_hub' },
+    'external-reconciliation-page': { perm: 'manage_reconciliation', sectionPerm: 'view_charges_complaints_hub' },
+    'meter-management': { perm: 'view_meters', sectionPerm: 'view_meter_management_section' },
+    'meter-registration': { perm: 'add_meter', sectionPerm: 'view_meter_management_section' },
+    'repaired-meters': { perm: 'view_repaired_meters', sectionPerm: 'view_meter_management_section' },
+    'sent-faults': { perm: 'view_sent_faults', sectionPerm: 'view_meter_management_section' },
+    'sent-replacement': { perm: 'view_sent_replacement', sectionPerm: 'view_meter_management_section' },
+    'sent-substituted': { perm: 'view_sent_substituted', sectionPerm: 'view_meter_management_section' },
+    'sent-scrapped': { perm: 'view_sent_scrapped', sectionPerm: 'view_meter_management_section' },
+    'sent-demolition': { perm: 'view_sent_demolition', sectionPerm: 'view_meter_management_section' },
+    'read-control-card': { perm: 'read_control_card', sectionPerm: 'view_control_cards_section' },
+    'control-card-details': { perm: 'control_card_details', sectionPerm: 'view_control_cards_section' },
+    'issue-control-card': { perm: 'issue_control_card', sectionPerm: 'view_control_cards_section' },
+    'advanced-control-card': { perm: 'advanced_control_card', sectionPerm: 'view_control_cards_section' },
+    'tech-collect-card': { perm: 'tech_collect_card', sectionPerm: 'view_control_cards_section' },
+    'tech-collect-card-details': { perm: 'tech_collect_card_details', sectionPerm: 'view_control_cards_section' },
+    'debts-management': { perm: 'debts_management', sectionPerm: 'view_debts_and_fees_section' },
+    'debt-types': { perm: 'debt_types', sectionPerm: 'view_debts_and_fees_section' },
+    'fees-stamps': { perm: 'fees_stamps', sectionPerm: 'view_debts_and_fees_section' },
+    'cleaning-fee-exceptions': { perm: 'cleaning_fee_exceptions', sectionPerm: 'view_debts_and_fees_section' },
+    'peak-debt-settings': { perm: 'peak_debt_settings', sectionPerm: 'view_debts_and_fees_section' },
+    'mukayasat-registration': { perm: 'manage_mukayasat', sectionPerm: 'view_mukayasat_section' },
+    'mukayasat-list': { perm: 'view_mukayasat_list', sectionPerm: 'view_mukayasat_section' },
+    'pending-requests-section': { perm: 'view_pending_requests', sectionPerm: 'view_mukayasat_section' },
+    'lost-memos-write': { perm: 'manage_lost_meter_memos', sectionPerm: 'view_lost_meter_memos_section' },
+    'lost-memos-search': { perm: 'manage_lost_meter_memos', sectionPerm: 'view_lost_meter_memos_section' },
+    'judicial-control-list': { perm: 'view_judicial_control_list', sectionPerm: 'view_judicial_control_section' },
+    'judicial-control-registration': { perm: 'manage_judicial_control', sectionPerm: 'view_judicial_control_section' },
+    'collection-judicial': { perm: 'view_collection_judicial', sectionPerm: 'view_collection_section' },
+    'collection-zinat': { perm: 'view_collection_zinat', sectionPerm: 'view_collection_section' },
+    'treasury-dashboard': { perm: 'view_treasury_dashboard', sectionPerm: 'view_treasury_section' },
+    'treasury-user-settlements': { perm: 'manage_treasury_settlements', sectionPerm: 'view_treasury_section' },
+    'treasury-transactions-log': { perm: 'view_treasury_transactions', sectionPerm: 'view_treasury_section' },
+    'supply-portfolio-new': { perm: 'view_supply_portfolio', sectionPerm: 'view_supply_portfolio' },
+    'supply-portfolio-archive': { perm: 'view_supply_portfolio_archive', sectionPerm: 'view_supply_portfolio' },
+    'supply-portfolio-detailed-report': { perm: 'view_supply_portfolio_detailed_report', sectionPerm: 'view_supply_portfolio' },
+    'transformer-list': { perm: 'view_transformer_list', sectionPerm: 'view_transformer_management_section' },
+    'transformer-registration': { perm: 'register_transformer', sectionPerm: 'view_transformer_management_section' },
+    'transformer-query': { perm: 'query_transformer', sectionPerm: 'view_transformer_management_section' },
+    'transformer-loads': { perm: 'manage_transformer_loads', sectionPerm: 'view_transformer_management_section' },
+    'transformer-load-records': { perm: 'view_transformer_load_records', sectionPerm: 'view_transformer_management_section' },
+    'accounting-system': { perm: 'view_accounting_system', sectionPerm: 'view_accounting_system' },
+    'accounting-save-registration': { perm: 'accounting_save_registration', sectionPerm: 'view_accounting_system' },
+    'accounting-saved-records': { perm: 'accounting_saved_records', sectionPerm: 'view_accounting_system' },
+    'accounting-query': { perm: 'accounting_query', sectionPerm: 'view_accounting_system' },
+    'accounting-subscriptions': { perm: 'view_accounting_system', sectionPerm: 'view_accounting_system' },
+    'org-hierarchy-management': { perm: 'manage_users', sectionPerm: 'view_org_structure_section' },
+    'technicians': { perm: 'view_technicians', sectionPerm: 'view_staff_technicians_section' },
+    'unified-meedco-reports': { perm: 'view_unified_meedco_reports', sectionPerm: 'view_reports_section' },
+    'reports': { perm: 'view_reports', sectionPerm: 'view_reports_section' },
+    'user-management': { perm: 'manage_users', sectionPerm: 'view_admin_super_section' },
+    'permissions': { perm: 'manage_settings', sectionPerm: 'view_admin_super_section' },
+    'activity-log': { perm: 'view_activity_log', sectionPerm: 'view_admin_super_section' },
+    'settings': { perm: 'manage_settings', sectionPerm: 'view_admin_super_section' },
+    'developer-info': { perm: 'view_developer_info' },
+    'help-error-codes': { perm: 'view_help_error_codes', sectionPerm: 'view_help_section' },
+    'help-meter-pages': { perm: 'view_help_meter_pages', sectionPerm: 'view_help_section' },
+    'help-contact-admin': { perm: 'view_help_contact_admin', sectionPerm: 'view_help_section' }
+};
+
+const isSectionAuthorized = (targetId: string, adminModule?: string, hubTab?: string, linkPerm?: string): boolean => {
+    const liveU = getLiveCurrentUserRecord();
+    if (!liveU) return false;
+    if (isSystemAdmin(liveU)) return true;
+    if (!targetId) return false;
+    if (targetId === 'subscriber-details') return true;
+    if (targetId === 'citizen-complaints') {
+        return hasPermission('view_citizen_complaints') && hasPermission('view_charges_complaints_hub');
+    }
+
+    if (isExclusiveInspectorRole(liveU)) {
+        const allowedForInspector = targetId === 'dashboard'
+            || targetId === 'mukayasat-registration'
+            || targetId === 'mukayasat-list'
+            || targetId === 'pending-requests-section'
+            || (targetId === 'developer-info' && hasPermission('view_developer_info'));
+        if (!allowedForInspector) return false;
+    }
+
+    if (targetId === 'meedco-admin-hub' && adminModule) {
+        const modLink = document.querySelector<HTMLElement>(`.sidebar-nav .nav-link[data-admin-module="${adminModule}"]`);
+        const modPerm = modLink?.dataset?.permission;
+        const modCatPerm = (modLink?.closest('.nav-category') as HTMLElement | null)?.dataset?.permission;
+        if (modCatPerm && !hasPermission(modCatPerm as any)) return false;
+        if (modPerm && !hasPermission(modPerm as any)) return false;
+        return Boolean(modPerm);
+    }
+
+    const rule = STRICT_SECTION_REQUIRED_PERMISSION[targetId];
+    if (rule) {
+        if (rule.sectionPerm && !hasPermission(rule.sectionPerm as any)) return false;
+        if (rule.perm && !hasPermission(rule.perm as any)) return false;
+    }
+
+    if (hubTab) {
+        const tabBtn = document.querySelector<HTMLElement>(`#charges-complaints-hub .hub-tab-btn[data-hub-tab="${hubTab}"]`)
+            || document.querySelector<HTMLElement>(`.sidebar-nav .nav-link[data-hub-tab="${hubTab}"]`);
+        const tabPerm = tabBtn?.dataset?.permission;
+        if (tabPerm && !hasPermission(tabPerm as any)) return false;
+    }
+
+    if (linkPerm && !hasPermission(linkPerm as any)) return false;
+    return true;
 };
 
 const SECTION_TO_DASHBOARD_PANEL_MAP: Record<string, string> = {
@@ -7585,7 +7745,7 @@ const hasPermission = (permissionKey: keyof typeof state.settings.permissions): 
 };
 
 const hasDashboardPermission = (permissionKey: keyof typeof state.settings.dashboardPermissions): boolean => {
-    return resolveUserPermissionFor(getLiveCurrentUserRecord(), 'dashboardPermissions', String(permissionKey), true);
+    return resolveUserPermissionFor(getLiveCurrentUserRecord(), 'dashboardPermissions', String(permissionKey), false);
 };
 
 const hasButtonPermission = (permissionKey: keyof typeof state.settings.buttonPermissions): boolean => {
@@ -7593,7 +7753,7 @@ const hasButtonPermission = (permissionKey: keyof typeof state.settings.buttonPe
 };
 
 const hasReportPermission = (permissionKey: keyof typeof state.settings.reportPermissions): boolean => {
-    return resolveUserPermissionFor(getLiveCurrentUserRecord(), 'reportPermissions', String(permissionKey), true);
+    return resolveUserPermissionFor(getLiveCurrentUserRecord(), 'reportPermissions', String(permissionKey), false);
 };
 
 
@@ -8313,7 +8473,7 @@ const applyMeedcoPermissionsToLocalUser = (
 
     const joinedRoles = rawRoles.join(' ');
     const matchedLocalRole = (state.settings?.roles || []).find(r =>
-        r.key !== 'admin' && rawRoles.some(rn => rn.trim().toLowerCase() === r.name.trim().toLowerCase())
+        r.key !== 'admin' && rawRoles.some(rn => rn.trim().toLowerCase() === r.name.trim().toLowerCase() || rn.trim().toLowerCase() === r.key.trim().toLowerCase())
     );
     const isCombinedChargeInit = /(الشحن\s*و?\s*التهيئة)/.test(joinedRoles);
     const isChargeOnly = !isCombinedChargeInit && /(الشحن|شحن)/.test(joinedRoles) && !/(مشرف|مدير)/.test(joinedRoles);
@@ -8344,8 +8504,9 @@ const applyMeedcoPermissionsToLocalUser = (
         userObj.roles = [...assignedRoles];
     }
 
-    // أدوار الشحن والتهيئة المنفصلة ترث القوالب المعتمدة محلياً بالكامل (بدون التقارير العامة وصفحات جميع المشتركين وحالات العدادات وإيقاف/إلغاء الشحن والمقايسات والمشاريع والحذف والتعديل)
-    if ((isCombinedChargeInit || isChargeOnly || isInitOnly) && !opts?.mergeExisting) {
+    // الأدوار المخصصة المحلية (مثل وحدة الرفع) وأدوار الشحن والتهيئة ترث صلاحيات الدور المحلي المحددة بصرامة دون تجاوز من المنظومة الأساسية
+    const hasDedicatedLocalRole = Boolean(matchedLocalRole && !['user', 'admin'].includes(matchedLocalRole.key));
+    if ((hasDedicatedLocalRole || isCombinedChargeInit || isChargeOnly || isInitOnly) && !opts?.mergeExisting) {
         clearUserCustomPermissions(userObj);
         return;
     }
@@ -8719,7 +8880,7 @@ const applyMeedcoPermissionsToLocalUser = (
 const syncRecordedMeedcoUsersFromServer = async (opts?: { refreshUI?: boolean; force?: boolean }): Promise<boolean> => {
     const now = Date.now();
     if (!opts?.force && _meedcoLoggedSyncInFlight) return _meedcoLoggedSyncInFlight;
-    if (!opts?.force && (now - _lastMeedcoLoggedSyncAt) < 1200) return false;
+    if (!opts?.force && (now - _lastMeedcoLoggedSyncAt) < 500) return false;
 
     const run = async (): Promise<boolean> => {
         const ctrl = new AbortController();
@@ -8940,7 +9101,7 @@ const installMeedcoPermLiveSync = () => {
         if (loggedInUser && !isSystemAdmin(loggedInUser) && document.visibilityState === 'visible') {
             if (_meedcoPollFailStreak >= 3) {
                 // عند توقف الخادم المحلي، قلص المحاولات ثم استأنف السرعة الفورية عند عودته
-                if ((Math.floor(Date.now() / 3000) % 5) !== 0) return;
+                if ((Math.floor(Date.now() / 1500) % 5) !== 0) return;
             }
             void syncRecordedMeedcoUsersFromServer({ refreshUI: true }).then(ok => {
                 if (ok !== undefined) _meedcoPollFailStreak = 0;
@@ -8948,7 +9109,7 @@ const installMeedcoPermLiveSync = () => {
                 _meedcoPollFailStreak++;
             });
         }
-    }, 3000);
+    }, 1500);
 };
 
 const handleLogin = async (event: Event) => {
@@ -9159,6 +9320,8 @@ const handleLogin = async (event: Event) => {
             branch: user.subAdmin || user.branch || 'all',
             isMeedcoSynced: Boolean(user.isMeedcoSynced),
             meedcoRoles: user.meedcoRoles || [],
+            customPermissionsLocked: Boolean((user as any).customPermissionsLocked),
+            manualOverrideKeys: Array.isArray((user as any).manualOverrideKeys) ? [...(user as any).manualOverrideKeys] : [],
             permissions: user.permissions,
             deniedPermissions: user.deniedPermissions,
             dashboardPermissions: user.dashboardPermissions,
@@ -9813,32 +9976,13 @@ const renderDashboard = () => {
 
         if (!isSystemAdmin(loggedInUser)) {
             const liveU = getLiveCurrentUserRecord();
-            const manualSet = new Set<string>(Array.isArray(liveU?.manualOverrideKeys) ? liveU.manualOverrideKeys : []);
-            const uRoles = getUserRoles(liveU);
-            const isProtectedPanel = panel.id === 'panel-treasury' || panel.id === 'panel-supply-portfolios' || panel.id === 'panel-admin';
             const deniedCat = !!(panel.sectionPermission && Array.isArray(liveU?.deniedPermissions) && liveU.deniedPermissions.includes(String(panel.sectionPermission)));
-            const manuallyDeniedCat = !!(deniedCat && panel.sectionPermission && manualSet.has(`permissions:${panel.sectionPermission}`));
+            const isProtectedPanel = panel.id === 'panel-treasury' || panel.id === 'panel-supply-portfolios' || panel.id === 'panel-admin';
             const hasSectionPerm = !panel.sectionPermission || hasPermission(panel.sectionPermission);
-            const hasAnyChildPagePerm = panel.actions.some(a => a.permission && hasPermission(a.permission));
-            if (isProtectedPanel) {
-                if (deniedCat) return;
-                if ((panel.id === 'panel-treasury' || panel.id === 'panel-supply-portfolios') && !hasSectionPerm) return;
-                if (panel.id === 'panel-supply-portfolios' && !hasDashboardPermission('show_supply_portfolio_card')) return;
-                if (panel.dashboardPermission && !hasDashboardPermission(panel.dashboardPermission)) return;
-            } else {
-                if (manuallyDeniedCat) return;
-                const roleAllowsCat = !panel.sectionPermission || !!(state.settings.permissions as any)?.[panel.sectionPermission]?.roles?.some((rk: string) => uRoles.includes(rk));
-                const staleMeedcoCatDeny = Boolean(deniedCat && !manuallyDeniedCat && roleAllowsCat && hasAnyChildPagePerm);
-                if (!hasSectionPerm && !staleMeedcoCatDeny) return;
-                if (panel.dashboardPermission) {
-                    const hasPanelDash = hasDashboardPermission(panel.dashboardPermission);
-                    const deniedPanel = Array.isArray(liveU?.deniedDashboardPermissions) && liveU.deniedDashboardPermissions.includes(panel.dashboardPermission);
-                    const manuallyDeniedPanel = manualSet.has(`dashboardPermissions:${panel.dashboardPermission}`);
-                    const roleAllowsPanel = !!(state.settings.dashboardPermissions as any)?.[panel.dashboardPermission]?.roles?.some((rk: string) => uRoles.includes(rk));
-                    const staleMeedcoPanelDeny = Boolean(deniedPanel && !manuallyDeniedPanel && roleAllowsPanel && hasAnyChildPagePerm);
-                    if (!hasPanelDash && !staleMeedcoPanelDeny) return;
-                }
-            }
+            if (isProtectedPanel && deniedCat) return;
+            if (!hasSectionPerm) return;
+            if (panel.id === 'panel-supply-portfolios' && !hasDashboardPermission('show_supply_portfolio_card')) return;
+            if (panel.dashboardPermission && !hasDashboardPermission(panel.dashboardPermission)) return;
         }
 
         const visibleActions = panel.actions.filter(action => {
@@ -9859,27 +10003,9 @@ const renderDashboard = () => {
 
 
 
-            // Check page permission & independent dashboard shortcut card permission
+            // Check page permission & independent dashboard shortcut card permission (strict fail-closed)
             if (action.permission && !hasPermission(action.permission)) return false;
-            if (action.dashboardPermission && !hasDashboardPermission(action.dashboardPermission)) {
-                const liveU = getLiveCurrentUserRecord();
-                const manualSet = new Set<string>(Array.isArray(liveU?.manualOverrideKeys) ? liveU.manualOverrideKeys : []);
-                const isProtectedCard = action.dashboardPermission.startsWith('show_treasury_')
-                    || action.dashboardPermission.startsWith('show_supply_')
-                    || action.id === 'supply-portfolio-new'
-                    || panel.id === 'panel-admin';
-                const uRoles = getUserRoles(liveU);
-                const roleAllowsCard = !!(state.settings.dashboardPermissions as any)?.[action.dashboardPermission]?.roles?.some((rk: string) => uRoles.includes(rk));
-                const staleMeedcoDeny = Boolean(
-                    !isProtectedCard
-                    && action.permission
-                    && Array.isArray(liveU?.deniedDashboardPermissions)
-                    && liveU.deniedDashboardPermissions.includes(action.dashboardPermission)
-                    && !manualSet.has(`dashboardPermissions:${action.dashboardPermission}`)
-                    && roleAllowsCard
-                );
-                if (!staleMeedcoDeny) return false;
-            }
+            if (action.dashboardPermission && !hasDashboardPermission(action.dashboardPermission)) return false;
             if (action.id === 'supply-portfolio-new' && !hasDashboardPermission('show_supply_portfolio_card')) return false;
 
 
@@ -36813,7 +36939,7 @@ const handlePrintJudicialControlDetails = () => {
         const isTargetReadonly = ((permTargetMode === 'user' || permTargetMode === 'meedco_users') && (!activeUser || isTargetUserAdmin)) || isRoleLockedAdmin;
 
         const getItemTargetState = (it: ResolvedPermRow): { checked: boolean; indeterminate: boolean; statusText: string; statusClass: string } => {
-            const defDashboardOrReport = it.cat === 'dashboardPermissions' || it.cat === 'reportPermissions';
+            const defDashboardOrReport = false;
             if (permTargetMode === 'all_users') {
                 if (nonAdminUsers.length > 0) {
                     const grantedCnt = nonAdminUsers.filter((u: any) => resolveUserPermissionFor(u, it.cat, it.key, defDashboardOrReport)).length;
@@ -36976,6 +37102,7 @@ const handlePrintJudicialControlDetails = () => {
             });
 
             saveState();
+            try { cloudSyncManager?.flushPendingPushNow?.(); } catch (_) {}
             if (permTargetMode === 'all_users' || permTargetMode === 'role') {
                 void pushMeedcoAppUserOverridesToServer(getMeedcoLoggedInAppUsers());
             } else if ((permTargetMode === 'user' || permTargetMode === 'meedco_users') && activeUser?.isMeedcoSynced) {
@@ -37580,6 +37707,7 @@ const handlePrintJudicialControlDetails = () => {
             permSelectedRoleKey = newKey;
             logActivity('إضافة دور وظيفي', `إضافة دور جديد: "${roleName}" (${newKey}).`, '');
             saveState();
+            try { cloudSyncManager?.flushPendingPushNow?.(); } catch (_) {}
             renderPermissionsSection();
             try { renderUserManagementSection(); } catch (_) {}
             showToast(`تم إنشاء الدور "${roleName}" بنجاح ويمكنك الآن تحديد صلاحياته أو منحه للمستخدمين.`);
@@ -75591,6 +75719,7 @@ const setupOrgHierarchyEvents = () => {
 
 
         saveState();
+        try { cloudSyncManager?.flushPendingPushNow?.(); } catch (_) {}
         if (userIndex > -1 && (state.users[userIndex] as any)?.isMeedcoSynced) {
             void pushMeedcoAppUserOverridesToServer(state.users[userIndex]);
         }
@@ -75760,12 +75889,11 @@ const setupOrgHierarchyEvents = () => {
         const fields = USER_PERM_FIELDS[category];
         if (!fields) return;
         const compositeKey = `${category}:${permissionKey}`;
-        const roleHasKey = Boolean((state.settings[category] as any)?.[permissionKey]?.roles?.includes(roleKey));
         (state.users || []).forEach((u: any) => {
             if (isSystemAdmin(u) || !getUserRoles(u).includes(roleKey)) return;
             u.appOverridesLocalUpdatedAt = Date.now();
             if (u.isMeedcoSynced) u.customPermissionsLocked = true;
-            // الحفاظ على الصلاحية المخصصة الفردية للمستخدم دون مسحها عند تعديل صلاحيات الدور العام
+            // الحفاظ على الصلاحية المخصصة الفردية للمستخدم دون مسحها، ومنع تسرب صلاحيات الدور كاستثناء فردي دائم
             const hasExplicitManualOverride = Array.isArray(u.manualOverrideKeys) && u.manualOverrideKeys.includes(compositeKey);
             if (!hasExplicitManualOverride) {
                 if (Array.isArray(u[fields.allow])) {
@@ -75774,9 +75902,6 @@ const setupOrgHierarchyEvents = () => {
                 if (Array.isArray(u[fields.deny])) {
                     u[fields.deny] = u[fields.deny].filter((k: string) => k !== permissionKey);
                 }
-            }
-            if (category === 'permissions' && roleHasKey) {
-                unlockDashboardAndSectionForGrantedPage(u, permissionKey, true);
             }
             syncCurrentLoggedInUserMirror(u);
         });
@@ -75810,6 +75935,30 @@ const setupOrgHierarchyEvents = () => {
 
             }
 
+            const ordSec = PAGE_TO_ORDINARY_SECTION_MAP[String(permissionKey)];
+            if (ordSec) {
+                const secEntry = (state.settings.permissions as any)?.[ordSec];
+                if (secEntry && Array.isArray(secEntry.roles) && !secEntry.roles.includes(roleKey)) {
+                    secEntry.roles.push(roleKey);
+                    syncRolePermissionToUsers('permissions', roleKey, ordSec);
+                }
+                const panelPerm = SECTION_TO_DASHBOARD_PANEL_MAP[ordSec];
+                if (panelPerm) {
+                    const pEntry = (state.settings.dashboardPermissions as any)?.[panelPerm];
+                    if (pEntry && Array.isArray(pEntry.roles) && !pEntry.roles.includes(roleKey)) {
+                        pEntry.roles.push(roleKey);
+                        syncRolePermissionToUsers('dashboardPermissions', roleKey, panelPerm);
+                    }
+                }
+            }
+            (PAGE_TO_DASHBOARD_CARD_MAP[String(permissionKey)] || []).forEach(cardKey => {
+                const cEntry = (state.settings.dashboardPermissions as any)?.[cardKey];
+                if (cEntry && Array.isArray(cEntry.roles) && !cEntry.roles.includes(roleKey)) {
+                    cEntry.roles.push(roleKey);
+                    syncRolePermissionToUsers('dashboardPermissions', roleKey, cardKey);
+                }
+            });
+
         } else {
 
             // Remove role from permission
@@ -75826,8 +75975,8 @@ const setupOrgHierarchyEvents = () => {
 
         syncRolePermissionToUsers('permissions', roleKey, String(permissionKey));
 
-        // ملاحظة: إخفاء أو إظهار الصفحة يتحكم في القائمة الجانبية والوصول لها، بينما تظل بطاقة الاختصار بالرئيسية مستقلة عبر صلاحية البطاقة نفسها
         saveState();
+        try { cloudSyncManager?.flushPendingPushNow?.(); } catch (_) {}
 
         updateUI();
 
@@ -75890,6 +76039,7 @@ const setupOrgHierarchyEvents = () => {
         syncRolePermissionToUsers('dashboardPermissions', roleKey, String(permissionKey));
 
         saveState();
+        try { cloudSyncManager?.flushPendingPushNow?.(); } catch (_) {}
 
         updateUI();
 
@@ -75948,6 +76098,7 @@ const setupOrgHierarchyEvents = () => {
         syncRolePermissionToUsers('buttonPermissions', roleKey, String(permissionKey));
 
         saveState();
+        try { cloudSyncManager?.flushPendingPushNow?.(); } catch (_) {}
 
         updateUI();
 
@@ -76006,6 +76157,7 @@ const setupOrgHierarchyEvents = () => {
         syncRolePermissionToUsers('reportPermissions', roleKey, String(permissionKey));
 
         saveState();
+        try { cloudSyncManager?.flushPendingPushNow?.(); } catch (_) {}
 
         updateUI();
 
@@ -81272,25 +81424,9 @@ const setupOrgHierarchyEvents = () => {
 
         const requiredPermission = ((targetLink as HTMLElement).dataset.permission || sectionPermissionMap[targetId]) as any;
 
-        if ((targetId === 'help-error-codes' || targetId === 'help-meter-pages' || targetId === 'help-contact-admin') && !hasPermission('view_help_section')) {
-            showToast('قسم المساعدة مغلق لهذا المستخدم.', 'error');
-            return;
-        }
-        if (targetId.startsWith('treasury-') && !hasPermission('view_treasury_section')) {
-            showToast('قسم الخزينة مغلق لهذا المستخدم.', 'error');
-            return;
-        }
-        if (targetId.startsWith('supply-portfolio-') && !hasPermission('view_supply_portfolio')) {
-            showToast('قسم حافظات التوريد مغلق لهذا المستخدم.', 'error');
-            return;
-        }
-
-        if (requiredPermission && !hasPermission(requiredPermission)) {
-
+        if (!isSectionAuthorized(targetId, adminModule, hubTab, requiredPermission ? String(requiredPermission) : undefined)) {
             showToast('ليس لديك صلاحية للوصول إلى هذا القسم.', 'error');
-
             return;
-
         }
 
 
@@ -88593,9 +88729,19 @@ const initMobileAdaptation = () => {
 
         private lastAppliedTimestamp: number = 0;
 
+        private lastRemoteLatestSignature: string = '';
+
+        private lastRemoteAuthMetaTimestamp: number = 0;
+
+        private lastRemoteAuthMetaSignature: string = '';
+
+        private lastPushedAuthMetaSig: string = '';
+
         private pushTimer: any = null;
 
         private pendingPushArgs: { state: any; author: string; timestamp: number } | null = null;
+
+        private pendingAuthMetaPayload: any = null;
 
         private pendingMaintenancePayload: { active: boolean; message: string; updatedAt: number; senderId: string; author: string } | null = null;
 
@@ -88637,11 +88783,22 @@ const initMobileAdaptation = () => {
                             return;
                         }
 
+                        if (data.type === 'auth-meta-sync' && data.authMeta) {
+                            const sig = `${data.senderId || ''}:${data.timestamp || 0}`;
+                            if (sig !== this.lastRemoteAuthMetaSignature) {
+                                this.lastRemoteAuthMetaSignature = sig;
+                                this.applyRemoteAuthMeta(data.authMeta, data.author || 'تبويب آخر', Number(data.timestamp || Date.now()));
+                            }
+                            return;
+                        }
+
                         if (data.state) {
 
-                            if (!data.timestamp || data.timestamp > this.lastAppliedTimestamp) {
+                            const sig = `${data.senderId || ''}:${data.timestamp || 0}`;
+                            if (!data.timestamp || sig !== this.lastRemoteLatestSignature) {
 
-                                this.lastAppliedTimestamp = data.timestamp || Date.now();
+                                this.lastRemoteLatestSignature = sig;
+                                this.lastAppliedTimestamp = Math.max(this.lastAppliedTimestamp, Number(data.timestamp || Date.now()));
 
                                 this.applyRemoteState(data.state, data.author || 'تبويب آخر', data.timestamp);
 
@@ -88787,11 +88944,11 @@ const initMobileAdaptation = () => {
 
                     if (data.senderId === this.sessionId) return; // تجاهل التحديث الصادر من نفس هذه النافذة
 
-                    if (data.timestamp && data.timestamp <= this.lastAppliedTimestamp) return; // تم تطبيقه مسبقاً
+                    const remoteSig = `${data.senderId || 'remote'}:${data.timestamp || 0}`;
+                    if (remoteSig === this.lastRemoteLatestSignature) return; // تم تطبيقه مسبقاً
 
-
-
-                    this.lastAppliedTimestamp = data.timestamp || Date.now();
+                    this.lastRemoteLatestSignature = remoteSig;
+                    this.lastAppliedTimestamp = Math.max(this.lastAppliedTimestamp, Number(data.timestamp || Date.now()));
 
                     console.log("⚡ استلام بث فوري مباشر من السحابة:", data.author);
 
@@ -88815,10 +88972,28 @@ const initMobileAdaptation = () => {
 
                 });
 
+                // 4. قناة سريعة وخفيفة لمزامنة الأدوار والصلاحيات والمستخدمين في أقل من 200ms
+                this.db.ref('appSync/authMeta').on('value', (snap: any) => {
+                    const am = snap.val();
+                    if (!am || !am.authMeta) return;
+                    if (am.senderId === this.sessionId) return;
+                    const sig = `${am.senderId || 'remote'}:${am.timestamp || 0}`;
+                    if (sig === this.lastRemoteAuthMetaSignature) return;
+                    this.lastRemoteAuthMetaSignature = sig;
+                    this.lastRemoteAuthMetaTimestamp = Math.max(this.lastRemoteAuthMetaTimestamp, Number(am.timestamp || 0));
+                    this.applyRemoteAuthMeta(am.authMeta, am.author || 'المسؤول', Number(am.timestamp || Date.now()));
+                });
+
                 if (this.pendingMaintenancePayload) {
                     const mp = this.pendingMaintenancePayload;
                     this.pendingMaintenancePayload = null;
                     this.db.ref('appSync/maintenance').set(mp).catch(() => {});
+                }
+
+                if (this.pendingAuthMetaPayload) {
+                    const amp = this.pendingAuthMetaPayload;
+                    this.pendingAuthMetaPayload = null;
+                    this.db.ref('appSync/authMeta').set(amp).catch(() => {});
                 }
 
                 if (this.pendingPushArgs) {
@@ -88875,11 +89050,50 @@ const initMobileAdaptation = () => {
 
             const timestamp = Date.now();
 
-            this.lastAppliedTimestamp = timestamp;
+            // 1. استخراج حزمة الصلاحيات والأدوار الخفيفة وبثها لحظياً (0ms) عبر القناتين المحلية والسحابية
+            const authMetaPayloadData = {
+                roles: state.settings?.roles || [],
+                permissions: state.settings?.permissions || {},
+                dashboardPermissions: state.settings?.dashboardPermissions || {},
+                buttonPermissions: state.settings?.buttonPermissions || {},
+                reportPermissions: state.settings?.reportPermissions || {},
+                maintenanceMode: Boolean(state.settings?.maintenanceMode),
+                maintenanceMessage: state.settings?.maintenanceMessage || '',
+                users: Array.isArray(newState?.users) ? newState.users : (state.users || []),
+                _deletedIds: state._deletedIds || { meters: [], debts: [], users: [], transformers: [] }
+            };
+            const authMetaSig = (() => {
+                try { return JSON.stringify(authMetaPayloadData); } catch { return String(timestamp); }
+            })();
+            const authChanged = authMetaSig !== this.lastPushedAuthMetaSig;
+            if (authChanged) {
+                this.lastPushedAuthMetaSig = authMetaSig;
+                const cleanAuthMeta = JSON.parse(authMetaSig);
+                if (this.localChannel) {
+                    try {
+                        this.localChannel.postMessage({
+                            type: 'auth-meta-sync',
+                            senderId: this.sessionId,
+                            timestamp,
+                            author,
+                            authMeta: cleanAuthMeta
+                        });
+                    } catch (_) {}
+                }
+                const firebaseAuthPayload = {
+                    senderId: this.sessionId,
+                    timestamp,
+                    author,
+                    authMeta: cleanAuthMeta
+                };
+                if (this.db) {
+                    this.db.ref('appSync/authMeta').set(firebaseAuthPayload).catch(() => {});
+                } else {
+                    this.pendingAuthMetaPayload = firebaseAuthPayload;
+                }
+            }
 
-
-
-            // 1. بث فوري مباشر لجميع التبويبات المفتوحة محلياً (0 مللي ثانية)
+            // 2. بث فوري مباشر لجميع التبويبات المفتوحة محلياً (0 مللي ثانية)
 
             if (this.localChannel) {
 
@@ -89147,7 +89361,20 @@ const initMobileAdaptation = () => {
 
                     const prevMaintMode = state.settings?.maintenanceMode;
                     const prevMaintMsg = state.settings?.maintenanceMessage;
+                    const prevPermDict = state.settings;
                     state.settings = mergeWithDefaults(remoteState.settings, state.settings);
+
+                    // فرض الأدوار ومصفوفات الصلاحيات القادمة من المسؤول كما هي بدقة دون بقايا محلية قديمة
+                    if (Array.isArray(remoteState.settings.roles)) {
+                        state.settings.roles = JSON.parse(JSON.stringify(remoteState.settings.roles));
+                    }
+                    (['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'] as const).forEach(cat => {
+                        if (remoteState.settings[cat] && typeof remoteState.settings[cat] === 'object') {
+                            state.settings[cat] = JSON.parse(JSON.stringify(remoteState.settings[cat]));
+                        } else if (!state.settings[cat]) {
+                            state.settings[cat] = (prevPermDict as any)?.[cat] || {};
+                        }
+                    });
 
                     ensureDefaultPermissions(state.settings);
 
@@ -89354,7 +89581,19 @@ const initMobileAdaptation = () => {
                 }
 
                 if (targetId === 'sent-faults' || targetId === 'sent-replacement' || targetId === 'sent-substituted' || targetId === 'sent-scrapped' || targetId === 'sent-demolition') {
+                    if (!isSectionAuthorized(targetId)) {
+                        updateUI();
+                        return;
+                    }
                     renderSentMetersPage(targetId as SentMeterPageId);
+                    return;
+                }
+
+                const activeMahMod = targetId === 'meedco-admin-hub'
+                    ? (document.querySelector('.sidebar-nav .nav-link.active[data-target="meedco-admin-hub"]') as HTMLElement | null)?.dataset?.adminModule || ''
+                    : '';
+                if (targetId !== 'dashboard' && !isSectionAuthorized(targetId, activeMahMod)) {
+                    updateUI();
                     return;
                 }
 
@@ -89774,22 +90013,119 @@ const initMobileAdaptation = () => {
 
 
 
+        public async applyRemoteAuthMeta(authMeta: any, author: string, remoteTimestamp?: number) {
+            if (!authMeta || this.isApplyingRemoteState) return;
+            this.isApplyingRemoteState = true;
+            try {
+                if (!state._deletedIds) state._deletedIds = { meters: [], debts: [], users: [], transformers: [] };
+                if (authMeta._deletedIds) {
+                    state._deletedIds.users = Array.from(new Set([...(state._deletedIds.users || []), ...(authMeta._deletedIds.users || [])]));
+                }
+                if (Array.isArray(authMeta.roles)) {
+                    state.settings.roles = JSON.parse(JSON.stringify(authMeta.roles));
+                }
+                (['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'] as const).forEach(cat => {
+                    if (authMeta[cat] && typeof authMeta[cat] === 'object') {
+                        (state.settings as any)[cat] = JSON.parse(JSON.stringify(authMeta[cat]));
+                    }
+                });
+                ensureDefaultPermissions(state.settings);
+
+                if (Array.isArray(authMeta.users) && authMeta.users.length > 0) {
+                    const deletedSet = new Set(state._deletedIds?.users || []);
+                    const remoteFiltered = authMeta.users.filter((u: any) => u?.username && !deletedSet.has(u.username));
+                    const mergedByUser = new Map<string, any>();
+                    remoteFiltered.forEach((u: any) => mergedByUser.set(String(u.username), u));
+                    (state.users || []).forEach((localU: any) => {
+                        if (!localU?.username || deletedSet.has(localU.username)) return;
+                        const uKey = String(localU.username);
+                        const existingRemote = mergedByUser.get(uKey);
+                        if (!existingRemote) {
+                            if (localU.isMeedcoSynced) mergedByUser.set(uKey, localU);
+                        } else if (localU.isMeedcoSynced && !existingRemote.isMeedcoSynced) {
+                            existingRemote.isMeedcoSynced = true;
+                            if (!Array.isArray(existingRemote.meedcoRoles) && Array.isArray(localU.meedcoRoles)) existingRemote.meedcoRoles = localU.meedcoRoles;
+                            if (!Array.isArray(existingRemote.meedcoPermissions) && Array.isArray(localU.meedcoPermissions)) existingRemote.meedcoPermissions = localU.meedcoPermissions;
+                        }
+                    });
+                    state.users = Array.from(mergedByUser.values());
+                }
+
+                if (typeof loggedInUser !== 'undefined' && loggedInUser) {
+                    const found = (state.users || []).find((u: any) => isSameAppUserRecord(loggedInUser, u));
+                    if (found) {
+                        if (found.isSuspended) {
+                            const reason = found.suspendReason || 'تم إيقاف حسابك من قِبل الإدارة.';
+                            handleLogout();
+                            showAccountSuspendedAlert(reason);
+                            return;
+                        }
+                        syncCurrentLoggedInUserMirror(found);
+                    }
+                }
+
+                const persistPromise = flushAppStateToIndexedDB({
+                    ...state,
+                    meters: Array.isArray(state.meters) ? state.meters.filter((m: any) => !(m as any)._isMaasaraLiveSync) : []
+                }).catch(() => {});
+
+                if (loggedInUser) {
+                    updateUI();
+                    if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
+                    else if (document.getElementById('permissions')?.classList.contains('active')) (window as any).__renderPermissionsSectionSafe?.();
+                    else if (document.getElementById('user-management')?.classList.contains('active')) renderUserManagementSection();
+                    else this.refreshCurrentActiveView();
+                } else {
+                    populateUserDropdown();
+                }
+                if (remoteTimestamp) this.lastRemoteAuthMetaTimestamp = Math.max(this.lastRemoteAuthMetaTimestamp, remoteTimestamp);
+                await persistPromise;
+                console.log("⚡ تم تطبيق مزامنة الأدوار والصلاحيات الفورية من:", author);
+            } catch (err) {
+                console.warn('applyRemoteAuthMeta notice:', err);
+            } finally {
+                this.isApplyingRemoteState = false;
+            }
+        }
+
         public async pullLatestQuietly(forceApply: boolean = false) {
             if (!this.db || this.isQuietPullInFlight || this.isApplyingRemoteState) return;
             this.isQuietPullInFlight = true;
             try {
-                const tsSnap = await this.db.ref('appSync/latest/timestamp').once('value');
+                const [tsSnap, authTsSnap] = await Promise.all([
+                    this.db.ref('appSync/latest/timestamp').once('value'),
+                    this.db.ref('appSync/authMeta/timestamp').once('value')
+                ]);
                 const remoteTs = Number(tsSnap.val() || 0);
+                const remoteAuthTs = Number(authTsSnap.val() || 0);
+
+                if (remoteAuthTs > this.lastRemoteAuthMetaTimestamp) {
+                    const authSnap = await this.db.ref('appSync/authMeta').once('value');
+                    const authData = authSnap.val();
+                    if (authData && authData.authMeta && authData.senderId !== this.sessionId) {
+                        const sig = `${authData.senderId || 'remote'}:${authData.timestamp || remoteAuthTs}`;
+                        if (forceApply || sig !== this.lastRemoteAuthMetaSignature) {
+                            this.lastRemoteAuthMetaSignature = sig;
+                            this.lastRemoteAuthMetaTimestamp = Number(authData.timestamp || remoteAuthTs);
+                            await this.applyRemoteAuthMeta(authData.authMeta, authData.author || 'المسؤول', this.lastRemoteAuthMetaTimestamp);
+                        }
+                    } else if (authData?.timestamp) {
+                        this.lastRemoteAuthMetaTimestamp = Math.max(this.lastRemoteAuthMetaTimestamp, Number(authData.timestamp));
+                    }
+                }
+
                 if (!forceApply && (!remoteTs || remoteTs <= this.lastAppliedTimestamp)) {
                     if (this.syncStatus === 'connecting') this.updateStatus('connected');
                     return;
                 }
                 const snap = await this.db.ref('appSync/latest').once('value');
                 const data = snap.val();
-                if (data && data.state) {
+                if (data && data.state && data.senderId !== this.sessionId) {
                     const effectiveTs = Number(data.timestamp || remoteTs || Date.now());
-                    if (forceApply || effectiveTs > this.lastAppliedTimestamp) {
-                        this.lastAppliedTimestamp = effectiveTs;
+                    const sig = `${data.senderId || 'remote'}:${effectiveTs}`;
+                    if (forceApply || sig !== this.lastRemoteLatestSignature) {
+                        this.lastRemoteLatestSignature = sig;
+                        this.lastAppliedTimestamp = Math.max(this.lastAppliedTimestamp, effectiveTs);
                         await this.applyRemoteState(data.state, data.author || 'السحابة', effectiveTs);
                     }
                 }
@@ -89806,12 +90142,12 @@ const initMobileAdaptation = () => {
 
         public startFastBackgroundSync() {
             if (this.quietSyncInterval) return;
-            // فحص صامت سريع كل 8 ثوانٍ لاكتشاف أي تحديثات فوراً حتى مع تجميد WebSocket في المتصفح
+            // فحص صامت فائق السرعة كل ثانيتين لضمان تطبيق تحديثات الأدوار والصلاحيات فوراً في كل المتصفحات
             this.quietSyncInterval = setInterval(() => {
                 if (document.visibilityState === 'visible') {
                     this.pullLatestQuietly(false);
                 }
-            }, 8000);
+            }, 2000);
         }
 
         public pullFullSnapshot() {
