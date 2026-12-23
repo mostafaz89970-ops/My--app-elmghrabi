@@ -384,6 +384,11 @@ const LIFTING_AUDITOR_ROLE_GRANTS = {
     buttonPermissions: new Set([
         'view_button', 'lifting_audit_print_btn', 'lifting_audit_export_btn', 'lifting_audit_reset_filters_btn', 'sm_print_manifest_btn',
         'sm_view_meter_journey_btn', 'sm_view_print_card_btn',
+        'sm_faults_view_journey_btn', 'sm_faults_print_manifest_btn',
+        'sm_replacement_view_journey_btn', 'sm_replacement_print_manifest_btn',
+        'sm_substituted_view_journey_btn', 'sm_substituted_print_manifest_btn',
+        'sm_scrapped_view_journey_btn', 'sm_scrapped_print_manifest_btn',
+        'sm_demolition_view_journey_btn', 'sm_demolition_print_manifest_btn',
         'custom_report_generate_btn', 'custom_report_print_btn'
     ]),
     reportPermissions: new Set([
@@ -1116,6 +1121,35 @@ let state = {
             'sm_view_meter_journey_btn': { name: 'صفحات مرسل وحدة الرفع: زر "عرض بيانات العداد وخطوات التنفيذ"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
             'sm_view_print_card_btn': { name: 'صفحات مرسل وحدة الرفع: زر "طباعة بطاقة خطوات العداد" داخل نافذة العرض', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports'] },
             'sm_print_manifest_btn': { name: 'صفحات مرسل وحدة الرفع: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'sm_faults_confirm_btn': { name: 'مرسل أعطال: زر "تأكيد الاستلام"', roles: ['admin', 'supervisor'] },
+            'sm_faults_process_return_btn': { name: 'مرسل أعطال: زر "تم الإصلاح / الاستبدال وإرسال للمجلس"', roles: ['admin', 'supervisor'] },
+            'sm_faults_cancel_btn': { name: 'مرسل أعطال: زر "إلغاء الإرسال / الاستلام"', roles: ['admin'] },
+            'sm_faults_view_journey_btn': { name: 'مرسل أعطال: زر "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_faults_print_manifest_btn': { name: 'مرسل أعطال: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'sm_replacement_confirm_btn': { name: 'مرسل إحلال: زر "تأكيد الاستلام"', roles: ['admin', 'supervisor'] },
+            'sm_replacement_condition_btn': { name: 'مرسل إحلال: زر "تسجيل / تعديل حالة العداد"', roles: ['admin', 'supervisor'] },
+            'sm_replacement_reinit_btn': { name: 'مرسل إحلال: زر "إعادة تهيئة العداد (مسبق الدفع)"', roles: ['admin', 'supervisor'] },
+            'sm_replacement_cancel_btn': { name: 'مرسل إحلال: زر "إلغاء الإرسال / الاستلام"', roles: ['admin'] },
+            'sm_replacement_view_journey_btn': { name: 'مرسل إحلال: زر "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_replacement_print_manifest_btn': { name: 'مرسل إحلال: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'sm_substituted_confirm_btn': { name: 'مرسل استبدال: زر "تأكيد الاستلام"', roles: ['admin', 'supervisor'] },
+            'sm_substituted_condition_btn': { name: 'مرسل استبدال: زر "تسجيل / تعديل حالة العداد"', roles: ['admin', 'supervisor'] },
+            'sm_substituted_reinit_btn': { name: 'مرسل استبدال: زر "إعادة تهيئة العداد (مسبق الدفع)"', roles: ['admin', 'supervisor'] },
+            'sm_substituted_cancel_btn': { name: 'مرسل استبدال: زر "إلغاء الإرسال / الاستلام"', roles: ['admin'] },
+            'sm_substituted_view_journey_btn': { name: 'مرسل استبدال: زر "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_substituted_print_manifest_btn': { name: 'مرسل استبدال: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'sm_scrapped_confirm_btn': { name: 'مرسل استغناء: زر "تأكيد الاستلام"', roles: ['admin', 'supervisor'] },
+            'sm_scrapped_liquidation_btn': { name: 'مرسل استغناء: زر "تصفية / إغلاق الاستغناء"', roles: ['admin', 'supervisor'] },
+            'sm_scrapped_council_confirm_btn': { name: 'مرسل استغناء: زر "تأكيد استلام المجلس للمرتجع"', roles: ['admin', 'supervisor', 'user'] },
+            'sm_scrapped_cancel_btn': { name: 'مرسل استغناء: زر "إلغاء الإرسال / الاستلام"', roles: ['admin'] },
+            'sm_scrapped_view_journey_btn': { name: 'مرسل استغناء: زر "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_scrapped_print_manifest_btn': { name: 'مرسل استغناء: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'sm_demolition_confirm_btn': { name: 'مرسل هدم: زر "تأكيد الاستلام"', roles: ['admin', 'supervisor'] },
+            'sm_demolition_end_sub_btn': { name: 'مرسل هدم: زر "تأكيد / تعديل إنهاء الاشتراك ونتيجة التصفية"', roles: ['admin', 'supervisor'] },
+            'sm_demolition_liq_page_btn': { name: 'مرسل هدم: زر "تصفية عداد الهدم"', roles: ['admin', 'supervisor'] },
+            'sm_demolition_cancel_btn': { name: 'مرسل هدم: زر "إلغاء الإرسال / الاستلام"', roles: ['admin'] },
+            'sm_demolition_view_journey_btn': { name: 'مرسل هدم: زر "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_demolition_print_manifest_btn': { name: 'مرسل هدم: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_print_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "طباعة تقرير المراجعة"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_export_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "تصدير Excel"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_reset_filters_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "تفريغ الفلاتر"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor', 'user'] },
@@ -3411,6 +3445,46 @@ const loadState = async () => {
                 if (resetEntry)
                     resetEntry.roles = Array.from(new Set(['admin', 'user', ...auditPrintRoles]));
             }
+            if (!mergedState.settings._perm_sent_per_page_buttons_v1) {
+                mergedState.settings._perm_sent_per_page_buttons_v1 = true;
+                const btns = mergedState.settings.buttonPermissions || {};
+                const copyLegacyMapping = [
+                    ['confirm_receive_council_meters', ['sm_faults_confirm_btn', 'sm_replacement_confirm_btn', 'sm_substituted_confirm_btn', 'sm_scrapped_confirm_btn', 'sm_demolition_confirm_btn']],
+                    ['process_and_return_sent_meters', ['sm_faults_process_return_btn']],
+                    ['cancel_dispatch_receive_meters', ['sm_faults_cancel_btn', 'sm_replacement_cancel_btn', 'sm_substituted_cancel_btn', 'sm_scrapped_cancel_btn', 'sm_demolition_cancel_btn']],
+                    ['sm_view_meter_journey_btn', ['sm_faults_view_journey_btn', 'sm_replacement_view_journey_btn', 'sm_substituted_view_journey_btn', 'sm_scrapped_view_journey_btn', 'sm_demolition_view_journey_btn']],
+                    ['sm_print_manifest_btn', ['sm_faults_print_manifest_btn', 'sm_replacement_print_manifest_btn', 'sm_substituted_print_manifest_btn', 'sm_scrapped_print_manifest_btn', 'sm_demolition_print_manifest_btn']],
+                    ['sm_condition_btn', ['sm_replacement_condition_btn', 'sm_substituted_condition_btn']],
+                    ['sm_reinitialize_btn', ['sm_replacement_reinit_btn', 'sm_substituted_reinit_btn']],
+                    ['sm_end_subscription_btn', ['sm_demolition_end_sub_btn']],
+                    ['sm_demolition_liquidation_btn', ['sm_scrapped_liquidation_btn', 'sm_demolition_liq_page_btn']],
+                    ['council_confirm_return_meters', ['sm_scrapped_council_confirm_btn']]
+                ];
+                copyLegacyMapping.forEach(([legacyKey, newKeys]) => {
+                    var _a;
+                    const legacyRoles = Array.isArray((_a = btns[legacyKey]) === null || _a === void 0 ? void 0 : _a.roles) ? btns[legacyKey].roles : null;
+                    if (legacyRoles) {
+                        newKeys.forEach(nk => {
+                            if (btns[nk])
+                                btns[nk].roles = Array.from(new Set(['admin', ...legacyRoles]));
+                        });
+                    }
+                    if (Array.isArray(mergedState.users)) {
+                        mergedState.users.forEach((u) => {
+                            if (!u)
+                                return;
+                            if (Array.isArray(u.buttonPermissions) && u.buttonPermissions.includes(legacyKey)) {
+                                newKeys.forEach(nk => { if (!u.buttonPermissions.includes(nk))
+                                    u.buttonPermissions.push(nk); });
+                            }
+                            if (Array.isArray(u.deniedButtonPermissions) && u.deniedButtonPermissions.includes(legacyKey)) {
+                                newKeys.forEach(nk => { if (!u.deniedButtonPermissions.includes(nk))
+                                    u.deniedButtonPermissions.push(nk); });
+                            }
+                        });
+                    }
+                });
+            }
         }
         if (typeof mergedState.settings !== 'object' || mergedState.settings === null) {
             mergedState.settings = defaultState.settings;
@@ -5294,8 +5368,14 @@ const isSectionAuthorized = (targetId, adminModule, hubTab, linkPerm) => {
         return false;
     if (targetId === 'subscriber-details')
         return true;
-    if (targetId === 'sent-meter-journey-page')
-        return hasButtonPermission('sm_view_meter_journey_btn');
+    if (targetId === 'sent-meter-journey-page') {
+        return hasButtonPermission('sm_view_meter_journey_btn')
+            || hasButtonPermission('sm_faults_view_journey_btn')
+            || hasButtonPermission('sm_replacement_view_journey_btn')
+            || hasButtonPermission('sm_substituted_view_journey_btn')
+            || hasButtonPermission('sm_scrapped_view_journey_btn')
+            || hasButtonPermission('sm_demolition_view_journey_btn');
+    }
     if (targetId === 'citizen-complaints') {
         return hasPermission('view_citizen_complaints') && hasPermission('view_charges_complaints_hub');
     }
@@ -21077,8 +21157,10 @@ window.openLiquidationForm = (id) => {
         liqOrigin = sessionStorage.getItem('liquidationReturnTarget') || 'subscribers-demolition';
     }
     catch (_) { }
-    const isLiftingOrigin = liqOrigin === 'sent-demolition' || liqOrigin === 'sent-scrapped';
-    if (!hasButtonPermission(isLiftingOrigin ? 'sm_demolition_liquidation_btn' : 'council_demolition_liquidation_btn')) {
+    const reqLiqBtn = liqOrigin === 'sent-demolition'
+        ? 'sm_demolition_liq_page_btn'
+        : (liqOrigin === 'sent-scrapped' ? 'sm_scrapped_liquidation_btn' : 'council_demolition_liquidation_btn');
+    if (!hasButtonPermission(reqLiqBtn)) {
         showToast('ليس لديك صلاحية تنفيذ أو تعديل التصفية.', 'error');
         return;
     }
@@ -25543,32 +25625,91 @@ const UNIFIED_PERMISSION_SECTIONS = [
         ]
     },
     {
-        id: 'sec-sent-meters',
-        title: '3ب. صفحات «مرسل» الخاصة بوحدة الرفع (الصفحات والبطاقات والأزرار)',
+        id: 'sec-sent-faults',
+        title: '3ب-1. صفحة «مرسل أعطال» (الصفحة والبطاقة وأزرارها فقط)',
+        icon: '⚠️',
+        permissions: ['view_sent_faults'],
+        dashboardPermissions: ['show_sent_faults_card'],
+        buttonPermissions: [
+            'sm_faults_confirm_btn',
+            'sm_faults_process_return_btn',
+            'sm_faults_view_journey_btn',
+            'sm_faults_print_manifest_btn',
+            'sm_faults_cancel_btn'
+        ]
+    },
+    {
+        id: 'sec-sent-replacement',
+        title: '3ب-2. صفحة «مرسل إحلال» (الصفحة والبطاقة وأزرارها فقط)',
+        icon: '🔄',
+        permissions: ['view_sent_replacement'],
+        dashboardPermissions: ['show_sent_replacement_card'],
+        buttonPermissions: [
+            'sm_replacement_confirm_btn',
+            'sm_replacement_condition_btn',
+            'sm_replacement_reinit_btn',
+            'sm_replacement_view_journey_btn',
+            'sm_replacement_print_manifest_btn',
+            'sm_replacement_cancel_btn'
+        ]
+    },
+    {
+        id: 'sec-sent-substituted',
+        title: '3ب-3. صفحة «مرسل استبدال» (الصفحة والبطاقة وأزرارها فقط)',
+        icon: '🔁',
+        permissions: ['view_sent_substituted'],
+        dashboardPermissions: ['show_sent_substituted_card'],
+        buttonPermissions: [
+            'sm_substituted_confirm_btn',
+            'sm_substituted_condition_btn',
+            'sm_substituted_reinit_btn',
+            'sm_substituted_view_journey_btn',
+            'sm_substituted_print_manifest_btn',
+            'sm_substituted_cancel_btn'
+        ]
+    },
+    {
+        id: 'sec-sent-scrapped',
+        title: '3ب-4. صفحة «مرسل استغناء» (الصفحة والبطاقة وأزرارها فقط)',
         icon: '📦',
+        permissions: ['view_sent_scrapped'],
+        dashboardPermissions: ['show_sent_scrapped_card'],
+        buttonPermissions: [
+            'sm_scrapped_confirm_btn',
+            'sm_scrapped_liquidation_btn',
+            'sm_scrapped_council_confirm_btn',
+            'sm_scrapped_view_journey_btn',
+            'sm_scrapped_print_manifest_btn',
+            'sm_scrapped_cancel_btn'
+        ]
+    },
+    {
+        id: 'sec-sent-demolition',
+        title: '3ب-5. صفحة «مرسل هدم» (الصفحة والبطاقة وأزرارها فقط)',
+        icon: '🏚️',
+        permissions: ['view_sent_demolition'],
+        dashboardPermissions: ['show_sent_demolition_card'],
+        buttonPermissions: [
+            'sm_demolition_confirm_btn',
+            'sm_demolition_end_sub_btn',
+            'sm_demolition_liq_page_btn',
+            'sm_demolition_view_journey_btn',
+            'sm_demolition_print_manifest_btn',
+            'sm_demolition_cancel_btn'
+        ]
+    },
+    {
+        id: 'sec-sent-meters',
+        title: '3ب-6. إرسال المجالس وصلاحيات عرض خطوات العداد',
+        icon: '📤',
         permissions: [
-            'view_sent_faults', 'view_sent_replacement', 'view_sent_substituted',
-            'view_sent_scrapped', 'view_sent_demolition',
             'sm_step_basic_data', 'sm_step_dispatch_receive', 'sm_step_inspection_reinit',
             'sm_step_repair_return', 'sm_step_demolition_liquidation', 'sm_step_timeline'
         ],
-        dashboardPermissions: [
-            'show_sent_faults_card', 'show_sent_replacement_card', 'show_sent_substituted_card',
-            'show_sent_scrapped_card', 'show_sent_demolition_card'
-        ],
         buttonPermissions: [
-            'sm_view_meter_journey_btn',
-            'sm_view_print_card_btn',
             'dispatch_council_meters',
-            'confirm_receive_council_meters',
-            'sm_condition_btn',
-            'sm_reinitialize_btn',
-            'sm_end_subscription_btn',
-            'sm_demolition_liquidation_btn',
-            'process_and_return_sent_meters',
             'council_confirm_return_meters',
-            'cancel_dispatch_receive_meters',
-            'sm_print_manifest_btn'
+            'sm_view_print_card_btn'
         ]
     },
     {
@@ -26351,7 +26492,36 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'reportPermissions', key: 'sent-demolition-unliquidated-report' },
     { cat: 'reportPermissions', key: 'sent-demolition-liquidated-report' },
     { cat: 'buttonPermissions', key: 'council_demolition_liquidation_btn' },
-    { cat: 'buttonPermissions', key: 'lifting_audit_reset_filters_btn' }
+    { cat: 'buttonPermissions', key: 'lifting_audit_reset_filters_btn' },
+    { cat: 'buttonPermissions', key: 'sm_faults_confirm_btn' },
+    { cat: 'buttonPermissions', key: 'sm_faults_process_return_btn' },
+    { cat: 'buttonPermissions', key: 'sm_faults_cancel_btn' },
+    { cat: 'buttonPermissions', key: 'sm_faults_view_journey_btn' },
+    { cat: 'buttonPermissions', key: 'sm_faults_print_manifest_btn' },
+    { cat: 'buttonPermissions', key: 'sm_replacement_confirm_btn' },
+    { cat: 'buttonPermissions', key: 'sm_replacement_condition_btn' },
+    { cat: 'buttonPermissions', key: 'sm_replacement_reinit_btn' },
+    { cat: 'buttonPermissions', key: 'sm_replacement_cancel_btn' },
+    { cat: 'buttonPermissions', key: 'sm_replacement_view_journey_btn' },
+    { cat: 'buttonPermissions', key: 'sm_replacement_print_manifest_btn' },
+    { cat: 'buttonPermissions', key: 'sm_substituted_confirm_btn' },
+    { cat: 'buttonPermissions', key: 'sm_substituted_condition_btn' },
+    { cat: 'buttonPermissions', key: 'sm_substituted_reinit_btn' },
+    { cat: 'buttonPermissions', key: 'sm_substituted_cancel_btn' },
+    { cat: 'buttonPermissions', key: 'sm_substituted_view_journey_btn' },
+    { cat: 'buttonPermissions', key: 'sm_substituted_print_manifest_btn' },
+    { cat: 'buttonPermissions', key: 'sm_scrapped_confirm_btn' },
+    { cat: 'buttonPermissions', key: 'sm_scrapped_liquidation_btn' },
+    { cat: 'buttonPermissions', key: 'sm_scrapped_council_confirm_btn' },
+    { cat: 'buttonPermissions', key: 'sm_scrapped_cancel_btn' },
+    { cat: 'buttonPermissions', key: 'sm_scrapped_view_journey_btn' },
+    { cat: 'buttonPermissions', key: 'sm_scrapped_print_manifest_btn' },
+    { cat: 'buttonPermissions', key: 'sm_demolition_confirm_btn' },
+    { cat: 'buttonPermissions', key: 'sm_demolition_end_sub_btn' },
+    { cat: 'buttonPermissions', key: 'sm_demolition_liq_page_btn' },
+    { cat: 'buttonPermissions', key: 'sm_demolition_cancel_btn' },
+    { cat: 'buttonPermissions', key: 'sm_demolition_view_journey_btn' },
+    { cat: 'buttonPermissions', key: 'sm_demolition_print_manifest_btn' }
 ];
 const renderPermissionsSection = () => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r;
@@ -42653,7 +42823,56 @@ const getSentSectionForMeterType = (subType) => {
         .find(([, cfg]) => cfg.status === String(subType || '').trim());
     return entry ? entry[0] : null;
 };
-const openSentMetersActionModal = (mode, meterIds, onDone) => {
+const SENT_PAGE_BUTTON_PERM_MAP = {
+    'sent-faults': {
+        confirm: 'sm_faults_confirm_btn',
+        processReturn: 'sm_faults_process_return_btn',
+        cancel: 'sm_faults_cancel_btn',
+        viewJourney: 'sm_faults_view_journey_btn',
+        printManifest: 'sm_faults_print_manifest_btn'
+    },
+    'sent-replacement': {
+        confirm: 'sm_replacement_confirm_btn',
+        condition: 'sm_replacement_condition_btn',
+        reinit: 'sm_replacement_reinit_btn',
+        cancel: 'sm_replacement_cancel_btn',
+        viewJourney: 'sm_replacement_view_journey_btn',
+        printManifest: 'sm_replacement_print_manifest_btn'
+    },
+    'sent-substituted': {
+        confirm: 'sm_substituted_confirm_btn',
+        condition: 'sm_substituted_condition_btn',
+        reinit: 'sm_substituted_reinit_btn',
+        cancel: 'sm_substituted_cancel_btn',
+        viewJourney: 'sm_substituted_view_journey_btn',
+        printManifest: 'sm_substituted_print_manifest_btn'
+    },
+    'sent-scrapped': {
+        confirm: 'sm_scrapped_confirm_btn',
+        liquidation: 'sm_scrapped_liquidation_btn',
+        councilConfirmReturn: 'sm_scrapped_council_confirm_btn',
+        cancel: 'sm_scrapped_cancel_btn',
+        viewJourney: 'sm_scrapped_view_journey_btn',
+        printManifest: 'sm_scrapped_print_manifest_btn'
+    },
+    'sent-demolition': {
+        confirm: 'sm_demolition_confirm_btn',
+        endSub: 'sm_demolition_end_sub_btn',
+        liquidation: 'sm_demolition_liq_page_btn',
+        cancel: 'sm_demolition_cancel_btn',
+        viewJourney: 'sm_demolition_view_journey_btn',
+        printManifest: 'sm_demolition_print_manifest_btn'
+    }
+};
+const resolveSentSectionFromMeters = (meters, explicitSectionId) => {
+    if (explicitSectionId)
+        return explicitSectionId;
+    const first = meters[0];
+    if (!first)
+        return null;
+    return getSentSectionForMeterType(String(first.sentSourceStatus || first.subscriberType || '').trim());
+};
+const openSentMetersActionModal = (mode, meterIds, onDone, sectionId) => {
     var _a, _b, _c, _d;
     if (!meterIds.length) {
         showToast('يرجى تحديد عداد واحد على الأقل.', 'error');
@@ -42666,16 +42885,18 @@ const openSentMetersActionModal = (mode, meterIds, onDone) => {
         showToast('ليس لديك صلاحية تنفيذ هذا الإجراء لعدادات خارج نطاق مجالسِك القروية.', 'error');
         return;
     }
+    const resolvedSection = resolveSentSectionFromMeters(allowedMeters, sectionId);
+    const pagePermMap = resolvedSection ? SENT_PAGE_BUTTON_PERM_MAP[resolvedSection] : null;
     if (mode === 'dispatch' && !hasButtonPermission('dispatch_council_meters')) {
         showToast('ليس لديك صلاحية إرسال العدادات إلى إدارة العدادات.', 'error');
         return;
     }
-    if (mode === 'confirm_receive' && !hasButtonPermission('confirm_receive_council_meters')) {
-        showToast('ليس لديك صلاحية تأكيد استلام العدادات المرسلة.', 'error');
+    if (mode === 'confirm_receive' && !hasButtonPermission(pagePermMap ? pagePermMap.confirm : 'confirm_receive_council_meters')) {
+        showToast('ليس لديك صلاحية تأكيد استلام العدادات المرسلة في هذه الصفحة.', 'error');
         return;
     }
-    if (mode === 'cancel' && !hasButtonPermission('cancel_dispatch_receive_meters')) {
-        showToast('ليس لديك صلاحية إلغاء إرسال أو استلام العدادات.', 'error');
+    if (mode === 'cancel' && !hasButtonPermission(pagePermMap ? pagePermMap.cancel : 'cancel_dispatch_receive_meters')) {
+        showToast('ليس لديك صلاحية إلغاء إرسال أو استلام العدادات في هذه الصفحة.', 'error');
         return;
     }
     if (mode === 'cancel') {
@@ -42813,20 +43034,22 @@ const openSentMetersActionModal = (mode, meterIds, onDone) => {
             : `تم تأكيد استلام ${allowedMeters.length} عداد بنجاح ✅`, 'success');
     });
 };
-const openMetersAdminProcessAndReturnModal = (meterIds, defaultAction, onDone) => {
-    var _a, _b, _c, _d;
-    if (!hasButtonPermission('process_and_return_sent_meters')) {
-        showToast('ليس لديك صلاحية تنفيذ الإصلاح أو الاستبدال والإرسال للمجلس القروي.', 'error');
-        return;
-    }
+const openMetersAdminProcessAndReturnModal = (meterIds, defaultAction, onDone, sectionId) => {
+    var _a, _b, _c, _d, _e;
     const allowedMeters = meterIds
         .map(id => state.meters.find(m => m.id === id))
         .filter((m) => Boolean(m && matchesMeterScope(m) && m.receivedByMetersAdmin));
+    const resolvedSec = resolveSentSectionFromMeters(allowedMeters, sectionId);
+    const procKey = (resolvedSec && ((_a = SENT_PAGE_BUTTON_PERM_MAP[resolvedSec]) === null || _a === void 0 ? void 0 : _a.processReturn)) || 'process_and_return_sent_meters';
+    if (!hasButtonPermission(procKey)) {
+        showToast('ليس لديك صلاحية تنفيذ الإصلاح أو الاستبدال والإرسال للمجلس القروي.', 'error');
+        return;
+    }
     if (allowedMeters.length === 0) {
         showToast('يجب تأكيد استلام العدادات بالإدارة أولاً قبل تنفيذ الإصلاح أو الاستبدال.', 'error');
         return;
     }
-    (_a = document.getElementById('sent-meters-process-return-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    (_b = document.getElementById('sent-meters-process-return-modal')) === null || _b === void 0 ? void 0 : _b.remove();
     const todayStr = new Date().toISOString().split('T')[0];
     const sample = allowedMeters[0];
     const councilLabel = Array.from(new Set(allowedMeters.map(m => m.sentFromCouncil || resolveMeterCouncil(m) || 'غير محدد'))).join('، ');
@@ -42893,8 +43116,8 @@ const openMetersAdminProcessAndReturnModal = (meterIds, defaultAction, onDone) =
         closeModal(); };
     const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
     document.addEventListener('keydown', onEsc);
-    (_b = modal.querySelector('#sm-proc-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
-    (_c = modal.querySelector('#sm-proc-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    (_c = modal.querySelector('#sm-proc-close-x')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    (_d = modal.querySelector('#sm-proc-cancel')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', closeModal);
     modal.addEventListener('click', (ev) => { if (ev.target === modal)
         closeModal(); });
     const actionSel = modal.querySelector('#sm-proc-action');
@@ -42909,7 +43132,7 @@ const openMetersAdminProcessAndReturnModal = (meterIds, defaultAction, onDone) =
     };
     syncProcVisibility();
     actionSel === null || actionSel === void 0 ? void 0 : actionSel.addEventListener('change', syncProcVisibility);
-    (_d = modal.querySelector('#sent-meters-process-return-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
+    (_e = modal.querySelector('#sent-meters-process-return-form')) === null || _e === void 0 ? void 0 : _e.addEventListener('submit', async (ev) => {
         var _a, _b, _c;
         ev.preventDefault();
         const chosenAction = ((actionSel === null || actionSel === void 0 ? void 0 : actionSel.value) === 'replaced_return') ? 'replaced_return' : 'repaired_return';
@@ -42946,20 +43169,22 @@ const openMetersAdminProcessAndReturnModal = (meterIds, defaultAction, onDone) =
             : `تم تسجيل "تم الاستبدال" وإرسال ${allowedMeters.length} عداد للمجلس القروي للاستلام 🚚`, 'success');
     });
 };
-const openCouncilConfirmReturnModal = (meterIds, onDone) => {
-    var _a, _b, _c, _d;
-    if (!hasButtonPermission('council_confirm_return_meters')) {
-        showToast('ليس لديك صلاحية تأكيد استلام العدادات المرتجعة بالمجلس القروي.', 'error');
-        return;
-    }
+const openCouncilConfirmReturnModal = (meterIds, onDone, sectionId) => {
+    var _a, _b, _c, _d, _e;
     const allowedMeters = meterIds
         .map(id => state.meters.find(m => m.id === id))
         .filter((m) => Boolean(m && matchesMeterScope(m) && m.sentBackToCouncil));
+    const resolvedSec = resolveSentSectionFromMeters(allowedMeters, sectionId);
+    const ccKey = (resolvedSec && ((_a = SENT_PAGE_BUTTON_PERM_MAP[resolvedSec]) === null || _a === void 0 ? void 0 : _a.councilConfirmReturn)) || 'council_confirm_return_meters';
+    if (!hasButtonPermission(ccKey)) {
+        showToast('ليس لديك صلاحية تأكيد استلام العدادات المرتجعة بالمجلس القروي.', 'error');
+        return;
+    }
     if (allowedMeters.length === 0) {
         showToast('لا توجد عدادات مرسلة للمجلس القروي ضمن المحدد أو خارج نطاق مجالسِك.', 'error');
         return;
     }
-    (_a = document.getElementById('sent-meters-council-confirm-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    (_b = document.getElementById('sent-meters-council-confirm-modal')) === null || _b === void 0 ? void 0 : _b.remove();
     const todayStr = new Date().toISOString().split('T')[0];
     const sample = allowedMeters[0];
     const councilLabel = Array.from(new Set(allowedMeters.map(m => m.sentFromCouncil || resolveMeterCouncil(m) || 'غير محدد'))).join('، ');
@@ -43006,11 +43231,11 @@ const openCouncilConfirmReturnModal = (meterIds, onDone) => {
         closeModal(); };
     const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
     document.addEventListener('keydown', onEsc);
-    (_b = modal.querySelector('#sm-cc-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
-    (_c = modal.querySelector('#sm-cc-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    (_c = modal.querySelector('#sm-cc-close-x')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    (_d = modal.querySelector('#sm-cc-cancel')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', closeModal);
     modal.addEventListener('click', (ev) => { if (ev.target === modal)
         closeModal(); });
-    (_d = modal.querySelector('#sent-meters-council-confirm-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
+    (_e = modal.querySelector('#sent-meters-council-confirm-form')) === null || _e === void 0 ? void 0 : _e.addEventListener('submit', async (ev) => {
         var _a, _b;
         ev.preventDefault();
         const recDate = String(((_a = modal.querySelector('#sm-cc-date')) === null || _a === void 0 ? void 0 : _a.value) || todayStr).trim() || todayStr;
@@ -43031,20 +43256,22 @@ const openCouncilConfirmReturnModal = (meterIds, onDone) => {
         showToast(`تم تأكيد استلام المجلس القروي لـ ${allowedMeters.length} عداد بنجاح ✅`, 'success');
     });
 };
-const openDemolitionEndSubscriptionModal = (meterIds, onDone) => {
-    var _a, _b, _c, _d;
-    if (!hasButtonPermission('sm_end_subscription_btn')) {
-        showToast('ليس لديك صلاحية تأكيد إنهاء الاشتراك / الإغلاق النهائي.', 'error');
-        return;
-    }
+const openDemolitionEndSubscriptionModal = (meterIds, onDone, sectionId) => {
+    var _a, _b, _c, _d, _e;
     const allowedMeters = meterIds
         .map(id => state.meters.find(m => m.id === id))
         .filter((m) => Boolean(m && matchesMeterScope(m) && m.receivedByMetersAdmin));
+    const resolvedSec = resolveSentSectionFromMeters(allowedMeters, sectionId);
+    const endKey = (resolvedSec && ((_a = SENT_PAGE_BUTTON_PERM_MAP[resolvedSec]) === null || _a === void 0 ? void 0 : _a.endSub)) || 'sm_demolition_end_sub_btn';
+    if (!hasButtonPermission(endKey)) {
+        showToast('ليس لديك صلاحية تأكيد إنهاء الاشتراك / الإغلاق النهائي.', 'error');
+        return;
+    }
     if (allowedMeters.length === 0) {
         showToast('يجب تأكيد استلام عدادات الهدم بوحدة الرفع أولاً.', 'error');
         return;
     }
-    (_a = document.getElementById('sent-meters-end-sub-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    (_b = document.getElementById('sent-meters-end-sub-modal')) === null || _b === void 0 ? void 0 : _b.remove();
     const todayStr = new Date().toISOString().split('T')[0];
     const sample = allowedMeters[0];
     const councilLabel = Array.from(new Set(allowedMeters.map(m => m.sentFromCouncil || resolveMeterCouncil(m) || 'غير محدد'))).join('، ');
@@ -43125,11 +43352,11 @@ const openDemolitionEndSubscriptionModal = (meterIds, onDone) => {
         closeModal(); };
     const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
     document.addEventListener('keydown', onEsc);
-    (_b = modal.querySelector('#sm-end-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
-    (_c = modal.querySelector('#sm-end-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    (_c = modal.querySelector('#sm-end-close-x')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    (_d = modal.querySelector('#sm-end-cancel')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', closeModal);
     modal.addEventListener('click', (ev) => { if (ev.target === modal)
         closeModal(); });
-    (_d = modal.querySelector('#sent-meters-end-sub-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
+    (_e = modal.querySelector('#sent-meters-end-sub-form')) === null || _e === void 0 ? void 0 : _e.addEventListener('submit', async (ev) => {
         var _a;
         ev.preventDefault();
         const endDate = String((endDateInputEl === null || endDateInputEl === void 0 ? void 0 : endDateInputEl.value) || todayStr).trim() || todayStr;
@@ -43164,20 +43391,22 @@ const openDemolitionEndSubscriptionModal = (meterIds, onDone) => {
         showToast(`تم حفظ إنهاء الاشتراك لـ ${allowedMeters.length} عداد (نتيجة التصفية: ${liqLabel}) 🔒`, 'success');
     });
 };
-const openReplacementConditionModal = (meterIds, onDone) => {
-    var _a, _b, _c, _d;
-    if (!hasButtonPermission('sm_condition_btn')) {
-        showToast('ليس لديك صلاحية تسجيل حالة العداد.', 'error');
-        return;
-    }
+const openReplacementConditionModal = (meterIds, onDone, sectionId) => {
+    var _a, _b, _c, _d, _e;
     const allowedMeters = meterIds
         .map(id => state.meters.find(m => m.id === id))
         .filter((m) => Boolean(m && matchesMeterScope(m) && m.receivedByMetersAdmin));
+    const resolvedSec = resolveSentSectionFromMeters(allowedMeters, sectionId);
+    const condKey = (resolvedSec && ((_a = SENT_PAGE_BUTTON_PERM_MAP[resolvedSec]) === null || _a === void 0 ? void 0 : _a.condition)) || 'sm_condition_btn';
+    if (!hasButtonPermission(condKey)) {
+        showToast('ليس لديك صلاحية تسجيل حالة العداد في هذه الصفحة.', 'error');
+        return;
+    }
     if (allowedMeters.length === 0) {
         showToast('يجب تأكيد استلام العدادات بوحدة الرفع أولاً قبل تسجيل حالة العداد.', 'error');
         return;
     }
-    (_a = document.getElementById('sent-meters-condition-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    (_b = document.getElementById('sent-meters-condition-modal')) === null || _b === void 0 ? void 0 : _b.remove();
     const todayStr = new Date().toISOString().split('T')[0];
     const sample = allowedMeters[0];
     const statusLabel = String(sample.sentSourceStatus || sample.subscriberType || 'مرفوع إحلال').trim();
@@ -43236,11 +43465,11 @@ const openReplacementConditionModal = (meterIds, onDone) => {
         closeModal(); };
     const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
     document.addEventListener('keydown', onEsc);
-    (_b = modal.querySelector('#sm-cond-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
-    (_c = modal.querySelector('#sm-cond-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    (_c = modal.querySelector('#sm-cond-close-x')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    (_d = modal.querySelector('#sm-cond-cancel')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', closeModal);
     modal.addEventListener('click', (ev) => { if (ev.target === modal)
         closeModal(); });
-    (_d = modal.querySelector('#sent-meters-condition-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
+    (_e = modal.querySelector('#sent-meters-condition-form')) === null || _e === void 0 ? void 0 : _e.addEventListener('submit', async (ev) => {
         var _a, _b, _c;
         ev.preventDefault();
         const chosenCondition = String(((_a = modal.querySelector('#sm-cond-value')) === null || _a === void 0 ? void 0 : _a.value) || 'سليم').trim() || 'سليم';
@@ -43269,12 +43498,8 @@ const openReplacementConditionModal = (meterIds, onDone) => {
         showToast(`تم تسجيل حالة العداد (${chosenCondition}) لـ ${allowedMeters.length} عداد بنجاح ✅`, 'success');
     });
 };
-const openReplacementMeterReinitModal = (meterIds, onDone) => {
-    var _a, _b, _c, _d;
-    if (!hasButtonPermission('sm_reinitialize_btn')) {
-        showToast('ليس لديك صلاحية تنفيذ إعادة تهيئة العداد.', 'error');
-        return;
-    }
+const openReplacementMeterReinitModal = (meterIds, onDone, sectionId) => {
+    var _a, _b, _c, _d, _e;
     const allowedMeters = meterIds
         .map(id => state.meters.find(m => m.id === id))
         .filter((m) => Boolean(m &&
@@ -43282,11 +43507,17 @@ const openReplacementMeterReinitModal = (meterIds, onDone) => {
         m.receivedByMetersAdmin &&
         isPrepaidMeterType(m.meterType) &&
         String(m.replacementMeterCondition || '').trim() === 'سليم'));
+    const resolvedSec = resolveSentSectionFromMeters(allowedMeters, sectionId);
+    const reinitKey = (resolvedSec && ((_a = SENT_PAGE_BUTTON_PERM_MAP[resolvedSec]) === null || _a === void 0 ? void 0 : _a.reinit)) || 'sm_reinitialize_btn';
+    if (!hasButtonPermission(reinitKey)) {
+        showToast('ليس لديك صلاحية تنفيذ إعادة تهيئة العداد في هذه الصفحة.', 'error');
+        return;
+    }
     if (allowedMeters.length === 0) {
         showToast('هذا الإجراء متاح فقط للعدادات مسبقة الدفع التي تم تسجيل حالتها «سليم».', 'error');
         return;
     }
-    (_a = document.getElementById('sent-meters-reinit-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    (_b = document.getElementById('sent-meters-reinit-modal')) === null || _b === void 0 ? void 0 : _b.remove();
     const todayStr = new Date().toISOString().split('T')[0];
     const sample = allowedMeters[0];
     const councilLabel = Array.from(new Set(allowedMeters.map(m => m.sentFromCouncil || resolveMeterCouncil(m) || 'غير محدد'))).join('، ');
@@ -43333,11 +43564,11 @@ const openReplacementMeterReinitModal = (meterIds, onDone) => {
         closeModal(); };
     const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
     document.addEventListener('keydown', onEsc);
-    (_b = modal.querySelector('#sm-reinit-close-x')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
-    (_c = modal.querySelector('#sm-reinit-cancel')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    (_c = modal.querySelector('#sm-reinit-close-x')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
+    (_d = modal.querySelector('#sm-reinit-cancel')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', closeModal);
     modal.addEventListener('click', (ev) => { if (ev.target === modal)
         closeModal(); });
-    (_d = modal.querySelector('#sent-meters-reinit-form')) === null || _d === void 0 ? void 0 : _d.addEventListener('submit', async (ev) => {
+    (_e = modal.querySelector('#sent-meters-reinit-form')) === null || _e === void 0 ? void 0 : _e.addEventListener('submit', async (ev) => {
         var _a, _b;
         ev.preventDefault();
         const reinitDate = String(((_a = modal.querySelector('#sm-reinit-date')) === null || _a === void 0 ? void 0 : _a.value) || todayStr).trim() || todayStr;
@@ -44134,17 +44365,19 @@ function renderDynamicLiftingDetailsFieldset(form, meter) {
 }
 let activeSentMeterJourneyContext = null;
 const openSentMeterJourneyModal = (meterId, sectionId, preserveTab = false) => {
-    var _a, _b;
-    if (!hasButtonPermission('sm_view_meter_journey_btn')) {
-        showToast('ليس لديك صلاحية عرض بيانات العداد وخطوات التنفيذ.', 'error');
+    var _a, _b, _c;
+    const meter = (state.meters || []).find(m => Number(m.id) === Number(meterId));
+    const effSec = sectionId || (activeSentMeterJourneyContext === null || activeSentMeterJourneyContext === void 0 ? void 0 : activeSentMeterJourneyContext.sectionId) || (meter ? getSentSectionForMeterType(String(meter.sentSourceStatus || meter.subscriberType || '').trim()) || undefined : undefined);
+    const journeyPermKey = (effSec && ((_a = SENT_PAGE_BUTTON_PERM_MAP[effSec]) === null || _a === void 0 ? void 0 : _a.viewJourney)) || 'sm_view_meter_journey_btn';
+    if (!hasButtonPermission(journeyPermKey)) {
+        showToast('ليس لديك صلاحية عرض بيانات العداد وخطوات التنفيذ في هذه الصفحة.', 'error');
         return;
     }
-    const meter = (state.meters || []).find(m => Number(m.id) === Number(meterId));
     if (!meter || !matchesMeterScope(meter)) {
         showToast('العداد غير موجود أو خارج نطاق مجالسِك القروية.', 'error');
         return;
     }
-    (_a = document.getElementById('sent-meter-journey-modal')) === null || _a === void 0 ? void 0 : _a.remove();
+    (_b = document.getElementById('sent-meter-journey-modal')) === null || _b === void 0 ? void 0 : _b.remove();
     let pageSection = document.getElementById('sent-meter-journey-page');
     if (!pageSection) {
         const mainHost = document.querySelector('.main-content') || document.querySelector('main') || document.body;
@@ -44170,7 +44403,7 @@ const openSentMeterJourneyModal = (meterId, sectionId, preserveTab = false) => {
     const prevTab = preserveTab && (activeSentMeterJourneyContext === null || activeSentMeterJourneyContext === void 0 ? void 0 : activeSentMeterJourneyContext.meterId) === meterId ? activeSentMeterJourneyContext.activeTabId : undefined;
     let activeTabId = (prevTab && (prevTab === 'all' || tabs.some(t => t.id === prevTab)))
         ? prevTab
-        : (tabs.length > 1 ? 'all' : (((_b = tabs[0]) === null || _b === void 0 ? void 0 : _b.id) || 'none'));
+        : (tabs.length > 1 ? 'all' : (((_c = tabs[0]) === null || _c === void 0 ? void 0 : _c.id) || 'none'));
     activeSentMeterJourneyContext = { meterId, sectionId: effectiveSectionId, activeTabId };
     // فتح صفحة مستقلة حديثة بالكامل وإخفاء باقي الجداول
     document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
@@ -44522,17 +44755,21 @@ const renderSentMetersPage = (sectionId) => {
         return true;
     });
     const isFaultsInRepairsFlow = sectionId === 'sent-faults';
+    const isScrappedMode = sectionId === 'sent-scrapped';
     const isSentBackTab = fs.flowStatus === 'sent_back_to_council';
+    const isPendingReceiveTab = fs.flowStatus === 'pending_receive';
     const isManagerUser = isSystemAdmin(loggedInUser);
-    const canConfirm = hasButtonPermission('confirm_receive_council_meters');
-    const canProcessReturn = !isEndedMode && !isReplacementMode && !isSentBackTab && hasButtonPermission('process_and_return_sent_meters');
-    const canEndSub = isEndedMode && hasButtonPermission('sm_end_subscription_btn');
-    const canDemolitionLiquidation = isEndedMode && hasButtonPermission('sm_demolition_liquidation_btn');
-    const canManageReplacementCondition = isReplacementMode && hasButtonPermission('sm_condition_btn');
-    const canReinitReplacementMeter = isReplacementMode && hasButtonPermission('sm_reinitialize_btn');
-    const canCouncilConfirmReturn = !isEndedMode && !isReplacementMode && !isFaultsInRepairsFlow && hasButtonPermission('council_confirm_return_meters');
-    const canCancel = hasButtonPermission('cancel_dispatch_receive_meters') && (!isSentBackTab || isManagerUser);
-    const canPrintManifest = hasButtonPermission('sm_print_manifest_btn');
+    const pageBtns = SENT_PAGE_BUTTON_PERM_MAP[sectionId];
+    const canConfirm = hasButtonPermission(pageBtns.confirm);
+    const canProcessReturn = isFaultsInRepairsFlow && !isSentBackTab && Boolean(pageBtns.processReturn) && hasButtonPermission(pageBtns.processReturn);
+    const canEndSub = isEndedMode && Boolean(pageBtns.endSub) && hasButtonPermission(pageBtns.endSub);
+    const canDemolitionLiquidation = (isEndedMode || isScrappedMode) && Boolean(pageBtns.liquidation) && hasButtonPermission(pageBtns.liquidation);
+    const canManageReplacementCondition = isReplacementMode && Boolean(pageBtns.condition) && hasButtonPermission(pageBtns.condition);
+    const canReinitReplacementMeter = isReplacementMode && Boolean(pageBtns.reinit) && hasButtonPermission(pageBtns.reinit);
+    const canCouncilConfirmReturn = isScrappedMode && Boolean(pageBtns.councilConfirmReturn) && hasButtonPermission(pageBtns.councilConfirmReturn);
+    const canCancel = hasButtonPermission(pageBtns.cancel) && (!isSentBackTab || isManagerUser);
+    const canPrintManifest = hasButtonPermission(pageBtns.printManifest);
+    const canViewJourneyPageBtn = hasButtonPermission(pageBtns.viewJourney);
     container.innerHTML = `
             <div class="table-container">
                 <div class="table-controls" style="display:block; width:100%;">
@@ -44583,7 +44820,7 @@ const renderSentMetersPage = (sectionId) => {
                                 <div style="font-size:0.8rem; color:#6d28d9; font-weight:700;">🚚 مرسل للمجلس للاستلام</div>
                                 <div style="font-size:1.45rem; font-weight:800; color:#7c3aed; margin-top:4px;">${sentBackCount}</div>
                             </button>
-                        `)}
+                        `).replace('', '')}
                     </div>
 
                     <div class="multi-filter-container" style="width:100%; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
@@ -44629,13 +44866,13 @@ const renderSentMetersPage = (sectionId) => {
                     </div>
 
                     <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; padding:10px 12px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px;">
-                        ${canConfirm ? `<button type="button" class="btn" id="sm-bulk-confirm-${sectionId}" style="background:#059669; color:#fff; font-weight:700;">✅ تأكيد استلام المحدد</button>` : ''}
-                        ${isFaultsInRepairsFlow ? `<span style="background:#fffbeb; color:#92400e; border:1px solid #fcd34d; padding:5px 10px; border-radius:8px; font-size:0.8rem; font-weight:700;">🔔 تأكيد استلام المجلس للعدادات المرتجعة بعد الإصلاح/الاستبدال يتم من صفحة «الإصلاحات»</span>` : ''}
-                        ${canEndSub ? `<button type="button" class="btn" id="sm-bulk-end-sub-${sectionId}" style="background:#b45309; color:#fff; font-weight:700;">🔒 تأكيد إنهاء الاشتراك للمحدد</button>` : ''}
-                        ${canManageReplacementCondition ? `<button type="button" class="btn" id="sm-bulk-condition-${sectionId}" style="background:#0284c7; color:#fff; font-weight:700;">📋 حالة العداد للمحدد</button>` : ''}
-                        ${canReinitReplacementMeter ? `<button type="button" class="btn" id="sm-bulk-reinit-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">⚙️ إعادة تهيئة المحدد (مسبق الدفع - سليم)</button>` : ''}
-                        ${canProcessReturn ? `<button type="button" class="btn" id="sm-bulk-repaired-return-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">🔧 تم الإصلاح / الاستبدال للمحدد وإرسال للمجلس</button>` : ''}
-                        ${canCouncilConfirmReturn ? `<button type="button" class="btn" id="sm-bulk-council-confirm-${sectionId}" style="background:#7c3aed; color:#fff; font-weight:700;">🏁 تأكيد استلام المجلس للمحدد</button>` : ''}
+                        ${(canConfirm && (isPendingReceiveTab || fs.flowStatus === 'all')) ? `<button type="button" class="btn" id="sm-bulk-confirm-${sectionId}" style="background:#059669; color:#fff; font-weight:700;">✅ تأكيد استلام المحدد</button>` : ''}
+                        ${(!isPendingReceiveTab && isFaultsInRepairsFlow) ? `<span style="background:#fffbeb; color:#92400e; border:1px solid #fcd34d; padding:5px 10px; border-radius:8px; font-size:0.8rem; font-weight:700;">🔔 تأكيد استلام المجلس للعدادات المرتجعة بعد الإصلاح/الاستبدال يتم من صفحة «الإصلاحات»</span>` : ''}
+                        ${(!isPendingReceiveTab && isEndedMode && canEndSub) ? `<button type="button" class="btn" id="sm-bulk-end-sub-${sectionId}" style="background:#b45309; color:#fff; font-weight:700;">🔒 تأكيد إنهاء الاشتراك للمحدد</button>` : ''}
+                        ${(!isPendingReceiveTab && isReplacementMode && canManageReplacementCondition) ? `<button type="button" class="btn" id="sm-bulk-condition-${sectionId}" style="background:#0284c7; color:#fff; font-weight:700;">📋 حالة العداد للمحدد</button>` : ''}
+                        ${(!isPendingReceiveTab && isReplacementMode && canReinitReplacementMeter) ? `<button type="button" class="btn" id="sm-bulk-reinit-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">⚙️ إعادة تهيئة المحدد (مسبق الدفع - سليم)</button>` : ''}
+                        ${(!isPendingReceiveTab && isFaultsInRepairsFlow && canProcessReturn) ? `<button type="button" class="btn" id="sm-bulk-repaired-return-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">🔧 تم الإصلاح / الاستبدال للمحدد وإرسال للمجلس</button>` : ''}
+                        ${(!isPendingReceiveTab && isScrappedMode && isSentBackTab && canCouncilConfirmReturn) ? `<button type="button" class="btn" id="sm-bulk-council-confirm-${sectionId}" style="background:#7c3aed; color:#fff; font-weight:700;">🏁 تأكيد استلام المجلس للمحدد</button>` : ''}
                         ${canCancel ? `<button type="button" class="btn" id="sm-bulk-cancel-${sectionId}" style="background:#ef4444; color:#fff; font-weight:700;">↩️ إلغاء الإرسال / الاستلام</button>` : ''}
                         <span style="margin-right:auto; font-size:0.84rem; font-weight:700; color:#0369a1;">المعروض: ${filtered.length} سجل</span>
                     </div>
@@ -44693,15 +44930,15 @@ const renderSentMetersPage = (sectionId) => {
                                 ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#fffbeb; color:#b45309; border:1px solid #fcd34d; font-size:0.78rem; font-weight:700;">⏳ بانتظار تأكيد الاستلام</span>`
                                 : `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f8fafc; color:#64748b; border:1px solid #cbd5e1; font-size:0.78rem;">جاهز للإرسال</span>`)))));
         const canCancelRow = canCancel && (!m.sentBackToCouncil || isManagerUser);
-        const canViewJourney = hasButtonPermission('sm_view_meter_journey_btn');
+        const canViewJourney = canViewJourneyPageBtn;
         const canViewRow = hasButtonPermission('view_button');
         const rowHasAnyMenuAction = (!m.receivedByMetersAdmin && canConfirm)
             || (isReplacementMode && m.receivedByMetersAdmin && canManageReplacementCondition)
             || (canShowReinitBtn && canReinitReplacementMeter)
             || (isEndedMode && m.receivedByMetersAdmin && canEndSub)
-            || (isEndedMode && m.receivedByMetersAdmin && canDemolitionLiquidation)
-            || (!isEndedMode && !isReplacementMode && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn)
-            || (!isEndedMode && !isReplacementMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn)
+            || ((isEndedMode || isScrappedMode) && m.receivedByMetersAdmin && canDemolitionLiquidation)
+            || (isFaultsInRepairsFlow && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn)
+            || (isScrappedMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn)
             || canCancelRow
             || canViewJourney
             || canViewRow;
@@ -44784,28 +45021,28 @@ const renderSentMetersPage = (sectionId) => {
         openSentMetersActionModal('dispatch', getSelectedIds(), refreshThisPage);
     });
     (_g = container.querySelector(`#sm-bulk-confirm-${sectionId}`)) === null || _g === void 0 ? void 0 : _g.addEventListener('click', () => {
-        openSentMetersActionModal('confirm_receive', getSelectedIds(), refreshThisPage);
+        openSentMetersActionModal('confirm_receive', getSelectedIds(), refreshThisPage, sectionId);
     });
     (_h = container.querySelector(`#sm-bulk-end-sub-${sectionId}`)) === null || _h === void 0 ? void 0 : _h.addEventListener('click', () => {
-        openDemolitionEndSubscriptionModal(getSelectedIds(), refreshThisPage);
+        openDemolitionEndSubscriptionModal(getSelectedIds(), refreshThisPage, sectionId);
     });
     (_j = container.querySelector(`#sm-bulk-condition-${sectionId}`)) === null || _j === void 0 ? void 0 : _j.addEventListener('click', () => {
-        openReplacementConditionModal(getSelectedIds(), refreshThisPage);
+        openReplacementConditionModal(getSelectedIds(), refreshThisPage, sectionId);
     });
     (_k = container.querySelector(`#sm-bulk-reinit-${sectionId}`)) === null || _k === void 0 ? void 0 : _k.addEventListener('click', () => {
-        openReplacementMeterReinitModal(getSelectedIds(), refreshThisPage);
+        openReplacementMeterReinitModal(getSelectedIds(), refreshThisPage, sectionId);
     });
     (_l = container.querySelector(`#sm-bulk-repaired-return-${sectionId}`)) === null || _l === void 0 ? void 0 : _l.addEventListener('click', () => {
-        openMetersAdminProcessAndReturnModal(getSelectedIds(), 'repaired_return', refreshThisPage);
+        openMetersAdminProcessAndReturnModal(getSelectedIds(), 'repaired_return', refreshThisPage, sectionId);
     });
     (_m = container.querySelector(`#sm-bulk-council-confirm-${sectionId}`)) === null || _m === void 0 ? void 0 : _m.addEventListener('click', () => {
-        openCouncilConfirmReturnModal(getSelectedIds(), refreshThisPage);
+        openCouncilConfirmReturnModal(getSelectedIds(), refreshThisPage, sectionId);
     });
     (_o = container.querySelector(`#sm-bulk-cancel-${sectionId}`)) === null || _o === void 0 ? void 0 : _o.addEventListener('click', () => {
-        openSentMetersActionModal('cancel', getSelectedIds(), refreshThisPage);
+        openSentMetersActionModal('cancel', getSelectedIds(), refreshThisPage, sectionId);
     });
     container.querySelectorAll('.sm-row-confirm').forEach(btn => {
-        btn.addEventListener('click', () => openSentMetersActionModal('confirm_receive', [parseInt(btn.dataset.id, 10)], refreshThisPage));
+        btn.addEventListener('click', () => openSentMetersActionModal('confirm_receive', [parseInt(btn.dataset.id, 10)], refreshThisPage, sectionId));
     });
     const closeSentMetersFloatingMenu = () => {
         var _a;
@@ -44847,7 +45084,7 @@ const renderSentMetersPage = (sectionId) => {
             const condVal = String(m.replacementMeterCondition || '').trim();
             const canShowReinitBtn = isReplacementMode && !!m.receivedByMetersAdmin && isPrepaidMeterType(m.meterType) && condVal === 'سليم' && !m.meterReinitialized;
             const canCancelRow = canCancel && (!m.sentBackToCouncil || isManagerUser);
-            const canViewJourney = hasButtonPermission('sm_view_meter_journey_btn');
+            const canViewJourney = canViewJourneyPageBtn;
             const canViewRow = hasButtonPermission('view_button');
             const escapeMenuText = (v) => String(v || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
             const iconBadge = (bg, color, icon) => `<span style="width:26px; height:26px; border-radius:8px; background:${bg}; color:${color}; display:inline-flex; align-items:center; justify-content:center; font-size:0.9rem; flex-shrink:0;">${icon}</span>`;
@@ -44875,16 +45112,16 @@ const renderSentMetersPage = (sectionId) => {
                 hasAction = true;
                 itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="end-sub" style="color:#b45309;">${iconBadge('#fef3c7', '#d97706', '🔒')}<span>${endedSettled ? 'تعديل إنهاء الاشتراك / نتيجة التصفية' : 'تأكيد إنهاء الاشتراك ونتيجة التصفية'}</span></button>`);
             }
-            if (isEndedMode && m.receivedByMetersAdmin && canDemolitionLiquidation) {
+            if ((isEndedMode || isScrappedMode) && m.receivedByMetersAdmin && canDemolitionLiquidation) {
                 hasAction = true;
-                itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="liquidation" style="color:#0369a1;">${iconBadge('#e0f2fe', '#0284c7', '🧾')}<span>${m.liquidationDate ? 'تعديل التصفية' : 'تصفية عداد الهدم'}</span></button>`);
+                itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="liquidation" style="color:#0369a1;">${iconBadge('#e0f2fe', '#0284c7', '🧾')}<span>${m.liquidationDate ? 'تعديل التصفية' : (isScrappedMode ? 'تصفية / إغلاق الاستغناء' : 'تصفية عداد الهدم')}</span></button>`);
             }
-            if (!isEndedMode && !isReplacementMode && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn) {
+            if (isFaultsInRepairsFlow && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn) {
                 hasAction = true;
                 itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="repaired-return" style="color:#0f766e;">${iconBadge('#f0fdfa', '#0f766e', '🔧')}<span>تم الإصلاح وإرسال للمجلس</span></button>`);
                 itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="replaced-return" style="color:#4338ca;">${iconBadge('#eef2ff', '#4f46e5', '🔄')}<span>استبدال وإرسال للمجلس</span></button>`);
             }
-            if (!isEndedMode && !isReplacementMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn) {
+            if (isScrappedMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn) {
                 hasAction = true;
                 itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="council-confirm" style="color:#6d28d9;">${iconBadge('#f5f3ff', '#7c3aed', '🏁')}<span>تأكيد استلام المجلس</span></button>`);
             }
@@ -44911,16 +45148,16 @@ const renderSentMetersPage = (sectionId) => {
                     const act = actBtn.getAttribute('data-act');
                     closeSentMetersFloatingMenu();
                     if (act === 'confirm')
-                        openSentMetersActionModal('confirm_receive', [meterId], refreshThisPage);
+                        openSentMetersActionModal('confirm_receive', [meterId], refreshThisPage, sectionId);
                     else if (act === 'condition')
-                        openReplacementConditionModal([meterId], refreshThisPage);
+                        openReplacementConditionModal([meterId], refreshThisPage, sectionId);
                     else if (act === 'reinit')
-                        openReplacementMeterReinitModal([meterId], refreshThisPage);
+                        openReplacementMeterReinitModal([meterId], refreshThisPage, sectionId);
                     else if (act === 'end-sub')
-                        openDemolitionEndSubscriptionModal([meterId], refreshThisPage);
+                        openDemolitionEndSubscriptionModal([meterId], refreshThisPage, sectionId);
                     else if (act === 'liquidation') {
-                        if (!hasButtonPermission('sm_demolition_liquidation_btn')) {
-                            showToast('ليس لديك صلاحية تصفية عدادات الهدم.', 'error');
+                        if (!canDemolitionLiquidation) {
+                            showToast('ليس لديك صلاحية التصفية في هذه الصفحة.', 'error');
                             return;
                         }
                         try {
@@ -44930,17 +45167,17 @@ const renderSentMetersPage = (sectionId) => {
                         (_b = (_a = window).openLiquidationForm) === null || _b === void 0 ? void 0 : _b.call(_a, meterId);
                     }
                     else if (act === 'repaired-return')
-                        openMetersAdminProcessAndReturnModal([meterId], 'repaired_return', refreshThisPage);
+                        openMetersAdminProcessAndReturnModal([meterId], 'repaired_return', refreshThisPage, sectionId);
                     else if (act === 'replaced-return')
-                        openMetersAdminProcessAndReturnModal([meterId], 'replaced_return', refreshThisPage);
+                        openMetersAdminProcessAndReturnModal([meterId], 'replaced_return', refreshThisPage, sectionId);
                     else if (act === 'council-confirm')
-                        openCouncilConfirmReturnModal([meterId], refreshThisPage);
+                        openCouncilConfirmReturnModal([meterId], refreshThisPage, sectionId);
                     else if (act === 'view-journey')
                         openSentMeterJourneyModal(meterId, sectionId);
                     else if (act === 'view')
                         openSubscriberDetailsPage(meterId, 'view');
                     else if (act === 'cancel')
-                        openSentMetersActionModal('cancel', [meterId], refreshThisPage);
+                        openSentMetersActionModal('cancel', [meterId], refreshThisPage, sectionId);
                 });
             });
             const rect = trigger.getBoundingClientRect();
