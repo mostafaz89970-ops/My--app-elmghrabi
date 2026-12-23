@@ -5266,6 +5266,8 @@ const isSectionAuthorized = (targetId, adminModule, hubTab, linkPerm) => {
         return false;
     if (targetId === 'subscriber-details')
         return true;
+    if (targetId === 'sent-meter-journey-page')
+        return hasButtonPermission('sm_view_meter_journey_btn');
     if (targetId === 'citizen-complaints') {
         return hasPermission('view_citizen_complaints') && hasPermission('view_charges_complaints_hub');
     }
@@ -43977,7 +43979,8 @@ function renderDynamicLiftingDetailsFieldset(form, meter) {
         form.appendChild(fs);
     }
 }
-const openSentMeterJourneyModal = (meterId, sectionId) => {
+let activeSentMeterJourneyContext = null;
+const openSentMeterJourneyModal = (meterId, sectionId, preserveTab = false) => {
     var _a, _b;
     if (!hasButtonPermission('sm_view_meter_journey_btn')) {
         showToast('ليس لديك صلاحية عرض بيانات العداد وخطوات التنفيذ.', 'error');
@@ -43989,102 +43992,263 @@ const openSentMeterJourneyModal = (meterId, sectionId) => {
         return;
     }
     (_a = document.getElementById('sent-meter-journey-modal')) === null || _a === void 0 ? void 0 : _a.remove();
-    const cfg = sectionId ? SENT_METERS_PAGE_CONFIG[sectionId] : undefined;
-    const model = buildMeterLiftingStepsModel(meter, sectionId);
+    let pageSection = document.getElementById('sent-meter-journey-page');
+    if (!pageSection) {
+        const mainHost = document.querySelector('.main-content') || document.querySelector('main') || document.body;
+        pageSection = document.createElement('section');
+        pageSection.id = 'sent-meter-journey-page';
+        pageSection.className = 'content-section';
+        pageSection.innerHTML = '<div id="sent-meter-journey-workspace"></div>';
+        mainHost.appendChild(pageSection);
+    }
+    let workspace = document.getElementById('sent-meter-journey-workspace');
+    if (!workspace) {
+        pageSection.innerHTML = '<div id="sent-meter-journey-workspace"></div>';
+        workspace = document.getElementById('sent-meter-journey-workspace');
+    }
+    if (!workspace)
+        return;
+    const effectiveSectionId = sectionId || (activeSentMeterJourneyContext === null || activeSentMeterJourneyContext === void 0 ? void 0 : activeSentMeterJourneyContext.sectionId);
+    const cfg = effectiveSectionId ? SENT_METERS_PAGE_CONFIG[effectiveSectionId] : undefined;
+    const model = buildMeterLiftingStepsModel(meter, effectiveSectionId);
     const canPrintCard = hasButtonPermission('sm_view_print_card_btn');
-    const modal = document.createElement('div');
-    modal.id = 'sent-meter-journey-modal';
-    modal.className = 'jc-modern-overlay';
+    const canViewClassicDetails = hasButtonPermission('view_button');
     const tabs = model.visibleTabs;
-    let activeTabId = tabs.length > 1 ? 'all' : (((_b = tabs[0]) === null || _b === void 0 ? void 0 : _b.id) || 'none');
+    const prevTab = preserveTab && (activeSentMeterJourneyContext === null || activeSentMeterJourneyContext === void 0 ? void 0 : activeSentMeterJourneyContext.meterId) === meterId ? activeSentMeterJourneyContext.activeTabId : undefined;
+    let activeTabId = (prevTab && (prevTab === 'all' || tabs.some(t => t.id === prevTab)))
+        ? prevTab
+        : (tabs.length > 1 ? 'all' : (((_b = tabs[0]) === null || _b === void 0 ? void 0 : _b.id) || 'none'));
+    activeSentMeterJourneyContext = { meterId, sectionId: effectiveSectionId, activeTabId };
+    // فتح صفحة مستقلة حديثة بالكامل وإخفاء باقي الجداول
+    document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
+    pageSection.classList.add('active');
+    setPageTitle(`بيانات العداد وخطوات الحالة • ${meter.subscriberName || meter.meterChassisNumber || ''}`);
+    if (!preserveTab) {
+        try {
+            window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+        catch (_) { }
+        try {
+            const mainScrollEl = document.querySelector('.main-content');
+            if (mainScrollEl)
+                mainScrollEl.scrollTop = 0;
+        }
+        catch (_) { }
+    }
+    const goBackToSentPage = () => {
+        var _a;
+        const targetSecId = effectiveSectionId || 'sent-faults';
+        activeSentMeterJourneyContext = null;
+        document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
+        const targetEl = document.getElementById(targetSecId);
+        if (targetEl) {
+            targetEl.classList.add('active');
+            renderSentMetersPage(targetSecId);
+            const backCfg = SENT_METERS_PAGE_CONFIG[targetSecId];
+            setPageTitle((backCfg === null || backCfg === void 0 ? void 0 : backCfg.title) || 'وحدة الرفع');
+            try {
+                window.scrollTo({ top: 0, behavior: 'auto' });
+            }
+            catch (_) { }
+        }
+        else {
+            (_a = document.getElementById('dashboard')) === null || _a === void 0 ? void 0 : _a.classList.add('active');
+            renderDashboard();
+            setPageTitle('لوحة التحكم');
+        }
+    };
+    // بناء خط السير البصري الحديث (Stepper) بحسب الصلاحيات الممنوحة
+    const condVal = String(meter.replacementMeterCondition || '').trim();
+    const stepperMilestones = [];
+    if (hasPermission('sm_step_basic_data')) {
+        stepperMilestones.push({
+            step: 1,
+            icon: '🔧',
+            title: `تسجيل ورفع العداد (${model.effectiveStatus || 'مسجل'})`,
+            date: String(meter.removalDate || meter.demolitionDate || meter.installationDate || 'مسجل'),
+            actor: model.councilName,
+            done: true,
+            current: !meter.sentToMetersAdmin && !meter.receivedByMetersAdmin,
+            tone: '#0284c7'
+        });
+    }
+    if (hasPermission('sm_step_dispatch_receive')) {
+        stepperMilestones.push({
+            step: 2,
+            icon: '📤',
+            title: meter.sentToMetersAdmin ? 'تم الإرسال من المجلس' : (meter.deliveredToLiftingUnit ? 'تم التسليم لوحدة الرفع' : 'بانتظار الإرسال'),
+            date: String(meter.sentToMetersAdminDate || meter.liftingUnitDeliveryDate || '—'),
+            actor: String(meter.sentToMetersAdminBy || meter.liftingUnitDeliveredBy || model.councilName),
+            done: Boolean(meter.sentToMetersAdmin || meter.deliveredToLiftingUnit || meter.receivedByMetersAdmin),
+            current: Boolean(meter.sentToMetersAdmin && !meter.receivedByMetersAdmin),
+            tone: '#d97706'
+        });
+        stepperMilestones.push({
+            step: 3,
+            icon: '✅',
+            title: meter.receivedByMetersAdmin ? 'استلام وحدة الرفع' : 'بانتظار الاستلام',
+            date: String(meter.receivedByMetersAdminDate || '—'),
+            actor: String(meter.receivedByMetersAdminBy || 'وحدة الرفع'),
+            done: Boolean(meter.receivedByMetersAdmin),
+            current: Boolean(meter.receivedByMetersAdmin && !condVal && !meter.repairStatus && !meter.endedSubscriptionConfirmed),
+            tone: '#059669'
+        });
+    }
+    if (hasPermission('sm_step_inspection_reinit') && (condVal || meter.meterReinitialized || (cfg === null || cfg === void 0 ? void 0 : cfg.isReplacementConditionMode))) {
+        stepperMilestones.push({
+            step: 4,
+            icon: '🔎',
+            title: condVal ? `فحص الحالة: ${condVal}${meter.meterReinitialized ? ' + مهيأ ⚙️' : ''}` : 'بانتظار نتيجة الفحص',
+            date: String(meter.meterReinitializedDate || meter.replacementMeterConditionDate || '—'),
+            actor: String(meter.meterReinitializedBy || meter.replacementMeterConditionBy || 'فحص وحدة الرفع'),
+            done: Boolean(condVal || meter.meterReinitialized),
+            current: Boolean(condVal && !meter.meterReinitialized && isPrepaidMeterType(meter.meterType) && condVal === 'سليم'),
+            tone: '#2563eb'
+        });
+    }
+    if (hasPermission('sm_step_repair_return') && (meter.repairStatus || meter.sentBackToCouncil || meter.receivedBackByCouncil || meter.reinstallationDate || !(cfg === null || cfg === void 0 ? void 0 : cfg.isEndedSubscription) && !(cfg === null || cfg === void 0 ? void 0 : cfg.isReplacementConditionMode))) {
+        stepperMilestones.push({
+            step: 5,
+            icon: meter.reinstallationDate ? '🔩' : (meter.receivedBackByCouncil ? '🏁' : (meter.sentBackToCouncil ? '🚚' : '🛠️')),
+            title: meter.reinstallationDate
+                ? 'تم الرجوع للتركيب'
+                : (meter.receivedBackByCouncil
+                    ? `استلمه المجلس (${meter.sentBackToCouncilAction || ''})`
+                    : (meter.sentBackToCouncil
+                        ? `مرتجع للمجلس (${meter.sentBackToCouncilAction || ''})`
+                        : (meter.repairStatus || 'معالجة وحدة الرفع'))),
+            date: String(meter.reinstallationDate || meter.receivedBackByCouncilDate || meter.sentBackToCouncilDate || meter.repairDate || '—'),
+            actor: String(meter.reinstallationUpdatedBy || meter.receivedBackByCouncilBy || meter.sentBackToCouncilBy || ''),
+            done: Boolean(meter.repairStatus || meter.sentBackToCouncil || meter.receivedBackByCouncil || meter.reinstallationDate),
+            current: Boolean(meter.sentBackToCouncil && !meter.receivedBackByCouncil),
+            tone: '#6d28d9'
+        });
+    }
+    if (hasPermission('sm_step_demolition_liquidation') && (meter.endedSubscriptionConfirmed || meter.liquidationDate || (cfg === null || cfg === void 0 ? void 0 : cfg.isEndedSubscription))) {
+        stepperMilestones.push({
+            step: 6,
+            icon: meter.liquidationDate ? '💰' : '📑',
+            title: meter.liquidationDate ? 'تمت التصفية وإنهاء الاشتراك' : (meter.endedSubscriptionConfirmed ? 'تأكيد إنهاء الاشتراك' : 'بانتظار التصفية / الإغلاق'),
+            date: String(meter.liquidationDate || meter.endedSubscriptionDate || '—'),
+            actor: String(meter.endedSubscriptionBy || 'مخزن وحدة الرفع'),
+            done: Boolean(meter.endedSubscriptionConfirmed || meter.liquidationDate),
+            current: Boolean(meter.receivedByMetersAdmin && !meter.endedSubscriptionConfirmed && !meter.liquidationDate),
+            tone: '#dc2626'
+        });
+    }
     const renderBodyForTab = (tabId) => {
         if (!model.hasAnyStepPermission) {
-            return `<div style="padding:26px 18px; text-align:center; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; color:#991b1b; font-weight:700;">
+            return `<div style="padding:36px 20px; text-align:center; background:#fef2f2; border:1px solid #fecaca; border-radius:16px; color:#991b1b; font-weight:700; font-size:1rem;">
                     🔒 لا توجد خطوات أو أنشطة مصرح لك بعرضها حالياً. يرجى مراجعة مدير النظام لمنحك صلاحيات الأنشطة المطلوبة من شاشة الصلاحيات.
                 </div>`;
         }
         if (tabs.length === 0) {
-            return `<div style="padding:24px 16px; text-align:center; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; color:#475569; font-weight:700;">
+            return `<div style="padding:34px 20px; text-align:center; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:16px; color:#475569; font-weight:700; font-size:1rem;">
                     ℹ️ لا توجد بيانات مسجلة ضمن الخطوات المصرح لك بعرضها على هذا العداد حتى الآن.
                 </div>`;
         }
         if (tabId === 'all') {
-            return `<div style="display:flex; flex-direction:column; gap:12px;">
+            return `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(460px, 1fr)); gap:16px; align-items:start;">
                     ${tabs.map(t => `
-                        <div style="border:1px solid ${t.border}; background:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 2px 6px rgba(15,23,42,0.04);">
-                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:9px 14px; background:${t.bg}; border-bottom:1px solid ${t.border};">
-                                <span style="font-weight:800; color:${t.accent}; font-size:0.92rem;">${t.icon} ${smJourneyEscape(t.title)}</span>
-                                <span style="background:#ffffff; color:${t.accent}; border:1px solid ${t.border}; padding:2px 10px; border-radius:999px; font-size:0.76rem; font-weight:800;">${smJourneyEscape(t.badgeText)}</span>
+                        <div style="border:1px solid ${t.border}; background:#ffffff; border-radius:16px; overflow:hidden; box-shadow:0 8px 24px rgba(15,23,42,0.05); ${t.id === 'basic' || t.id === 'timeline' ? 'grid-column: 1 / -1;' : ''}">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:12px 16px; background:${t.bg}; border-bottom:1px solid ${t.border};">
+                                <span style="font-weight:800; color:${t.accent}; font-size:1rem; display:inline-flex; align-items:center; gap:7px;">${t.icon} ${smJourneyEscape(t.title)}</span>
+                                <span style="background:#ffffff; color:${t.accent}; border:1px solid ${t.border}; padding:3px 12px; border-radius:999px; font-size:0.8rem; font-weight:800;">${smJourneyEscape(t.badgeText)}</span>
                             </div>
-                            <div style="padding:12px;">${t.html}</div>
+                            <div style="padding:15px;">${t.html}</div>
                         </div>
                     `).join('')}
                 </div>`;
         }
         const found = tabs.find(t => t.id === tabId) || tabs[0];
         return `
-                <div style="border:1px solid ${found.border}; background:#ffffff; border-radius:12px; overflow:hidden;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 14px; background:${found.bg}; border-bottom:1px solid ${found.border};">
-                        <span style="font-weight:800; color:${found.accent}; font-size:0.95rem;">${found.icon} ${smJourneyEscape(found.title)}</span>
-                        <span style="background:#ffffff; color:${found.accent}; border:1px solid ${found.border}; padding:2px 10px; border-radius:999px; font-size:0.78rem; font-weight:800;">${smJourneyEscape(found.badgeText)}</span>
+                <div style="border:1px solid ${found.border}; background:#ffffff; border-radius:16px; overflow:hidden; box-shadow:0 10px 28px rgba(15,23,42,0.06);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:14px 18px; background:${found.bg}; border-bottom:1px solid ${found.border};">
+                        <span style="font-weight:800; color:${found.accent}; font-size:1.05rem; display:inline-flex; align-items:center; gap:8px;">${found.icon} ${smJourneyEscape(found.title)}</span>
+                        <span style="background:#ffffff; color:${found.accent}; border:1px solid ${found.border}; padding:3px 12px; border-radius:999px; font-size:0.82rem; font-weight:800;">${smJourneyEscape(found.badgeText)}</span>
                     </div>
-                    <div style="padding:13px;">${found.html}</div>
+                    <div style="padding:18px;">${found.html}</div>
                 </div>
             `;
     };
-    const renderModalContent = () => {
+    const renderPageContent = () => {
         var _a, _b, _c;
+        const stepperHtml = stepperMilestones.length > 0
+            ? `<div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:14px 16px; margin-bottom:16px; box-shadow:0 4px 16px rgba(15,23,42,0.04);">
+                    <div style="font-size:0.84rem; font-weight:800; color:#475569; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+                        <span>🛤️</span>
+                        <span>مسار خطوات العداد المسجلة والمصرح بها</span>
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
+                        ${stepperMilestones.map((st, idx) => `
+                            <div style="position:relative; padding:10px 12px; border-radius:12px; border:1.5px solid ${st.done ? st.tone : (st.current ? '#f59e0b' : '#e2e8f0')}; background:${st.done ? 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)' : (st.current ? '#fffbeb' : '#f8fafc')};">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+                                    <span style="display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:999px; background:${st.done ? st.tone : (st.current ? '#d97706' : '#cbd5e1')}; color:#ffffff; font-size:0.82rem; font-weight:800;">${st.icon}</span>
+                                    <span style="font-size:0.72rem; font-weight:800; color:${st.done ? st.tone : (st.current ? '#b45309' : '#94a3b8')}; background:#ffffff; border:1px solid #e2e8f0; border-radius:999px; padding:1px 7px;">خطوة ${idx + 1}</span>
+                                </div>
+                                <div style="font-weight:800; font-size:0.84rem; color:#0f172a; line-height:1.35;">${smJourneyEscape(st.title)}</div>
+                                <div style="font-size:0.75rem; color:#64748b; margin-top:4px; font-weight:600;">📅 ${smJourneyEscape(st.date)}${st.actor ? ` • ${smJourneyEscape(st.actor)}` : ''}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>`
+            : '';
         const tabButtonsHtml = tabs.length > 0
-            ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; padding:8px; background:#f1f5f9; border-radius:12px; border:1px solid #e2e8f0;">
-                    ${tabs.length > 1 ? `<button type="button" class="sm-journey-tab-btn" data-tab="all" style="padding:6px 12px; border-radius:9px; border:1px solid ${activeTabId === 'all' ? '#0284c7' : '#cbd5e1'}; background:${activeTabId === 'all' ? '#0284c7' : '#ffffff'}; color:${activeTabId === 'all' ? '#ffffff' : '#334155'}; font-weight:800; font-size:0.8rem; cursor:pointer;">📋 جميع الخطوات المصرح بها (${tabs.length})</button>` : ''}
+            ? `<div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; padding:10px 12px; background:#ffffff; border-radius:16px; border:1px solid #cbd5e1; box-shadow:0 4px 12px rgba(15,23,42,0.04);">
+                    ${tabs.length > 1 ? `<button type="button" class="sm-journey-tab-btn" data-tab="all" style="padding:8px 14px; border-radius:11px; border:1.5px solid ${activeTabId === 'all' ? '#0284c7' : '#cbd5e1'}; background:${activeTabId === 'all' ? 'linear-gradient(135deg,#0284c7,#1d4ed8)' : '#f8fafc'}; color:${activeTabId === 'all' ? '#ffffff' : '#1e293b'}; font-weight:800; font-size:0.86rem; cursor:pointer; box-shadow:${activeTabId === 'all' ? '0 4px 10px rgba(2,132,199,0.28)' : 'none'};">📋 عرض كل الخطوات المصرح بها (${tabs.length})</button>` : ''}
                     ${tabs.map(t => {
                 const isAct = activeTabId === t.id;
-                return `<button type="button" class="sm-journey-tab-btn" data-tab="${t.id}" style="padding:6px 11px; border-radius:9px; border:1px solid ${isAct ? t.accent : '#cbd5e1'}; background:${isAct ? t.accent : '#ffffff'}; color:${isAct ? '#ffffff' : '#334155'}; font-weight:700; font-size:0.8rem; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                return `<button type="button" class="sm-journey-tab-btn" data-tab="${t.id}" style="padding:8px 13px; border-radius:11px; border:1.5px solid ${isAct ? t.accent : '#cbd5e1'}; background:${isAct ? t.accent : '#ffffff'}; color:${isAct ? '#ffffff' : '#334155'}; font-weight:800; font-size:0.85rem; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:${isAct ? '0 4px 10px rgba(15,23,42,0.16)' : 'none'};">
                             <span>${t.icon}</span>
                             <span>${smJourneyEscape(t.shortTitle)}</span>
+                            <span style="background:${isAct ? 'rgba(255,255,255,0.22)' : t.bg}; color:${isAct ? '#ffffff' : t.accent}; padding:1px 7px; border-radius:999px; font-size:0.74rem;">${smJourneyEscape(t.badgeText)}</span>
                         </button>`;
             }).join('')}
                 </div>`
             : '';
-        modal.innerHTML = `
-                <div class="jc-modern-dialog" style="max-width:920px; width:96%; max-height:90vh; display:flex; flex-direction:column;">
-                    <div class="jc-modern-header" style="background:linear-gradient(135deg, #0369a1, #1e40af); flex-shrink:0;">
-                        <div class="jc-modern-title">
-                            <span class="jc-modern-title-icon">🧭</span>
-                            <div>
-                                <h3>ملف العداد وخطوات التنفيذ الديناميكية</h3>
-                                <p>${smJourneyEscape((cfg === null || cfg === void 0 ? void 0 : cfg.title) || 'وحدة الرفع')} • ${smJourneyEscape(meter.subscriberName || 'مشترك')} (${smJourneyEscape(meter.meterChassisNumber || meter.subscriptionCode || '')})</p>
+        workspace.innerHTML = `
+                <div style="max-width:1360px; margin:0 auto; padding:4px 2px 24px;">
+                    <div style="background:linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #0284c7 100%); color:#ffffff; border-radius:20px; padding:18px 22px; margin-bottom:16px; box-shadow:0 14px 32px rgba(15,23,42,0.18);">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
+                            <div style="display:flex; align-items:center; gap:14px;">
+                                <div style="width:52px; height:52px; border-radius:15px; background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.25); display:flex; align-items:center; justify-content:center; font-size:1.7rem; flex-shrink:0;">🧭</div>
+                                <div>
+                                    <div style="font-size:0.8rem; color:#bae6fd; font-weight:700; margin-bottom:2px;">${smJourneyEscape((cfg === null || cfg === void 0 ? void 0 : cfg.title) || 'إدارة وحدة الرفع والعدادات')}</div>
+                                    <h2 style="margin:0; font-size:1.32rem; font-weight:800; color:#ffffff;">${smJourneyEscape(meter.subscriberName || 'بيانات العداد وخطوات الحالة')}</h2>
+                                    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
+                                        <span style="background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.22); padding:3px 10px; border-radius:999px; font-size:0.8rem; font-weight:700;">📟 الشاسية: <b style="font-family:monospace;">${smJourneyEscape(meter.meterChassisNumber || '—')}</b></span>
+                                        <span style="background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.22); padding:3px 10px; border-radius:999px; font-size:0.8rem; font-weight:700;">🆔 كود الاشتراك: <b style="font-family:monospace;">${smJourneyEscape(meter.subscriptionCode || '—')}</b></span>
+                                        <span style="background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.22); padding:3px 10px; border-radius:999px; font-size:0.8rem; font-weight:700;">🏘️ ${smJourneyEscape(model.councilName)}</span>
+                                        <span style="background:#fef3c7; color:#92400e; padding:3px 11px; border-radius:999px; font-size:0.8rem; font-weight:800;">📍 ${smJourneyEscape(model.currentStageLabel)}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                                ${canPrintCard && tabs.length > 0 ? `<button type="button" id="sm-journey-print-btn" style="background:#10b981; color:#ffffff; border:none; border-radius:11px; padding:9px 15px; font-weight:800; font-size:0.86rem; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.32);">🖨️ طباعة بطاقة الخطوات</button>` : ''}
+                                ${canViewClassicDetails ? `<button type="button" id="sm-journey-classic-btn" style="background:rgba(255,255,255,0.16); color:#ffffff; border:1px solid rgba(255,255,255,0.32); border-radius:11px; padding:9px 14px; font-weight:700; font-size:0.85rem; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">👁️ بطاقة المشترك الكاملة</button>` : ''}
+                                <button type="button" id="sm-journey-back-btn" style="background:#ffffff; color:#0f172a; border:none; border-radius:11px; padding:9px 16px; font-weight:800; font-size:0.88rem; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(15,23,42,0.18);">⬅️ رجوع</button>
                             </div>
                         </div>
-                        <button type="button" class="jc-modern-close" id="sm-journey-close-x" title="إغلاق">×</button>
                     </div>
-                    <div class="jc-modern-body" style="overflow-y:auto; padding:14px 16px;">
-                        <div class="jc-modern-summary" style="margin-bottom:12px;">
-                            <span class="jc-modern-pill">👤 <b>المشترك:</b> ${smJourneyEscape(meter.subscriberName || 'غير مسجل')}</span>
-                            <span class="jc-modern-pill">📟 <b>الشاسية:</b> ${smJourneyEscape(meter.meterChassisNumber || '—')}</span>
-                            <span class="jc-modern-pill">🏘️ <b>المجلس:</b> ${smJourneyEscape(model.councilName)}</span>
-                            <span class="jc-modern-pill">📍 <b>المرحلة الحالية:</b> ${smJourneyEscape(model.currentStageLabel)}</span>
-                        </div>
-                        ${tabButtonsHtml}
-                        <div id="sm-journey-tab-body">${renderBodyForTab(activeTabId)}</div>
-                    </div>
-                    <div class="jc-modern-actions" style="justify-content:space-between; flex-shrink:0;">
-                        <div>
-                            ${canPrintCard && tabs.length > 0 ? `<button type="button" id="sm-journey-print-btn" class="jc-modern-btn" style="background:#0f766e; color:#ffffff; border:none;">🖨️ طباعة بطاقة الخطوات المصرح بها</button>` : ''}
-                        </div>
-                        <button type="button" id="sm-journey-close-btn" class="jc-modern-btn jc-modern-btn-cancel">إغلاق</button>
-                    </div>
+
+                    ${stepperHtml}
+                    ${tabButtonsHtml}
+                    <div id="sm-journey-tab-body">${renderBodyForTab(activeTabId)}</div>
                 </div>
             `;
-        (_a = modal.querySelector('#sm-journey-close-x')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', closeModal);
-        (_b = modal.querySelector('#sm-journey-close-btn')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', closeModal);
-        modal.querySelectorAll('.sm-journey-tab-btn').forEach(tb => {
+        (_a = workspace.querySelector('#sm-journey-back-btn')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', goBackToSentPage);
+        (_b = workspace.querySelector('#sm-journey-classic-btn')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => {
+            openSubscriberDetailsPage(meterId, 'view');
+        });
+        workspace.querySelectorAll('.sm-journey-tab-btn').forEach(tb => {
             tb.addEventListener('click', () => {
                 activeTabId = tb.getAttribute('data-tab') || 'all';
-                renderModalContent();
+                if (activeSentMeterJourneyContext)
+                    activeSentMeterJourneyContext.activeTabId = activeTabId;
+                renderPageContent();
             });
         });
-        (_c = modal.querySelector('#sm-journey-print-btn')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
+        (_c = workspace.querySelector('#sm-journey-print-btn')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => {
             const w = window.open('', '_blank', 'width=950,height=720');
             if (!w) {
                 showToast('يرجى السماح بالنوافذ المنبثقة لطباعة البطاقة.', 'warning');
@@ -44097,7 +44261,7 @@ const openSentMeterJourneyModal = (meterId, sectionId) => {
                     </div>
                 `).join('');
             w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>بطاقة خطوات العداد</title>
-                    <style>body{font-family:'Cairo','Segoe UI',Tahoma,sans-serif; margin:16px; color:#0f172a;} .hdr{border-bottom:2px solid #0369a1; padding-bottom:8px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;} @media print{body{margin:8px;}}</style>
+                    <style>@page{size:A4 portrait; margin:10mm;} body{font-family:'Cairo','Segoe UI',Tahoma,sans-serif; margin:0; color:#0f172a;} .hdr{border-bottom:2px solid #0369a1; padding-bottom:8px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;} @media print{html,body{width:100%;max-width:100%;}}</style>
                 </head><body>
                     <div class="hdr">
                         <div><h2 style="margin:0; font-size:15pt;">بطاقة بيانات وخطوات العداد — وحدة الرفع</h2><div style="font-size:10pt; color:#475569;">المشترك: ${smJourneyEscape(meter.subscriberName || '')} | الشاسية: ${smJourneyEscape(meter.meterChassisNumber || '')} | المجلس: ${smJourneyEscape(model.councilName)}</div></div>
@@ -44109,14 +44273,7 @@ const openSentMeterJourneyModal = (meterId, sectionId) => {
             setTimeout(() => { w.focus(); w.print(); w.close(); }, 250);
         });
     };
-    const onEsc = (ev) => { if (ev.key === 'Escape')
-        closeModal(); };
-    const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
-    document.addEventListener('keydown', onEsc);
-    modal.addEventListener('click', (ev) => { if (ev.target === modal)
-        closeModal(); });
-    renderModalContent();
-    document.body.appendChild(modal);
+    renderPageContent();
 };
 const renderSentMetersPage = (sectionId) => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
@@ -66821,6 +66978,21 @@ class CloudSyncManager {
             }
             if (targetId === 'activity-log') {
                 renderActivityLogSection();
+                return;
+            }
+            if (targetId === 'sent-meter-journey-page') {
+                if (!isSectionAuthorized(targetId)) {
+                    updateUI();
+                    const dashLink = document.querySelector('.sidebar-nav .nav-link[data-target="dashboard"]');
+                    if (dashLink)
+                        dashLink.click();
+                    else
+                        renderDashboard();
+                    return;
+                }
+                if (activeSentMeterJourneyContext === null || activeSentMeterJourneyContext === void 0 ? void 0 : activeSentMeterJourneyContext.meterId) {
+                    openSentMeterJourneyModal(activeSentMeterJourneyContext.meterId, activeSentMeterJourneyContext.sectionId, true);
+                }
                 return;
             }
             if (targetId === 'sent-faults' || targetId === 'sent-replacement' || targetId === 'sent-substituted' || targetId === 'sent-scrapped' || targetId === 'sent-demolition') {
