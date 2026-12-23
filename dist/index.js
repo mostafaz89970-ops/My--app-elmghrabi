@@ -390,6 +390,19 @@ const LIFTING_AUDITOR_ROLE_GRANTS = {
         'lifting_audit_councils_performance',
         'lifting_audit_staff_achievements',
         'lifting_audit_delays_exceptions',
+        'sent-faults-report',
+        'sent-replacement-report',
+        'sent-substituted-report',
+        'sent-scrapped-report',
+        'sent-demolition-report',
+        'status_perm_faults',
+        'status_perm_replacement',
+        'status_perm_scrapped',
+        'status_perm_substituted',
+        'status_perm_demolition',
+        'status_perm_repaired',
+        'status_perm_unrepairable',
+        'status_perm_replaced',
         'lifting-unit-report',
         'repairs',
         'replacement-report',
@@ -397,6 +410,23 @@ const LIFTING_AUDITOR_ROLE_GRANTS = {
         'all-meters',
         'technician-activity'
     ])
+};
+const METERS_BY_STATUS_PERM_MAP = {
+    'جديد': 'status_perm_new',
+    'مرفوع أعطال': 'status_perm_faults',
+    'مرفوع إحلال': 'status_perm_replacement',
+    'استغناء': 'status_perm_scrapped',
+    'استبدال': 'status_perm_substituted',
+    'هدم': 'status_perm_demolition',
+    'تم الإصلاح': 'status_perm_repaired',
+    'لا يمكن إصلاحه': 'status_perm_unrepairable',
+    'تم استبداله': 'status_perm_replaced'
+};
+const isMetersByStatusOptionAllowed = (statusName) => {
+    const key = METERS_BY_STATUS_PERM_MAP[String(statusName || '').trim()];
+    if (!key)
+        return true;
+    return hasReportPermission(key);
 };
 const syncRoleGrantSetToSettings = (settings, roleKey, grants) => {
     ['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'].forEach(cat => {
@@ -1051,7 +1081,7 @@ let state = {
             'lifting_audit_print_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "طباعة تقرير المراجعة"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_export_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "تصدير Excel"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
         },
-        reportPermissions: Object.assign({ 'lifting_audit_overview': { name: 'مراجعة وحدة الرفع: ملخص الإنجازات الشامل لجميع الصفحات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_faults_repairs': { name: 'مراجعة وحدة الرفع: تقرير مرسل أعطال والإصلاحات والرجوع للتركيب', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_replacement_substituted': { name: 'مراجعة وحدة الرفع: تقرير مرسل إحلال واستبدال (حالة العداد والتهيئة)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_scrapped_demolition': { name: 'مراجعة وحدة الرفع: تقرير مرسل استغناء وهدم (منتهي الاشتراك)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_councils_performance': { name: 'مراجعة وحدة الرفع: تقرير مقارنة أداء المجالس القروية', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_staff_achievements': { name: 'مراجعة وحدة الرفع: تقرير إنجازات الموظفين والمستلمين والمنفذين', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_delays_exceptions': { name: 'مراجعة وحدة الرفع: تقرير المتأخرات والملاحظات وتكرار الأعطال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'all-meters': { name: 'التقارير الداخلية: تقرير جميع العدادات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'meters-by-status': { name: 'التقارير الداخلية: تقرير العدادات حسب الحالة', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting-unit-report': { name: 'التقارير الداخلية: تقرير وحدة الرفع', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'prepaid-meters': { name: 'التقارير الداخلية: تقرير عدادات مسبقة الدفع', roles: ['admin', 'supervisor', 'reports'] }, 'technician-activity': { name: 'التقارير الداخلية: تقرير نشاط الفني', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'repairs': { name: 'التقارير الداخلية: تقرير الإصلاحات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'memos': { name: 'التقارير الداخلية: تقرير المذكرات', roles: ['admin', 'supervisor', 'reports'] }, 'replacement-report': { name: 'التقارير الداخلية: تقرير الإحلال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'mukayasat': { name: 'التقارير الداخلية: تقرير المعاينات', roles: ['admin', 'supervisor', 'معاينات', 'reports'] }, 'judicial_control': { name: 'التقارير الداخلية: تقرير الضبطية القضائية', roles: ['admin', 'supervisor', 'reports'] }, 'judicial_collection_report': { name: 'التقارير الداخلية: تقرير تحصيل الضبطية', roles: ['admin', 'supervisor', 'reports'] }, 'zinat_collection_report': { name: 'التقارير الداخلية: تقرير تحصيل زينات', roles: ['admin', 'supervisor', 'reports'] }, 'installed_practice_meters': { name: 'التقارير الداخلية: تقرير ممارسات تم تركيب عداد لها', roles: ['admin', 'supervisor', 'reports'] }, 'charging-report': { name: 'التقارير الداخلية: تقرير عمليات شحن كروت الطاقة', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-no-charge-report': { name: 'التقارير الداخلية: تقرير الكروت البديلة (بدون شحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-with-charge-report': { name: 'التقارير الداخلية: تقرير الكروت البديلة (بشحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'all-card-operations': { name: 'التقارير الداخلية: تقرير حركة الشحن والكروت البديلة الشامل', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'transformers': { name: 'التقارير الداخلية: تقرير بيانات المحولات', roles: ['admin', 'supervisor', 'reports'] }, 'citizen-complaints': { name: 'التقارير الداخلية: تقرير شكاوى المواطنين (التطبيق الأساسي)', roles: ['admin', 'supervisor', 'reports'] } }, buildUrReportPermDefaults()),
+        reportPermissions: Object.assign({ 'lifting_audit_overview': { name: 'مراجعة وحدة الرفع: ملخص الإنجازات الشامل لجميع الصفحات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_faults_repairs': { name: 'مراجعة وحدة الرفع: تقرير مرسل أعطال والإصلاحات والرجوع للتركيب', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_replacement_substituted': { name: 'مراجعة وحدة الرفع: تقرير مرسل إحلال واستبدال (حالة العداد والتهيئة)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_scrapped_demolition': { name: 'مراجعة وحدة الرفع: تقرير مرسل استغناء وهدم (منتهي الاشتراك)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_councils_performance': { name: 'مراجعة وحدة الرفع: تقرير مقارنة أداء المجالس القروية', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_staff_achievements': { name: 'مراجعة وحدة الرفع: تقرير إنجازات الموظفين والمستلمين والمنفذين', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_delays_exceptions': { name: 'مراجعة وحدة الرفع: تقرير المتأخرات والملاحظات وتكرار الأعطال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-faults-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل أعطال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-replacement-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل إحلال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-substituted-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل استبدال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-scrapped-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل استغناء', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-demolition-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل هدم (منتهي الاشتراك)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_new': { name: 'تقرير حسب الحالة: حالة «جديد»', roles: ['admin', 'supervisor', 'reports'] }, 'status_perm_faults': { name: 'تقرير حسب الحالة: حالة «مرفوع أعطال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_replacement': { name: 'تقرير حسب الحالة: حالة «مرفوع إحلال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_scrapped': { name: 'تقرير حسب الحالة: حالة «استغناء»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_substituted': { name: 'تقرير حسب الحالة: حالة «استبدال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_demolition': { name: 'تقرير حسب الحالة: حالة «هدم»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_repaired': { name: 'تقرير حسب الحالة: حالة «تم الإصلاح»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_unrepairable': { name: 'تقرير حسب الحالة: حالة «لا يمكن إصلاحه»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_replaced': { name: 'تقرير حسب الحالة: حالة «تم استبداله»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'all-meters': { name: 'التقارير الداخلية: تقرير جميع العدادات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'meters-by-status': { name: 'التقارير الداخلية: تقرير العدادات حسب الحالة', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting-unit-report': { name: 'التقارير الداخلية: تقرير وحدة الرفع', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'prepaid-meters': { name: 'التقارير الداخلية: تقرير عدادات مسبقة الدفع', roles: ['admin', 'supervisor', 'reports'] }, 'technician-activity': { name: 'التقارير الداخلية: تقرير نشاط الفني', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'repairs': { name: 'التقارير الداخلية: تقرير الإصلاحات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'memos': { name: 'التقارير الداخلية: تقرير المذكرات', roles: ['admin', 'supervisor', 'reports'] }, 'replacement-report': { name: 'التقارير الداخلية: تقرير الإحلال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'mukayasat': { name: 'التقارير الداخلية: تقرير المعاينات', roles: ['admin', 'supervisor', 'معاينات', 'reports'] }, 'judicial_control': { name: 'التقارير الداخلية: تقرير الضبطية القضائية', roles: ['admin', 'supervisor', 'reports'] }, 'judicial_collection_report': { name: 'التقارير الداخلية: تقرير تحصيل الضبطية', roles: ['admin', 'supervisor', 'reports'] }, 'zinat_collection_report': { name: 'التقارير الداخلية: تقرير تحصيل زينات', roles: ['admin', 'supervisor', 'reports'] }, 'installed_practice_meters': { name: 'التقارير الداخلية: تقرير ممارسات تم تركيب عداد لها', roles: ['admin', 'supervisor', 'reports'] }, 'charging-report': { name: 'التقارير الداخلية: تقرير عمليات شحن كروت الطاقة', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-no-charge-report': { name: 'التقارير الداخلية: تقرير الكروت البديلة (بدون شحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-with-charge-report': { name: 'التقارير الداخلية: تقرير الكروت البديلة (بشحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'all-card-operations': { name: 'التقارير الداخلية: تقرير حركة الشحن والكروت البديلة الشامل', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'transformers': { name: 'التقارير الداخلية: تقرير بيانات المحولات', roles: ['admin', 'supervisor', 'reports'] }, 'citizen-complaints': { name: 'التقارير الداخلية: تقرير شكاوى المواطنين (التطبيق الأساسي)', roles: ['admin', 'supervisor', 'reports'] } }, buildUrReportPermDefaults()),
         roles: [
             { key: 'admin', name: 'مدير النظام' },
             { key: 'supervisor', name: 'مشرف' },
@@ -3173,6 +3203,23 @@ const loadState = async () => {
                     enforceRestrictedEditDelete: false,
                     enforceSplitChargeInit: false,
                     enforceLiftingAuditorDefaults: true
+                });
+            }
+            if (!mergedState.settings._perm_sent_pages_and_status_v1) {
+                mergedState.settings._perm_sent_pages_and_status_v1 = true;
+                const sentAndStatusForAuditor = [
+                    'sent-faults-report', 'sent-replacement-report', 'sent-substituted-report',
+                    'sent-scrapped-report', 'sent-demolition-report',
+                    'status_perm_faults', 'status_perm_replacement', 'status_perm_scrapped',
+                    'status_perm_substituted', 'status_perm_demolition', 'status_perm_repaired',
+                    'status_perm_unrepairable', 'status_perm_replaced'
+                ];
+                sentAndStatusForAuditor.forEach(pk => {
+                    var _a;
+                    const entry = (_a = mergedState.settings.reportPermissions) === null || _a === void 0 ? void 0 : _a[pk];
+                    if (entry && Array.isArray(entry.roles) && !entry.roles.includes('lifting_auditor')) {
+                        entry.roles.push('lifting_auditor');
+                    }
                 });
             }
         }
@@ -25356,13 +25403,18 @@ const UNIFIED_PERMISSION_SECTIONS = [
     },
     {
         id: 'sec-lifting-audit',
-        title: '13أ. تقارير مراجعة وإنجازات وحدة الرفع (الصفحات والأداء والمتأخرات)',
+        title: '13أ. تقارير مراجعة وإنجازات وحدة الرفع ومرسل المجالس',
         icon: '🛡️',
         permissions: ['view_lifting_audit_reports'],
         dashboardPermissions: ['show_lifting_audit_reports_card'],
         buttonPermissions: ['lifting_audit_print_btn', 'lifting_audit_export_btn'],
         reportPermissions: [
             'lifting_audit_overview',
+            'sent-faults-report',
+            'sent-replacement-report',
+            'sent-substituted-report',
+            'sent-scrapped-report',
+            'sent-demolition-report',
             'lifting_audit_faults_repairs',
             'lifting_audit_replacement_substituted',
             'lifting_audit_scrapped_demolition',
@@ -25373,7 +25425,7 @@ const UNIFIED_PERMISSION_SECTIONS = [
     },
     {
         id: 'sec-internal-reports',
-        title: '13ب. التقارير الداخلية — صلاحيات جميع التقارير الداخلية (19 تقرير)',
+        title: '13ب. التقارير الداخلية — صلاحيات جميع التقارير الداخلية',
         icon: '📋',
         permissions: ['view_reports', 'view_mukayasat_report', 'view_judicial_control_report'],
         dashboardPermissions: ['show_general_reports_card'],
@@ -25397,6 +25449,22 @@ const UNIFIED_PERMISSION_SECTIONS = [
             'all-card-operations',
             'transformers',
             'citizen-complaints'
+        ]
+    },
+    {
+        id: 'sec-status-report-pages',
+        title: '13ج. صلاحيات حالات «تقرير العدادات حسب الحالة» (التقارير الداخلية)',
+        icon: '🎯',
+        reportPermissions: [
+            'status_perm_new',
+            'status_perm_faults',
+            'status_perm_replacement',
+            'status_perm_scrapped',
+            'status_perm_substituted',
+            'status_perm_demolition',
+            'status_perm_repaired',
+            'status_perm_unrepairable',
+            'status_perm_replaced'
         ]
     },
     {
@@ -25937,7 +26005,21 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'reportPermissions', key: 'lifting_audit_scrapped_demolition' },
     { cat: 'reportPermissions', key: 'lifting_audit_councils_performance' },
     { cat: 'reportPermissions', key: 'lifting_audit_staff_achievements' },
-    { cat: 'reportPermissions', key: 'lifting_audit_delays_exceptions' }
+    { cat: 'reportPermissions', key: 'lifting_audit_delays_exceptions' },
+    { cat: 'reportPermissions', key: 'sent-faults-report' },
+    { cat: 'reportPermissions', key: 'sent-replacement-report' },
+    { cat: 'reportPermissions', key: 'sent-substituted-report' },
+    { cat: 'reportPermissions', key: 'sent-scrapped-report' },
+    { cat: 'reportPermissions', key: 'sent-demolition-report' },
+    { cat: 'reportPermissions', key: 'status_perm_new' },
+    { cat: 'reportPermissions', key: 'status_perm_faults' },
+    { cat: 'reportPermissions', key: 'status_perm_replacement' },
+    { cat: 'reportPermissions', key: 'status_perm_scrapped' },
+    { cat: 'reportPermissions', key: 'status_perm_substituted' },
+    { cat: 'reportPermissions', key: 'status_perm_demolition' },
+    { cat: 'reportPermissions', key: 'status_perm_repaired' },
+    { cat: 'reportPermissions', key: 'status_perm_unrepairable' },
+    { cat: 'reportPermissions', key: 'status_perm_replaced' }
 ];
 const renderPermissionsSection = () => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r;
@@ -43863,13 +43945,132 @@ const setupCouncilDispatchBar = (sectionId, statusName) => {
 };
 const LIFTING_AUDIT_TABS = [
     { key: 'lifting_audit_overview', label: 'ملخص الإنجازات الشامل', icon: '📊' },
-    { key: 'lifting_audit_faults_repairs', label: 'مرسل أعطال والإصلاحات', icon: '⚠️' },
-    { key: 'lifting_audit_replacement_substituted', label: 'مرسل إحلال واستبدال', icon: '🔄' },
-    { key: 'lifting_audit_scrapped_demolition', label: 'مرسل استغناء وهدم', icon: '🏚️' },
+    { key: 'sent-faults-report', label: 'تقرير مرسل أعطال', icon: '⚠️' },
+    { key: 'sent-replacement-report', label: 'تقرير مرسل إحلال', icon: '🔄' },
+    { key: 'sent-substituted-report', label: 'تقرير مرسل استبدال', icon: '🔁' },
+    { key: 'sent-scrapped-report', label: 'تقرير مرسل استغناء', icon: '📦' },
+    { key: 'sent-demolition-report', label: 'تقرير مرسل هدم', icon: '🏚️' },
+    { key: 'lifting_audit_faults_repairs', label: 'سجل الإصلاحات والرجوع', icon: '🔧' },
+    { key: 'lifting_audit_replacement_substituted', label: 'حالات فحص الإحلال/الاستبدال', icon: '📋' },
+    { key: 'lifting_audit_scrapped_demolition', label: 'ملخص الاستغناء والهدم', icon: '🔒' },
     { key: 'lifting_audit_councils_performance', label: 'أداء المجالس القروية', icon: '🏘️' },
     { key: 'lifting_audit_staff_achievements', label: 'إنجازات موظفي الوحدة', icon: '👷' },
     { key: 'lifting_audit_delays_exceptions', label: 'المتأخرات وتكرار الأعطال', icon: '⏱️' }
 ];
+const SENT_REPORT_PAGE_MAP = {
+    'sent-faults-report': { pageKey: 'faults', status: 'مرفوع أعطال', title: 'تقرير صفحة مرسل أعطال (وحدة الرفع)' },
+    'sent-replacement-report': { pageKey: 'replacement', status: 'مرفوع إحلال', title: 'تقرير صفحة مرسل إحلال (وحدة الرفع)' },
+    'sent-substituted-report': { pageKey: 'substituted', status: 'استبدال', title: 'تقرير صفحة مرسل استبدال (وحدة الرفع)' },
+    'sent-scrapped-report': { pageKey: 'scrapped', status: 'استغناء', title: 'تقرير صفحة مرسل استغناء (وحدة الرفع)' },
+    'sent-demolition-report': { pageKey: 'demolition', status: 'هدم', title: 'تقرير صفحة مرسل هدم (وحدة الرفع - منتهية الاشتراك)' }
+};
+const buildSentPageTableDataset = (reportKey, sourceMeters, extraOpts) => {
+    const cfg = SENT_REPORT_PAGE_MAP[reportKey];
+    const filtered = (sourceMeters || [])
+        .map(m => ({ meter: m, meta: classifyLiftingAuditMeter(m) }))
+        .filter(({ meter: m, meta }) => {
+        if (!matchesMeterScope(m) || !cfg)
+            return false;
+        const srcStatus = String(m.sentSourceStatus || m.subscriberType || '').trim();
+        if (srcStatus !== cfg.status && meta.pageKey !== cfg.pageKey)
+            return false;
+        if ((extraOpts === null || extraOpts === void 0 ? void 0 : extraOpts.councilFilter) && normalizeCouncilKey(meta.councilName) !== normalizeCouncilKey(extraOpts.councilFilter))
+            return false;
+        if ((extraOpts === null || extraOpts === void 0 ? void 0 : extraOpts.flowFilter) && extraOpts.flowFilter !== 'all') {
+            if (extraOpts.flowFilter === 'dispatched' && !meta.isDispatched)
+                return false;
+            else if (extraOpts.flowFilter === 'pending_receive' && !meta.isPendingReceive)
+                return false;
+            else if (extraOpts.flowFilter === 'received' && !m.receivedByMetersAdmin)
+                return false;
+            else if (extraOpts.flowFilter === 'completed' && !meta.isCompleted)
+                return false;
+            else if (extraOpts.flowFilter === 'sent_back' && !m.sentBackToCouncil)
+                return false;
+            else if (extraOpts.flowFilter === 'not_sent' && meta.isDispatched)
+                return false;
+        }
+        if ((extraOpts === null || extraOpts === void 0 ? void 0 : extraOpts.meterTypeFilters) && extraOpts.meterTypeFilters.length > 0 && !extraOpts.meterTypeFilters.includes(m.meterType))
+            return false;
+        if (extraOpts === null || extraOpts === void 0 ? void 0 : extraOpts.accountRef) {
+            const ar = extraOpts.accountRef;
+            if ((ar.f && m.accountRefF !== ar.f) || (ar.h && m.accountRefH !== ar.h) || (ar.y && m.accountRefY !== ar.y) || (ar.m && m.accountRefM !== ar.m))
+                return false;
+        }
+        if ((extraOpts === null || extraOpts === void 0 ? void 0 : extraOpts.dateFrom) || (extraOpts === null || extraOpts === void 0 ? void 0 : extraOpts.dateTo)) {
+            const d = meta.primaryRefDate;
+            if (!d || (extraOpts.dateFrom && d < extraOpts.dateFrom) || (extraOpts.dateTo && d > extraOpts.dateTo))
+                return false;
+        }
+        return true;
+    });
+    const columns = [
+        { key: 'seq', header: 'م' },
+        { key: 'accountReference', header: 'مرجع الحساب' },
+        { key: 'subscriberName', header: 'اسم المشترك' },
+        { key: 'subscriptionCode', header: 'كود الاشتراك' },
+        { key: 'address', header: 'العنوان' },
+        { key: 'councilName', header: 'المجلس القروي' },
+        { key: 'meterChassisNumber', header: 'شاسية العداد' },
+        { key: 'meterType', header: 'نوع العداد' },
+        { key: 'liftDate', header: (cfg === null || cfg === void 0 ? void 0 : cfg.pageKey) === 'demolition' ? 'تاريخ الهدم / الرفع' : 'تاريخ الرفع' },
+        { key: 'sentInfo', header: 'تفاصيل الإرسال لوحدة الرفع' },
+        { key: 'receivedInfo', header: 'استلام وحدة الرفع' },
+        { key: 'executionInfo', header: (cfg === null || cfg === void 0 ? void 0 : cfg.pageKey) === 'demolition' ? 'تأكيد إنهاء الاشتراك' : ((cfg === null || cfg === void 0 ? void 0 : cfg.pageKey) === 'replacement' || (cfg === null || cfg === void 0 ? void 0 : cfg.pageKey) === 'substituted' ? 'حالة العداد وإعادة التهيئة' : 'نتيجة الإجراء / المرتجع للمجلس') },
+        { key: 'stageLabel', header: 'المرحلة الحالية' },
+        { key: 'auditNotes', header: 'الملاحظات' }
+    ];
+    const mappedRows = filtered.map(({ meter: m, meta }, idx) => {
+        const refStr = [m.accountRefF, m.accountRefH, m.accountRefY, m.accountRefM].filter(Boolean).join('-') || m.accountReference || '-';
+        const liftDate = m.demolitionDate || m.removalDate || m.installationDate || '-';
+        const sentInfo = m.sentToMetersAdmin ? `${m.sentToMetersAdminDate || '-'} (${m.sentToMetersAdminBy || '-'})` : 'لم يُرسل بعد';
+        const receivedInfo = m.receivedByMetersAdmin ? `${m.receivedByMetersAdminDate || '-'} (${m.receivedByMetersAdminBy || '-'})` : (m.sentToMetersAdmin ? 'بانتظار الاستلام' : '—');
+        let executionInfo = '—';
+        if ((cfg === null || cfg === void 0 ? void 0 : cfg.pageKey) === 'demolition') {
+            executionInfo = meta.isEndedSettled
+                ? `🔒 مؤكد منتهي الاشتراك (${m.endedSubscriptionDate || m.liquidationDate || ''} - ${m.endedSubscriptionBy || ''})`
+                : (m.receivedByMetersAdmin ? 'مستلم بانتظار الإغلاق النهائي' : '—');
+        }
+        else if ((cfg === null || cfg === void 0 ? void 0 : cfg.pageKey) === 'replacement' || (cfg === null || cfg === void 0 ? void 0 : cfg.pageKey) === 'substituted') {
+            const condTxt = meta.condVal ? `${meta.condVal} (${m.replacementMeterConditionDate || ''} - ${m.replacementMeterConditionBy || ''})` : 'لم تُسجل الحالة';
+            const reinitTxt = !isPrepaidMeterType(m.meterType)
+                ? ''
+                : (m.meterReinitialized ? ` | ⚙️ مهيأ (${m.meterReinitializedDate || ''} - ${m.meterReinitializedBy || ''})` : (meta.condVal === 'سليم' ? ' | ⏳ بانتظار التهيئة' : ''));
+            executionInfo = `${condTxt}${reinitTxt}`;
+        }
+        else {
+            const actTxt = m.repairStatus || (m.sentBackToCouncil ? (m.sentBackToCouncilAction || 'مرتجع للمجلس') : '');
+            const councilRetTxt = m.receivedBackByCouncil
+                ? `🏁 استلمه المجلس (${m.receivedBackByCouncilDate || ''})`
+                : (m.sentBackToCouncil ? `🚚 مرسل للمجلس (${m.sentBackToCouncilDate || ''})` : '');
+            const reinstallTxt = m.reinstallationDate ? ` | تركيب: ${m.reinstallationDate}` : '';
+            executionInfo = [actTxt, councilRetTxt].filter(Boolean).join(' — ') + reinstallTxt || '—';
+        }
+        const auditNotes = m.endedSubscriptionNotes || m.replacementMeterConditionNotes || m.receivedByMetersAdminNotes || m.sentToMetersAdminNotes || m.removalReason || '—';
+        return {
+            seq: idx + 1,
+            accountReference: refStr,
+            subscriberName: m.subscriberName || '-',
+            subscriptionCode: m.subscriptionCode || '-',
+            address: m.address || '-',
+            councilName: meta.councilName,
+            meterChassisNumber: m.meterChassisNumber || '-',
+            meterType: m.meterType || '-',
+            liftDate,
+            sentInfo,
+            receivedInfo,
+            executionInfo,
+            stageLabel: meta.stageLabel,
+            auditNotes,
+            _meta: meta
+        };
+    });
+    const totalCount = filtered.length;
+    const sentCount = filtered.filter(e => e.meta.isDispatched).length;
+    const pendingCount = filtered.filter(e => e.meta.isPendingReceive).length;
+    const completedCount = filtered.filter(e => e.meta.isCompleted).length;
+    return { title: (cfg === null || cfg === void 0 ? void 0 : cfg.title) || 'تقرير صفحة المرسل', columns, mappedRows, totalCount, sentCount, pendingCount, completedCount };
+};
 const liftingAuditFilterState = {
     activeTab: 'lifting_audit_overview',
     pageScope: 'all',
@@ -44284,6 +44485,17 @@ const renderLiftingUnitAuditReportsSection = () => {
                     </div>
                 `;
             return { title: 'ملخص إنجازات وصفحات وحدة الرفع الشامل', headers, rows, footerNote: `إجمالي السجلات ضمن النطاق: ${totalAllCases} | نسبة الإنجاز الكلية للمُرسل: ${uniqueTotalPct}`, extraHtml };
+        }
+        if (SENT_REPORT_PAGE_MAP[tab]) {
+            const ds = buildSentPageTableDataset(tab, filteredEntries.map(e => e.meter));
+            const headers = ds.columns.map(c => c.header);
+            const rows = ds.mappedRows.map(r => ds.columns.map(c => { var _a; return (_a = r[c.key]) !== null && _a !== void 0 ? _a : '-'; }));
+            return {
+                title: ds.title,
+                headers,
+                rows,
+                footerNote: `الإجمالي: ${ds.totalCount} | المُرسل لوحدة الرفع: ${ds.sentCount} | بانتظار الاستلام: ${ds.pendingCount} | المنجز: ${ds.completedCount}`
+            };
         }
         if (tab === 'lifting_audit_faults_repairs') {
             const list = filteredEntries.filter(e => e.meta.pageKey === 'faults');
@@ -44882,6 +45094,11 @@ const renderReportsSection = () => {
         { value: 'all-meters', text: 'جميع العدادات' },
         { value: 'meters-by-status', text: 'العدادات حسب الحالة' },
         { value: 'lifting-unit-report', text: 'تقرير وحدة الرفع' },
+        { value: 'sent-faults-report', text: 'تقرير صفحة مرسل أعطال (وحدة الرفع)' },
+        { value: 'sent-replacement-report', text: 'تقرير صفحة مرسل إحلال (وحدة الرفع)' },
+        { value: 'sent-substituted-report', text: 'تقرير صفحة مرسل استبدال (وحدة الرفع)' },
+        { value: 'sent-scrapped-report', text: 'تقرير صفحة مرسل استغناء (وحدة الرفع)' },
+        { value: 'sent-demolition-report', text: 'تقرير صفحة مرسل هدم (وحدة الرفع)' },
         { value: 'prepaid-meters', text: 'تقرير عدادات مسبقة الدفع' },
         { value: 'technician-activity', text: 'نشاط الفني' },
         { value: 'repairs', text: 'الإصلاحات' },
@@ -44910,11 +45127,11 @@ const renderReportsSection = () => {
 };
 const updateReportFilters = () => {
     const reportType = document.getElementById('report-type').value;
-    if (!hasReportPermission(reportType)) {
-        showToast('ليس لديك صلاحية عرض هذا التقرير الداخلي. يرجى مراجعة المسؤول لفتح الصلاحية.', 'error');
+    const filtersContainer = document.getElementById('report-filters');
+    if (!reportType || !hasReportPermission(reportType)) {
+        filtersContainer.innerHTML = '<div style="padding:12px; color:#b91c1c; font-weight:700;">لا توجد تقارير متاحة لك أو لا تملك صلاحية التقرير المختار.</div>';
         return;
     }
-    const filtersContainer = document.getElementById('report-filters');
     filtersContainer.innerHTML = '';
     let filtersHTML = '';
     const commonFilters = `
@@ -45025,10 +45242,49 @@ const updateReportFilters = () => {
 
             ` + commonFilters;
             filtersContainer.innerHTML = filtersHTML;
-            populateSelect(document.getElementById('filter-subscriberType'), ['جديد', 'مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'استبدال', 'هدم', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله'], true);
+            const allowedStatusList = ['جديد', 'مرفوع أعطال', 'مرفوع إحلال', 'استغناء', 'استبدال', 'هدم', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله']
+                .filter(st => isMetersByStatusOptionAllowed(st));
+            populateSelect(document.getElementById('filter-subscriberType'), allowedStatusList, allowedStatusList.length !== 1);
+            if (allowedStatusList.length === 0) {
+                const stSel = document.getElementById('filter-subscriberType');
+                if (stSel)
+                    stSel.innerHTML = '<option value="__forbidden__">🔒 لا توجد حالات مصرح بها</option>';
+            }
             populateMeterTypeMultiselect();
             populateSelect(document.getElementById('filter-technician'), state.settings.technicians, true);
             break;
+        case 'sent-faults-report':
+        case 'sent-replacement-report':
+        case 'sent-substituted-report':
+        case 'sent-scrapped-report':
+        case 'sent-demolition-report': {
+            const knownCouncils = Array.from(new Set([...getScopedMeterCouncilsForBranch('all'), ...(state.meters || []).filter(matchesMeterScope).map(m => m.sentFromCouncil || resolveMeterCouncil(m)).filter(Boolean)])).sort();
+            filtersHTML = `
+                <div class="input-group">
+                    <label for="filter-sent-council">المجلس القروي</label>
+                    <select id="filter-sent-council">
+                        <option value="">كل المجالس المسموحة</option>
+                        ${knownCouncils.map(c => `<option value="${String(c).replace(/"/g, '&quot;')}">${c}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="filter-sent-flow">حالة الاستلام والإجراء</label>
+                    <select id="filter-sent-flow">
+                        <option value="dispatched">المُرسل إلى وحدة الرفع (الكل)</option>
+                        <option value="pending_receive">⏳ بانتظار تأكيد الاستلام</option>
+                        <option value="received">✅ مستلم بوحدة الرفع</option>
+                        <option value="completed">🏆 منجز / مكتمل الإجراء</option>
+                        <option value="sent_back">🚚 مرتجع للمجلس القروي</option>
+                        <option value="not_sent">📁 مسجل بالمجلس ولم يُرسل بعد</option>
+                        <option value="all">الكل (مرسل + غير مرسل)</option>
+                    </select>
+                </div>
+                ` + commonFilters;
+            filtersContainer.innerHTML = filtersHTML;
+            populateMeterTypeMultiselect();
+            populateSelect(document.getElementById('filter-technician'), state.settings.technicians, true);
+            break;
+        }
         case 'lifting-unit-report': {
             filtersHTML = `
 
@@ -45153,7 +45409,9 @@ const updateReportFilters = () => {
                     receiverSet.add(rec);
             });
             populateSelect(document.getElementById('filter-lifting-unit-receiver'), Array.from(receiverSet), true);
-            populateSelect(document.getElementById('filter-subscriberType'), ['مرفوع أعطال', 'مرفوع إحلال', 'استبدال', 'هدم', 'استغناء', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله'], true);
+            const allowedLiftingSubStatuses = ['مرفوع أعطال', 'مرفوع إحلال', 'استبدال', 'هدم', 'استغناء', 'تم الإصلاح', 'لا يمكن إصلاحه', 'تم استبداله']
+                .filter(st => isMetersByStatusOptionAllowed(st));
+            populateSelect(document.getElementById('filter-subscriberType'), allowedLiftingSubStatuses, allowedLiftingSubStatuses.length !== 1);
             populateMeterTypeMultiselect();
             populateSelect(document.getElementById('filter-technician'), state.settings.technicians, true);
             break;
@@ -46469,7 +46727,7 @@ const parseDateToISO = (dateStr) => {
     return normalized;
 };
 const handleGenerateReport = (event) => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o;
     event.preventDefault();
     const form = event.target;
     if (!validateForm(form)) {
@@ -46477,7 +46735,7 @@ const handleGenerateReport = (event) => {
         return;
     }
     const reportType = document.getElementById('report-type').value;
-    if (!hasReportPermission(reportType)) {
+    if (!reportType || !hasReportPermission(reportType)) {
         showToast('ليس لديك صلاحية عرض هذا التقرير الداخلي. يرجى مراجعة المسؤول لفتح الصلاحية.', 'error');
         return;
     }
@@ -47167,6 +47425,32 @@ const handleGenerateReport = (event) => {
             ];
             break;
     }
+    if (SENT_REPORT_PAGE_MAP[reportType]) {
+        const councilF = ((_d = document.getElementById('filter-sent-council')) === null || _d === void 0 ? void 0 : _d.value) || '';
+        const flowF = ((_e = document.getElementById('filter-sent-flow')) === null || _e === void 0 ? void 0 : _e.value) || 'dispatched';
+        const ds = buildSentPageTableDataset(reportType, state.meters || [], {
+            councilFilter: councilF,
+            flowFilter: flowF,
+            dateFrom,
+            dateTo,
+            meterTypeFilters,
+            accountRef: { f: accountRefF, h: accountRefH, y: accountRefY, m: accountRefM }
+        });
+        renderReportResults(ds.mappedRows, ds.columns, ds.title, reportType, {
+            totalCount: ds.totalCount,
+            sentCount: ds.sentCount,
+            pendingCount: ds.pendingCount,
+            completedCount: ds.completedCount
+        });
+        return;
+    }
+    if (reportType === 'meters-by-status') {
+        const chosenStatus = ((_f = document.getElementById('filter-subscriberType')) === null || _f === void 0 ? void 0 : _f.value) || '';
+        if (chosenStatus === '__forbidden__' || (chosenStatus && !isMetersByStatusOptionAllowed(chosenStatus))) {
+            showToast('ليس لديك صلاحية عرض هذه الحالة داخل تقرير حسب الحالة.', 'error');
+            return;
+        }
+    }
     // --- Single-pass Filtering ---
     data = state.meters.filter(m => {
         if (!matchesMeterScope(m))
@@ -47190,7 +47474,9 @@ const handleGenerateReport = (event) => {
             !!m.deliveredToLiftingUnit || m.subscriberType !== 'جديد';
         const matchPrepaidOnly = reportType !== 'prepaid-meters' || isPrepaidMeterType(m.meterType);
         // Report-Specific Filters
-        const matchSpecificStatus = !specificStatusFilter || m.subscriberType === specificStatusFilter;
+        const matchSpecificStatus = !specificStatusFilter
+            ? (reportType !== 'meters-by-status' || isMetersByStatusOptionAllowed(m.subscriberType))
+            : m.subscriberType === specificStatusFilter;
         const matchSpecificRepairStatus = !specificRepairStatusFilter || m.repairStatus === specificRepairStatusFilter;
         const matchMemoType = specificMemoTypes.length === 0 || specificMemoTypes.includes(m.subscriberType);
         return inDateRange && matchMeterType && matchTech && matchAccountRef && matchSpecificStatus && matchSpecificRepairStatus && matchMemoType && matchLiftingUnit && matchLiftingReceiver && matchLiftingReportScope && matchPrepaidOnly;
@@ -47198,10 +47484,10 @@ const handleGenerateReport = (event) => {
     if (reportType === 'charging-report' || reportType === 'replacement-no-charge-report' || reportType === 'replacement-with-charge-report' || reportType === 'all-card-operations') {
         ensureInitialCardOperationsSeed();
         const allOps = (state.cardOperations || []);
-        const collectorF = ((_d = document.getElementById('filter-collector')) === null || _d === void 0 ? void 0 : _d.value) || '';
-        const paymentMethodF = ((_e = document.getElementById('filter-payment-method')) === null || _e === void 0 ? void 0 : _e.value) || '';
-        const sameCardF = ((_f = document.getElementById('filter-same-card')) === null || _f === void 0 ? void 0 : _f.value) || '';
-        const cardOpTypeF = ((_g = document.getElementById('filter-card-op-type')) === null || _g === void 0 ? void 0 : _g.value) || '';
+        const collectorF = ((_g = document.getElementById('filter-collector')) === null || _g === void 0 ? void 0 : _g.value) || '';
+        const paymentMethodF = ((_h = document.getElementById('filter-payment-method')) === null || _h === void 0 ? void 0 : _h.value) || '';
+        const sameCardF = ((_j = document.getElementById('filter-same-card')) === null || _j === void 0 ? void 0 : _j.value) || '';
+        const cardOpTypeF = ((_k = document.getElementById('filter-card-op-type')) === null || _k === void 0 ? void 0 : _k.value) || '';
         const filteredOps = allOps.filter(op => {
             // Filter by report type
             if (reportType === 'charging-report' && op.operationType !== 'charge')
@@ -47292,9 +47578,9 @@ const handleGenerateReport = (event) => {
         return;
     }
     if (reportType === 'transformers') {
-        const councilF = (_h = document.getElementById('filter-transformer-council')) === null || _h === void 0 ? void 0 : _h.value;
-        const addressF = (_j = document.getElementById('filter-transformer-address')) === null || _j === void 0 ? void 0 : _j.value;
-        const typeF = (_k = document.getElementById('filter-transformer-type')) === null || _k === void 0 ? void 0 : _k.value;
+        const councilF = (_l = document.getElementById('filter-transformer-council')) === null || _l === void 0 ? void 0 : _l.value;
+        const addressF = (_m = document.getElementById('filter-transformer-address')) === null || _m === void 0 ? void 0 : _m.value;
+        const typeF = (_o = document.getElementById('filter-transformer-type')) === null || _o === void 0 ? void 0 : _o.value;
         data = (state.transformers || []).filter(t => matchesTransformerScope(t) &&
             (!councilF || normalizeCouncilKey(t.councilName) === normalizeCouncilKey(councilF)) &&
             (!addressF || t.transformerAddress === addressF) &&
@@ -47445,6 +47731,7 @@ const handleGenerateReport = (event) => {
     const liftingUnitAllowedStatuses = new Set(['مرفوع أعطال', 'استبدال', 'مرفوع إحلال', 'هدم', 'استغناء']);
     const isLiftingColumnAllowed = reportType === 'lifting-unit-report' ||
         reportType === 'replacement-report' ||
+        Boolean(SENT_REPORT_PAGE_MAP[reportType]) ||
         (reportType === 'meters-by-status' && !!specificStatusFilter && liftingUnitAllowedStatuses.has(specificStatusFilter)) ||
         (reportType === 'memos' && ((!!specificStatusFilter && liftingUnitAllowedStatuses.has(specificStatusFilter)) ||
             (specificMemoTypes.length > 0 && specificMemoTypes.every(t => liftingUnitAllowedStatuses.has(t)))));
