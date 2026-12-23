@@ -61121,10 +61121,6 @@ const openDebtPayoffModal = (debtId: string) => {
                 .hdr h2 { margin: 0; font-size: 16px; color: #0f172a; }
                 .hdr p { margin: 2px 0 0; color: #475569; font-size: 11px; }
                 .logo { height: 48px; max-width: 140px; object-fit: contain; }
-                .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 6px; margin-bottom: 10px; }
-                .kpi { border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; background: #f8fafc; }
-                .kpi .lbl { font-size: 10px; color: #475569; }
-                .kpi .val { font-size: 14px; font-weight: 800; color: #0f172a; margin-top: 2px; }
                 table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
                 th, td { border: 1px solid #cbd5e1; padding: 5px 6px; text-align: right; vertical-align: top; }
                 th { background: #0f766e; color: #fff; font-weight: 700; }
@@ -61139,7 +61135,6 @@ const openDebtPayoffModal = (debtId: string) => {
                 </div>
                 ${companyLogo ? `<img src="${companyLogo}" class="logo" alt="logo">` : ''}
             </div>
-            <div class="kpis">${kpis.map(k => `<div class="kpi"><div class="lbl">${k.label}</div><div class="val">${k.value}</div></div>`).join('')}</div>
             <table>
                 <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
                 <tbody>
