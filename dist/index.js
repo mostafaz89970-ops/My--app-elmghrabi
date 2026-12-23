@@ -2826,12 +2826,25 @@ const scheduleDeferredFullStatePersist = () => {
     _deferredAuthPersistTimer = setTimeout(() => {
         _deferredAuthPersistTimer = null;
         void saveState();
-    }, 650);
+    }, 50);
 };
 const saveAuthStateFast = () => {
     var _a;
     try {
         (_a = cloudSyncManager === null || cloudSyncManager === void 0 ? void 0 : cloudSyncManager.pushAuthMetaOnlyFast) === null || _a === void 0 ? void 0 : _a.call(cloudSyncManager);
+    }
+    catch (_) { }
+    try {
+        const persistentState = Object.assign(Object.assign({}, state), { meters: Array.isArray(state.meters) ? state.meters.filter((m) => !m._isMaasaraLiveSync) : [] });
+        void flushAppStateToIndexedDB(persistentState).then(() => {
+            var _a;
+            try {
+                const stamp = String(Date.now());
+                localStorage.setItem('__ucs_state_sync_ping', stamp);
+                (_a = getPersistBroadcastChannel()) === null || _a === void 0 ? void 0 : _a.postMessage({ type: 'state-saved', ts: stamp });
+            }
+            catch (_) { }
+        }).catch(() => { });
     }
     catch (_) { }
     scheduleDeferredFullStatePersist();
@@ -43488,15 +43501,27 @@ const printSentMetersManifest = (cfg, rows, filterDesc) => {
     }).join('');
     w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كشف ${cfg.title}</title>
             <style>
-                @page { size: A4 landscape; margin: 6mm; }
-                body { font-family: 'Tajawal', Arial, sans-serif; color: #0f172a; margin: 0; }
-                .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 6px; margin-bottom: 8px; }
-                h2 { margin: 0; font-size: 14pt; }
-                .meta { font-size: 9pt; color: #475569; }
-                table { width: 100%; border-collapse: collapse; font-size: 8pt; }
-                th, td { border: 1px solid #334155; padding: 3px 4px; text-align: center; word-break: break-word; }
+                * { box-sizing: border-box; }
+                @page { size: A4 landscape; margin: 5mm; }
+                html, body { width: 100%; max-width: 100%; font-family: 'Tajawal', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; }
+                .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 5px; margin-bottom: 6px; }
+                h2 { margin: 0; font-size: 12.5pt; }
+                .meta { font-size: 8.2pt; color: #475569; }
+                table { width: 100%; max-width: 100%; border-collapse: collapse; font-size: 6.8pt; table-layout: fixed; }
+                thead { display: table-header-group; }
+                tr { page-break-inside: avoid; }
+                th, td { border: 1px solid #334155; padding: 2px 2.5px; text-align: center; word-break: break-word; overflow-wrap: anywhere; vertical-align: middle; line-height: 1.2; }
                 th { background: #e2e8f0; font-weight: 700; }
-                .sigs { display: flex; justify-content: space-around; margin-top: 24px; font-size: 10pt; font-weight: 700; }
+                th:nth-child(1), td:nth-child(1) { width: 2.5%; }
+                th:nth-child(2), td:nth-child(2),
+                th:nth-child(3), td:nth-child(3),
+                th:nth-child(4), td:nth-child(4),
+                th:nth-child(5), td:nth-child(5) { width: 2.3%; }
+                .sigs { display: flex; justify-content: space-around; margin-top: 16px; font-size: 9pt; font-weight: 700; page-break-inside: avoid; }
+                @media print {
+                    html, body { width: 100% !important; max-width: 100% !important; overflow: visible !important; }
+                    table { width: 100% !important; max-width: 100% !important; }
+                }
             </style></head><body>
             <div class="hdr">
                 <div><h2>كشف ${cfg.title}</h2><div class="meta">${filterDesc} | إجمالي السجلات: ${rows.length}</div></div>
@@ -43508,7 +43533,23 @@ const printSentMetersManifest = (cfg, rows, filterDesc) => {
             <div class="sigs"><div>مسؤول المجلس القروي المرسل</div><div>أمين مخزن / مسؤول الاستلام بإدارة العدادات</div><div>يعتمد / مدير الإدارة</div></div>
             </body></html>`);
     w.document.close();
-    setTimeout(() => { w.focus(); w.print(); w.close(); }, 250);
+    setTimeout(() => {
+        try {
+            const tbl = w.document.querySelector('table');
+            if (tbl) {
+                const maxSafeWidthPx = 1040;
+                const actualWidthPx = tbl.scrollWidth || tbl.getBoundingClientRect().width;
+                if (actualWidthPx > maxSafeWidthPx) {
+                    const fitZoom = Math.max(0.5, Math.min(1, maxSafeWidthPx / actualWidthPx));
+                    w.document.body.style.zoom = fitZoom.toFixed(3);
+                }
+            }
+        }
+        catch (_) { }
+        w.focus();
+        w.print();
+        w.close();
+    }, 200);
 };
 // ============================================================================
 // عارض خطوات العداد والأنشطة الديناميكي لوحدة الرفع (مع صلاحيات لكل نشاط)
@@ -45071,17 +45112,24 @@ const printLiftingAuditReportWindow = (reportTitle, subtitle, kpis, headers, row
     const nowStr = new Date().toLocaleString('ar-EG');
     w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${reportTitle}</title>
             <style>
-                @page { size: A4 landscape; margin: 10mm; }
-                body { font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; direction: rtl; color: #0f172a; margin: 0; font-size: 11px; }
-                .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f766e; padding-bottom: 8px; margin-bottom: 10px; }
-                .hdr h2 { margin: 0; font-size: 16px; color: #0f172a; }
-                .hdr p { margin: 2px 0 0; color: #475569; font-size: 11px; }
-                .logo { height: 48px; max-width: 140px; object-fit: contain; }
-                table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
-                th, td { border: 1px solid #cbd5e1; padding: 5px 6px; text-align: right; vertical-align: top; }
+                * { box-sizing: border-box; }
+                @page { size: A4 landscape; margin: 6mm; }
+                html, body { width: 100%; max-width: 100%; font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; direction: rtl; color: #0f172a; margin: 0; padding: 0; font-size: 9.5px; }
+                .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f766e; padding-bottom: 6px; margin-bottom: 8px; }
+                .hdr h2 { margin: 0; font-size: 14px; color: #0f172a; }
+                .hdr p { margin: 2px 0 0; color: #475569; font-size: 10px; }
+                .logo { height: 42px; max-width: 120px; object-fit: contain; }
+                table { width: 100%; max-width: 100%; border-collapse: collapse; font-size: 8.5px; table-layout: auto; }
+                thead { display: table-header-group; }
+                tr { page-break-inside: avoid; }
+                th, td { border: 1px solid #cbd5e1; padding: 3px 4px; text-align: right; vertical-align: top; word-break: break-word; overflow-wrap: anywhere; line-height: 1.25; }
                 th { background: #0f766e; color: #fff; font-weight: 700; }
                 tr:nth-child(even) { background: #f8fafc; }
-                .ftr { margin-top: 14px; display: flex; justify-content: space-between; border-top: 1px dashed #94a3b8; padding-top: 10px; font-weight: 700; font-size: 11px; }
+                .ftr { margin-top: 12px; display: flex; justify-content: space-between; border-top: 1px dashed #94a3b8; padding-top: 8px; font-weight: 700; font-size: 10px; page-break-inside: avoid; }
+                @media print {
+                    html, body { width: 100% !important; max-width: 100% !important; overflow: visible !important; }
+                    table { width: 100% !important; max-width: 100% !important; }
+                }
             </style></head><body>
             <div class="hdr">
                 <div>
@@ -45105,7 +45153,23 @@ const printLiftingAuditReportWindow = (reportTitle, subtitle, kpis, headers, row
             </div>
             </body></html>`);
     w.document.close();
-    setTimeout(() => { w.focus(); w.print(); w.close(); }, 300);
+    setTimeout(() => {
+        try {
+            const tbl = w.document.querySelector('table');
+            if (tbl) {
+                const maxSafeWidthPx = 1040;
+                const actualWidthPx = tbl.scrollWidth || tbl.getBoundingClientRect().width;
+                if (actualWidthPx > maxSafeWidthPx) {
+                    const fitZoom = Math.max(0.5, Math.min(1, maxSafeWidthPx / actualWidthPx));
+                    w.document.body.style.zoom = fitZoom.toFixed(3);
+                }
+            }
+        }
+        catch (_) { }
+        w.focus();
+        w.print();
+        w.close();
+    }, 200);
 };
 const renderLiftingUnitAuditReportsSection = () => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
@@ -48574,7 +48638,7 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     if (((reportTypeSelect === null || reportTypeSelect === void 0 ? void 0 : reportTypeSelect.value) === 'meters-by-status' && (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) === 'مرفوع إحلال') || reportType === 'replacement-report') {
         table.classList.add('replacement-status-report');
     }
-    if (reportType === 'lifting-unit-report') {
+    if (reportType === 'lifting-unit-report' || Boolean(SENT_REPORT_PAGE_MAP[reportType])) {
         table.classList.add('lifting-unit-report');
     }
     // إضافة فئة خاصة لتقرير أعطال مسبق الدفع لضبط حجم الخط ومنع قص البيانات
@@ -48584,7 +48648,7 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
     }
     const isFaultyPrepaidReport = (reportTypeSelect === null || reportTypeSelect === void 0 ? void 0 : reportTypeSelect.value) === 'meters-by-status' && (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) === 'مرفوع أعطال' && meterTypeFilters.includes('مسبق الدفع');
     const isReplacementStatusReport = ((reportTypeSelect === null || reportTypeSelect === void 0 ? void 0 : reportTypeSelect.value) === 'meters-by-status' && (statusSelect === null || statusSelect === void 0 ? void 0 : statusSelect.value) === 'مرفوع إحلال') || reportType === 'replacement-report';
-    const isLiftingUnitReportStyled = reportType === 'lifting-unit-report';
+    const isLiftingUnitReportStyled = reportType === 'lifting-unit-report' || Boolean(SENT_REPORT_PAGE_MAP[reportType]);
     const isZinatCollectionReport = reportType === 'zinat_collection_report';
     const isJudicialCollectionReport = reportType === 'judicial_collection_report';
     const isCollectionReportStyled = isZinatCollectionReport || isJudicialCollectionReport;
@@ -66216,8 +66280,13 @@ class CloudSyncManager {
             return JSON.stringify({
                 id: liu.username || liu.id || liu.fullName,
                 roles: [...roles].sort(),
+                rolesList: (Array.isArray(s.roles) ? s.roles : []).map((r) => `${(r === null || r === void 0 ? void 0 : r.key) || ''}:${(r === null || r === void 0 ? void 0 : r.name) || ''}`).sort(),
                 isSuspended: Boolean(liu.isSuspended),
+                isMeedcoSynced: Boolean(liu.isMeedcoSynced),
                 customLocked: Boolean(liu.customPermissionsLocked),
+                meedcoRoles: [...(liu.meedcoRoles || [])].sort(),
+                meedcoPerms: [...(liu.meedcoPermissions || [])].sort(),
+                manualOverrides: [...(liu.manualOverrideKeys || [])].sort(),
                 rolePerms: {
                     p: extractRoleGrantedKeys('permissions'),
                     d: extractRoleGrantedKeys('dashboardPermissions'),
@@ -66291,7 +66360,9 @@ class CloudSyncManager {
             catch (_) { }
         }
         try {
-            localStorage.setItem('__ucs_auth_sync_ping', JSON.stringify({ senderId: this.sessionId, timestamp, author, authMeta: cleanAuthMeta }));
+            const syncPacket = { senderId: this.sessionId, timestamp, author, authMeta: cleanAuthMeta };
+            localStorage.setItem('__ucs_auth_sync_ping', JSON.stringify(syncPacket));
+            localStorage.setItem('__ucs_latest_auth_meta_cache', JSON.stringify(syncPacket));
         }
         catch (_) { }
         const firebaseAuthPayload = {
@@ -66663,7 +66734,18 @@ class CloudSyncManager {
             }
             // 8. إعادة رسم وتحديث الصفحة المفتوحة حالياً تلقائياً دون تشتيت النماذج أو وميض القائمة
             this.refreshCurrentActiveView();
-            await persistPromise;
+            this.isApplyingRemoteState = false;
+            if (this.queuedAuthMeta) {
+                const q = this.queuedAuthMeta;
+                this.queuedAuthMeta = null;
+                void this.applyRemoteAuthMeta(q.authMeta, q.author, q.timestamp);
+            }
+            else if (this.queuedRemoteState) {
+                const qr = this.queuedRemoteState;
+                this.queuedRemoteState = null;
+                void this.applyRemoteState(qr.remoteState, qr.author, qr.timestamp);
+            }
+            void persistPromise;
             if (uiPermsChanged || author !== 'المسؤول') {
                 showToast(`⚡ تم استلام ومزامنة التحديثات تلقائياً من (${author})`, 'info');
             }
@@ -67129,9 +67211,12 @@ class CloudSyncManager {
                     (_f = (_e = window).__renderPermissionsSectionSafe) === null || _f === void 0 ? void 0 : _f.call(_e);
                 else if ((_g = document.getElementById('user-management')) === null || _g === void 0 ? void 0 : _g.classList.contains('active'))
                     renderUserManagementSection();
-                else if (uiPermsChanged)
-                    this.refreshCurrentActiveView();
                 if (uiPermsChanged) {
+                    this.refreshCurrentActiveView();
+                    try {
+                        renderUserManagementSection();
+                    }
+                    catch (_) { }
                     showToast('⚡ تم تحديث صلاحياتك وتطبيقها فوراً', 'info');
                 }
             }
@@ -67140,6 +67225,15 @@ class CloudSyncManager {
             }
             if (remoteTimestamp)
                 this.lastRemoteAuthMetaTimestamp = Math.max(this.lastRemoteAuthMetaTimestamp, remoteTimestamp);
+            try {
+                localStorage.setItem('__ucs_latest_auth_meta_cache', JSON.stringify({
+                    senderId: 'remote',
+                    timestamp: authStamp,
+                    author,
+                    authMeta
+                }));
+            }
+            catch (_) { }
             void persistPromise;
             console.log("⚡ تم تطبيق مزامنة الأدوار والصلاحيات الفورية من:", author);
         }
@@ -67233,12 +67327,17 @@ class CloudSyncManager {
                 catch (_) { }
             }
         });
-        // فحص صامت فائق السرعة كل ثانية كنسخة احتياطية بجوار البث الفوري WebSocket/BroadcastChannel
+        // فحص صامت فائق السرعة كل 450ms كنسخة احتياطية بجوار البث الفوري WebSocket/BroadcastChannel
+        setTimeout(() => {
+            if (document.visibilityState === 'visible') {
+                this.pullLatestQuietly(false);
+            }
+        }, 20);
         this.quietSyncInterval = setInterval(() => {
             if (document.visibilityState === 'visible') {
                 this.pullLatestQuietly(false);
             }
-        }, 1000);
+        }, 450);
     }
     pullFullSnapshot() {
         if (!this.db) {
@@ -67324,10 +67423,10 @@ document.addEventListener('visibilitychange', () => {
             cloudSyncManager.flushPendingPushNow();
         }
         catch (_) { }
-        showToast('🚀 تم رصد تحديث جديد للمنظومة — جاري تطبيقه تلقائياً...', 'info');
+        showToast('🚀 تم رصد تحديث جديد للمنظومة — جاري التحديث فوراً...', 'info');
         setTimeout(() => {
             window.location.reload();
-        }, 850);
+        }, 150);
     };
     const scheduleAutoApplyOrBanner = () => {
         var _a;
@@ -67355,14 +67454,14 @@ document.addEventListener('visibilitychange', () => {
                     pendingApplyTimer = null;
                     applyNewBundleNow();
                 }
-            }, 1500);
+            }, 400);
         }
     };
     const checkRemoteBundleVersion = async (force = false) => {
         const now = Date.now();
         if (isChecking || detectedNewVersion)
             return;
-        if (!force && now - lastCheckAt < 5000)
+        if (!force && now - lastCheckAt < 1500)
             return;
         if (document.visibilityState !== 'visible')
             return;
@@ -67389,13 +67488,13 @@ document.addEventListener('visibilitychange', () => {
             isChecking = false;
         }
     };
-    setInterval(() => { checkRemoteBundleVersion(false); }, 15000);
+    setInterval(() => { checkRemoteBundleVersion(false); }, 4000);
     window.addEventListener('focus', () => { checkRemoteBundleVersion(false); });
     window.addEventListener('online', () => { checkRemoteBundleVersion(true); });
 })();
 // تهيئة التطبيق
 const initApp = async () => {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     syncCleanAddressHash(window.location.hash || '');
     setupHelpSection();
     setupExcelImportSection();
@@ -67435,10 +67534,36 @@ const initApp = async () => {
     bindMaintenanceDevLoginOverlay();
     await loadState(); // Always load state first (now async)
     try {
+        const cachedAuthRaw = localStorage.getItem('__ucs_latest_auth_meta_cache');
+        if (cachedAuthRaw) {
+            const cachedPkt = JSON.parse(cachedAuthRaw);
+            const cachedTs = Number((cachedPkt === null || cachedPkt === void 0 ? void 0 : cachedPkt.timestamp) || 0);
+            const currentAuthTs = Number(((_e = state.settings) === null || _e === void 0 ? void 0 : _e._authUpdatedAt) || 0);
+            if ((cachedPkt === null || cachedPkt === void 0 ? void 0 : cachedPkt.authMeta) && cachedTs > currentAuthTs) {
+                const am = cachedPkt.authMeta;
+                if (Array.isArray(am.roles))
+                    state.settings.roles = am.roles;
+                ['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'].forEach(cat => {
+                    if (am[cat] && typeof am[cat] === 'object')
+                        state.settings[cat] = am[cat];
+                });
+                if (typeof am.maintenanceMode === 'boolean')
+                    state.settings.maintenanceMode = am.maintenanceMode;
+                if (am.maintenanceMessage)
+                    state.settings.maintenanceMessage = am.maintenanceMessage;
+                if (Array.isArray(am.users) && am.users.length > 0)
+                    state.users = am.users;
+                state.settings._authUpdatedAt = cachedTs;
+                ensureDefaultPermissions(state.settings);
+            }
+        }
+    }
+    catch (_) { }
+    try {
         const rawMaint = localStorage.getItem(MAINTENANCE_LOCK_STORAGE_KEY);
         if (rawMaint) {
             const parsedMaint = JSON.parse(rawMaint);
-            if (parsedMaint && parsedMaint.active === true && !((_e = state.settings) === null || _e === void 0 ? void 0 : _e.maintenanceMode)) {
+            if (parsedMaint && parsedMaint.active === true && !((_f = state.settings) === null || _f === void 0 ? void 0 : _f.maintenanceMode)) {
                 const ageMs = Date.now() - Number(parsedMaint.updatedAt || 0);
                 if (ageMs >= 0 && ageMs < 30 * 60 * 1000) {
                     state.settings.maintenanceMode = true;
@@ -67549,8 +67674,8 @@ const initApp = async () => {
             hideAppLoading(0);
         }
     }
-    // Non-blocking background sync initialization after first paint
-    setTimeout(() => {
+    // Immediate sync startup right after UI paint (no artificial delay)
+    Promise.resolve().then(() => {
         try {
             initMeedcoGateway();
         }
@@ -67560,7 +67685,7 @@ const initApp = async () => {
         }
         catch (_) { }
         preloadMaasaraCustomersIntoApp().catch(() => null);
-    }, 80);
+    });
 };
 // =========================================================================
 // Universal Foolproof Modal Closer & Escape Handler
