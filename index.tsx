@@ -61279,7 +61279,7 @@ const openDebtPayoffModal = (debtId: string) => {
                 const endedCnt = filteredEntries.filter(e => e.meta.pageKey === 'demolition' && e.meta.isEndedSettled).length;
 
                 const extraHtml = `
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; margin-top:14px;">
+                    <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin-top:14px; width:100%;">
                         <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px;">
                             <div style="font-weight:800; color:#b45309; margin-bottom:8px;">⚠️ تفصيل إنجازات الأعطال والإصلاحات</div>
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:0.84rem;">
@@ -61487,8 +61487,8 @@ const openDebtPayoffModal = (debtId: string) => {
 
         container.innerHTML = `
             <div class="table-container">
-                <div class="table-controls">
-                    <div class="section-header-title">
+                <div class="table-controls" style="display:block; width:100%;">
+                    <div class="section-header-title" style="width:100%; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
                         <div>
                             <h3 style="margin:0; display:flex; align-items:center; gap:8px;"><span>🛡️</span><span>نظام تقارير مراجعة وإنجازات وحدة الرفع</span></h3>
                             <p style="margin:4px 0 0; font-size:0.86rem; color:#64748b;">مراجعة شاملة لجميع صفحات وحدة الرفع (أعطال، إصلاحات، إحلال، استبدال، استغناء، هدم، تسليمات) والمجالس والموظفين والمتأخرات.</p>
@@ -61500,47 +61500,47 @@ const openDebtPayoffModal = (debtId: string) => {
                         </div>
                     </div>
 
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin:12px 0;">
-                        <div style="padding:11px 13px; border-radius:12px; background:#f8fafc; border:1px solid #cbd5e1;">
-                            <div style="font-size:0.78rem; color:#475569; font-weight:700;">📁 إجمالي حالات وحدة الرفع</div>
-                            <div style="font-size:1.35rem; font-weight:800; color:#0f172a; margin-top:3px;">${totalAllCases}</div>
-                            <div style="font-size:0.72rem; color:#64748b;">مُرسل/مُسلّم: ${totalDispatched} | بالمجلس: ${notDispatchedCount}</div>
+                    <div style="width:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:10px; margin:12px 0; align-items:stretch;">
+                        <div style="padding:12px 14px; border-radius:12px; background:#f8fafc; border:1px solid #cbd5e1; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div style="font-size:0.8rem; color:#475569; font-weight:700;">📁 إجمالي حالات وحدة الرفع</div>
+                            <div style="font-size:1.4rem; font-weight:800; color:#0f172a; margin:4px 0;">${totalAllCases}</div>
+                            <div style="font-size:0.74rem; color:#64748b;">مُرسل/مُسلّم: ${totalDispatched} | بالمجلس: ${notDispatchedCount}</div>
                         </div>
-                        <div style="padding:11px 13px; border-radius:12px; background:#fffbeb; border:1px solid #fcd34d;">
-                            <div style="font-size:0.78rem; color:#92400e; font-weight:700;">⏳ بانتظار تأكيد الاستلام</div>
-                            <div style="font-size:1.35rem; font-weight:800; color:#b45309; margin-top:3px;">${pendingReceiveCount}</div>
-                            <div style="font-size:0.72rem; color:#92400e;">وارد المجالس غير المستلم</div>
+                        <div style="padding:12px 14px; border-radius:12px; background:#fffbeb; border:1px solid #fcd34d; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div style="font-size:0.8rem; color:#92400e; font-weight:700;">⏳ بانتظار تأكيد الاستلام</div>
+                            <div style="font-size:1.4rem; font-weight:800; color:#b45309; margin:4px 0;">${pendingReceiveCount}</div>
+                            <div style="font-size:0.74rem; color:#92400e;">وارد المجالس غير المستلم</div>
                         </div>
-                        <div style="padding:11px 13px; border-radius:12px; background:#f0f9ff; border:1px solid #bae6fd;">
-                            <div style="font-size:0.78rem; color:#0369a1; font-weight:700;">🔧 مستلم قيد التنفيذ/الفحص</div>
-                            <div style="font-size:1.35rem; font-weight:800; color:#0284c7; margin-top:3px;">${inProgressCount}</div>
-                            <div style="font-size:0.72rem; color:#0369a1;">تحت العمل بوحدة الرفع</div>
+                        <div style="padding:12px 14px; border-radius:12px; background:#f0f9ff; border:1px solid #bae6fd; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div style="font-size:0.8rem; color:#0369a1; font-weight:700;">🔧 مستلم قيد التنفيذ/الفحص</div>
+                            <div style="font-size:1.4rem; font-weight:800; color:#0284c7; margin:4px 0;">${inProgressCount}</div>
+                            <div style="font-size:0.74rem; color:#0369a1;">تحت العمل بوحدة الرفع</div>
                         </div>
-                        <div style="padding:11px 13px; border-radius:12px; background:#ecfdf5; border:1px solid #86efac;">
-                            <div style="font-size:0.78rem; color:#065f46; font-weight:700;">✅ منجز بوحدة الرفع</div>
-                            <div style="font-size:1.35rem; font-weight:800; color:#059669; margin-top:3px;">${completedCount} <small style="font-size:0.85rem;">(${overallPct}%)</small></div>
-                            <div style="font-size:0.72rem; color:#065f46;">إصلاح / استبدال / فحص / إغلاق</div>
+                        <div style="padding:12px 14px; border-radius:12px; background:#ecfdf5; border:1px solid #86efac; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div style="font-size:0.8rem; color:#065f46; font-weight:700;">✅ منجز بوحدة الرفع</div>
+                            <div style="font-size:1.4rem; font-weight:800; color:#059669; margin:4px 0;">${completedCount} <small style="font-size:0.88rem;">(${overallPct}%)</small></div>
+                            <div style="font-size:0.74rem; color:#065f46;">إصلاح / استبدال / فحص / إغلاق</div>
                         </div>
-                        <div style="padding:11px 13px; border-radius:12px; background:#f5f3ff; border:1px solid #c4b5fd;">
-                            <div style="font-size:0.78rem; color:#6d28d9; font-weight:700;">🏁 حركة المرتجع للمجالس</div>
-                            <div style="font-size:1.35rem; font-weight:800; color:#7c3aed; margin-top:3px;">${councilConfirmedCount} / ${sentBackPendingCount + councilConfirmedCount}</div>
-                            <div style="font-size:0.72rem; color:#6d28d9;">مؤكد: ${councilConfirmedCount} | بانتظار المجلس: ${sentBackPendingCount}</div>
+                        <div style="padding:12px 14px; border-radius:12px; background:#f5f3ff; border:1px solid #c4b5fd; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div style="font-size:0.8rem; color:#6d28d9; font-weight:700;">🏁 حركة المرتجع للمجالس</div>
+                            <div style="font-size:1.4rem; font-weight:800; color:#7c3aed; margin:4px 0;">${councilConfirmedCount} / ${sentBackPendingCount + councilConfirmedCount}</div>
+                            <div style="font-size:0.74rem; color:#6d28d9;">مؤكد: ${councilConfirmedCount} | بانتظار المجلس: ${sentBackPendingCount}</div>
                         </div>
-                        <div style="padding:11px 13px; border-radius:12px; background:#fef2f2; border:1px solid #fca5a5;">
-                            <div style="font-size:0.78rem; color:#991b1b; font-weight:700;">⏱️ متأخرات وتكرار أعطال</div>
-                            <div style="font-size:1.35rem; font-weight:800; color:#dc2626; margin-top:3px;">${delayedCount}</div>
-                            <div style="font-size:0.72rem; color:#991b1b;">عودة للأعطال بعد التركيب: ${reReturnedFaultCount}</div>
+                        <div style="padding:12px 14px; border-radius:12px; background:#fef2f2; border:1px solid #fca5a5; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div style="font-size:0.8rem; color:#991b1b; font-weight:700;">⏱️ متأخرات وتكرار أعطال</div>
+                            <div style="font-size:1.4rem; font-weight:800; color:#dc2626; margin:4px 0;">${delayedCount}</div>
+                            <div style="font-size:0.74rem; color:#991b1b;">عودة للأعطال بعد التركيب: ${reReturnedFaultCount}</div>
                         </div>
                     </div>
 
-                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 12px;">
+                    <div style="width:100%; display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 12px;">
                         ${permittedTabs.map(t => {
                             const active = af.activeTab === t.key;
                             return `<button type="button" class="la-audit-tab-btn" data-tab="${t.key}" style="padding:8px 13px; border-radius:10px; cursor:pointer; font-weight:700; font-size:0.84rem; border:1.5px solid ${active ? '#0f766e' : '#cbd5e1'}; background:${active ? '#0f766e' : '#ffffff'}; color:${active ? '#ffffff' : '#1e293b'}; transition:all 0.15s;">${t.icon} ${t.label}</button>`;
                         }).join('')}
                     </div>
 
-                    <div class="multi-filter-container" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
+                    <div class="multi-filter-container" style="width:100%; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
                         <div class="input-group" style="flex:1; min-width:165px; margin-bottom:0;">
                             <label>صفحة / تصنيف وحدة الرفع</label>
                             <select id="la-filter-page">
