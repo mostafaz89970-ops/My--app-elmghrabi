@@ -384,11 +384,11 @@ const LIFTING_AUDITOR_ROLE_GRANTS = {
     buttonPermissions: new Set([
         'view_button', 'lifting_audit_print_btn', 'lifting_audit_export_btn', 'lifting_audit_reset_filters_btn', 'sm_print_manifest_btn',
         'sm_view_meter_journey_btn', 'sm_view_print_card_btn',
-        'sm_faults_view_journey_btn', 'sm_faults_print_manifest_btn',
-        'sm_replacement_view_journey_btn', 'sm_replacement_print_manifest_btn',
-        'sm_substituted_view_journey_btn', 'sm_substituted_print_manifest_btn',
-        'sm_scrapped_view_journey_btn', 'sm_scrapped_print_manifest_btn',
-        'sm_demolition_view_journey_btn', 'sm_demolition_print_manifest_btn',
+        'sm_faults_view_journey_btn', 'sm_faults_view_details_btn', 'sm_faults_print_manifest_btn',
+        'sm_replacement_view_journey_btn', 'sm_replacement_view_details_btn', 'sm_replacement_print_manifest_btn',
+        'sm_substituted_view_journey_btn', 'sm_substituted_view_details_btn', 'sm_substituted_print_manifest_btn',
+        'sm_scrapped_view_journey_btn', 'sm_scrapped_view_details_btn', 'sm_scrapped_print_manifest_btn',
+        'sm_demolition_view_journey_btn', 'sm_demolition_view_details_btn', 'sm_demolition_print_manifest_btn',
         'custom_report_generate_btn', 'custom_report_print_btn'
     ]),
     reportPermissions: new Set([
@@ -1119,37 +1119,43 @@ let state = {
             'sm_demolition_liquidation_btn': { name: 'مرسل هدم: زر "تصفية عداد الهدم"', roles: ['admin', 'supervisor'] },
             'council_demolition_liquidation_btn': { name: 'صفحة الهدم (المجلس): زر "تصفية / تعديل التصفية"', roles: ['admin', 'supervisor', 'user'] },
             'sm_view_meter_journey_btn': { name: 'صفحات مرسل وحدة الرفع: زر "عرض بيانات العداد وخطوات التنفيذ"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
-            'sm_view_print_card_btn': { name: 'صفحات مرسل وحدة الرفع: زر "طباعة بطاقة خطوات العداد" داخل نافذة العرض', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports'] },
+            'sm_view_print_card_btn': { name: 'صفحة بيانات العداد وخطوات الحالة — زر: "طباعة بطاقة الخطوات المصرح بها"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports'] },
             'sm_print_manifest_btn': { name: 'صفحات مرسل وحدة الرفع: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
-            'sm_faults_confirm_btn': { name: 'مرسل أعطال: زر "تأكيد الاستلام"', roles: ['admin', 'supervisor'] },
-            'sm_faults_process_return_btn': { name: 'مرسل أعطال: زر "تم الإصلاح / الاستبدال وإرسال للمجلس"', roles: ['admin', 'supervisor'] },
-            'sm_faults_cancel_btn': { name: 'مرسل أعطال: زر "إلغاء الإرسال / الاستلام"', roles: ['admin'] },
-            'sm_faults_view_journey_btn': { name: 'مرسل أعطال: زر "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
-            'sm_faults_print_manifest_btn': { name: 'مرسل أعطال: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
-            'sm_replacement_confirm_btn': { name: 'مرسل إحلال: زر "تأكيد الاستلام"', roles: ['admin', 'supervisor'] },
-            'sm_replacement_condition_btn': { name: 'مرسل إحلال: زر "تسجيل / تعديل حالة العداد"', roles: ['admin', 'supervisor'] },
-            'sm_replacement_reinit_btn': { name: 'مرسل إحلال: زر "إعادة تهيئة العداد (مسبق الدفع)"', roles: ['admin', 'supervisor'] },
-            'sm_replacement_cancel_btn': { name: 'مرسل إحلال: زر "إلغاء الإرسال / الاستلام"', roles: ['admin'] },
-            'sm_replacement_view_journey_btn': { name: 'مرسل إحلال: زر "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
-            'sm_replacement_print_manifest_btn': { name: 'مرسل إحلال: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
-            'sm_substituted_confirm_btn': { name: 'مرسل استبدال: زر "تأكيد الاستلام"', roles: ['admin', 'supervisor'] },
-            'sm_substituted_condition_btn': { name: 'مرسل استبدال: زر "تسجيل / تعديل حالة العداد"', roles: ['admin', 'supervisor'] },
-            'sm_substituted_reinit_btn': { name: 'مرسل استبدال: زر "إعادة تهيئة العداد (مسبق الدفع)"', roles: ['admin', 'supervisor'] },
-            'sm_substituted_cancel_btn': { name: 'مرسل استبدال: زر "إلغاء الإرسال / الاستلام"', roles: ['admin'] },
-            'sm_substituted_view_journey_btn': { name: 'مرسل استبدال: زر "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
-            'sm_substituted_print_manifest_btn': { name: 'مرسل استبدال: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
-            'sm_scrapped_confirm_btn': { name: 'مرسل استغناء: زر "تأكيد الاستلام"', roles: ['admin', 'supervisor'] },
-            'sm_scrapped_liquidation_btn': { name: 'مرسل استغناء: زر "تصفية / إغلاق الاستغناء"', roles: ['admin', 'supervisor'] },
-            'sm_scrapped_council_confirm_btn': { name: 'مرسل استغناء: زر "تأكيد استلام المجلس للمرتجع"', roles: ['admin', 'supervisor', 'user'] },
-            'sm_scrapped_cancel_btn': { name: 'مرسل استغناء: زر "إلغاء الإرسال / الاستلام"', roles: ['admin'] },
-            'sm_scrapped_view_journey_btn': { name: 'مرسل استغناء: زر "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
-            'sm_scrapped_print_manifest_btn': { name: 'مرسل استغناء: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
-            'sm_demolition_confirm_btn': { name: 'مرسل هدم: زر "تأكيد الاستلام"', roles: ['admin', 'supervisor'] },
-            'sm_demolition_end_sub_btn': { name: 'مرسل هدم: زر "تأكيد / تعديل إنهاء الاشتراك ونتيجة التصفية"', roles: ['admin', 'supervisor'] },
-            'sm_demolition_liq_page_btn': { name: 'مرسل هدم: زر "تصفية عداد الهدم"', roles: ['admin', 'supervisor'] },
-            'sm_demolition_cancel_btn': { name: 'مرسل هدم: زر "إلغاء الإرسال / الاستلام"', roles: ['admin'] },
-            'sm_demolition_view_journey_btn': { name: 'مرسل هدم: زر "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
-            'sm_demolition_print_manifest_btn': { name: 'مرسل هدم: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'sm_faults_confirm_btn': { name: 'مرسل أعطال — زر: "تأكيد الاستلام" (الصف والمحدد)', roles: ['admin', 'supervisor'] },
+            'sm_faults_process_return_btn': { name: 'مرسل أعطال — زر: "تم الإصلاح وإرسال للمجلس" (والإجراء الجماعي للإصلاح/الاستبدال)', roles: ['admin', 'supervisor'] },
+            'sm_faults_replaced_return_btn': { name: 'مرسل أعطال — زر قائمة الإجراءات: "استبدال وإرسال للمجلس"', roles: ['admin', 'supervisor'] },
+            'sm_faults_view_journey_btn': { name: 'مرسل أعطال — زر قائمة الإجراءات: "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_faults_view_details_btn': { name: 'مرسل أعطال — زر قائمة الإجراءات: "عرض تفاصيل المشترك والعداد"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_faults_print_manifest_btn': { name: 'مرسل أعطال — زر الشريط العلوي: "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'sm_faults_cancel_btn': { name: 'مرسل أعطال — زر: "إلغاء الإرسال / الاستلام" (الصف والمحدد)', roles: ['admin'] },
+            'sm_replacement_confirm_btn': { name: 'مرسل إحلال — زر: "تأكيد الاستلام" (الصف والمحدد)', roles: ['admin', 'supervisor'] },
+            'sm_replacement_condition_btn': { name: 'مرسل إحلال — زر: "تسجيل / تعديل حالة العداد (سليم / تالف / مكهن)"', roles: ['admin', 'supervisor'] },
+            'sm_replacement_reinit_btn': { name: 'مرسل إحلال — زر: "إعادة تهيئة العداد (مسبق الدفع - سليم)"', roles: ['admin', 'supervisor'] },
+            'sm_replacement_view_journey_btn': { name: 'مرسل إحلال — زر قائمة الإجراءات: "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_replacement_view_details_btn': { name: 'مرسل إحلال — زر قائمة الإجراءات: "عرض تفاصيل المشترك والعداد"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_replacement_print_manifest_btn': { name: 'مرسل إحلال — زر الشريط العلوي: "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'sm_replacement_cancel_btn': { name: 'مرسل إحلال — زر: "إلغاء الإرسال / الاستلام" (الصف والمحدد)', roles: ['admin'] },
+            'sm_substituted_confirm_btn': { name: 'مرسل استبدال — زر: "تأكيد الاستلام" (الصف والمحدد)', roles: ['admin', 'supervisor'] },
+            'sm_substituted_condition_btn': { name: 'مرسل استبدال — زر: "تسجيل / تعديل حالة العداد (سليم / تالف / مكهن)"', roles: ['admin', 'supervisor'] },
+            'sm_substituted_reinit_btn': { name: 'مرسل استبدال — زر: "إعادة تهيئة العداد (مسبق الدفع - سليم)"', roles: ['admin', 'supervisor'] },
+            'sm_substituted_view_journey_btn': { name: 'مرسل استبدال — زر قائمة الإجراءات: "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_substituted_view_details_btn': { name: 'مرسل استبدال — زر قائمة الإجراءات: "عرض تفاصيل المشترك والعداد"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_substituted_print_manifest_btn': { name: 'مرسل استبدال — زر الشريط العلوي: "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'sm_substituted_cancel_btn': { name: 'مرسل استبدال — زر: "إلغاء الإرسال / الاستلام" (الصف والمحدد)', roles: ['admin'] },
+            'sm_scrapped_confirm_btn': { name: 'مرسل استغناء — زر: "تأكيد الاستلام" (الصف والمحدد)', roles: ['admin', 'supervisor'] },
+            'sm_scrapped_liquidation_btn': { name: 'مرسل استغناء — زر قائمة الإجراءات: "تصفية / إغلاق الاستغناء"', roles: ['admin', 'supervisor'] },
+            'sm_scrapped_council_confirm_btn': { name: 'مرسل استغناء — زر: "تأكيد استلام المجلس للمرتجع"', roles: ['admin', 'supervisor', 'user'] },
+            'sm_scrapped_view_journey_btn': { name: 'مرسل استغناء — زر قائمة الإجراءات: "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_scrapped_view_details_btn': { name: 'مرسل استغناء — زر قائمة الإجراءات: "عرض تفاصيل المشترك والعداد"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_scrapped_print_manifest_btn': { name: 'مرسل استغناء — زر الشريط العلوي: "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'sm_scrapped_cancel_btn': { name: 'مرسل استغناء — زر: "إلغاء الإرسال / الاستلام" (الصف والمحدد)', roles: ['admin'] },
+            'sm_demolition_confirm_btn': { name: 'مرسل هدم — زر: "تأكيد الاستلام" (الصف والمحدد)', roles: ['admin', 'supervisor'] },
+            'sm_demolition_end_sub_btn': { name: 'مرسل هدم — زر: "تأكيد / تعديل إنهاء الاشتراك ونتيجة التصفية (تم التصفية / لم يصفى)"', roles: ['admin', 'supervisor'] },
+            'sm_demolition_liq_page_btn': { name: 'مرسل هدم — زر قائمة الإجراءات: "تصفية عداد الهدم / تعديل التصفية"', roles: ['admin', 'supervisor'] },
+            'sm_demolition_view_journey_btn': { name: 'مرسل هدم — زر قائمة الإجراءات: "عرض بيانات العداد وخطوات الحالة"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_demolition_view_details_btn': { name: 'مرسل هدم — زر قائمة الإجراءات: "عرض تفاصيل المشترك والعداد"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_demolition_print_manifest_btn': { name: 'مرسل هدم — زر الشريط العلوي: "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'sm_demolition_cancel_btn': { name: 'مرسل هدم — زر: "إلغاء الإرسال / الاستلام" (الصف والمحدد)', roles: ['admin'] },
             'lifting_audit_print_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "طباعة تقرير المراجعة"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_export_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "تصدير Excel"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_reset_filters_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "تفريغ الفلاتر"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor', 'user'] },
@@ -2957,7 +2963,8 @@ function ensureDefaultPermissions(settings) {
         if (!settings.buttonPermissions[key] || (needsGearEnableAll && key.startsWith('cm_gear_'))) {
             settings.buttonPermissions[key] = JSON.parse(JSON.stringify(val));
         }
-        else if (['ctrl_clear_btn', 'ctrl_adv_clear_btn', 'tech_collect_renew_btn', 'ci_edit_btn'].includes(key)) {
+        else if (['ctrl_clear_btn', 'ctrl_adv_clear_btn', 'tech_collect_renew_btn', 'ci_edit_btn', 'council_demolition_liquidation_btn', 'lifting_audit_reset_filters_btn'].includes(key)
+            || key.startsWith('sm_')) {
             settings.buttonPermissions[key].name = val.name;
         }
     }
@@ -3480,6 +3487,44 @@ const loadState = async () => {
                             if (Array.isArray(u.deniedButtonPermissions) && u.deniedButtonPermissions.includes(legacyKey)) {
                                 newKeys.forEach(nk => { if (!u.deniedButtonPermissions.includes(nk))
                                     u.deniedButtonPermissions.push(nk); });
+                            }
+                        });
+                    }
+                });
+            }
+            if (!mergedState.settings._perm_sent_page_extra_btns_v1) {
+                mergedState.settings._perm_sent_page_extra_btns_v1 = true;
+                const btns = mergedState.settings.buttonPermissions || {};
+                const extraMappings = [
+                    ['sm_faults_process_return_btn', ['sm_faults_replaced_return_btn']],
+                    ['view_button', [
+                            'sm_faults_view_details_btn',
+                            'sm_replacement_view_details_btn',
+                            'sm_substituted_view_details_btn',
+                            'sm_scrapped_view_details_btn',
+                            'sm_demolition_view_details_btn'
+                        ]]
+                ];
+                extraMappings.forEach(([srcKey, dstKeys]) => {
+                    var _a;
+                    const srcRoles = Array.isArray((_a = btns[srcKey]) === null || _a === void 0 ? void 0 : _a.roles) ? btns[srcKey].roles : null;
+                    if (srcRoles) {
+                        dstKeys.forEach(dk => {
+                            if (btns[dk])
+                                btns[dk].roles = Array.from(new Set(['admin', ...srcRoles]));
+                        });
+                    }
+                    if (Array.isArray(mergedState.users)) {
+                        mergedState.users.forEach((u) => {
+                            if (!u)
+                                return;
+                            if (Array.isArray(u.buttonPermissions) && u.buttonPermissions.includes(srcKey)) {
+                                dstKeys.forEach(dk => { if (!u.buttonPermissions.includes(dk))
+                                    u.buttonPermissions.push(dk); });
+                            }
+                            if (Array.isArray(u.deniedButtonPermissions) && u.deniedButtonPermissions.includes(srcKey)) {
+                                dstKeys.forEach(dk => { if (!u.deniedButtonPermissions.includes(dk))
+                                    u.deniedButtonPermissions.push(dk); });
                             }
                         });
                     }
@@ -25626,21 +25671,23 @@ const UNIFIED_PERMISSION_SECTIONS = [
     },
     {
         id: 'sec-sent-faults',
-        title: '3ب-1. صفحة «مرسل أعطال» (الصفحة والبطاقة وأزرارها فقط)',
+        title: '3ب-1. صفحة «مرسل أعطال» (الصفحة والبطاقة وأزرارها)',
         icon: '⚠️',
         permissions: ['view_sent_faults'],
         dashboardPermissions: ['show_sent_faults_card'],
         buttonPermissions: [
             'sm_faults_confirm_btn',
             'sm_faults_process_return_btn',
+            'sm_faults_replaced_return_btn',
             'sm_faults_view_journey_btn',
+            'sm_faults_view_details_btn',
             'sm_faults_print_manifest_btn',
             'sm_faults_cancel_btn'
         ]
     },
     {
         id: 'sec-sent-replacement',
-        title: '3ب-2. صفحة «مرسل إحلال» (الصفحة والبطاقة وأزرارها فقط)',
+        title: '3ب-2. صفحة «مرسل إحلال» (الصفحة والبطاقة وأزرارها)',
         icon: '🔄',
         permissions: ['view_sent_replacement'],
         dashboardPermissions: ['show_sent_replacement_card'],
@@ -25649,13 +25696,14 @@ const UNIFIED_PERMISSION_SECTIONS = [
             'sm_replacement_condition_btn',
             'sm_replacement_reinit_btn',
             'sm_replacement_view_journey_btn',
+            'sm_replacement_view_details_btn',
             'sm_replacement_print_manifest_btn',
             'sm_replacement_cancel_btn'
         ]
     },
     {
         id: 'sec-sent-substituted',
-        title: '3ب-3. صفحة «مرسل استبدال» (الصفحة والبطاقة وأزرارها فقط)',
+        title: '3ب-3. صفحة «مرسل استبدال» (الصفحة والبطاقة وأزرارها)',
         icon: '🔁',
         permissions: ['view_sent_substituted'],
         dashboardPermissions: ['show_sent_substituted_card'],
@@ -25664,13 +25712,14 @@ const UNIFIED_PERMISSION_SECTIONS = [
             'sm_substituted_condition_btn',
             'sm_substituted_reinit_btn',
             'sm_substituted_view_journey_btn',
+            'sm_substituted_view_details_btn',
             'sm_substituted_print_manifest_btn',
             'sm_substituted_cancel_btn'
         ]
     },
     {
         id: 'sec-sent-scrapped',
-        title: '3ب-4. صفحة «مرسل استغناء» (الصفحة والبطاقة وأزرارها فقط)',
+        title: '3ب-4. صفحة «مرسل استغناء» (الصفحة والبطاقة وأزرارها)',
         icon: '📦',
         permissions: ['view_sent_scrapped'],
         dashboardPermissions: ['show_sent_scrapped_card'],
@@ -25679,13 +25728,14 @@ const UNIFIED_PERMISSION_SECTIONS = [
             'sm_scrapped_liquidation_btn',
             'sm_scrapped_council_confirm_btn',
             'sm_scrapped_view_journey_btn',
+            'sm_scrapped_view_details_btn',
             'sm_scrapped_print_manifest_btn',
             'sm_scrapped_cancel_btn'
         ]
     },
     {
         id: 'sec-sent-demolition',
-        title: '3ب-5. صفحة «مرسل هدم» (الصفحة والبطاقة وأزرارها فقط)',
+        title: '3ب-5. صفحة «مرسل هدم» (الصفحة والبطاقة وأزرارها)',
         icon: '🏚️',
         permissions: ['view_sent_demolition'],
         dashboardPermissions: ['show_sent_demolition_card'],
@@ -25694,6 +25744,7 @@ const UNIFIED_PERMISSION_SECTIONS = [
             'sm_demolition_end_sub_btn',
             'sm_demolition_liq_page_btn',
             'sm_demolition_view_journey_btn',
+            'sm_demolition_view_details_btn',
             'sm_demolition_print_manifest_btn',
             'sm_demolition_cancel_btn'
         ]
@@ -26521,7 +26572,13 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'buttonPermissions', key: 'sm_demolition_liq_page_btn' },
     { cat: 'buttonPermissions', key: 'sm_demolition_cancel_btn' },
     { cat: 'buttonPermissions', key: 'sm_demolition_view_journey_btn' },
-    { cat: 'buttonPermissions', key: 'sm_demolition_print_manifest_btn' }
+    { cat: 'buttonPermissions', key: 'sm_demolition_print_manifest_btn' },
+    { cat: 'buttonPermissions', key: 'sm_faults_replaced_return_btn' },
+    { cat: 'buttonPermissions', key: 'sm_faults_view_details_btn' },
+    { cat: 'buttonPermissions', key: 'sm_replacement_view_details_btn' },
+    { cat: 'buttonPermissions', key: 'sm_substituted_view_details_btn' },
+    { cat: 'buttonPermissions', key: 'sm_scrapped_view_details_btn' },
+    { cat: 'buttonPermissions', key: 'sm_demolition_view_details_btn' }
 ];
 const renderPermissionsSection = () => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r;
@@ -42827,8 +42884,10 @@ const SENT_PAGE_BUTTON_PERM_MAP = {
     'sent-faults': {
         confirm: 'sm_faults_confirm_btn',
         processReturn: 'sm_faults_process_return_btn',
+        replacedReturn: 'sm_faults_replaced_return_btn',
         cancel: 'sm_faults_cancel_btn',
         viewJourney: 'sm_faults_view_journey_btn',
+        viewDetails: 'sm_faults_view_details_btn',
         printManifest: 'sm_faults_print_manifest_btn'
     },
     'sent-replacement': {
@@ -42837,6 +42896,7 @@ const SENT_PAGE_BUTTON_PERM_MAP = {
         reinit: 'sm_replacement_reinit_btn',
         cancel: 'sm_replacement_cancel_btn',
         viewJourney: 'sm_replacement_view_journey_btn',
+        viewDetails: 'sm_replacement_view_details_btn',
         printManifest: 'sm_replacement_print_manifest_btn'
     },
     'sent-substituted': {
@@ -42845,6 +42905,7 @@ const SENT_PAGE_BUTTON_PERM_MAP = {
         reinit: 'sm_substituted_reinit_btn',
         cancel: 'sm_substituted_cancel_btn',
         viewJourney: 'sm_substituted_view_journey_btn',
+        viewDetails: 'sm_substituted_view_details_btn',
         printManifest: 'sm_substituted_print_manifest_btn'
     },
     'sent-scrapped': {
@@ -42853,6 +42914,7 @@ const SENT_PAGE_BUTTON_PERM_MAP = {
         councilConfirmReturn: 'sm_scrapped_council_confirm_btn',
         cancel: 'sm_scrapped_cancel_btn',
         viewJourney: 'sm_scrapped_view_journey_btn',
+        viewDetails: 'sm_scrapped_view_details_btn',
         printManifest: 'sm_scrapped_print_manifest_btn'
     },
     'sent-demolition': {
@@ -42861,6 +42923,7 @@ const SENT_PAGE_BUTTON_PERM_MAP = {
         liquidation: 'sm_demolition_liq_page_btn',
         cancel: 'sm_demolition_cancel_btn',
         viewJourney: 'sm_demolition_view_journey_btn',
+        viewDetails: 'sm_demolition_view_details_btn',
         printManifest: 'sm_demolition_print_manifest_btn'
     }
 };
@@ -43035,12 +43098,14 @@ const openSentMetersActionModal = (mode, meterIds, onDone, sectionId) => {
     });
 };
 const openMetersAdminProcessAndReturnModal = (meterIds, defaultAction, onDone, sectionId) => {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f, _g;
     const allowedMeters = meterIds
         .map(id => state.meters.find(m => m.id === id))
         .filter((m) => Boolean(m && matchesMeterScope(m) && m.receivedByMetersAdmin));
     const resolvedSec = resolveSentSectionFromMeters(allowedMeters, sectionId);
-    const procKey = (resolvedSec && ((_a = SENT_PAGE_BUTTON_PERM_MAP[resolvedSec]) === null || _a === void 0 ? void 0 : _a.processReturn)) || 'process_and_return_sent_meters';
+    const procKey = defaultAction === 'replaced_return'
+        ? ((resolvedSec && ((_a = SENT_PAGE_BUTTON_PERM_MAP[resolvedSec]) === null || _a === void 0 ? void 0 : _a.replacedReturn)) || (resolvedSec && ((_b = SENT_PAGE_BUTTON_PERM_MAP[resolvedSec]) === null || _b === void 0 ? void 0 : _b.processReturn)) || 'process_and_return_sent_meters')
+        : ((resolvedSec && ((_c = SENT_PAGE_BUTTON_PERM_MAP[resolvedSec]) === null || _c === void 0 ? void 0 : _c.processReturn)) || 'process_and_return_sent_meters');
     if (!hasButtonPermission(procKey)) {
         showToast('ليس لديك صلاحية تنفيذ الإصلاح أو الاستبدال والإرسال للمجلس القروي.', 'error');
         return;
@@ -43049,7 +43114,7 @@ const openMetersAdminProcessAndReturnModal = (meterIds, defaultAction, onDone, s
         showToast('يجب تأكيد استلام العدادات بالإدارة أولاً قبل تنفيذ الإصلاح أو الاستبدال.', 'error');
         return;
     }
-    (_b = document.getElementById('sent-meters-process-return-modal')) === null || _b === void 0 ? void 0 : _b.remove();
+    (_d = document.getElementById('sent-meters-process-return-modal')) === null || _d === void 0 ? void 0 : _d.remove();
     const todayStr = new Date().toISOString().split('T')[0];
     const sample = allowedMeters[0];
     const councilLabel = Array.from(new Set(allowedMeters.map(m => m.sentFromCouncil || resolveMeterCouncil(m) || 'غير محدد'))).join('، ');
@@ -43116,8 +43181,8 @@ const openMetersAdminProcessAndReturnModal = (meterIds, defaultAction, onDone, s
         closeModal(); };
     const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
     document.addEventListener('keydown', onEsc);
-    (_c = modal.querySelector('#sm-proc-close-x')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', closeModal);
-    (_d = modal.querySelector('#sm-proc-cancel')) === null || _d === void 0 ? void 0 : _d.addEventListener('click', closeModal);
+    (_e = modal.querySelector('#sm-proc-close-x')) === null || _e === void 0 ? void 0 : _e.addEventListener('click', closeModal);
+    (_f = modal.querySelector('#sm-proc-cancel')) === null || _f === void 0 ? void 0 : _f.addEventListener('click', closeModal);
     modal.addEventListener('click', (ev) => { if (ev.target === modal)
         closeModal(); });
     const actionSel = modal.querySelector('#sm-proc-action');
@@ -43132,7 +43197,7 @@ const openMetersAdminProcessAndReturnModal = (meterIds, defaultAction, onDone, s
     };
     syncProcVisibility();
     actionSel === null || actionSel === void 0 ? void 0 : actionSel.addEventListener('change', syncProcVisibility);
-    (_e = modal.querySelector('#sent-meters-process-return-form')) === null || _e === void 0 ? void 0 : _e.addEventListener('submit', async (ev) => {
+    (_g = modal.querySelector('#sent-meters-process-return-form')) === null || _g === void 0 ? void 0 : _g.addEventListener('submit', async (ev) => {
         var _a, _b, _c;
         ev.preventDefault();
         const chosenAction = ((actionSel === null || actionSel === void 0 ? void 0 : actionSel.value) === 'replaced_return') ? 'replaced_return' : 'repaired_return';
@@ -44365,7 +44430,7 @@ function renderDynamicLiftingDetailsFieldset(form, meter) {
 }
 let activeSentMeterJourneyContext = null;
 const openSentMeterJourneyModal = (meterId, sectionId, preserveTab = false) => {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     const meter = (state.meters || []).find(m => Number(m.id) === Number(meterId));
     const effSec = sectionId || (activeSentMeterJourneyContext === null || activeSentMeterJourneyContext === void 0 ? void 0 : activeSentMeterJourneyContext.sectionId) || (meter ? getSentSectionForMeterType(String(meter.sentSourceStatus || meter.subscriberType || '').trim()) || undefined : undefined);
     const journeyPermKey = (effSec && ((_a = SENT_PAGE_BUTTON_PERM_MAP[effSec]) === null || _a === void 0 ? void 0 : _a.viewJourney)) || 'sm_view_meter_journey_btn';
@@ -44398,12 +44463,13 @@ const openSentMeterJourneyModal = (meterId, sectionId, preserveTab = false) => {
     const cfg = effectiveSectionId ? SENT_METERS_PAGE_CONFIG[effectiveSectionId] : undefined;
     const model = buildMeterLiftingStepsModel(meter, effectiveSectionId);
     const canPrintCard = hasButtonPermission('sm_view_print_card_btn');
-    const canViewClassicDetails = hasButtonPermission('view_button');
+    const detailsPermKey = (effectiveSectionId && ((_c = SENT_PAGE_BUTTON_PERM_MAP[effectiveSectionId]) === null || _c === void 0 ? void 0 : _c.viewDetails)) || 'view_button';
+    const canViewClassicDetails = hasButtonPermission(detailsPermKey);
     const tabs = model.visibleTabs;
     const prevTab = preserveTab && (activeSentMeterJourneyContext === null || activeSentMeterJourneyContext === void 0 ? void 0 : activeSentMeterJourneyContext.meterId) === meterId ? activeSentMeterJourneyContext.activeTabId : undefined;
     let activeTabId = (prevTab && (prevTab === 'all' || tabs.some(t => t.id === prevTab)))
         ? prevTab
-        : (tabs.length > 1 ? 'all' : (((_c = tabs[0]) === null || _c === void 0 ? void 0 : _c.id) || 'none'));
+        : (tabs.length > 1 ? 'all' : (((_d = tabs[0]) === null || _d === void 0 ? void 0 : _d.id) || 'none'));
     activeSentMeterJourneyContext = { meterId, sectionId: effectiveSectionId, activeTabId };
     // فتح صفحة مستقلة حديثة بالكامل وإخفاء باقي الجداول
     document.querySelectorAll('.content-section.active').forEach(s => s.classList.remove('active'));
@@ -44762,6 +44828,7 @@ const renderSentMetersPage = (sectionId) => {
     const pageBtns = SENT_PAGE_BUTTON_PERM_MAP[sectionId];
     const canConfirm = hasButtonPermission(pageBtns.confirm);
     const canProcessReturn = isFaultsInRepairsFlow && !isSentBackTab && Boolean(pageBtns.processReturn) && hasButtonPermission(pageBtns.processReturn);
+    const canReplacedReturn = isFaultsInRepairsFlow && !isSentBackTab && Boolean(pageBtns.replacedReturn) && hasButtonPermission(pageBtns.replacedReturn);
     const canEndSub = isEndedMode && Boolean(pageBtns.endSub) && hasButtonPermission(pageBtns.endSub);
     const canDemolitionLiquidation = (isEndedMode || isScrappedMode) && Boolean(pageBtns.liquidation) && hasButtonPermission(pageBtns.liquidation);
     const canManageReplacementCondition = isReplacementMode && Boolean(pageBtns.condition) && hasButtonPermission(pageBtns.condition);
@@ -44770,6 +44837,7 @@ const renderSentMetersPage = (sectionId) => {
     const canCancel = hasButtonPermission(pageBtns.cancel) && (!isSentBackTab || isManagerUser);
     const canPrintManifest = hasButtonPermission(pageBtns.printManifest);
     const canViewJourneyPageBtn = hasButtonPermission(pageBtns.viewJourney);
+    const canViewDetailsPageBtn = hasButtonPermission(pageBtns.viewDetails);
     container.innerHTML = `
             <div class="table-container">
                 <div class="table-controls" style="display:block; width:100%;">
@@ -44871,7 +44939,7 @@ const renderSentMetersPage = (sectionId) => {
                         ${(!isPendingReceiveTab && isEndedMode && canEndSub) ? `<button type="button" class="btn" id="sm-bulk-end-sub-${sectionId}" style="background:#b45309; color:#fff; font-weight:700;">🔒 تأكيد إنهاء الاشتراك للمحدد</button>` : ''}
                         ${(!isPendingReceiveTab && isReplacementMode && canManageReplacementCondition) ? `<button type="button" class="btn" id="sm-bulk-condition-${sectionId}" style="background:#0284c7; color:#fff; font-weight:700;">📋 حالة العداد للمحدد</button>` : ''}
                         ${(!isPendingReceiveTab && isReplacementMode && canReinitReplacementMeter) ? `<button type="button" class="btn" id="sm-bulk-reinit-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">⚙️ إعادة تهيئة المحدد (مسبق الدفع - سليم)</button>` : ''}
-                        ${(!isPendingReceiveTab && isFaultsInRepairsFlow && canProcessReturn) ? `<button type="button" class="btn" id="sm-bulk-repaired-return-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">🔧 تم الإصلاح / الاستبدال للمحدد وإرسال للمجلس</button>` : ''}
+                        ${(!isPendingReceiveTab && isFaultsInRepairsFlow && (canProcessReturn || canReplacedReturn)) ? `<button type="button" class="btn" id="sm-bulk-repaired-return-${sectionId}" style="background:#0f766e; color:#fff; font-weight:700;">🔧 تم الإصلاح / الاستبدال للمحدد وإرسال للمجلس</button>` : ''}
                         ${(!isPendingReceiveTab && isScrappedMode && isSentBackTab && canCouncilConfirmReturn) ? `<button type="button" class="btn" id="sm-bulk-council-confirm-${sectionId}" style="background:#7c3aed; color:#fff; font-weight:700;">🏁 تأكيد استلام المجلس للمحدد</button>` : ''}
                         ${canCancel ? `<button type="button" class="btn" id="sm-bulk-cancel-${sectionId}" style="background:#ef4444; color:#fff; font-weight:700;">↩️ إلغاء الإرسال / الاستلام</button>` : ''}
                         <span style="margin-right:auto; font-size:0.84rem; font-weight:700; color:#0369a1;">المعروض: ${filtered.length} سجل</span>
@@ -44931,13 +44999,13 @@ const renderSentMetersPage = (sectionId) => {
                                 : `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f8fafc; color:#64748b; border:1px solid #cbd5e1; font-size:0.78rem;">جاهز للإرسال</span>`)))));
         const canCancelRow = canCancel && (!m.sentBackToCouncil || isManagerUser);
         const canViewJourney = canViewJourneyPageBtn;
-        const canViewRow = hasButtonPermission('view_button');
+        const canViewRow = canViewDetailsPageBtn;
         const rowHasAnyMenuAction = (!m.receivedByMetersAdmin && canConfirm)
             || (isReplacementMode && m.receivedByMetersAdmin && canManageReplacementCondition)
             || (canShowReinitBtn && canReinitReplacementMeter)
             || (isEndedMode && m.receivedByMetersAdmin && canEndSub)
             || ((isEndedMode || isScrappedMode) && m.receivedByMetersAdmin && canDemolitionLiquidation)
-            || (isFaultsInRepairsFlow && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn)
+            || (isFaultsInRepairsFlow && m.receivedByMetersAdmin && !m.sentBackToCouncil && (canProcessReturn || canReplacedReturn))
             || (isScrappedMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn)
             || canCancelRow
             || canViewJourney
@@ -45085,7 +45153,7 @@ const renderSentMetersPage = (sectionId) => {
             const canShowReinitBtn = isReplacementMode && !!m.receivedByMetersAdmin && isPrepaidMeterType(m.meterType) && condVal === 'سليم' && !m.meterReinitialized;
             const canCancelRow = canCancel && (!m.sentBackToCouncil || isManagerUser);
             const canViewJourney = canViewJourneyPageBtn;
-            const canViewRow = hasButtonPermission('view_button');
+            const canViewRow = canViewDetailsPageBtn;
             const escapeMenuText = (v) => String(v || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
             const iconBadge = (bg, color, icon) => `<span style="width:26px; height:26px; border-radius:8px; background:${bg}; color:${color}; display:inline-flex; align-items:center; justify-content:center; font-size:0.9rem; flex-shrink:0;">${icon}</span>`;
             const menu = document.createElement('div');
@@ -45116,10 +45184,14 @@ const renderSentMetersPage = (sectionId) => {
                 hasAction = true;
                 itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="liquidation" style="color:#0369a1;">${iconBadge('#e0f2fe', '#0284c7', '🧾')}<span>${m.liquidationDate ? 'تعديل التصفية' : (isScrappedMode ? 'تصفية / إغلاق الاستغناء' : 'تصفية عداد الهدم')}</span></button>`);
             }
-            if (isFaultsInRepairsFlow && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn) {
+            if (isFaultsInRepairsFlow && m.receivedByMetersAdmin && !m.sentBackToCouncil && (canProcessReturn || canReplacedReturn)) {
                 hasAction = true;
-                itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="repaired-return" style="color:#0f766e;">${iconBadge('#f0fdfa', '#0f766e', '🔧')}<span>تم الإصلاح وإرسال للمجلس</span></button>`);
-                itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="replaced-return" style="color:#4338ca;">${iconBadge('#eef2ff', '#4f46e5', '🔄')}<span>استبدال وإرسال للمجلس</span></button>`);
+                if (canProcessReturn) {
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="repaired-return" style="color:#0f766e;">${iconBadge('#f0fdfa', '#0f766e', '🔧')}<span>تم الإصلاح وإرسال للمجلس</span></button>`);
+                }
+                if (canReplacedReturn) {
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="replaced-return" style="color:#4338ca;">${iconBadge('#eef2ff', '#4f46e5', '🔄')}<span>استبدال وإرسال للمجلس</span></button>`);
+                }
             }
             if (isScrappedMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn) {
                 hasAction = true;
