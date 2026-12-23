@@ -838,6 +838,8 @@ const LIFTING_AUDITOR_ROLE_GRANTS: RoleGrantSetMap = {
         'view_meter_management_section', 'view_meters', 'view_repaired_meters',
         'view_sent_faults', 'view_sent_replacement', 'view_sent_substituted',
         'view_sent_scrapped', 'view_sent_demolition', 'view_all_councils_meters',
+        'sm_step_basic_data', 'sm_step_dispatch_receive', 'sm_step_inspection_reinit',
+        'sm_step_repair_return', 'sm_step_demolition_liquidation', 'sm_step_timeline',
         'view_help_section', 'view_developer_info'
     ]),
     dashboardPermissions: new Set([
@@ -849,6 +851,7 @@ const LIFTING_AUDITOR_ROLE_GRANTS: RoleGrantSetMap = {
     ]),
     buttonPermissions: new Set([
         'view_button', 'lifting_audit_print_btn', 'lifting_audit_export_btn', 'sm_print_manifest_btn',
+        'sm_view_meter_journey_btn', 'sm_view_print_card_btn',
         'custom_report_generate_btn', 'custom_report_print_btn'
     ]),
     reportPermissions: new Set([
@@ -1395,6 +1398,18 @@ let state = {
             'view_sent_scrapped': { name: 'وحدة الرفع: صفحة مرسل استغناء (استلام من المجالس)', roles: ['admin', 'supervisor'] },
 
             'view_sent_demolition': { name: 'وحدة الرفع: صفحة مرسل هدم (استلام من المجالس)', roles: ['admin', 'supervisor'] },
+
+            'sm_step_basic_data': { name: 'مرسل — عرض نشاط: البيانات الأساسية للعداد والمشترك', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+
+            'sm_step_dispatch_receive': { name: 'مرسل — عرض نشاط: الإرسال من المجلس وتأكيد الاستلام بوحدة الرفع', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+
+            'sm_step_inspection_reinit': { name: 'مرسل — عرض نشاط: نتيجة فحص حالة العداد وإعادة التهيئة', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports'] },
+
+            'sm_step_repair_return': { name: 'مرسل — عرض نشاط: الإصلاح والاستبدال والمرتجع والتركيب وتكرار العطل', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports'] },
+
+            'sm_step_demolition_liquidation': { name: 'مرسل — عرض نشاط: إنهاء الاشتراك والتصفية (هدم / استغناء)', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports'] },
+
+            'sm_step_timeline': { name: 'مرسل — عرض نشاط: السجل الزمني الشامل لجميع خطوات تحديث الحالة', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports'] },
 
             'view_subscribers_section': { name: 'عرض قسم المشتركين', roles: ['admin', 'supervisor', 'user'] },
 
@@ -2161,6 +2176,8 @@ let state = {
             'sm_reinitialize_btn': { name: 'مرسل إحلال واستبدال: زر "إعادة تهيئة العداد (مسبق الدفع)"', roles: ['admin', 'supervisor'] },
             'sm_end_subscription_btn': { name: 'مرسل هدم: زر "تأكيد إنهاء الاشتراك نهائياً"', roles: ['admin', 'supervisor'] },
             'sm_demolition_liquidation_btn': { name: 'مرسل هدم: زر "تصفية عداد الهدم"', roles: ['admin', 'supervisor'] },
+            'sm_view_meter_journey_btn': { name: 'صفحات مرسل وحدة الرفع: زر "عرض بيانات العداد وخطوات التنفيذ"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'sm_view_print_card_btn': { name: 'صفحات مرسل وحدة الرفع: زر "طباعة بطاقة خطوات العداد" داخل نافذة العرض', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports'] },
             'sm_print_manifest_btn': { name: 'صفحات مرسل وحدة الرفع: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_print_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "طباعة تقرير المراجعة"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_export_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "تصدير Excel"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
@@ -5594,6 +5611,27 @@ const loadState = async () => {
                     const entry = (mergedState.settings.reportPermissions as any)?.[mk];
                     if (entry) entry.roles = Array.from(new Set(['admin', ...memoRoles]));
                 });
+            }
+            if (!(mergedState.settings as any)._perm_sent_journey_viewer_v1) {
+                (mergedState.settings as any)._perm_sent_journey_viewer_v1 = true;
+                const sentPageRoleSet = new Set<string>(['admin', 'supervisor', 'lifting_auditor', 'reports']);
+                ['view_sent_faults', 'view_sent_replacement', 'view_sent_substituted', 'view_sent_scrapped', 'view_sent_demolition'].forEach(pk => {
+                    const r = (mergedState.settings.permissions as any)?.[pk]?.roles;
+                    if (Array.isArray(r)) r.forEach((rk: string) => sentPageRoleSet.add(rk));
+                });
+                const basicRoleSet = Array.from(new Set([...sentPageRoleSet, 'user']));
+                ['sm_step_basic_data', 'sm_step_dispatch_receive'].forEach(pk => {
+                    const entry = (mergedState.settings.permissions as any)?.[pk];
+                    if (entry) entry.roles = Array.from(new Set([...(Array.isArray(entry.roles) ? entry.roles : []), ...basicRoleSet]));
+                });
+                ['sm_step_inspection_reinit', 'sm_step_repair_return', 'sm_step_demolition_liquidation', 'sm_step_timeline'].forEach(pk => {
+                    const entry = (mergedState.settings.permissions as any)?.[pk];
+                    if (entry) entry.roles = Array.from(new Set([...(Array.isArray(entry.roles) ? entry.roles : []), ...sentPageRoleSet]));
+                });
+                const viewBtnEntry = (mergedState.settings.buttonPermissions as any)?.['sm_view_meter_journey_btn'];
+                if (viewBtnEntry) viewBtnEntry.roles = Array.from(new Set([...(Array.isArray(viewBtnEntry.roles) ? viewBtnEntry.roles : []), ...basicRoleSet]));
+                const printCardEntry = (mergedState.settings.buttonPermissions as any)?.['sm_view_print_card_btn'];
+                if (printCardEntry) printCardEntry.roles = Array.from(new Set([...(Array.isArray(printCardEntry.roles) ? printCardEntry.roles : []), ...sentPageRoleSet]));
             }
         }
 
@@ -36101,9 +36139,13 @@ const handlePrintJudicialControlDetails = () => {
 
             });
 
+            renderDynamicLiftingDetailsFieldset(form, meter);
+
         } else {
 
             // في وضع التعديل (mode === 'edit') يتم إظهار الحقول المتاحة للإدخال
+
+            form.querySelector('#details-lifting-unit-dynamic-steps')?.remove();
 
             form.querySelectorAll('.input-group').forEach(g => (g as HTMLElement).style.display = '');
 
@@ -36504,13 +36546,17 @@ const handlePrintJudicialControlDetails = () => {
             icon: '📦',
             permissions: [
                 'view_sent_faults', 'view_sent_replacement', 'view_sent_substituted',
-                'view_sent_scrapped', 'view_sent_demolition'
+                'view_sent_scrapped', 'view_sent_demolition',
+                'sm_step_basic_data', 'sm_step_dispatch_receive', 'sm_step_inspection_reinit',
+                'sm_step_repair_return', 'sm_step_demolition_liquidation', 'sm_step_timeline'
             ],
             dashboardPermissions: [
                 'show_sent_faults_card', 'show_sent_replacement_card', 'show_sent_substituted_card',
                 'show_sent_scrapped_card', 'show_sent_demolition_card'
             ],
             buttonPermissions: [
+                'sm_view_meter_journey_btn',
+                'sm_view_print_card_btn',
                 'dispatch_council_meters',
                 'confirm_receive_council_meters',
                 'sm_condition_btn',
@@ -37297,7 +37343,15 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'reportPermissions', key: 'memo_perm_replacement' },
         { cat: 'reportPermissions', key: 'memo_perm_faults' },
         { cat: 'reportPermissions', key: 'memo_perm_substituted' },
-        { cat: 'reportPermissions', key: 'memo_perm_demolition' }
+        { cat: 'reportPermissions', key: 'memo_perm_demolition' },
+        { cat: 'buttonPermissions', key: 'sm_view_meter_journey_btn' },
+        { cat: 'buttonPermissions', key: 'sm_view_print_card_btn' },
+        { cat: 'permissions', key: 'sm_step_basic_data' },
+        { cat: 'permissions', key: 'sm_step_dispatch_receive' },
+        { cat: 'permissions', key: 'sm_step_inspection_reinit' },
+        { cat: 'permissions', key: 'sm_step_repair_return' },
+        { cat: 'permissions', key: 'sm_step_demolition_liquidation' },
+        { cat: 'permissions', key: 'sm_step_timeline' }
     ];
 
     const renderPermissionsSection = () => {
@@ -60198,6 +60252,594 @@ const openDebtPayoffModal = (debtId: string) => {
         setTimeout(() => { w.focus(); w.print(); w.close(); }, 250);
     };
 
+    // ============================================================================
+    // عارض خطوات العداد والأنشطة الديناميكي لوحدة الرفع (مع صلاحيات لكل نشاط)
+    // ============================================================================
+    const smJourneyEscape = (val: any): string => String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    type SentMeterJourneyStepTab = {
+        id: string;
+        perm: 'sm_step_basic_data' | 'sm_step_dispatch_receive' | 'sm_step_inspection_reinit' | 'sm_step_repair_return' | 'sm_step_demolition_liquidation' | 'sm_step_timeline';
+        title: string;
+        shortTitle: string;
+        icon: string;
+        accent: string;
+        bg: string;
+        border: string;
+        badgeText: string;
+        hasRecordedData: boolean;
+        html: string;
+    };
+
+    function buildMeterLiftingStepsModel(meter: DataItem, sectionId?: SentMeterPageId) {
+        const cfg = sectionId ? SENT_METERS_PAGE_CONFIG[sectionId] : undefined;
+        const effectiveStatus = String(meter.status || cfg?.status || '').trim();
+        const isReplacementFlow = Boolean(cfg?.isReplacementConditionMode) || ['مرفوع إحلال', 'استبدال'].includes(effectiveStatus);
+        const isEndedFlow = Boolean(cfg?.isEndedSubscription) || ['هدم', 'استغناء'].includes(effectiveStatus);
+        const councilName = resolveMeterCouncil(meter) || meter.sentFromCouncil || 'غير محدد';
+        const isPrepaid = isPrepaidMeterType(meter.meterType);
+        const refParts = [meter.accountRefF, meter.accountRefH, meter.accountRefY, meter.accountRefM].filter(Boolean);
+        const accountRefStr = refParts.length > 0 ? refParts.join(' / ') : (meter.accountReference || '');
+
+        const renderFieldCard = (label: string, value: any, opts?: { badge?: boolean; accent?: string; bg?: string; mono?: boolean; fullWidth?: boolean }) => {
+            const raw = String(value ?? '').trim();
+            if (!raw) return '';
+            const spanStyle = opts?.fullWidth ? 'grid-column: 1 / -1;' : '';
+            const valStyle = opts?.badge
+                ? `display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; font-weight:800; font-size:0.84rem; background:${opts.bg || '#f1f5f9'}; color:${opts.accent || '#0f172a'}; border:1px solid rgba(15,23,42,0.12);`
+                : `font-weight:700; font-size:0.9rem; color:#0f172a; word-break:break-word; ${opts?.mono ? 'font-family:monospace;' : ''}`;
+            return `<div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:9px 12px; ${spanStyle}">
+                <div style="font-size:0.75rem; font-weight:700; color:#64748b; margin-bottom:4px;">${smJourneyEscape(label)}</div>
+                <div style="${valStyle}">${smJourneyEscape(raw)}</div>
+            </div>`;
+        };
+
+        const renderSectionGrid = (cardsHtml: string[]) => {
+            const clean = cardsHtml.filter(Boolean);
+            if (clean.length === 0) return '';
+            return `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:10px;">${clean.join('')}</div>`;
+        };
+
+        // 1) البيانات الأساسية للعداد والمشترك
+        const basicCards = [
+            renderFieldCard('اسم المشترك', meter.subscriberName || 'غير مسجل', { badge: true, bg: '#f8fafc', accent: '#0f172a' }),
+            renderFieldCard('كود الاشتراك', meter.subscriptionCode, { mono: true }),
+            renderFieldCard('رقم الشاسية / العداد', meter.meterChassisNumber, { mono: true }),
+            renderFieldCard('المجلس القروي', councilName, { badge: true, bg: '#eff6ff', accent: '#1d4ed8' }),
+            renderFieldCard('نوع العداد', isPrepaid ? `${meter.meterType || 'مسبق الدفع'} (مسبق الدفع)` : meter.meterType),
+            renderFieldCard('حالة العداد الحالية', meter.status, { badge: true, bg: '#fef3c7', accent: '#92400e' }),
+            renderFieldCard('الحالة المصدر قبل الإرسال', meter.sentSourceStatus),
+            renderFieldCard('العنوان', meter.address),
+            renderFieldCard('وصف الموقع / الشارع', meter.locationDescription),
+            renderFieldCard('نوع النشاط', meter.activityType),
+            renderFieldCard('قدرة العداد', meter.meterCapacity),
+            renderFieldCard('شركة توريد العداد', meter.meterSupplyCompany),
+            renderFieldCard('رقم اللوحة', meter.panelNumber),
+            renderFieldCard('مرجع الحساب', accountRefStr, { mono: true }),
+            renderFieldCard('تاريخ التركيب الأصلي', meter.installationDate),
+            renderFieldCard('تاريخ الرفع', meter.removalDate),
+            renderFieldCard('تاريخ الهدم المسجل', meter.demolitionDate),
+            renderFieldCard('ملاحظات العطل / السجل', meter.faultReason || meter.notes, { fullWidth: true })
+        ];
+
+        // 2) الإرسال من المجلس وتأكيد الاستلام بوحدة الرفع
+        const hasDispatchData = Boolean(
+            meter.sentToMetersAdmin || meter.receivedByMetersAdmin || meter.deliveredToLiftingUnit
+            || meter.liftingUnitDeliveryDate || meter.sentToMetersAdminDate || meter.receivedByMetersAdminDate || meter.sentFromCouncil
+        );
+        const dispatchSubBlocks: string[] = [];
+        if (meter.deliveredToLiftingUnit || meter.liftingUnitDeliveryDate || meter.liftingUnitReceiver || meter.liftingUnitDeliveredBy) {
+            dispatchSubBlocks.push(`
+                <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:12px; margin-bottom:10px;">
+                    <div style="font-weight:800; color:#334155; font-size:0.88rem; margin-bottom:8px;">🚚 التسليم لوحدة الرفع</div>
+                    ${renderSectionGrid([
+                        renderFieldCard('حالة التسليم لوحدة الرفع', meter.deliveredToLiftingUnit ? 'تم التسليم لوحدة الرفع' : 'مسجل جزئياً', { badge: true, bg: '#dcfce7', accent: '#166534' }),
+                        renderFieldCard('تاريخ التسليم لوحدة الرفع', meter.liftingUnitDeliveryDate),
+                        renderFieldCard('المستلم بوحدة الرفع', meter.liftingUnitReceiver),
+                        renderFieldCard('المسلم من المجلس', meter.liftingUnitDeliveredBy),
+                        renderFieldCard('ملاحظات التسليم', meter.liftingUnitNotes, { fullWidth: true })
+                    ])}
+                </div>
+            `);
+        }
+        if (meter.sentToMetersAdmin || meter.sentToMetersAdminDate || meter.sentFromCouncil || meter.sentToMetersAdminBy) {
+            dispatchSubBlocks.push(`
+                <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px; margin-bottom:10px;">
+                    <div style="font-weight:800; color:#92400e; font-size:0.88rem; margin-bottom:8px;">📤 الإرسال من المجلس القروي</div>
+                    ${renderSectionGrid([
+                        renderFieldCard('حالة الإرسال', meter.sentToMetersAdmin ? 'تم الإرسال لوحدة الرفع' : 'غير مرسل', { badge: true, bg: '#fef3c7', accent: '#b45309' }),
+                        renderFieldCard('تاريخ الإرسال', meter.sentToMetersAdminDate),
+                        renderFieldCard('المسؤول المرسل', meter.sentToMetersAdminBy),
+                        renderFieldCard('المجلس المرسل', meter.sentFromCouncil || councilName),
+                        renderFieldCard('الحالة وقت الإرسال', meter.sentSourceStatus || effectiveStatus),
+                        renderFieldCard('ملاحظات الإرسال', meter.sentToMetersAdminNotes, { fullWidth: true })
+                    ])}
+                </div>
+            `);
+        }
+        if (meter.receivedByMetersAdmin || meter.receivedByMetersAdminDate || meter.receivedByMetersAdminBy) {
+            dispatchSubBlocks.push(`
+                <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:12px;">
+                    <div style="font-weight:800; color:#065f46; font-size:0.88rem; margin-bottom:8px;">✅ تأكيد الاستلام بوحدة الرفع</div>
+                    ${renderSectionGrid([
+                        renderFieldCard('حالة الاستلام', 'تم تأكيد الاستلام بوحدة الرفع', { badge: true, bg: '#d1fae5', accent: '#047857' }),
+                        renderFieldCard('تاريخ الاستلام', meter.receivedByMetersAdminDate),
+                        renderFieldCard('المستلم بوحدة الرفع', meter.receivedByMetersAdminBy),
+                        renderFieldCard('ملاحظات الاستلام', meter.receivedByMetersAdminNotes, { fullWidth: true })
+                    ])}
+                </div>
+            `);
+        }
+
+        // 3) نتيجة فحص حالة العداد وإعادة التهيئة
+        const condVal = String(meter.replacementMeterCondition || '').trim();
+        const hasInspectionData = Boolean(condVal || meter.replacementMeterConditionDate || meter.meterReinitialized || meter.meterReinitializedDate);
+        const condTheme = condVal === 'سليم'
+            ? { bg: '#ecfdf5', color: '#047857', border: '#a7f3d0', icon: '💚' }
+            : (condVal === 'تالف'
+                ? { bg: '#fffbeb', color: '#b45309', border: '#fcd34d', icon: '⚠️' }
+                : (condVal === 'مكهن'
+                    ? { bg: '#fef2f2', color: '#b91c1c', border: '#fecaca', icon: '🗑️' }
+                    : { bg: '#f8fafc', color: '#475569', border: '#cbd5e1', icon: '🔎' }));
+        const inspectionBlocks: string[] = [];
+        inspectionBlocks.push(`
+            <div style="background:${condTheme.bg}; border:1px solid ${condTheme.border}; border-radius:12px; padding:12px; margin-bottom:10px;">
+                <div style="font-weight:800; color:${condTheme.color}; font-size:0.88rem; margin-bottom:8px;">${condTheme.icon} نتيجة فحص حالة العداد</div>
+                ${condVal
+                    ? renderSectionGrid([
+                        renderFieldCard('حالة الفحص المسجلة', condVal, { badge: true, bg: '#ffffff', accent: condTheme.color }),
+                        renderFieldCard('تاريخ تسجيل الحالة', meter.replacementMeterConditionDate),
+                        renderFieldCard('المسؤول عن الفحص', meter.replacementMeterConditionBy),
+                        renderFieldCard('ملاحظات الفحص', meter.replacementMeterConditionNotes, { fullWidth: true })
+                    ])
+                    : `<div style="font-size:0.86rem; color:#64748b; font-weight:600;">⏳ لم يتم تسجيل نتيجة فحص حالة العداد بعد.</div>`}
+            </div>
+        `);
+        if (meter.meterReinitialized || meter.meterReinitializedDate || (isPrepaid && (isReplacementFlow || condVal === 'سليم'))) {
+            inspectionBlocks.push(`
+                <div style="background:${meter.meterReinitialized ? '#f0fdfa' : '#f8fafc'}; border:1px solid ${meter.meterReinitialized ? '#99f6e4' : '#cbd5e1'}; border-radius:12px; padding:12px;">
+                    <div style="font-weight:800; color:#0f766e; font-size:0.88rem; margin-bottom:8px;">⚙️ خطوة إعادة التهيئة (عداد مسبق الدفع)</div>
+                    ${meter.meterReinitialized
+                        ? renderSectionGrid([
+                            renderFieldCard('حالة إعادة التهيئة', 'تمت إعادة تهيئة العداد', { badge: true, bg: '#ccfbf1', accent: '#0f766e' }),
+                            renderFieldCard('تاريخ إعادة التهيئة', meter.meterReinitializedDate),
+                            renderFieldCard('القائم بإعادة التهيئة', meter.meterReinitializedBy),
+                            renderFieldCard('ملاحظات إعادة التهيئة', meter.meterReinitializedNotes, { fullWidth: true })
+                        ])
+                        : `<div style="font-size:0.86rem; color:#64748b; font-weight:600;">⏳ لم يتم تسجيل إعادة تهيئة للعداد بعد${condVal !== 'سليم' ? ' (تظهر للعدادات السليمة مسبقة الدفع)' : ''}.</div>`}
+                </div>
+            `);
+        }
+
+        // 4) الإصلاح والاستبدال والمرتجع والتركيب وتكرار العطل
+        const repeatHistory = Array.isArray(meter.returnToFaultsHistory) ? meter.returnToFaultsHistory : [];
+        const hasRepairReturnData = Boolean(
+            meter.repairStatus || meter.repairDate || meter.sentBackToCouncil || meter.receivedBackByCouncil
+            || meter.reinstallationDate || meter.returnedToFaultsFromRepairs || repeatHistory.length > 0
+            || meter.installationDateForReplacement || meter.newMeterChassisNumberForReplacement
+        );
+        const repairBlocks: string[] = [];
+        if (meter.repairStatus || meter.repairDate || meter.repairNotes || meter.newMeterChassisNumberForReplacement || meter.installationDateForReplacement) {
+            repairBlocks.push(`
+                <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:12px; margin-bottom:10px;">
+                    <div style="font-weight:800; color:#1e40af; font-size:0.88rem; margin-bottom:8px;">🛠️ حالة الإصلاح والاستبدال</div>
+                    ${renderSectionGrid([
+                        renderFieldCard('حالة الإصلاح', meter.repairStatus, { badge: true, bg: '#dbeafe', accent: '#1d4ed8' }),
+                        renderFieldCard('تاريخ الإصلاح', meter.repairDate),
+                        renderFieldCard('شاسية العداد البديل', meter.newMeterChassisNumberForReplacement || meter.sentBackToCouncilNewChassis, { mono: true }),
+                        renderFieldCard('نوع العداد البديل', meter.newMeterType),
+                        renderFieldCard('تاريخ تركيب البديل', meter.installationDateForReplacement),
+                        renderFieldCard('ملاحظات الإصلاح', meter.repairNotes, { fullWidth: true })
+                    ])}
+                </div>
+            `);
+        }
+        if (meter.sentBackToCouncil || meter.receivedBackByCouncil || meter.reinstallationDate) {
+            repairBlocks.push(`
+                <div style="background:#f5f3ff; border:1px solid #ddd6fe; border-radius:12px; padding:12px; margin-bottom:10px;">
+                    <div style="font-weight:800; color:#5b21b6; font-size:0.88rem; margin-bottom:8px;">🔁 المرتجع للمجلس القروي وإعادة التركيب</div>
+                    ${renderSectionGrid([
+                        renderFieldCard('قرار الارتجاع', meter.sentBackToCouncilAction || (meter.sentBackToCouncil ? 'مرسل للمجلس' : ''), { badge: true, bg: '#ede9fe', accent: '#6d28d9' }),
+                        renderFieldCard('تاريخ الإرسال للمجلس', meter.sentBackToCouncilDate),
+                        renderFieldCard('مرسل الارتجاع', meter.sentBackToCouncilBy),
+                        renderFieldCard('شاسية البديل المرتجع', meter.sentBackToCouncilNewChassis, { mono: true }),
+                        renderFieldCard('ملاحظات الارتجاع', meter.sentBackToCouncilNotes, { fullWidth: true }),
+                        renderFieldCard('تأكيد استلام المجلس', meter.receivedBackByCouncil ? 'تم استلام المجلس القروي' : (meter.sentBackToCouncil ? 'بانتظار تأكيد المجلس' : ''), { badge: true, bg: meter.receivedBackByCouncil ? '#dcfce7' : '#fef3c7', accent: meter.receivedBackByCouncil ? '#166534' : '#92400e' }),
+                        renderFieldCard('تاريخ استلام المجلس', meter.receivedBackByCouncilDate),
+                        renderFieldCard('المستلم بالمجلس', meter.receivedBackByCouncilBy),
+                        renderFieldCard('ملاحظات استلام المجلس', meter.receivedBackByCouncilNotes, { fullWidth: true }),
+                        renderFieldCard('تاريخ الرجوع للتركيب', meter.reinstallationDate, { badge: true, bg: '#ccfbf1', accent: '#0f766e' }),
+                        renderFieldCard('مسجل تاريخ التركيب', meter.reinstallationUpdatedBy),
+                        renderFieldCard('ملاحظات التركيب', meter.reinstallationNotes, { fullWidth: true })
+                    ])}
+                </div>
+            `);
+        }
+        if (meter.returnedToFaultsFromRepairs || repeatHistory.length > 0) {
+            const histRows = repeatHistory.map((h, idx) => `
+                <div style="background:#ffffff; border:1px solid #fecaca; border-radius:8px; padding:8px 10px; font-size:0.82rem;">
+                    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-weight:800; color:#991b1b;">
+                        <span>#${idx + 1} • ${smJourneyEscape(h.kind || 'رجوع للأعطال')}</span>
+                        <span style="color:#475569;">${smJourneyEscape(h.date || '')} • ${smJourneyEscape(h.by || '')}</span>
+                    </div>
+                    ${h.reason ? `<div style="margin-top:4px; color:#1e293b;"><b>السبب:</b> ${smJourneyEscape(h.reason)}</div>` : ''}
+                    ${h.previousRepairStatus ? `<div style="margin-top:2px; color:#64748b; font-size:0.76rem;">الحالة السابقة: ${smJourneyEscape(h.previousRepairStatus)}</div>` : ''}
+                </div>
+            `).join('');
+            repairBlocks.push(`
+                <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:12px;">
+                    <div style="font-weight:800; color:#991b1b; font-size:0.88rem; margin-bottom:8px;">⚠️ سجل الرجوع للأعطال وتكرار العطل (${repeatHistory.length || 1})</div>
+                    ${renderSectionGrid([
+                        renderFieldCard('حالة الإرجاع للأعطال', meter.returnToFaultsKind),
+                        renderFieldCard('تاريخ الإرجاع', meter.returnToFaultsDate),
+                        renderFieldCard('المسؤول', meter.returnToFaultsBy),
+                        renderFieldCard('سبب العطل / الإرجاع', meter.returnToFaultsReason, { fullWidth: true })
+                    ])}
+                    ${histRows ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">${histRows}</div>` : ''}
+                </div>
+            `);
+        }
+
+        // 5) إنهاء الاشتراك والتصفية (هدم / استغناء)
+        const hasDemolitionData = Boolean(
+            meter.endedSubscriptionConfirmed || meter.endedSubscriptionDate || meter.demolitionType
+            || meter.demolitionDate || meter.liquidationDate || meter.liquidationAmount || meter.meterReceivedBy
+        );
+        const demolitionBlocks: string[] = [];
+        if (hasDemolitionData || isEndedFlow) {
+            demolitionBlocks.push(`
+                <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:12px;">
+                    <div style="font-weight:800; color:#991b1b; font-size:0.88rem; margin-bottom:8px;">🏚️ بيانات إنهاء الاشتراك والهدم والتصفية</div>
+                    ${hasDemolitionData
+                        ? renderSectionGrid([
+                            renderFieldCard('تأكيد إنهاء الاشتراك', meter.endedSubscriptionConfirmed ? 'منتهي الاشتراك ومعتمد' : 'قيد المتابعة', { badge: true, bg: meter.endedSubscriptionConfirmed ? '#dcfce7' : '#fef3c7', accent: meter.endedSubscriptionConfirmed ? '#166534' : '#92400e' }),
+                            renderFieldCard('تاريخ إنهاء الاشتراك', meter.endedSubscriptionDate),
+                            renderFieldCard('المعتمد لإنهاء الاشتراك', meter.endedSubscriptionBy),
+                            renderFieldCard('نوع الهدم / الإزالة', meter.demolitionType),
+                            renderFieldCard('تاريخ الهدم', meter.demolitionDate),
+                            renderFieldCard('المستلم للعداد', meter.meterReceivedBy),
+                            renderFieldCard('تاريخ التصفية النهائية', meter.liquidationDate),
+                            renderFieldCard('قيمة التصفية', meter.liquidationAmount !== undefined && meter.liquidationAmount !== '' ? `${meter.liquidationAmount} ج.م` : ''),
+                            renderFieldCard('ملاحظات إنهاء الاشتراك / التصفية', meter.endedSubscriptionNotes || meter.liquidationNotes, { fullWidth: true })
+                        ])
+                        : `<div style="font-size:0.86rem; color:#64748b; font-weight:600;">⏳ لم يتم تسجيل تأكيد إنهاء الاشتراك أو التصفية بعد.</div>`}
+                </div>
+            `);
+        }
+
+        // 6) السجل الزمني الشامل لجميع الخطوات المسجلة على العداد
+        const timelineEvents: Array<{ date: string; icon: string; title: string; detail: string; by?: string; tone: { bg: string; border: string; color: string } }> = [];
+        const pushEvt = (date: any, icon: string, title: string, detail: string, by: any, tone: { bg: string; border: string; color: string }) => {
+            const dStr = String(date || '').trim();
+            if (!dStr && !detail && !by) return;
+            timelineEvents.push({ date: dStr || 'بدون تاريخ', icon, title, detail, by: String(by || '').trim(), tone });
+        };
+        if (meter.removalDate) pushEvt(meter.removalDate, '🔧', 'رفع العداد بالمجلس القروي', `الحالة: ${effectiveStatus}`, '', { bg: '#f8fafc', border: '#cbd5e1', color: '#334155' });
+        if (meter.deliveredToLiftingUnit || meter.liftingUnitDeliveryDate) pushEvt(meter.liftingUnitDeliveryDate, '🚚', 'التسليم لوحدة الرفع', meter.liftingUnitNotes || `المستلم: ${meter.liftingUnitReceiver || 'غير محدد'}`, meter.liftingUnitDeliveredBy, { bg: '#eff6ff', border: '#bfdbfe', color: '#1d4ed8' });
+        if (meter.sentToMetersAdmin || meter.sentToMetersAdminDate) pushEvt(meter.sentToMetersAdminDate, '📤', 'إرسال من المجلس القروي إلى وحدة الرفع', meter.sentToMetersAdminNotes || `المجلس: ${meter.sentFromCouncil || councilName}`, meter.sentToMetersAdminBy, { bg: '#fffbeb', border: '#fde68a', color: '#92400e' });
+        if (meter.receivedByMetersAdmin || meter.receivedByMetersAdminDate) pushEvt(meter.receivedByMetersAdminDate, '✅', 'تأكيد الاستلام بوحدة الرفع', meter.receivedByMetersAdminNotes || 'تم استلام العداد بمخزن وحدة الرفع', meter.receivedByMetersAdminBy, { bg: '#ecfdf5', border: '#a7f3d0', color: '#047857' });
+        if (condVal) pushEvt(meter.replacementMeterConditionDate, condTheme.icon, `تسجيل نتيجة الفحص: ${condVal}`, meter.replacementMeterConditionNotes || '', meter.replacementMeterConditionBy, { bg: condTheme.bg, border: condTheme.border, color: condTheme.color });
+        if (meter.meterReinitialized) pushEvt(meter.meterReinitializedDate, '⚙️', 'إعادة تهيئة العداد (مسبق الدفع)', meter.meterReinitializedNotes || 'تمت إعادة تهيئة العداد السليم', meter.meterReinitializedBy, { bg: '#f0fdfa', border: '#99f6e4', color: '#0f766e' });
+        if (meter.repairStatus || meter.repairDate) pushEvt(meter.repairDate, '🛠️', `تحديث حالة الإصلاح: ${meter.repairStatus || 'محدث'}`, meter.repairNotes || '', '', { bg: '#eff6ff', border: '#bfdbfe', color: '#1e40af' });
+        if (meter.sentBackToCouncil) pushEvt(meter.sentBackToCouncilDate, '🚚', `إرسال مرتجع للمجلس (${meter.sentBackToCouncilAction || 'مرتجع'})`, meter.sentBackToCouncilNotes || (meter.sentBackToCouncilNewChassis ? `شاسية البديل: ${meter.sentBackToCouncilNewChassis}` : ''), meter.sentBackToCouncilBy, { bg: '#f5f3ff', border: '#ddd6fe', color: '#5b21b6' });
+        if (meter.receivedBackByCouncil) pushEvt(meter.receivedBackByCouncilDate, '🏁', 'تأكيد استلام المجلس القروي للمرتجع', meter.receivedBackByCouncilNotes || '', meter.receivedBackByCouncilBy, { bg: '#dcfce7', border: '#86efac', color: '#166534' });
+        if (meter.reinstallationDate) pushEvt(meter.reinstallationDate, '🔩', 'تسجيل تاريخ الرجوع للتركيب', meter.reinstallationNotes || '', meter.reinstallationUpdatedBy, { bg: '#f0fdfa', border: '#99f6e4', color: '#0f766e' });
+        repeatHistory.forEach(h => {
+            pushEvt(h.date, '🔄', `رجوع للأعطال (${h.kind || 'تكرار عطل'})`, h.reason || h.previousRepairStatus || '', h.by, { bg: '#fef2f2', border: '#fecaca', color: '#991b1b' });
+        });
+        if (meter.endedSubscriptionConfirmed) pushEvt(meter.endedSubscriptionDate, '📑', 'اعتماد إنهاء الاشتراك', meter.endedSubscriptionNotes || '', meter.endedSubscriptionBy, { bg: '#fef2f2', border: '#fecaca', color: '#991b1b' });
+        if (meter.liquidationDate) pushEvt(meter.liquidationDate, '💰', 'تصفية العداد النهائية', meter.liquidationNotes || (meter.liquidationAmount ? `المبلغ: ${meter.liquidationAmount}` : ''), '', { bg: '#fff7ed', border: '#fed7aa', color: '#9a3412' });
+
+        timelineEvents.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+        const timelineHtml = timelineEvents.length > 0
+            ? `<div style="display:flex; flex-direction:column; gap:8px;">
+                ${timelineEvents.map((ev, idx) => `
+                    <div style="display:flex; gap:10px; align-items:flex-start; background:${ev.tone.bg}; border:1px solid ${ev.tone.border}; border-radius:10px; padding:10px 12px;">
+                        <div style="min-width:28px; height:28px; border-radius:999px; background:#ffffff; border:1px solid ${ev.tone.border}; display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:0.85rem; color:${ev.tone.color};">${ev.icon}</div>
+                        <div style="flex:1; min-width:0;">
+                            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                                <span style="font-weight:800; color:${ev.tone.color}; font-size:0.88rem;">${idx + 1}. ${smJourneyEscape(ev.title)}</span>
+                                <span style="font-size:0.78rem; font-weight:700; color:#475569; background:#ffffff; padding:2px 8px; border-radius:999px; border:1px solid #e2e8f0;">📅 ${smJourneyEscape(ev.date)}${ev.by ? ` • 👤 ${smJourneyEscape(ev.by)}` : ''}</span>
+                            </div>
+                            ${ev.detail ? `<div style="margin-top:4px; font-size:0.82rem; color:#1e293b; word-break:break-word;">${smJourneyEscape(ev.detail)}</div>` : ''}
+                        </div>
+                    </div>
+                `).join('')}
+            </div>`
+            : `<div style="padding:14px; text-align:center; color:#64748b; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px;">لا توجد أحداث زمنية مسجلة لهذا العداد حتى الآن.</div>`;
+
+        const allTabs: SentMeterJourneyStepTab[] = [
+            {
+                id: 'basic',
+                perm: 'sm_step_basic_data',
+                title: 'البيانات الأساسية للعداد والمشترك',
+                shortTitle: 'البيانات الأساسية',
+                icon: '🧾',
+                accent: '#0369a1',
+                bg: '#f0f9ff',
+                border: '#bae6fd',
+                badgeText: meter.meterChassisNumber || meter.subscriptionCode || 'مسجل',
+                hasRecordedData: true,
+                html: renderSectionGrid(basicCards)
+            },
+            {
+                id: 'dispatch',
+                perm: 'sm_step_dispatch_receive',
+                title: 'الإرسال من المجلس وتأكيد الاستلام بوحدة الرفع',
+                shortTitle: 'الإرسال والاستلام',
+                icon: '🚚',
+                accent: '#047857',
+                bg: '#ecfdf5',
+                border: '#a7f3d0',
+                badgeText: meter.receivedByMetersAdmin ? 'تم الاستلام' : (meter.sentToMetersAdmin ? 'مرسل للمراجعة' : 'مسجل'),
+                hasRecordedData: hasDispatchData,
+                html: dispatchSubBlocks.join('')
+            },
+            {
+                id: 'inspection',
+                perm: 'sm_step_inspection_reinit',
+                title: 'نتيجة فحص حالة العداد وإعادة التهيئة',
+                shortTitle: 'الفحص وإعادة التهيئة',
+                icon: '🔎',
+                accent: '#2563eb',
+                bg: '#eff6ff',
+                border: '#bfdbfe',
+                badgeText: condVal ? (meter.meterReinitialized ? `${condVal} + مهيأ` : condVal) : 'بانتظار الفحص',
+                hasRecordedData: hasInspectionData || isReplacementFlow,
+                html: inspectionBlocks.join('')
+            },
+            {
+                id: 'repair',
+                perm: 'sm_step_repair_return',
+                title: 'الإصلاح والاستبدال والمرتجع والتركيب وتكرار العطل',
+                shortTitle: 'الإصلاح والمرتجع',
+                icon: '🛠️',
+                accent: '#6d28d9',
+                bg: '#f5f3ff',
+                border: '#ddd6fe',
+                badgeText: meter.reinstallationDate ? 'تم التركيب' : (meter.receivedBackByCouncil ? 'استلمه المجلس' : (meter.sentBackToCouncil ? 'مرتجع للمجلس' : (meter.repairStatus || 'نشط'))),
+                hasRecordedData: hasRepairReturnData,
+                html: repairBlocks.join('')
+            },
+            {
+                id: 'demolition',
+                perm: 'sm_step_demolition_liquidation',
+                title: 'إنهاء الاشتراك والتصفية (هدم / استغناء)',
+                shortTitle: 'إنهاء الاشتراك والتصفية',
+                icon: '🏚️',
+                accent: '#b91c1c',
+                bg: '#fef2f2',
+                border: '#fecaca',
+                badgeText: meter.liquidationDate ? 'تمت التصفية' : (meter.endedSubscriptionConfirmed ? 'منتهي الاشتراك' : 'متابعة'),
+                hasRecordedData: hasDemolitionData || isEndedFlow,
+                html: demolitionBlocks.join('')
+            },
+            {
+                id: 'timeline',
+                perm: 'sm_step_timeline',
+                title: 'السجل الزمني الشامل لجميع خطوات تحديث الحالة',
+                shortTitle: 'السجل الزمني',
+                icon: '🕒',
+                accent: '#0f766e',
+                bg: '#f0fdfa',
+                border: '#99f6e4',
+                badgeText: `${timelineEvents.length} خطوة`,
+                hasRecordedData: timelineEvents.length > 0,
+                html: timelineHtml
+            }
+        ];
+
+        const visibleTabs = allTabs.filter(t => t.hasRecordedData && hasPermission(t.perm));
+        const hasAnyStepPermission = allTabs.some(t => hasPermission(t.perm));
+        const currentStageLabel = meter.liquidationDate
+            ? '💰 تمت التصفية النهائية'
+            : (meter.endedSubscriptionConfirmed
+                ? '📑 منتهي الاشتراك ومعتمد'
+                : (meter.reinstallationDate
+                    ? `🔩 تم الرجوع للتركيب (${meter.reinstallationDate})`
+                    : (meter.receivedBackByCouncil
+                        ? `🏁 تم استلام المجلس (${meter.sentBackToCouncilAction || ''})`
+                        : (meter.sentBackToCouncil
+                            ? `🚚 مرتجع للمجلس (${meter.sentBackToCouncilAction || ''})`
+                            : (meter.meterReinitialized
+                                ? `⚙️ سليم وتمت إعادة التهيئة (${meter.meterReinitializedDate || ''})`
+                                : (condVal
+                                    ? `${condTheme.icon} تم الفحص: ${condVal}`
+                                    : (meter.receivedByMetersAdmin
+                                        ? '✅ مستلم بوحدة الرفع'
+                                        : (meter.sentToMetersAdmin ? '⏳ مرسل وبانتظار الاستلام' : `📌 ${effectiveStatus || 'مسجل'}`))))))));
+
+        return {
+            councilName,
+            effectiveStatus,
+            currentStageLabel,
+            timelineEvents,
+            visibleTabs,
+            hasAnyStepPermission
+        };
+    }
+
+    function renderDynamicLiftingDetailsFieldset(form: HTMLFormElement, meter: DataItem) {
+        form.querySelector('#details-lifting-unit-dynamic-steps')?.remove();
+        const model = buildMeterLiftingStepsModel(meter);
+        const nonBasicTabs = model.visibleTabs.filter(t => t.id !== 'basic');
+        if (nonBasicTabs.length === 0) return;
+
+        const fs = document.createElement('fieldset');
+        fs.id = 'details-lifting-unit-dynamic-steps';
+        fs.className = 'form-grid-group';
+        fs.style.cssText = 'border:1px solid #bae6fd; background:linear-gradient(180deg, #f8fafc 0%, #ffffff 100%); border-radius:12px; padding:14px; margin-top:14px;';
+        fs.innerHTML = `
+            <legend style="font-weight:800; color:#0369a1; padding:0 10px;">🧭 خطوات ومراحل وحدة الرفع المسجلة (${nonBasicTabs.length})</legend>
+            <div style="display:flex; flex-direction:column; gap:12px; width:100%;">
+                ${nonBasicTabs.map(t => `
+                    <div style="border:1px solid ${t.border}; background:${t.bg}; border-radius:10px; padding:10px 12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                            <strong style="color:${t.accent}; font-size:0.92rem;">${t.icon} ${smJourneyEscape(t.title)}</strong>
+                            <span style="background:#ffffff; color:${t.accent}; border:1px solid ${t.border}; padding:2px 9px; border-radius:999px; font-size:0.76rem; font-weight:800;">${smJourneyEscape(t.badgeText)}</span>
+                        </div>
+                        ${t.html}
+                    </div>
+                `).join('')}
+            </div>
+        `;
+        const actionsBar = form.querySelector('.form-actions');
+        if (actionsBar && actionsBar.parentElement === form) {
+            form.insertBefore(fs, actionsBar);
+        } else {
+            form.appendChild(fs);
+        }
+    }
+
+    const openSentMeterJourneyModal = (meterId: number, sectionId?: SentMeterPageId) => {
+        if (!hasButtonPermission('sm_view_meter_journey_btn')) {
+            showToast('ليس لديك صلاحية عرض بيانات العداد وخطوات التنفيذ.', 'error');
+            return;
+        }
+        const meter = (state.meters || []).find(m => Number(m.id) === Number(meterId));
+        if (!meter || !matchesMeterScope(meter)) {
+            showToast('العداد غير موجود أو خارج نطاق مجالسِك القروية.', 'error');
+            return;
+        }
+
+        document.getElementById('sent-meter-journey-modal')?.remove();
+        const cfg = sectionId ? SENT_METERS_PAGE_CONFIG[sectionId] : undefined;
+        const model = buildMeterLiftingStepsModel(meter, sectionId);
+        const canPrintCard = hasButtonPermission('sm_view_print_card_btn');
+
+        const modal = document.createElement('div');
+        modal.id = 'sent-meter-journey-modal';
+        modal.className = 'jc-modern-overlay';
+
+        const tabs = model.visibleTabs;
+        let activeTabId = tabs.length > 1 ? 'all' : (tabs[0]?.id || 'none');
+
+        const renderBodyForTab = (tabId: string) => {
+            if (!model.hasAnyStepPermission) {
+                return `<div style="padding:26px 18px; text-align:center; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; color:#991b1b; font-weight:700;">
+                    🔒 لا توجد خطوات أو أنشطة مصرح لك بعرضها حالياً. يرجى مراجعة مدير النظام لمنحك صلاحيات الأنشطة المطلوبة من شاشة الصلاحيات.
+                </div>`;
+            }
+            if (tabs.length === 0) {
+                return `<div style="padding:24px 16px; text-align:center; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; color:#475569; font-weight:700;">
+                    ℹ️ لا توجد بيانات مسجلة ضمن الخطوات المصرح لك بعرضها على هذا العداد حتى الآن.
+                </div>`;
+            }
+            if (tabId === 'all') {
+                return `<div style="display:flex; flex-direction:column; gap:12px;">
+                    ${tabs.map(t => `
+                        <div style="border:1px solid ${t.border}; background:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 2px 6px rgba(15,23,42,0.04);">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:9px 14px; background:${t.bg}; border-bottom:1px solid ${t.border};">
+                                <span style="font-weight:800; color:${t.accent}; font-size:0.92rem;">${t.icon} ${smJourneyEscape(t.title)}</span>
+                                <span style="background:#ffffff; color:${t.accent}; border:1px solid ${t.border}; padding:2px 10px; border-radius:999px; font-size:0.76rem; font-weight:800;">${smJourneyEscape(t.badgeText)}</span>
+                            </div>
+                            <div style="padding:12px;">${t.html}</div>
+                        </div>
+                    `).join('')}
+                </div>`;
+            }
+            const found = tabs.find(t => t.id === tabId) || tabs[0];
+            return `
+                <div style="border:1px solid ${found.border}; background:#ffffff; border-radius:12px; overflow:hidden;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 14px; background:${found.bg}; border-bottom:1px solid ${found.border};">
+                        <span style="font-weight:800; color:${found.accent}; font-size:0.95rem;">${found.icon} ${smJourneyEscape(found.title)}</span>
+                        <span style="background:#ffffff; color:${found.accent}; border:1px solid ${found.border}; padding:2px 10px; border-radius:999px; font-size:0.78rem; font-weight:800;">${smJourneyEscape(found.badgeText)}</span>
+                    </div>
+                    <div style="padding:13px;">${found.html}</div>
+                </div>
+            `;
+        };
+
+        const renderModalContent = () => {
+            const tabButtonsHtml = tabs.length > 0
+                ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; padding:8px; background:#f1f5f9; border-radius:12px; border:1px solid #e2e8f0;">
+                    ${tabs.length > 1 ? `<button type="button" class="sm-journey-tab-btn" data-tab="all" style="padding:6px 12px; border-radius:9px; border:1px solid ${activeTabId === 'all' ? '#0284c7' : '#cbd5e1'}; background:${activeTabId === 'all' ? '#0284c7' : '#ffffff'}; color:${activeTabId === 'all' ? '#ffffff' : '#334155'}; font-weight:800; font-size:0.8rem; cursor:pointer;">📋 جميع الخطوات المصرح بها (${tabs.length})</button>` : ''}
+                    ${tabs.map(t => {
+                        const isAct = activeTabId === t.id;
+                        return `<button type="button" class="sm-journey-tab-btn" data-tab="${t.id}" style="padding:6px 11px; border-radius:9px; border:1px solid ${isAct ? t.accent : '#cbd5e1'}; background:${isAct ? t.accent : '#ffffff'}; color:${isAct ? '#ffffff' : '#334155'}; font-weight:700; font-size:0.8rem; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                            <span>${t.icon}</span>
+                            <span>${smJourneyEscape(t.shortTitle)}</span>
+                        </button>`;
+                    }).join('')}
+                </div>`
+                : '';
+
+            modal.innerHTML = `
+                <div class="jc-modern-dialog" style="max-width:920px; width:96%; max-height:90vh; display:flex; flex-direction:column;">
+                    <div class="jc-modern-header" style="background:linear-gradient(135deg, #0369a1, #1e40af); flex-shrink:0;">
+                        <div class="jc-modern-title">
+                            <span class="jc-modern-title-icon">🧭</span>
+                            <div>
+                                <h3>ملف العداد وخطوات التنفيذ الديناميكية</h3>
+                                <p>${smJourneyEscape(cfg?.title || 'وحدة الرفع')} • ${smJourneyEscape(meter.subscriberName || 'مشترك')} (${smJourneyEscape(meter.meterChassisNumber || meter.subscriptionCode || '')})</p>
+                            </div>
+                        </div>
+                        <button type="button" class="jc-modern-close" id="sm-journey-close-x" title="إغلاق">×</button>
+                    </div>
+                    <div class="jc-modern-body" style="overflow-y:auto; padding:14px 16px;">
+                        <div class="jc-modern-summary" style="margin-bottom:12px;">
+                            <span class="jc-modern-pill">👤 <b>المشترك:</b> ${smJourneyEscape(meter.subscriberName || 'غير مسجل')}</span>
+                            <span class="jc-modern-pill">📟 <b>الشاسية:</b> ${smJourneyEscape(meter.meterChassisNumber || '—')}</span>
+                            <span class="jc-modern-pill">🏘️ <b>المجلس:</b> ${smJourneyEscape(model.councilName)}</span>
+                            <span class="jc-modern-pill">📍 <b>المرحلة الحالية:</b> ${smJourneyEscape(model.currentStageLabel)}</span>
+                        </div>
+                        ${tabButtonsHtml}
+                        <div id="sm-journey-tab-body">${renderBodyForTab(activeTabId)}</div>
+                    </div>
+                    <div class="jc-modern-actions" style="justify-content:space-between; flex-shrink:0;">
+                        <div>
+                            ${canPrintCard && tabs.length > 0 ? `<button type="button" id="sm-journey-print-btn" class="jc-modern-btn" style="background:#0f766e; color:#ffffff; border:none;">🖨️ طباعة بطاقة الخطوات المصرح بها</button>` : ''}
+                        </div>
+                        <button type="button" id="sm-journey-close-btn" class="jc-modern-btn jc-modern-btn-cancel">إغلاق</button>
+                    </div>
+                </div>
+            `;
+
+            modal.querySelector('#sm-journey-close-x')?.addEventListener('click', closeModal);
+            modal.querySelector('#sm-journey-close-btn')?.addEventListener('click', closeModal);
+            modal.querySelectorAll<HTMLButtonElement>('.sm-journey-tab-btn').forEach(tb => {
+                tb.addEventListener('click', () => {
+                    activeTabId = tb.getAttribute('data-tab') || 'all';
+                    renderModalContent();
+                });
+            });
+            modal.querySelector('#sm-journey-print-btn')?.addEventListener('click', () => {
+                const w = window.open('', '_blank', 'width=950,height=720');
+                if (!w) { showToast('يرجى السماح بالنوافذ المنبثقة لطباعة البطاقة.', 'warning'); return; }
+                const allHtml = tabs.map(t => `
+                    <div style="border:1px solid ${t.border}; border-radius:10px; margin-bottom:12px; page-break-inside:avoid;">
+                        <div style="background:${t.bg}; padding:8px 12px; font-weight:800; color:${t.accent}; border-bottom:1px solid ${t.border};">${t.icon} ${smJourneyEscape(t.title)} — (${smJourneyEscape(t.badgeText)})</div>
+                        <div style="padding:10px;">${t.html}</div>
+                    </div>
+                `).join('');
+                w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>بطاقة خطوات العداد</title>
+                    <style>body{font-family:'Cairo','Segoe UI',Tahoma,sans-serif; margin:16px; color:#0f172a;} .hdr{border-bottom:2px solid #0369a1; padding-bottom:8px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;} @media print{body{margin:8px;}}</style>
+                </head><body>
+                    <div class="hdr">
+                        <div><h2 style="margin:0; font-size:15pt;">بطاقة بيانات وخطوات العداد — وحدة الرفع</h2><div style="font-size:10pt; color:#475569;">المشترك: ${smJourneyEscape(meter.subscriberName || '')} | الشاسية: ${smJourneyEscape(meter.meterChassisNumber || '')} | المجلس: ${smJourneyEscape(model.councilName)}</div></div>
+                        <div style="font-size:9pt; color:#475569;">تاريخ الطباعة: ${new Date().toLocaleDateString('ar-EG')}</div>
+                    </div>
+                    ${allHtml}
+                </body></html>`);
+                w.document.close();
+                setTimeout(() => { w.focus(); w.print(); w.close(); }, 250);
+            });
+        };
+
+        const onEsc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') closeModal(); };
+        const closeModal = () => { document.removeEventListener('keydown', onEsc); modal.remove(); };
+        document.addEventListener('keydown', onEsc);
+        modal.addEventListener('click', (ev) => { if (ev.target === modal) closeModal(); });
+
+        renderModalContent();
+        document.body.appendChild(modal);
+    };
+
     const renderSentMetersPage = (sectionId: SentMeterPageId) => {
         const cfg = SENT_METERS_PAGE_CONFIG[sectionId];
         const container = document.getElementById(`sent-meters-workspace-${sectionId}`);
@@ -60437,6 +61079,7 @@ const openDebtPayoffModal = (debtId: string) => {
                                                         ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#fffbeb; color:#b45309; border:1px solid #fcd34d; font-size:0.78rem; font-weight:700;">⏳ بانتظار تأكيد الاستلام</span>`
                                                         : `<span style="display:inline-block; padding:3px 9px; border-radius:999px; background:#f8fafc; color:#64748b; border:1px solid #cbd5e1; font-size:0.78rem;">جاهز للإرسال</span>`)))));
                                 const canCancelRow = canCancel && (!m.sentBackToCouncil || isManagerUser);
+                                const canViewJourney = hasButtonPermission('sm_view_meter_journey_btn');
                                 const canViewRow = hasButtonPermission('view_button');
                                 const rowHasAnyMenuAction = (!m.receivedByMetersAdmin && canConfirm)
                                     || (isReplacementMode && m.receivedByMetersAdmin && canManageReplacementCondition)
@@ -60446,6 +61089,7 @@ const openDebtPayoffModal = (debtId: string) => {
                                     || (!isEndedMode && !isReplacementMode && m.receivedByMetersAdmin && !m.sentBackToCouncil && canProcessReturn)
                                     || (!isEndedMode && !isReplacementMode && m.sentBackToCouncil && !m.receivedBackByCouncil && canCouncilConfirmReturn)
                                     || canCancelRow
+                                    || canViewJourney
                                     || canViewRow;
                                 const smMenuTriggerStyle = (!m.receivedByMetersAdmin && canConfirm)
                                     ? 'background:#fffbeb; color:#92400e; border:1px solid #f59e0b; padding:5px 10px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.78rem; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(245,158,11,0.16); white-space:nowrap;'
@@ -60591,6 +61235,7 @@ const openDebtPayoffModal = (debtId: string) => {
                 const condVal = String(m.replacementMeterCondition || '').trim();
                 const canShowReinitBtn = isReplacementMode && !!m.receivedByMetersAdmin && isPrepaidMeterType(m.meterType) && condVal === 'سليم' && !m.meterReinitialized;
                 const canCancelRow = canCancel && (!m.sentBackToCouncil || isManagerUser);
+                const canViewJourney = hasButtonPermission('sm_view_meter_journey_btn');
                 const canViewRow = hasButtonPermission('view_button');
 
                 const escapeMenuText = (v: any) => String(v || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
@@ -60636,6 +61281,11 @@ const openDebtPayoffModal = (debtId: string) => {
                     hasAction = true;
                     itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="council-confirm" style="color:#6d28d9;">${iconBadge('#f5f3ff', '#7c3aed', '🏁')}<span>تأكيد استلام المجلس</span></button>`);
                 }
+                if (canViewJourney) {
+                    if (hasAction) itemsHtml.push(`<div style="height:1px; background:rgba(148,163,184,0.22); margin:3px 4px;"></div>`);
+                    hasAction = true;
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="view-journey" style="color:#0369a1;">${iconBadge('#e0f2fe', '#0284c7', '🧭')}<span>عرض بيانات العداد وخطوات الحالة</span></button>`);
+                }
                 if (canViewRow) {
                     if (hasAction) itemsHtml.push(`<div style="height:1px; background:rgba(148,163,184,0.22); margin:3px 4px;"></div>`);
                     itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="view" style="color:#1e293b;">${iconBadge('#f1f5f9', '#334155', '👁️')}<span>عرض تفاصيل المشترك والعداد</span></button>`);
@@ -60667,6 +61317,7 @@ const openDebtPayoffModal = (debtId: string) => {
                         else if (act === 'repaired-return') openMetersAdminProcessAndReturnModal([meterId], 'repaired_return', refreshThisPage);
                         else if (act === 'replaced-return') openMetersAdminProcessAndReturnModal([meterId], 'replaced_return', refreshThisPage);
                         else if (act === 'council-confirm') openCouncilConfirmReturnModal([meterId], refreshThisPage);
+                        else if (act === 'view-journey') openSentMeterJourneyModal(meterId, sectionId);
                         else if (act === 'view') openSubscriberDetailsPage(meterId, 'view');
                         else if (act === 'cancel') openSentMetersActionModal('cancel', [meterId], refreshThisPage);
                     });
