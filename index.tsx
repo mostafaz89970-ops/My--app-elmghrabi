@@ -2128,7 +2128,13 @@ let state = {
 
 applyRolePolicyDefaultsToSettings(state.settings, { enforceRestrictedEditDelete: true, enforceSplitChargeInit: true });
 
-
+const IMMUTABLE_PERMISSION_DEFAULTS = JSON.parse(JSON.stringify({
+    roles: state.settings.roles,
+    permissions: state.settings.permissions,
+    dashboardPermissions: state.settings.dashboardPermissions,
+    buttonPermissions: state.settings.buttonPermissions,
+    reportPermissions: state.settings.reportPermissions
+}));
 
 type State = typeof state;
 
@@ -4884,7 +4890,7 @@ function ensureDefaultPermissions(settings: any) {
 
     if (!settings || typeof settings !== 'object') return;
 
-    const def = state.settings;
+    const def = IMMUTABLE_PERMISSION_DEFAULTS;
 
     if (!settings.permissions) settings.permissions = {};
 
@@ -8296,7 +8302,7 @@ const applyServerAppOverridesToLocalUser = (userObj: any, srvEntry: any): boolea
     if (userObj.appOverridesSyncedAt === ov.updatedAt) return false;
     const srvTs = ov.clientUpdatedAt ? Number(ov.clientUpdatedAt) : Date.parse(String(ov.updatedAt));
     const localTs = Number(userObj.appOverridesLocalUpdatedAt || 0);
-    if (localTs > 0 && Number.isFinite(srvTs) && srvTs < localTs - 2000 && !ov.resetToMeedcoDefaults) {
+    if (localTs > 0 && (!Number.isFinite(srvTs) || srvTs <= localTs) && !ov.resetToMeedcoDefaults) {
         return false;
     }
 
@@ -88733,9 +88739,15 @@ const initMobileAdaptation = () => {
 
         private lastRemoteAuthMetaTimestamp: number = 0;
 
+        private lastLocalAuthSaveTimestamp: number = 0;
+
         private lastRemoteAuthMetaSignature: string = '';
 
         private lastPushedAuthMetaSig: string = '';
+
+        private queuedAuthMeta: { authMeta: any; author: string; timestamp: number } | null = null;
+
+        private queuedRemoteState: { remoteState: any; author: string; timestamp?: number } | null = null;
 
         private pushTimer: any = null;
 
@@ -89026,6 +89038,45 @@ const initMobileAdaptation = () => {
 
 
 
+        private getCurrentUserEffectiveUiSignature(): string {
+            try {
+                const liu: any = typeof loggedInUser !== 'undefined' ? loggedInUser : null;
+                if (!liu) {
+                    return `loggedOut:${Boolean(state.settings?.maintenanceMode)}`;
+                }
+                const roles = typeof getUserRoles === 'function' ? getUserRoles(liu) : [liu.role || 'user'];
+                const s: any = state.settings || {};
+                const roleSnapshots: Record<string, any> = {};
+                roles.forEach((r: string) => {
+                    roleSnapshots[r] = {
+                        p: s.permissions?.[r] || null,
+                        d: s.dashboardPermissions?.[r] || null,
+                        b: s.buttonPermissions?.[r] || null,
+                        rp: s.reportPermissions?.[r] || null
+                    };
+                });
+                return JSON.stringify({
+                    id: liu.username || liu.id || liu.fullName,
+                    roles,
+                    isSuspended: Boolean(liu.isSuspended),
+                    p: liu.permissions || [],
+                    dp: liu.deniedPermissions || [],
+                    d: liu.dashboardPermissions || [],
+                    dd: liu.deniedDashboardPermissions || [],
+                    b: liu.buttonPermissions || [],
+                    db: liu.deniedButtonPermissions || [],
+                    rp: liu.reportPermissions || [],
+                    drp: liu.deniedReportPermissions || [],
+                    ac: liu.allowedCouncils || [],
+                    maint: Boolean(s.maintenanceMode),
+                    roleDefs: s.roles || [],
+                    roleSnapshots
+                });
+            } catch (_) {
+                return String(Date.now());
+            }
+        }
+
         /**
 
          * دفع الحالة والتسجيلات الجديدة فوراً لكافة الأجهزة والسحابة
@@ -89049,8 +89100,11 @@ const initMobileAdaptation = () => {
             const author = (typeof loggedInUser !== 'undefined' && loggedInUser) ? loggedInUser.fullName : 'المستخدم';
 
             const timestamp = Date.now();
+            const isAdminActor = typeof loggedInUser !== 'undefined' && loggedInUser && typeof isSystemAdmin === 'function' && isSystemAdmin(loggedInUser);
+            const isFirstSeedPush = !this.lastRemoteAuthMetaTimestamp && !this.lastRemoteLatestSignature && (!state.users || state.users.length <= 1);
+            const canPublishAuthMeta = Boolean(isAdminActor || isFirstSeedPush || (window as any).__allowAuthMetaPush === true);
 
-            // 1. استخراج حزمة الصلاحيات والأدوار الخفيفة وبثها لحظياً (0ms) عبر القناتين المحلية والسحابية
+            // 1. استخراج حزمة الصلاحيات والأدوار وبثها حصراً من الأدمن (أو التأسيس الأول) لمنع أي متصفح غير محدث من مسح صلاحيات الأدمن
             const authMetaPayloadData = {
                 roles: state.settings?.roles || [],
                 permissions: state.settings?.permissions || {},
@@ -89066,8 +89120,11 @@ const initMobileAdaptation = () => {
                 try { return JSON.stringify(authMetaPayloadData); } catch { return String(timestamp); }
             })();
             const authChanged = authMetaSig !== this.lastPushedAuthMetaSig;
-            if (authChanged) {
+            if (authChanged && canPublishAuthMeta) {
                 this.lastPushedAuthMetaSig = authMetaSig;
+                this.lastLocalAuthSaveTimestamp = Math.max(this.lastLocalAuthSaveTimestamp, timestamp);
+                if (state.settings) (state.settings as any)._authUpdatedAt = this.lastLocalAuthSaveTimestamp;
+                if (newState?.settings) newState.settings._authUpdatedAt = this.lastLocalAuthSaveTimestamp;
                 const cleanAuthMeta = JSON.parse(authMetaSig);
                 if (this.localChannel) {
                     try {
@@ -89091,6 +89148,8 @@ const initMobileAdaptation = () => {
                 } else {
                     this.pendingAuthMetaPayload = firebaseAuthPayload;
                 }
+            } else if (!canPublishAuthMeta && newState?.settings && (state.settings as any)?._authUpdatedAt) {
+                newState.settings._authUpdatedAt = (state.settings as any)._authUpdatedAt;
             }
 
             // 2. بث فوري مباشر لجميع التبويبات المفتوحة محلياً (0 مللي ثانية)
@@ -89240,8 +89299,13 @@ const initMobileAdaptation = () => {
         public async applyRemoteState(remoteState: any, author: string, remoteTimestamp?: number) {
 
             if (!remoteState) return;
+            if (this.isApplyingRemoteState) {
+                this.queuedRemoteState = { remoteState, author, timestamp: remoteTimestamp };
+                return;
+            }
 
             this.isApplyingRemoteState = true;
+            const prevUiSig = this.getCurrentUserEffectiveUiSignature();
 
 
 
@@ -89326,14 +89390,29 @@ const initMobileAdaptation = () => {
 
 
 
-                // 4. تحديث المستخدمين والصلاحيات مع الحفاظ على المستخدمين المحليين النشطين في هذا المتصفح
+                // 4. تحديث المستخدمين والصلاحيات مع حماية النسخة الأحدث من authMeta ومنع أي لقطة قديمة من إخفاء البطاقات أو الأقسام
+                const remoteAuthTs = Number(remoteState.settings?._authUpdatedAt || 0);
+                const currentAuthTs = Math.max(
+                    Number((state.settings as any)?._authUpdatedAt || 0),
+                    this.lastRemoteAuthMetaTimestamp,
+                    this.lastLocalAuthSaveTimestamp
+                );
+                const remoteAuthIsStale = currentAuthTs > 0 && (
+                    (remoteAuthTs > 0 && remoteAuthTs < currentAuthTs) ||
+                    (!remoteAuthTs && this.lastRemoteAuthMetaTimestamp > 0 && (!remoteTimestamp || remoteTimestamp < this.lastRemoteAuthMetaTimestamp))
+                );
 
-                if (Array.isArray(remoteState.users) && remoteState.users.length > 0) {
+                if (!remoteAuthIsStale && Array.isArray(remoteState.users) && remoteState.users.length > 0) {
 
                     const remoteFiltered = remoteState.users.filter((u: any) => !state._deletedIds.users.includes(u.username));
                     const mergedByUser = new Map<string, any>();
+                    const syncStamp = Math.max(remoteAuthTs || 0, Number(remoteTimestamp || 0), Date.now());
                     remoteFiltered.forEach((u: any) => {
-                        if (u?.username) mergedByUser.set(String(u.username), u);
+                        if (u?.username) {
+                            const cloned = JSON.parse(JSON.stringify(u));
+                            cloned.appOverridesLocalUpdatedAt = Math.max(Number(cloned.appOverridesLocalUpdatedAt || 0), syncStamp);
+                            mergedByUser.set(String(cloned.username), cloned);
+                        }
                     });
                     (state.users || []).forEach((localU: any) => {
                         if (!localU?.username || state._deletedIds.users.includes(localU.username)) return;
@@ -89361,20 +89440,41 @@ const initMobileAdaptation = () => {
 
                     const prevMaintMode = state.settings?.maintenanceMode;
                     const prevMaintMsg = state.settings?.maintenanceMessage;
-                    const prevPermDict = state.settings;
+                    const prevAuthSettings = {
+                        roles: Array.isArray(state.settings?.roles) ? JSON.parse(JSON.stringify(state.settings.roles)) : [],
+                        permissions: JSON.parse(JSON.stringify(state.settings?.permissions || {})),
+                        dashboardPermissions: JSON.parse(JSON.stringify(state.settings?.dashboardPermissions || {})),
+                        buttonPermissions: JSON.parse(JSON.stringify(state.settings?.buttonPermissions || {})),
+                        reportPermissions: JSON.parse(JSON.stringify(state.settings?.reportPermissions || {})),
+                        _authUpdatedAt: Number((state.settings as any)?._authUpdatedAt || currentAuthTs || 0)
+                    };
                     state.settings = mergeWithDefaults(remoteState.settings, state.settings);
 
-                    // فرض الأدوار ومصفوفات الصلاحيات القادمة من المسؤول كما هي بدقة دون بقايا محلية قديمة
-                    if (Array.isArray(remoteState.settings.roles)) {
-                        state.settings.roles = JSON.parse(JSON.stringify(remoteState.settings.roles));
-                    }
-                    (['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'] as const).forEach(cat => {
-                        if (remoteState.settings[cat] && typeof remoteState.settings[cat] === 'object') {
-                            state.settings[cat] = JSON.parse(JSON.stringify(remoteState.settings[cat]));
-                        } else if (!state.settings[cat]) {
-                            state.settings[cat] = (prevPermDict as any)?.[cat] || {};
+                    if (remoteAuthIsStale) {
+                        state.settings.roles = prevAuthSettings.roles;
+                        state.settings.permissions = prevAuthSettings.permissions;
+                        state.settings.dashboardPermissions = prevAuthSettings.dashboardPermissions;
+                        state.settings.buttonPermissions = prevAuthSettings.buttonPermissions;
+                        state.settings.reportPermissions = prevAuthSettings.reportPermissions;
+                        if (prevAuthSettings._authUpdatedAt > 0) {
+                            (state.settings as any)._authUpdatedAt = prevAuthSettings._authUpdatedAt;
                         }
-                    });
+                    } else {
+                        // فرض الأدوار ومصفوفات الصلاحيات القادمة من المسؤول كما هي بدقة دون بقايا محلية قديمة
+                        if (Array.isArray(remoteState.settings.roles)) {
+                            state.settings.roles = JSON.parse(JSON.stringify(remoteState.settings.roles));
+                        }
+                        (['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'] as const).forEach(cat => {
+                            if (remoteState.settings[cat] && typeof remoteState.settings[cat] === 'object') {
+                                (state.settings as any)[cat] = JSON.parse(JSON.stringify(remoteState.settings[cat]));
+                            } else if (!(state.settings as any)[cat]) {
+                                (state.settings as any)[cat] = (prevAuthSettings as any)?.[cat] || {};
+                            }
+                        });
+                        if (remoteAuthTs > 0 || remoteTimestamp) {
+                            (state.settings as any)._authUpdatedAt = Math.max(currentAuthTs, remoteAuthTs || Number(remoteTimestamp || 0));
+                        }
+                    }
 
                     ensureDefaultPermissions(state.settings);
 
@@ -89447,8 +89547,10 @@ const initMobileAdaptation = () => {
                     !loggedInUser &&
                     welcomeScreen?.classList.contains('active');
 
-                // 7. إنعاش الواجهة والصلاحيات
-                if (!isLoggedOutScreenVisible) {
+                // 7. إنعاش الواجهة والصلاحيات فقط إذا تغيرت الصلاحيات/الأدوار الفعلية لمنع اختفاء أو وميض البطاقات والأقسام
+                const nextUiSig = this.getCurrentUserEffectiveUiSignature();
+                const uiPermsChanged = prevUiSig !== nextUiSig;
+                if (!isLoggedOutScreenVisible && uiPermsChanged) {
                     updateUI();
                 }
 
@@ -89465,13 +89567,15 @@ const initMobileAdaptation = () => {
 
 
 
-                // 8. إعادة رسم وتحديث الصفحة المفتوحة حالياً تلقائياً
+                // 8. إعادة رسم وتحديث الصفحة المفتوحة حالياً تلقائياً دون تشتيت النماذج أو وميض القائمة
 
                 this.refreshCurrentActiveView();
 
                 await persistPromise;
 
-                showToast(`⚡ تم استلام ومزامنة التحديثات تلقائياً من (${author})`, 'info');
+                if (uiPermsChanged || author !== 'المسؤول') {
+                    showToast(`⚡ تم استلام ومزامنة التحديثات تلقائياً من (${author})`, 'info');
+                }
 
 
 
@@ -89482,6 +89586,15 @@ const initMobileAdaptation = () => {
             } finally {
 
                 this.isApplyingRemoteState = false;
+                if (this.queuedAuthMeta) {
+                    const q = this.queuedAuthMeta;
+                    this.queuedAuthMeta = null;
+                    void this.applyRemoteAuthMeta(q.authMeta, q.author, q.timestamp);
+                } else if (this.queuedRemoteState) {
+                    const qr = this.queuedRemoteState;
+                    this.queuedRemoteState = null;
+                    void this.applyRemoteState(qr.remoteState, qr.author, qr.timestamp);
+                }
 
             }
 
@@ -89597,15 +89710,24 @@ const initMobileAdaptation = () => {
                     return;
                 }
 
-                const targetLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${targetId}"]`) as HTMLElement | null;
+                if (targetId === 'dashboard') {
 
-                if (targetLink && targetId !== 'meter-registration' && !targetId.startsWith('accounting-')) {
+                    renderDashboard();
+                    return;
+
+                }
+
+                const targetLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${targetId}"]`) as HTMLElement | null;
+                const activeEl = document.activeElement as HTMLElement | null;
+                const isUserEditingActiveForm = Boolean(activeEl && activeEl.closest(`#${targetId}`) && /^(INPUT|SELECT|TEXTAREA)$/.test(activeEl.tagName));
+
+                if (targetLink && !isUserEditingActiveForm && targetId !== 'meter-registration' && !targetId.startsWith('accounting-') && targetId !== 'user-management') {
 
                     targetLink.click();
 
-                } else if (targetId === 'dashboard') {
+                } else if (targetId === 'user-management') {
 
-                    renderDashboard();
+                    renderUserManagementSection();
 
                 }
 
@@ -90014,8 +90136,17 @@ const initMobileAdaptation = () => {
 
 
         public async applyRemoteAuthMeta(authMeta: any, author: string, remoteTimestamp?: number) {
-            if (!authMeta || this.isApplyingRemoteState) return;
+            if (!authMeta) return;
+            if (this.isApplyingRemoteState) {
+                this.queuedAuthMeta = { authMeta, author, timestamp: Number(remoteTimestamp || Date.now()) };
+                return;
+            }
+            const incomingTs = Number(remoteTimestamp || 0);
+            if (this.lastLocalAuthSaveTimestamp > 0 && incomingTs > 0 && incomingTs < this.lastLocalAuthSaveTimestamp) {
+                return;
+            }
             this.isApplyingRemoteState = true;
+            const prevUiSig = this.getCurrentUserEffectiveUiSignature();
             try {
                 if (!state._deletedIds) state._deletedIds = { meters: [], debts: [], users: [], transformers: [] };
                 if (authMeta._deletedIds) {
@@ -90029,13 +90160,19 @@ const initMobileAdaptation = () => {
                         (state.settings as any)[cat] = JSON.parse(JSON.stringify(authMeta[cat]));
                     }
                 });
+                const authStamp = Math.max(incomingTs || 0, Number((state.settings as any)?._authUpdatedAt || 0), Date.now());
+                (state.settings as any)._authUpdatedAt = authStamp;
                 ensureDefaultPermissions(state.settings);
 
                 if (Array.isArray(authMeta.users) && authMeta.users.length > 0) {
                     const deletedSet = new Set(state._deletedIds?.users || []);
                     const remoteFiltered = authMeta.users.filter((u: any) => u?.username && !deletedSet.has(u.username));
                     const mergedByUser = new Map<string, any>();
-                    remoteFiltered.forEach((u: any) => mergedByUser.set(String(u.username), u));
+                    remoteFiltered.forEach((u: any) => {
+                        const cloned = JSON.parse(JSON.stringify(u));
+                        cloned.appOverridesLocalUpdatedAt = Math.max(Number(cloned.appOverridesLocalUpdatedAt || 0), authStamp);
+                        mergedByUser.set(String(cloned.username), cloned);
+                    });
                     (state.users || []).forEach((localU: any) => {
                         if (!localU?.username || deletedSet.has(localU.username)) return;
                         const uKey = String(localU.username);
@@ -90069,12 +90206,16 @@ const initMobileAdaptation = () => {
                     meters: Array.isArray(state.meters) ? state.meters.filter((m: any) => !(m as any)._isMaasaraLiveSync) : []
                 }).catch(() => {});
 
+                const nextUiSig = this.getCurrentUserEffectiveUiSignature();
+                const uiPermsChanged = prevUiSig !== nextUiSig;
                 if (loggedInUser) {
-                    updateUI();
+                    if (uiPermsChanged) {
+                        updateUI();
+                    }
                     if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
                     else if (document.getElementById('permissions')?.classList.contains('active')) (window as any).__renderPermissionsSectionSafe?.();
                     else if (document.getElementById('user-management')?.classList.contains('active')) renderUserManagementSection();
-                    else this.refreshCurrentActiveView();
+                    else if (uiPermsChanged) this.refreshCurrentActiveView();
                 } else {
                     populateUserDropdown();
                 }
@@ -90085,6 +90226,15 @@ const initMobileAdaptation = () => {
                 console.warn('applyRemoteAuthMeta notice:', err);
             } finally {
                 this.isApplyingRemoteState = false;
+                if (this.queuedRemoteState) {
+                    const qr = this.queuedRemoteState;
+                    this.queuedRemoteState = null;
+                    void this.applyRemoteState(qr.remoteState, qr.author, qr.timestamp);
+                } else if (this.queuedAuthMeta) {
+                    const q = this.queuedAuthMeta;
+                    this.queuedAuthMeta = null;
+                    void this.applyRemoteAuthMeta(q.authMeta, q.author, q.timestamp);
+                }
             }
         }
 
