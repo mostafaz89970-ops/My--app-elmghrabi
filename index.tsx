@@ -4944,7 +4944,27 @@ const flushAppStateToIndexedDB = async (persistentState: any): Promise<any> => {
     return _idbAppStateWriteInFlight;
 };
 
+let _deferredAuthPersistTimer: any = null;
+
+const scheduleDeferredFullStatePersist = () => {
+    if (_deferredAuthPersistTimer) clearTimeout(_deferredAuthPersistTimer);
+    _deferredAuthPersistTimer = setTimeout(() => {
+        _deferredAuthPersistTimer = null;
+        void saveState();
+    }, 650);
+};
+
+const saveAuthStateFast = () => {
+    try { (cloudSyncManager as any)?.pushAuthMetaOnlyFast?.(); } catch (_) {}
+    scheduleDeferredFullStatePersist();
+};
+
 const saveState = async (): Promise<boolean> => {
+
+    if (_deferredAuthPersistTimer) {
+        clearTimeout(_deferredAuthPersistTimer);
+        _deferredAuthPersistTimer = null;
+    }
 
     try {
 
@@ -37409,8 +37429,7 @@ const handlePrintJudicialControlDetails = () => {
                 }
             });
 
-            saveState();
-            try { cloudSyncManager?.flushPendingPushNow?.(); } catch (_) {}
+            saveAuthStateFast();
             if (permTargetMode === 'all_users' || permTargetMode === 'role') {
                 void pushMeedcoAppUserOverridesToServer(getMeedcoLoggedInAppUsers());
             } else if ((permTargetMode === 'user' || permTargetMode === 'meedco_users') && activeUser?.isMeedcoSynced) {
@@ -38014,8 +38033,7 @@ const handlePrintJudicialControlDetails = () => {
             state.settings.roles.push({ key: newKey, name: roleName });
             permSelectedRoleKey = newKey;
             logActivity('إضافة دور وظيفي', `إضافة دور جديد: "${roleName}" (${newKey}).`, '');
-            saveState();
-            try { cloudSyncManager?.flushPendingPushNow?.(); } catch (_) {}
+            saveAuthStateFast();
             renderPermissionsSection();
             try { renderUserManagementSection(); } catch (_) {}
             showToast(`تم إنشاء الدور "${roleName}" بنجاح ويمكنك الآن تحديد صلاحياته أو منحه للمستخدمين.`);
@@ -38052,7 +38070,7 @@ const handlePrintJudicialControlDetails = () => {
             });
             permSelectedRoleKey = 'user';
             logActivity('حذف دور وظيفي', `حذف الدور المخصص "${targetRole.name}".`, '');
-            saveState();
+            saveAuthStateFast();
             void pushMeedcoAppUserOverridesToServer(getMeedcoLoggedInAppUsers());
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
@@ -38098,7 +38116,7 @@ const handlePrintJudicialControlDetails = () => {
                 const selOpt = document.querySelector(`#perm-user-select option[value="${activeUser.id}"]`);
                 if (selOpt) selOpt.textContent = `${activeUser.fullName}${activeUser.isMeedcoSynced ? ' 🌐' : ''} (@${activeUser.username}) — ${getUserRolesDisplay(activeUser)}`;
                 logActivity('تحديث أدوار مستخدم', `تحديث أدوار "${activeUser.fullName}" إلى (${getUserRolesDisplay(activeUser)}).`, '');
-                saveState();
+                saveAuthStateFast();
                 if (activeUser.isMeedcoSynced) {
                     void pushMeedcoAppUserOverridesToServer(activeUser);
                 }
@@ -38147,7 +38165,7 @@ const handlePrintJudicialControlDetails = () => {
             }
             const desc = isAllAssigned ? 'جميع المجالس القروية' : (nextCouncils.length > 0 ? nextCouncils.join('، ') : 'بدون مجالس (محظور إلا بصلاحية)');
             logActivity('تحديث مجالس مستخدم', `تعيين المجالس القروية للمستخدم "${activeUser.fullName}": ${desc}`, '');
-            saveState();
+            saveAuthStateFast();
             if (activeUser.isMeedcoSynced) {
                 void pushMeedcoAppUserOverridesToServer(activeUser);
             }
@@ -38364,7 +38382,7 @@ const handlePrintJudicialControlDetails = () => {
             activeUser.customPermissionsLocked = Boolean(activeUser.isMeedcoSynced);
             activeUser.appOverridesLocalUpdatedAt = Date.now();
             syncLoggedInMirror(activeUser);
-            saveState();
+            saveAuthStateFast();
             if (activeUser.isMeedcoSynced) {
                 void pushMeedcoAppUserOverridesToServer(activeUser, false);
             }
@@ -38394,7 +38412,7 @@ const handlePrintJudicialControlDetails = () => {
                 }, { forceApply: true });
             }
             syncLoggedInMirror(activeUser);
-            saveState();
+            saveAuthStateFast();
             void pushMeedcoAppUserOverridesToServer(activeUser, true);
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
@@ -38416,7 +38434,7 @@ const handlePrintJudicialControlDetails = () => {
                 u.appOverridesLocalUpdatedAt = Date.now();
                 syncLoggedInMirror(u);
             });
-            saveState();
+            saveAuthStateFast();
             void pushMeedcoAppUserOverridesToServer(getMeedcoLoggedInAppUsers(), false);
             updateUI();
             if (document.getElementById('dashboard')?.classList.contains('active')) renderDashboard();
@@ -77076,8 +77094,7 @@ const setupOrgHierarchyEvents = () => {
 
 
 
-        saveState();
-        try { cloudSyncManager?.flushPendingPushNow?.(); } catch (_) {}
+        saveAuthStateFast();
         if (userIndex > -1 && (state.users[userIndex] as any)?.isMeedcoSynced) {
             void pushMeedcoAppUserOverridesToServer(state.users[userIndex]);
         }
@@ -90406,34 +90423,100 @@ const initMobileAdaptation = () => {
                 }
                 const roles = typeof getUserRoles === 'function' ? getUserRoles(liu) : [liu.role || 'user'];
                 const s: any = state.settings || {};
-                const roleSnapshots: Record<string, any> = {};
-                roles.forEach((r: string) => {
-                    roleSnapshots[r] = {
-                        p: s.permissions?.[r] || null,
-                        d: s.dashboardPermissions?.[r] || null,
-                        b: s.buttonPermissions?.[r] || null,
-                        rp: s.reportPermissions?.[r] || null
-                    };
-                });
+                const extractRoleGrantedKeys = (cat: 'permissions' | 'dashboardPermissions' | 'buttonPermissions' | 'reportPermissions'): string[] => {
+                    const dict: any = s[cat] || {};
+                    const out: string[] = [];
+                    Object.keys(dict).forEach(k => {
+                        const entryRoles = dict[k]?.roles;
+                        if (Array.isArray(entryRoles) && roles.some((r: string) => entryRoles.includes(r))) {
+                            out.push(k);
+                        }
+                    });
+                    out.sort();
+                    return out;
+                };
                 return JSON.stringify({
                     id: liu.username || liu.id || liu.fullName,
-                    roles,
+                    roles: [...roles].sort(),
                     isSuspended: Boolean(liu.isSuspended),
-                    p: liu.permissions || [],
-                    dp: liu.deniedPermissions || [],
-                    d: liu.dashboardPermissions || [],
-                    dd: liu.deniedDashboardPermissions || [],
-                    b: liu.buttonPermissions || [],
-                    db: liu.deniedButtonPermissions || [],
-                    rp: liu.reportPermissions || [],
-                    drp: liu.deniedReportPermissions || [],
-                    ac: liu.allowedCouncils || [],
-                    maint: Boolean(s.maintenanceMode),
-                    roleDefs: s.roles || [],
-                    roleSnapshots
+                    customLocked: Boolean(liu.customPermissionsLocked),
+                    rolePerms: {
+                        p: extractRoleGrantedKeys('permissions'),
+                        d: extractRoleGrantedKeys('dashboardPermissions'),
+                        b: extractRoleGrantedKeys('buttonPermissions'),
+                        rp: extractRoleGrantedKeys('reportPermissions')
+                    },
+                    p: [...(liu.permissions || [])].sort(),
+                    dp: [...(liu.deniedPermissions || [])].sort(),
+                    d: [...(liu.dashboardPermissions || [])].sort(),
+                    dd: [...(liu.deniedDashboardPermissions || [])].sort(),
+                    b: [...(liu.buttonPermissions || [])].sort(),
+                    db: [...(liu.deniedButtonPermissions || [])].sort(),
+                    rp: [...(liu.reportPermissions || [])].sort(),
+                    drp: [...(liu.deniedReportPermissions || [])].sort(),
+                    ac: [...(liu.allowedCouncils || [])].sort(),
+                    maint: Boolean(s.maintenanceMode)
                 });
             } catch (_) {
                 return String(Date.now());
+            }
+        }
+
+        public pushAuthMetaOnlyFast(customUsers?: any[]) {
+            if (this.isApplyingRemoteState) return;
+            if (!state._deletedIds) {
+                state._deletedIds = { meters: [], debts: [], users: [], transformers: [] };
+            }
+            const author = (typeof loggedInUser !== 'undefined' && loggedInUser) ? loggedInUser.fullName : 'المسؤول';
+            const timestamp = Date.now();
+            const isAdminActor = typeof loggedInUser !== 'undefined' && loggedInUser && typeof isSystemAdmin === 'function' && isSystemAdmin(loggedInUser);
+            const isFirstSeedPush = !this.lastRemoteAuthMetaTimestamp && !this.lastRemoteLatestSignature && (!state.users || state.users.length <= 1);
+            const canPublishAuthMeta = Boolean(isAdminActor || isFirstSeedPush || (window as any).__allowAuthMetaPush === true);
+            if (!canPublishAuthMeta) return;
+
+            const authMetaPayloadData = {
+                roles: state.settings?.roles || [],
+                permissions: state.settings?.permissions || {},
+                dashboardPermissions: state.settings?.dashboardPermissions || {},
+                buttonPermissions: state.settings?.buttonPermissions || {},
+                reportPermissions: state.settings?.reportPermissions || {},
+                maintenanceMode: Boolean(state.settings?.maintenanceMode),
+                maintenanceMessage: state.settings?.maintenanceMessage || '',
+                users: Array.isArray(customUsers) ? customUsers : (state.users || []),
+                _deletedIds: state._deletedIds || { meters: [], debts: [], users: [], transformers: [] }
+            };
+            const authMetaSig = (() => {
+                try { return JSON.stringify(authMetaPayloadData); } catch { return String(timestamp); }
+            })();
+            const cleanAuthMeta = JSON.parse(authMetaSig);
+            this.lastPushedAuthMetaSig = authMetaSig;
+            this.lastLocalAuthSaveTimestamp = Math.max(this.lastLocalAuthSaveTimestamp, timestamp);
+            if (state.settings) (state.settings as any)._authUpdatedAt = this.lastLocalAuthSaveTimestamp;
+
+            if (this.localChannel) {
+                try {
+                    this.localChannel.postMessage({
+                        type: 'auth-meta-sync',
+                        senderId: this.sessionId,
+                        timestamp,
+                        author,
+                        authMeta: cleanAuthMeta
+                    });
+                } catch (_) {}
+            }
+            try {
+                localStorage.setItem('__ucs_auth_sync_ping', JSON.stringify({ senderId: this.sessionId, timestamp, author, authMeta: cleanAuthMeta }));
+            } catch (_) {}
+            const firebaseAuthPayload = {
+                senderId: this.sessionId,
+                timestamp,
+                author,
+                authMeta: cleanAuthMeta
+            };
+            if (this.db) {
+                this.db.ref('appSync/authMeta').set(firebaseAuthPayload).catch(() => {});
+            } else {
+                this.pendingAuthMetaPayload = firebaseAuthPayload;
             }
         }
 
@@ -91076,6 +91159,9 @@ const initMobileAdaptation = () => {
                     : '';
                 if (targetId !== 'dashboard' && !isSectionAuthorized(targetId, activeMahMod)) {
                     updateUI();
+                    const dashLink = document.querySelector<HTMLElement>('.sidebar-nav .nav-link[data-target="dashboard"]');
+                    if (dashLink) dashLink.click();
+                    else renderDashboard();
                     return;
                 }
 
@@ -91084,6 +91170,16 @@ const initMobileAdaptation = () => {
                     renderDashboard();
                     return;
 
+                }
+
+                if (targetId === 'reports') {
+                    renderReportsSection();
+                    return;
+                }
+
+                if (targetId === 'repaired-meters') {
+                    renderRepairedMetersSection();
+                    return;
                 }
 
                 const targetLink = document.querySelector(`.sidebar-nav .nav-link[data-target="${targetId}"]`) as HTMLElement | null;
@@ -91585,11 +91681,14 @@ const initMobileAdaptation = () => {
                     else if (document.getElementById('permissions')?.classList.contains('active')) (window as any).__renderPermissionsSectionSafe?.();
                     else if (document.getElementById('user-management')?.classList.contains('active')) renderUserManagementSection();
                     else if (uiPermsChanged) this.refreshCurrentActiveView();
+                    if (uiPermsChanged) {
+                        showToast('⚡ تم تحديث صلاحياتك وتطبيقها فوراً', 'info');
+                    }
                 } else {
                     populateUserDropdown();
                 }
                 if (remoteTimestamp) this.lastRemoteAuthMetaTimestamp = Math.max(this.lastRemoteAuthMetaTimestamp, remoteTimestamp);
-                await persistPromise;
+                void persistPromise;
                 console.log("⚡ تم تطبيق مزامنة الأدوار والصلاحيات الفورية من:", author);
             } catch (err) {
                 console.warn('applyRemoteAuthMeta notice:', err);
@@ -91661,12 +91760,26 @@ const initMobileAdaptation = () => {
 
         public startFastBackgroundSync() {
             if (this.quietSyncInterval) return;
-            // فحص صامت فائق السرعة كل ثانيتين لضمان تطبيق تحديثات الأدوار والصلاحيات فوراً في كل المتصفحات
+            window.addEventListener('storage', (ev: StorageEvent) => {
+                if (ev.key === '__ucs_auth_sync_ping' && ev.newValue) {
+                    try {
+                        const pkt = JSON.parse(ev.newValue);
+                        if (pkt && pkt.senderId !== this.sessionId && pkt.authMeta) {
+                            const sig = `${pkt.senderId || ''}:${pkt.timestamp || 0}`;
+                            if (sig !== this.lastRemoteAuthMetaSignature) {
+                                this.lastRemoteAuthMetaSignature = sig;
+                                void this.applyRemoteAuthMeta(pkt.authMeta, pkt.author || 'المسؤول', Number(pkt.timestamp || Date.now()));
+                            }
+                        }
+                    } catch (_) {}
+                }
+            });
+            // فحص صامت فائق السرعة كل ثانية كنسخة احتياطية بجوار البث الفوري WebSocket/BroadcastChannel
             this.quietSyncInterval = setInterval(() => {
                 if (document.visibilityState === 'visible') {
                     this.pullLatestQuietly(false);
                 }
-            }, 2000);
+            }, 1000);
         }
 
         public pullFullSnapshot() {
@@ -91723,7 +91836,14 @@ const initMobileAdaptation = () => {
 
     cloudSyncManager.startFastBackgroundSync();
 
-    window.addEventListener('pagehide', () => cloudSyncManager.flushPendingPushNow());
+    window.addEventListener('pagehide', () => {
+        if (_deferredAuthPersistTimer) {
+            clearTimeout(_deferredAuthPersistTimer);
+            _deferredAuthPersistTimer = null;
+            void saveState();
+        }
+        cloudSyncManager.flushPendingPushNow();
+    });
     window.addEventListener('focus', () => {
         cloudSyncManager.pullLatestQuietly(false);
     });
@@ -91733,6 +91853,11 @@ const initMobileAdaptation = () => {
     });
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
+            if (_deferredAuthPersistTimer) {
+                clearTimeout(_deferredAuthPersistTimer);
+                _deferredAuthPersistTimer = null;
+                void saveState();
+            }
             cloudSyncManager.flushPendingPushNow();
         } else if (document.visibilityState === 'visible') {
             cloudSyncManager.pullLatestQuietly(false);
