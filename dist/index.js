@@ -44535,8 +44535,8 @@ const renderSentMetersPage = (sectionId) => {
     const canPrintManifest = hasButtonPermission('sm_print_manifest_btn');
     container.innerHTML = `
             <div class="table-container">
-                <div class="table-controls">
-                    <div class="section-header-title">
+                <div class="table-controls" style="display:block; width:100%;">
+                    <div class="section-header-title" style="width:100%; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
                         <div>
                             <h3 style="margin:0; display:flex; align-items:center; gap:8px;"><span>${cfg.icon}</span><span>${cfg.title}</span></h3>
                             <p style="margin:4px 0 0; font-size:0.86rem; color:#64748b;">${cfg.subtitle}</p>
@@ -44547,46 +44547,46 @@ const renderSentMetersPage = (sectionId) => {
                         </div>
                     </div>
 
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:10px; margin:12px 0;">
-                        <button type="button" class="sm-kpi-tab" data-flow="pending_receive" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'pending_receive' ? '#d97706' : '#e2e8f0'}; background:${fs.flowStatus === 'pending_receive' ? '#fffbeb' : '#fff'}; transition:all 0.15s ease;">
+                    <div style="width:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:10px; margin:12px 0; align-items:stretch;">
+                        <button type="button" class="sm-kpi-tab" data-flow="pending_receive" style="width:100%; min-width:0; display:flex; flex-direction:column; justify-content:space-between; text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'pending_receive' ? '#d97706' : '#e2e8f0'}; background:${fs.flowStatus === 'pending_receive' ? '#fffbeb' : '#fff'}; transition:all 0.15s ease;">
                             <div style="font-size:0.8rem; color:#92400e; font-weight:700;">⏳ بانتظار تأكيد الاستلام (وارد المجالس)</div>
                             <div style="font-size:1.45rem; font-weight:800; color:#b45309; margin-top:4px;">${pendingReceiveCount}</div>
                         </button>
-                        <button type="button" class="sm-kpi-tab" data-flow="received" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'received' ? '#059669' : '#e2e8f0'}; background:${fs.flowStatus === 'received' ? '#ecfdf5' : '#fff'}; transition:all 0.15s ease;">
+                        <button type="button" class="sm-kpi-tab" data-flow="received" style="width:100%; min-width:0; display:flex; flex-direction:column; justify-content:space-between; text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'received' ? '#059669' : '#e2e8f0'}; background:${fs.flowStatus === 'received' ? '#ecfdf5' : '#fff'}; transition:all 0.15s ease;">
                             <div style="font-size:0.8rem; color:#065f46; font-weight:700;">${isEndedMode ? '✅ مستلم بوحدة الرفع (بانتظار الإغلاق)' : (isReplacementMode ? '✅ مستلم بوحدة الرفع' : '✅ مستلم بوحدة الرفع (قيد الإجراء)')}</div>
                             <div style="font-size:1.45rem; font-weight:800; color:#059669; margin-top:4px;">${receivedCount}</div>
                         </button>
                         ${isEndedMode ? `
-                            <button type="button" class="sm-kpi-tab" data-flow="ended_settled" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'ended_settled' ? '#b91c1c' : '#e2e8f0'}; background:${fs.flowStatus === 'ended_settled' ? '#fef2f2' : '#fff'}; transition:all 0.15s ease;">
+                            <button type="button" class="sm-kpi-tab" data-flow="ended_settled" style="width:100%; min-width:0; display:flex; flex-direction:column; justify-content:space-between; text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'ended_settled' ? '#b91c1c' : '#e2e8f0'}; background:${fs.flowStatus === 'ended_settled' ? '#fef2f2' : '#fff'}; transition:all 0.15s ease;">
                                 <div style="font-size:0.8rem; color:#991b1b; font-weight:700;">🔒 منتهي الاشتراك (الكل)</div>
                                 <div style="font-size:1.45rem; font-weight:800; color:#dc2626; margin-top:4px;">${endedSettledCount}</div>
                             </button>
-                            <button type="button" class="sm-kpi-tab" data-flow="ended_unliquidated" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'ended_unliquidated' ? '#d97706' : '#e2e8f0'}; background:${fs.flowStatus === 'ended_unliquidated' ? '#fffbeb' : '#fff'}; transition:all 0.15s ease;">
+                            <button type="button" class="sm-kpi-tab" data-flow="ended_unliquidated" style="width:100%; min-width:0; display:flex; flex-direction:column; justify-content:space-between; text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'ended_unliquidated' ? '#d97706' : '#e2e8f0'}; background:${fs.flowStatus === 'ended_unliquidated' ? '#fffbeb' : '#fff'}; transition:all 0.15s ease;">
                                 <div style="font-size:0.8rem; color:#92400e; font-weight:700;">⏳ منتهي الاشتراك (لم يصفى)</div>
                                 <div style="font-size:1.45rem; font-weight:800; color:#b45309; margin-top:4px;">${endedUnliquidatedCount}</div>
                             </button>
-                            <button type="button" class="sm-kpi-tab" data-flow="ended_liquidated" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'ended_liquidated' ? '#047857' : '#e2e8f0'}; background:${fs.flowStatus === 'ended_liquidated' ? '#ecfdf5' : '#fff'}; transition:all 0.15s ease;">
+                            <button type="button" class="sm-kpi-tab" data-flow="ended_liquidated" style="width:100%; min-width:0; display:flex; flex-direction:column; justify-content:space-between; text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'ended_liquidated' ? '#047857' : '#e2e8f0'}; background:${fs.flowStatus === 'ended_liquidated' ? '#ecfdf5' : '#fff'}; transition:all 0.15s ease;">
                                 <div style="font-size:0.8rem; color:#065f46; font-weight:700;">💰 منتهي الاشتراك (تم التصفية)</div>
                                 <div style="font-size:1.45rem; font-weight:800; color:#047857; margin-top:4px;">${endedLiquidatedCount}</div>
                             </button>
                         ` : (isReplacementMode ? `
-                            <button type="button" class="sm-kpi-tab" data-flow="condition_recorded" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${['condition_recorded', 'condition_healthy', 'condition_damaged'].includes(fs.flowStatus) ? '#0284c7' : '#e2e8f0'}; background:${['condition_recorded', 'condition_healthy', 'condition_damaged'].includes(fs.flowStatus) ? '#f0f9ff' : '#fff'}; transition:all 0.15s ease;">
+                            <button type="button" class="sm-kpi-tab" data-flow="condition_recorded" style="width:100%; min-width:0; display:flex; flex-direction:column; justify-content:space-between; text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${['condition_recorded', 'condition_healthy', 'condition_damaged'].includes(fs.flowStatus) ? '#0284c7' : '#e2e8f0'}; background:${['condition_recorded', 'condition_healthy', 'condition_damaged'].includes(fs.flowStatus) ? '#f0f9ff' : '#fff'}; transition:all 0.15s ease;">
                                 <div style="font-size:0.8rem; color:#0369a1; font-weight:700;">📋 تم تسجيل حالة العداد</div>
                                 <div style="font-size:1.45rem; font-weight:800; color:#0284c7; margin-top:4px;">${conditionRecordedCount}</div>
                             </button>
-                            <button type="button" class="sm-kpi-tab" data-flow="reinitialized" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'reinitialized' ? '#0f766e' : '#e2e8f0'}; background:${fs.flowStatus === 'reinitialized' ? '#f0fdfa' : '#fff'}; transition:all 0.15s ease;">
+                            <button type="button" class="sm-kpi-tab" data-flow="reinitialized" style="width:100%; min-width:0; display:flex; flex-direction:column; justify-content:space-between; text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'reinitialized' ? '#0f766e' : '#e2e8f0'}; background:${fs.flowStatus === 'reinitialized' ? '#f0fdfa' : '#fff'}; transition:all 0.15s ease;">
                                 <div style="font-size:0.8rem; color:#115e59; font-weight:700;">⚙️ تمت إعادة التهيئة (مسبق الدفع)</div>
                                 <div style="font-size:1.45rem; font-weight:800; color:#0f766e; margin-top:4px;">${reinitializedCount}</div>
                             </button>
                         ` : `
-                            <button type="button" class="sm-kpi-tab" data-flow="sent_back_to_council" style="text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'sent_back_to_council' ? '#7c3aed' : '#e2e8f0'}; background:${fs.flowStatus === 'sent_back_to_council' ? '#f5f3ff' : '#fff'}; transition:all 0.15s ease;">
+                            <button type="button" class="sm-kpi-tab" data-flow="sent_back_to_council" style="width:100%; min-width:0; display:flex; flex-direction:column; justify-content:space-between; text-align:right; cursor:pointer; padding:12px 14px; border-radius:12px; border:2px solid ${fs.flowStatus === 'sent_back_to_council' ? '#7c3aed' : '#e2e8f0'}; background:${fs.flowStatus === 'sent_back_to_council' ? '#f5f3ff' : '#fff'}; transition:all 0.15s ease;">
                                 <div style="font-size:0.8rem; color:#6d28d9; font-weight:700;">🚚 مرسل للمجلس للاستلام</div>
                                 <div style="font-size:1.45rem; font-weight:800; color:#7c3aed; margin-top:4px;">${sentBackCount}</div>
                             </button>
                         `)}
                     </div>
 
-                    <div class="multi-filter-container" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
+                    <div class="multi-filter-container" style="width:100%; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
                         <div class="input-group" style="flex:1; min-width:170px; margin-bottom:0;">
                             <label>${isEndedMode ? 'حالة العداد منتهي الاشتراك' : (isReplacementMode ? 'حالة العداد' : 'حالة الاستلام')}</label>
                             <select id="sm-flow-${sectionId}">
