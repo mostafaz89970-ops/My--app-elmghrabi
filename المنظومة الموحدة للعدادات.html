@@ -1785,6 +1785,7 @@
                         <ul>
                             <li><a href="#" class="nav-link" data-target="unified-meedco-reports" data-permission="view_unified_meedco_reports"><span>تقارير الموحد المركزية</span></a></li>
                             <li><a href="#" class="nav-link" data-target="reports" data-permission="view_reports"><span>التقارير الداخلية</span></a></li>
+                            <li><a href="#" class="nav-link" data-target="lifting-unit-audit-reports" data-permission="view_lifting_audit_reports"><span>تقارير مراجعة وحدة الرفع</span></a></li>
                             <li><a href="#" class="nav-link" data-target="meedco-admin-hub" data-admin-module="report-async-settings" data-permission="manage_report_async_settings"><span>إعدادات التقارير غير المتزامنة</span></a></li>
                         </ul>
                     </details>
@@ -2436,6 +2437,11 @@
         </section>
         <section id="sent-demolition" class="content-section">
             <div id="sent-meters-workspace-sent-demolition"></div>
+        </section>
+
+        <!-- Lifting Unit Audit & Achievements Reports Section -->
+        <section id="lifting-unit-audit-reports" class="content-section">
+            <div id="lifting-unit-audit-workspace"></div>
         </section>
 
 
@@ -12558,7 +12564,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261223_stable_sync_v2"></script>
+  <script defer src="./dist/index.js?v=20261223_lifting_audit_reports_v1"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {
