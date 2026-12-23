@@ -380,7 +380,8 @@ const LIFTING_AUDITOR_ROLE_GRANTS = {
         'show_panel_admin', 'show_general_reports_card'
     ]),
     buttonPermissions: new Set([
-        'view_button', 'lifting_audit_print_btn', 'lifting_audit_export_btn', 'sm_print_manifest_btn'
+        'view_button', 'lifting_audit_print_btn', 'lifting_audit_export_btn', 'sm_print_manifest_btn',
+        'custom_report_generate_btn', 'custom_report_print_btn'
     ]),
     reportPermissions: new Set([
         'lifting_audit_overview',
@@ -427,6 +428,24 @@ const isMetersByStatusOptionAllowed = (statusName) => {
     if (!key)
         return true;
     return hasReportPermission(key);
+};
+const MEMO_TYPE_PERM_MAP = {
+    'إحلال': 'memo_perm_replacement',
+    'أعطال': 'memo_perm_faults',
+    'استبدال': 'memo_perm_substituted',
+    'هدم': 'memo_perm_demolition'
+};
+const MEMO_SUBTYPE_TO_PERM_KEY = {
+    'مرفوع إحلال': 'memo_perm_replacement',
+    'مرفوع أعطال': 'memo_perm_faults',
+    'استبدال': 'memo_perm_substituted',
+    'هدم': 'memo_perm_demolition'
+};
+const isMemoTypeOptionAllowed = (memoType) => {
+    const k = MEMO_TYPE_PERM_MAP[String(memoType || '').trim()] || MEMO_SUBTYPE_TO_PERM_KEY[String(memoType || '').trim()];
+    if (!k)
+        return true;
+    return hasReportPermission(k);
 };
 const syncRoleGrantSetToSettings = (settings, roleKey, grants) => {
     ['permissions', 'dashboardPermissions', 'buttonPermissions', 'reportPermissions'].forEach(cat => {
@@ -1085,8 +1104,11 @@ let state = {
             'sm_print_manifest_btn': { name: 'صفحات مرسل وحدة الرفع: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_print_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "طباعة تقرير المراجعة"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_export_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "تصدير Excel"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'custom_report_generate_btn': { name: 'التقارير الداخلية: زر "إنشاء التقرير" (توليد وعرض نتائج التقرير)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'custom_report_print_btn': { name: 'التقارير الداخلية: زر "طباعة التقرير" (طباعة نتائج التقرير الداخلي)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'custom_report_shortcuts_btn': { name: 'التقارير الداخلية: أزرار الاختصار السريع من صفحات الكروت (سجل الكروت البديلة)', roles: ['admin', 'supervisor', 'reports', 'user'] },
         },
-        reportPermissions: Object.assign({ 'lifting_audit_overview': { name: 'مراجعة وحدة الرفع: ملخص الإنجازات الشامل لجميع الصفحات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_faults_repairs': { name: 'مراجعة وحدة الرفع: تقرير مرسل أعطال والإصلاحات والرجوع للتركيب', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_replacement_substituted': { name: 'مراجعة وحدة الرفع: تقرير مرسل إحلال واستبدال (حالة العداد والتهيئة)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_scrapped_demolition': { name: 'مراجعة وحدة الرفع: تقرير مرسل استغناء وهدم (منتهي الاشتراك)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_councils_performance': { name: 'مراجعة وحدة الرفع: تقرير مقارنة أداء المجالس القروية', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_staff_achievements': { name: 'مراجعة وحدة الرفع: تقرير إنجازات الموظفين والمستلمين والمنفذين', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_delays_exceptions': { name: 'مراجعة وحدة الرفع: تقرير المتأخرات والملاحظات وتكرار الأعطال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-faults-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل أعطال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-replacement-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل إحلال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-substituted-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل استبدال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-scrapped-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل استغناء', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-demolition-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل هدم (منتهي الاشتراك)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_new': { name: 'تقرير حسب الحالة: حالة «جديد»', roles: ['admin', 'supervisor', 'reports'] }, 'status_perm_faults': { name: 'تقرير حسب الحالة: حالة «مرفوع أعطال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_replacement': { name: 'تقرير حسب الحالة: حالة «مرفوع إحلال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_scrapped': { name: 'تقرير حسب الحالة: حالة «استغناء»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_substituted': { name: 'تقرير حسب الحالة: حالة «استبدال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_demolition': { name: 'تقرير حسب الحالة: حالة «هدم»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_repaired': { name: 'تقرير حسب الحالة: حالة «تم الإصلاح»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_unrepairable': { name: 'تقرير حسب الحالة: حالة «لا يمكن إصلاحه»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_replaced': { name: 'تقرير حسب الحالة: حالة «تم استبداله»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'all-meters': { name: 'التقارير الداخلية: تقرير جميع العدادات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'meters-by-status': { name: 'التقارير الداخلية: تقرير العدادات حسب الحالة', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting-unit-report': { name: 'التقارير الداخلية: تقرير وحدة الرفع', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'prepaid-meters': { name: 'التقارير الداخلية: تقرير عدادات مسبقة الدفع', roles: ['admin', 'supervisor', 'reports'] }, 'technician-activity': { name: 'التقارير الداخلية: تقرير نشاط الفني', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'repairs': { name: 'التقارير الداخلية: تقرير الإصلاحات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'memos': { name: 'التقارير الداخلية: تقرير المذكرات', roles: ['admin', 'supervisor', 'reports'] }, 'replacement-report': { name: 'التقارير الداخلية: تقرير الإحلال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'mukayasat': { name: 'التقارير الداخلية: تقرير المعاينات', roles: ['admin', 'supervisor', 'معاينات', 'reports'] }, 'judicial_control': { name: 'التقارير الداخلية: تقرير الضبطية القضائية', roles: ['admin', 'supervisor', 'reports'] }, 'judicial_collection_report': { name: 'التقارير الداخلية: تقرير تحصيل الضبطية', roles: ['admin', 'supervisor', 'reports'] }, 'zinat_collection_report': { name: 'التقارير الداخلية: تقرير تحصيل زينات', roles: ['admin', 'supervisor', 'reports'] }, 'installed_practice_meters': { name: 'التقارير الداخلية: تقرير ممارسات تم تركيب عداد لها', roles: ['admin', 'supervisor', 'reports'] }, 'charging-report': { name: 'التقارير الداخلية: تقرير عمليات شحن كروت الطاقة', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-no-charge-report': { name: 'التقارير الداخلية: تقرير الكروت البديلة (بدون شحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-with-charge-report': { name: 'التقارير الداخلية: تقرير الكروت البديلة (بشحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'all-card-operations': { name: 'التقارير الداخلية: تقرير حركة الشحن والكروت البديلة الشامل', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'transformers': { name: 'التقارير الداخلية: تقرير بيانات المحولات', roles: ['admin', 'supervisor', 'reports'] }, 'citizen-complaints': { name: 'التقارير الداخلية: تقرير شكاوى المواطنين (التطبيق الأساسي)', roles: ['admin', 'supervisor', 'reports'] } }, buildUrReportPermDefaults()),
+        reportPermissions: Object.assign({ 'lifting_audit_overview': { name: 'مراجعة وحدة الرفع: ملخص الإنجازات الشامل لجميع الصفحات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_faults_repairs': { name: 'مراجعة وحدة الرفع: تقرير مرسل أعطال والإصلاحات والرجوع للتركيب', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_replacement_substituted': { name: 'مراجعة وحدة الرفع: تقرير مرسل إحلال واستبدال (حالة العداد والتهيئة)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_scrapped_demolition': { name: 'مراجعة وحدة الرفع: تقرير مرسل استغناء وهدم (منتهي الاشتراك)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_councils_performance': { name: 'مراجعة وحدة الرفع: تقرير مقارنة أداء المجالس القروية', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_staff_achievements': { name: 'مراجعة وحدة الرفع: تقرير إنجازات الموظفين والمستلمين والمنفذين', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_delays_exceptions': { name: 'مراجعة وحدة الرفع: تقرير المتأخرات والملاحظات وتكرار الأعطال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-faults-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل أعطال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-replacement-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل إحلال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-substituted-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل استبدال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-scrapped-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل استغناء', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-demolition-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل هدم (منتهي الاشتراك)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_new': { name: 'تقرير حسب الحالة: حالة «جديد»', roles: ['admin', 'supervisor', 'reports'] }, 'status_perm_faults': { name: 'تقرير حسب الحالة: حالة «مرفوع أعطال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_replacement': { name: 'تقرير حسب الحالة: حالة «مرفوع إحلال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_scrapped': { name: 'تقرير حسب الحالة: حالة «استغناء»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_substituted': { name: 'تقرير حسب الحالة: حالة «استبدال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_demolition': { name: 'تقرير حسب الحالة: حالة «هدم»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_repaired': { name: 'تقرير حسب الحالة: حالة «تم الإصلاح»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_unrepairable': { name: 'تقرير حسب الحالة: حالة «لا يمكن إصلاحه»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_replaced': { name: 'تقرير حسب الحالة: حالة «تم استبداله»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'all-meters': { name: 'التقارير الداخلية: تقرير جميع العدادات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'meters-by-status': { name: 'التقارير الداخلية: تقرير العدادات حسب الحالة', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting-unit-report': { name: 'التقارير الداخلية: تقرير وحدة الرفع', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'prepaid-meters': { name: 'التقارير الداخلية: تقرير عدادات مسبقة الدفع', roles: ['admin', 'supervisor', 'reports'] }, 'technician-activity': { name: 'التقارير الداخلية: تقرير نشاط الفني', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'repairs': { name: 'التقارير الداخلية: تقرير الإصلاحات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'memos': { name: 'التقارير الداخلية: تقرير المذكرات', roles: ['admin', 'supervisor', 'reports'] }, 'memo_perm_replacement': { name: 'تقرير المذكرات: مذكرة «إحلال»', roles: ['admin', 'supervisor', 'reports'] }, 'memo_perm_faults': { name: 'تقرير المذكرات: مذكرة «أعطال»', roles: ['admin', 'supervisor', 'reports'] }, 'memo_perm_substituted': { name: 'تقرير المذكرات: مذكرة «استبدال»', roles: ['admin', 'supervisor', 'reports'] }, 'memo_perm_demolition': { name: 'تقرير المذكرات: مذكرة «هدم»', roles: ['admin', 'supervisor', 'reports'] }, 'replacement-report': { name: 'التقارير الداخلية: تقرير الإحلال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'mukayasat': { name: 'التقارير الداخلية: تقرير المعاينات', roles: ['admin', 'supervisor', 'معاينات', 'reports'] }, 'judicial_control': { name: 'التقارير الداخلية: تقرير الضبطية القضائية', roles: ['admin', 'supervisor', 'reports'] }, 'judicial_collection_report': { name: 'التقارير الداخلية: تقرير تحصيل الضبطية', roles: ['admin', 'supervisor', 'reports'] }, 'zinat_collection_report': { name: 'التقارير الداخلية: تقرير تحصيل زينات', roles: ['admin', 'supervisor', 'reports'] }, 'installed_practice_meters': { name: 'التقارير الداخلية: تقرير ممارسات تم تركيب عداد لها', roles: ['admin', 'supervisor', 'reports'] }, 'charging-report': { name: 'التقارير الداخلية: تقرير عمليات شحن كروت الطاقة', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-no-charge-report': { name: 'التقارير الداخلية: تقرير الكروت البديلة (بدون شحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-with-charge-report': { name: 'التقارير الداخلية: تقرير الكروت البديلة (بشحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'all-card-operations': { name: 'التقارير الداخلية: تقرير حركة الشحن والكروت البديلة الشامل', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'transformers': { name: 'التقارير الداخلية: تقرير بيانات المحولات', roles: ['admin', 'supervisor', 'reports'] }, 'citizen-complaints': { name: 'التقارير الداخلية: تقرير شكاوى المواطنين (التطبيق الأساسي)', roles: ['admin', 'supervisor', 'reports'] } }, buildUrReportPermDefaults()),
         roles: [
             { key: 'admin', name: 'مدير النظام' },
             { key: 'supervisor', name: 'مشرف' },
@@ -2921,7 +2943,7 @@ function mergeWithDefaults(loadedObj, defaultObj) {
     return result;
 }
 const loadState = async () => {
-    var _a;
+    var _a, _b, _c, _d, _e, _f;
     const defaultState = typeof structuredClone === 'function' ? structuredClone(state) : JSON.parse(JSON.stringify(state));
     try {
         let loadedState = await loadFromIndexedDB('appState'); // Try IDB first
@@ -3282,6 +3304,31 @@ const loadState = async () => {
                         }
                     });
                 }
+            }
+            if (!mergedState.settings._perm_custom_internal_reports_v1) {
+                mergedState.settings._perm_custom_internal_reports_v1 = true;
+                const repViewRoles = Array.isArray((_c = (_b = mergedState.settings.permissions) === null || _b === void 0 ? void 0 : _b['view_reports']) === null || _c === void 0 ? void 0 : _c.roles)
+                    ? mergedState.settings.permissions['view_reports'].roles
+                    : ['admin', 'supervisor', 'reports', 'lifting_auditor'];
+                ['custom_report_generate_btn', 'custom_report_print_btn'].forEach(bk => {
+                    var _a;
+                    const entry = (_a = mergedState.settings.buttonPermissions) === null || _a === void 0 ? void 0 : _a[bk];
+                    if (entry)
+                        entry.roles = Array.from(new Set(['admin', ...repViewRoles]));
+                });
+                const shortcutEntry = (_d = mergedState.settings.buttonPermissions) === null || _d === void 0 ? void 0 : _d['custom_report_shortcuts_btn'];
+                if (shortcutEntry) {
+                    shortcutEntry.roles = Array.from(new Set(['admin', 'supervisor', 'reports', 'user', ...repViewRoles]));
+                }
+                const memoRoles = Array.isArray((_f = (_e = mergedState.settings.reportPermissions) === null || _e === void 0 ? void 0 : _e['memos']) === null || _f === void 0 ? void 0 : _f.roles)
+                    ? mergedState.settings.reportPermissions['memos'].roles
+                    : ['admin', 'supervisor', 'reports'];
+                ['memo_perm_replacement', 'memo_perm_faults', 'memo_perm_substituted', 'memo_perm_demolition'].forEach(mk => {
+                    var _a;
+                    const entry = (_a = mergedState.settings.reportPermissions) === null || _a === void 0 ? void 0 : _a[mk];
+                    if (entry)
+                        entry.roles = Array.from(new Set(['admin', ...memoRoles]));
+                });
             }
         }
         if (typeof mergedState.settings !== 'object' || mergedState.settings === null) {
@@ -4421,6 +4468,16 @@ const updateUI = () => {
                     showForButton(permission, el);
                 }
             });
+            document.querySelectorAll('[data-target="reports"][data-report-type]').forEach(btn => {
+                const repType = btn.dataset.reportType || '';
+                const allowed = hasButtonPermission('custom_report_shortcuts_btn')
+                    && hasPermission('view_reports')
+                    && (!repType || hasReportPermission(repType));
+                if (allowed)
+                    btn.style.removeProperty('display');
+                else
+                    btn.style.setProperty('display', 'none', 'important');
+            });
             const nccInstBtn = document.getElementById('btn-ncc-installments-modal');
             if (nccInstBtn) {
                 nccInstBtn.style.display = (hasButtonPermission('delay_charge_debts') && hasButtonPermission('rep_installments_btn')) ? '' : 'none';
@@ -4445,8 +4502,7 @@ const updateUI = () => {
             'print-judicial-control-list-btn',
             'print-collection-judicial-btn',
             'print-collection-zinat-btn',
-            'print-activity-log-btn',
-            'print-report-btn'
+            'print-activity-log-btn'
         ];
         printListBtnIds.forEach(id => {
             const btn = document.getElementById(id);
@@ -25507,10 +25563,11 @@ const UNIFIED_PERMISSION_SECTIONS = [
     },
     {
         id: 'sec-internal-reports',
-        title: '13ب. التقارير الداخلية — صلاحيات جميع التقارير الداخلية',
+        title: '13ب. التقارير الداخلية — الصفحة والأزرار وجميع التقارير (19 تقرير)',
         icon: '📋',
         permissions: ['view_reports', 'view_mukayasat_report', 'view_judicial_control_report'],
         dashboardPermissions: ['show_general_reports_card'],
+        buttonPermissions: ['custom_report_generate_btn', 'custom_report_print_btn', 'custom_report_shortcuts_btn'],
         reportPermissions: [
             'all-meters',
             'meters-by-status',
@@ -25547,6 +25604,17 @@ const UNIFIED_PERMISSION_SECTIONS = [
             'status_perm_repaired',
             'status_perm_unrepairable',
             'status_perm_replaced'
+        ]
+    },
+    {
+        id: 'sec-memo-report-types',
+        title: '13د. صلاحيات أنواع «تقرير المذكرات» (التقارير الداخلية)',
+        icon: '🗒️',
+        reportPermissions: [
+            'memo_perm_replacement',
+            'memo_perm_faults',
+            'memo_perm_substituted',
+            'memo_perm_demolition'
         ]
     },
     {
@@ -26106,7 +26174,14 @@ const NEW_CARD_AND_BUTTON_KEYS = [
     { cat: 'reportPermissions', key: 'status_perm_demolition' },
     { cat: 'reportPermissions', key: 'status_perm_repaired' },
     { cat: 'reportPermissions', key: 'status_perm_unrepairable' },
-    { cat: 'reportPermissions', key: 'status_perm_replaced' }
+    { cat: 'reportPermissions', key: 'status_perm_replaced' },
+    { cat: 'buttonPermissions', key: 'custom_report_generate_btn' },
+    { cat: 'buttonPermissions', key: 'custom_report_print_btn' },
+    { cat: 'buttonPermissions', key: 'custom_report_shortcuts_btn' },
+    { cat: 'reportPermissions', key: 'memo_perm_replacement' },
+    { cat: 'reportPermissions', key: 'memo_perm_faults' },
+    { cat: 'reportPermissions', key: 'memo_perm_substituted' },
+    { cat: 'reportPermissions', key: 'memo_perm_demolition' }
 ];
 const renderPermissionsSection = () => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r;
@@ -45608,7 +45683,13 @@ const updateReportFilters = () => {
 
             ` + commonFilters;
             filtersContainer.innerHTML = filtersHTML;
-            populateSelect(document.getElementById('filter-memoType'), ['إحلال', 'أعطال', 'استبدال', 'هدم'], true);
+            const allowedMemoOpts = ['إحلال', 'أعطال', 'استبدال', 'هدم'].filter(mt => isMemoTypeOptionAllowed(mt));
+            populateSelect(document.getElementById('filter-memoType'), allowedMemoOpts, allowedMemoOpts.length !== 1);
+            if (allowedMemoOpts.length === 0) {
+                const mSel = document.getElementById('filter-memoType');
+                if (mSel)
+                    mSel.innerHTML = '<option value="__forbidden__">🔒 لا توجد مذكرات مصرح بها</option>';
+            }
             const meterTypeOptionsContainerMemos = document.querySelector('#filter-meterType-multiselect .multiselect-options');
             if (meterTypeOptionsContainerMemos) {
                 meterTypeOptionsContainerMemos.innerHTML = state.settings.meterTypes.map(type => `
@@ -46815,6 +46896,10 @@ const handleGenerateReport = (event) => {
         return;
     }
     const reportType = document.getElementById('report-type').value;
+    if (!hasButtonPermission('custom_report_generate_btn')) {
+        showToast('ليس لديك صلاحية إنشاء التقارير المخصصة الداخلية.', 'error');
+        return;
+    }
     if (!reportType || !hasReportPermission(reportType)) {
         showToast('ليس لديك صلاحية عرض هذا التقرير الداخلي. يرجى مراجعة المسؤول لفتح الصلاحية.', 'error');
         return;
@@ -47163,6 +47248,10 @@ const handleGenerateReport = (event) => {
             break;
         case 'memos':
             const memoType = document.getElementById('filter-memoType').value;
+            if (memoType === '__forbidden__' || (memoType && !isMemoTypeOptionAllowed(memoType))) {
+                showToast('ليس لديك صلاحية عرض هذا النوع من المذكرات داخل التقرير المخصص.', 'error');
+                return;
+            }
             title = `تقرير المذكرات: ${memoType || 'الكل'}`;
             if (memoType === 'أعطال' && meterTypeFilters.length > 0) {
                 title += ` (${meterTypeFilters.join(', ')})`;
@@ -47180,7 +47269,11 @@ const handleGenerateReport = (event) => {
             else if (memoType === 'هدم')
                 subscriberTypes = ['هدم'];
             else
-                subscriberTypes = ['مرفوع إحلال', 'مرفوع أعطال', 'استبدال', 'هدم'];
+                subscriberTypes = ['مرفوع إحلال', 'مرفوع أعطال', 'استبدال', 'هدم'].filter(st => isMemoTypeOptionAllowed(st));
+            if (subscriberTypes.length === 0) {
+                showToast('ليس لديك صلاحية عرض أي نوع من أنواع المذكرات.', 'error');
+                return;
+            }
             specificMemoTypes = subscriberTypes;
             if (memoType === 'أعطال') {
                 columns = [
@@ -47822,6 +47915,7 @@ const handleGenerateReport = (event) => {
 };
 // تعديل حجم الخط في جميع تقارير الطباعة وجعل النصوص في الأعمدة سطر واحد مع السماح فقط لرؤوس الأعمدة بالالتفاف
 const renderReportResults = (data, columns, title, reportType = 'default', summary = {}, specificStatusFilter = null) => {
+    var _a, _b;
     const container = document.getElementById('report-results-container');
     const titleEl = document.getElementById('report-title');
     const bylineEl = document.getElementById('report-byline');
@@ -48014,6 +48108,10 @@ const renderReportResults = (data, columns, title, reportType = 'default', summa
         });
     }
     container.classList.remove('hidden');
+    try {
+        (_b = (_a = window).__applyAllButtonPermissions) === null || _b === void 0 ? void 0 : _b.call(_a);
+    }
+    catch (_) { }
     // --- Build Header and Footer for repeating on each page ---
     const reportDate = new Date().toLocaleDateString('ar-EG');
     const userFullName = (loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'User';
@@ -48308,6 +48406,10 @@ const handlePrintActivityLog = () => {
     }, 250);
 };
 const handlePrintReport = () => {
+    if (!hasButtonPermission('custom_report_print_btn')) {
+        showToast('ليس لديك صلاحية طباعة التقارير المخصصة الداخلية.', 'error');
+        return;
+    }
     showConfirmationDialog('تأكيد الطباعة', 'هل أنت متأكد من رغبتك في طباعة هذا التقرير؟', () => {
         const printArea = document.getElementById('print-area');
         if (!printArea) {
@@ -56193,7 +56295,7 @@ const processExcelData = async (data) => {
     renderExcelPreview();
 };
 const renderExcelPreview = () => {
-    var _a, _b;
+    var _a, _b, _c, _d;
     const container = document.getElementById('excel-preview-container');
     const tableHead = document.querySelector('#excel-preview-table thead');
     const tableBody = document.querySelector('#excel-preview-table tbody');
@@ -56308,6 +56410,10 @@ const renderExcelPreview = () => {
             paginationControls.innerHTML = '';
     }
     container.classList.remove('hidden');
+    try {
+        (_d = (_c = window).__applyAllButtonPermissions) === null || _d === void 0 ? void 0 : _d.call(_c);
+    }
+    catch (_) { }
     showToast(`تم قراءة ${importedExcelData.length} سجل بنجاح.`);
 };
 const handleSaveExcelData = async () => {

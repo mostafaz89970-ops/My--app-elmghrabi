@@ -4195,7 +4195,7 @@
                         <div id="report-filters"></div>
                     </fieldset>
                     <div class="input-group full-width">
-                         <button type="submit" class="btn">
+                         <button type="submit" class="btn" data-button-permission="custom_report_generate_btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
                             <span>إنشاء التقرير</span>
                         </button>
@@ -4206,7 +4206,7 @@
             <div id="report-results-container" class="form-container hidden">
                 <div id="print-area">
                     <div class="report-actions-no-print">
-                        <button id="print-report-btn" class="btn">
+                        <button id="print-report-btn" class="btn" data-button-permission="custom_report_print_btn">
                              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                             <span>طباعة التقرير</span>
                         </button>
@@ -12564,7 +12564,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261223_audit_print_no_kpis_v1"></script>
+  <script defer src="./dist/index.js?v=20261223_custom_internal_reports_v2"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {

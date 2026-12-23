@@ -848,7 +848,8 @@ const LIFTING_AUDITOR_ROLE_GRANTS: RoleGrantSetMap = {
         'show_panel_admin', 'show_general_reports_card'
     ]),
     buttonPermissions: new Set([
-        'view_button', 'lifting_audit_print_btn', 'lifting_audit_export_btn', 'sm_print_manifest_btn'
+        'view_button', 'lifting_audit_print_btn', 'lifting_audit_export_btn', 'sm_print_manifest_btn',
+        'custom_report_generate_btn', 'custom_report_print_btn'
     ]),
     reportPermissions: new Set([
         'lifting_audit_overview',
@@ -896,6 +897,26 @@ const isMetersByStatusOptionAllowed = (statusName?: string): boolean => {
     const key = METERS_BY_STATUS_PERM_MAP[String(statusName || '').trim()];
     if (!key) return true;
     return hasReportPermission(key as any);
+};
+
+const MEMO_TYPE_PERM_MAP: Record<string, string> = {
+    'إحلال': 'memo_perm_replacement',
+    'أعطال': 'memo_perm_faults',
+    'استبدال': 'memo_perm_substituted',
+    'هدم': 'memo_perm_demolition'
+};
+
+const MEMO_SUBTYPE_TO_PERM_KEY: Record<string, string> = {
+    'مرفوع إحلال': 'memo_perm_replacement',
+    'مرفوع أعطال': 'memo_perm_faults',
+    'استبدال': 'memo_perm_substituted',
+    'هدم': 'memo_perm_demolition'
+};
+
+const isMemoTypeOptionAllowed = (memoType?: string): boolean => {
+    const k = MEMO_TYPE_PERM_MAP[String(memoType || '').trim()] || MEMO_SUBTYPE_TO_PERM_KEY[String(memoType || '').trim()];
+    if (!k) return true;
+    return hasReportPermission(k as any);
 };
 
 const syncRoleGrantSetToSettings = (settings: any, roleKey: string, grants: RoleGrantSetMap) => {
@@ -2143,6 +2164,9 @@ let state = {
             'sm_print_manifest_btn': { name: 'صفحات مرسل وحدة الرفع: زر "طباعة كشف الاستلام"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_print_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "طباعة تقرير المراجعة"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'lifting_audit_export_btn': { name: 'تقارير مراجعة وحدة الرفع: زر "تصدير Excel"', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'custom_report_generate_btn': { name: 'التقارير الداخلية: زر "إنشاء التقرير" (توليد وعرض نتائج التقرير)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'custom_report_print_btn': { name: 'التقارير الداخلية: زر "طباعة التقرير" (طباعة نتائج التقرير الداخلي)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
+            'custom_report_shortcuts_btn': { name: 'التقارير الداخلية: أزرار الاختصار السريع من صفحات الكروت (سجل الكروت البديلة)', roles: ['admin', 'supervisor', 'reports', 'user'] },
 
         },
 
@@ -2203,6 +2227,14 @@ let state = {
             'repairs': { name: 'التقارير الداخلية: تقرير الإصلاحات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
 
             'memos': { name: 'التقارير الداخلية: تقرير المذكرات', roles: ['admin', 'supervisor', 'reports'] },
+
+            'memo_perm_replacement': { name: 'تقرير المذكرات: مذكرة «إحلال»', roles: ['admin', 'supervisor', 'reports'] },
+
+            'memo_perm_faults': { name: 'تقرير المذكرات: مذكرة «أعطال»', roles: ['admin', 'supervisor', 'reports'] },
+
+            'memo_perm_substituted': { name: 'تقرير المذكرات: مذكرة «استبدال»', roles: ['admin', 'supervisor', 'reports'] },
+
+            'memo_perm_demolition': { name: 'تقرير المذكرات: مذكرة «هدم»', roles: ['admin', 'supervisor', 'reports'] },
 
             'replacement-report': { name: 'التقارير الداخلية: تقرير الإحلال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
 
@@ -5542,6 +5574,27 @@ const loadState = async () => {
                     });
                 }
             }
+            if (!(mergedState.settings as any)._perm_custom_internal_reports_v1) {
+                (mergedState.settings as any)._perm_custom_internal_reports_v1 = true;
+                const repViewRoles = Array.isArray((mergedState.settings.permissions as any)?.['view_reports']?.roles)
+                    ? (mergedState.settings.permissions as any)['view_reports'].roles
+                    : ['admin', 'supervisor', 'reports', 'lifting_auditor'];
+                ['custom_report_generate_btn', 'custom_report_print_btn'].forEach(bk => {
+                    const entry = (mergedState.settings.buttonPermissions as any)?.[bk];
+                    if (entry) entry.roles = Array.from(new Set(['admin', ...repViewRoles]));
+                });
+                const shortcutEntry = (mergedState.settings.buttonPermissions as any)?.['custom_report_shortcuts_btn'];
+                if (shortcutEntry) {
+                    shortcutEntry.roles = Array.from(new Set(['admin', 'supervisor', 'reports', 'user', ...repViewRoles]));
+                }
+                const memoRoles = Array.isArray((mergedState.settings.reportPermissions as any)?.['memos']?.roles)
+                    ? (mergedState.settings.reportPermissions as any)['memos'].roles
+                    : ['admin', 'supervisor', 'reports'];
+                ['memo_perm_replacement', 'memo_perm_faults', 'memo_perm_substituted', 'memo_perm_demolition'].forEach(mk => {
+                    const entry = (mergedState.settings.reportPermissions as any)?.[mk];
+                    if (entry) entry.roles = Array.from(new Set(['admin', ...memoRoles]));
+                });
+            }
         }
 
 
@@ -6924,6 +6977,14 @@ const updateUI = () => {
                     showForButton(permission, el);
                 }
             });
+            document.querySelectorAll<HTMLElement>('[data-target="reports"][data-report-type]').forEach(btn => {
+                const repType = btn.dataset.reportType || '';
+                const allowed = hasButtonPermission('custom_report_shortcuts_btn')
+                    && hasPermission('view_reports')
+                    && (!repType || hasReportPermission(repType as any));
+                if (allowed) btn.style.removeProperty('display');
+                else btn.style.setProperty('display', 'none', 'important');
+            });
             const nccInstBtn = document.getElementById('btn-ncc-installments-modal') as HTMLElement | null;
             if (nccInstBtn) {
                 nccInstBtn.style.display = (hasButtonPermission('delay_charge_debts') && hasButtonPermission('rep_installments_btn')) ? '' : 'none';
@@ -6959,9 +7020,7 @@ const updateUI = () => {
 
             'print-collection-zinat-btn',
 
-            'print-activity-log-btn',
-
-            'print-report-btn'
+            'print-activity-log-btn'
 
         ];
 
@@ -36612,10 +36671,11 @@ const handlePrintJudicialControlDetails = () => {
         },
         {
             id: 'sec-internal-reports',
-            title: '13ب. التقارير الداخلية — صلاحيات جميع التقارير الداخلية',
+            title: '13ب. التقارير الداخلية — الصفحة والأزرار وجميع التقارير (19 تقرير)',
             icon: '📋',
             permissions: ['view_reports', 'view_mukayasat_report', 'view_judicial_control_report'],
             dashboardPermissions: ['show_general_reports_card'],
+            buttonPermissions: ['custom_report_generate_btn', 'custom_report_print_btn', 'custom_report_shortcuts_btn'],
             reportPermissions: [
                 'all-meters',
                 'meters-by-status',
@@ -36652,6 +36712,17 @@ const handlePrintJudicialControlDetails = () => {
                 'status_perm_repaired',
                 'status_perm_unrepairable',
                 'status_perm_replaced'
+            ]
+        },
+        {
+            id: 'sec-memo-report-types',
+            title: '13د. صلاحيات أنواع «تقرير المذكرات» (التقارير الداخلية)',
+            icon: '🗒️',
+            reportPermissions: [
+                'memo_perm_replacement',
+                'memo_perm_faults',
+                'memo_perm_substituted',
+                'memo_perm_demolition'
             ]
         },
         {
@@ -37219,7 +37290,14 @@ const handlePrintJudicialControlDetails = () => {
         { cat: 'reportPermissions', key: 'status_perm_demolition' },
         { cat: 'reportPermissions', key: 'status_perm_repaired' },
         { cat: 'reportPermissions', key: 'status_perm_unrepairable' },
-        { cat: 'reportPermissions', key: 'status_perm_replaced' }
+        { cat: 'reportPermissions', key: 'status_perm_replaced' },
+        { cat: 'buttonPermissions', key: 'custom_report_generate_btn' },
+        { cat: 'buttonPermissions', key: 'custom_report_print_btn' },
+        { cat: 'buttonPermissions', key: 'custom_report_shortcuts_btn' },
+        { cat: 'reportPermissions', key: 'memo_perm_replacement' },
+        { cat: 'reportPermissions', key: 'memo_perm_faults' },
+        { cat: 'reportPermissions', key: 'memo_perm_substituted' },
+        { cat: 'reportPermissions', key: 'memo_perm_demolition' }
     ];
 
     const renderPermissionsSection = () => {
@@ -62734,7 +62812,12 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 filtersContainer.innerHTML = filtersHTML;
 
-                populateSelect(document.getElementById('filter-memoType') as HTMLSelectElement, ['إحلال', 'أعطال', 'استبدال', 'هدم'], true);
+                const allowedMemoOpts = ['إحلال', 'أعطال', 'استبدال', 'هدم'].filter(mt => isMemoTypeOptionAllowed(mt));
+                populateSelect(document.getElementById('filter-memoType') as HTMLSelectElement, allowedMemoOpts, allowedMemoOpts.length !== 1);
+                if (allowedMemoOpts.length === 0) {
+                    const mSel = document.getElementById('filter-memoType') as HTMLSelectElement | null;
+                    if (mSel) mSel.innerHTML = '<option value="__forbidden__">🔒 لا توجد مذكرات مصرح بها</option>';
+                }
 
                 const meterTypeOptionsContainerMemos = document.querySelector('#filter-meterType-multiselect .multiselect-options');
 
@@ -64633,6 +64716,10 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
         const reportType = (document.getElementById('report-type') as HTMLSelectElement).value;
+        if (!hasButtonPermission('custom_report_generate_btn')) {
+            showToast('ليس لديك صلاحية إنشاء التقارير المخصصة الداخلية.', 'error');
+            return;
+        }
         if (!reportType || !hasReportPermission(reportType as any)) {
             showToast('ليس لديك صلاحية عرض هذا التقرير الداخلي. يرجى مراجعة المسؤول لفتح الصلاحية.', 'error');
             return;
@@ -65320,6 +65407,10 @@ const openDebtPayoffModal = (debtId: string) => {
             case 'memos':
 
                 const memoType = (document.getElementById('filter-memoType') as HTMLSelectElement).value;
+                if (memoType === '__forbidden__' || (memoType && !isMemoTypeOptionAllowed(memoType))) {
+                    showToast('ليس لديك صلاحية عرض هذا النوع من المذكرات داخل التقرير المخصص.', 'error');
+                    return;
+                }
 
                 title = `تقرير المذكرات: ${memoType || 'الكل'}`;
 
@@ -65345,7 +65436,12 @@ const openDebtPayoffModal = (debtId: string) => {
 
                 else if (memoType === 'هدم') subscriberTypes = ['هدم'];
 
-                else subscriberTypes = ['مرفوع إحلال', 'مرفوع أعطال', 'استبدال', 'هدم']; specificMemoTypes = subscriberTypes;
+                else subscriberTypes = ['مرفوع إحلال', 'مرفوع أعطال', 'استبدال', 'هدم'].filter(st => isMemoTypeOptionAllowed(st));
+                if (subscriberTypes.length === 0) {
+                    showToast('ليس لديك صلاحية عرض أي نوع من أنواع المذكرات.', 'error');
+                    return;
+                }
+                specificMemoTypes = subscriberTypes;
 
                 if (memoType === 'أعطال') {
 
@@ -66993,6 +67089,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
         container.classList.remove('hidden');
+        try { (window as any).__applyAllButtonPermissions?.(); } catch (_) {}
 
 
 
@@ -67410,6 +67507,10 @@ const openDebtPayoffModal = (debtId: string) => {
 
 
     const handlePrintReport = () => {
+        if (!hasButtonPermission('custom_report_print_btn')) {
+            showToast('ليس لديك صلاحية طباعة التقارير المخصصة الداخلية.', 'error');
+            return;
+        }
 
         showConfirmationDialog(
 
@@ -79341,6 +79442,7 @@ const setupOrgHierarchyEvents = () => {
 
 
         container.classList.remove('hidden');
+        try { (window as any).__applyAllButtonPermissions?.(); } catch (_) {}
 
         showToast(`تم قراءة ${importedExcelData.length} سجل بنجاح.`);
 
