@@ -8583,10 +8583,14 @@ const ensureOperationalFieldsEnabled = () => {
     }
 };
 const populateMeterFormForSearch = (data) => {
-    var _a, _b, _c;
+    var _a, _b, _c, _d, _e, _f, _g;
     const form = document.getElementById('meter-form');
     if (!form)
         return;
+    const prevPageSector = String(((_a = document.getElementById('sector')) === null || _a === void 0 ? void 0 : _a.value) || '').trim();
+    const prevPageGA = String(((_b = document.getElementById('generalAdmin')) === null || _b === void 0 ? void 0 : _b.value) || '').trim();
+    const prevPageSub = String(((_c = document.getElementById('subAdmin')) === null || _c === void 0 ? void 0 : _c.value) || '').trim();
+    const prevPageCouncil = String(((_d = document.getElementById('meter-councilName')) === null || _d === void 0 ? void 0 : _d.value) || '').trim();
     // تفريغ النموذج من أي قيم قديمة قبل التعبئة
     form.reset();
     delete form.dataset.fieldsUnlocked;
@@ -8612,10 +8616,12 @@ const populateMeterFormForSearch = (data) => {
         }
         el.value = strVal;
     };
-    // تعبئة كافة عناصر النموذج بالبيانات المطابقة
+    // تعبئة كافة عناصر النموذج بالبيانات المطابقة (مع ترك حقول الإدارات والمجلس لتُضبط عبر نفس هيكل صفحة تسجيل عداد جديد)
     const inputs = form.querySelectorAll('input, select, textarea');
     inputs.forEach(input => {
         if (!input.id)
+            return;
+        if (['sector', 'generalAdmin', 'subAdmin', 'meter-councilName'].includes(input.id))
             return;
         if (data[input.id] !== undefined && data[input.id] !== null) {
             ensureOptionAndSetValue(input, data[input.id]);
@@ -8654,12 +8660,15 @@ const populateMeterFormForSearch = (data) => {
     const idInput = document.getElementById('meter-id');
     if (idInput)
         idInput.value = isExistingLocalMeter ? String(data.id) : '';
-    // ضبط حقول الإدارات والمجلس القروي لبيانات المشترك
+    // ضبط حقول الإدارات والمجلس القروي بنفس البيانات المتاحة في صفحة تسجيل عداد جديد
     setupDepartmentFormFields('', {
-        sector: data.sector,
-        generalAdmin: data.generalAdmin,
-        subAdmin: data.subAdmin || data.branch || data.branchName,
-        councilName: resolveMeterCouncil(data)
+        sector: data.sector || prevPageSector,
+        generalAdmin: data.generalAdmin || prevPageGA,
+        subAdmin: (data.subAdmin || data.branch || data.branchName) || prevPageSub,
+        councilName: resolveMeterCouncil(data) || data.councilName || data.subAdmin || prevPageCouncil,
+        fallbackSector: prevPageSector,
+        fallbackGeneralAdmin: prevPageGA,
+        fallbackSubAdmin: prevPageSub
     });
     // تجميد الحقول الأساسية لمنع العبث بالبيانات مع إبقاء نوع المشترك متاحاً
     freezeBasicMeterFormFields();
@@ -8687,10 +8696,10 @@ const populateMeterFormForSearch = (data) => {
         activeNotice.classList.remove('hidden');
     }
     // إظهار زر الإلغاء والتفريغ
-    (_a = document.getElementById('meter-search-clear-btn')) === null || _a === void 0 ? void 0 : _a.classList.remove('hidden');
+    (_e = document.getElementById('meter-search-clear-btn')) === null || _e === void 0 ? void 0 : _e.classList.remove('hidden');
     // إخفاء نتائج وقوائم البحث المنسدلة
-    (_b = document.getElementById('meter-search-results-box')) === null || _b === void 0 ? void 0 : _b.classList.add('hidden');
-    (_c = document.getElementById('meter-search-suggestions')) === null || _c === void 0 ? void 0 : _c.classList.add('hidden');
+    (_f = document.getElementById('meter-search-results-box')) === null || _f === void 0 ? void 0 : _f.classList.add('hidden');
+    (_g = document.getElementById('meter-search-suggestions')) === null || _g === void 0 ? void 0 : _g.classList.add('hidden');
 };
 const selectMeterSearchRecord = async (item) => {
     let resolved = item;
@@ -9193,17 +9202,55 @@ const setupDepartmentFormFields = (prefix = '', initialValues) => {
     if (!sectorSel || !genSel || !subSel)
         return;
     const userScope = getUserDefaultDepartmentScope();
+    const stripDeptBoilerplate = (v) => normalizeString(v)
+        .replace(/^(قطاع|الاداره العامه لهندسات|الاداره العامه ل|الاداره العامه|هندسه كهرباء|هندسه|فرع)\s+/g, '')
+        .trim();
+    const findBestDeptOption = (options, preferred, fallback) => {
+        if (!Array.isArray(options) || options.length === 0)
+            return '';
+        const tryMatch = (rawCandidate) => {
+            const cand = String(rawCandidate || '').trim();
+            if (!cand)
+                return '';
+            if (options.includes(cand))
+                return cand;
+            const normCand = normalizeString(cand);
+            const exactNorm = options.find(o => normalizeString(o) === normCand);
+            if (exactNorm)
+                return exactNorm;
+            const coreCand = stripDeptBoilerplate(cand);
+            if (coreCand) {
+                const candTokens = coreCand.split(/\s+/).filter(t => t.length >= 2);
+                const partial = options.find(o => {
+                    const normOpt = normalizeString(o);
+                    const coreOpt = stripDeptBoilerplate(o);
+                    if (coreOpt === coreCand || normOpt.includes(coreCand))
+                        return true;
+                    return candTokens.length > 0 && candTokens.every(t => normOpt.includes(t));
+                });
+                if (partial)
+                    return partial;
+            }
+            return '';
+        };
+        return tryMatch(preferred) || tryMatch(fallback) || '';
+    };
     const initSector = (initialValues === null || initialValues === void 0 ? void 0 : initialValues.sector) || userScope.sector;
     const initGA = (initialValues === null || initialValues === void 0 ? void 0 : initialValues.generalAdmin) || userScope.generalAdmin;
     const initSub = (initialValues === null || initialValues === void 0 ? void 0 : initialValues.subAdmin) || userScope.subAdmin;
     const initCouncil = (initialValues === null || initialValues === void 0 ? void 0 : initialValues.councilName) || '';
+    const fbSector = (initialValues === null || initialValues === void 0 ? void 0 : initialValues.fallbackSector) || userScope.sector;
+    const fbGA = (initialValues === null || initialValues === void 0 ? void 0 : initialValues.fallbackGeneralAdmin) || userScope.generalAdmin;
+    const fbSub = (initialValues === null || initialValues === void 0 ? void 0 : initialValues.fallbackSubAdmin) || userScope.subAdmin;
     const updateCouncilsList = (branchVal, preferredCouncil) => {
         if (!councilSel)
             return;
         const councils = getScopedMeterCouncilsForBranch(branchVal || subSel.value || 'all');
         populateSelect(councilSel, councils, 'اختر المجلس القروي...');
         if (preferredCouncil) {
-            const match = councils.find(c => normalizeCouncilKey(c) === normalizeCouncilKey(preferredCouncil));
+            const pKey = normalizeCouncilKey(preferredCouncil);
+            const match = councils.find(c => normalizeCouncilKey(c) === pKey)
+                || councils.find(c => pKey && (normalizeCouncilKey(c).includes(pKey) || pKey.includes(normalizeCouncilKey(c))));
             if (match) {
                 councilSel.value = match;
             }
@@ -9220,8 +9267,9 @@ const setupDepartmentFormFields = (prefix = '', initialValues) => {
         const ga = genSel.value;
         const subs = getSubAdmins(sec, ga);
         populateSelect(subSel, subs, '-- اختر الإدارة الفرعية --');
-        if (selectedSub && subs.includes(selectedSub)) {
-            subSel.value = selectedSub;
+        const matchedSub = findBestDeptOption(subs, selectedSub, fbSub);
+        if (matchedSub) {
+            subSel.value = matchedSub;
         }
         else if (subs.length > 0) {
             subSel.value = subs[0];
@@ -9232,8 +9280,9 @@ const setupDepartmentFormFields = (prefix = '', initialValues) => {
         const sec = sectorSel.value;
         const gas = getGeneralAdminsForSector(sec);
         populateSelect(genSel, gas, '-- اختر الإدارة العامة --');
-        if (selectedGA && gas.includes(selectedGA)) {
-            genSel.value = selectedGA;
+        const matchedGA = findBestDeptOption(gas, selectedGA, fbGA);
+        if (matchedGA) {
+            genSel.value = matchedGA;
         }
         else if (gas.length > 0) {
             genSel.value = gas[0];
@@ -9243,8 +9292,9 @@ const setupDepartmentFormFields = (prefix = '', initialValues) => {
     // Populate Sectors
     const sectors = getAvailableSectors();
     populateSelect(sectorSel, sectors, '-- اختر القطاع --');
-    if (initSector && sectors.includes(initSector)) {
-        sectorSel.value = initSector;
+    const matchedSector = findBestDeptOption(sectors, initSector, fbSector);
+    if (matchedSector) {
+        sectorSel.value = matchedSector;
     }
     else if (sectors.length > 0) {
         sectorSel.value = sectors[0];
