@@ -2412,6 +2412,31 @@
 
             <div class="table-container">
                 <h3>سجل الإصلاحات</h3>
+                <div id="repairs-local-search-bar" style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; margin:10px 0 14px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+                    <div class="input-group" style="flex:2 1 260px; margin:0;">
+                        <label for="repairs-local-search-input" style="font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:4px;">🔍 بحث في سجل الإصلاحات (نفس الصفحة)</label>
+                        <input type="text" id="repairs-local-search-input" placeholder="ابحث بالاسم، كود الاشتراك، شاسية العداد، العنوان، المجلس، مرجع الحساب..." style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; font-size:0.9rem;">
+                    </div>
+                    <div class="input-group" style="flex:1 1 210px; margin:0;">
+                        <label for="repairs-local-status-filter" style="font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:4px;">تصفية حسب الحالة</label>
+                        <select id="repairs-local-status-filter" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; font-size:0.88rem;">
+                            <option value="">الكل</option>
+                            <option value="incoming_pending">⏳ وارد من المجلس (بانتظار الاستلام)</option>
+                            <option value="received_awaiting">✅ تم الاستلام (بانتظار الإصلاح)</option>
+                            <option value="returned_pending">🚚 مرسل للمجلس (بانتظار تأكيد المجلس)</option>
+                            <option value="council_received">🏁 تم استلام المجلس</option>
+                            <option value="returned_from_unit">✔️ تم الرجوع من وحدة الرفع</option>
+                            <option value="not_returned">⏳ لم يرجع من وحدة الرفع</option>
+                            <option value="تم الإصلاح">🔧 تم الإصلاح</option>
+                            <option value="تم تغير العداد">🔄 تم تغير العداد</option>
+                            <option value="لا يمكن إصلاحه">❌ لا يمكن إصلاحه</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <button type="button" id="repairs-local-search-clear" class="btn btn-sm" style="background:#e2e8f0; color:#1e293b; border:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer;">تفريغ البحث</button>
+                        <span id="repairs-local-search-count" style="font-size:0.82rem; font-weight:700; color:#0369a1; background:#e0f2fe; border:1px solid #bae6fd; padding:6px 10px; border-radius:8px; white-space:nowrap;">0 سجل</span>
+                    </div>
+                </div>
                  <div class="responsive-table">
                     <table id="repaired-meters-table">
                         <thead></thead>
@@ -12569,7 +12594,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261224_enable_returned_from_lifting_on_edit_v1"></script>
+  <script defer src="./dist/index.js?v=20261224_repairs_perms_and_local_search_v1"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {

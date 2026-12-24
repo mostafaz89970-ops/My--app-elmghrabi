@@ -273,6 +273,7 @@ const RESTRICTED_EDIT_DELETE_PRINT_KEYS = {
         'meter_unlock_fields_btn', 'mah_edit_btn', 'mah_delete_btn',
         'debt_types_del_btn', 'fees_del_btn', 'cleaning_ex_del_btn', 'peak_del_rule_btn',
         'pending_delete_selected_btn', 'treasury_reset_btn',
+        'repairs_edit_details_btn', 'repairs_delete_btn',
         'ctrl_clear_btn', 'ctrl_adv_clear_btn',
         'print_button', 'print_list_button', 'export_citizen_complaints_btn', 'view_charge_receipts',
         'cm_gear_print_contract', 'cm_gear_print_init_charge_receipt', 'cm_gear_print_exchange_order',
@@ -382,7 +383,7 @@ const LIFTING_AUDITOR_ROLE_GRANTS = {
         'show_panel_admin', 'show_general_reports_card'
     ]),
     buttonPermissions: new Set([
-        'view_button', 'lifting_audit_print_btn', 'lifting_audit_export_btn', 'lifting_audit_reset_filters_btn', 'sm_print_manifest_btn',
+        'view_button', 'repairs_view_details_btn', 'lifting_audit_print_btn', 'lifting_audit_export_btn', 'lifting_audit_reset_filters_btn', 'sm_print_manifest_btn',
         'sm_view_meter_journey_btn', 'sm_view_print_card_btn',
         'sm_faults_view_journey_btn', 'sm_faults_view_details_btn', 'sm_faults_print_manifest_btn',
         'sm_replacement_view_journey_btn', 'sm_replacement_view_details_btn', 'sm_replacement_print_manifest_btn',
@@ -1162,6 +1163,14 @@ let state = {
             'custom_report_generate_btn': { name: 'التقارير الداخلية: زر "إنشاء التقرير" (توليد وعرض نتائج التقرير)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'custom_report_print_btn': { name: 'التقارير الداخلية: زر "طباعة التقرير" (طباعة نتائج التقرير الداخلي)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] },
             'custom_report_shortcuts_btn': { name: 'التقارير الداخلية: أزرار الاختصار السريع من صفحات الكروت (سجل الكروت البديلة)', roles: ['admin', 'supervisor', 'reports', 'user'] },
+            'repairs_confirm_council_btn': { name: 'الإصلاحات — زر الإجراءات: "تأكيد الاستلام من المجلس القروي"', roles: ['admin', 'supervisor'] },
+            'repairs_council_confirm_return_btn': { name: 'الإصلاحات — زر الإجراءات: "تأكيد استلام المجلس من وحدة الرفع"', roles: ['admin', 'supervisor', 'user'] },
+            'repairs_open_repair_btn': { name: 'الإصلاحات — زر الإجراءات: "تسجيل بيانات الإصلاح"', roles: ['admin', 'supervisor'] },
+            'repairs_reinstall_date_btn': { name: 'الإصلاحات — زر الإجراءات: "تسجيل / تعديل تاريخ الرجوع للتركيب"', roles: ['admin', 'supervisor', 'user'] },
+            'repairs_return_to_faults_btn': { name: 'الإصلاحات — زر الإجراءات: "استرجاع العداد للأعطال (عطل أثناء التركيب)"', roles: ['admin', 'supervisor', 'user'] },
+            'repairs_view_details_btn': { name: 'الإصلاحات — زر الإجراءات: "عرض التفاصيل"', roles: ['admin', 'supervisor', 'lifting_auditor', 'reports', 'user'] },
+            'repairs_edit_details_btn': { name: 'الإصلاحات — زر الإجراءات: "تعديل البيانات"', roles: ['admin', 'supervisor'] },
+            'repairs_delete_btn': { name: 'الإصلاحات — زر الإجراءات: "حذف السجل"', roles: ['admin'] },
         },
         reportPermissions: Object.assign({ 'lifting_audit_overview': { name: 'مراجعة وحدة الرفع: ملخص الإنجازات الشامل لجميع الصفحات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_faults_repairs': { name: 'مراجعة وحدة الرفع: تقرير مرسل أعطال والإصلاحات والرجوع للتركيب', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_replacement_substituted': { name: 'مراجعة وحدة الرفع: تقرير مرسل إحلال واستبدال (حالة العداد والتهيئة)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_scrapped_demolition': { name: 'مراجعة وحدة الرفع: تقرير مرسل استغناء وهدم (منتهي الاشتراك)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_councils_performance': { name: 'مراجعة وحدة الرفع: تقرير مقارنة أداء المجالس القروية', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_staff_achievements': { name: 'مراجعة وحدة الرفع: تقرير إنجازات الموظفين والمستلمين والمنفذين', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting_audit_delays_exceptions': { name: 'مراجعة وحدة الرفع: تقرير المتأخرات والملاحظات وتكرار الأعطال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-faults-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل أعطال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-replacement-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل إحلال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-substituted-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل استبدال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-scrapped-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل استغناء', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-demolition-report': { name: 'تقارير صفحات وحدة الرفع: تقرير صفحة مرسل هدم (منتهي الاشتراك)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-demolition-unliquidated-report': { name: 'تقارير صفحات وحدة الرفع: تقرير المنتهي ولم يصفى (مرسل هدم)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'sent-demolition-liquidated-report': { name: 'تقارير صفحات وحدة الرفع: تقرير منتهي الاشتراك — تم التصفية (مرسل هدم)', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_new': { name: 'تقرير حسب الحالة: حالة «جديد»', roles: ['admin', 'supervisor', 'reports'] }, 'status_perm_faults': { name: 'تقرير حسب الحالة: حالة «مرفوع أعطال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_replacement': { name: 'تقرير حسب الحالة: حالة «مرفوع إحلال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_scrapped': { name: 'تقرير حسب الحالة: حالة «استغناء»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_substituted': { name: 'تقرير حسب الحالة: حالة «استبدال»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_demolition': { name: 'تقرير حسب الحالة: حالة «هدم»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_repaired': { name: 'تقرير حسب الحالة: حالة «تم الإصلاح»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_unrepairable': { name: 'تقرير حسب الحالة: حالة «لا يمكن إصلاحه»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'status_perm_replaced': { name: 'تقرير حسب الحالة: حالة «تم استبداله»', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'all-meters': { name: 'التقارير الداخلية: تقرير جميع العدادات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'meters-by-status': { name: 'التقارير الداخلية: تقرير العدادات حسب الحالة', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'lifting-unit-report': { name: 'التقارير الداخلية: تقرير وحدة الرفع', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'prepaid-meters': { name: 'التقارير الداخلية: تقرير عدادات مسبقة الدفع', roles: ['admin', 'supervisor', 'reports'] }, 'technician-activity': { name: 'التقارير الداخلية: تقرير نشاط الفني', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'repairs': { name: 'التقارير الداخلية: تقرير الإصلاحات', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'memos': { name: 'التقارير الداخلية: تقرير المذكرات', roles: ['admin', 'supervisor', 'reports'] }, 'memo_perm_replacement': { name: 'تقرير المذكرات: مذكرة «إحلال»', roles: ['admin', 'supervisor', 'reports'] }, 'memo_perm_faults': { name: 'تقرير المذكرات: مذكرة «أعطال»', roles: ['admin', 'supervisor', 'reports'] }, 'memo_perm_substituted': { name: 'تقرير المذكرات: مذكرة «استبدال»', roles: ['admin', 'supervisor', 'reports'] }, 'memo_perm_demolition': { name: 'تقرير المذكرات: مذكرة «هدم»', roles: ['admin', 'supervisor', 'reports'] }, 'replacement-report': { name: 'التقارير الداخلية: تقرير الإحلال', roles: ['admin', 'supervisor', 'reports', 'lifting_auditor'] }, 'mukayasat': { name: 'التقارير الداخلية: تقرير المعاينات', roles: ['admin', 'supervisor', 'معاينات', 'reports'] }, 'judicial_control': { name: 'التقارير الداخلية: تقرير الضبطية القضائية', roles: ['admin', 'supervisor', 'reports'] }, 'judicial_collection_report': { name: 'التقارير الداخلية: تقرير تحصيل الضبطية', roles: ['admin', 'supervisor', 'reports'] }, 'zinat_collection_report': { name: 'التقارير الداخلية: تقرير تحصيل زينات', roles: ['admin', 'supervisor', 'reports'] }, 'installed_practice_meters': { name: 'التقارير الداخلية: تقرير ممارسات تم تركيب عداد لها', roles: ['admin', 'supervisor', 'reports'] }, 'charging-report': { name: 'التقارير الداخلية: تقرير عمليات شحن كروت الطاقة', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-no-charge-report': { name: 'التقارير الداخلية: تقرير الكروت البديلة (بدون شحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'replacement-with-charge-report': { name: 'التقارير الداخلية: تقرير الكروت البديلة (بشحن)', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'all-card-operations': { name: 'التقارير الداخلية: تقرير حركة الشحن والكروت البديلة الشامل', roles: ['admin', 'supervisor', 'user', 'reports'] }, 'transformers': { name: 'التقارير الداخلية: تقرير بيانات المحولات', roles: ['admin', 'supervisor', 'reports'] }, 'citizen-complaints': { name: 'التقارير الداخلية: تقرير شكاوى المواطنين (التطبيق الأساسي)', roles: ['admin', 'supervisor', 'reports'] } }, buildUrReportPermDefaults()),
         roles: [
@@ -2964,7 +2973,8 @@ function ensureDefaultPermissions(settings) {
             settings.buttonPermissions[key] = JSON.parse(JSON.stringify(val));
         }
         else if (['ctrl_clear_btn', 'ctrl_adv_clear_btn', 'tech_collect_renew_btn', 'ci_edit_btn', 'council_demolition_liquidation_btn', 'lifting_audit_reset_filters_btn'].includes(key)
-            || key.startsWith('sm_')) {
+            || key.startsWith('sm_')
+            || key.startsWith('repairs_')) {
             settings.buttonPermissions[key].name = val.name;
         }
     }
@@ -3543,6 +3553,41 @@ const loadState = async () => {
                         ]]
                 ];
                 extraMappings.forEach(([srcKey, dstKeys]) => {
+                    var _a;
+                    const srcRoles = Array.isArray((_a = btns[srcKey]) === null || _a === void 0 ? void 0 : _a.roles) ? btns[srcKey].roles : null;
+                    if (srcRoles) {
+                        dstKeys.forEach(dk => {
+                            if (btns[dk])
+                                btns[dk].roles = Array.from(new Set(['admin', ...srcRoles]));
+                        });
+                    }
+                    if (Array.isArray(mergedState.users)) {
+                        mergedState.users.forEach((u) => {
+                            if (!u)
+                                return;
+                            if (Array.isArray(u.buttonPermissions) && u.buttonPermissions.includes(srcKey)) {
+                                dstKeys.forEach(dk => { if (!u.buttonPermissions.includes(dk))
+                                    u.buttonPermissions.push(dk); });
+                            }
+                            if (Array.isArray(u.deniedButtonPermissions) && u.deniedButtonPermissions.includes(srcKey)) {
+                                dstKeys.forEach(dk => { if (!u.deniedButtonPermissions.includes(dk))
+                                    u.deniedButtonPermissions.push(dk); });
+                            }
+                        });
+                    }
+                });
+            }
+            if (!mergedState.settings._perm_repairs_page_btns_v1) {
+                mergedState.settings._perm_repairs_page_btns_v1 = true;
+                const btns = mergedState.settings.buttonPermissions || {};
+                const repairsMappings = [
+                    ['confirm_receive_council_meters', ['repairs_confirm_council_btn', 'repairs_open_repair_btn']],
+                    ['council_confirm_return_meters', ['repairs_council_confirm_return_btn', 'repairs_reinstall_date_btn', 'repairs_return_to_faults_btn']],
+                    ['view_button', ['repairs_view_details_btn']],
+                    ['edit_button', ['repairs_edit_details_btn']],
+                    ['delete_button', ['repairs_delete_btn']]
+                ];
+                repairsMappings.forEach(([srcKey, dstKeys]) => {
                     var _a;
                     const srcRoles = Array.isArray((_a = btns[srcKey]) === null || _a === void 0 ? void 0 : _a.roles) ? btns[srcKey].roles : null;
                     if (srcRoles) {
@@ -25350,8 +25395,10 @@ const openSubscriberDetailsPage = (meterId, mode) => {
         (_a = saveButton.parentNode) === null || _a === void 0 ? void 0 : _a.insertBefore(printBtn, saveButton);
     }
     title.textContent = mode === 'view' ? 'عرض تفاصيل المشترك' : 'تعديل بيانات المشترك';
-    saveButton.style.display = mode === 'edit' && hasButtonPermission('edit_button') ? 'inline-flex' : 'none';
-    deleteButton.style.display = mode === 'edit' && hasButtonPermission('delete_button') ? 'inline-flex' : 'none';
+    const hasContextEditPerm = hasButtonPermission('edit_button') || (previousPageId === 'repaired-meters' && hasButtonPermission('repairs_edit_details_btn'));
+    const hasContextDeletePerm = hasButtonPermission('delete_button') || (previousPageId === 'repaired-meters' && hasButtonPermission('repairs_delete_btn'));
+    saveButton.style.display = mode === 'edit' && hasContextEditPerm ? 'inline-flex' : 'none';
+    deleteButton.style.display = mode === 'edit' && hasContextDeletePerm ? 'inline-flex' : 'none';
     // Populate dropdowns
     populateSelect(document.getElementById('details-meterType'), state.settings.meterTypes, 'اختر نوع العداد...');
     populateSelect(document.getElementById('details-newMeterType'), state.settings.meterTypes, 'اختر نوع العداد الجديد...');
@@ -25447,7 +25494,10 @@ const openSubscriberDetailsPage = (meterId, mode) => {
         }
     }
     // Set enabled/disabled state
-    const canEditDetailsForm = isSystemAdmin(loggedInUser) || hasUserRole(loggedInUser, 'supervisor') || hasButtonPermission('edit_button');
+    const canEditDetailsForm = isSystemAdmin(loggedInUser)
+        || hasUserRole(loggedInUser, 'supervisor')
+        || hasButtonPermission('edit_button')
+        || (previousPageId === 'repaired-meters' && hasButtonPermission('repairs_edit_details_btn'));
     const formElements = form.elements;
     for (let i = 0; i < formElements.length; i++) {
         const element = formElements[i];
@@ -25747,6 +25797,21 @@ const UNIFIED_PERMISSION_SECTIONS = [
         ],
         buttonPermissions: [
             'meter_add_record_btn', 'meter_search_btn', 'meter_unlock_fields_btn', 'meter_clear_btn'
+        ]
+    },
+    {
+        id: 'sec-repaired-meters',
+        title: '3أ. صفحة «الإصلاحات» — أزرار عمود الإجراءات',
+        icon: '🔧',
+        buttonPermissions: [
+            'repairs_confirm_council_btn',
+            'repairs_council_confirm_return_btn',
+            'repairs_open_repair_btn',
+            'repairs_reinstall_date_btn',
+            'repairs_return_to_faults_btn',
+            'repairs_view_details_btn',
+            'repairs_edit_details_btn',
+            'repairs_delete_btn'
         ]
     },
     {
@@ -42379,8 +42444,8 @@ const renderRepairedMetersSection = () => {
     }
     if (alertBar) {
         if (totalPendingAlerts > 0) {
-            const canConfirmReceive = hasButtonPermission('confirm_receive_council_meters');
-            const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
+            const canConfirmReceive = hasButtonPermission('repairs_confirm_council_btn') || hasButtonPermission('confirm_receive_council_meters');
+            const canCouncilConfirmReturn = hasButtonPermission('repairs_council_confirm_return_btn') || hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
             const alertParts = [];
             if (pendingCouncilFaults.length > 0) {
                 const councilsList = Array.from(new Set(pendingCouncilFaults.map(m => m.sentFromCouncil || resolveMeterCouncil(m)).filter(Boolean))).join('، ');
@@ -42440,6 +42505,77 @@ const renderRepairedMetersSection = () => {
             return bReceivedOnly - aReceivedOnly;
         return (b.id || 0) - (a.id || 0);
     });
+    const localSearchInput = document.getElementById('repairs-local-search-input');
+    const localStatusFilterEl = document.getElementById('repairs-local-status-filter');
+    const localSearchClearBtn = document.getElementById('repairs-local-search-clear');
+    const localSearchCountEl = document.getElementById('repairs-local-search-count');
+    if (localSearchInput && !localSearchInput.dataset.bound) {
+        localSearchInput.dataset.bound = '1';
+        localSearchInput.addEventListener('input', () => renderRepairedMetersSection());
+    }
+    if (localStatusFilterEl && !localStatusFilterEl.dataset.bound) {
+        localStatusFilterEl.dataset.bound = '1';
+        localStatusFilterEl.addEventListener('change', () => renderRepairedMetersSection());
+    }
+    if (localSearchClearBtn && !localSearchClearBtn.dataset.bound) {
+        localSearchClearBtn.dataset.bound = '1';
+        localSearchClearBtn.addEventListener('click', () => {
+            if (localSearchInput)
+                localSearchInput.value = '';
+            if (localStatusFilterEl)
+                localStatusFilterEl.value = '';
+            renderRepairedMetersSection();
+            localSearchInput === null || localSearchInput === void 0 ? void 0 : localSearchInput.focus();
+        });
+    }
+    const localQuery = String((localSearchInput === null || localSearchInput === void 0 ? void 0 : localSearchInput.value) || '').trim().toLowerCase();
+    const localStatusVal = String((localStatusFilterEl === null || localStatusFilterEl === void 0 ? void 0 : localStatusFilterEl.value) || '').trim();
+    const filteredRepairedMeters = repairedMeters.filter(m => {
+        if (localStatusVal) {
+            const isInc = !!m.sentToMetersAdmin && !m.receivedByMetersAdmin && isFaultyMeterForRepairs(m);
+            const isRetPend = !!m.sentBackToCouncil && !m.receivedBackByCouncil;
+            const isRecAwait = !!m.receivedByMetersAdmin && !m.repairStatus && !m.returnedFromLiftingUnit && isFaultyMeterForRepairs(m);
+            if (localStatusVal === 'incoming_pending' && !isInc)
+                return false;
+            if (localStatusVal === 'received_awaiting' && !isRecAwait)
+                return false;
+            if (localStatusVal === 'returned_pending' && !isRetPend)
+                return false;
+            if (localStatusVal === 'council_received' && !m.receivedBackByCouncil)
+                return false;
+            if (localStatusVal === 'returned_from_unit' && !(m.returnedFromLiftingUnit || m.receivedBackByCouncil))
+                return false;
+            if (localStatusVal === 'not_returned' && (m.returnedFromLiftingUnit || m.receivedBackByCouncil))
+                return false;
+            if (['تم الإصلاح', 'تم تغير العداد', 'لا يمكن إصلاحه'].includes(localStatusVal) && m.repairStatus !== localStatusVal && m.subscriberType !== localStatusVal)
+                return false;
+        }
+        if (localQuery) {
+            const acctCombined = `${m.accountRefF || ''}${m.accountRefH || ''}${m.accountRefY || ''}${m.accountRefM || ''}`;
+            const hay = [
+                m.subscriberName,
+                m.subscriptionCode,
+                m.meterChassisNumber,
+                m.newMeterChassisNumberForReplacement,
+                m.address,
+                resolveMeterCouncil(m),
+                m.panelNumber,
+                m.removalReason,
+                m.subscriberType,
+                m.repairStatus,
+                m.accountReference,
+                acctCombined
+            ].map(v => String(v || '').toLowerCase()).join(' | ');
+            if (!hay.includes(localQuery))
+                return false;
+        }
+        return true;
+    });
+    if (localSearchCountEl) {
+        localSearchCountEl.textContent = (localQuery || localStatusVal)
+            ? `${filteredRepairedMeters.length} من أصل ${repairedMeters.length} سجل`
+            : `${repairedMeters.length} سجل`;
+    }
     document.querySelector('#repaired-meters-table thead').innerHTML = `
 
         <tr>
@@ -42485,14 +42621,14 @@ const renderRepairedMetersSection = () => {
         </tr>
 
     `;
-    if (repairedMeters.length === 0) {
+    if (filteredRepairedMeters.length === 0) {
         const noCouncilMsg = !canAccessAllMeterCouncils() && getUserAllowedCouncils().length === 0
             ? 'لم يتم تعيين أي مجلس قروي لهذا الحساب. يرجى مراجعة مدير النظام لتعيين المجلس القروي أو منح صلاحية الاطلاع على جميع المجالس.'
-            : 'لا توجد بيانات لعرضها.';
+            : ((localQuery || localStatusVal) ? 'لا توجد نتائج مطابقة للبحث في سجل الإصلاحات.' : 'لا توجد بيانات لعرضها.');
         tableBody.innerHTML = `<tr><td colspan="19" style="text-align: center; padding: 20px; color: #64748b;">${noCouncilMsg}</td></tr>`;
         return;
     }
-    repairedMeters.forEach(meter => {
+    filteredRepairedMeters.forEach(meter => {
         const row = document.createElement('tr');
         const isIncomingPending = !!meter.sentToMetersAdmin && !meter.receivedByMetersAdmin && isFaultyMeterForRepairs(meter);
         const isReturnedToCouncilPending = !!meter.sentBackToCouncil && !meter.receivedBackByCouncil;
@@ -42524,14 +42660,15 @@ const renderRepairedMetersSection = () => {
                         : (meter.returnedFromLiftingUnit
                             ? '<span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">✔️ تم الرجوع من وحدة الرفع</span>'
                             : ((meter.repairStatus === 'تم الإصلاح' || meter.repairStatus === 'تم تغير العداد' || meter.subscriberType === 'تم استبداله') ? '<span style="color:#64748b; font-size:0.8rem;">لم يرجع بعد</span>' : '—')))));
-        const canConfirmCouncil = hasButtonPermission('confirm_receive_council_meters');
-        const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
-        const canReturnToFaultsPerm = canCouncilConfirmReturn || canConfirmCouncil || hasButtonPermission('edit_button');
-        const canSetReinstallDatePerm = canReturnToFaultsPerm;
-        const canViewRepair = hasButtonPermission('view_button');
-        const canEditRepair = hasButtonPermission('edit_button');
-        const canDeleteRepair = hasButtonPermission('delete_button');
-        const hasRepairFormAction = !meter.repairStatus && (!meter.sentToMetersAdmin || meter.receivedByMetersAdmin) && isFaultyMeterForRepairs(meter);
+        const canConfirmCouncil = hasButtonPermission('repairs_confirm_council_btn');
+        const canCouncilConfirmReturn = hasButtonPermission('repairs_council_confirm_return_btn');
+        const canOpenRepairFormPerm = hasButtonPermission('repairs_open_repair_btn');
+        const canSetReinstallDatePerm = hasButtonPermission('repairs_reinstall_date_btn');
+        const canReturnToFaultsPerm = hasButtonPermission('repairs_return_to_faults_btn');
+        const canViewRepair = hasButtonPermission('repairs_view_details_btn');
+        const canEditRepair = hasButtonPermission('repairs_edit_details_btn');
+        const canDeleteRepair = hasButtonPermission('repairs_delete_btn');
+        const hasRepairFormAction = canOpenRepairFormPerm && !meter.repairStatus && (!meter.sentToMetersAdmin || meter.receivedByMetersAdmin) && isFaultyMeterForRepairs(meter);
         const hasReinstallDateAction = !isIncomingPending && canSetReinstallDatePerm;
         const hasReturnToFaultsAction = !isIncomingPending
             && !isReturnedToCouncilPending
@@ -42644,17 +42781,18 @@ const renderRepairedMetersSection = () => {
                 return;
             const rowIncomingPending = !!meter.sentToMetersAdmin && !meter.receivedByMetersAdmin && isFaultyMeterForRepairs(meter);
             const rowReturnedPending = !!meter.sentBackToCouncil && !meter.receivedBackByCouncil;
-            const rowHasRepairForm = !meter.repairStatus && (!meter.sentToMetersAdmin || meter.receivedByMetersAdmin) && isFaultyMeterForRepairs(meter);
-            const canConfirmCouncil = hasButtonPermission('confirm_receive_council_meters');
-            const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
-            const canSetReinstallDate = !rowIncomingPending && (canCouncilConfirmReturn || canConfirmCouncil || hasButtonPermission('edit_button'));
+            const canOpenRepairFormPerm = hasButtonPermission('repairs_open_repair_btn');
+            const rowHasRepairForm = canOpenRepairFormPerm && !meter.repairStatus && (!meter.sentToMetersAdmin || meter.receivedByMetersAdmin) && isFaultyMeterForRepairs(meter);
+            const canConfirmCouncil = hasButtonPermission('repairs_confirm_council_btn');
+            const canCouncilConfirmReturn = hasButtonPermission('repairs_council_confirm_return_btn');
+            const canSetReinstallDate = !rowIncomingPending && hasButtonPermission('repairs_reinstall_date_btn');
             const canReturnToFaults = !rowIncomingPending
                 && !rowReturnedPending
-                && (canCouncilConfirmReturn || canConfirmCouncil || hasButtonPermission('edit_button'))
+                && hasButtonPermission('repairs_return_to_faults_btn')
                 && Boolean(meter.receivedBackByCouncil || meter.receivedByMetersAdmin || meter.repairStatus);
-            const canView = hasButtonPermission('view_button');
-            const canEdit = hasButtonPermission('edit_button');
-            const canDel = hasButtonPermission('delete_button');
+            const canView = hasButtonPermission('repairs_view_details_btn');
+            const canEdit = hasButtonPermission('repairs_edit_details_btn');
+            const canDel = hasButtonPermission('repairs_delete_btn');
             const escapeMenuText = (v) => String(v || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
             const iconBadge = (bg, color, icon) => `<span style="width:26px; height:26px; border-radius:8px; background:${bg}; color:${color}; display:inline-flex; align-items:center; justify-content:center; font-size:0.9rem; flex-shrink:0;">${icon}</span>`;
             const menu = document.createElement('div');
@@ -42783,8 +42921,8 @@ const renderFaultyMeterSearchResults = (results) => {
 
                  <td class="actions-cell">
                     <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
-                        ${(meter.sentToMetersAdmin && !meter.receivedByMetersAdmin && hasButtonPermission('confirm_receive_council_meters')) ? `<button type="button" class="btn btn-sm btn-repairs-search-confirm" data-id="${meter.id}" style="background:#059669; color:#fff; padding:5px 10px; font-size:0.78rem; font-weight:700;">✅ تأكيد الاستلام من المجلس</button>` : ''}
-                        <button class="btn btn-repair" data-id="${meter.id}">تسجيل إصلاح</button>
+                        ${(meter.sentToMetersAdmin && !meter.receivedByMetersAdmin && (hasButtonPermission('repairs_confirm_council_btn') || hasButtonPermission('confirm_receive_council_meters'))) ? `<button type="button" class="btn btn-sm btn-repairs-search-confirm" data-id="${meter.id}" style="background:#059669; color:#fff; padding:5px 10px; font-size:0.78rem; font-weight:700;">✅ تأكيد الاستلام من المجلس</button>` : ''}
+                        ${hasButtonPermission('repairs_open_repair_btn') ? `<button class="btn btn-repair" data-id="${meter.id}">تسجيل إصلاح</button>` : ''}
                     </div>
                  </td>
 
@@ -43760,7 +43898,8 @@ const openReplacementMeterReinitModal = (meterIds, onDone, sectionId) => {
 };
 const openReinstallationDateModal = (meterId, onDone) => {
     var _a, _b, _c, _d;
-    const canUpdatePerm = hasButtonPermission('edit_button')
+    const canUpdatePerm = hasButtonPermission('repairs_reinstall_date_btn')
+        || hasButtonPermission('edit_button')
         || hasButtonPermission('council_confirm_return_meters')
         || hasButtonPermission('dispatch_council_meters')
         || hasButtonPermission('confirm_receive_council_meters');
@@ -43866,7 +44005,8 @@ const openReinstallationDateModal = (meterId, onDone) => {
 };
 const openReturnRepairedMeterToFaultsModal = (meterId, onDone) => {
     var _a, _b, _c, _d, _e;
-    const canReturnPerm = hasButtonPermission('council_confirm_return_meters')
+    const canReturnPerm = hasButtonPermission('repairs_return_to_faults_btn')
+        || hasButtonPermission('council_confirm_return_meters')
         || hasButtonPermission('dispatch_council_meters')
         || hasButtonPermission('confirm_receive_council_meters')
         || hasButtonPermission('edit_button');
