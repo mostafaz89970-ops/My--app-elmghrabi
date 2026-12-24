@@ -24919,9 +24919,9 @@ const handlePrintJudicialControlDetails = () => {
                 const mRect = menu.getBoundingClientRect();
                 const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
                 const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-                let leftPos = rect.left;
+                let leftPos = rect.right - mRect.width;
+                if (leftPos < 12) leftPos = Math.max(12, rect.left);
                 if (leftPos + mRect.width > vw - 12) leftPos = Math.max(12, vw - mRect.width - 12);
-                if (leftPos < 12) leftPos = 12;
                 let topPos = rect.bottom + 6;
                 if (topPos + mRect.height > vh - 12) {
                     topPos = Math.max(12, rect.top - mRect.height - 6);
@@ -29978,91 +29978,192 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-    // دالة لتحديث حالة المقايسة وإدارة تسلسل الإجراءات
+    // دالة لتحديث حالة المقايسة وإدارة تسلسل الإجراءات بنوافذ منبثقة عصرية
 
     (window as any).updateMukayasaStatus = async (id: number) => {
 
-        const index = state.mukayasat.findIndex(m => m.id === id);
+        const index = state.mukayasat.findIndex(m => Number(m.id) === Number(id));
 
         if (index === -1) return;
 
         const item = state.mukayasat[index];
 
+        document.getElementById('mukayasa-workflow-modal')?.remove();
 
+        const escHtml = (v: any) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
+        const requesterLabel = escHtml(item.requesterName || 'بدون اسم');
+        const reqNumLabel = escHtml(item.requestNumber || '—');
+        const addrLabel = escHtml(item.address || '—');
+
+        const modal = document.createElement('div');
+        modal.id = 'mukayasa-workflow-modal';
+        modal.className = 'jc-modern-backdrop';
+
+        const closeModal = () => {
+            document.removeEventListener('keydown', onEsc);
+            modal.remove();
+        };
+        const onEsc = (ev: KeyboardEvent) => {
+            if (ev.key === 'Escape') closeModal();
+        };
+        document.addEventListener('keydown', onEsc);
+        modal.addEventListener('click', (ev) => {
+            if (ev.target === modal) closeModal();
+        });
+
+        const kpiBar = `
+            <div class="jc-modern-kpi">
+                <span class="jc-modern-pill">👤 <b>الطالب:</b> ${requesterLabel}</span>
+                <span class="jc-modern-pill">🧾 <b>رقم الطلب:</b> ${reqNumLabel}</span>
+                <span class="jc-modern-pill">📍 <b>العنوان:</b> ${addrLabel}</span>
+            </div>
+        `;
 
         if (item.status === 'قيد المعالجة') {
 
-            if (confirm('هل أنت متأكد من تأكيد بيانات المعاينة؟ ستصبح المقايسة قابلة للسداد.')) {
-
+            modal.innerHTML = `
+                <div class="jc-modern-modal" role="dialog" aria-modal="true">
+                    <div class="jc-modern-header">
+                        <div class="jc-modern-title-wrap">
+                            <span class="jc-modern-icon">✅</span>
+                            <div>
+                                <h4 class="jc-modern-title">تأكيد بيانات المعاينة</h4>
+                                <div class="jc-modern-subtitle">تحويل حالة المقايسة إلى «المقايسة قابلة السداد»</div>
+                            </div>
+                        </div>
+                        <button type="button" id="muk-wf-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
+                    </div>
+                    <div class="jc-modern-body">
+                        ${kpiBar}
+                        <div style="background:#f0f9ff; border:1px solid #bae6fd; color:#0c4a6e; padding:12px 14px; border-radius:11px; font-size:0.9rem; font-weight:600; line-height:1.6;">
+                            هل أنت متأكد من تأكيد بيانات المعاينة لهذه المقايسة؟ ستصبح المقايسة متاحة للسداد في الخطوة التالية.
+                        </div>
+                    </div>
+                    <div class="jc-modern-actions">
+                        <button type="button" id="muk-wf-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                        <button type="button" id="muk-wf-confirm" class="jc-modern-btn jc-modern-btn-primary">✅ تأكيد بيانات المعاينة</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('#muk-wf-close-x')?.addEventListener('click', closeModal);
+            modal.querySelector('#muk-wf-cancel')?.addEventListener('click', closeModal);
+            modal.querySelector('#muk-wf-confirm')?.addEventListener('click', async () => {
+                closeModal();
                 item.status = 'المقايسة قابلة السداد';
-
                 logActivity('تحديث حالة مقايسة', `تم تغيير حالة المقايسة رقم ${item.requestNumber} إلى قابلة للسداد`);
-
                 await saveState();
-
                 renderMukayasatList();
-
                 showToast('تم تأكيد البيانات، المقايسة الآن قابلة للسداد.');
-
-            }
+            });
 
         } else if (item.status === 'المقايسة قابلة السداد') {
 
-            if (confirm('هل تم سداد القيمة والصرف من المخزن؟')) {
-
+            modal.innerHTML = `
+                <div class="jc-modern-modal" role="dialog" aria-modal="true">
+                    <div class="jc-modern-header jc-header-amber">
+                        <div class="jc-modern-title-wrap">
+                            <span class="jc-modern-icon">📦</span>
+                            <div>
+                                <h4 class="jc-modern-title">تأكيد السداد والصرف من المخزن</h4>
+                                <div class="jc-modern-subtitle">تحويل حالة المقايسة إلى «تم الصرف من المخزن»</div>
+                            </div>
+                        </div>
+                        <button type="button" id="muk-wf-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
+                    </div>
+                    <div class="jc-modern-body">
+                        ${kpiBar}
+                        <div class="jc-modern-alert" style="margin-bottom:0;">
+                            <span style="font-size:1.15rem;">📦</span>
+                            <div style="font-size:0.9rem; font-weight:600; line-height:1.6;">
+                                هل تم سداد قيمة المقايسة واعتماد الصرف من المخزن بنجاح؟
+                            </div>
+                        </div>
+                    </div>
+                    <div class="jc-modern-actions">
+                        <button type="button" id="muk-wf-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                        <button type="button" id="muk-wf-confirm" class="jc-modern-btn jc-modern-btn-amber">📦 تأكيد الصرف من المخزن</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('#muk-wf-close-x')?.addEventListener('click', closeModal);
+            modal.querySelector('#muk-wf-cancel')?.addEventListener('click', closeModal);
+            modal.querySelector('#muk-wf-confirm')?.addEventListener('click', async () => {
+                closeModal();
                 item.status = 'تم الصرف من المخزن';
-
                 logActivity('تحديث حالة مقايسة', `تم تغيير حالة المقايسة رقم ${item.requestNumber} إلى تم الصرف من المخزن`);
-
                 await saveState();
-
                 renderMukayasatList();
-
                 showToast('تم تحديث الحالة إلى تم الصرف من المخزن.');
-
-            }
+            });
 
         } else if (item.status === 'تم الصرف من المخزن') {
 
-            const chassis = prompt('أدخل رقم شاسية العداد:');
-
-            if (chassis === null) return; // Cancelled
-
-            if (!chassis.trim()) { showToast('رقم الشاسية مطلوب', 'error'); return; }
-
-
-
-            const code = prompt('أدخل كود المشترك:');
-
-            if (code === null) return;
-
-            if (!code.trim()) { showToast('كود المشترك مطلوب', 'error'); return; }
-
-
-
-            const panel = prompt('أدخل رقم اللوحة:');
-
-            if (panel === null) return;
-
-
-
-            item.meterChassisNumber = chassis;
-
-            item.subscriptionCode = code;
-
-            item.panelNumber = panel;
-
-            item.status = 'مكتمل'; // الحالة النهائية
-
-
-
-            logActivity('إتمام مقايسة', `تم إتمام المقايسة رقم ${item.requestNumber} وتركيب العداد (شاسية: ${chassis})`);
-
-            await saveState();
-
-            renderMukayasatList();
-
-            showToast('تم إكمال المقايسة وحفظ بيانات العداد بنجاح.');
+            modal.innerHTML = `
+                <div class="jc-modern-modal" role="dialog" aria-modal="true">
+                    <div class="jc-modern-header jc-header-success">
+                        <div class="jc-modern-title-wrap">
+                            <span class="jc-modern-icon">⚡</span>
+                            <div>
+                                <h4 class="jc-modern-title">إدخال بيانات العداد وإتمام المقايسة</h4>
+                                <div class="jc-modern-subtitle">إغلاق المقايسة وتحديث بيانات العداد المركب</div>
+                            </div>
+                        </div>
+                        <button type="button" id="muk-wf-close-x" class="jc-modern-close" aria-label="إغلاق">✕</button>
+                    </div>
+                    <form id="muk-wf-meter-form">
+                        <div class="jc-modern-body">
+                            ${kpiBar}
+                            <div class="jc-modern-field">
+                                <label for="muk-wf-chassis">رقم شاسية العداد <span style="color:#dc2626;">*</span></label>
+                                <input type="text" id="muk-wf-chassis" class="jc-modern-input" placeholder="أدخل رقم شاسية العداد..." value="${escHtml(item.meterChassisNumber || '')}" required>
+                            </div>
+                            <div class="jc-modern-field">
+                                <label for="muk-wf-code">كود المشترك <span style="color:#dc2626;">*</span></label>
+                                <input type="text" id="muk-wf-code" class="jc-modern-input" placeholder="أدخل كود الاشتراك..." value="${escHtml(item.subscriptionCode || '')}" required>
+                            </div>
+                            <div class="jc-modern-field" style="margin-bottom:0;">
+                                <label for="muk-wf-panel">رقم اللوحة (اختياري)</label>
+                                <input type="text" id="muk-wf-panel" class="jc-modern-input" placeholder="أدخل رقم اللوحة إن وُجد..." value="${escHtml(item.panelNumber || '')}">
+                            </div>
+                        </div>
+                        <div class="jc-modern-actions">
+                            <button type="button" id="muk-wf-cancel" class="jc-modern-btn jc-modern-btn-cancel">إلغاء</button>
+                            <button type="submit" class="jc-modern-btn jc-modern-btn-success">⚡ حفظ وإتمام المقايسة</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('#muk-wf-close-x')?.addEventListener('click', closeModal);
+            modal.querySelector('#muk-wf-cancel')?.addEventListener('click', closeModal);
+            (modal.querySelector('#muk-wf-chassis') as HTMLInputElement | null)?.focus();
+            modal.querySelector('#muk-wf-meter-form')?.addEventListener('submit', async (ev) => {
+                ev.preventDefault();
+                const chassis = String((modal.querySelector('#muk-wf-chassis') as HTMLInputElement)?.value || '').trim();
+                const code = String((modal.querySelector('#muk-wf-code') as HTMLInputElement)?.value || '').trim();
+                const panel = String((modal.querySelector('#muk-wf-panel') as HTMLInputElement)?.value || '').trim();
+                if (!chassis) {
+                    showToast('رقم الشاسية مطلوب', 'error');
+                    (modal.querySelector('#muk-wf-chassis') as HTMLInputElement | null)?.focus();
+                    return;
+                }
+                if (!code) {
+                    showToast('كود المشترك مطلوب', 'error');
+                    (modal.querySelector('#muk-wf-code') as HTMLInputElement | null)?.focus();
+                    return;
+                }
+                closeModal();
+                item.meterChassisNumber = chassis;
+                item.subscriptionCode = code;
+                item.panelNumber = panel;
+                item.status = 'مكتمل';
+                logActivity('إتمام مقايسة', `تم إتمام المقايسة رقم ${item.requestNumber} وتركيب العداد (شاسية: ${chassis})`);
+                await saveState();
+                renderMukayasatList();
+                showToast('تم إكمال المقايسة وحفظ بيانات العداد بنجاح.');
+            });
 
         }
 
@@ -30155,6 +30256,19 @@ const handlePrintJudicialControlDetails = () => {
                 ? `<span style="width:7px; height:7px; border-radius:999px; background:${wf.dot}; display:inline-block;"></span>`
                 : '';
 
+            const getMukayasaStatusPill = (stRaw: any) => {
+                const st = String(stRaw || '').trim();
+                const cfg: Record<string, { bg: string; color: string; border: string }> = {
+                    'قيد المعالجة': { bg: '#ecfeff', color: '#0e7490', border: '#a5f3fc' },
+                    'المقايسة قابلة السداد': { bg: '#fffbeb', color: '#b45309', border: '#fde68a' },
+                    'تم الصرف من المخزن': { bg: '#eef2ff', color: '#4338ca', border: '#c7d2fe' },
+                    'مكتمل': { bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' },
+                    'مرفوض': { bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' }
+                };
+                const style = cfg[st] || { bg: '#f1f5f9', color: '#334155', border: '#cbd5e1' };
+                return `<span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.78rem; font-weight:700; background:${style.bg}; color:${style.color}; border:1px solid ${style.border}; white-space:nowrap;">${st || '—'}</span>`;
+            };
+
             const row = document.createElement('tr');
 
             row.innerHTML = `
@@ -30171,7 +30285,7 @@ const handlePrintJudicialControlDetails = () => {
 
             <td>${item.establishmentType || ''}</td>
 
-            <td>${item.status || ''}</td>
+            <td>${getMukayasaStatusPill(item.status)}</td>
 
             <td class="actions-cell" style="white-space: nowrap; text-align: center;">
                 ${hasAnyAction ? `
@@ -30274,9 +30388,9 @@ const handlePrintJudicialControlDetails = () => {
                 const mRect = menu.getBoundingClientRect();
                 const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
                 const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-                let leftPos = rect.left;
+                let leftPos = rect.right - mRect.width;
+                if (leftPos < 12) leftPos = Math.max(12, rect.left);
                 if (leftPos + mRect.width > vw - 12) leftPos = Math.max(12, vw - mRect.width - 12);
-                if (leftPos < 12) leftPos = 12;
                 let topPos = rect.bottom + 6;
                 if (topPos + mRect.height > vh - 12) {
                     topPos = Math.max(12, rect.top - mRect.height - 6);
@@ -59710,9 +59824,9 @@ const openDebtPayoffModal = (debtId: string) => {
                 const mRect = menu.getBoundingClientRect();
                 const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
                 const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-                let leftPos = rect.left;
+                let leftPos = rect.right - mRect.width;
+                if (leftPos < 12) leftPos = Math.max(12, rect.left);
                 if (leftPos + mRect.width > vw - 12) leftPos = Math.max(12, vw - mRect.width - 12);
-                if (leftPos < 12) leftPos = 12;
                 let topPos = rect.bottom + 6;
                 if (topPos + mRect.height > vh - 12) {
                     topPos = Math.max(12, rect.top - mRect.height - 6);
@@ -62765,9 +62879,9 @@ const openDebtPayoffModal = (debtId: string) => {
                 const mRect = menu.getBoundingClientRect();
                 const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
                 const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-                let leftPos = rect.left;
+                let leftPos = rect.right - mRect.width;
+                if (leftPos < 12) leftPos = Math.max(12, rect.left);
                 if (leftPos + mRect.width > vw - 12) leftPos = Math.max(12, vw - mRect.width - 12);
-                if (leftPos < 12) leftPos = 12;
                 let topPos = rect.bottom + 6;
                 if (topPos + mRect.height > vh - 12) {
                     topPos = Math.max(12, rect.top - mRect.height - 6);

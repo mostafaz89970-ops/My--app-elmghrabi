@@ -2144,6 +2144,51 @@ body.dark-mode table tbody tr:hover {
     transform: translateX(-2px);
 }
 
+.jc-floating-menu-item span:last-child {
+    flex: 1;
+}
+
+body.dark-mode .jc-floating-menu {
+    background: rgba(30, 41, 59, 0.96);
+    border-color: rgba(100, 116, 139, 0.45);
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+}
+
+body.dark-mode .jc-floating-menu-header {
+    color: #cbd5e1;
+    border-bottom-color: rgba(100, 116, 139, 0.35);
+}
+
+body.dark-mode .jc-floating-menu-item:hover {
+    background: rgba(56, 189, 248, 0.16);
+}
+
+#mukayasat-search-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    padding: 12px 14px;
+    background: var(--card-bg, #f8fafc);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 12px;
+    margin-bottom: 14px;
+}
+
+#mukayasat-search-form .table-filter {
+    padding: 8px 12px;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.42);
+    background: var(--bg-color, #ffffff);
+    font-size: 0.88rem;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#mukayasat-search-form .table-filter:focus {
+    outline: none;
+    border-color: #0284c7;
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16);
+}
+
 .jc-modern-header.jc-header-amber {
     background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(217, 119, 6, 0.05) 100%);
 }
