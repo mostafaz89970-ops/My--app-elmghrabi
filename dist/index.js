@@ -8787,7 +8787,7 @@ const handleMeterRegistrationSearch = async () => {
             resultsBox.classList.add('hidden');
             resultsBox.innerHTML = '';
         }
-        showToast(`لم يتم العثور على أي بيانات مطابقة للبحث في تطبيقي والتطبيق الآخر: "${query}"`, 'error');
+        showToast(`لم يتم العثور على أي بيانات مطابقة للبحث: "${query}"`, 'error');
         return;
     }
     if (matches.length === 1) {
@@ -8843,7 +8843,7 @@ const renderMeterSearchResultsTable = (matches, isFetchingExternal = false) => {
         <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
             <div style="padding: 10px 14px; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-weight: 800; font-size: 0.9rem; color: #1e293b;">
-                    📋 تم العثور على ${matches.length} نتيجة مطابقة (تطبيقي + التطبيق الآخر). اختر السجل المطلوب لتعبئته في النموذج:${fetchingBanner}
+                    📋 تم العثور على ${matches.length} نتيجة مطابقة. اختر السجل المطلوب لتعبئته في النموذج:${fetchingBanner}
                 </span>
                 <button type="button" id="btn-close-meter-results" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #64748b; line-height: 1;">&times;</button>
             </div>
@@ -8956,7 +8956,7 @@ const handleMeterRegistrationLiveSuggestions = () => {
         renderMeterSuggestionsItems(localMatches, suggestionsEl, query);
     }
     else {
-        suggestionsEl.innerHTML = `<div style="padding:10px 14px; font-size:0.84rem; color:#0284c7; font-weight:700;">⏳ جاري البحث في تطبيقي والتطبيق الآخر...</div>`;
+        suggestionsEl.innerHTML = `<div style="padding:10px 14px; font-size:0.84rem; color:#0284c7; font-weight:700;">⏳ جاري البحث...</div>`;
         suggestionsEl.classList.remove('hidden');
     }
     const ctrl = new AbortController();
