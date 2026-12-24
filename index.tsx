@@ -34754,9 +34754,15 @@ const handlePrintJudicialControlDetails = () => {
 
             (document.getElementById(`${formPrefix}reinstallationDate`) as HTMLInputElement)?.value ||
 
-            (document.getElementById(`${formPrefix}repairStatus`) as HTMLSelectElement)?.value
+            (document.getElementById(`${formPrefix}repairStatus`) as HTMLSelectElement)?.value ||
+
+            (document.getElementById(`${formPrefix}returnedFromLiftingUnit`) as HTMLInputElement)?.checked
 
         );
+
+        const detailsFormEl = formPrefix === 'details-' ? (document.getElementById('subscriber-details-form') as HTMLFormElement | null) : null;
+        const isDetailsEditMode = Boolean(detailsFormEl && detailsFormEl.dataset.detailsMode === 'edit');
+        const isReplacedMeterStatus = subscriberType === 'تم استبداله' || subscriberType === 'تم تغير العداد';
 
 
 
@@ -34800,7 +34806,7 @@ const handlePrintJudicialControlDetails = () => {
 
             showChangeSubscription = false;
 
-            showRepairedInfo = false;
+            showRepairedInfo = hasRepairedData || isDetailsEditMode;
 
         } else if (isReplacement) {
 
@@ -34812,7 +34818,7 @@ const handlePrintJudicialControlDetails = () => {
 
             showChangeSubscription = false;
 
-            showRepairedInfo = false;
+            showRepairedInfo = hasRepairedData || isReplacedMeterStatus || isDetailsEditMode;
 
         } else if (isDemolition) {
 
@@ -35460,7 +35466,7 @@ const handlePrintJudicialControlDetails = () => {
 
         let repairItems = '';
 
-        if (isRepairedRecord) {
+        if (isRepairedRecord || meter.returnedFromLiftingUnit || meter.receivedBackByCouncil || meter.repairStatus) {
 
             let durationRow = '';
 
@@ -35494,7 +35500,7 @@ const handlePrintJudicialControlDetails = () => {
 
                 createRow('تاريخ الرجوع للتركيب', meter.reinstallationDate || meter.installationDateForReplacement),
 
-                createRow('الرجوع من وحدة الرفع', meter.returnedFromLiftingUnit ? '✔️ تم الرجوع من وحدة الرفع' : (meter.repairStatus === 'تم الإصلاح' || meter.subscriberType === 'تم الإصلاح' ? 'لم يرجع بعد' : '')),
+                createRow('الرجوع من وحدة الرفع', (meter.returnedFromLiftingUnit || meter.receivedBackByCouncil) ? '✔️ تم الرجوع من وحدة الرفع' : (meter.repairStatus === 'تم الإصلاح' || meter.subscriberType === 'تم الإصلاح' || meter.repairStatus === 'تم تغير العداد' || meter.subscriberType === 'تم استبداله' ? 'لم يرجع بعد' : '')),
 
                 durationRow
 
@@ -36069,6 +36075,7 @@ const handlePrintJudicialControlDetails = () => {
 
 
         const form = document.getElementById('subscriber-details-form') as HTMLFormElement;
+        form.dataset.detailsMode = mode;
 
         
 
@@ -36280,6 +36287,16 @@ const handlePrintJudicialControlDetails = () => {
 
             }
 
+            const reinstDateEl = document.getElementById('details-reinstallationDate') as HTMLInputElement | null;
+            if (reinstDateEl && !reinstDateEl.value && meter.installationDateForReplacement) {
+                reinstDateEl.value = meter.installationDateForReplacement;
+            }
+
+        }
+
+        const returnedLiftingCb = document.getElementById('details-returnedFromLiftingUnit') as HTMLInputElement | null;
+        if (returnedLiftingCb) {
+            returnedLiftingCb.checked = Boolean(meter.returnedFromLiftingUnit || meter.receivedBackByCouncil);
         }
 
 
@@ -36316,13 +36333,15 @@ const handlePrintJudicialControlDetails = () => {
 
         // Set enabled/disabled state
 
+        const canEditDetailsForm = isSystemAdmin(loggedInUser) || hasUserRole(loggedInUser, 'supervisor') || hasButtonPermission('edit_button');
+
         const formElements = form.elements;
 
         for (let i = 0; i < formElements.length; i++) {
 
             const element = formElements[i] as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLFieldSetElement;
 
-            element.disabled = (mode === 'view' || !(isSystemAdmin(loggedInUser) || hasUserRole(loggedInUser, 'supervisor')));
+            element.disabled = (mode === 'view' || !canEditDetailsForm);
 
         }
 
@@ -36362,7 +36381,10 @@ const handlePrintJudicialControlDetails = () => {
 
                 if (!field) return;
 
-
+                if (field instanceof HTMLInputElement && field.type === 'checkbox') {
+                    (group as HTMLElement).style.display = field.checked ? '' : 'none';
+                    return;
+                }
 
                 const val = (field.value || '').trim();
 
@@ -36510,14 +36532,6 @@ const handlePrintJudicialControlDetails = () => {
 
             updatedData.installationStatus = '';
 
-            updatedData.repairStatus = '';
-
-            updatedData.repairDate = '';
-
-            updatedData.reinstallationDate = '';
-
-            updatedData.returnedFromLiftingUnit = false;
-
             updatedData.newMeterChassisNumberForReplacement = '';
 
             updatedData.installationDateForReplacement = '';
@@ -36626,6 +36640,31 @@ const handlePrintJudicialControlDetails = () => {
 
         stampItemWithScope(updatedData);
 
+        if (updatedData.returnedFromLiftingUnit) {
+            const effectiveInstallDate = String(
+                updatedData.reinstallationDate
+                || updatedData.installationDateForReplacement
+                || originalMeter.reinstallationDate
+                || originalMeter.installationDateForReplacement
+                || ''
+            ).trim();
+            if (effectiveInstallDate && !originalMeter.receivedBackByCouncil) {
+                const actionText = (updatedData.repairStatus === 'تم تغير العداد' || updatedData.subscriberType === 'تم استبداله' || updatedData.subscriberType === 'تم تغير العداد')
+                    ? 'تم الاستبدال'
+                    : 'تم الإصلاح';
+                updatedData.receivedBackByCouncil = true;
+                updatedData.receivedBackByCouncilDate = effectiveInstallDate;
+                updatedData.receivedBackByCouncilBy = originalMeter.receivedBackByCouncilBy || updatedData.installedBy || originalMeter.installedBy || loggedInUser?.fullName || 'مستخدم';
+                updatedData.sentBackToCouncil = true;
+                updatedData.sentBackToCouncilDate = originalMeter.sentBackToCouncilDate || updatedData.repairDate || originalMeter.repairDate || effectiveInstallDate;
+                updatedData.sentBackToCouncilAction = originalMeter.sentBackToCouncilAction || actionText;
+                if (!updatedData.reinstallationDate) updatedData.reinstallationDate = effectiveInstallDate;
+            }
+        } else if ((originalMeter.returnedFromLiftingUnit || originalMeter.receivedBackByCouncil) && updatedData.returnedFromLiftingUnit === false) {
+            updatedData.receivedBackByCouncil = false;
+            updatedData.receivedBackByCouncilDate = '';
+        }
+
         state.meters[meterIndex] = { ...originalMeter, ...updatedData };
 
 
@@ -36656,7 +36695,7 @@ const handlePrintJudicialControlDetails = () => {
 
             demolitionDate: 'تاريخ الهدم', meterReceivedBy: 'القائم بالاستلام', repairStatus: 'حالة الإصلاح',
 
-            repairDate: 'تاريخ الإصلاح', reinstallationDate: 'تاريخ الرجوع للتركيب',
+            repairDate: 'تاريخ الإصلاح', reinstallationDate: 'تاريخ الرجوع للتركيب', returnedFromLiftingUnit: 'الرجوع من وحدة الرفع',
 
             accountRefF: 'مرجع ف', accountRefH: 'مرجع ح', accountRefY: 'مرجع ي', accountRefM: 'مرجع م',
 
@@ -36670,7 +36709,9 @@ const handlePrintJudicialControlDetails = () => {
 
                 const label = fieldLabels[key] || key;
 
-                changes.push(`${label}: من "${originalMeter[key] || 'فارغ'}" إلى "${updatedData[key] || 'فارغ'}"`);
+                const formatLogVal = (v: any) => typeof v === 'boolean' ? (v ? 'نعم' : 'لا') : (v || 'فارغ');
+
+                changes.push(`${label}: من "${formatLogVal(originalMeter[key])}" إلى "${formatLogVal(updatedData[key])}"`);
 
             }
 
@@ -39599,13 +39640,15 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
-                const repairItems = isRepaired ? [
+                const repairItems = (isRepaired || meter.returnedFromLiftingUnit || meter.receivedBackByCouncil || meter.repairStatus) ? [
 
                     createDetailItem('حالة الإصلاح', meter.repairStatus, 'repairStatus'),
 
                     createDetailItem('تاريخ الإصلاح', meter.repairDate, 'repairDate'),
 
-                    createDetailItem('تاريخ الرجوع للتركيب', meter.reinstallationDate, 'reinstallationDate'),
+                    createDetailItem('تاريخ الرجوع للتركيب', meter.reinstallationDate || meter.installationDateForReplacement, 'reinstallationDate'),
+
+                    createDetailItem('الرجوع من وحدة الرفع', (meter.returnedFromLiftingUnit || meter.receivedBackByCouncil) ? '✔️ تم الرجوع من وحدة الرفع' : '', 'returnedFromLiftingUnit'),
 
                     createDetailItem('شاسية عداد بديل (إصلاح)', meter.newMeterChassisNumberForReplacement, 'newMeterChassisNumberForReplacement')
 
@@ -58769,7 +58812,7 @@ const openDebtPayoffModal = (debtId: string) => {
 
             const isIncomingPending = !!meter.sentToMetersAdmin && !meter.receivedByMetersAdmin && isFaultyMeterForRepairs(meter);
             const isReturnedToCouncilPending = !!meter.sentBackToCouncil && !meter.receivedBackByCouncil;
-            const isReceivedAwaitingRepair = !!meter.receivedByMetersAdmin && !meter.repairStatus && isFaultyMeterForRepairs(meter);
+            const isReceivedAwaitingRepair = !!meter.receivedByMetersAdmin && !meter.repairStatus && !meter.returnedFromLiftingUnit && isFaultyMeterForRepairs(meter);
             if (isIncomingPending) {
                 row.style.background = '#fffbeb';
             } else if (isReturnedToCouncilPending) {
@@ -58804,7 +58847,7 @@ const openDebtPayoffModal = (debtId: string) => {
                             ? `<span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">✅ تم الاستلام من المجلس (${meter.receivedByMetersAdminDate || ''})</span>`
                             : (meter.returnedFromLiftingUnit
                                 ? '<span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700;">✔️ تم الرجوع من وحدة الرفع</span>'
-                                : (meter.repairStatus === 'تم الإصلاح' ? '<span style="color:#64748b; font-size:0.8rem;">لم يرجع بعد</span>' : '—')))));
+                                : ((meter.repairStatus === 'تم الإصلاح' || meter.repairStatus === 'تم تغير العداد' || meter.subscriberType === 'تم استبداله') ? '<span style="color:#64748b; font-size:0.8rem;">لم يرجع بعد</span>' : '—')))));
 
             const canConfirmCouncil = hasButtonPermission('confirm_receive_council_meters');
             const canCouncilConfirmReturn = hasButtonPermission('council_confirm_return_meters') || hasButtonPermission('dispatch_council_meters');
@@ -90291,6 +90334,8 @@ const setupOrgHierarchyEvents = () => {
         document.getElementById('details-meterType')?.addEventListener('change', () => updateMeterFormVisibility('details-'));
 
         document.getElementById('details-subscriberType')?.addEventListener('change', () => updateMeterFormVisibility('details-'));
+
+        document.getElementById('details-repairStatus')?.addEventListener('change', () => updateMeterFormVisibility('details-'));
 
 
 
