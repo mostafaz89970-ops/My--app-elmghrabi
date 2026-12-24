@@ -30104,6 +30104,190 @@ const handlePrintJudicialControlDetails = () => {
 
 
 
+    const renderMukayasatRows = (itemsToRender: DataItem[], emptyMessage: string) => {
+
+        const tableBody = document.querySelector('#mukayasat-table tbody') as HTMLElement | null;
+
+        if (!tableBody) return;
+
+        tableBody.innerHTML = '';
+
+        const closeMukayasatFloatingMenu = () => {
+            document.getElementById('mukayasat-floating-actions-menu')?.remove();
+        };
+        closeMukayasatFloatingMenu();
+
+        if (itemsToRender.length === 0) {
+
+            tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 20px; color: #64748b;">${emptyMessage}</td></tr>`;
+
+            return;
+
+        }
+
+        const getMukayasaWorkflowConfig = (item: DataItem) => {
+            if (item.status === 'قيد المعالجة') {
+                return { label: 'تأكيد بيانات المعاينة', icon: '✅', color: '#0e7490', bg: '#ecfeff', border: '#22d3ee', tintBg: '#ecfeff', dot: '#0891b2' };
+            }
+            if (item.status === 'المقايسة قابلة السداد') {
+                return { label: 'صرف من المخزن', icon: '📦', color: '#b45309', bg: '#fef3c7', border: '#f59e0b', tintBg: '#fffbeb', dot: '#d97706' };
+            }
+            if (item.status === 'تم الصرف من المخزن') {
+                return { label: 'إدخال بيانات العداد', icon: '⚡', color: '#047857', bg: '#ecfdf5', border: '#34d399', tintBg: '#ecfdf5', dot: '#059669' };
+            }
+            return null;
+        };
+
+        const canView = hasButtonPermission('view_button');
+        const canEdit = hasButtonPermission('edit_button');
+        const canDel = hasButtonPermission('delete_button');
+
+        itemsToRender.forEach(item => {
+
+            const wf = getMukayasaWorkflowConfig(item);
+            const hasAnyAction = Boolean(wf || canView || canEdit || canDel);
+
+            const triggerBtnStyle = wf
+                ? `background:${wf.tintBg}; color:${wf.color}; border:1px solid ${wf.border}; padding:5px 12px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.8rem; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 2px rgba(0,0,0,0.06); white-space:nowrap;`
+                : 'background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; padding:5px 12px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.8rem; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 2px rgba(0,0,0,0.06); white-space:nowrap;';
+
+            const statusDotHtml = wf
+                ? `<span style="width:7px; height:7px; border-radius:999px; background:${wf.dot}; display:inline-block;"></span>`
+                : '';
+
+            const row = document.createElement('tr');
+
+            row.innerHTML = `
+
+            <td>${item.requesterName || ''}</td>
+
+            <td>${item.requestNumber || ''}</td>
+
+            <td>${item.nationalId || ''}</td>
+
+            <td>${item.address || ''}</td>
+
+            <td>${item.mobile || ''}</td>
+
+            <td>${item.establishmentType || ''}</td>
+
+            <td>${item.status || ''}</td>
+
+            <td class="actions-cell" style="white-space: nowrap; text-align: center;">
+                ${hasAnyAction ? `
+                    <button type="button" class="btn btn-sm mukayasat-row-menu-btn" data-mukayasa-id="${item.id}" style="${triggerBtnStyle}" title="قائمة الإجراءات">
+                        ${statusDotHtml}
+                        <span>⋮ الإجراءات</span>
+                        <span style="font-size:0.72rem; opacity:0.75;">▾</span>
+                    </button>
+                ` : '<span style="color:#94a3b8; font-size:0.8rem;">—</span>'}
+            </td>
+
+        `;
+
+            tableBody.appendChild(row);
+
+        });
+
+        if (!(window as any).__mukayasatFloatingMenuBound) {
+            (window as any).__mukayasatFloatingMenuBound = true;
+            document.addEventListener('click', (ev) => {
+                const target = ev.target as HTMLElement | null;
+                if (target?.closest('#mukayasat-floating-actions-menu') || target?.closest('.mukayasat-row-menu-btn')) return;
+                closeMukayasatFloatingMenu();
+            });
+            document.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Escape') closeMukayasatFloatingMenu();
+            });
+            window.addEventListener('scroll', closeMukayasatFloatingMenu, true);
+            window.addEventListener('resize', closeMukayasatFloatingMenu);
+        }
+
+        tableBody.querySelectorAll<HTMLButtonElement>('.mukayasat-row-menu-btn').forEach(btn => {
+            btn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const trigger = ev.currentTarget as HTMLElement;
+                const mukayasaId = parseInt(trigger.getAttribute('data-mukayasa-id') || '', 10);
+                if (isNaN(mukayasaId)) return;
+
+                const existing = document.getElementById('mukayasat-floating-actions-menu');
+                if (existing && Number(existing.getAttribute('data-mukayasa-id')) === mukayasaId) {
+                    closeMukayasatFloatingMenu();
+                    return;
+                }
+                closeMukayasatFloatingMenu();
+
+                const item = (state.mukayasat || []).find(m => Number(m.id) === mukayasaId);
+                if (!item) return;
+
+                const wf = getMukayasaWorkflowConfig(item);
+                const escapeMenuText = (v: any) => String(v || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
+                const iconBadge = (bg: string, color: string, icon: string) =>
+                    `<span style="width:26px; height:26px; border-radius:8px; background:${bg}; color:${color}; display:inline-flex; align-items:center; justify-content:center; font-size:0.9rem; flex-shrink:0;">${icon}</span>`;
+
+                const menu = document.createElement('div');
+                menu.id = 'mukayasat-floating-actions-menu';
+                menu.className = 'jc-floating-menu';
+                menu.setAttribute('data-mukayasa-id', String(mukayasaId));
+
+                const itemsHtml: string[] = [
+                    `<div class="jc-floating-menu-header"><span>⚡ إجراءات المقايسة</span><span style="max-width:135px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#0284c7;">${escapeMenuText(item.requesterName || item.requestNumber || '')}</span></div>`
+                ];
+
+                if (wf) {
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="workflow" style="color:${wf.color}; font-weight:700;">${iconBadge(wf.bg, wf.color, wf.icon)}<span>${wf.label}</span></button>`);
+                    if (canView || canEdit) {
+                        itemsHtml.push(`<div style="height:1px; background:rgba(148,163,184,0.22); margin:3px 4px;"></div>`);
+                    }
+                }
+                if (canView) {
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="view" style="color:#1e293b;">${iconBadge('#f1f5f9', '#334155', '👁️')}<span>عرض التفاصيل</span></button>`);
+                }
+                if (canEdit) {
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="edit" style="color:#1d4ed8;">${iconBadge('#eff6ff', '#1d4ed8', '✏️')}<span>تعديل البيانات</span></button>`);
+                }
+                if (canDel) {
+                    itemsHtml.push(`<div style="height:1px; background:rgba(148,163,184,0.22); margin:3px 4px;"></div>`);
+                    itemsHtml.push(`<button type="button" class="jc-floating-menu-item" data-act="delete" style="color:#dc2626;">${iconBadge('#fef2f2', '#dc2626', '🗑️')}<span>حذف المقايسة</span></button>`);
+                }
+
+                menu.innerHTML = itemsHtml.join('');
+                document.body.appendChild(menu);
+
+                menu.querySelectorAll<HTMLButtonElement>('button[data-act]').forEach(actBtn => {
+                    actBtn.addEventListener('click', () => {
+                        const act = actBtn.getAttribute('data-act');
+                        closeMukayasatFloatingMenu();
+                        if (act === 'workflow') {
+                            (window as any).updateMukayasaStatus?.(mukayasaId);
+                        } else if (act === 'view') {
+                            openMukayasaDetails(mukayasaId);
+                        } else if (act === 'edit') {
+                            openMukayasatFormForEdit(mukayasaId);
+                        } else if (act === 'delete') {
+                            handleDeleteMukayasa(mukayasaId);
+                        }
+                    });
+                });
+
+                const rect = trigger.getBoundingClientRect();
+                const mRect = menu.getBoundingClientRect();
+                const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+                const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+                let leftPos = rect.left;
+                if (leftPos + mRect.width > vw - 12) leftPos = Math.max(12, vw - mRect.width - 12);
+                if (leftPos < 12) leftPos = 12;
+                let topPos = rect.bottom + 6;
+                if (topPos + mRect.height > vh - 12) {
+                    topPos = Math.max(12, rect.top - mRect.height - 6);
+                }
+                menu.style.left = `${leftPos}px`;
+                menu.style.top = `${topPos}px`;
+            });
+        });
+
+    };
+
     const renderMukayasatList = () => {
 
         const tableBody = document.querySelector('#mukayasat-table tbody') as HTMLElement | null;
@@ -30138,83 +30322,9 @@ const handlePrintJudicialControlDetails = () => {
 
     `;
 
-
-
-        if (!tableBody) return;
-
-        tableBody.innerHTML = '';
-
-
-
         const mukayasatToRender = (state.mukayasat || []).filter(matchesCurrentScope);
 
-        if (mukayasatToRender.length === 0) {
-
-            tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center;">لا توجد مقاييس محفوظة.</td></tr>`;
-
-            return;
-
-        }
-
-
-
-        mukayasatToRender.forEach(item => {
-
-            // منطق زر الإجراء المتعدد
-
-            let multiActionBtn = '';
-
-            if (item.status === 'قيد المعالجة') {
-
-                multiActionBtn = `<button class="btn" style="background-color: #17a2b8; color: white; font-size: 0.8rem; padding: 4px 8px; margin-bottom: 5px; display: block; width: 100%;" onclick="window.updateMukayasaStatus(${item.id})">تأكيد بيانات المعاينة</button>`;
-
-            } else if (item.status === 'المقايسة قابلة السداد') {
-
-                multiActionBtn = `<button class="btn" style="background-color: #ffc107; color: #000; font-size: 0.8rem; padding: 4px 8px; margin-bottom: 5px; display: block; width: 100%;" onclick="window.updateMukayasaStatus(${item.id})">صرف من المخزن</button>`;
-
-            } else if (item.status === 'تم الصرف من المخزن') {
-
-                multiActionBtn = `<button class="btn" style="background-color: #28a745; color: white; font-size: 0.8rem; padding: 4px 8px; margin-bottom: 5px; display: block; width: 100%;" onclick="window.updateMukayasaStatus(${item.id})">إدخال بيانات العداد</button>`;
-
-            }
-
-
-
-            const row = document.createElement('tr');
-
-            row.innerHTML = `
-
-            <td>${item.requesterName || ''}</td>
-
-            <td>${item.requestNumber || ''}</td>
-
-            <td>${item.nationalId || ''}</td>
-
-            <td>${item.address || ''}</td>
-
-            <td>${item.mobile || ''}</td>
-
-            <td>${item.establishmentType || ''}</td>
-
-            <td>${item.status || ''}</td>
-
-            <td class="actions-cell">
-
-                ${multiActionBtn}
-
-                ${hasButtonPermission('view_button') ? `<button class="btn btn-view-details" data-id="${item.id}">عرض</button>` : ''}
-
-                ${hasButtonPermission('edit_button') ? `<button class="btn btn-edit-mukayasa" data-id="${item.id}">تعديل</button>` : ''}
-
-                ${hasButtonPermission('delete_button') ? `<button class="btn btn-delete-mukayasa btn-delete" data-id="${item.id}">حذف</button>` : ''}
-
-            </td>
-
-        `;
-
-            tableBody.appendChild(row);
-
-        });
+        renderMukayasatRows(mukayasatToRender, 'لا توجد مقايسات محفوظة.');
 
     };
 
@@ -31890,75 +32000,7 @@ const handlePrintJudicialControlDetails = () => {
 
         });
 
-
-
-        if (results.length === 0) {
-
-            tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center;">لا توجد نتائج مطابقة.</td></tr>`;
-
-            return;
-
-        }
-
-
-
-        results.forEach(item => {
-
-            // منطق زر الإجراء المتعدد (نفس المنطق في renderMukayasatList)
-
-            let multiActionBtn = '';
-
-            if (item.status === 'قيد المعالجة') {
-
-                multiActionBtn = `<button class="btn" style="background-color: #17a2b8; color: white; font-size: 0.8rem; padding: 4px 8px; margin-bottom: 5px; display: block; width: 100%;" onclick="window.updateMukayasaStatus(${item.id})">تأكيد بيانات المعاينة</button>`;
-
-            } else if (item.status === 'المقايسة قابلة السداد') {
-
-                multiActionBtn = `<button class="btn" style="background-color: #ffc107; color: #000; font-size: 0.8rem; padding: 4px 8px; margin-bottom: 5px; display: block; width: 100%;" onclick="window.updateMukayasaStatus(${item.id})">صرف من المخزن</button>`;
-
-            } else if (item.status === 'تم الصرف من المخزن') {
-
-                multiActionBtn = `<button class="btn" style="background-color: #28a745; color: white; font-size: 0.8rem; padding: 4px 8px; margin-bottom: 5px; display: block; width: 100%;" onclick="window.updateMukayasaStatus(${item.id})">إدخال بيانات العداد</button>`;
-
-            }
-
-
-
-            const row = document.createElement('tr');
-
-            row.innerHTML = `
-
-            <td>${item.requesterName || ''}</td>
-
-            <td>${item.requestNumber || ''}</td>
-
-            <td>${item.nationalId || ''}</td>
-
-            <td>${item.address || ''}</td>
-
-            <td>${item.mobile || ''}</td>
-
-            <td>${item.establishmentType || ''}</td>
-
-            <td>${item.status || ''}</td>
-
-            <td class="actions-cell">
-
-                ${multiActionBtn}
-
-                ${hasButtonPermission('view_button') ? `<button class="btn btn-view-details" data-id="${item.id}">عرض</button>` : ''}
-
-                ${hasButtonPermission('edit_button') ? `<button class="btn btn-edit-mukayasa" data-id="${item.id}">تعديل</button>` : ''}
-
-                ${hasButtonPermission('delete_button') ? `<button class="btn btn-delete-mukayasa btn-delete" data-id="${item.id}">حذف</button>` : ''}
-
-            </td>
-
-        `;
-
-            tableBody.appendChild(row);
-
-        });
+        renderMukayasatRows(results, 'لا توجد نتائج مطابقة.');
 
     };
 
