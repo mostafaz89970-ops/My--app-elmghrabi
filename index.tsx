@@ -5229,6 +5229,39 @@ function ensureDefaultPermissions(settings: any) {
 
 
 
+function syncRepairedInstalledMetersCouncilReceipt(metersList: DataItem[]): number {
+    if (!Array.isArray(metersList)) return 0;
+    let updatedCount = 0;
+    metersList.forEach(m => {
+        if (!m || typeof m !== 'object') return;
+        const isIncomingPending = !!m.sentToMetersAdmin && !m.receivedByMetersAdmin;
+        const isReturnedPending = !!m.sentBackToCouncil && !m.receivedBackByCouncil;
+        if (isIncomingPending || isReturnedPending || m.receivedBackByCouncil || m.returnedFromLiftingUnit) return;
+        const rStatus = String(m.repairStatus || '').trim();
+        const sType = String(m.subscriberType || '').trim();
+        if (m.returnedToFaultsFromRepairs && sType === 'مرفوع أعطال') return;
+        const isRepairedOrReplaced = rStatus === 'تم الإصلاح' || rStatus === 'تم تغير العداد' || sType === 'تم الإصلاح' || sType === 'تم استبداله';
+        if (!isRepairedOrReplaced) return;
+        const installDate = String(
+            m.reinstallationDate
+            || ((rStatus === 'تم تغير العداد' || sType === 'تم استبداله') ? m.installationDateForReplacement : '')
+            || ''
+        ).trim();
+        if (!installDate) return;
+        const actionText = (rStatus === 'تم تغير العداد' || sType === 'تم استبداله') ? 'تم الاستبدال' : 'تم الإصلاح';
+        m.receivedBackByCouncil = true;
+        m.receivedBackByCouncilDate = installDate;
+        m.receivedBackByCouncilBy = m.receivedBackByCouncilBy || m.installedBy || 'تحديث تلقائي (تاريخ التركيب)';
+        m.sentBackToCouncil = true;
+        m.sentBackToCouncilDate = m.sentBackToCouncilDate || m.repairDate || installDate;
+        m.sentBackToCouncilAction = m.sentBackToCouncilAction || actionText;
+        m.returnedFromLiftingUnit = true;
+        if (!m.reinstallationDate) m.reinstallationDate = installDate;
+        updatedCount++;
+    });
+    return updatedCount;
+}
+
 function mergeWithDefaults(loadedObj: any, defaultObj: any): any {
 
     if (typeof loadedObj !== 'object' || loadedObj === null) return defaultObj;
@@ -5784,6 +5817,10 @@ const loadState = async () => {
                         });
                     }
                 });
+            }
+            if (!(mergedState.settings as any)._repairs_auto_council_received_v1 && Array.isArray(mergedState.meters)) {
+                (mergedState.settings as any)._repairs_auto_council_received_v1 = true;
+                syncRepairedInstalledMetersCouncilReceipt(mergedState.meters);
             }
         }
 
@@ -58530,6 +58567,10 @@ const openDebtPayoffModal = (debtId: string) => {
 
         if (!tableBody) return;
 
+        if (syncRepairedInstalledMetersCouncilReceipt(state.meters) > 0) {
+            void saveState();
+        }
+
         const scopedMeters = (state.meters || []).filter(m => matchesMeterScope(m));
         const pendingCouncilFaults = scopedMeters.filter(m =>
             !!m.sentToMetersAdmin && !m.receivedByMetersAdmin && isFaultyMeterForRepairs(m)
@@ -59339,6 +59380,17 @@ const openDebtPayoffModal = (debtId: string) => {
 
             originalMeter.installationDateForReplacement = installationDate;
 
+            if (installationDate && !originalMeter.receivedBackByCouncil) {
+                originalMeter.receivedBackByCouncil = true;
+                originalMeter.receivedBackByCouncilDate = installationDate;
+                originalMeter.receivedBackByCouncilBy = originalMeter.receivedBackByCouncilBy || installedBy || (loggedInUser?.fullName || 'مستخدم');
+                originalMeter.sentBackToCouncil = true;
+                originalMeter.sentBackToCouncilDate = originalMeter.sentBackToCouncilDate || installationDate;
+                originalMeter.sentBackToCouncilAction = originalMeter.sentBackToCouncilAction || 'تم الاستبدال';
+                originalMeter.returnedFromLiftingUnit = true;
+                if (!originalMeter.reinstallationDate) originalMeter.reinstallationDate = installationDate;
+            }
+
 
 
             // Create a new meter record
@@ -59406,6 +59458,16 @@ const openDebtPayoffModal = (debtId: string) => {
             originalMeter.reinstallationDate = reinstallationDate;
 
             originalMeter.returnedFromLiftingUnit = returnedFromLifting;
+
+            if (reinstallationDate && !originalMeter.receivedBackByCouncil) {
+                originalMeter.receivedBackByCouncil = true;
+                originalMeter.receivedBackByCouncilDate = reinstallationDate;
+                originalMeter.receivedBackByCouncilBy = originalMeter.receivedBackByCouncilBy || (loggedInUser?.fullName || 'مستخدم');
+                originalMeter.sentBackToCouncil = true;
+                originalMeter.sentBackToCouncilDate = originalMeter.sentBackToCouncilDate || repairDate || reinstallationDate;
+                originalMeter.sentBackToCouncilAction = originalMeter.sentBackToCouncilAction || 'تم الإصلاح';
+                originalMeter.returnedFromLiftingUnit = true;
+            }
 
             // You might want to add fields for repair date here if needed
 
@@ -60445,7 +60507,7 @@ const openDebtPayoffModal = (debtId: string) => {
             const actorName = loggedInUser?.fullName || 'مستخدم';
             state.meters = state.meters.map(m => {
                 if (Number(m.id) !== Number(meter.id)) return m;
-                return {
+                const nextRec: DataItem = {
                     ...m,
                     reinstallationDate: chosenDate,
                     returnedFromLiftingUnit: isReturnedFlag ? true : m.returnedFromLiftingUnit,
@@ -60453,6 +60515,17 @@ const openDebtPayoffModal = (debtId: string) => {
                     reinstallationUpdatedBy: actorName,
                     reinstallationUpdatedAt: todayStr
                 };
+                if ((isReturnedFlag || !nextRec.returnedFromLiftingUnit) && !nextRec.receivedBackByCouncil) {
+                    const actionTxt = (m.repairStatus === 'تم تغير العداد' || m.subscriberType === 'تم استبداله') ? 'تم الاستبدال' : 'تم الإصلاح';
+                    nextRec.receivedBackByCouncil = true;
+                    nextRec.receivedBackByCouncilDate = chosenDate;
+                    nextRec.receivedBackByCouncilBy = actorName;
+                    nextRec.sentBackToCouncil = true;
+                    nextRec.sentBackToCouncilDate = nextRec.sentBackToCouncilDate || m.repairDate || chosenDate;
+                    nextRec.sentBackToCouncilAction = nextRec.sentBackToCouncilAction || actionTxt;
+                    nextRec.returnedFromLiftingUnit = true;
+                }
+                return nextRec;
             });
 
             closeModal();

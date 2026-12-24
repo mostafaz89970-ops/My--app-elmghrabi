@@ -2992,6 +2992,43 @@ function ensureDefaultPermissions(settings) {
         applyRolePolicyDefaultsToSettings(settings, { enforceRestrictedEditDelete: false, enforceSplitChargeInit: true });
     }
 }
+function syncRepairedInstalledMetersCouncilReceipt(metersList) {
+    if (!Array.isArray(metersList))
+        return 0;
+    let updatedCount = 0;
+    metersList.forEach(m => {
+        if (!m || typeof m !== 'object')
+            return;
+        const isIncomingPending = !!m.sentToMetersAdmin && !m.receivedByMetersAdmin;
+        const isReturnedPending = !!m.sentBackToCouncil && !m.receivedBackByCouncil;
+        if (isIncomingPending || isReturnedPending || m.receivedBackByCouncil || m.returnedFromLiftingUnit)
+            return;
+        const rStatus = String(m.repairStatus || '').trim();
+        const sType = String(m.subscriberType || '').trim();
+        if (m.returnedToFaultsFromRepairs && sType === 'مرفوع أعطال')
+            return;
+        const isRepairedOrReplaced = rStatus === 'تم الإصلاح' || rStatus === 'تم تغير العداد' || sType === 'تم الإصلاح' || sType === 'تم استبداله';
+        if (!isRepairedOrReplaced)
+            return;
+        const installDate = String(m.reinstallationDate
+            || ((rStatus === 'تم تغير العداد' || sType === 'تم استبداله') ? m.installationDateForReplacement : '')
+            || '').trim();
+        if (!installDate)
+            return;
+        const actionText = (rStatus === 'تم تغير العداد' || sType === 'تم استبداله') ? 'تم الاستبدال' : 'تم الإصلاح';
+        m.receivedBackByCouncil = true;
+        m.receivedBackByCouncilDate = installDate;
+        m.receivedBackByCouncilBy = m.receivedBackByCouncilBy || m.installedBy || 'تحديث تلقائي (تاريخ التركيب)';
+        m.sentBackToCouncil = true;
+        m.sentBackToCouncilDate = m.sentBackToCouncilDate || m.repairDate || installDate;
+        m.sentBackToCouncilAction = m.sentBackToCouncilAction || actionText;
+        m.returnedFromLiftingUnit = true;
+        if (!m.reinstallationDate)
+            m.reinstallationDate = installDate;
+        updatedCount++;
+    });
+    return updatedCount;
+}
 function mergeWithDefaults(loadedObj, defaultObj) {
     if (typeof loadedObj !== 'object' || loadedObj === null)
         return defaultObj;
@@ -3529,6 +3566,10 @@ const loadState = async () => {
                         });
                     }
                 });
+            }
+            if (!mergedState.settings._repairs_auto_council_received_v1 && Array.isArray(mergedState.meters)) {
+                mergedState.settings._repairs_auto_council_received_v1 = true;
+                syncRepairedInstalledMetersCouncilReceipt(mergedState.meters);
             }
         }
         if (typeof mergedState.settings !== 'object' || mergedState.settings === null) {
@@ -42232,6 +42273,9 @@ const renderRepairedMetersSection = () => {
     const tableBody = document.querySelector('#repaired-meters-table tbody');
     if (!tableBody)
         return;
+    if (syncRepairedInstalledMetersCouncilReceipt(state.meters) > 0) {
+        void saveState();
+    }
     const scopedMeters = (state.meters || []).filter(m => matchesMeterScope(m));
     const pendingCouncilFaults = scopedMeters.filter(m => !!m.sentToMetersAdmin && !m.receivedByMetersAdmin && isFaultyMeterForRepairs(m));
     const pendingCouncilReturnConfirm = scopedMeters.filter(m => !!m.sentBackToCouncil && !m.receivedBackByCouncil);
@@ -42832,6 +42876,17 @@ const handleRepairFormSubmit = (event) => {
         originalMeter.subscriberType = 'تم استبداله';
         originalMeter.newMeterChassisNumberForReplacement = newChassisNumber;
         originalMeter.installationDateForReplacement = installationDate;
+        if (installationDate && !originalMeter.receivedBackByCouncil) {
+            originalMeter.receivedBackByCouncil = true;
+            originalMeter.receivedBackByCouncilDate = installationDate;
+            originalMeter.receivedBackByCouncilBy = originalMeter.receivedBackByCouncilBy || installedBy || ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم');
+            originalMeter.sentBackToCouncil = true;
+            originalMeter.sentBackToCouncilDate = originalMeter.sentBackToCouncilDate || installationDate;
+            originalMeter.sentBackToCouncilAction = originalMeter.sentBackToCouncilAction || 'تم الاستبدال';
+            originalMeter.returnedFromLiftingUnit = true;
+            if (!originalMeter.reinstallationDate)
+                originalMeter.reinstallationDate = installationDate;
+        }
         // Create a new meter record
         const newMeter = Object.assign(Object.assign({}, originalMeter), { id: Date.now(), meterChassisNumber: newChassisNumber, subscriberType: 'جديد', installationStatus: 'استبدال عداد تالف', installationDate: installationDate, installedBy: installedBy, meterSupplyCompany: supplyCompany, 
             // Clear fields related to the old meter's removal and repair
@@ -42848,6 +42903,15 @@ const handleRepairFormSubmit = (event) => {
         originalMeter.repairDate = repairDate;
         originalMeter.reinstallationDate = reinstallationDate;
         originalMeter.returnedFromLiftingUnit = returnedFromLifting;
+        if (reinstallationDate && !originalMeter.receivedBackByCouncil) {
+            originalMeter.receivedBackByCouncil = true;
+            originalMeter.receivedBackByCouncilDate = reinstallationDate;
+            originalMeter.receivedBackByCouncilBy = originalMeter.receivedBackByCouncilBy || ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.fullName) || 'مستخدم');
+            originalMeter.sentBackToCouncil = true;
+            originalMeter.sentBackToCouncilDate = originalMeter.sentBackToCouncilDate || repairDate || reinstallationDate;
+            originalMeter.sentBackToCouncilAction = originalMeter.sentBackToCouncilAction || 'تم الإصلاح';
+            originalMeter.returnedFromLiftingUnit = true;
+        }
         // You might want to add fields for repair date here if needed
     }
     else if (repairStatus === 'لا يمكن إصلاحه') {
@@ -43738,7 +43802,18 @@ const openReinstallationDateModal = (meterId, onDone) => {
         state.meters = state.meters.map(m => {
             if (Number(m.id) !== Number(meter.id))
                 return m;
-            return Object.assign(Object.assign({}, m), { reinstallationDate: chosenDate, returnedFromLiftingUnit: isReturnedFlag ? true : m.returnedFromLiftingUnit, reinstallationNotes: notes, reinstallationUpdatedBy: actorName, reinstallationUpdatedAt: todayStr });
+            const nextRec = Object.assign(Object.assign({}, m), { reinstallationDate: chosenDate, returnedFromLiftingUnit: isReturnedFlag ? true : m.returnedFromLiftingUnit, reinstallationNotes: notes, reinstallationUpdatedBy: actorName, reinstallationUpdatedAt: todayStr });
+            if ((isReturnedFlag || !nextRec.returnedFromLiftingUnit) && !nextRec.receivedBackByCouncil) {
+                const actionTxt = (m.repairStatus === 'تم تغير العداد' || m.subscriberType === 'تم استبداله') ? 'تم الاستبدال' : 'تم الإصلاح';
+                nextRec.receivedBackByCouncil = true;
+                nextRec.receivedBackByCouncilDate = chosenDate;
+                nextRec.receivedBackByCouncilBy = actorName;
+                nextRec.sentBackToCouncil = true;
+                nextRec.sentBackToCouncilDate = nextRec.sentBackToCouncilDate || m.repairDate || chosenDate;
+                nextRec.sentBackToCouncilAction = nextRec.sentBackToCouncilAction || actionTxt;
+                nextRec.returnedFromLiftingUnit = true;
+            }
+            return nextRec;
         });
         closeModal();
         logActivity('تسجيل تاريخ الرجوع للتركيب', `تسجيل تاريخ الرجوع للتركيب للعداد "${meter.meterChassisNumber || ''}" (${meter.subscriberName || ''}): ${chosenDate}`, notes || undefined);
