@@ -45383,9 +45383,21 @@ const setupCouncilDispatchBar = (sectionId, statusName) => {
         return;
     (_a = document.getElementById(`council-dispatch-bar-${sectionId}`)) === null || _a === void 0 ? void 0 : _a.remove();
     const scoped = (state.meters || []).filter(m => matchesMeterScope(m) && String(m.sentSourceStatus || m.subscriberType || '').trim() === statusName);
+    const isFaultsCouncilSection = sectionId === 'subscribers-faults';
+    const isFaultStillUnreturnedAtUnit = (m) => !!m.receivedByMetersAdmin
+        && !m.sentBackToCouncil
+        && !m.receivedBackByCouncil
+        && !m.returnedFromLiftingUnit
+        && m.repairStatus !== 'تم الإصلاح'
+        && m.repairStatus !== 'تم تغير العداد';
     const readyList = scoped.filter(m => !m.sentToMetersAdmin && String(m.subscriberType || '').trim() === statusName);
     const pendingReceiveCount = scoped.filter(m => !!m.sentToMetersAdmin && !m.receivedByMetersAdmin).length;
-    const receivedCount = scoped.filter(m => !!m.receivedByMetersAdmin).length;
+    const receivedCount = isFaultsCouncilSection
+        ? scoped.filter(isFaultStillUnreturnedAtUnit).length
+        : scoped.filter(m => !!m.receivedByMetersAdmin).length;
+    const returnedFromUnitCount = isFaultsCouncilSection
+        ? scoped.filter(m => !!m.receivedByMetersAdmin && !isFaultStillUnreturnedAtUnit(m)).length
+        : 0;
     const pendingReturnList = scoped.filter(m => !!m.sentBackToCouncil && !m.receivedBackByCouncil);
     const canDispatch = hasButtonPermission('dispatch_council_meters');
     const canConfirmReturn = hasButtonPermission('council_confirm_return_meters') || canDispatch;
@@ -45399,7 +45411,8 @@ const setupCouncilDispatchBar = (sectionId, statusName) => {
                 <span style="color:#0369a1;">🏘️ إرسال المجلس القروي لوحدة الرفع (${statusName}):</span>
                 <span style="background:#fff; color:#0284c7; padding:3px 9px; border-radius:999px; border:1px solid #bae6fd;">جاهز للإرسال: ${readyList.length}</span>
                 <span style="background:#fffbeb; color:#b45309; padding:3px 9px; border-radius:999px; border:1px solid #fcd34d;">مرسل بانتظار الاستلام: ${pendingReceiveCount}</span>
-                <span style="background:#ecfdf5; color:#047857; padding:3px 9px; border-radius:999px; border:1px solid #a7f3d0;">تم استلامه بالوحدة: ${receivedCount}</span>
+                <span style="background:#ecfdf5; color:#047857; padding:3px 9px; border-radius:999px; border:1px solid #a7f3d0;" title="${isFaultsCouncilSection ? 'عدد العدادات المستلمة بوحدة الرفع ولم يتم إصلاحها/استبدالها وإرجاعها للمقر بعد (يتناقص تلقائياً عند الإصلاح أو الاستبدال والإرسال للمقر)' : ''}">${isFaultsCouncilSection ? `تم استلامه بالوحدة (لم يرد بعد): ${receivedCount}` : `تم استلامه بالوحدة: ${receivedCount}`}</span>
+                ${isFaultsCouncilSection ? `<span style="background:#f5f3ff; color:#6d28d9; padding:3px 9px; border-radius:999px; border:1px solid #ddd6fe;">تم الإصلاح / الاستبدال والرد من الوحدة: ${returnedFromUnitCount}</span>` : ''}
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 ${canDispatch ? `<button type="button" class="btn" id="btn-council-bulk-send-${sectionId}" style="background:#0284c7; color:#fff; font-weight:700; padding:6px 14px;">📤 إرسال جماعي لوحدة الرفع (${readyList.length})</button>` : ''}
