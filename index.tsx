@@ -11653,42 +11653,276 @@ const searchAnyTerm = (dataStr: string | undefined | null, searchStr: string | n
 // وظائف البحث الذكي في صفحة تسجيل عداد (Meter Registration Search)
 // =========================================================================
 
+const lastMeterSearchResultsMap = new Map<string, DataItem>();
+let activeMeterSearchDebounceSeq = 0;
+let activeMeterSearchAbortCtrl: AbortController | null = null;
+let activeMeterSuggestAbortCtrl: AbortController | null = null;
+
+const parseExternalAccountReferenceParts = (accRef: any) => {
+    const raw = String(accRef || '').trim();
+    if (!raw || raw === '-') return { accountReference: '', accountRefF: '', accountRefH: '', accountRefY: '', accountRefM: '' };
+    const parts = raw.split(/[\/\-\s\\]+/).filter(s => s.trim() !== '');
+    if (parts.length >= 4) {
+        return {
+            accountReference: `${parts[0]}${parts[3]}${parts[2]}${parts[1]}`,
+            accountRefF: parts[0],
+            accountRefH: parts[3],
+            accountRefY: parts[2],
+            accountRefM: parts[1]
+        };
+    }
+    return { accountReference: raw, accountRefF: '', accountRefH: '', accountRefY: '', accountRefM: '' };
+};
+
+const inferMeterTypeFromExternal = (rawModel: any, rawType: any, rawCompany: any): string => {
+    const joined = `${rawType || ''} ${rawModel || ''} ${rawCompany || ''}`.trim();
+    const norm = normalizeString(joined);
+    if (!norm) return '';
+    if (norm.includes('ميكانيك') || norm.includes('mechan')) return 'ميكانيكي';
+    if (norm.includes('ديجيتال') || norm.includes('digital')) return 'ديجيتال';
+    if (norm.includes('مسبق') || norm.includes('كارت') || norm.includes('prepaid') || norm.includes('smart')) return 'مسبق الدفع';
+    return String(rawType || rawModel || '').trim();
+};
+
+const mapExternalCustomerToMeterData = (cust: any, detail?: any): DataItem => {
+    const d = detail || {};
+    const r = cust || {};
+    const rawAccRef = d.accountNumber ?? r.accountNumberReferenceCustomer ?? r.accountRefrence ?? r.accountReference ?? '';
+    const refParts = parseExternalAccountReferenceParts(rawAccRef);
+    const fullAddr = String(
+        d.address
+        ?? r.address
+        ?? ([d.street || r.street, d.district || r.district, d.city || r.city].filter(Boolean).join(' - ') || '')
+    ).trim();
+    const cleanStr = (v: any) => {
+        const s = String(v ?? '').trim();
+        return (s === '-' || s === 'null' || s === 'undefined') ? '' : s;
+    };
+    const extId = cleanStr(r.id || d.id || r.customerId || r.code || r.meterNumber) || String(Date.now());
+    const rawInstallDate = cleanStr(d.meterInstalledDate ?? r.installationDate);
+    const installDate = rawInstallDate ? rawInstallDate.slice(0, 10) : '';
+    const meterComp = cleanStr(d.meterCompany ?? r.meterCompanyName ?? r.meterSupplyCompany);
+    const meterModelVal = cleanStr(d.meterModel ?? r.meterModel);
+    const inferredType = inferMeterTypeFromExternal(meterModelVal, r.meterType, meterComp) || (meterComp ? 'مسبق الدفع' : '');
+    const subCode = cleanStr(d.customerCode ?? r.code ?? r.customerCode ?? r.subscriptionCode);
+    const chassis = cleanStr(d.meterNumber ?? r.meterNumber ?? r.meterChassisNumber);
+    const custName = cleanStr(d.customerName ?? r.name ?? r.customerName ?? r.subscriberName);
+
+    return {
+        id: Number(r.id) || Date.now(),
+        _searchUid: `ext_${extId}`,
+        _isExternalCustomer: true,
+        _externalCustomerId: extId,
+        _searchSourceLabel: 'التطبيق الآخر',
+        _searchSourceOrigin: 'external',
+        subscriberName: custName,
+        codeName: cleanStr(d.codyName ?? r.codySecondName ?? r.codeName),
+        address: fullAddr,
+        subscriptionCode: subCode,
+        oldCode: cleanStr(d.oldCode ?? r.oldCode),
+        codeNumber: cleanStr(d.codeNumber ?? r.codeNumber),
+        sector: cleanStr(d.sector ?? r.sectorName ?? r.sector),
+        generalAdmin: cleanStr(d.publicAdministration ?? r.publicAdministrationName ?? r.generalAdmin),
+        subAdmin: cleanStr(d.subAdministration ?? r.subAdministrationName ?? r.subAdmin ?? r.administration),
+        councilName: cleanStr(d.region ?? r.regionName ?? r.region ?? r.councilName),
+        subscriberType: 'جديد',
+        meterChassisNumber: chassis,
+        panelNumber: cleanStr(d.plateNumber ?? r.plateNumber ?? r.panelNumber),
+        accountReference: refParts.accountReference,
+        accountRefF: refParts.accountRefF,
+        accountRefH: refParts.accountRefH,
+        accountRefY: refParts.accountRefY,
+        accountRefM: refParts.accountRefM,
+        meterCapacity: cleanStr(d.initialCapacity ?? r.initialCapacity ?? r.permissibleCurrent),
+        meterType: inferredType,
+        meterSupplyCompany: meterComp,
+        activityType: cleanStr(d.activityName ?? r.activityName),
+        locationDescription: cleanStr(d.placeDescription ?? r.placeDescriptionName ?? r.placeDescription),
+        subscriptionType: cleanStr(d.subscriptionType ?? d.customerType ?? r.subscriptionType ?? r.customerTypeName),
+        installationDate: installDate,
+        installedBy: cleanStr(d.installedBy ?? r.installationTechnicianName ?? r.installedBy),
+        phone: cleanStr(d.mobileNumber ?? r.phoneNumber ?? r.phone),
+        nationalId: cleanStr(d.nationalId ?? r.nationalId ?? r.identityNumber)
+    } as DataItem;
+};
+
+const matchesExpandedSearchRecord = (rec: any, q: string): boolean => {
+    if (!rec || typeof rec !== 'object') return false;
+    const nameMatch = searchAllTerms(rec.subscriberName || rec.customerName || rec.name, q) ||
+        searchAllTerms(rec.newSubscriberName, q) ||
+        searchAllTerms(rec.codeName || rec.codySecondName, q);
+
+    const chassisMatch = searchIncludes(String(rec.meterChassisNumber || ''), q) ||
+        searchIncludes(String(rec.newMeterChassisNumber || ''), q) ||
+        searchIncludes(String(rec.newMeterChassisNumberForReplacement || ''), q) ||
+        searchIncludes(String(rec.oldMeterChassisNumber || ''), q) ||
+        searchIncludes(String(rec.chassisNumber || ''), q) ||
+        searchIncludes(String(rec.meterNumber || ''), q);
+
+    const codeMatch = searchIncludes(String(rec.subscriptionCode || ''), q) ||
+        searchIncludes(String(rec.code || ''), q) ||
+        searchIncludes(String(rec.oldCode || ''), q) ||
+        searchIncludes(String(rec.codeNumber || ''), q);
+
+    const fullRef = `${rec.accountRefF || ''}${rec.accountRefH || ''}${rec.accountRefY || ''}${rec.accountRefM || ''}`;
+    const refMatch = searchIncludes(String(rec.accountReference || ''), q) ||
+        searchIncludes(String(rec.accountNumberReferenceCustomer || ''), q) ||
+        (fullRef ? searchIncludes(fullRef, q) : false);
+
+    const addrMatch = searchAllTerms(rec.address, q) ||
+        searchAllTerms(resolveMeterCouncil(rec) || rec.councilName || rec.regionName, q) ||
+        searchAllTerms(rec.subAdmin || rec.branch || rec.subAdministrationName, q);
+
+    const panelMatch = searchIncludes(String(rec.panelNumber || rec.plateNumber || ''), q);
+    const extraMatch = searchIncludes(String(rec.phone || rec.phoneNumber || ''), q) ||
+        searchIncludes(String(rec.nationalId || rec.identityNumber || ''), q) ||
+        searchIncludes(String(rec.assayNumber || rec.requestNumber || ''), q);
+
+    return nameMatch || chassisMatch || codeMatch || refMatch || addrMatch || panelMatch || extraMatch;
+};
+
 const getMeterSearchMatches = (rawQuery: string): DataItem[] => {
     const q = rawQuery.trim();
     if (!q) return [];
 
+    const results: DataItem[] = [];
+    const seenKeys = new Set<string>();
+
+    // 1. جميع العدادات والمشتركين في تطبيقي (state.meters)
     const allMeters = Array.isArray(state.meters) ? state.meters : [];
-    return [...allMeters].reverse().filter(m => {
-        if (!m || !matchesMeterScope(m)) return false;
-
-        // 1. مطابقة الاسم والاسم الكودي
-        const nameMatch = searchAllTerms(m.subscriberName, q) ||
-            searchAllTerms(m.newSubscriberName, q) ||
-            searchAllTerms(m.codeName, q);
-
-        // 2. مطابقة رقم الشاسية بكافة أنواعه
-        const chassisMatch = searchIncludes(String(m.meterChassisNumber || ''), q) ||
-            searchIncludes(String(m.newMeterChassisNumber || ''), q) ||
-            searchIncludes(String(m.newMeterChassisNumberForReplacement || ''), q) ||
-            searchIncludes(String(m.oldMeterChassisNumber || ''), q) ||
-            searchIncludes(String(m.chassisNumber || ''), q);
-
-        // 3. مطابقة كود الاشتراك
-        const codeMatch = searchIncludes(String(m.subscriptionCode || ''), q);
-
-        // 4. مطابقة مرجع الحساب
-        const fullRef = `${m.accountRefF || ''}${m.accountRefH || ''}${m.accountRefY || ''}${m.accountRefM || ''}`;
-        const refMatch = searchIncludes(String(m.accountReference || ''), q) ||
-            (fullRef ? searchIncludes(fullRef, q) : false);
-
-        // 5. مطابقة العنوان
-        const addrMatch = searchAllTerms(m.address, q);
-
-        // 6. مطابقة رقم اللوحة
-        const panelMatch = searchIncludes(String(m.panelNumber || ''), q);
-
-        return nameMatch || chassisMatch || codeMatch || refMatch || addrMatch || panelMatch;
+    [...allMeters].reverse().forEach(m => {
+        if (!m || !matchesMeterScope(m)) return;
+        if (!matchesExpandedSearchRecord(m, q)) return;
+        const uid = `local_meter_${m.id}`;
+        seenKeys.add(uid);
+        results.push({
+            ...m,
+            _searchUid: uid,
+            _searchSourceLabel: 'تطبيقي (العدادات)',
+            _searchSourceOrigin: 'local'
+        });
     });
+
+    // 2. توسيع البحث ليشمل باقي السجلات في تطبيقي (المقايسات، المحاسبة، الطلبات، الفقد، الضبطية، زينات، المشتركين)
+    const extraCollections: Array<{ items: any[]; label: string; tag: string; defaultStatus?: string }> = [
+        { items: Array.isArray((state as any).subscribers) ? (state as any).subscribers : [], label: 'تطبيقي (المشتركين)', tag: 'sub' },
+        { items: Array.isArray((state as any).mukayasat) ? (state as any).mukayasat : [], label: 'تطبيقي (المقايسات)', tag: 'muk', defaultStatus: 'جديد' },
+        { items: Array.isArray((state as any).mukayasatAccountSystemSaved) ? (state as any).mukayasatAccountSystemSaved : [], label: 'تطبيقي (المحاسبة)', tag: 'acc', defaultStatus: 'جديد' },
+        { items: Array.isArray((state as any).pendingRequests) ? (state as any).pendingRequests : [], label: 'تطبيقي (الطلبات)', tag: 'pend', defaultStatus: 'جديد' },
+        { items: Array.isArray((state as any).lostMeterMemos) ? (state as any).lostMeterMemos : [], label: 'تطبيقي (مذكرات الفقد)', tag: 'lost', defaultStatus: 'مرفوع أعطال' },
+        { items: Array.isArray((state as any).judicialControl) ? (state as any).judicialControl : [], label: 'تطبيقي (الضبطية)', tag: 'jud' },
+        { items: Array.isArray((state as any).zinatCollection) ? (state as any).zinatCollection : [], label: 'تطبيقي (الزينات)', tag: 'zin' }
+    ];
+
+    extraCollections.forEach(col => {
+        [...col.items].reverse().forEach((rec, idx) => {
+            if (!rec || typeof rec !== 'object') return;
+            const council = resolveMeterCouncil(rec);
+            if (council && !canAccessAllMeterCouncils() && !matchesUserMeterCouncilScope(council)) return;
+            if (!matchesExpandedSearchRecord(rec, q)) return;
+            const recId = rec.id ?? `${col.tag}_${idx}`;
+            const uid = `other_${col.tag}_${recId}`;
+            if (seenKeys.has(uid)) return;
+            seenKeys.add(uid);
+            results.push({
+                ...rec,
+                id: Number(rec.id) || (Date.now() + idx),
+                subscriberName: rec.subscriberName || rec.customerName || rec.name || '',
+                meterChassisNumber: rec.meterChassisNumber || rec.meterNumber || rec.chassisNumber || '',
+                subscriptionCode: rec.subscriptionCode || rec.code || '',
+                subscriberType: rec.subscriberType || col.defaultStatus || 'جديد',
+                _searchUid: uid,
+                _fromOtherCollection: true,
+                _searchSourceLabel: col.label,
+                _searchSourceOrigin: 'local'
+            });
+        });
+    });
+
+    results.forEach(item => {
+        if (item._searchUid) lastMeterSearchResultsMap.set(String(item._searchUid), item);
+    });
+
+    return results;
+};
+
+const fetchExternalMeterSearchMatches = async (rawQuery: string, pageSize = 20, signal?: AbortSignal): Promise<DataItem[]> => {
+    const q = rawQuery.trim();
+    if (!q) return [];
+
+    const postCustomers = async (endpoint: string, bodyPayload: any) => {
+        try {
+            const resp = await fetch(`http://127.0.0.1:5002${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(bodyPayload),
+                ...(signal ? { signal } : {})
+            });
+            if (!resp.ok) return null;
+            return await resp.json().catch(() => null);
+        } catch (err: any) {
+            if (err?.name === 'AbortError') throw err;
+            return null;
+        }
+    };
+
+    const basePayload = (extraFilter: Record<string, any> = {}, useSearchTerm = true) => ({
+        filter: { status: '0', ...extraFilter },
+        paginator: { page: 1, pageSize },
+        sorting: { column: 'id', direction: 'desc' },
+        searchTerm: useSearchTerm ? q : '',
+        grouping: {}
+    });
+
+    const [resMain, resInq] = await Promise.all([
+        postCustomers('/api/customers', basePayload()),
+        postCustomers('/api/customers-inquiry', basePayload())
+    ]);
+
+    if (signal?.aborted) return [];
+
+    const rawItems: any[] = [];
+    const seenExt = new Set<string>();
+    const pushExt = (arr?: any[]) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(c => {
+            if (!c) return;
+            const k = String(c.id || `${c.code || ''}_${c.meterNumber || ''}_${c.name || ''}`);
+            if (!k || seenExt.has(k)) return;
+            seenExt.add(k);
+            rawItems.push(c);
+        });
+    };
+    if (resMain?.success) pushExt(resMain.items);
+    if (resInq?.success) pushExt(resInq.items);
+
+    // إذا كان البحث يشبه مرجع حساب ولم تظهر نتائج مباشرة
+    if (rawItems.length === 0 && /[\/\\-]/.test(q)) {
+        const refRes = await postCustomers('/api/customers', basePayload({ accountRefrence: q }, false));
+        if (refRes?.success) pushExt(refRes.items);
+    }
+
+    const mapped = rawItems.map(c => mapExternalCustomerToMeterData(c));
+    mapped.forEach(item => {
+        if (item._searchUid) lastMeterSearchResultsMap.set(String(item._searchUid), item);
+    });
+    return mapped;
+};
+
+const hydrateExternalCustomerForMeterSearch = async (item: DataItem): Promise<DataItem> => {
+    if (!item._isExternalCustomer || !item._externalCustomerId) return item;
+    try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 5000);
+        const res = await fetch(`http://127.0.0.1:5002/api/customer/load-data/${encodeURIComponent(String(item._externalCustomerId))}`, {
+            signal: ctrl.signal
+        }).then(r => r.json()).catch(() => null);
+        clearTimeout(timer);
+        if (res && res.success && res.data) {
+            return mapExternalCustomerToMeterData(item, res.data);
+        }
+    } catch (_) {}
+    return item;
 };
 
 const BASIC_METER_FORM_FIELD_IDS = [
@@ -11791,35 +12025,71 @@ const populateMeterFormForSearch = (data: DataItem) => {
 
     // تفريغ النموذج من أي قيم قديمة قبل التعبئة
     form.reset();
+    delete form.dataset.fieldsUnlocked;
+
+    const isExistingLocalMeter = !data._isExternalCustomer
+        && !data._fromOtherCollection
+        && Array.isArray(state.meters)
+        && state.meters.some(m => m.id === data.id);
+
+    form.dataset.searchOrigin = data._isExternalCustomer
+        ? 'external'
+        : (data._fromOtherCollection ? 'other_local' : 'local_meter');
+
+    const ensureOptionAndSetValue = (el: HTMLSelectElement | HTMLInputElement | HTMLTextAreaElement, val: any) => {
+        if (val === undefined || val === null) return;
+        const strVal = String(val);
+        if (el instanceof HTMLSelectElement && strVal && strVal !== 'غير محدد' && strVal !== '-') {
+            const exists = Array.from(el.options).some(opt => opt.value === strVal);
+            if (!exists) {
+                const newOpt = document.createElement('option');
+                newOpt.value = strVal;
+                newOpt.textContent = strVal;
+                el.appendChild(newOpt);
+            }
+        }
+        el.value = strVal;
+    };
 
     // تعبئة كافة عناصر النموذج بالبيانات المطابقة
     const inputs = form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea');
     inputs.forEach(input => {
         if (!input.id) return;
         if (data[input.id] !== undefined && data[input.id] !== null) {
-            input.value = String(data[input.id]);
+            ensureOptionAndSetValue(input, data[input.id]);
         }
     });
 
-    // تعبئة حقول مرجع الحساب المركب
+    // تعبئة حقول مرجع الحساب المركب (أو تفكيك accountReference إن وُجد)
+    let resolvedRefF = data.accountRefF;
+    let resolvedRefH = data.accountRefH;
+    let resolvedRefY = data.accountRefY;
+    let resolvedRefM = data.accountRefM;
+    if ((!resolvedRefF || !resolvedRefH) && data.accountReference) {
+        const parsed = parseExternalAccountReferenceParts(data.accountReference);
+        resolvedRefF = resolvedRefF || parsed.accountRefF;
+        resolvedRefH = resolvedRefH || parsed.accountRefH;
+        resolvedRefY = resolvedRefY || parsed.accountRefY;
+        resolvedRefM = resolvedRefM || parsed.accountRefM;
+    }
     const refF = document.getElementById('accountRefF') as HTMLInputElement | null;
     const refH = document.getElementById('accountRefH') as HTMLInputElement | null;
     const refY = document.getElementById('accountRefY') as HTMLInputElement | null;
     const refM = document.getElementById('accountRefM') as HTMLInputElement | null;
-    if (refF && data.accountRefF !== undefined) refF.value = String(data.accountRefF || '');
-    if (refH && data.accountRefH !== undefined) refH.value = String(data.accountRefH || '');
-    if (refY && data.accountRefY !== undefined) refY.value = String(data.accountRefY || '');
-    if (refM && data.accountRefM !== undefined) refM.value = String(data.accountRefM || '');
+    if (refF && resolvedRefF !== undefined) refF.value = String(resolvedRefF || '');
+    if (refH && resolvedRefH !== undefined) refH.value = String(resolvedRefH || '');
+    if (refY && resolvedRefY !== undefined) refY.value = String(resolvedRefY || '');
+    if (refM && resolvedRefM !== undefined) refM.value = String(resolvedRefM || '');
 
     // وصف المكان
     const locationSelect = document.getElementById('locationDescription') as HTMLSelectElement;
     if (locationSelect && data.locationDescription) {
-        locationSelect.value = data.locationDescription;
+        ensureOptionAndSetValue(locationSelect, data.locationDescription);
     }
 
-    // حفظ معرف العداد
+    // حفظ معرف العداد فقط إذا كان سجلاً موجوداً بالفعل في state.meters (لتفادي فشل الحفظ لسجلات التطبيق الآخر أو الأقسام الأخرى)
     const idInput = document.getElementById('meter-id') as HTMLInputElement;
-    if (idInput) idInput.value = String(data.id);
+    if (idInput) idInput.value = isExistingLocalMeter ? String(data.id) : '';
 
     // ضبط حقول الإدارات والمجلس القروي لبيانات المشترك
     setupDepartmentFormFields('', {
@@ -11834,6 +12104,10 @@ const populateMeterFormForSearch = (data: DataItem) => {
 
     // تحديث ظهور الحقول الشرطية وتفعيل الحقول التشغيلية
     updateMeterFormVisibility();
+    if (data.meterSupplyCompany) {
+        const supplySelect = document.getElementById('meterSupplyCompany') as HTMLSelectElement | null;
+        if (supplySelect) ensureOptionAndSetValue(supplySelect, data.meterSupplyCompany);
+    }
     ensureOperationalFieldsEnabled();
 
     // تحديث عنوان الصفحة للإشارة إلى السجل الحالي
@@ -11845,7 +12119,10 @@ const populateMeterFormForSearch = (data: DataItem) => {
     const activeText = document.getElementById('meter-search-active-text');
     if (activeNotice && activeText) {
         const esc = (s: any) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        activeText.innerHTML = `🔒 <strong>تم تجميد البيانات الأساسية:</strong> ${esc(data.subscriberName || '')} | شاسية: <span style="font-family:monospace;font-weight:bold;color:#0284c7;">${esc(data.meterChassisNumber || '—')}</span> | كود: <span style="font-family:monospace;color:#15803d;">${esc(data.subscriptionCode || '—')}</span> <span style="display:inline-block;margin-right:8px;font-size:0.8rem;color:#065f46;">(حقل نوع المشترك متاح لاختيار أعطال/إحلال لتسجيل سبب الرفع)</span>`;
+        const srcBadge = data._isExternalCustomer
+            ? `<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:1px 7px;border-radius:999px;font-size:0.75rem;font-weight:800;margin-left:6px;">🌐 ${esc(data._searchSourceLabel || 'التطبيق الآخر')}</span>`
+            : `<span style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:1px 7px;border-radius:999px;font-size:0.75rem;font-weight:800;margin-left:6px;">📁 ${esc(data._searchSourceLabel || 'تطبيقي')}</span>`;
+        activeText.innerHTML = `${srcBadge}🔒 <strong>تم تجميد البيانات الأساسية:</strong> ${esc(data.subscriberName || '')} | شاسية: <span style="font-family:monospace;font-weight:bold;color:#0284c7;">${esc(data.meterChassisNumber || '—')}</span> | كود: <span style="font-family:monospace;color:#15803d;">${esc(data.subscriptionCode || '—')}</span> <span style="display:inline-block;margin-right:8px;font-size:0.8rem;color:#065f46;">(حقل نوع المشترك متاح لاختيار أعطال/إحلال لتسجيل سبب الرفع)</span>`;
         activeNotice.classList.remove('hidden');
     }
 
@@ -11857,7 +12134,39 @@ const populateMeterFormForSearch = (data: DataItem) => {
     document.getElementById('meter-search-suggestions')?.classList.add('hidden');
 };
 
-const handleMeterRegistrationSearch = () => {
+const selectMeterSearchRecord = async (item: DataItem) => {
+    let resolved = item;
+    if (item._isExternalCustomer) {
+        resolved = await hydrateExternalCustomerForMeterSearch(item);
+    }
+    populateMeterFormForSearch(resolved);
+    showToast(`تم تعبئة بيانات المشترك: ${resolved.subscriberName || 'بدون اسم'}`);
+};
+
+const mergeCombinedMeterSearchMatches = (localMatches: DataItem[], externalMatches: DataItem[]): DataItem[] => {
+    const combined: DataItem[] = [...localMatches];
+    const localExactKeys = new Set<string>();
+    localMatches.forEach(m => {
+        const code = normalizeString(m.subscriptionCode);
+        const chassis = normalizeString(m.meterChassisNumber);
+        const name = normalizeString(m.subscriberName);
+        if (code && chassis) localExactKeys.add(`${code}|${chassis}`);
+        if (code && name) localExactKeys.add(`cn:${code}|${name}`);
+    });
+    externalMatches.forEach(ext => {
+        const code = normalizeString(ext.subscriptionCode);
+        const chassis = normalizeString(ext.meterChassisNumber);
+        const name = normalizeString(ext.subscriberName);
+        const isExactDup = (code && chassis && localExactKeys.has(`${code}|${chassis}`))
+            || (code && name && localExactKeys.has(`cn:${code}|${name}`));
+        if (!isExactDup) {
+            combined.push(ext);
+        }
+    });
+    return combined;
+};
+
+const handleMeterRegistrationSearch = async () => {
     const queryInput = document.getElementById('meter-search-query') as HTMLInputElement | null;
     if (!queryInput) return;
     const query = queryInput.value.trim();
@@ -11872,15 +12181,46 @@ const handleMeterRegistrationSearch = () => {
     const suggestionsEl = document.getElementById('meter-search-suggestions');
     if (suggestionsEl) suggestionsEl.classList.add('hidden');
 
+    if (activeMeterSearchAbortCtrl) {
+        try { activeMeterSearchAbortCtrl.abort(); } catch (_) {}
+    }
+    activeMeterSearchAbortCtrl = new AbortController();
+    const signal = activeMeterSearchAbortCtrl.signal;
+
     const resultsBox = document.getElementById('meter-search-results-box');
-    const matches = getMeterSearchMatches(query);
+    const searchBtn = document.getElementById('meter-search-btn') as HTMLButtonElement | null;
+    const origBtnHtml = searchBtn ? searchBtn.innerHTML : '';
+
+    const localMatches = getMeterSearchMatches(query);
+    if (localMatches.length > 0 && resultsBox) {
+        renderMeterSearchResultsTable(localMatches, true);
+    }
+    if (searchBtn) {
+        searchBtn.disabled = true;
+        searchBtn.innerHTML = '<span>⏳ جاري البحث...</span>';
+    }
+
+    let externalMatches: DataItem[] = [];
+    try {
+        externalMatches = await fetchExternalMeterSearchMatches(query, 30, signal);
+    } catch (err: any) {
+        if (err?.name === 'AbortError' || signal.aborted) return;
+    } finally {
+        if (searchBtn) {
+            searchBtn.disabled = false;
+            searchBtn.innerHTML = origBtnHtml;
+        }
+    }
+    if (signal.aborted) return;
+
+    const matches = mergeCombinedMeterSearchMatches(localMatches, externalMatches);
 
     if (matches.length === 0) {
         if (resultsBox) {
             resultsBox.classList.add('hidden');
             resultsBox.innerHTML = '';
         }
-        showToast(`لم يتم العثور على أي بيانات مطابقة للبحث: "${query}"`, 'error');
+        showToast(`لم يتم العثور على أي بيانات مطابقة للبحث في تطبيقي والتطبيق الآخر: "${query}"`, 'error');
         return;
     }
 
@@ -11889,49 +12229,63 @@ const handleMeterRegistrationSearch = () => {
             resultsBox.classList.add('hidden');
             resultsBox.innerHTML = '';
         }
-        populateMeterFormForSearch(matches[0]);
-        showToast(`تم العثور على بيانات المشترك: ${matches[0].subscriberName || 'بدون اسم'}`);
+        await selectMeterSearchRecord(matches[0]);
         return;
     }
 
     // نتائج متعددة: عرض جدول تفاعلي لاختيار السجل المطلوب
-    renderMeterSearchResultsTable(matches);
+    renderMeterSearchResultsTable(matches, false);
 };
 
-const renderMeterSearchResultsTable = (matches: DataItem[]) => {
+const renderMeterSearchResultsTable = (matches: DataItem[], isFetchingExternal: boolean = false) => {
     const resultsBox = document.getElementById('meter-search-results-box');
     if (!resultsBox) return;
 
     const esc = (s: any) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-    const rowsHtml = matches.slice(0, 50).map((m, idx) => `
+    const rowsHtml = matches.slice(0, 60).map((m, idx) => {
+        const isExt = Boolean(m._isExternalCustomer);
+        const sourceBadge = isExt
+            ? `<span style="display:inline-block; font-size:0.74rem; background:#dcfce7; color:#166534; border:1px solid #86efac; padding:2px 7px; border-radius:999px; font-weight:800; white-space:nowrap;">🌐 التطبيق الآخر</span>`
+            : `<span style="display:inline-block; font-size:0.74rem; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:2px 7px; border-radius:999px; font-weight:800; white-space:nowrap;">📁 ${esc(m._searchSourceLabel || 'تطبيقي')}</span>`;
+        const searchUid = String(m._searchUid || `local_meter_${m.id}`);
+        lastMeterSearchResultsMap.set(searchUid, m);
+        return `
         <tr style="border-bottom: 1px solid #e2e8f0; transition: background 0.15s ease;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'">
             <td style="padding: 8px 10px; text-align: center; color: #64748b; font-size: 0.82rem;">${idx + 1}</td>
             <td style="padding: 8px 10px; font-weight: 700; color: #0f172a;">${esc(m.subscriberName || '—')}</td>
             <td style="padding: 8px 10px; font-weight: 800; font-family: monospace; color: #0284c7;">${esc(m.meterChassisNumber || '—')}</td>
             <td style="padding: 8px 10px; font-family: monospace; color: #475569;">${esc(m.subscriptionCode || '—')}</td>
             <td style="padding: 8px 10px; color: #334155; font-size: 0.85rem;">${esc(m.address || '—')}</td>
-            <td style="padding: 8px 10px; color: #64748b; font-size: 0.85rem;">${esc(m.subAdmin || m.branch || '—')}</td>
+            <td style="padding: 8px 10px; color: #64748b; font-size: 0.85rem;">${esc(m.subAdmin || m.branch || resolveMeterCouncil(m) || '—')}</td>
             <td style="padding: 8px 10px; text-align: center;">
-                <span style="font-size: 0.78rem; background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 4px; font-weight: bold;">${esc(m.subscriberType || 'عادي')}</span>
+                <div style="display:flex; flex-direction:column; gap:3px; align-items:center;">
+                    ${sourceBadge}
+                    <span style="font-size: 0.74rem; background: #f1f5f9; color: #334155; padding: 1px 7px; border-radius: 4px; font-weight: 700;">${esc(m.subscriberType || 'عادي')}</span>
+                </div>
             </td>
             <td style="padding: 8px 10px; text-align: center;">
-                <button type="button" class="btn-select-searched-meter" data-meter-id="${m.id}" style="background: #10b981; color: #fff; border: none; padding: 5px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                <button type="button" class="btn-select-searched-meter" data-meter-id="${m.id}" data-search-uid="${esc(searchUid)}" style="background: #10b981; color: #fff; border: none; padding: 5px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
                     <span>اختيار وتعبئة ↵</span>
                 </button>
             </td>
         </tr>
-    `).join('');
+    `;
+    }).join('');
+
+    const fetchingBanner = isFetchingExternal
+        ? `<span style="margin-right:10px; font-size:0.78rem; color:#0284c7; font-weight:700;">⏳ جاري جلب المطابق من التطبيق الآخر...</span>`
+        : '';
 
     resultsBox.innerHTML = `
         <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
             <div style="padding: 10px 14px; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-weight: 800; font-size: 0.9rem; color: #1e293b;">
-                    📋 تم العثور على ${matches.length} نتيجة مطابقة. اختر السجل المطلوب لتعبئته في النموذج:
+                    📋 تم العثور على ${matches.length} نتيجة مطابقة (تطبيقي + التطبيق الآخر). اختر السجل المطلوب لتعبئته في النموذج:${fetchingBanner}
                 </span>
                 <button type="button" id="btn-close-meter-results" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #64748b; line-height: 1;">&times;</button>
             </div>
-            <div style="max-height: 260px; overflow-y: auto;">
+            <div style="max-height: 280px; overflow-y: auto;">
                 <table style="width: 100%; border-collapse: collapse; text-align: right; font-size: 0.85rem;">
                     <thead style="position: sticky; top: 0; background: #f8fafc; z-index: 1;">
                         <tr style="border-bottom: 1.5px solid #cbd5e1; color: #475569;">
@@ -11940,9 +12294,9 @@ const renderMeterSearchResultsTable = (matches: DataItem[]) => {
                             <th style="padding: 8px 10px;">رقم الشاسية</th>
                             <th style="padding: 8px 10px;">كود الاشتراك</th>
                             <th style="padding: 8px 10px;">العنوان</th>
-                            <th style="padding: 8px 10px;">الإدارة</th>
-                            <th style="padding: 8px 10px; text-align: center;">الحالة</th>
-                            <th style="padding: 8px 10px; text-align: center; width: 110px;">الإجراء</th>
+                            <th style="padding: 8px 10px;">الإدارة / المجلس</th>
+                            <th style="padding: 8px 10px; text-align: center;">المصدر والحالة</th>
+                            <th style="padding: 8px 10px; text-align: center; width: 120px;">الإجراء</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -11957,13 +12311,20 @@ const renderMeterSearchResultsTable = (matches: DataItem[]) => {
 
     // تفعيل أزرار الاختيار
     resultsBox.querySelectorAll('.btn-select-searched-meter').forEach(btn => {
-        btn.addEventListener('click', (e: any) => {
-            const mId = parseInt(e.currentTarget.getAttribute('data-meter-id'), 10);
-            const found = state.meters.find(m => m.id === mId);
+        btn.addEventListener('click', async (e: any) => {
+            const trigger = e.currentTarget as HTMLButtonElement;
+            const searchUid = trigger.getAttribute('data-search-uid') || '';
+            const mId = parseInt(trigger.getAttribute('data-meter-id') || '', 10);
+            const found = (searchUid ? lastMeterSearchResultsMap.get(searchUid) : undefined)
+                || state.meters.find(m => m.id === mId);
             if (found) {
-                populateMeterFormForSearch(found);
-                resultsBox.classList.add('hidden');
-                showToast(`تم تعبئة بيانات المشترك: ${found.subscriberName}`);
+                trigger.disabled = true;
+                try {
+                    await selectMeterSearchRecord(found);
+                    resultsBox.classList.add('hidden');
+                } finally {
+                    trigger.disabled = false;
+                }
             }
         });
     });
@@ -11973,60 +12334,102 @@ const renderMeterSearchResultsTable = (matches: DataItem[]) => {
     });
 };
 
-const handleMeterRegistrationLiveSuggestions = () => {
-    const queryInput = document.getElementById('meter-search-query') as HTMLInputElement | null;
-    const suggestionsEl = document.getElementById('meter-search-suggestions');
-    if (!queryInput || !suggestionsEl) return;
-
-    const query = queryInput.value.trim();
-    if (query.length < 2) {
-        suggestionsEl.classList.add('hidden');
-        suggestionsEl.innerHTML = '';
-        return;
-    }
-
-    const matches = getMeterSearchMatches(query).slice(0, 8);
-    if (matches.length === 0) {
-        suggestionsEl.classList.add('hidden');
-        suggestionsEl.innerHTML = '';
-        return;
-    }
-
+const renderMeterSuggestionsItems = (matches: DataItem[], suggestionsEl: HTMLElement, querySnapshot: string) => {
     const esc = (s: any) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-    suggestionsEl.innerHTML = matches.map(m => `
-        <div class="meter-search-suggestion-item" data-meter-id="${m.id}" style="padding: 9px 14px; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background 0.15s ease;" onmouseover="this.style.background='#f0fdf4'" onmouseout="this.style.background='#fff'">
+    suggestionsEl.innerHTML = matches.slice(0, 12).map(m => {
+        const searchUid = String(m._searchUid || `local_meter_${m.id}`);
+        lastMeterSearchResultsMap.set(searchUid, m);
+        const srcBadge = m._isExternalCustomer
+            ? `<span style="font-size:0.7rem; background:#dcfce7; color:#166534; padding:1px 6px; border-radius:999px; font-weight:800; margin-right:6px;">🌐 التطبيق الآخر</span>`
+            : `<span style="font-size:0.7rem; background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:999px; font-weight:800; margin-right:6px;">📁 ${esc(m._searchSourceLabel || 'تطبيقي')}</span>`;
+        return `
+        <div class="meter-search-suggestion-item" data-meter-id="${m.id}" data-search-uid="${esc(searchUid)}" style="padding: 9px 14px; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background 0.15s ease;" onmouseover="this.style.background='#f0fdf4'" onmouseout="this.style.background='#fff'">
             <div>
-                <strong style="color: #0f172a; font-size: 0.9rem; display: block;">${esc(m.subscriberName || 'بدون اسم')}</strong>
+                <strong style="color: #0f172a; font-size: 0.9rem; display: block;">${esc(m.subscriberName || 'بدون اسم')}${srcBadge}</strong>
                 <span style="font-size: 0.78rem; color: #64748b;">كود: <span style="font-family: monospace; color: #0369a1;">${esc(m.subscriptionCode || '—')}</span> | عنوان: ${esc(m.address || '—')}</span>
             </div>
             <div style="text-align: left;">
                 <span style="font-family: monospace; font-weight: bold; color: #0284c7; font-size: 0.85rem; background: #e0f2fe; padding: 2px 6px; border-radius: 4px;">شاسية: ${esc(m.meterChassisNumber || '—')}</span>
             </div>
         </div>
-    `).join('');
+    `;
+    }).join('');
 
     suggestionsEl.classList.remove('hidden');
 
     suggestionsEl.querySelectorAll('.meter-search-suggestion-item').forEach(item => {
-        item.addEventListener('click', (e: any) => {
-            const mId = parseInt(e.currentTarget.getAttribute('data-meter-id'), 10);
-            const found = state.meters.find(m => m.id === mId);
+        item.addEventListener('click', async (e: any) => {
+            const el = e.currentTarget as HTMLElement;
+            const searchUid = el.getAttribute('data-search-uid') || '';
+            const mId = parseInt(el.getAttribute('data-meter-id') || '', 10);
+            const found = (searchUid ? lastMeterSearchResultsMap.get(searchUid) : undefined)
+                || state.meters.find(m => m.id === mId);
             if (found) {
-                populateMeterFormForSearch(found);
                 suggestionsEl.classList.add('hidden');
                 const resultsBox = document.getElementById('meter-search-results-box');
                 if (resultsBox) resultsBox.classList.add('hidden');
-                showToast(`تم تعبئة بيانات المشترك: ${found.subscriberName}`);
+                await selectMeterSearchRecord(found);
             }
         });
     });
+    void querySnapshot;
+};
+
+const handleMeterRegistrationLiveSuggestions = () => {
+    const queryInput = document.getElementById('meter-search-query') as HTMLInputElement | null;
+    const suggestionsEl = document.getElementById('meter-search-suggestions');
+    if (!queryInput || !suggestionsEl) return;
+
+    const query = queryInput.value.trim();
+    if (activeMeterSuggestAbortCtrl) {
+        try { activeMeterSuggestAbortCtrl.abort(); } catch (_) {}
+        activeMeterSuggestAbortCtrl = null;
+    }
+
+    if (query.length < 2) {
+        suggestionsEl.classList.add('hidden');
+        suggestionsEl.innerHTML = '';
+        return;
+    }
+
+    const seq = ++activeMeterSearchDebounceSeq;
+    const localMatches = getMeterSearchMatches(query);
+    if (localMatches.length > 0) {
+        renderMeterSuggestionsItems(localMatches, suggestionsEl, query);
+    } else {
+        suggestionsEl.innerHTML = `<div style="padding:10px 14px; font-size:0.84rem; color:#0284c7; font-weight:700;">⏳ جاري البحث في تطبيقي والتطبيق الآخر...</div>`;
+        suggestionsEl.classList.remove('hidden');
+    }
+
+    const ctrl = new AbortController();
+    activeMeterSuggestAbortCtrl = ctrl;
+    fetchExternalMeterSearchMatches(query, 10, ctrl.signal)
+        .then(extMatches => {
+            if (ctrl.signal.aborted || seq !== activeMeterSearchDebounceSeq) return;
+            if ((queryInput.value || '').trim() !== query) return;
+            const combined = mergeCombinedMeterSearchMatches(localMatches, extMatches);
+            if (combined.length === 0) {
+                suggestionsEl.classList.add('hidden');
+                suggestionsEl.innerHTML = '';
+                return;
+            }
+            renderMeterSuggestionsItems(combined, suggestionsEl, query);
+        })
+        .catch(() => {
+            if (ctrl.signal.aborted || seq !== activeMeterSearchDebounceSeq) return;
+            if (localMatches.length === 0) {
+                suggestionsEl.classList.add('hidden');
+                suggestionsEl.innerHTML = '';
+            }
+        });
 };
 
 const clearMeterRegistrationSearch = () => {
     const form = document.getElementById('meter-form') as HTMLFormElement;
     if (!form) return;
 
+    delete form.dataset.searchOrigin;
+    delete form.dataset.fieldsUnlocked;
     form.reset();
     clearFormErrors(form);
 
@@ -12073,6 +12476,7 @@ const unlockMeterFormFields = () => {
     const form = document.getElementById('meter-form') as HTMLFormElement;
     if (!form) return;
 
+    form.dataset.fieldsUnlocked = '1';
     const inputs = form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea');
     inputs.forEach(input => {
         input.disabled = false;
@@ -12087,6 +12491,7 @@ const unlockMeterFormFields = () => {
     if (activeText) {
         activeText.innerHTML = activeText.innerHTML.replace('🔒 <strong>تم تجميد البيانات الأساسية:</strong>', '🔓 <strong>تم إلغاء تجميد الحقول للتعديل:</strong>');
     }
+    updateMeterFormVisibility();
 
     showToast('تم إتاحة تعديل كافة الحقول بنجاح.');
 };
@@ -35146,6 +35551,11 @@ const handlePrintJudicialControlDetails = () => {
 
         if (formPrefix === '' && searchClearBtn && !searchClearBtn.classList.contains('hidden') && saveBtn) {
 
+            const meterFormEl = document.getElementById('meter-form') as HTMLFormElement | null;
+            const searchOrigin = meterFormEl?.dataset.searchOrigin || 'local_meter';
+            const isUnlocked = meterFormEl?.dataset.fieldsUnlocked === '1';
+            const isActionSubType = ['مرفوع أعطال', 'مرفوع إحلال', 'استبدال', 'استغناء', 'هدم', 'تغير عقد اشتراك'].includes(subscriberType);
+
             if (subscriberType === 'مرفوع أعطال') {
 
                 saveBtn.style.display = 'block';
@@ -35155,6 +35565,16 @@ const handlePrintJudicialControlDetails = () => {
                 saveBtn.classList.remove('btn-primary');
 
                 saveBtn.classList.add('btn-danger');
+
+            } else if (searchOrigin === 'external' || searchOrigin === 'other_local' || isUnlocked || isActionSubType) {
+
+                saveBtn.style.display = 'block';
+
+                saveBtn.textContent = 'حفظ البيانات';
+
+                saveBtn.classList.add('btn-primary');
+
+                saveBtn.classList.remove('btn-danger');
 
             } else {
 
