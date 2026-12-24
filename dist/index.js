@@ -8684,16 +8684,15 @@ const populateMeterFormForSearch = (data) => {
     const formTitle = document.getElementById('meter-form-title');
     if (formTitle)
         formTitle.textContent = `سجل العداد: ${data.subscriberName || ''}`;
-    // إظهار شريط تنبيه العداد المحدد مع التوضيح
+    // الإبقاء على شريط التنبيه مخفياً أسفل حقل البحث وإتاحة زر فتح الحقول عند الصلاحية فقط
     const activeNotice = document.getElementById('meter-search-active-notice');
-    const activeText = document.getElementById('meter-search-active-text');
-    if (activeNotice && activeText) {
-        const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        const srcBadge = data._isExternalCustomer
-            ? `<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:1px 7px;border-radius:999px;font-size:0.75rem;font-weight:800;margin-left:6px;">🌐 ${esc(data._searchSourceLabel || 'التطبيق الآخر')}</span>`
-            : `<span style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:1px 7px;border-radius:999px;font-size:0.75rem;font-weight:800;margin-left:6px;">📁 ${esc(data._searchSourceLabel || 'تطبيقي')}</span>`;
-        activeText.innerHTML = `${srcBadge}🔒 <strong>تم تجميد البيانات الأساسية:</strong> ${esc(data.subscriberName || '')} | شاسية: <span style="font-family:monospace;font-weight:bold;color:#0284c7;">${esc(data.meterChassisNumber || '—')}</span> | كود: <span style="font-family:monospace;color:#15803d;">${esc(data.subscriptionCode || '—')}</span> <span style="display:inline-block;margin-right:8px;font-size:0.8rem;color:#065f46;">(حقل نوع المشترك متاح لاختيار أعطال/إحلال لتسجيل سبب الرفع)</span>`;
-        activeNotice.classList.remove('hidden');
+    if (activeNotice) {
+        activeNotice.classList.add('hidden');
+        activeNotice.style.display = 'none';
+    }
+    const unlockBtnEl = document.getElementById('btn-meter-search-unlock');
+    if (unlockBtnEl) {
+        unlockBtnEl.classList.toggle('hidden', !hasButtonPermission('meter_unlock_fields_btn'));
     }
     // إظهار زر الإلغاء والتفريغ
     (_e = document.getElementById('meter-search-clear-btn')) === null || _e === void 0 ? void 0 : _e.classList.remove('hidden');
@@ -9013,7 +9012,12 @@ const clearMeterRegistrationSearch = () => {
         subscriberTypeSelect.style.boxShadow = '';
     }
     (_a = document.getElementById('meter-search-clear-btn')) === null || _a === void 0 ? void 0 : _a.classList.add('hidden');
-    (_b = document.getElementById('meter-search-active-notice')) === null || _b === void 0 ? void 0 : _b.classList.add('hidden');
+    (_b = document.getElementById('btn-meter-search-unlock')) === null || _b === void 0 ? void 0 : _b.classList.add('hidden');
+    const activeNoticeEl = document.getElementById('meter-search-active-notice');
+    if (activeNoticeEl) {
+        activeNoticeEl.classList.add('hidden');
+        activeNoticeEl.style.display = 'none';
+    }
     (_c = document.getElementById('meter-search-results-box')) === null || _c === void 0 ? void 0 : _c.classList.add('hidden');
     const suggestionsEl = document.getElementById('meter-search-suggestions');
     if (suggestionsEl) {
@@ -9029,6 +9033,7 @@ const clearMeterRegistrationSearch = () => {
     updateMeterFormVisibility();
 };
 const unlockMeterFormFields = () => {
+    var _a;
     const form = document.getElementById('meter-form');
     if (!form)
         return;
@@ -9042,10 +9047,7 @@ const unlockMeterFormFields = () => {
         input.style.color = '';
         input.title = '';
     });
-    const activeText = document.getElementById('meter-search-active-text');
-    if (activeText) {
-        activeText.innerHTML = activeText.innerHTML.replace('🔒 <strong>تم تجميد البيانات الأساسية:</strong>', '🔓 <strong>تم إلغاء تجميد الحقول للتعديل:</strong>');
-    }
+    (_a = document.getElementById('btn-meter-search-unlock')) === null || _a === void 0 ? void 0 : _a.classList.add('hidden');
     updateMeterFormVisibility();
     showToast('تم إتاحة تعديل كافة الحقول بنجاح.');
 };
@@ -62147,21 +62149,13 @@ const setupEventListeners = () => {
     });
     (_10 = document.getElementById('meter-form')) === null || _10 === void 0 ? void 0 : _10.addEventListener('submit', handleMeterFormSubmit);
     (_11 = document.getElementById('meterType')) === null || _11 === void 0 ? void 0 : _11.addEventListener('change', () => updateMeterFormVisibility());
-    // Meter Registration Search Listeners
+    // Meter Registration Search Listeners (يعمل البحث عند الضغط على زر البحث فقط)
     (_12 = document.getElementById('meter-search-btn')) === null || _12 === void 0 ? void 0 : _12.addEventListener('click', handleMeterRegistrationSearch);
     const meterSearchQueryInput = document.getElementById('meter-search-query');
     meterSearchQueryInput === null || meterSearchQueryInput === void 0 ? void 0 : meterSearchQueryInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-            handleMeterRegistrationSearch();
         }
-    });
-    let meterSearchDebounceTimer = null;
-    meterSearchQueryInput === null || meterSearchQueryInput === void 0 ? void 0 : meterSearchQueryInput.addEventListener('input', () => {
-        clearTimeout(meterSearchDebounceTimer);
-        meterSearchDebounceTimer = setTimeout(() => {
-            handleMeterRegistrationLiveSuggestions();
-        }, 250);
     });
     (_13 = document.getElementById('meter-search-clear-btn')) === null || _13 === void 0 ? void 0 : _13.addEventListener('click', clearMeterRegistrationSearch);
     (_14 = document.getElementById('btn-meter-search-unlock')) === null || _14 === void 0 ? void 0 : _14.addEventListener('click', unlockMeterFormFields);

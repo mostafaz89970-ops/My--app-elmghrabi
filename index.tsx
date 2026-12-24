@@ -12123,16 +12123,15 @@ const populateMeterFormForSearch = (data: DataItem) => {
     const formTitle = document.getElementById('meter-form-title');
     if (formTitle) formTitle.textContent = `سجل العداد: ${data.subscriberName || ''}`;
 
-    // إظهار شريط تنبيه العداد المحدد مع التوضيح
-    const activeNotice = document.getElementById('meter-search-active-notice');
-    const activeText = document.getElementById('meter-search-active-text');
-    if (activeNotice && activeText) {
-        const esc = (s: any) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        const srcBadge = data._isExternalCustomer
-            ? `<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:1px 7px;border-radius:999px;font-size:0.75rem;font-weight:800;margin-left:6px;">🌐 ${esc(data._searchSourceLabel || 'التطبيق الآخر')}</span>`
-            : `<span style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:1px 7px;border-radius:999px;font-size:0.75rem;font-weight:800;margin-left:6px;">📁 ${esc(data._searchSourceLabel || 'تطبيقي')}</span>`;
-        activeText.innerHTML = `${srcBadge}🔒 <strong>تم تجميد البيانات الأساسية:</strong> ${esc(data.subscriberName || '')} | شاسية: <span style="font-family:monospace;font-weight:bold;color:#0284c7;">${esc(data.meterChassisNumber || '—')}</span> | كود: <span style="font-family:monospace;color:#15803d;">${esc(data.subscriptionCode || '—')}</span> <span style="display:inline-block;margin-right:8px;font-size:0.8rem;color:#065f46;">(حقل نوع المشترك متاح لاختيار أعطال/إحلال لتسجيل سبب الرفع)</span>`;
-        activeNotice.classList.remove('hidden');
+    // الإبقاء على شريط التنبيه مخفياً أسفل حقل البحث وإتاحة زر فتح الحقول عند الصلاحية فقط
+    const activeNotice = document.getElementById('meter-search-active-notice') as HTMLElement | null;
+    if (activeNotice) {
+        activeNotice.classList.add('hidden');
+        activeNotice.style.display = 'none';
+    }
+    const unlockBtnEl = document.getElementById('btn-meter-search-unlock');
+    if (unlockBtnEl) {
+        unlockBtnEl.classList.toggle('hidden', !hasButtonPermission('meter_unlock_fields_btn'));
     }
 
     // إظهار زر الإلغاء والتفريغ
@@ -12464,7 +12463,12 @@ const clearMeterRegistrationSearch = () => {
     }
 
     document.getElementById('meter-search-clear-btn')?.classList.add('hidden');
-    document.getElementById('meter-search-active-notice')?.classList.add('hidden');
+    document.getElementById('btn-meter-search-unlock')?.classList.add('hidden');
+    const activeNoticeEl = document.getElementById('meter-search-active-notice') as HTMLElement | null;
+    if (activeNoticeEl) {
+        activeNoticeEl.classList.add('hidden');
+        activeNoticeEl.style.display = 'none';
+    }
     document.getElementById('meter-search-results-box')?.classList.add('hidden');
     const suggestionsEl = document.getElementById('meter-search-suggestions');
     if (suggestionsEl) {
@@ -12496,10 +12500,7 @@ const unlockMeterFormFields = () => {
         input.title = '';
     });
 
-    const activeText = document.getElementById('meter-search-active-text');
-    if (activeText) {
-        activeText.innerHTML = activeText.innerHTML.replace('🔒 <strong>تم تجميد البيانات الأساسية:</strong>', '🔓 <strong>تم إلغاء تجميد الحقول للتعديل:</strong>');
-    }
+    document.getElementById('btn-meter-search-unlock')?.classList.add('hidden');
     updateMeterFormVisibility();
 
     showToast('تم إتاحة تعديل كافة الحقول بنجاح.');
@@ -86215,21 +86216,13 @@ const setupOrgHierarchyEvents = () => {
         document.getElementById('meter-form')?.addEventListener('submit', handleMeterFormSubmit);
         document.getElementById('meterType')?.addEventListener('change', () => updateMeterFormVisibility());
 
-        // Meter Registration Search Listeners
+        // Meter Registration Search Listeners (يعمل البحث عند الضغط على زر البحث فقط)
         document.getElementById('meter-search-btn')?.addEventListener('click', handleMeterRegistrationSearch);
         const meterSearchQueryInput = document.getElementById('meter-search-query') as HTMLInputElement | null;
         meterSearchQueryInput?.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                handleMeterRegistrationSearch();
             }
-        });
-        let meterSearchDebounceTimer: any = null;
-        meterSearchQueryInput?.addEventListener('input', () => {
-            clearTimeout(meterSearchDebounceTimer);
-            meterSearchDebounceTimer = setTimeout(() => {
-                handleMeterRegistrationLiveSuggestions();
-            }, 250);
         });
         document.getElementById('meter-search-clear-btn')?.addEventListener('click', clearMeterRegistrationSearch);
         document.getElementById('btn-meter-search-unlock')?.addEventListener('click', unlockMeterFormFields);

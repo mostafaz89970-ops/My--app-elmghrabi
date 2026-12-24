@@ -1981,15 +1981,15 @@
                     <button type="button" id="meter-search-clear-btn" class="btn btn-secondary hidden" style="background: #e2e8f0; color: #334155; padding: 10px 16px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;" data-button-permission="meter_clear_btn">
                         إلغاء وتفريغ
                     </button>
+                    <button type="button" id="btn-meter-search-unlock" class="btn btn-sm hidden" style="background: #059669; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer;" data-button-permission="meter_unlock_fields_btn">
+                        تعديل كافة الحقول 🔓
+                    </button>
                 </div>
                 <!-- حاوية نتائج البحث المتعددة -->
                 <div id="meter-search-results-box" class="hidden" style="margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 12px;"></div>
-                <!-- شريط تنبيه بحالة العداد المحدد -->
-                <div id="meter-search-active-notice" class="hidden" style="margin-top: 12px; padding: 10px 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; color: #065f46;">
-                    <span id="meter-search-active-text">تم تحميل بيانات العداد</span>
-                    <button type="button" id="btn-meter-search-unlock" class="btn btn-sm" style="background: #059669; color: #fff; border: none; padding: 4px 12px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer;" data-button-permission="meter_unlock_fields_btn">
-                        تعديل كافة الحقول 🔓
-                    </button>
+                <!-- تم إخفاء شريط التنبيه أسفل حقل البحث بناءً على طلب المستخدم -->
+                <div id="meter-search-active-notice" class="hidden" style="display: none !important;">
+                    <span id="meter-search-active-text"></span>
                 </div>
             </div>
             <div class="form-container">
@@ -12594,7 +12594,7 @@
   </div>
 
   <!-- تحميل الحزمة الأساسية بالـ defer وبدون كسر الكاش للاستفادة من V8 Bytecode Cache وسرعة الرفرش -->
-  <script defer src="./dist/index.js?v=20261224_dept_fields_sync_meter_reg_v1"></script>
+  <script defer src="./dist/index.js?v=20261224_meter_search_button_only_v1"></script>
   <!-- تحميل حزمة المزامنة السحابية Firebase فوراً دون انتظار load، وتأجيل المكتبات المساعدة للخلفية -->
   <script>
     (function() {
